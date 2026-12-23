@@ -1657,9 +1657,9 @@ renderer (apps/web build, sandboxed, context isolation)
   come from `<userData>/core/fdash.yaml`, the server's configuration file: on first start the app
   writes one with the home folder as root `home`, which the user edits like the server's.
 - **Packaging.** electron-builder (`apps/desktop/electron-builder.config.cjs`): app.asar holds only
-  a bootstrap; the app, the core, the built-in plugins and their production dependencies are real
-  files in `resources/core` (staged by `tooling/desktop/stage-desktop.mjs` with the image's
-  `stage-runtime.mjs`, with the licence texts and the build id check of "Build and delivery";
+  a bootstrap; the app, the core and the built-in plugins are real files in `resources/core`, the
+  runtime bundles of "Build and delivery" (staged by `tooling/desktop/stage-desktop.mjs` with
+  `stage-runtime.mjs --desktop`: about 300 plain files, copied the same way on every system;
   `tooling/desktop/package-desktop.mjs` runs the whole build for CI and `package:local`),
   because the permission model grants real paths. electron-builder keeps Electron's
   `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html` next to the executable
@@ -1684,22 +1684,35 @@ renderer (apps/web build, sandboxed, context isolation)
 - `pnpm build`: `tsc -b` then Vite for the web app.
 - `Dockerfile`: multi-stage on `node:26-slim` (Debian, glibc). The build stage installs everything,
   compiles the runtime apps (`tsc -b apps/server apps/worker apps/plugin-host`), builds the web
-  bundle and the built-in plugins, then makes a fresh production install filtered to the runtime
-  apps' dependency closure and stages the runtime files with `tooling/docker/stage-runtime.mjs`
-  (compiled `dist` without tests, declarations and maps; `apps/web/dist`; built-in plugins without
-  sources). The staging copies the root `LICENSE` and `THIRD-PARTY-NOTICES.md`, the web bundle's
+  bundle and the built-in plugins, then stages the runtime files with
+  `tooling/docker/stage-runtime.mjs` ("Runtime bundles" below). The staging copies the root `LICENSE` and `THIRD-PARTY-NOTICES.md`, the web bundle's
   `THIRD-PARTY-LICENSES.md` (Vite `build.license`), every plugin page's licence file and the
   renditions plugin's `dist/licenses` (wasm-vips with LGPL-3.0 and GPL-3.0 texts,
-  wasm-feature-detect, thumbhash), removes pnpm links that point nowhere (`release prune-links`;
-  electron-builder on Windows fails on them) and ends with `node tooling/release/src/cli.ts
-  check-stage` (`tooling/release/src/staged-tree.ts`): it fails when a link points nowhere, a
-  licence text is missing or the web
-  build's id (`apps/web/dist/build.json`, from `VITE_FDASH_BUILD`) differs from the core version
+  wasm-feature-detect, thumbhash), writes the licences of the bundled npm packages into
+  `THIRD-PARTY-LICENSES.md` and ends with `node tooling/release/src/cli.ts check-stage`
+  (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`): it fails when the tree has 500 files
+  or more, is over its size budget, holds a link or a `node_modules` folder, lacks the worker or
+  plugin host entry or a licence text, or when the web build's id (`apps/web/dist/build.json`, from `VITE_FDASH_BUILD`) differs from the core version
   (`--core-version`, the image's `FDASH_VERSION`, the desktop's root version), so a packaged
   app never suggests a reload against its own core. The runtime stage copies only that folder
-  (about 30 MB on the 254 MB base, 284 MB in all), listens on `0.0.0.0:8080`, sets `NODE_ENV=production` and has a health check on
+  (31 MB on the `node:26-slim` base), listens on `0.0.0.0:8080`, sets `NODE_ENV=production` and has a health check on
   `/api/v1/health` with node's `fetch` (start period 30 s, start interval 1 s; a start takes about
   1.5 s).
+- **Runtime bundles** (ADR-0009 amendment). What ships, in the image and in the desktop app, is one
+  ES module per process instead of a `node_modules` tree: `tooling/docker/bundle-runtime.mjs`
+  bundles the `tsc` output of each entry (server or desktop main and core, worker, plugin host)
+  with its workspace and npm packages (Rolldown, the bundler inside Vite), not minified. Every entry
+  stays its own file at the path `tsc` gives it, because the core forks the worker and the plugin
+  host by path, recognises an orphaned worker by it (`findWorkerOrphans`) and grants plugin
+  processes read access to the application folder (`hostReadPaths`). Files stay files where code
+  reads them at run time: the web build, the built-in plugins and their WebAssembly modules, the
+  Electron preload and jco's bindings generator, copied next to the plugin host's bundle
+  (`dist/vendor/jco-transpile`), where a bundle finds it through its own version of
+  `apps/plugin-host/src/wasm/jco-vendor.ts`. Development, tests and `pnpm dev` run the unbundled
+  code; `plugin-bundled-host.process.test.ts` runs a JavaScript and a WebAssembly plugin in the
+  bundled host with nothing else readable, `check-image.sh` covers the bundled server and worker,
+  and the desktop end-to-end test runs against a packaged app. Sizes, startup and memory:
+  docs/progress/m6-performance.md "Runtime bundles".
 - Container user (brief 12, 13): `tooling/docker/entrypoint.sh` starts as root only to give the
   configuration folder to `PUID:PGID` (default 1000, the image's `node` user; only entries that do
   not belong to them; never the data roots) and then drops root with `setpriv` (no capabilities,

@@ -24,17 +24,13 @@ module.exports = {
   files: ["bootstrap.cjs", "package.json", "!**/node_modules/**"],
   // The app, its core and the built-in plugins as real files in `resources/core` (ADR-0006):
   // workers and plugin hosts are forked from them under the Node permission model, which grants
-  // real paths. Copied after packing rather than as `extraResources`, which drops the pnpm
-  // `node_modules` tree; its links stay links, except on Windows, where creating links needs a
-  // privilege, so they are copied as files.
+  // real paths. A few hundred plain files (tooling/docker/stage-runtime.mjs), without links.
   afterPack: async (context) => {
     cpSync(
       join(__dirname, "stage", "core"),
       join(context.packager.getResourcesDir(context.appOutDir), "core"),
       {
         recursive: true,
-        verbatimSymlinks: context.electronPlatformName !== "win32",
-        dereference: context.electronPlatformName === "win32",
       },
     );
   },
