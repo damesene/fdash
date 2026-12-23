@@ -43,8 +43,11 @@ export function connectFrame(frame: object, receive: (data: unknown) => void): F
     },
     // Custom properties inherit: the frame element sees the theme of the app around it.
     theme: (names) => themeTokens(iframe, names),
-    edgeInDevicePixels: () =>
-      Math.round(Math.max(iframe.clientWidth, iframe.clientHeight) * (view?.devicePixelRatio ?? 1)),
+    frameSize: () => ({
+      width: iframe.clientWidth,
+      height: iframe.clientHeight,
+      devicePixelRatio: view?.devicePixelRatio ?? 1,
+    }),
     close,
   };
 }

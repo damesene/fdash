@@ -16,6 +16,8 @@ export interface FrameHostOptions {
    * frame's size while the page loads (ADR-0034, viewer use).
    */
   readonly renditions?: boolean;
+  /** The plugin uses `frame.settings`: the host reads its settings while the page loads. */
+  readonly settings?: boolean;
   readonly calls: FrameCalls;
   /** A forwarded app key (`Escape`, `F3`). */
   readonly onKey: (chord: string) => void;
@@ -49,7 +51,7 @@ export function useFrameHost(options: FrameHostOptions) {
   const host = useRef<{ readonly host: FrameHost; readonly theme: () => Record<string, string> } | null>(
     null,
   );
-  const { platform, start, readsFiles, renditions = false } = options;
+  const { platform, start, readsFiles, renditions = false, settings = false } = options;
   const startKey = JSON.stringify(start);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `startKey` stands for `start`, which is rebuilt on every render.
@@ -60,12 +62,14 @@ export function useFrameHost(options: FrameHostOptions) {
     let created: FrameHost | null = null;
     const connection = platform.connectFrame(frame, (data) => created?.receive(data));
     const theme = () => connection.theme(FRAME_THEME_TOKENS);
-    const edge = renditions ? connection.edgeInDevicePixels() : 0;
+    const size = renditions ? connection.frameSize() : undefined;
+    const known = size !== undefined && size.width > 0 && size.height > 0;
     created = new FrameHost({
       token: connection.token,
       start: { ...start, theme: theme() },
       readsFiles,
-      ...(edge > 0 ? { renditionEdge: edge } : {}),
+      ...(known ? { renditionFrame: size } : {}),
+      prefetchSettings: settings,
       calls: latest.current.calls,
       post: (message) => {
         connection.post(message);
@@ -83,7 +87,7 @@ export function useFrameHost(options: FrameHostOptions) {
       connection.close();
       host.current = null;
     };
-  }, [frame, platform, startKey, readsFiles, renditions]);
+  }, [frame, platform, startKey, readsFiles, renditions, settings]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the theme key says when the computed values changed.
   useEffect(() => {

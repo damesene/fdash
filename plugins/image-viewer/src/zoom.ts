@@ -1,3 +1,5 @@
+import { fitScale } from "@fdash-app/plugin-sdk/web";
+
 /**
  * How large the image is drawn (pure, so it is tested without a page): fitted to the stage (never
  * enlarged past its own size) or at a chosen scale, stepped through common zoom levels.
@@ -18,12 +20,6 @@ export interface Size {
 export type Zoom = { readonly kind: "fit" } | { readonly kind: "scale"; readonly scale: number };
 
 export const FIT: Zoom = { kind: "fit" };
-
-/** The scale that shows the whole image in the stage; at most 1, so small images stay sharp. */
-export function fitScale(image: Size, stage: Size): number {
-  if (image.width <= 0 || image.height <= 0 || stage.width <= 0 || stage.height <= 0) return 1;
-  return Math.min(1, stage.width / image.width, stage.height / image.height);
-}
 
 /** The scale a zoom draws at. */
 export function scaleOf(zoom: Zoom, image: Size, stage: Size): number {

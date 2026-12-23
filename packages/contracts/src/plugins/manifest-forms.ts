@@ -18,6 +18,11 @@ const StringFieldSchema = z.strictObject({
   default: z.string().optional(),
   /** A choice of fixed values (shown as a select). */
   enum: z.array(z.string()).min(1).optional(),
+  /**
+   * The text shown for each `enum` value, in the same order (a value without one shows as it is),
+   * so a stored value can stay a stable name (`medium`) while the form says "Medium".
+   */
+  enumTitles: z.array(z.string().min(1)).optional(),
   minLength: z.int().nonnegative().optional(),
   maxLength: z.int().positive().optional(),
   /** Settings only: stored, never sent back to the browser after saving (brief 8.8). */

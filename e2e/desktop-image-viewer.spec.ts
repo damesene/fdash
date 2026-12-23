@@ -2,6 +2,7 @@ import { PHOTO_SIZE, writeMediaFiles, writePhotoFiles } from "./fixtures/media-f
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { ImageViewerPage } from "./pages/image-viewer.ts";
+import { PluginsPage } from "./pages/plugins-page.ts";
 
 /**
  * The built-in image viewer with a keyboard and a mouse (M5 L7): F3 shows an image fitted to the
@@ -10,6 +11,8 @@ import { ImageViewerPage } from "./pages/image-viewer.ts";
  * and the panel's cursor follows it (OQ-12). Escape closes it.
  */
 const IMAGES = "3";
+const IMAGE_VIEWER = "Image viewer";
+const LARGE_SCREENS = "Image size on large screens";
 
 // m6-plan item 16: an image that cannot be read now offers Retry, which shows it once it can.
 test("an image whose read fails offers Retry and is shown once the server answers again", async ({
@@ -103,7 +106,8 @@ test("shows a large image's placeholder, then its rendition, and the original on
   await renditions.expectHeld();
   await viewer.expectPlaceholder("p1.png");
   await renditions.release();
-  // The rendition: 2048 pixels long, the size fdash makes nearest above the fitted picture.
+  // The rendition: 2048 pixels long, the size fdash makes nearest above the fitted picture (the
+  // photo fills the 1280 pixel wide window, more than 1024).
   await viewer.expectDrawn("p1.png", 2048, 788);
   await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
   // The next image's rendition is fetched ahead; no original is read while the rendition is enough.
@@ -124,4 +128,28 @@ test("shows a large image's placeholder, then its rendition, and the original on
   await viewer.button("Next image").click();
   await viewer.expectDrawn("p2.png", 2048, 788);
   await expect.poll(() => reads.renditions()).toEqual(["p1.png", "p2.png", "p3.png"]);
+});
+
+// ADR-0034, 2026-12-23: the image viewer's settings choose the rendition's size; Auto by default.
+test("the image size setting chooses the rendition the viewer shows", async ({ page }) => {
+  writePhotoFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.openSettings();
+  await app.settings.openPlugins();
+  const plugins = new PluginsPage(page);
+  await plugins.openSettings(IMAGE_VIEWER);
+  // Stored as a stable name, shown as "Auto (match the screen)".
+  await plugins.expectSetting(IMAGE_VIEWER, LARGE_SCREENS, "auto");
+  await plugins.chooseSetting(IMAGE_VIEWER, LARGE_SCREENS, "Medium");
+  await plugins.saveSettings(IMAGE_VIEWER);
+  await plugins.close();
+  await app.settings.cancel();
+
+  await app.left.goTo("/work/photos");
+  await app.left.cursorTo("p1.png");
+  await app.left.list.press("F3");
+  const viewer = new ImageViewerPage(page);
+  // Medium is the 1024 rendition, where Auto shows the 2048 one on this window.
+  await viewer.expectDrawn("p1.png", 1024, 394);
 });

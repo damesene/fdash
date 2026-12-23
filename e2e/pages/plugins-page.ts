@@ -94,6 +94,11 @@ export class PluginsPage {
     await this.settingsOf(name).getByLabel(label, { exact: true }).fill(value);
   }
 
+  /** Chooses the option shown as `option` in a choice field of the open settings page. */
+  async chooseSetting(name: string, label: string, option: string): Promise<void> {
+    await this.settingsOf(name).getByLabel(label, { exact: true }).selectOption({ label: option });
+  }
+
   /** A field of the open settings page shows `value` and, under it, `note` (a secret: set or not). */
   async expectSetting(name: string, label: string, value: string, note?: string): Promise<void> {
     const field = this.settingsOf(name).getByLabel(label, { exact: true });

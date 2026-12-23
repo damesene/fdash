@@ -3,6 +3,7 @@ import { ErrorBodySchema, VfsPathSchema } from "../common.ts";
 import { DirectoryListingSchema, EntrySchema } from "../entries.ts";
 import { PixelSizeSchema, PlaceholderSchema } from "../http/rendition-routes.ts";
 import { KeyChordSchema } from "./manifest.ts";
+import { FormValuesSchema } from "./plugin-settings-dto.ts";
 
 /**
  * DRAFT for M5: messages between fdash and a plugin page shown in a sandboxed iframe (viewer, side
@@ -124,6 +125,13 @@ export const FRAME_RPC = {
     params: z.strictObject({ path: VfsPathSchema, edge: z.int().min(1).max(16_384) }),
     result: FrameRenditionSchema,
   },
+  /**
+   * The page's own plugin's settings for the user (capability `frame.settings`): the values of
+   * the fields that are not secret, as the plugins page shows them (a field never saved has its
+   * default); secrets never reach a page. A page reads them when it starts; a change takes effect
+   * the next time the page opens.
+   */
+  "settings.get": { params: z.strictObject({}), result: FormValuesSchema },
 } as const;
 
 export type FrameRpcMethod = keyof typeof FRAME_RPC;
@@ -137,6 +145,7 @@ export const FRAME_RPC_METHODS = Object.keys(FRAME_RPC) as [FrameRpcMethod, ...F
 export const FRAME_CALL_CAPABILITIES = {
   "viewer.showing": "frame.viewer.showing",
   "rendition.url": "frame.renditions",
+  "settings.get": "frame.settings",
 } as const satisfies Partial<Record<FrameRpcMethod, string>>;
 
 export const HostToFrameSchema = z.discriminatedUnion("type", [

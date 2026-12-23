@@ -1,6 +1,5 @@
 {
   "name": "@fdash-app/plugin-file-types",
-  "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "description": "Built-in plugin: the file types fdash knows by default and their icons (declarative only)."

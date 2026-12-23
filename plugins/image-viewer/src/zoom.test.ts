@@ -1,5 +1,6 @@
+import { fitScale } from "@fdash-app/plugin-sdk/web";
 import { describe, expect, it } from "vitest";
-import { FIT, fitScale, percent, pinchZoom, scaleOf, stepZoom } from "./zoom.ts";
+import { FIT, percent, pinchZoom, scaleOf, stepZoom } from "./zoom.ts";
 
 describe("zoom", () => {
   it("fits a large image into the stage and never enlarges a small one", () => {

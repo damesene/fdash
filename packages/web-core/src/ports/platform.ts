@@ -71,10 +71,10 @@ export interface FrameConnection {
   /** The current values of the given `--fd-*` theme tokens where the frame is. */
   theme(names: readonly string[]): Record<string, string>;
   /**
-   * The frame's longer edge in device pixels (its CSS size times the device pixel ratio), the size
-   * a viewer's rendition is asked for while the page loads (ADR-0034, viewer use); 0 unknown.
+   * The frame's CSS size and the device pixel ratio, which a viewer's rendition is fitted to while
+   * the page loads (ADR-0034, viewer use); a size of 0 is unknown.
    */
-  edgeInDevicePixels(): number;
+  frameSize(): { readonly width: number; readonly height: number; readonly devicePixelRatio: number };
   close(): void;
 }
 

@@ -108,6 +108,7 @@ describe("viewersFor", () => {
       page: "ui/index.html",
       readsFiles: false,
       renditions: false,
+      settings: false,
     });
   });
 });

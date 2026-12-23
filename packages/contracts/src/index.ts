@@ -24,6 +24,7 @@ export * from "./plugins/plugin-dto.ts";
 export type * from "./plugins/plugin-module.ts";
 export * from "./plugins/plugin-process.ts";
 export * from "./plugins/plugin-settings-dto.ts";
+export * from "./plugins/rendition-fit.ts";
 export * from "./plugins/runtime-envelope.ts";
 export * from "./plugins/runtime-paths.ts";
 export * from "./settings.ts";

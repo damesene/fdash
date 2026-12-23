@@ -82,7 +82,7 @@ describe("plugin template against the packed SDK", () => {
     await pnpm(project, "exec", "vitest", "run", "--maxWorkers=1");
     await pnpm(project, "run", "build");
     await pnpm(project, "run", "package");
-    packageFile = join(project, "word-count-1.0.0.fdash-plugin");
+    packageFile = join(project, "word-count-1.1.0.fdash-plugin");
   }, 240_000);
 
   afterAll(() => dir.remove());
@@ -95,9 +95,18 @@ describe("plugin template against the packed SDK", () => {
       dependencies: Record<string, string>;
     };
     expect(json.license).toBe("Apache-2.0");
-    expect(Object.keys(json.exports)).toEqual(["./server", "./web", "./testing", "./page/fdash-theme.js"]);
-    // The page head script that applies fdash's theme before the first paint (m6-plan item 17).
-    expect(readdirSync(join(sdk, "page"))).toEqual(["fdash-theme.js"]);
+    expect(Object.keys(json.exports)).toEqual([
+      "./server",
+      "./web",
+      "./testing",
+      "./page/fdash-theme.js",
+      "./page/fdash-page.css",
+      "./vite",
+    ]);
+    // The page head script that applies fdash's theme before the first paint (m6-plan item 17) and
+    // the base styles of every page, and the Vite configuration of pages (m6 item 18, A1).
+    expect(readdirSync(join(sdk, "page")).sort()).toEqual(["fdash-page.css", "fdash-theme.js"]);
+    expect(readdirSync(join(sdk, "build")).sort()).toEqual(["vite.d.ts", "vite.js"]);
     // Published without the repository's source condition, with the contracts at its own version.
     expect(JSON.stringify(json.exports)).not.toContain("@fdash-app/source");
     expect(json.dependencies).toEqual({ "@fdash-app/contracts": "0.5.0" });
@@ -124,7 +133,7 @@ describe("plugin template against the packed SDK", () => {
     const bytes = readFileSync(packageFile);
     const staged = unwrap(
       await manager.stageInstall({
-        fileName: "word-count-1.0.0.fdash-plugin",
+        fileName: "word-count-1.1.0.fdash-plugin",
         sizeBytes: bytes.length,
         data: (async function* () {
           yield new Uint8Array(bytes);
@@ -133,7 +142,7 @@ describe("plugin template against the packed SDK", () => {
     );
     expect(staged).toMatchObject({
       pluginId: "word-count",
-      version: "1.0.0",
+      version: "1.1.0",
       permissions: { fs: "read", network: [] },
     });
     unwrap(await manager.commit(staged.token));
@@ -146,7 +155,7 @@ describe("plugin template against the packed SDK", () => {
     expect(discovered).toMatchObject([
       { kind: "valid", source: "installed", manifest: { id: "word-count" } },
     ]);
-    const location = join(pluginsDir, "word-count", "1.0.0");
+    const location = join(pluginsDir, "word-count", "1.1.0");
     expect(readdirSync(location, { recursive: true }).map(String).sort()).toEqual([
       "LICENSE",
       "README.md",
@@ -155,6 +164,7 @@ describe("plugin template against the packed SDK", () => {
       "dist/ui",
       "dist/ui/assets",
       expect.stringMatching(/^dist\/ui\/assets\/index-[\w-]+\.js$/),
+      "dist/ui/fdash-page.css",
       "dist/ui/fdash-theme.js",
       "dist/ui/index.html",
       "icons",
@@ -180,7 +190,7 @@ describe("plugin template against the packed SDK", () => {
     try {
       const spec = {
         pluginId: "word-count",
-        version: "1.0.0",
+        version: "1.1.0",
         location,
         serverEntry: "dist/server.js",
         runtime: "js" as const,

@@ -1,6 +1,5 @@
 {
   "name": "fdash-plugin-word-count",
-  "version": "1.0.0",
   "license": "Apache-2.0",
   "private": true,
   "description": "Template for fdash plugins: counts lines and words of text files (a command, a task with a report, a viewer page).",

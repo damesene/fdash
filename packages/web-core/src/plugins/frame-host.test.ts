@@ -14,10 +14,27 @@ const RENDITION = {
   placeholder: { format: "thumbhash", value: "1QcSHQRnh493V4dIh4eXh1h4kJUI" },
 };
 
-function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer", renditionEdge?: number) {
+/** A rendition answer without the source's size (a file fdash made no rendition of yet). */
+const UNSIZED = {
+  url: RENDITION.url,
+  edge: RENDITION.edge,
+  placeholder: RENDITION.placeholder,
+};
+
+/** A desktop viewer's frame: its longer edge 1920 at ratio 1. */
+const DESKTOP = { width: 1920, height: 1080, devicePixelRatio: 1 };
+
+function setup(
+  readsFiles = true,
+  slot: "viewer" | "sidePanel" = "viewer",
+  renditionFrame?: { width: number; height: number; devicePixelRatio: number },
+  rendition: unknown = RENDITION,
+  prefetchSettings = false,
+) {
   const posted: HostToFrame[] = [];
   const keys: string[] = [];
   const called: string[] = [];
+  const edges: number[] = [];
   let left = 0;
   const answer = (name: string, value: unknown) => async () => {
     called.push(name);
@@ -31,7 +48,16 @@ function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer", rendi
     openPath: answer("openPath", null),
     showMessage: answer("showMessage", null),
     showing: answer("showing", null),
-    rendition: answer("rendition", RENDITION),
+    settings: answer("settings", { smallScreenSize: "auto" }),
+    rendition: async (_path, edge) => {
+      called.push("rendition");
+      edges.push(edge);
+      // The core's bucket: the smallest of 1024 and 2048 at least as large (the RENDITION's size).
+      return {
+        ok: true as const,
+        value: edge <= 1024 ? { ...(rendition as object), edge: 1024 } : rendition,
+      };
+    },
   };
   const host = new FrameHost({
     token: TOKEN,
@@ -44,7 +70,8 @@ function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer", rendi
       file: { path: PATH, displayName: "a.txt", size: 5 },
     },
     readsFiles,
-    ...(renditionEdge === undefined ? {} : { renditionEdge }),
+    ...(renditionFrame === undefined ? {} : { renditionFrame }),
+    prefetchSettings,
     calls,
     post: (message) => posted.push(message),
     onKey: (chord) => keys.push(chord),
@@ -63,7 +90,7 @@ function setup(readsFiles = true, slot: "viewer" | "sidePanel" = "viewer", rendi
     host.receive({ type: "ready", protocolVersion: 2 });
     posted.length = 0;
   };
-  return { host, posted, keys, called, prefetched, settle, ready, left: () => left };
+  return { host, posted, keys, called, edges, prefetched, settle, ready, left: () => left };
 }
 
 describe("FrameHost", () => {
@@ -83,7 +110,7 @@ describe("FrameHost", () => {
         locale: "en",
         appKeys: ["Escape", "F3"],
         file: { path: PATH, displayName: "a.txt", size: 5 },
-        capabilities: ["frame.viewer.showing", "frame.renditions"],
+        capabilities: ["frame.viewer.showing", "frame.renditions", "frame.settings"],
       },
     ]);
     host.theme({ "--fd-bg": "#000" });
@@ -129,11 +156,11 @@ describe("FrameHost", () => {
   });
 
   it("asks for the viewer's rendition at the frame's size while it loads and sends it in init", async () => {
-    const { host, posted, called, prefetched, settle } = setup(true, "viewer", 1920);
+    const { host, posted, called, prefetched, settle } = setup(true, "viewer", DESKTOP, UNSIZED);
     expect(prefetched).toEqual(["fileUrl", "rendition"]);
     await settle();
     host.receive({ type: "ready", protocolVersion: 2 });
-    expect(posted[0]).toMatchObject({ type: "init", rendition: RENDITION });
+    expect(posted[0]).toMatchObject({ type: "init", rendition: UNSIZED });
     // Used once: the page's own call reaches the core.
     posted.length = 0;
     host.receive({
@@ -145,11 +172,11 @@ describe("FrameHost", () => {
     });
     await settle();
     expect(called).toEqual(["rendition"]);
-    expect(posted).toEqual([{ type: "rpc.result", id: 1, result: RENDITION }]);
+    expect(posted).toEqual([{ type: "rpc.result", id: 1, result: { ...UNSIZED, edge: 1024 } }]);
   });
 
   it("answers the page's first rendition.url from the prefetch when its size covers the ask", async () => {
-    const covered = setup(true, "viewer", 1920);
+    const covered = setup(true, "viewer", DESKTOP, UNSIZED);
     covered.ready();
     const ask = (edge: number) => ({
       type: "rpc.call",
@@ -161,20 +188,39 @@ describe("FrameHost", () => {
     covered.host.receive(ask(1500));
     await covered.settle();
     expect(covered.called).toEqual([]);
-    expect(covered.posted).toEqual([{ type: "rpc.result", id: 1500, result: RENDITION }]);
+    expect(covered.posted).toEqual([{ type: "rpc.result", id: 1500, result: UNSIZED }]);
 
     // Asked larger than the prefetched size (a 4K screen's stage): the core is asked.
-    const larger = setup(true, "viewer", 1920);
+    const larger = setup(true, "viewer", DESKTOP, UNSIZED);
     larger.ready();
     larger.host.receive(ask(3000));
     await larger.settle();
     expect(larger.called).toEqual(["rendition"]);
   });
 
+  it("fits the first rendition to the source when fdash knows its size (ADR-0034, viewer use)", async () => {
+    // A 4:3 photo in a 1280 x 720 desktop frame is drawn 960 x 720: 1024, not 2048.
+    const desktop = setup(true, "viewer", { width: 1280, height: 720, devicePixelRatio: 1 });
+    await desktop.settle();
+    desktop.host.receive({ type: "ready", protocolVersion: 2 });
+    expect(desktop.edges).toEqual([1280, 960]);
+    expect(desktop.posted[0]).toMatchObject({ type: "init", rendition: { ...RENDITION, edge: 1024 } });
+    // A phone-sized frame asks 1024 at most, landscape or portrait, whatever its pixel ratio.
+    const phone = { width: 412, height: 839, devicePixelRatio: 2.625 };
+    for (const pixelSize of [
+      { width: 4000, height: 3000 },
+      { width: 3000, height: 4000 },
+    ]) {
+      const page = setup(true, "viewer", phone, { ...RENDITION, pixelSize });
+      await page.settle();
+      expect(page.edges).toEqual([1024]);
+    }
+  });
+
   it("asks for no rendition unless the plugin uses frame.renditions, and none without file access", async () => {
     expect(setup(true, "viewer").prefetched).toEqual(["fileUrl"]);
-    expect(setup(true, "sidePanel", 1920).prefetched).toEqual([]);
-    const { host, posted, called, settle, ready } = setup(false, "viewer", 1920);
+    expect(setup(true, "sidePanel", DESKTOP).prefetched).toEqual([]);
+    const { host, posted, called, settle, ready } = setup(false, "viewer", DESKTOP);
     ready();
     host.receive({
       type: "rpc.call",
@@ -186,6 +232,21 @@ describe("FrameHost", () => {
     await settle();
     expect(called).toEqual([]);
     expect(posted).toMatchObject([{ type: "rpc.error", id: 4, error: { code: "PERMISSION_DENIED" } }]);
+  });
+
+  it("reads the plugin's settings while the page loads and answers settings.get with them once", async () => {
+    const page = setup(false, "viewer", undefined, RENDITION, true);
+    expect(page.prefetched).toEqual(["settings"]);
+    page.ready();
+    const ask = (id: number) => ({ type: "rpc.call", token: TOKEN, id, method: "settings.get", params: {} });
+    page.host.receive(ask(1));
+    await page.settle();
+    expect(page.called).toEqual([]);
+    expect(page.posted).toEqual([{ type: "rpc.result", id: 1, result: { smallScreenSize: "auto" } }]);
+    // A later call reads them again; a page without the prefetch asks when it calls.
+    page.host.receive(ask(2));
+    await page.settle();
+    expect(page.called).toEqual(["settings"]);
   });
 
   it("asks for no content URL for a page that may not read files or is not a viewer", () => {

@@ -76,3 +76,22 @@ OQ-2 (ADR-0009) left to M5. Three facts shape the answer:
   `testing` (STATUS "To confirm afterwards").
 - The Docker build copies `templates/plugin/package.json` so the frozen workspace install finds
   every project.
+
+## Amendment: the page shell and the page build in the SDK (2026-12-23, m6 item 18, A1 and A2)
+
+The three built-in viewers and the template had copied their page shell (base styles, header,
+start, file URL renewal) and their page build, and the copies diverged. The SDK now holds them:
+
+- `page/fdash-page.css` (export `./page/fdash-page.css`), the base styles beside `fdash-theme.js`.
+- `@fdash-app/plugin-sdk/vite` (`build/vite.js` with `build/vite.d.ts`, plain JavaScript so a
+  config loads it without building the SDK): `pageViteConfig(extra)` is decision 4's page build,
+  `extra` merged with Vite's `mergeConfig`. It is build-time code for Node with `vite` as an
+  optional peer dependency, apart from the runtime entries (`server`, `web`, `testing`), which
+  stay free of Node types. Unlike the rejected build CLI it adds no command and no bundler: a
+  plugin still owns its Vite configuration and its build script.
+- In the `web` entry: `fileAccess` (one rule for renewing a content URL), `viewerChrome`,
+  `openViewer`, `pageElement` and `contentRangeTotal`.
+
+These are additions, so the SDK stays 0.5.0 (unpublished; as for `frame.v2` and the rendition
+fields). A plugin's version lives in its manifest only: `package.json` of the built-in plugins
+and the template has none (`tooling/architecture/src/plugin-pages.test.ts`).

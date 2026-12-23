@@ -8,12 +8,18 @@ import ts from "typescript";
  * can prove each one fails on a violation.
  */
 
-/** The one allowed style file. */
+/** The one allowed style file of the app. */
 export const THEME_CSS = "packages/ui-kit/src/theme.css";
 
-/** `.css` files other than the theme (paths relative to the repo). */
+/**
+ * The base styles of plugin pages, which are not the app: plain pages in sandboxed frames without
+ * Tailwind, built by plugins (external ones too) with the SDK's files (m6 item 18, A1).
+ */
+const PLUGIN_PAGE_CSS = "packages/plugin-sdk/page/fdash-page.css";
+
+/** `.css` files other than the theme and the plugin page base (paths relative to the repo). */
 export function strayCssFiles(files: readonly string[]): string[] {
-  return files.filter((file) => file.endsWith(".css") && file !== THEME_CSS);
+  return files.filter((file) => file.endsWith(".css") && file !== THEME_CSS && file !== PLUGIN_PAGE_CSS);
 }
 
 /** At-rules the theme may use, with the preludes they may carry when they open a block. */

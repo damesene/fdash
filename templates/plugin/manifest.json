@@ -1,7 +1,7 @@
 {
   "id": "word-count",
   "name": "Word count",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "sdk": "^0.5.0",
   "description": "Counts the lines and words of text files: as a report for the selection, and in a viewer page.",
   "entry": { "server": "dist/server.js" },
