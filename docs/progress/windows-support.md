@@ -22,6 +22,20 @@ shows those lines and the log file's path and opens the log folder (docs/archite
 app", "Logs"). The cause of the first Windows failure is still unknown: the log of the next run
 names it.
 
+## Windows CI
+
+The `windows` job of `.github/workflows/ci.yml` (windows-latest, Node 26, every push to dev and
+main and every pull request) runs `tsc -b`, the `unit`, `web`, `node` and `process` suites, each
+in its own step that also runs after an earlier one failed, then builds the app and starts the
+desktop app as a smoke test (`pnpm test:e2e:desktop`: the core starts in its utility process, a
+folder is listed, a copy job runs in a forked worker). On a failure it prints the desktop log and
+keeps it with the Playwright traces as the `windows-desktop` artifact. Vitest reports with the
+`default` reporter (every failure repeated at the end) and `github-actions` (annotations and a job
+summary).
+
+The job is experimental: `continue-on-error: true` and not in the `ci` job's needs, so it cannot
+block a merge yet. Once it is green, drop `continue-on-error` and add it to `ci`'s needs.
+
 ## Findings
 
 Status: **fixed** (changed and tested on Linux, Windows behaviour simulated where possible),
