@@ -7,6 +7,7 @@ import {
   filterCommands,
   filterNarrowing,
   findTab,
+  folderOf,
   type ListingNarrowing,
   NO_FILTERS,
   panelOf,
@@ -71,7 +72,7 @@ export class FilterRuntime implements ModuleInstance, FilterInputSource {
   /** The narrowing of a tab's view; one object per query, so views keep their rows meanwhile. */
   readonly narrowing = (tab: TabState): ListingNarrowing | null => {
     const filter = this.#snapshot.filters[tab.id];
-    if (filter === undefined || !sameLocation(filter.location, tab.location)) return null;
+    if (filter === undefined || !sameLocation(filter.location, folderOf(tab))) return null;
     if (!this.#narrowings.has(filter.query)) this.#narrowings.set(filter.query, filterNarrowing(filter));
     return this.#narrowings.get(filter.query) ?? null;
   };

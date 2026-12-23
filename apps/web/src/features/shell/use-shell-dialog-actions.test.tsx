@@ -26,10 +26,7 @@ const shown: UserSettingsDto = {
 };
 const draft: SettingsDraft = {
   shown,
-  theme: "dark",
-  dateFormat: "iso",
-  sizeFormat: "binary",
-  showHidden: true,
+  user: { ...shown, theme: "dark", dateFormat: "iso", showHidden: true },
   device: { ...DEFAULT_DEVICE_SETTINGS, layout: "single" },
 };
 
@@ -52,33 +49,30 @@ describe("useShellDialogActions: pages opened from Settings (M4-10)", () => {
   it("brings Settings back with its unsaved edits when the shortcuts page is cancelled", () => {
     const { result } = setup();
     act(() => result.current.openSettings());
-    act(() => result.current.openShortcuts(draft));
-    expect(result.current.settingsOpen).toBe(false);
-    expect(result.current.shortcutsOpen).toBe(true);
-    act(() => result.current.closeShortcuts());
-    expect(result.current.shortcutsOpen).toBe(false);
-    expect(result.current.settingsOpen).toBe(true);
+    act(() => result.current.openPage("shortcuts", draft));
+    expect(result.current.open).toBe("shortcuts");
+    act(() => result.current.closePage());
+    expect(result.current.open).toBe("settings");
     expect(result.current.settingsDraft).toBe(draft);
   });
 
   it("brings Settings back with its edits after the action bar page saved", () => {
     const { result } = setup();
     act(() => result.current.openSettings());
-    act(() => result.current.openActionBar(draft));
+    act(() => result.current.openPage("actionBar", draft));
     act(() => result.current.saveActionBar({ browsing: ["folder.create"], selection: [] }));
-    expect(result.current.actionBarOpen).toBe(false);
-    expect(result.current.settingsOpen).toBe(true);
+    expect(result.current.open).toBe("settings");
     expect(result.current.settingsDraft).toBe(draft);
   });
 
   it("forgets the edits when Settings closes, and opens fresh next time", () => {
     const { result } = setup();
     act(() => result.current.openSettings());
-    act(() => result.current.openShortcuts(draft));
-    act(() => result.current.closeShortcuts());
+    act(() => result.current.openPage("shortcuts", draft));
+    act(() => result.current.closePage());
     act(() => result.current.closeSettings());
     expect(result.current.settingsDraft).toBeNull();
-    act(() => result.current.openShortcuts(draft));
+    act(() => result.current.openPage("shortcuts", draft));
     act(() => result.current.openSettings());
     expect(result.current.settingsDraft).toBeNull();
   });

@@ -1,5 +1,6 @@
-import { Menu, type MenuItem } from "@fdash-app/ui-kit";
+import { Menu } from "@fdash-app/ui-kit";
 import { hotlistItems, hotlistTarget } from "@fdash-app/web-core";
+import { commandItem } from "../command-items.ts";
 import type { BookmarksState, OpenHotlist } from "./bookmarks-state.ts";
 
 export interface HotlistMenuProps {
@@ -13,18 +14,16 @@ export interface HotlistMenuProps {
  * command by id, a bookmark with it as `targetItem`.
  */
 export function HotlistMenu({ runtime, hotlist }: HotlistMenuProps) {
-  const { t, commandState, run } = runtime.host;
+  const { t, run } = runtime.host;
   const entries = hotlistItems(runtime.bookmarks, runtime.activeLocation());
-  const items = entries.map((item): MenuItem => {
-    const state = commandState(item.commandId, hotlistTarget(item));
-    return {
+  const items = entries.map((item) =>
+    commandItem(runtime.host, item.commandId, {
       id: item.id,
       label: item.bookmark === undefined ? t(item.labelKey ?? item.commandId) : runtime.nameOf(item.bookmark),
-      icon: state.icon,
-      disabled: !state.enabled,
-      ...(item.separatorBefore === true ? { separatorBefore: true } : {}),
-    };
-  });
+      extra: hotlistTarget(item),
+      separatorBefore: item.separatorBefore === true,
+    }),
+  );
   return (
     <Menu
       label={t("hotlist.title")}

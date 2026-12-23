@@ -12,11 +12,11 @@ A: the worst places, fixed first; B: further places, planned after A.
 | A4  | Hand-built `BrowseContext` fixtures in about 13 tests.                                                                                                                                                                                                                                                                                            | Done 2026-12-23 (decisions-log)                          |
 | A5  | Job action tables: the names, lead glyphs and text buttons of core job commands in three apps/web tables (`NAMES`, `LEADS`, `ACTIONS`) apart from the module model, with a silent fallback to the raw id.                                                                                                                                         | Done 2026-12-23 (decisions-log)                          |
 | A6  | Module leaks: a core table mapped the `tabSet` namespace to a shortcuts group, and core tests named module commands (`tabSet.undo`, `tabSet.save`).                                                                                                                                                                                               | Done 2026-12-23 (decisions-log)                          |
-| B1  | Settings fields spelled out in several places.                                                                                                                                                                                                                                                                                                    | Planned                                                  |
-| B2  | Shell dialogs as six booleans.                                                                                                                                                                                                                                                                                                                    | Planned                                                  |
-| B3  | Module menus rebuild command items by hand.                                                                                                                                                                                                                                                                                                       | Planned                                                  |
-| B4  | About 50 files read `tab.location` directly; first step of ADR-0038: `folderOf(tab)`.                                                                                                                                                                                                                                                             | Planned                                                  |
-| B5  | `AppShell` and `useShellContext` are hubs; `places` sits in the generic `LayoutProps`.                                                                                                                                                                                                                                                            | Planned                                                  |
+| B1  | Settings fields spelled out in several places.                                                                                                                                                                                                                                                                                                    | Done 2026-12-23 (`settings-fields.test.ts`)              |
+| B2  | Shell dialogs as six booleans.                                                                                                                                                                                                                                                                                                                    | Done 2026-12-23 (`dialog-flags.test.ts`)                 |
+| B3  | Module menus rebuild command items by hand.                                                                                                                                                                                                                                                                                                       | Done 2026-12-23 (`command-items.test.ts`)                |
+| B4  | About 50 files read `tab.location` directly; first step of ADR-0038: `folderOf(tab)`.                                                                                                                                                                                                                                                             | Done 2026-12-23 (`tab-folder.test.ts`)                   |
+| B5  | `AppShell` and `useShellContext` are hubs; `places` sits in the generic `LayoutProps`.                                                                                                                                                                                                                                                            | Done 2026-12-23 (`layout-props.test.ts`, hub budget)     |
 | B6  | `docs/architecture.md` is too detailed: it changes in about a third of the commits.                                                                                                                                                                                                                                                               | Planned                                                  |
 | B7  | A hand-written client method per route.                                                                                                                                                                                                                                                                                                           | Planned                                                  |
 
@@ -51,3 +51,60 @@ A: the worst places, fixed first; B: further places, planned after A.
   web-core and fails on a spelt-out input name (`"fine" | "coarse"`, a `?? "fine"` default) outside
   the allow-list; a new rule fails on importing `Dialog` or `Sheet` from ui-kit in apps/web outside
   `DIALOG_ALLOW_LIST` (empty), each proven to fail on a violation.
+- B1: the settings the dialog edits are data in web-core (`packages/web-core/src/settings/`):
+  `USER_SETTING_FIELDS` and `DEVICE_SETTING_FIELDS` (next to `DeviceSettings`) list each field's key, label string and, for
+  a choice, its options with their strings (option values typed against the setting). The dialog
+  draws them with one control (`apps/web/src/ui/setting-field.tsx`), its draft is the shown and the
+  edited settings (`SettingsDraft { shown, user, device }`), the patch and "device changed" come
+  from `changedSettings`, and `decodeDeviceSettings` reads a stored device choice by the same
+  options. A new choice setting is its type, its default and one table line plus its strings
+  (before: also a state hook, a draft field, a patch line, a comparison, a select with options and
+  a list of allowed values for the decoder). Check: `tooling/architecture/src/settings-fields.test.ts`
+  fails when a file of the settings editor names a field of the tables or spells out an `<option>`
+  outside the generic control, proven on a violation. Not changed: the default user settings
+  still exist twice, in `application` (server) and `apps/web` (`DEFAULT_SETTINGS`, until loaded),
+  as apps/web may not import `application`.
+- B2: the shell's dialogs are one value: `ShellDialog` (`"settings" | "about" | SettingsPage`) in
+  `apps/web/src/features/shell/use-shell-dialog-actions.ts`, with `open` (the dialog shown or
+  `null`), `openPage(page, draft)` and `closePage()` for the pages the settings dialog gives way to,
+  and `SETTINGS_PAGES` (their order and button strings), from which the settings dialog draws its
+  page buttons and calls `onOpenPage(page, draft)` (before: four `onOpen<Page>` props, four pairs
+  of open and close functions and six booleans, each also listed in `shellDialogOpen`, which is now
+  `open !== null`). A new page is a member of `SettingsPage`, a line in `SETTINGS_PAGES` and its
+  view in `ShellDialogs`. Check: `tooling/architecture/src/dialog-flags.test.ts` fails on a React
+  state named `<something>Open` in apps/web production code, proven on a violation and on the old
+  hook (six violations).
+- B3: a module shows a command as an item through `commandItem(host, commandId, { id, label,
+  extra, separatorBefore })` (a `MenuItem` or a menu item's trailing button) and
+  `commandChoiceAction` (a button after a choice, which runs the command) in
+  `apps/web/src/modules/command-items.ts`; the icon and whether the command can run come from the
+  command there. The hotlist menu, the tab sets menu and places choices, the bookmarks section and
+  Clear finished use them (before: each read `commandState` and spelt out `icon`, `disabled`, the
+  `Glyph` and the run). Check: `tooling/architecture/src/command-items.test.ts` fails, in a module's
+  production code, on reading `commandState` and on an object literal with both `icon` and
+  `disabled`, proven on a violation and on the three old files.
+- B4: code outside the workspace model reads the folder a tab shows only through
+  `folderOf(tab)` (and `tabFolders(tabs)` for the folders of several tabs, roots overview left
+  out) in `packages/web-core/src/workspace/workspace-state.ts`; 34 production files of web-core
+  and apps/web moved to it. It is the first step of ADR-0038: when a tab becomes
+  `{ id, kind, data }`, `folderOf` asks the tab's kind and a tab of another kind answers the folder
+  it belongs to, so its callers stay. It takes `Pick<TabState, "location">` today. Check:
+  `tooling/architecture/src/tab-folder.test.ts` fails on `.location` read from a value that names a
+  tab (an identifier containing "tab", `activeTab(...)`, `findTab(...)`, `...tabs[i]`) in
+  production code of web-core and apps/web outside `packages/web-core/src/workspace/`, proven on a
+  violation and on the old tree (over 40 reads). Syntactic, so a tab held in a variable named
+  otherwise is not seen (the one such variable, `previous` in `navigation/replay.ts`, is now
+  `previousTab`); tests may still read the field.
+- B5: `places` left the generic `LayoutProps`: the shell keeps which of a layout's own views is
+  shown as one generic slot, `LayoutProps.surface` (`useLayoutSurface`, web-core `LayoutSurface`,
+  today `"places"`), and the command context's `showSurface(surface)` replaced
+  `showPlacesDrawer`. The hubs are split by meaning: `useShell` (`features/shell/use-shell.ts`)
+  wires the shell's state and services and `AppShell` only draws them (300 to 148 lines of code);
+  `useShellContext` (284 to 194) takes the jobs panel as one `corner` and the views it opens as one
+  `ShellViews` group instead of 16 separate dependencies, with its job part in `job-context.ts`
+  and the core's command list in `core-commands.ts`. Checks: `max-lines` holds the four hub files
+  (`app-shell.tsx`, `use-shell.ts`, `use-shell-context.ts`, `layout-props.ts`) to 220 lines of
+  code (`eslint.config.mjs` `HUB_FILES`, proven in `max-lines.test.ts`), and
+  `tooling/architecture/src/layout-props.test.ts` fails on a `LayoutProps` field named after one
+  layout's part (a drawer, a pager, `places`), proven on a violation. No other agent had split
+  `app-shell.tsx` when this started (checked with `git log --all`).

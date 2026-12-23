@@ -9,7 +9,7 @@
 import type { BookmarkDto, VfsPathDto } from "@fdash-app/contracts";
 import type { BrowseCommand, BrowseContext } from "../../commands/browse-context.ts";
 import { go } from "../../commands/navigation.ts";
-import { activeTab } from "../../workspace/workspace-state.ts";
+import { activeTab, folderOf } from "../../workspace/workspace-state.ts";
 import { findBookmark, isBookmarked } from "./bookmark-list.ts";
 
 /** What the commands need from the app's half of the module. */
@@ -22,7 +22,7 @@ export interface BookmarkControls {
   readonly openHotlist: () => void;
 }
 
-const folder = (context: BrowseContext): VfsPathDto | null => activeTab(context.workspace).location;
+const folder = (context: BrowseContext): VfsPathDto | null => folderOf(activeTab(context.workspace));
 
 /** The module's commands, built for its controls (`commands` of `BOOKMARKS_MODULE`). */
 export function bookmarkCommands(controls: BookmarkControls): readonly BrowseCommand[] {

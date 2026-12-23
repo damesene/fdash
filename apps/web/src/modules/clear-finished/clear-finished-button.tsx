@@ -1,4 +1,5 @@
 import { Button } from "@fdash-app/ui-kit";
+import { commandItem } from "../command-items.ts";
 import type { ModuleHost } from "../web-module.ts";
 
 /**
@@ -6,13 +7,10 @@ import type { ModuleHost } from "../web-module.ts";
  * runs `jobs.clearFinished`; disabled while no done or cancelled job is listed.
  */
 export function ClearFinishedButton({ host }: { readonly host: ModuleHost }) {
+  const item = commandItem(host, "jobs.clearFinished", { label: host.t("jobs.clearFinished") });
   return (
-    <Button
-      size="sm"
-      disabled={!host.commandState("jobs.clearFinished").enabled}
-      onClick={() => host.run("jobs.clearFinished")}
-    >
-      {host.t("jobs.clearFinished")}
+    <Button size="sm" disabled={item.disabled} onClick={() => host.run(item.id)}>
+      {item.label}
     </Button>
   );
 }

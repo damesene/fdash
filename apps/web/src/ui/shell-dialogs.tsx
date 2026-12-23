@@ -6,10 +6,12 @@ import {
   type CommandRegistry,
   commandTitle,
   type DeviceSettings,
+  folderOf,
   groupedTitle,
   type Keymap,
   pluginBarCommandIds,
   type SelectionInfo,
+  tabFolders,
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import type { useClipboard } from "../features/clipboard/use-clipboard.ts";
@@ -79,12 +81,7 @@ export function shellDialogOpen(
     open.menu !== null ||
     open.picker.request !== null ||
     open.clipboard.choice !== null ||
-    open.dialogs.settingsOpen ||
-    open.dialogs.shortcutsOpen ||
-    open.dialogs.actionBarOpen ||
-    open.dialogs.aboutOpen ||
-    open.dialogs.pluginsOpen ||
-    open.dialogs.fileTypesOpen ||
+    open.dialogs.open !== null ||
     open.info !== null
   );
 }
@@ -93,7 +90,7 @@ export function shellDialogOpen(
 export function ShellDialogs(props: ShellDialogsProps) {
   const { t, menu, commandContext: context, clipboard, dialogs } = props;
   const workspace = context.workspace;
-  const openTabs = allTabs(workspace).flatMap((tab) => (tab.location === null ? [] : [tab.location]));
+  const openTabs = tabFolders(allTabs(workspace));
   const { hasDraft } = props;
   const pluginsAttention = context.restartPending === true ? t("plugins.restart.notice") : undefined;
   const open = (path: VfsPathDto) => {
@@ -119,7 +116,7 @@ export function ShellDialogs(props: ShellDialogsProps) {
           label={
             menu.kind === "tab"
               ? t("tabMenu.title", {
-                  name: tabTitle(activeTab(workspace).location, props.roots, t("panel.roots")),
+                  name: tabTitle(folderOf(activeTab(workspace)), props.roots, t("panel.roots")),
                 })
               : t(`menus.${menu.kind}`)
           }
@@ -155,22 +152,19 @@ export function ShellDialogs(props: ShellDialogsProps) {
           onAnswer={clipboard.answer}
         />
       )}
-      {dialogs.settingsOpen ? (
+      {dialogs.open === "settings" ? (
         <SettingsDialog
           settings={props.settings}
           deviceSettings={props.deviceSettings}
           saving={props.saving}
           onClose={dialogs.closeSettings}
           onSave={dialogs.saveSettings}
-          onOpenShortcuts={dialogs.openShortcuts}
-          onOpenActionBar={dialogs.openActionBar}
-          onOpenPlugins={dialogs.openPlugins}
-          onOpenFileTypes={dialogs.openFileTypes}
+          onOpenPage={dialogs.openPage}
           {...(pluginsAttention === undefined ? {} : { pluginsAttention })}
           {...(dialogs.settingsDraft === null ? {} : { draft: dialogs.settingsDraft })}
         />
       ) : null}
-      {dialogs.shortcutsOpen ? (
+      {dialogs.open === "shortcuts" ? (
         <ShortcutsDialog
           commands={props.registry.all().map((command) => ({
             id: command.id,
@@ -179,11 +173,11 @@ export function ShellDialogs(props: ShellDialogsProps) {
           }))}
           keymap={props.settings.keymap}
           saving={props.saving}
-          onClose={dialogs.closeShortcuts}
+          onClose={dialogs.closePage}
           onSave={dialogs.saveShortcuts}
         />
       ) : null}
-      {dialogs.actionBarOpen ? (
+      {dialogs.open === "actionBar" ? (
         <ActionBarDialog
           order={props.actionBar.order}
           slots={props.actionBar.slots}
@@ -193,21 +187,21 @@ export function ShellDialogs(props: ShellDialogsProps) {
           pluginCommandIds={pluginBarCommandIds(props.registry.all())}
           registered={(commandId) => props.registry.get(commandId) !== undefined}
           saving={props.saving}
-          onClose={dialogs.closeActionBar}
+          onClose={dialogs.closePage}
           onSave={dialogs.saveActionBar}
         />
       ) : null}
-      {dialogs.aboutOpen ? (
+      {dialogs.open === "about" ? (
         <AboutDialog onClose={dialogs.closeAbout} desktopVersion={dialogs.desktopVersion} />
       ) : null}
-      {dialogs.pluginsOpen ? (
-        <PluginsDialog onClose={dialogs.closePlugins} pickFiles={dialogs.pickFiles} notify={dialogs.notify} />
+      {dialogs.open === "plugins" ? (
+        <PluginsDialog onClose={dialogs.closePage} pickFiles={dialogs.pickFiles} notify={dialogs.notify} />
       ) : null}
-      {dialogs.fileTypesOpen ? (
+      {dialogs.open === "fileTypes" ? (
         <FileTypesDialog
           input={context.input}
           sections={props.modules.fileTypesSections()}
-          onClose={dialogs.closeFileTypes}
+          onClose={dialogs.closePage}
         />
       ) : null}
       {props.info === null ? null : (

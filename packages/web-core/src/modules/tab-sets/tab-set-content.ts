@@ -9,6 +9,7 @@ import {
   type PanelIndex,
   sameLocation,
   type TabDefaults,
+  tabFolders,
   type WorkspaceAction,
   type WorkspaceState,
 } from "../../workspace/workspace-state.ts";
@@ -19,8 +20,7 @@ export interface TabSetContent {
 
 /** The folders of the open tabs, per panel and in tab order. */
 export function tabSetOf(workspace: WorkspaceState): TabSetContent {
-  const folders = (index: 0 | 1) =>
-    workspace.panels[index].tabs.flatMap((tab) => (tab.location === null ? [] : [tab.location]));
+  const folders = (index: 0 | 1) => tabFolders(workspace.panels[index].tabs);
   return { panels: [folders(0), folders(1)] };
 }
 
@@ -51,9 +51,7 @@ export function addTabSet(
   defaults: TabDefaults,
 ): readonly WorkspaceAction[] {
   const add = (panel: PanelIndex): WorkspaceAction[] => {
-    const open: VfsPathDto[] = workspace.panels[panel].tabs.flatMap((tab) =>
-      tab.location === null ? [] : [tab.location],
-    );
+    const open: VfsPathDto[] = tabFolders(workspace.panels[panel].tabs);
     const room = MAX_TABS_PER_PANEL - workspace.panels[panel].tabs.length;
     const added: VfsPathDto[] = [];
     for (const location of tabSet.panels[panel]) {
