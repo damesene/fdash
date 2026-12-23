@@ -48,10 +48,10 @@ const capabilityToken = new FakeUrlSigner().sign(
   JSON.stringify({ v: 1, p: fileText, u: OWNER_IDENTITY.id, g: PLUGIN, e: Number.MAX_SAFE_INTEGER }),
 );
 
-/** A rendition token for the seeded file, as the fixture's `FakeUrlSigner` signs it. */
+/** A rendition token for the seeded file, as the fixture's `FakeUrlSigner` signs it; it never expires. */
 const renditionToken = new FakeUrlSigner().sign(
   JSON.stringify({
-    v: "r1",
+    v: "r2",
     p: fileText,
     u: OWNER_IDENTITY.id,
     s: 1,
@@ -60,6 +60,7 @@ const renditionToken = new FakeUrlSigner().sign(
     n: "1.0.0",
     r: "text",
     e: 128,
+    x: Number.MAX_SAFE_INTEGER,
   }),
 );
 

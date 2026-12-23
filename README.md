@@ -5,22 +5,60 @@ from a browser on desktop and on mobile: two keyboard-driven panels with tabs on
 swipeable panel on phones, background jobs (copy, move, delete, upload) in isolated processes, and
 plugins installed without rebuilding the application.
 
-**Status:** pre-release. Milestones M0 to M4 are done, M5 (plugins) is in progress and M6
-(hardening and release) is being prepared. See [`docs/progress/STATUS.md`](docs/progress/STATUS.md)
-and the approved plan in [`docs/brief.md`](docs/brief.md). Released images are published to
-Docker Hub (`damson/fdash`) and GHCR (`ghcr.io/damesene/fdash`) for amd64 and arm64; until the
-first release (v0.9.0), build the image from this repository (below).
+**Status:** first release, **fdash 0.9.0** (server and web app) and **fdash desktop 0.1.0**
+(preview). Versions before 1.0 may still change stored formats (see [Upgrades](#upgrades)). The
+approved plan is [`docs/brief.md`](docs/brief.md), the progress
+[`docs/progress/STATUS.md`](docs/progress/STATUS.md).
 
-A **desktop app** (Electron, release line `desktop-v*`, first `desktop-v0.1.0`) runs the same core
-on your own computer without Docker, a port or a proxy: unsigned preview builds for Linux
-(AppImage, deb), macOS (dmg) and Windows (experimental). It keeps its data in the OS's application
-data folder and starts with your home folder as its root; add roots in `core/fdash.yaml` there
-(the configuration file described below). See [`docs/releasing.md`](docs/releasing.md)
-"Desktop line". Its log is `logs/fdash.log` in the same folder (on Windows
-`%APPDATA%\fdash\logs\fdash.log`); when the app cannot start, its error dialog shows the latest
-errors and opens that folder. **Windows status:** the core has not yet been seen running on
-Windows; a Windows CI job is being brought to green, and the known differences and fixes are
-listed in [`docs/progress/windows-support.md`](docs/progress/windows-support.md).
+## What it does
+
+- **Two panels or one:** keyboard-driven dual panels with tabs on wide screens (function keys,
+  type to filter, selection with Insert, Space and the mouse), one swipeable panel with a bottom
+  bar on phones; the layout follows the window, not the device.
+- **Jobs in their own processes:** copy, move, delete, rename, upload and folder download run as
+  background jobs you can cancel, retry and resume after a restart; a crash of one job never
+  stops the server. Every change is planned first, so conflicts and names the target cannot store
+  are asked about before anything is written.
+- **Thumbnails and viewers:** list thumbnails for JPEG, PNG and WebP (made by the built-in
+  `renditions` plugin, cached, switchable), image, text and PDF viewers, ZIP archives opened as
+  folders, checksums.
+- **Plugins:** installed and updated at runtime without rebuilding; each runs in its own process
+  under Node's permission model, its pages in sandboxed frames. See [`docs/plugins.md`](docs/plugins.md).
+- **Installable web app** (PWA) with bookmarks, tab sets, light and dark themes and settings that
+  follow you between devices.
+
+## Images
+
+| Registry   | Image                    | Tags                                       |
+| ---------- | ------------------------ | ------------------------------------------ |
+| Docker Hub | `damson/fdash`           | `0.9.0`, `0.9`, `latest` (amd64 and arm64) |
+| GHCR       | `ghcr.io/damesene/fdash` | the same tags                              |
+
+Pin `damson/fdash:0.9` (patch releases) or `damson/fdash:0.9.0` (exactly this release). To build
+the image yourself, see [Building the image yourself](#building-the-image-yourself).
+
+## Desktop app (preview)
+
+**fdash desktop 0.1.0** runs the same core on your own computer, without Docker, a port or a
+proxy: download it from the GitHub release `desktop-v0.1.0` (Linux AppImage and deb, macOS dmg for
+Apple Silicon, Windows installer marked experimental). It keeps its data in the OS's application
+data folder (`fdash`) and starts with your home folder as its only root; more roots go into
+`core/fdash.yaml` there, in the format described under [Configuration](#configuration). It runs
+on an Electron beta (46) and has no auto-update yet.
+
+The builds are not signed with a certificate:
+
+- **macOS:** the app is ad-hoc signed, so Gatekeeper reports it as coming from an unidentified
+  developer. Open it once with right-click (or Control-click) **Open**, or on macOS 15 and later
+  try to open it, then choose **Open Anyway** in System Settings, Privacy & Security. Or remove the
+  quarantine flag: `xattr -dr com.apple.quarantine /Applications/fdash.app`.
+- **Windows:** SmartScreen warns about an unknown publisher; choose **More info**, **Run anyway**.
+
+Its log is `logs/fdash.log` in the same data folder (on Windows `%APPDATA%\fdash\logs\fdash.log`);
+when the app cannot start, its error dialog shows the latest errors and opens that folder.
+**Windows status:** the core has not yet been seen running on Windows; a Windows CI job is being
+brought to green, and the known differences and fixes are listed in
+[`docs/progress/windows-support.md`](docs/progress/windows-support.md).
 
 ## Security model: read this first
 
@@ -56,11 +94,14 @@ You need Docker with Compose, a domain with two names pointing at the host (here
 `files.example.com` and `auth.example.com`) and ports 80 and 443 reachable for Caddy's automatic
 certificates.
 
-1. Build the image from this repository:
+1. Get the image (or [build it yourself](#building-the-image-yourself) and change `image:` in
+   `compose.yml` to the tag you built):
 
    ```sh
-   docker build -t fdash:latest .
+   docker pull damson/fdash:0.9
    ```
+
+   GHCR has the same image: `ghcr.io/damesene/fdash:0.9`.
 
 2. Copy `deploy/` to where the stack should live and edit it:
    - replace `example.com` with your domain in `compose.yml`, `Caddyfile` and
@@ -87,8 +128,8 @@ certificates.
 
    You are sent to the Authelia login page; after logging in you see fdash with your roots.
 
-The image tags in `compose.yml` (`caddy:2.11`, `authelia/authelia:4.39`) were current when the
-example was written and the example was verified with them. **Pin the versions you have tested**
+The image tags in `compose.yml` (`damson/fdash:0.9`, `caddy:2.11`, `authelia/authelia:4.39`) were
+current when the example was written and the example was verified with them. **Pin the versions you have tested**
 and upgrade them deliberately; read each project's release notes first, Authelia's configuration in
 particular changes between minor versions.
 
@@ -99,11 +140,23 @@ port.
 ### Verifying the example
 
 `deploy/verify.sh` runs the example end to end on a machine with Docker and needs no DNS or hosts
-file: it builds the image, starts a copy of `deploy/` under a test domain on `127.0.0.1:18086` (set
+file: it builds the image from the repository (in place of `damson/fdash:0.9`), starts a copy of
+`deploy/` under a test domain on `127.0.0.1:18086` (set
 `FDASH_VERIFY_PORT` to change it) with Caddy's local certificate authority, and checks that an
 unauthenticated request is redirected to Authelia, that a wrong password is refused, that after
 logging in fdash's health, its roots and a listing are reachable, and that fdash publishes no port and
 sits only on the internal network. It removes everything it created (`--keep` keeps it).
+
+### Building the image yourself
+
+From a clone of this repository (any commit, for example the tag `v0.9.0`):
+
+```sh
+docker build --build-arg FDASH_VERSION=0.9.0 -t fdash:0.9.0 .
+```
+
+`FDASH_VERSION` is the version the server and the web app report (About, `/api/v1/health`); a
+build without it reports `dev`. Use the tag you built as `image:` in `compose.yml`.
 
 ## Configuration
 
@@ -119,9 +172,11 @@ server:
   publicUrl: null # the address users open; used for the Origin check
   logLevel: info
 roots: # at least one
-  - id: media
+  - id: media # a-z, 0-9, _ and -, at most 32 characters; part of every path
     path: /data/media
     writable: true
+    label: Media # optional: the name shown for the root (default: its id)
+    windowsNames: false # optional: true for an SMB or NTFS volume the startup probe cannot detect
   - id: backup
     path: /data/backup
     writable: false
@@ -237,9 +292,13 @@ terminates TLS.
 1. Back up `/config` (below).
 2. Build or pull the new image, then `docker compose up -d` to recreate the container.
 
-fdash migrates its stored formats at startup when their version changed; jobs that were running
-continue as interrupted jobs you can resume. An older version may not read state that a newer one
-has migrated, so to go back, restore the backup instead of only starting the older image.
+Before 1.0, stored data is not guaranteed to be migrated: when a new version changes a stored
+format, fdash may move the older file aside (`*.old` next to it, for example
+`users/owner/bookmarks.json.old`), log a warning and start that part empty; your files and roots are
+never touched. Personal settings and the job database (`fdash.db`) are migrated in place so far;
+jobs that were running continue as interrupted jobs you can resume. An older version refuses a job
+database a newer one has changed, so to go back, restore the backup instead of only starting the
+older image. From 1.0 on, every stored format is migrated at startup.
 
 ## Backups
 
@@ -259,7 +318,8 @@ entrypoint gives them to `PUID:PGID`.
 
 - `pnpm install`, then `pnpm check` (types, lint, architecture rules, tests) and `pnpm dev`.
 - Desktop app: `pnpm build`, then `pnpm --filter @fdash-app/desktop start` (Electron from
-  `apps/desktop`); `xvfb-run -a pnpm test:e2e:desktop` runs its end-to-end test.
+  `apps/desktop`); `xvfb-run -a pnpm test:e2e:desktop` runs its end-to-end test. Packaging:
+  [`docs/releasing.md`](docs/releasing.md) "Desktop line".
 - [`AGENTS.md`](AGENTS.md): rules for contributors and coding agents.
 - [`docs/architecture.md`](docs/architecture.md): current architecture.
 - [`docs/adr/`](docs/adr/): architecture decision records.
@@ -277,3 +337,6 @@ code.
 The plugin SDK (`packages/plugin-sdk`), the contracts it re-exports (`packages/contracts`) and the
 plugin template (`templates/plugin`) are licensed under the [Apache License 2.0](packages/plugin-sdk/LICENSE),
 so plugins may use any licence, open source or proprietary.
+
+fdash ships third-party components under their own licences; [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)
+says where their texts are in the image and the desktop app.

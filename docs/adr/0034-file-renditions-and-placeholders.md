@@ -274,6 +274,31 @@ desktop drawn 960 x 720).
   and swapped in the same box; the original only when fdash has none larger. Actual size (100 %)
   loads the original at once, as before.
 
+## Amendment: rendition token expiry and key rotation (owner 2026-12-23)
+
+The review of M6 (M6-31) found that a rendition token, once given, stayed valid until the server
+restarted: whoever had the URL could read the picture without access (access is checked when the
+token is given, not when it is read). Owner decision: tokens expire after at most 24 hours and the
+signing key rotates daily.
+
+- **Expiry.** The token payload is version `r2` and carries `x`, its expiry. Tokens made within one
+  six-hour step of the clock share their expiry (the end of the step plus 18 hours), so a rendition
+  keeps one URL, and the browser one cached copy, for a step; a token lives 18 to 24 hours.
+  `ReadRendition` refuses an expired token with `PERMISSION_DENIED`. `Clock` is injected into
+  `GetFileHints` and `ReadRendition`; the life and step are constants in `contracts` and
+  `application`, compared by a test.
+- **Key rotation.** `RotatingUrlSigner` (adapters-node) signs with a random key per day of the
+  clock and verifies with the current or the previous day's key, so a token made just before a
+  rotation lives its whole life; older keys are forgotten. Keys stay in memory only (a restart still
+  ends every link). It signs the plugin file links (C-33, one hour) too.
+- **Caching.** `Cache-Control: private, max-age=<seconds left on the token>, immutable`: the image
+  under one URL still never changes, but the browser drops it when the token expires.
+- **Recovery.** The list asks for hints again every step (the query's `staleTime` and
+  `refetchInterval`), and once more for a block whose picture fails to load with a token not seen
+  failing before (`RowThumbnailImage.onFailed`), so an expired token is replaced without a visible
+  error; the type icon stands in meanwhile. The image viewer's `RenditionStore.loadFresh` asks for
+  the rendition once more when a read fails and reads the new URL if it differs.
+
 ## Alternatives considered
 
 - **Plugin-registered HTTP functions** (a plugin declares its own endpoint, the core forwards

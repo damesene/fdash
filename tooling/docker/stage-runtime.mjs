@@ -10,10 +10,14 @@
 // The desktop app stages the same files plus its own app (`--with apps/desktop`, see
 // tooling/desktop/stage-desktop.mjs): its core process runs this core.
 //
-// Usage: node tooling/docker/stage-runtime.mjs <target> [--with <app folder>]...
+// The staged tree is checked before it can ship (`tooling/release` `check-stage`): the licence
+// texts (ADR-0030) and a web bundle built as `--core-version`, the build id the core reports.
+//
+// Usage: node tooling/docker/stage-runtime.mjs <target> [--with <app folder>]... [--core-version <version>]
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 
 /** The processes the image runs (brief 7): the server forks workers and plugin hosts. */
 const IMAGE_APPS = ["apps/server", "apps/worker", "apps/plugin-host"];
@@ -21,20 +25,41 @@ const IMAGE_APPS = ["apps/server", "apps/worker", "apps/plugin-host"];
 const DROPPED_FILE = /(\.test\.js|\.d\.ts|\.map|\.tsbuildinfo)$/;
 /** Folders of compiled test helpers; production code never imports them. */
 const DROPPED_DIR = new Set(["test-support", "testing"]);
-/** Plugin folder entries that are sources or build configuration, not part of the plugin package. */
-const PLUGIN_SOURCES = new Set([".turbo", "node_modules", "src", "tsconfig.json", "vite.config.ts"]);
+/**
+ * Plugin folder entries that are sources or build configuration, not part of the plugin package
+ * (`third-party/` holds licence texts the build copies into `dist/licenses/`).
+ */
+const PLUGIN_SOURCES = new Set([
+  ".turbo",
+  "node_modules",
+  "src",
+  "third-party",
+  "tsconfig.json",
+  "vite.config.ts",
+]);
+/** The repository's licence and notices, at the root of every staged tree (ADR-0030, M6-3). */
+const ROOT_NOTICES = ["LICENSE", "THIRD-PARTY-NOTICES.md"];
 
 const repo = resolve(".");
-const [targetArgument, ...options] = process.argv.slice(2);
+const usage =
+  "Usage: node tooling/docker/stage-runtime.mjs <target folder> [--with <app folder>]... [--core-version <version>]";
+let parsed;
+try {
+  parsed = parseArgs({
+    allowPositionals: true,
+    options: { with: { type: "string", multiple: true }, "core-version": { type: "string" } },
+  });
+} catch {
+  console.error(usage);
+  process.exit(2);
+}
+const [targetArgument] = parsed.positionals;
 const target = resolve(targetArgument ?? "");
-const extraApps = options.flatMap((option, index) => (options[index - 1] === "--with" ? [option] : []));
-if (
-  targetArgument === undefined ||
-  target === repo ||
-  options.length !== extraApps.length * 2 ||
-  options.some((option, index) => index % 2 === 0 && option !== "--with")
-) {
-  console.error("Usage: node tooling/docker/stage-runtime.mjs <target folder> [--with <app folder>]...");
+const extraApps = parsed.values.with ?? [];
+/** The build id the core will report (`FDASH_VERSION`): the web bundle must have been built as it. */
+const coreVersion = parsed.values["core-version"] ?? "dev";
+if (targetArgument === undefined || target === repo || parsed.positionals.length !== 1) {
+  console.error(usage);
   process.exit(2);
 }
 const RUNTIME_APPS = [...IMAGE_APPS, ...extraApps];
@@ -88,6 +113,7 @@ function copyFiltered(from, to) {
 rmSync(target, { recursive: true, force: true });
 mkdirSync(target, { recursive: true });
 cpSync(join(repo, "package.json"), join(target, "package.json"));
+for (const file of ROOT_NOTICES) cpSync(join(repo, file), join(target, file));
 // The pnpm virtual store of the filtered production install; package links point into it.
 cpSync(join(repo, "node_modules"), join(target, "node_modules"), { recursive: true, verbatimSymlinks: true });
 
@@ -120,3 +146,8 @@ execFileSync(process.execPath, [join(repo, "tooling/release/src/cli.ts"), "prune
   stdio: "inherit",
 });
 console.log(`Staged ${staged.join(", ")}, apps/web/dist and the built-in plugins into ${target}`);
+execFileSync(
+  process.execPath,
+  [join(repo, "tooling/release/src/cli.ts"), "check-stage", target, "--core-version", coreVersion],
+  { stdio: "inherit" },
+);

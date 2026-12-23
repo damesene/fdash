@@ -14,6 +14,8 @@ COPY plugins ./plugins
 COPY tooling ./tooling
 COPY templates/plugin/package.json ./templates/plugin/package.json
 COPY tsconfig.json turbo.json ./
+# Shipped with the runtime (ADR-0030; the staging's check-stage refuses a tree without them).
+COPY LICENSE THIRD-PARTY-NOTICES.md ./
 # The pnpm store lives in a build cache, never in a layer; the second install reuses it offline.
 RUN --mount=type=cache,id=fdash-pnpm-store,target=/pnpm-store \
     pnpm install --frozen-lockfile --store-dir /pnpm-store
@@ -27,7 +29,7 @@ RUN --mount=type=cache,id=fdash-pnpm-store,target=/pnpm-store \
     rm -rf node_modules apps/*/node_modules packages/*/node_modules plugins/*/node_modules tooling/*/node_modules \
  && CI=true pnpm install --frozen-lockfile --prod --offline --ignore-scripts --store-dir /pnpm-store \
       --filter=@fdash-app/server... --filter=@fdash-app/worker... --filter=@fdash-app/plugin-host... \
- && node tooling/docker/stage-runtime.mjs /runtime \
+ && node tooling/docker/stage-runtime.mjs /runtime --core-version "$FDASH_VERSION" \
  && chmod -R u=rwX,go=rX /runtime
 
 # ---- runtime: compiled code and runtime dependencies only ----

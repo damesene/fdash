@@ -1,7 +1,5 @@
 import { BrowserWindow, shell } from "electron";
-
-/** The page of the desktop app: the web app served by the core through the `fdash:` scheme. */
-export const APP_URL = "fdash://app/";
+import { APP_URL } from "./app-url.ts";
 
 /** The title bar's height: the header's (ADR-0028, `env(titlebar-area-height)`). */
 const TITLE_BAR_HEIGHT = 36;

@@ -5,7 +5,7 @@ import type { ByteSource } from "@fdash-app/application";
 import { testPath as p, RecordingLogger } from "@fdash-app/application/testing";
 import type { Core } from "@fdash-app/core-api";
 import { OWNER_IDENTITY, unwrap } from "@fdash-app/domain";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createIsolationCore, type IsolationCore } from "../test-support/isolation-core.ts";
 import {
   installRenditionsPlugin,
@@ -126,9 +126,7 @@ describe("renditions in real plugin processes", { timeout: 60_000 }, () => {
 
   it("renders WebP thumbnails with a placeholder in the trusted host, then serves them from the cache", async () => {
     const core = await start(await trustedWorkerPlugins(builtin));
-    const started = Date.now();
     const made = await rendition(core, "photo.jpg", 256);
-    const firstMs = Date.now() - started;
     expect(made.info).toMatchObject({ format: "webp", width: 256, height: 192 });
     expect(made.info?.placeholder?.format).toBe("thumbhash");
     expect(ascii(made.bytes ?? new Uint8Array(), 8, 12)).toBe("WEBP");
@@ -137,9 +135,6 @@ describe("renditions in real plugin processes", { timeout: 60_000 }, () => {
     // The plugin reads the source's own size: viewers zoom by it (ADR-0034, viewer use).
     expect(tall.info?.sourceSize).toEqual({ width: 300, height: 600 });
     expect(logged()).not.toContain("wasm-vips did not load; using the Squoosh codecs");
-    const again = Date.now();
-    expect((await rendition(core, "photo.jpg", 256)).bytes).toEqual(made.bytes);
-    expect(Date.now() - again).toBeLessThan(firstMs);
     const [hint] = unwrap(
       await core.useCases.getFileHints.execute(
         OWNER_IDENTITY,
@@ -148,6 +143,13 @@ describe("renditions in real plugin processes", { timeout: 60_000 }, () => {
       ),
     );
     expect(hint?.rendition?.state).toBe("ready");
+    // The second read is a cache hit: served from the cache, nothing made or stored again.
+    if (cache === undefined) throw new Error("the cache was not opened");
+    const reads = vi.spyOn(cache, "read");
+    const stores = vi.spyOn(cache, "store");
+    expect((await rendition(core, "photo.jpg", 256)).bytes).toEqual(made.bytes);
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(stores).not.toHaveBeenCalled();
   });
 
   it("remembers a file it cannot decode and starts the host afresh", async () => {

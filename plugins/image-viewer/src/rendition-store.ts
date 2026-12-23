@@ -66,6 +66,23 @@ export class RenditionStore {
   }
 
   /**
+   * Like {@link load}, but when the read fails asks `renew` for the rendition's URL once more and,
+   * when fdash gives a different one, reads that: a rendition token expires within a day (ADR-0034
+   * amendment 2026-12-23), so a viewer left open, or a neighbour fetched ahead, may hold a URL that
+   * no longer works. `undefined` when the renewed URL fails too or is the same.
+   */
+  async loadFresh(
+    key: string,
+    url: string,
+    renew: () => Promise<string | undefined>,
+  ): Promise<string | undefined> {
+    const first = await this.load(key, url);
+    if (first !== undefined) return first;
+    const renewed = await renew().catch(() => undefined);
+    return renewed === undefined || renewed === url ? undefined : this.load(key, renewed);
+  }
+
+  /**
    * Keeps only these keys (the shown image and its neighbours), cancelling and releasing the rest;
    * at most {@link MAX_HELD}, the first ones kept.
    */

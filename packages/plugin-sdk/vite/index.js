@@ -2,7 +2,8 @@
 // every page (ADR-0035): `ui/index.html` with its script bundled into `dist/ui/`, linked
 // relatively so fdash can serve it from wherever the plugin's files live, without module preload
 // (the page's Content-Security-Policy runs scripts from the plugin's own files only), and the
-// SDK's page files (`fdash-theme.js`, `fdash-page.css`) copied next to the page as they are.
+// SDK's page files (`fdash-theme.js`, `fdash-page.css`) copied next to the page as they are, and
+// the licences of every bundled dependency in `THIRD-PARTY-LICENSES.md` (Vite's `build.license`).
 //
 //   // vite.ui.config.ts (or vite.config.ts of a plugin that has pages only)
 //   import { pageViteConfig } from "@fdash-app/plugin-sdk/vite";
@@ -21,6 +22,9 @@ export const SDK_PAGE_DIR = fileURLToPath(new URL("../page/", import.meta.url));
 /** The SDK's page files a built page has next to its `index.html`. */
 export const SDK_PAGE_FILES = ["fdash-theme.js", "fdash-page.css"];
 
+/** The page's notice file: the licences of the dependencies bundled into it, next to `index.html`. */
+export const PAGE_LICENSE_FILE = "THIRD-PARTY-LICENSES.md";
+
 /** The configuration of a plugin page, with `extra` merged in (Vite's `mergeConfig`). */
 export function pageViteConfig(extra = {}) {
   return mergeConfig(
@@ -33,6 +37,7 @@ export function pageViteConfig(extra = {}) {
         emptyOutDir: true,
         target: "es2024",
         modulePreload: false,
+        license: { fileName: PAGE_LICENSE_FILE },
       },
     },
     extra,

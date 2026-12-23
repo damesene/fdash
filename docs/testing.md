@@ -137,15 +137,24 @@ active plugin). Build `plugins/checksum` and `plugins/archive-zip` first to incl
 copies, moves, deletes, checksums, downloads, uploads and many jobs through the HTTP and WebSocket
 API only, with the PSS, RSS and CPU time of every process of the core, so another core can be
 measured the same way ([benchmarks.md](benchmarks.md)). Its smoke mode runs in the process suite
-(`tooling/bench/src/bench.process.test.ts`).
+(`tooling/bench/src/bench.process.test.ts`, on a port the OS picks, so two process suites never
+collide).
 
 `tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its size
-against a budget (320 MB, measured 284 MB), a healthy start with a read-only root filesystem,
+against a budget (320 MB, measured 308 MB), that the licence texts are in the image (`LICENSE`,
+`THIRD-PARTY-NOTICES.md`, the web bundle's licence file, the renditions plugin's LGPL-3.0 text),
+a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
 worker creates; a zip opened by the built-in archive plugin in its host process), a healthy start with `--user` and no capabilities, the refusal of `PUID=0`, and a
 clean `docker stop` (exit code 0 within 5 s). `deploy/verify.sh` checks the README's deployment
 example end to end (README "Verifying the example"); it needs network access for the Caddy and
 Authelia images and is run by hand, not in CI.
+
+Both the image and the desktop app are staged by `tooling/docker/stage-runtime.mjs`, which ends
+with `node tooling/release/src/cli.ts check-stage <folder> --core-version <version>`: it fails when
+a licence text is missing or the web build's id (`apps/web/dist/build.json`) is not the core's
+version. Its rules (`tooling/release/src/staged-tree.ts`) have unit tests, including that the LGPL
+source link names the bundled wasm-vips version.
 
 ## Desktop app
 
@@ -154,11 +163,12 @@ Electron app with Playwright: it starts the repository's build (`pnpm build` fir
 executable in `FDASH_DESKTOP_EXECUTABLE`, with a fresh data folder under `.test-tmp/e2e-desktop`
 (`--fdash-data-dir`) whose `fdash.yaml` names a 10,000-file root and a work root
 (`e2e/fixtures/desktop-app.ts`). The test lists the large folder, opens the text viewer (its page
-must come from `fdash://`), copies a file as a job, and finds the main process's and the core's
-entries in the desktop log (`<data>/logs/fdash.log`). It needs a display: `xvfb-run -a` on a
-server. It is not part of `pnpm check`; CI runs it only in the experimental Windows job (as the
-desktop app's smoke start there, docs/progress/windows-support.md), so run it locally after
-changing apps/desktop, the fetch transport or the desktop adapters.
+must come from `fdash://`), copies a file as a job, checks that the app does not suggest a
+reload (the web build matches the core; meaningful against a packaged app), and finds the main
+process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
+`xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the experimental
+Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
+locally after changing apps/desktop, the fetch transport or the desktop adapters.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
 
 `xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the

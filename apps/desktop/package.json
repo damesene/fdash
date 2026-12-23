@@ -13,6 +13,7 @@
   "scripts": {
     "stage": "cd ../.. && node tooling/desktop/stage-desktop.mjs apps/desktop/stage",
     "package": "electron-builder --config electron-builder.config.cjs --publish never",
+    "package:local": "cd ../.. && node tooling/desktop/package-desktop.mjs",
     "start": "electron ."
   },
   "dependencies": {

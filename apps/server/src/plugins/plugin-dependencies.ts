@@ -5,8 +5,8 @@ import {
   FsPluginAssetReader,
   FsPluginDiscovery,
   FsPluginPackageManager,
-  HmacUrlSigner,
   pluginPackageDigest,
+  RotatingUrlSigner,
   SYSTEM_POOL_TIMERS,
   SystemClock,
   type TrustedWorkerPlugin,
@@ -146,7 +146,8 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
         : { recycleAboveBytes: options.recycleAboveMegabytes * 2 ** 20 }),
     },
     assets: new FsPluginAssetReader(),
-    urlSigner: new HmacUrlSigner(),
+    // Daily key rotation, the previous key still verifying (ADR-0034 amendment 2026-12-23).
+    urlSigner: new RotatingUrlSigner({ clock: options.clock ?? new SystemClock() }),
     ...(options.renditionCache === undefined ? {} : { renditionCache: options.renditionCache }),
   };
 }

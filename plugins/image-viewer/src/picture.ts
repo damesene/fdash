@@ -207,7 +207,10 @@ export class Picture {
   }
 
   async #drawRendition(rendition: { readonly url: string; readonly edge: number }): Promise<Outcome> {
-    const src = await this.#store.load(keyOf(this.shown), rendition.url);
+    const path = this.shown.path;
+    // An expired token: fdash's hints give a fresh URL for the same bucket (no error shown).
+    const renew = async () => (await this.#page.rendition(path, rendition.edge))?.url;
+    const src = await this.#store.loadFresh(keyOf(this.shown), rendition.url, renew);
     if (!this.#current()) return "stale";
     if (src === undefined) return "failed";
     const { image } = this.#elements;

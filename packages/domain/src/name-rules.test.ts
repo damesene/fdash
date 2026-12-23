@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type EntryName, entryNameFromBytes, entryNameToBytes, parseEntryName } from "./entry-name.ts";
-import { type NameRules, nameProblem, safeName } from "./name-rules.ts";
+import { isWindowsDeviceName, type NameRules, nameProblem, safeName } from "./name-rules.ts";
 import { unwrap } from "./result.ts";
 
 const linux: NameRules = { charset: "posix", requiresUtf8: false, maxLength: 255 };
@@ -43,6 +43,33 @@ describe("nameProblem", () => {
     expect(nameProblem(ae, smb)).toBeUndefined();
     expect(nameProblem(name("a".repeat(255)), linux)).toBeUndefined();
     expect(nameProblem(name("a".repeat(256)), smb)).toBe("tooLong");
+  });
+});
+
+describe("isWindowsDeviceName", () => {
+  it("covers every device name Windows reserves, COM0, LPT0 and the superscript forms included", () => {
+    for (const value of ["COM0", "lpt0", "COM\u00b9", "lpt\u00b3.txt", "com9.tar.gz", "AUX", "nul."]) {
+      expect(isWindowsDeviceName(value)).toBe(true);
+      expect(nameProblem(name(value), smb)).toBe("reservedName");
+    }
+    for (const value of ["COM10", "lpt", "com\u2074", "console", "auxiliary.txt", "x.nul"]) {
+      expect(isWindowsDeviceName(value)).toBe(false);
+    }
+  });
+
+  it("refuses a device stem with any extension, and nothing else of that shape", async () => {
+    const device = fc.constantFrom("con", "PRN", "Aux", "nul", "COM0", "com5", "LPT\u00b2", "lpt9");
+    const extension = fc
+      .string({ maxLength: 8 })
+      .filter((text) => !text.includes("/") && !text.includes("\0"));
+    await fc.assert(
+      fc.property(device, extension, (stem, rest) => {
+        expect(isWindowsDeviceName(`${stem}.${rest}`)).toBe(true);
+        expect(isWindowsDeviceName(stem)).toBe(true);
+        expect(isWindowsDeviceName(`${stem}x${rest}`)).toBe(false);
+        expect(isWindowsDeviceName(safeName(name(`${stem}.${rest}a`), smb))).toBe(false);
+      }),
+    );
   });
 });
 

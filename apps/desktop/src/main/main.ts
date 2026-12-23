@@ -1,13 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell } from "electron";
 import { createAppWindow } from "./app-window.ts";
 import { CoreProcess } from "./core-process.ts";
 import { DesktopLog, errorFields } from "./logging/desktop-log.ts";
 import { failureDetail } from "./logging/failure-report.ts";
 import { RotatingLogFile } from "./logging/rotating-log-file.ts";
+import { installPermissionPolicy } from "./permissions.ts";
 import { schemeFetch } from "./scheme-client.ts";
+import { TITLE_BAR_COLORS } from "./title-bar-colors.ts";
 import { isAppFrame, windowControlsColors } from "./window-controls.ts";
 
 /**
@@ -84,6 +86,7 @@ if (!app.requestSingleInstanceLock()) {
 
 async function start(): Promise<void> {
   Menu.setApplicationMenu(null);
+  installPermissionPolicy(app, session.defaultSession);
   const core = new CoreProcess({
     entry: join(appDir, "apps", "desktop", "dist", "core", "core-main.js"),
     appDir,
@@ -114,10 +117,7 @@ async function start(): Promise<void> {
   createAppWindow({
     preload: fileURLToPath(new URL("../preload/preload.cjs", import.meta.url)),
     desktopVersion: DESKTOP_VERSION,
-    // The header's colours of theme.css (`--fd-tabs-bg`, `--fd-fg`) until the page sends its own.
-    controls: dark
-      ? { color: "#181b20", symbolColor: "#e1e5ea" }
-      : { color: "#d9dee5", symbolColor: "#1c2128" },
+    controls: TITLE_BAR_COLORS[dark ? "dark" : "light"],
   });
   let quitting = false;
   app.on("before-quit", (event) => {

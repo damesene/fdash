@@ -162,6 +162,8 @@ describe("plugin template against the packed SDK", () => {
       "dist",
       "dist/server.js",
       "dist/ui",
+      // The page bundle's third-party licences (Vite `build.license`, plugin-sdk `pageViteConfig`).
+      "dist/ui/THIRD-PARTY-LICENSES.md",
       "dist/ui/assets",
       expect.stringMatching(/^dist\/ui\/assets\/index-[\w-]+\.js$/),
       "dist/ui/fdash-page.css",

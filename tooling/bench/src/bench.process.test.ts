@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { runBench } from "./bench.ts";
@@ -8,6 +9,19 @@ import { BenchResultSchema } from "./result-schema.ts";
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url));
 const WORK = `${REPO}.test-tmp/bench-smoke`;
+
+/**
+ * A port free right now, asked from the OS: the bench restarts its core on one fixed port (the
+ * cold-start scenario), so it cannot take `0`, and a fixed number would collide with another run.
+ */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  if (address === null || typeof address === "string") throw new Error("no port");
+  return address.port;
+}
 
 /**
  * The smoke run of `pnpm bench:core --smoke` (docs/benchmarks.md): every scenario once, with tiny
@@ -22,7 +36,7 @@ describe("core benchmark smoke run", () => {
       [
         "--smoke",
         "--port",
-        "18085",
+        String(await freePort()),
         "--label",
         "smoke",
         "--work-dir",
