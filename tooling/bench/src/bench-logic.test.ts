@@ -1,10 +1,14 @@
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { MemoryField } from "./memory-measures.ts";
 import { parseCommand } from "./options.ts";
 import { classifyRole } from "./process-tree.ts";
 import { renderComparison } from "./report.ts";
-import { type BenchResult, RESULT_SCHEMA_VERSION } from "./result-schema.ts";
+import { memoryOf } from "./resource-monitor.ts";
+import { type BenchResult, RESULT_SCHEMA_VERSION, type Runtime } from "./result-schema.ts";
 import { metricsOf } from "./runner.ts";
 import { summarize } from "./stats.ts";
+import { windowsSnapshot } from "./windows-process-tree.ts";
 
 describe("summarize", () => {
   it("takes the median and the nearest-rank 95th percentile", () => {
@@ -28,13 +32,59 @@ describe("classifyRole", () => {
   });
 });
 
+describe("windowsSnapshot", () => {
+  it("names roles by the parent and sums the private memory per role, never as PSS", () => {
+    const row = (pid: number, ppid: number, app: string) => ({
+      pid,
+      ppid,
+      image: "node.exe",
+      commandLine: `"C:\\Program Files\\node.exe" C:\\fdash\\apps\\${app}\\dist\\main.js`,
+      cpuMs: 10,
+      privateWorkingSetKiB: 1_000,
+      privateBytesKiB: 2_000,
+    });
+    const snapshot = windowsSnapshot(1, {
+      totalCpuMs: 500,
+      // The sandbox is listed before its parent.
+      processes: [row(9, 7, "plugin-host"), row(1, 0, "server"), row(7, 1, "worker"), row(8, 1, "worker")],
+    });
+    expect(snapshot.totalCpuMs).toBe(500);
+    expect(memoryOf(snapshot)).toEqual({
+      processes: 4,
+      privateWorkingSetKiB: 4_000,
+      privateBytesKiB: 8_000,
+      byRole: {
+        "plugin-sandbox": { processes: 1, privateWorkingSetKiB: 1_000, privateBytesKiB: 2_000 },
+        server: { processes: 1, privateWorkingSetKiB: 1_000, privateBytesKiB: 2_000 },
+        worker: { processes: 2, privateWorkingSetKiB: 2_000, privateBytesKiB: 4_000 },
+      },
+    });
+  });
+});
+
 describe("parseCommand", () => {
+  it("measures the shipped bundle by default and the tsc output on request", () => {
+    const options = (...argv: string[]) => {
+      const command = parseCommand(argv, "/repo");
+      if (command.kind !== "run") throw new Error("expected a run command");
+      return command.options;
+    };
+    const bundle = options("--work-dir", "/work");
+    expect(bundle.runtime).toBe("bundle");
+    expect(bundle.target).toMatchObject({ kind: "start", cwd: join(resolve("/work"), "runtime") });
+    const tsc = options("--runtime", "tsc");
+    expect(tsc.runtime).toBe("tsc");
+    expect(tsc.target).toMatchObject({ kind: "start", cwd: "/repo" });
+    expect(options("--command", "target/fdash-server").runtime).toBe("command");
+    expect(() => options("--runtime", "dist")).toThrow(/bundle or tsc/);
+    expect(() => options("--runtime", "tsc", "--command", "x")).toThrow(/cannot be combined/);
+  });
+
   it("starts the built Node server by default and attaches with --url and two roots", () => {
     const run = parseCommand(["--smoke"], "/repo");
     expect(run.kind === "run" && run.options.target).toMatchObject({
       kind: "start",
       port: 18084,
-      cwd: "/repo",
     });
     expect(run.kind === "run" && run.options.repeats.repetitions).toBe(1);
     const attach = parseCommand(
@@ -51,19 +101,19 @@ describe("parseCommand", () => {
   });
 });
 
-function result(label: string, ms: number, pssKiB: number): BenchResult {
-  const snapshot = {
-    pssKiB,
-    rssKiB: pssKiB * 2,
-    processes: 1,
-    byRole: { server: { pssKiB, rssKiB: pssKiB * 2, processes: 1 } },
-  };
+function result(
+  label: string,
+  ms: number,
+  kib: number,
+  { field = "pssKiB", runtime = "bundle" }: { field?: MemoryField; runtime?: Runtime | undefined } = {},
+): BenchResult {
+  const snapshot = { [field]: kib, processes: 1, byRole: { server: { [field]: kib, processes: 1 } } };
   return {
     schema: RESULT_SCHEMA_VERSION,
     startedAt: "2026-12-23T00:00:00.000Z",
     finishedAt: "2026-12-23T00:01:00.000Z",
     mode: "full",
-    core: { label, build: "1.0.0", baseUrl: "http://127.0.0.1:18084" },
+    core: { label, build: "1.0.0", baseUrl: "http://127.0.0.1:18084", runtime },
     machine: {
       cpuModel: "cpu",
       cores: 3,
@@ -97,5 +147,26 @@ describe("renderComparison", () => {
     const table = renderComparison(result("node", 100, 102_400), result("rust", 25, 10_240));
     expect(table).toContain("| list-small | ms (ms) | 100 | 25.0 | 0.25x |");
     expect(table).toContain("| list-small | peak PSS (MiB) | 100 | 10.0 | 0.10x |");
+    expect(table).not.toMatch(/Different runtimes|not comparable/);
+  });
+
+  it("says when the two runs measured different runtimes, also one that is not recorded", () => {
+    const bundle = result("node", 100, 1024);
+    expect(renderComparison(result("node", 300, 1024, { runtime: "tsc" }), bundle)).toContain(
+      "Different runtimes: A measured the unbundled `tsc` output, B measured the shipped bundle.",
+    );
+    const { runtime: _, ...core } = bundle.core;
+    expect(renderComparison({ ...bundle, core }, bundle)).toContain(
+      "A measured a runtime the result does not name",
+    );
+  });
+
+  it("never sets the memory of Linux against that of Windows", () => {
+    const linux = result("node", 100, 102_400);
+    const windows = result("node", 100, 51_200, { field: "privateWorkingSetKiB" });
+    const table = renderComparison(linux, windows);
+    expect(table).toContain("Memory is not comparable: A has the PSS (Linux), B the private working set");
+    expect(table).toContain("| list-small | peak PSS (MiB) | 100 | - | - |");
+    expect(table).toContain("| list-small | peak private working set (MiB) | - | 50.0 | - |");
   });
 });

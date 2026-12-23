@@ -244,7 +244,9 @@ i3-9100, 12 GiB RAM, Linux 6.12 TrueNAS, ZFS dataset, Node 26.15.0; load average
 after). Warm-up 1, then 5 repetitions (3 for the gigabyte scenarios and `many-jobs`); median and
 p95. Result file: `docs/benchmarks/baseline-node-2026-12-23.json` (compare another core against it
 with `pnpm bench:core --compare`). Memory is the PSS of every process of the core in MiB; core CPU
-is the CPU time of the whole process tree per repetition.
+is the CPU time of the whole process tree per repetition. It measured the unbundled `tsc` output, not
+the bundle that ships; the suite has measured the bundle since (docs/benchmarks.md), so a new
+baseline replaces this one.
 
 | Scenario                                 | Median (p95)                                | Throughput              | Core CPU | PSS idle / peak / after                          | Peak by role                                              |
 | ---------------------------------------- | ------------------------------------------- | ----------------------- | -------- | ------------------------------------------------ | --------------------------------------------------------- |

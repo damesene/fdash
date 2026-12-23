@@ -40,9 +40,9 @@ checkout of `origin/dev` instead of a plain pull, because the history of `dev` w
 In this order:
 
 1. Performance of the Node core, on its own branch (started):
-   - `pnpm bench:core` measures the shipped bundle instead of the `tsc` output;
+   - done: `pnpm bench:core` measures the shipped bundle instead of the `tsc` output, and memory on
+     Windows; `yaml` and `pino` are out of the worker and plugin host bundles;
    - fewer filesystem calls in copy and delete;
-   - `yaml` and `pino` out of the worker bundle;
    - synchronous metadata and small-file calls in the job worker only (approved by the owner
      2026-12-23), adaptive and with an off switch. That work brings its ADR and the change of the
      "No synchronous calls" rule in AGENTS.md; until then the rule holds unchanged;

@@ -13,6 +13,11 @@ import { copyFile, mkdir, readdir, realpath } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { rolldown } from "rolldown";
 
+/** The processes a core forks (brief 7). */
+export const FORKED_ENTRIES = ["apps/worker/dist/main.js", "apps/plugin-host/dist/main.js"];
+/** Every process of the server, as the Docker image runs it. */
+export const SERVER_ENTRIES = ["apps/server/dist/main.js", ...FORKED_ENTRIES];
+
 /**
  * Modules replaced in a bundle, by compiled file: what the repository finds through `node_modules`
  * lies next to the bundle in the staged runtime. The build fails when an entry that should contain

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { MemoryFigures } from "./memory-measures.ts";
 
 /**
  * The result file of one benchmark run (docs/benchmarks.md "Result file"). Versioned so results of
@@ -15,12 +16,19 @@ const MetricSchema = z.object({
   ...SummarySchema.shape,
 });
 
+/** The figures of the run's platform (`memory-measures.ts`): PSS and RSS on Linux, the private ones on Windows. */
+const MemoryFiguresSchema = z.object({
+  pssKiB: z.number().optional(),
+  rssKiB: z.number().optional(),
+  privateWorkingSetKiB: z.number().optional(),
+  privateBytesKiB: z.number().optional(),
+}) satisfies z.ZodType<MemoryFigures>;
+
 /** Memory of one role (server, worker, plugin-host, plugin-sandbox, ...) in one snapshot. */
-const RoleMemorySchema = z.object({ pssKiB: z.number(), rssKiB: z.number(), processes: z.int() });
+const RoleMemorySchema = z.object({ ...MemoryFiguresSchema.shape, processes: z.int() });
 
 const MemorySnapshotSchema = z.object({
-  pssKiB: z.number(),
-  rssKiB: z.number(),
+  ...MemoryFiguresSchema.shape,
   processes: z.int(),
   byRole: z.record(z.string(), RoleMemorySchema),
 });
@@ -28,7 +36,7 @@ const MemorySnapshotSchema = z.object({
 const MemoryReportSchema = z.object({
   /** Right before the scenario's first repetition. */
   idle: MemorySnapshotSchema,
-  /** Largest total PSS seen while the scenario ran, and per role its largest values. */
+  /** Largest totals seen while the scenario ran, and per role its largest values. */
   peak: MemorySnapshotSchema,
   /** After the scenario's last repetition and a pause (one second; 0.1 s in smoke mode). */
   after: MemorySnapshotSchema,
@@ -43,6 +51,12 @@ const CpuReportSchema = z.object({
   /** Per role, from samples: a process that ends between two samples loses its last interval. */
   byRoleMs: z.record(z.string(), z.number()),
 });
+
+/**
+ * What was measured: the bundled Node core that ships, the unbundled `tsc` output, the core started
+ * with `--command` or one already running (`--url`).
+ */
+const RuntimeSchema = z.enum(["bundle", "tsc", "command", "attached"]);
 
 const EventReportSchema = z.object({
   count: z.int(),
@@ -91,6 +105,8 @@ export const BenchResultSchema = z.object({
     build: z.string(),
     apiVersion: z.string().optional(),
     command: z.string().optional(),
+    /** Missing in results written before the field existed, such as the 2026-12-23 baseline (`tsc`). */
+    runtime: RuntimeSchema.optional(),
     baseUrl: z.string(),
     commit: z.string().optional(),
   }),
@@ -99,6 +115,7 @@ export const BenchResultSchema = z.object({
   scenarios: z.array(ScenarioResultSchema),
 });
 
+export type Runtime = z.infer<typeof RuntimeSchema>;
 export type Metric = z.infer<typeof MetricSchema>;
 export type MemorySnapshot = z.infer<typeof MemorySnapshotSchema>;
 export type MemoryReport = z.infer<typeof MemoryReportSchema>;

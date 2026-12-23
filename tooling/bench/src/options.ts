@@ -1,6 +1,7 @@
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { BenchRoot, TargetSpec } from "./core-target.ts";
+import type { Runtime } from "./result-schema.ts";
 
 /** Sizes of the scenarios' data. */
 export interface Sizes {
@@ -58,6 +59,8 @@ export interface BenchOptions {
   readonly sizes: Sizes;
   readonly repeats: Repeats;
   readonly target: TargetSpec;
+  /** What `target` runs; `bundle` is built before the first start, into the target's `cwd`. */
+  readonly runtime: Runtime;
   /** Roots of an attached core; a started core gets roots under `workDir`. */
   readonly attachedRoots: readonly BenchRoot[] | undefined;
   readonly workDir: string;
@@ -73,7 +76,7 @@ export type Command =
 
 export const USAGE = `Usage:
   pnpm bench:core [--smoke] [--label node] [--reps N] [--warmup N] [--only id,id] [--keep]
-                  [--command "<core argv>"] [--port 18084] [--work-dir dir] [--out-dir dir]
+                  [--runtime bundle|tsc | --command "<core argv>"] [--port 18084] [--work-dir dir] [--out-dir dir]
   pnpm bench:core --url http://host:port --root a=/dir --root b=/dir [--pid N] ...
   pnpm bench:core --compare a.json b.json`;
 
@@ -95,6 +98,20 @@ function parseRoots(values: readonly string[]): BenchRoot[] {
   });
 }
 
+/** The built-in Node core runs as it ships unless `--runtime tsc` asks for the compiler's output. */
+function parseRuntime(values: { runtime?: string; command?: string; url?: string }): Runtime {
+  const { runtime, command, url } = values;
+  if (runtime !== undefined && (command !== undefined || url !== undefined))
+    throw new Error(
+      "--runtime chooses the built-in Node core; it cannot be combined with --command or --url",
+    );
+  if (url !== undefined) return "attached";
+  if (command !== undefined) return "command";
+  if (runtime !== undefined && runtime !== "bundle" && runtime !== "tsc")
+    throw new Error(`--runtime must be bundle or tsc, got '${runtime}'`);
+  return runtime ?? "bundle";
+}
+
 /** Parses the command line; `repo` is the repository root (defaults are relative to it). */
 export function parseCommand(argv: readonly string[], repo: string): Command {
   const { values, positionals } = parseArgs({
@@ -109,6 +126,7 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
       only: { type: "string" },
       keep: { type: "boolean" },
       command: { type: "string" },
+      runtime: { type: "string" },
       port: { type: "string" },
       url: { type: "string" },
       pid: { type: "string" },
@@ -135,6 +153,8 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
   if (attachedRoots !== undefined && attachedRoots.length < 2) {
     throw new Error("--url needs two --root id=/dir options: the folders of two writable roots of that core");
   }
+  const runtime = parseRuntime(values);
+  const workDir = resolve(values["work-dir"] ?? `${repo}/.test-tmp/bench/work`);
   const target: TargetSpec =
     values.url === undefined
       ? {
@@ -144,7 +164,7 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
             process.execPath,
             "apps/server/dist/main.js",
           ],
-          cwd: repo,
+          cwd: runtime === "bundle" ? join(workDir, "runtime") : repo,
           port: integer(values.port, 18084, "port"),
           extraEnv: {},
         }
@@ -153,7 +173,6 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
           origin: values.url,
           pid: values.pid === undefined ? undefined : integer(values.pid, 0, "pid"),
         };
-  const workDir = resolve(values["work-dir"] ?? `${repo}/.test-tmp/bench/work`);
   return {
     kind: "run",
     options: {
@@ -161,6 +180,7 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
       sizes: smoke ? SMOKE_SIZES : FULL_SIZES,
       repeats,
       target,
+      runtime,
       attachedRoots,
       workDir,
       outDir: resolve(values["out-dir"] ?? `${repo}/.test-tmp/bench`),

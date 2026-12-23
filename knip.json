@@ -5,7 +5,7 @@
       "entry": [
         "tooling/preview/*.mjs",
         "tooling/wit-rust-guest/*.mjs",
-        "tooling/docker/*.mjs",
+        "tooling/docker/*.{mjs,d.mts}",
         "tooling/startup/*.mjs",
         "tooling/desktop/*.mjs"
       ]

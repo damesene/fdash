@@ -160,7 +160,8 @@ Additional rules:
 - No deep imports across packages. Each package exposes its public API through `src/index.ts`
   (`plugin-sdk` through `server`, `web`, `testing`, its test harness, `vite`, its page build
   config, and the static `page/*` files; `application` and `web-core` also through `testing` for in-memory fakes;
-  `adapters-node` also through `server`, its persistence adapters, for `apps/server` only;
+  `adapters-node` also through `server`, its adapters only the server needs (persistence,
+  configuration, log), for `apps/server` only, so no worker or plugin host loads their libraries;
   `apps/server` through `core-host`, the core composition, for `apps/desktop` only; `core-api`
   also through `wire`, the domain to wire codecs, the only part `adapters-node` and `job-runtime` use).
 - `contracts` knows nothing about the domain. DTO to domain mapping lives in `core-api`: its request
@@ -210,8 +211,9 @@ Additional rules:
   first file drawn in the web app, against budgets (needs `tsc -b`, the web build and Chromium;
   docs/testing.md "Startup measurement"). Docker image checks: `tooling/docker/check-image.sh <image>`;
   deployment example: `deploy/verify.sh`.
-- `pnpm bench:core`: black-box core benchmark over the HTTP and WebSocket API, with PSS and CPU of
-  every core process (needs `tsc -b`; run under the heavy lock; docs/benchmarks.md). Not in
+- `pnpm bench:core`: black-box core benchmark over the HTTP and WebSocket API, with memory and CPU of
+  every core process, of the shipped bundle (`--runtime tsc`: the `tsc` output; needs `tsc -b`; run
+  under the heavy lock; docs/benchmarks.md). Not in
   `pnpm check`; `--smoke` runs in the process suite; `--compare a.json b.json` compares two cores.
 - `pnpm dev`: server, worker build watch and web dev server together.
 - `pnpm format`: apply Biome formatting.

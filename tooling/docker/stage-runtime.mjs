@@ -16,25 +16,14 @@
 //
 // Usage: node tooling/docker/stage-runtime.mjs <target> [--desktop] [--core-version <version>]
 import { execFileSync } from "node:child_process";
-import {
-  copyFileSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { BUNDLED_LICENCES_FILE, bundledLicences } from "../release/src/bundled-licences.ts";
 import { emptyOutputFolder } from "../release/src/output-folder.ts";
-import { bundleRuntime } from "./bundle-runtime.mjs";
+import { bundleRuntime, FORKED_ENTRIES, SERVER_ENTRIES } from "./bundle-runtime.mjs";
+import { stageBuiltinPlugins } from "./stage-plugins.mjs";
 
-/** The processes a core forks (brief 7). */
-const FORKED_ENTRIES = ["apps/worker/dist/main.js", "apps/plugin-host/dist/main.js"];
-const IMAGE_ENTRIES = ["apps/server/dist/main.js", ...FORKED_ENTRIES];
 /** The Electron app's main process and its core, the server's composition without Fastify (ADR-0006). */
 const DESKTOP_ENTRIES = [
   "apps/desktop/dist/main/main.js",
@@ -43,20 +32,6 @@ const DESKTOP_ENTRIES = [
 ];
 /** The preload is one CommonJS file that needs only `electron`: copied, not bundled. */
 const DESKTOP_PRELOAD = "apps/desktop/dist/preload/preload.cjs";
-/** Built outputs that are not needed at run time (tests, declarations, source maps, build info). */
-const DROPPED_FILE = /(\.test\.js|\.d\.ts|\.map|\.tsbuildinfo)$/;
-/**
- * Plugin folder entries that are sources or build configuration, not part of the plugin package
- * (`third-party/` holds licence texts the build copies into `dist/licenses/`).
- */
-const PLUGIN_SOURCES = new Set([
-  ".turbo",
-  "node_modules",
-  "src",
-  "third-party",
-  "tsconfig.json",
-  "vite.config.ts",
-]);
 /** The repository's licence and notices, at the root of every staged tree (ADR-0030, M6-3). */
 const ROOT_NOTICES = ["LICENSE", "THIRD-PARTY-NOTICES.md"];
 
@@ -95,25 +70,14 @@ writeFileSync(
   `${JSON.stringify({ name, version, license, private: true, type: "module" }, null, 2)}\n`,
 );
 
-const packages = await bundleRuntime({ repo, target, entries: desktop ? DESKTOP_ENTRIES : IMAGE_ENTRIES });
+const packages = await bundleRuntime({ repo, target, entries: desktop ? DESKTOP_ENTRIES : SERVER_ENTRIES });
 if (desktop) copyFile(DESKTOP_PRELOAD);
 writeFileSync(join(target, BUNDLED_LICENCES_FILE), await bundledLicences(packages));
 
 // The static web bundle: served as files, so no React or other web package is needed at run time.
 cpSync(join(repo, "apps/web/dist"), join(target, "apps/web/dist"), { recursive: true });
 
-// Built-in plugins: manifest, bundled entries and assets per folder (brief 8.3).
-for (const plugin of readdirSync(join(repo, "plugins"))) {
-  const folder = join(repo, "plugins", plugin);
-  if (!existsSync(join(folder, "manifest.json"))) continue;
-  for (const entry of readdirSync(folder)) {
-    if (PLUGIN_SOURCES.has(entry)) continue;
-    cpSync(join(folder, entry), join(target, "plugins", plugin, entry), {
-      recursive: true,
-      filter: (source) => statSync(source).isDirectory() || !DROPPED_FILE.test(basename(source)),
-    });
-  }
-}
+stageBuiltinPlugins(repo, target);
 
 console.log(
   `Staged the ${desktop ? "desktop" : "image"} runtime into ${target} (${packages.size} npm packages bundled)`,

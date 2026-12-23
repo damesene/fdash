@@ -220,7 +220,7 @@ active plugin). Build `plugins/checksum` and `plugins/archive-zip` first to incl
 
 `pnpm bench:core` (`tooling/bench/`, not a CI job) is the black-box core benchmark: listings,
 copies, moves, deletes, checksums, downloads, uploads and many jobs through the HTTP and WebSocket
-API only, with the PSS, RSS and CPU time of every process of the core, so another core can be
+API only, with the memory and CPU time of every process of the core, so another core can be
 measured the same way ([benchmarks.md](benchmarks.md)). Its smoke mode runs in the process suite
 (`tooling/bench/src/bench.process.test.ts`, on a port the OS picks, so two process suites never
 collide).

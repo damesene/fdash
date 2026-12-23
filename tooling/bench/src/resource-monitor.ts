@@ -1,45 +1,45 @@
-import { type ProcessTree, type TreeSnapshot, treeCpuMs } from "./process-tree.ts";
+import { combineFigures } from "./memory-measures.ts";
+import type { ProcessTree, TreeSnapshot } from "./process-tree.ts";
 import type { CpuReport, MemoryReport, MemorySnapshot } from "./result-schema.ts";
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+const sum = (x: number, y: number) => x + y;
+
 /** Memory of one snapshot, in total and per role. */
 export function memoryOf(snapshot: TreeSnapshot): MemorySnapshot {
-  const byRole: Record<string, { pssKiB: number; rssKiB: number; processes: number }> = {};
-  for (const process of snapshot.processes) {
-    const role = byRole[process.role] ?? { pssKiB: 0, rssKiB: 0, processes: 0 };
-    byRole[process.role] = role;
-    role.pssKiB += process.pssKiB;
-    role.rssKiB += process.rssKiB;
-    role.processes += 1;
+  let total: MemorySnapshot = { processes: 0, byRole: {} };
+  for (const { role, memory } of snapshot.processes) {
+    const { processes = 0, ...figures } = total.byRole[role] ?? {};
+    const ofRole = { ...combineFigures(figures, memory, sum), processes: processes + 1 };
+    total = {
+      ...combineFigures(total, memory, sum),
+      processes: total.processes + 1,
+      byRole: { ...total.byRole, [role]: ofRole },
+    };
   }
-  return {
-    pssKiB: snapshot.processes.reduce((sum, process) => sum + process.pssKiB, 0),
-    rssKiB: snapshot.processes.reduce((sum, process) => sum + process.rssKiB, 0),
-    processes: snapshot.processes.length,
-    byRole,
-  };
+  return total;
 }
 
 /** The largest total and, per role, the largest values seen in any snapshot. */
 function peakOf(snapshots: readonly MemorySnapshot[]): MemorySnapshot {
-  let pssKiB = 0;
-  let rssKiB = 0;
-  let processes = 0;
-  const byRole: Record<string, { pssKiB: number; rssKiB: number; processes: number }> = {};
+  let peak: MemorySnapshot = { processes: 0, byRole: {} };
   for (const snapshot of snapshots) {
-    pssKiB = Math.max(pssKiB, snapshot.pssKiB);
-    rssKiB = Math.max(rssKiB, snapshot.rssKiB);
-    processes = Math.max(processes, snapshot.processes);
+    const byRole = { ...peak.byRole };
     for (const [name, role] of Object.entries(snapshot.byRole)) {
-      const current = byRole[name] ?? { pssKiB: 0, rssKiB: 0, processes: 0 };
-      byRole[name] = current;
-      current.pssKiB = Math.max(current.pssKiB, role.pssKiB);
-      current.rssKiB = Math.max(current.rssKiB, role.rssKiB);
-      current.processes = Math.max(current.processes, role.processes);
+      const { processes = 0, ...figures } = byRole[name] ?? {};
+      byRole[name] = {
+        ...combineFigures(figures, role, Math.max),
+        processes: Math.max(processes, role.processes),
+      };
     }
+    peak = {
+      ...combineFigures(peak, snapshot, Math.max),
+      processes: Math.max(peak.processes, snapshot.processes),
+      byRole,
+    };
   }
-  return { pssKiB, rssKiB, processes, byRole };
+  return peak;
 }
 
 /**
@@ -105,7 +105,7 @@ export class ResourceMonitor {
       byRoleMs[process.role] = (byRoleMs[process.role] ?? 0) + process.cpuMs - (start.get(pid) ?? 0);
     }
     return {
-      totalMs: treeCpuMs(ended) - treeCpuMs(first),
+      totalMs: ended.totalCpuMs - first.totalCpuMs,
       serverMs: server(ended) - server(first),
       byRoleMs,
     };

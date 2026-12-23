@@ -3,10 +3,11 @@ import { formatPathText } from "@fdash-app/contracts";
 import { ApiClient } from "../api-client.ts";
 import { type BenchRoot, startCore, type TargetSpec, waitForHealth } from "../core-target.ts";
 import { writeFolder } from "../fixtures.ts";
+import { MEMORY_MEASURES } from "../memory-measures.ts";
 import type { Repeats, Sizes } from "../options.ts";
-import { isProcSupported, ProcessTree } from "../process-tree.ts";
+import type { ProcessSampler } from "../process-tree.ts";
 import { memoryOf } from "../resource-monitor.ts";
-import type { ScenarioResult } from "../result-schema.ts";
+import type { MemorySnapshot, ScenarioResult } from "../result-schema.ts";
 import { metricsOf } from "../runner.ts";
 import type { RepetitionValues } from "../scenario.ts";
 import { diskPath, FIXTURES, vfsPath } from "../scenario.ts";
@@ -15,8 +16,7 @@ const UNITS = {
   healthMs: "ms",
   firstListingMs: "ms",
   stopMs: "ms",
-  pssMiB: "MiB",
-  rssMiB: "MiB",
+  ...Object.fromEntries(MEMORY_MEASURES.map(({ metric }) => [metric, "MiB"])),
   processes: "count",
 };
 
@@ -32,6 +32,7 @@ export async function runColdStart(input: {
   readonly repeats: Repeats;
   readonly workDir: string;
   readonly pattern: Buffer;
+  readonly sampler: ProcessSampler | undefined;
 }): Promise<ScenarioResult> {
   const { target, roots, sizes, repeats } = input;
   const base = {
@@ -60,6 +61,7 @@ export async function runColdStart(input: {
         [roots.a, roots.b],
         join(input.workDir, `config-cold-${index}`),
         sizes,
+        input.sampler,
       );
       if (index >= repeats.warmup) measured.push(values);
       process.stdout.write(
@@ -85,11 +87,21 @@ export async function runColdStart(input: {
   };
 }
 
+function memoryMetrics(memory: MemorySnapshot): RepetitionValues {
+  const values: Record<string, number> = { processes: memory.processes };
+  for (const { field, metric } of MEMORY_MEASURES) {
+    const kib = memory[field];
+    if (kib !== undefined) values[metric] = kib / 1024;
+  }
+  return values;
+}
+
 async function coldStartOnce(
   target: Extract<TargetSpec, { kind: "start" }>,
   roots: readonly [BenchRoot, BenchRoot],
   configDir: string,
   sizes: Sizes,
+  sampler: ProcessSampler | undefined,
 ): Promise<RepetitionValues> {
   const instance = await startCore(target, configDir, roots);
   let stopped = false;
@@ -105,10 +117,8 @@ async function coldStartOnce(
     if (listing.entries.length !== sizes.listSmall) {
       throw new Error(`the first listing had ${listing.entries.length} entries, expected ${sizes.listSmall}`);
     }
-    const memory =
-      isProcSupported() && instance.pid !== undefined
-        ? memoryOf(await new ProcessTree(instance.pid).snapshot())
-        : undefined;
+    const tree = instance.pid === undefined ? undefined : await sampler?.track(instance.pid);
+    const memory = tree === undefined ? {} : memoryMetrics(memoryOf(await tree.snapshot()));
     const stop = await instance.stop();
     stopped = true;
     // Windows has no SIGTERM to handle: the core is ended at once, without an exit code.
@@ -118,9 +128,7 @@ async function coldStartOnce(
       healthMs,
       firstListingMs,
       stopMs: stop.stopMs,
-      ...(memory === undefined
-        ? {}
-        : { pssMiB: memory.pssKiB / 1024, rssMiB: memory.rssKiB / 1024, processes: memory.processes }),
+      ...memory,
     };
   } finally {
     if (!stopped) await instance.stop().catch(() => undefined);

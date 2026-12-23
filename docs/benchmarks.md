@@ -11,13 +11,19 @@ The suite is a black box. It talks to the core only through the HTTP and WebSock
 imports server code. The one thing it does besides the API is write test data straight into the
 roots' folders on disk before a scenario and delete it afterwards (untimed).
 
+It measures the Node core as it ships: before the first start it bundles the output of `tsc -b` into
+one module per process ("Runtime bundles" in [architecture.md](architecture.md)) with the code that
+stages the Docker image, next to the built-in plugins, and starts that. The unbundled `tsc` output
+loads hundreds of modules in every process, which dominates scenarios that start many workers, so
+it says little about the product; `--runtime tsc` still measures it.
+
 It is not part of `pnpm check` (a full run takes about 10 minutes on the 3-core dev machine). Its smoke mode runs in the
 process test suite (`tooling/bench/src/bench.process.test.ts`), so the suite cannot rot.
 
 ## Running it
 
 ```sh
-pnpm run typecheck                      # the built server (apps/server/dist), like pnpm measure:startup
+pnpm run typecheck                      # the compiled core the bundle is made of
 pnpm --filter "./plugins/*" build       # optional: the checksum scenario needs plugins/checksum built
 flock .test-tmp/heavy.lock pnpm bench:core --label node
 ```
@@ -27,21 +33,22 @@ summary next to it, prints the summary and exits 1 when a scenario failed. A ful
 6 GiB of free disk under `.test-tmp/bench/work` (it checks first and refuses with less than that
 plus 2 GiB) and deletes its test data at the end.
 
-| Option                    | Meaning                                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `--smoke`                 | Tiny sizes, one repetition, no warm-up: proves every scenario runs (seconds, not minutes)               |
-| `--label <name>`          | Name of the core in the result (`node`, `rust`); default `node`                                         |
-| `--reps <n>`              | Measured repetitions of every scenario (default 5, scenarios moving gigabytes or many jobs 3)           |
-| `--warmup <n>`            | Unmeasured repetitions before them (default 1)                                                          |
-| `--only <id,id>`          | Only these scenarios (ids in the table below)                                                           |
-| `--keep`                  | Keep the test data and the configuration folders                                                        |
-| `--command "<argv>"`      | The core to start, split at whitespace and run without a shell; default `node apps/server/dist/main.js` |
-| `--port <n>`              | Port of a started core (default 18084)                                                                  |
-| `--url <origin>`          | Use a core that is already running instead of starting one (see below)                                  |
-| `--root id=/dir`          | With `--url`: the folders of two writable roots of that core (twice)                                    |
-| `--pid <n>`               | With `--url`: the core's main process, for memory and CPU                                               |
-| `--work-dir`, `--out-dir` | Test data (default `.test-tmp/bench/work`) and results (default `.test-tmp/bench`)                      |
-| `--compare a.json b.json` | Print a side-by-side table of two result files with B / A per measure                                   |
+| Option                    | Meaning                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `--smoke`                 | Tiny sizes, one repetition, no warm-up: proves every scenario runs (seconds, not minutes)     |
+| `--label <name>`          | Name of the core in the result (`node`, `rust`); default `node`                               |
+| `--reps <n>`              | Measured repetitions of every scenario (default 5, scenarios moving gigabytes or many jobs 3) |
+| `--warmup <n>`            | Unmeasured repetitions before them (default 1)                                                |
+| `--only <id,id>`          | Only these scenarios (ids in the table below)                                                 |
+| `--keep`                  | Keep the test data and the configuration folders                                              |
+| `--runtime <bundle\|tsc>` | The Node core as it ships (default) or the unbundled output of `tsc -b`                       |
+| `--command "<argv>"`      | Another core to start, split at whitespace and run without a shell; not with `--runtime`      |
+| `--port <n>`              | Port of a started core (default 18084)                                                        |
+| `--url <origin>`          | Use a core that is already running instead of starting one (see below)                        |
+| `--root id=/dir`          | With `--url`: the folders of two writable roots of that core (twice)                          |
+| `--pid <n>`               | With `--url`: the core's main process, for memory and CPU                                     |
+| `--work-dir`, `--out-dir` | Test data (default `.test-tmp/bench/work`) and results (default `.test-tmp/bench`)            |
+| `--compare a.json b.json` | Print a side-by-side table of two result files with B / A per measure                         |
 
 ## Scenarios
 
@@ -50,25 +57,25 @@ the median and the 95th percentile (nearest rank; with 3 to 5 samples it is the 
 from the first request to the answer that ends the operation: the last byte of a response, or the
 job's final `job.updated` event on the WebSocket.
 
-| Id                      | What                                                                                                                                                                            | Metrics                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `cold-start`            | Spawn a fresh core (empty configuration folder) to `GET /health` 200 and to the first complete listing of 10,000 entries; memory right after; SIGTERM to exit (code 0 required) | `healthMs`, `firstListingMs`, `stopMs`, `pssMiB`, `rssMiB` |
-| `list-small`            | `GET /fs/list` of a folder with 10,000 empty files                                                                                                                              | `ms`, `bytes`                                              |
-| `list-large`            | The same with 100,000 entries                                                                                                                                                   | `ms`, `bytes`                                              |
-| `list-large-first-page` | `limit=1000` on the 100,000-entry folder                                                                                                                                        | `ms`, `bytes`                                              |
-| `list-large-paged`      | The 100,000-entry folder with `limit=5000`, following `cursor` to the end                                                                                                       | `ms`, `bytes`, `pages`                                     |
-| `list-large-filter`     | Server-side name filter (`filter=file-9999`, 11 matches) over the 100,000 entries                                                                                               | `ms`, `bytes`, `matches`                                   |
-| `list-large-sorted`     | Server-side sorting: reported unsupported while the listing contract has no sort parameter                                                                                      |                                                            |
-| `copy-small-files`      | Copy a folder of 10,000 files of 1 KiB within a root: transfer plan, job, final event                                                                                           | `ms`, `planMs`, `filesPerSecond`                           |
-| `copy-big-file`         | Copy one 2 GiB file                                                                                                                                                             | `ms`, `mibPerSecond`                                       |
-| `move-within-root`      | Move the 10,000-file folder to another folder of the same root                                                                                                                  | `ms`, `planMs`, `filesPerSecond`                           |
-| `move-across-roots`     | Move it to a second root (same disk)                                                                                                                                            | `ms`, `planMs`, `filesPerSecond`                           |
-| `delete-small-files`    | Delete the 10,000-file folder (delete plan, job)                                                                                                                                | `ms`, `planMs`, `filesPerSecond`                           |
-| `checksum-big-file`     | SHA-256 of a 1 GiB file with the built-in checksum plugin's command (a plugin task job)                                                                                         | `ms`, `mibPerSecond`                                       |
-| `download-big-file`     | `GET /fs/content` of the 1 GiB file, bytes counted                                                                                                                              | `ms`, `firstByteMs`, `mibPerSecond`                        |
-| `upload-put`            | `PUT /fs/upload` of 512 MiB                                                                                                                                                     | `ms`, `mibPerSecond`                                       |
-| `upload-job`            | 512 MiB as an upload job (`POST /jobs/upload`, `PUT /jobs/:id/files/0`, final event)                                                                                            | `ms`, `mibPerSecond`                                       |
-| `many-jobs`             | 200 copy jobs of one 1 KiB file each, submitted with 8 requests in flight, all waited for                                                                                       | `ms`, `submitMs`, `jobsPerSecond`, `eventsPerSecond`       |
+| Id                      | What                                                                                                                                                                            | Metrics                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `cold-start`            | Spawn a fresh core (empty configuration folder) to `GET /health` 200 and to the first complete listing of 10,000 entries; memory right after; SIGTERM to exit (code 0 required) | `healthMs`, `firstListingMs`, `stopMs`, memory in MiB |
+| `list-small`            | `GET /fs/list` of a folder with 10,000 empty files                                                                                                                              | `ms`, `bytes`                                         |
+| `list-large`            | The same with 100,000 entries                                                                                                                                                   | `ms`, `bytes`                                         |
+| `list-large-first-page` | `limit=1000` on the 100,000-entry folder                                                                                                                                        | `ms`, `bytes`                                         |
+| `list-large-paged`      | The 100,000-entry folder with `limit=5000`, following `cursor` to the end                                                                                                       | `ms`, `bytes`, `pages`                                |
+| `list-large-filter`     | Server-side name filter (`filter=file-9999`, 11 matches) over the 100,000 entries                                                                                               | `ms`, `bytes`, `matches`                              |
+| `list-large-sorted`     | Server-side sorting: reported unsupported while the listing contract has no sort parameter                                                                                      |                                                       |
+| `copy-small-files`      | Copy a folder of 10,000 files of 1 KiB within a root: transfer plan, job, final event                                                                                           | `ms`, `planMs`, `filesPerSecond`                      |
+| `copy-big-file`         | Copy one 2 GiB file                                                                                                                                                             | `ms`, `mibPerSecond`                                  |
+| `move-within-root`      | Move the 10,000-file folder to another folder of the same root                                                                                                                  | `ms`, `planMs`, `filesPerSecond`                      |
+| `move-across-roots`     | Move it to a second root (same disk)                                                                                                                                            | `ms`, `planMs`, `filesPerSecond`                      |
+| `delete-small-files`    | Delete the 10,000-file folder (delete plan, job)                                                                                                                                | `ms`, `planMs`, `filesPerSecond`                      |
+| `checksum-big-file`     | SHA-256 of a 1 GiB file with the built-in checksum plugin's command (a plugin task job)                                                                                         | `ms`, `mibPerSecond`                                  |
+| `download-big-file`     | `GET /fs/content` of the 1 GiB file, bytes counted                                                                                                                              | `ms`, `firstByteMs`, `mibPerSecond`                   |
+| `upload-put`            | `PUT /fs/upload` of 512 MiB                                                                                                                                                     | `ms`, `mibPerSecond`                                  |
+| `upload-job`            | 512 MiB as an upload job (`POST /jobs/upload`, `PUT /jobs/:id/files/0`, final event)                                                                                            | `ms`, `mibPerSecond`                                  |
+| `many-jobs`             | 200 copy jobs of one 1 KiB file each, submitted with 8 requests in flight, all waited for                                                                                       | `ms`, `submitMs`, `jobsPerSecond`, `eventsPerSecond`  |
 
 Every scenario except `cold-start` also gets `coreCpuMs` per repetition: the CPU time of the core's
 whole process tree, read before and after the repetition.
@@ -79,21 +86,39 @@ read, for every core alike. The warm-up repetition evens out the first-run effec
 
 ## Memory and CPU
 
-While the measured repetitions run, the suite samples the core's process tree every 100 ms from
-`/proc` (Linux only; elsewhere the result says `memorySupported: false`): the main process it
-started and every descendant, found through `/proc/<pid>/task/<pid>/children`. For each process it
-reads PSS and RSS from `smaps_rollup` and the CPU time from `stat`.
+While the measured repetitions run, the suite samples the core's process tree every 100 ms: the
+main process it started and every descendant. How depends on the operating system (elsewhere than on
+Linux and Windows the result says `memorySupported: false`):
+
+- **Linux**: from `/proc`. Descendants through `/proc/<pid>/task/<pid>/children`, PSS and RSS from
+  `smaps_rollup`, the CPU time from `stat`.
+- **Windows**: through one helper process for the whole run (`tooling/bench/windows/process-sampler.ps1`,
+  started before the first core). It puts the core into a job object without limits, which every
+  child joins by itself, and reads its members with one system call.
+
+The memory figures have their own names, because the two systems count shared pages differently:
+
+| Figure              | System  | Fields                                         | What it counts                                                                                        |
+| ------------------- | ------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| PSS                 | Linux   | `pssKiB`, `pssMiB`                             | Resident private pages plus the process's share of the shared ones; the main figure                   |
+| RSS                 | Linux   | `rssKiB`, `rssMiB`                             | Every resident page, shared ones once per process                                                     |
+| Private working set | Windows | `privateWorkingSetKiB`, `privateWorkingSetMiB` | Resident private pages only, Task Manager's "Memory"; the main figure, the closest Windows has to PSS |
+| Private bytes       | Windows | `privateBytesKiB`, `privateBytesMiB`           | Private memory committed, resident or not                                                             |
+
+The private working set leaves out shared pages (the program file, system libraries), so it is
+lower than PSS for the same core. `--compare` never sets one against the other: it says that the
+memory is not comparable and leaves the ratio empty. Compare memory between runs on the same system.
 
 - **Roles.** The main process is `server`; the Node core's processes are named by their entry
   (`worker`, `plugin-host`, and `plugin-sandbox` for a plugin process started by a worker); any
   other process by its executable name, so another core's processes show up as they are called.
-- **Memory** per scenario: `idle` before the first measured repetition, `peak` the largest total
-  PSS seen while they ran (and per role its largest values), `after` one second after the last.
-  PSS divides shared pages between the processes sharing them, so the PSS of all processes adds up
-  to what the core really costs; RSS counts shared pages once per process.
+- **Memory** per scenario: `idle` before the first measured repetition, `peak` the largest totals
+  seen while they ran (and per role its largest values), `after` one second after the last. PSS
+  divides shared pages between the processes sharing them, so the PSS of all processes adds up to
+  what the core really costs; RSS counts shared pages once per process.
 - **CPU** per scenario: `totalMs` is exact for the whole tree (the main process, its live
-  descendants and the children they have already reaped); `serverMs` is the main process alone;
-  `byRoleMs` comes from the samples, so a process that ends between two samples loses its last
+  descendants and the children that have ended; on Windows from the job object); `serverMs` is the
+  main process alone; `byRoleMs` comes from the samples, so a process that ends between two samples loses its last
   100 ms.
 
 The cold start reports the memory of the fresh core right after its first listing.
@@ -102,16 +127,21 @@ The cold start reports the memory of the fresh core right after its first listin
 
 `fdash-bench/1` (`tooling/bench/src/result-schema.ts`, a zod schema; `--compare` validates both
 files with it). It holds the core (label, the build `version` of `/health`, the API version of the
-`welcome` message, the command, the commit of the checkout), the machine (CPU model, cores, RAM,
-OS, kernel, Node version, load average before and after, free disk) and per scenario its status
+`welcome` message, what was measured (`runtime`: `bundle`, `tsc`, `command` or `attached`), the
+command, the commit of the checkout), the machine (CPU model, cores, RAM, OS, kernel, Node version,
+load average before and after, free disk) and per scenario its status
 (`ok`, `unsupported` with the reason, `failed` with the error), parameters, metrics with every
 sample, memory, CPU and the events received by type. A change that renames or removes a field bumps
 the version.
 
 The machine is shared and noisy (the dev machine's load average is 2 to 4 with nothing running):
 compare runs made one after the other on the same machine, ideally alternating, and look at ratios.
+`--compare` says when the two results measured different runtimes.
+
 The Node baseline lives in `docs/benchmarks/` and its numbers in `docs/progress/m6-performance.md`
-("Core benchmark baseline").
+("Core benchmark baseline"). **The baseline of 2026-12-23 measured the `tsc` output, not the shipped
+bundle** (its result has no `runtime` field), so it is unfair to the product, most of all in
+`many-jobs`. Do not compare another core with it; it is replaced by a baseline of the bundle.
 
 ## Running against another core
 
