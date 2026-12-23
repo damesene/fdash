@@ -64,7 +64,7 @@ export const TEST_SUITES: readonly TestSuite[] = [
   {
     name: "process",
     description: "Real worker and plugin processes: isolation, crashes, kills (needs `tsc -b` first)",
-    include: [`{apps,packages,plugins}/*/src/${PROCESS_TESTS}`],
+    include: [`{apps,packages,plugins}/*/src/${PROCESS_TESTS}`, `tooling/*/src/${PROCESS_TESTS}`],
     exclude: [...COMMON_EXCLUDE],
     // Few files, each bound by the processes it starts: sharing would save little.
     isolate: true,

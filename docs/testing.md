@@ -42,6 +42,7 @@ and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own 
 | `process` | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first    |
 | `perf`    | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first    |
 | startup   | `pnpm measure:startup`: cold starts of the built server (see below)    | `tsc -b` first    |
+| bench     | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first    |
 | image     | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image  |
 
 The `unit`, `web` and `node` suites run without per-file isolation (`isolate: false`): the files
@@ -126,6 +127,12 @@ pass without finding the cause. The 10,000 empty files are built once under
 after `tsc -b`; not a CI job) starts built plugin hosts as the server does and prints each host's
 RSS, PSS and private memory from `/proc` (ADR-0003 "Memory per plugin host": about 44 MiB PSS per
 active plugin). Build `plugins/checksum` and `plugins/archive-zip` first to include their bundles.
+
+`pnpm bench:core` (`tooling/bench/`, not a CI job) is the black-box core benchmark: listings,
+copies, moves, deletes, checksums, downloads, uploads and many jobs through the HTTP and WebSocket
+API only, with the PSS, RSS and CPU time of every process of the core, so another core can be
+measured the same way ([benchmarks.md](benchmarks.md)). Its smoke mode runs in the process suite
+(`tooling/bench/src/bench.process.test.ts`).
 
 `tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its size
 against a budget (320 MB, measured 284 MB), a healthy start with a read-only root filesystem,

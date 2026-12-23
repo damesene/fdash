@@ -180,3 +180,64 @@ server mode, as decided (decisions-log 2026-12-23).
 
 Not measured: Windows, macOS, Wayland, a real window manager, the Chromium sandbox enabled, warm
 starts (an existing data folder), and memory after plugin hosts started.
+
+## 4. Core benchmark baseline (Node core)
+
+`pnpm bench:core` (docs/benchmarks.md) against the built Node server of dev at `f183156e`, run on
+2026-12-23 14:00 to 14:10 UTC under `flock .test-tmp/heavy.lock` on the 3-core dev machine (Intel
+i3-9100, 12 GiB RAM, Linux 6.12 TrueNAS, ZFS dataset, Node 26.15.0; load average 3.8 before, 3.7
+after). Warm-up 1, then 5 repetitions (3 for the gigabyte scenarios and `many-jobs`); median and
+p95. Result file: `docs/benchmarks/baseline-node-2026-12-23.json` (compare another core against it
+with `pnpm bench:core --compare`). Memory is the PSS of every process of the core in MiB; core CPU
+is the CPU time of the whole process tree per repetition.
+
+| Scenario                                 | Median (p95)                                | Throughput              | Core CPU | PSS idle / peak / after                          | Peak by role                                              |
+| ---------------------------------------- | ------------------------------------------- | ----------------------- | -------- | ------------------------------------------------ | --------------------------------------------------------- |
+| Cold start to `/health`                  | 600 ms (621)                                |                         |          | 137 after the first listing (RSS 156), 1 process | server                                                    |
+| Cold start to first 10,000 listing       | 834 ms (842)                                |                         |          |                                                  |                                                           |
+| SIGTERM to exit                          | 46 ms (53)                                  |                         |          |                                                  |                                                           |
+| `list-small` (10,000 entries)            | 114 ms (162)                                | 1.7 MB JSON             | 230 ms   | 137 / 198 / 198                                  | server                                                    |
+| `list-large` (100,000 entries)           | 1,252 ms (1,363)                            | 17.3 MB JSON            | 2,420 ms | 309 / 555 / 458                                  | server                                                    |
+| `list-large-first-page` (`limit=1000`)   | 1,342 ms (1,396)                            | 17.3 MB (no paging)     | 2,570 ms | 514 / 561 / 423                                  | server                                                    |
+| `list-large-paged` (`limit=5000`)        | 1,731 ms (1,900)                            | 1 page                  | 2,620 ms | 477 / 517 / 457                                  | server                                                    |
+| `list-large-filter` (11 matches)         | 881 ms (962)                                | 2 KB                    | 2,080 ms | 461 / 481 / 447                                  | server                                                    |
+| `list-large-sorted`                      | unsupported: no server-side sort in the API |                         |          |                                                  |                                                           |
+| `copy-small-files` (10,000 x 1 KiB)      | 37.5 s (38.7)                               | 266 files/s             | 45.2 s   | 182 / 270 / 183                                  | server 184, worker 93                                     |
+| `copy-big-file` (2 GiB)                  | 3.1 s (6.9)                                 | 657 MiB/s               | 3.3 s    | 183 / 298 / 178                                  | server 183, worker 120                                    |
+| `move-within-root` (10,000 files)        | 317 ms (322)                                | 31,600 files/s          | 390 ms   | 178 / 221 / 178                                  | server 178, worker 49                                     |
+| `move-across-roots` (same disk)          | 322 ms (364)                                | 31,100 files/s          | 390 ms   | 178 / 226 / 178                                  | server 178, worker 55                                     |
+| `delete-small-files` (10,000)            | 11.2 s (11.3)                               | 891 files/s             | 11.5 s   | 178 / 282 / 178                                  | server 178, worker 110                                    |
+| `checksum-big-file` (1 GiB, plugin task) | 11.5 s (11.5)                               | 89 MiB/s                | 14.6 s   | 225 / 399 / 212                                  | server 174, worker 112, plugin sandbox 72, plugin host 51 |
+| `download-big-file` (1 GiB)              | 1,069 ms (1,123), first byte 6 ms           | 958 MiB/s               | 1,370 ms | 235 / 241 / 240                                  | server 202, plugin host 39                                |
+| `upload-put` (512 MiB)                   | 628 ms (692)                                | 815 MiB/s               | 1,050 ms | 241 / 243 / 243                                  | server 204, plugin host 39                                |
+| `upload-job` (512 MiB)                   | 668 ms (699)                                | 767 MiB/s               | 1,090 ms | 243 / 244 / 243                                  | server 204, plugin host 39                                |
+| `many-jobs` (200 copy jobs of 1 KiB)     | 37.2 s (37.3), submitted in 0.87 s          | 5.4 jobs/s, 32 events/s | 81.6 s   | 240 / 346 / 239                                  | server 216, 2 workers 101, plugin host 39                 |
+
+What the numbers say (observations; nothing was changed in this pass):
+
+- **Small files are CPU-bound in the worker.** Copying 10,000 files of 1 KiB costs 45 s of CPU
+  (about 4.5 ms per file, almost all in the worker) for 37.5 s of wall time; deleting them 1.1 ms of
+  CPU per file. A 2 GiB file copies at 650 to 770 MiB/s, so the cost is per file, not per byte.
+  This is the first place a native worker (ADR-0021 step 1) or a profile of the Node worker would
+  pay off.
+- **One worker process per job costs about 0.4 s of CPU per job.** 200 one-file copy jobs take
+  37 s at 5.4 jobs/s with 2 workers at a time (`maxConcurrentPerRoot` 2), 81.6 s of CPU in all; the
+  server itself used 5.4 s of it.
+- **SHA-256 runs at 89 MiB/s** because the checksum plugin hashes in plain JavaScript in its
+  sandbox (11 s of sandbox CPU per GiB); the byte transport to the sandbox is not the limit
+  (downloads move 958 MiB/s).
+- **Listings are whole and uncompressed.** 100,000 entries are 17.3 MB of JSON per request; the
+  local provider ignores `limit`, so the first page costs as much as the whole folder. The server's
+  PSS grows to 555 MiB during these listings and stays at about 450 MiB afterwards (the V8 heap is
+  not returned at once).
+- **Moves on one filesystem are renames**: both roots live on one dataset, so even the move across
+  roots took 0.32 s for 10,000 files. A move to another disk would copy and delete.
+- **Memory per process**: the server idles at about 137 MiB PSS on a fresh start with one 10,000
+  listing done and at 180 to 240 MiB after the heavier scenarios; a job worker peaks at 49 to
+  120 MiB, a plugin host at 39 to 51 MiB, a plugin sandbox at 72 MiB.
+- Noise: `copy-big-file` ranges from 2.7 to 6.9 s (ZFS write-back of the previous 2 GiB); the
+  job scenarios stay within about 4 percent, the listings vary more (`list-small`
+  105 to 162 ms).
+
+In the baseline file, a role named `unknown` (51 MiB, during `many-jobs`) is a worker caught between
+fork and exec or while ending; the suite now names such processes `starting-or-exiting`.

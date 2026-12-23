@@ -57,6 +57,10 @@ the core. The web client, plugins, plugin host and e2e suite stay unchanged.
   that breaks one needs its own ADR.
 - No cost now beyond that discipline. If resource use becomes a problem, measure first (memory per
   process, job throughput) and start with step 1.
+- The measurement exists (2026-12-23): `pnpm bench:core` drives a core only through the contracts
+  and samples the PSS and CPU of all its processes, so the same suite runs against a Rust core
+  started with `--command` ([docs/benchmarks.md](../benchmarks.md)); the Node baseline is in
+  `docs/benchmarks/` and `docs/progress/m6-performance.md`.
 
 ## Amendment 2026-12-23: plugin code under a Rust core (owner discussion, nothing started)
 

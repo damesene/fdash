@@ -34,7 +34,8 @@
     "test:e2e": "playwright test",
     "test:e2e:desktop": "playwright test --config playwright.electron.config.ts",
     "measure:startup": "node tooling/startup/measure-startup.mjs",
-    "measure:plugin-memory": "node tooling/startup/measure-plugin-host-memory.mjs"
+    "measure:plugin-memory": "node tooling/startup/measure-plugin-host-memory.mjs",
+    "bench:core": "node --conditions=@fdash-app/source tooling/bench/src/cli.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
