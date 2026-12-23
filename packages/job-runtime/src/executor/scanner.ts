@@ -9,6 +9,7 @@ import {
   type VfsPath,
 } from "@fdash-app/domain";
 import type { ExecutionState } from "./execution-state.ts";
+import type { FolderMarker } from "./folder-views.ts";
 import { intoItself, type TargetFolders, type TransferMode, targetFoldersOf } from "./into-itself.ts";
 
 interface Totals {
@@ -58,7 +59,11 @@ export async function scanPlan(state: ExecutionState): Promise<Result<PlanTotals
         }
         const before = totals.bytes;
         const tree = { index, mode, totals, bytes: true, targetFolders: targetFolders.value };
-        const scanned = await scanTree(state, tree, from, to);
+        const source = await state.stat(from);
+        const scanned =
+          source.ok && source.value.kind === "directory"
+            ? await scanIntoTarget(state, tree, from, to, to)
+            : await scanTree(state, tree, from, to);
         if (!scanned.ok) return scanned;
         incoming(to, before);
         break;
@@ -110,6 +115,37 @@ interface TreeScan {
   /** For a copy or move: a folder of the tree that is one of `targetFolders` is refused. */
   readonly mode?: TransferMode;
   readonly targetFolders?: TargetFolders;
+  /** Marks the folder written into: a folder of the tree that holds it is refused too. */
+  readonly marker?: FolderMarker;
+}
+
+/**
+ * Scans the source folder of a whole operation with its target marked: the existing target folder
+ * or, before it is made, its parent. So a folder that would take in its own copy is refused before
+ * anything is made, also when nothing but the marker shows it. Where no marker can be made yet (an
+ * earlier operation makes the parent), the operation scans again when it runs
+ * (`ExecutionState.unmarked`). `to`: see {@link scanTree}.
+ */
+export async function scanIntoTarget(
+  state: ExecutionState,
+  tree: TreeScan & { readonly mode: TransferMode },
+  path: VfsPath,
+  target: VfsPath,
+  to?: VfsPath,
+): Promise<Result<void, DomainError>> {
+  const existing = await state.stat(target);
+  const folder = existing.ok && existing.value.kind === "directory" ? target : target.parent();
+  const marked =
+    folder === undefined || path.mount !== undefined
+      ? undefined
+      : await state.views.mark(stepRef(tree.index, []), folder);
+  if (marked?.ok === false) state.unmarked.add(tree.index);
+  if (marked?.ok !== true) return scanTree(state, tree, path, to);
+  try {
+    return await scanTree(state, { ...tree, marker: marked.value }, path, to);
+  } finally {
+    await marked.value.remove();
+  }
 }
 
 /**
@@ -149,6 +185,9 @@ export async function scanTree(
   totals.items += 1;
   if (entry.value.kind === "file" && tree.bytes) totals.bytes += entry.value.size ?? 0;
   if (entry.value.kind !== "directory") return ok();
+  const marked = (await tree.marker?.isIn(path)) ?? ok(false);
+  if (!marked.ok) return marked;
+  if (marked.value && tree.mode !== undefined) return err(intoItself(tree.mode, entry.value, to ?? path));
   const listing = await state.list(path);
   if (!listing.ok) return listing;
   for (const child of listing.value) {

@@ -29,6 +29,11 @@ export interface StepIntent {
    * remove.
    */
   readonly emptied?: true;
+  /**
+   * The copy of a moved file is at the target and on disk, only the source was left to remove: what
+   * looks like the source there is the copy, also when the target held a `lookalike` before.
+   */
+  readonly copied?: true;
 }
 
 /** A step about to begin: recorded before anything changes, replaced when the step ends. */
@@ -74,15 +79,29 @@ export function stepIntent(source: Entry, replaced: Entry | undefined): StepInte
 
 /**
  * Whether the item at the step's target (`undefined`: nothing) is the one the step was about to
- * put there. `sourceGone` tells that the source no longer exists: only then does the source's own
- * identity at the target prove a rename (otherwise it is another hard link of the same file).
+ * put there. `source` is what the source's path holds now. The source's own identity at the target
+ * proves a rename once the source has left its path; while it is still there, the target is another
+ * hard link of the same file.
  */
-export function stepLanded(intent: StepIntent, target: Entry | undefined, sourceGone: boolean): boolean {
+export function stepLanded(
+  intent: StepIntent,
+  target: Entry | undefined,
+  source: Entry | undefined,
+): boolean {
   if (target === undefined) return false;
-  if (intent.emptied === true) return sourceGone && target.kind === "directory";
+  if (intent.emptied === true) return source === undefined && target.kind === "directory";
+  if (wasRenamed(intent, target, source)) return true;
+  return (intent.lookalike !== true || intent.copied === true) && looksLike(intent.source, target);
+}
+
+/**
+ * Whether the item itself is at the target. A later step may have put another item under the name
+ * the source had: that one must not be taken for the source and moved over it.
+ */
+export function wasRenamed(intent: StepIntent, target: Entry, source: Entry | undefined): boolean {
   const { identity } = intent.source;
-  if (sourceGone && identity !== undefined && identity === target.identity) return true;
-  return intent.lookalike !== true && looksLike(intent.source, target);
+  if (identity === undefined || identity !== target.identity) return false;
+  return source === undefined || (source.identity !== undefined && source.identity !== identity);
 }
 
 /**

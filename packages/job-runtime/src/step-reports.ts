@@ -33,10 +33,14 @@ export class StepReports {
     this.#send({ type: "stepsDone", steps: [first, ...rest] });
   }
 
-  /** Resolves when the supervisor stored the steps, or once the job is cancelled. */
+  /**
+   * Resolves when the supervisor stored the steps, or once the job is cancelled. Ended steps go
+   * first: the new ones may undo what a resumed job would look for (a name used again).
+   */
   intended(steps: readonly IntendedStep[]): Promise<void> {
     const [first, ...rest] = steps.map(intendedStepToDto);
     if (first === undefined || this.#cancelled) return Promise.resolve();
+    this.flush();
     this.#batch += 1;
     const batch = this.#batch;
     return new Promise((resolve) => {

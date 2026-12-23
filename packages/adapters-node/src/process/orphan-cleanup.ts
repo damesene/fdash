@@ -1,5 +1,12 @@
 import type { RootRegistry } from "@fdash-app/application";
-import { isPartialFileFor, type Job, type JobId, type VfsPath } from "@fdash-app/domain";
+import {
+  isPartialFileFor,
+  type Job,
+  type JobId,
+  numberedName,
+  safeName,
+  type VfsPath,
+} from "@fdash-app/domain";
 import { processCommandLines } from "./process-command-lines.ts";
 
 /** Entries looked at per job while searching for partial files; a bound for huge target trees. */
@@ -67,8 +74,28 @@ export async function removePartialFiles(
       }
     }
   };
-  for (const place of places) await visit(place.dir, place.deep);
+  for (const { dir, deep } of places) {
+    if (!deep) await visit(dir, false);
+    else for await (const given of givenNames(roots, dir)) await visit(given, true);
+  }
   return removed;
+}
+
+/** A target folder under every name it may have got: the asked one, a storable one, a numbered one. */
+async function* givenNames(roots: RootRegistry, asked: VfsPath): AsyncGenerator<VfsPath> {
+  yield asked;
+  const { name } = asked;
+  const parent = asked.parent();
+  const provider = roots.provider(asked.rootId);
+  if (name === undefined || parent === undefined || asked.mount !== undefined || !provider.ok) return;
+  const { nameRules } = provider.value.capabilities();
+  const stored = nameRules === undefined ? name : safeName(name, nameRules);
+  if (stored !== name) yield parent.child(stored);
+  for (let n = 2; ; n += 1) {
+    const numbered = parent.child(numberedName(stored, n));
+    if (!(await provider.value.stat(numbered)).ok) return;
+    yield numbered;
+  }
 }
 
 /**

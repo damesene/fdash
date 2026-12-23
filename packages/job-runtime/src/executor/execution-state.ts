@@ -13,9 +13,11 @@ import {
   type RecordedOutcome,
   type Result,
   type StepRef,
+  unwrap,
   type VfsPath,
 } from "@fdash-app/domain";
 import { ConflictResolver } from "./conflict-resolver.ts";
+import { FolderViews } from "./folder-views.ts";
 import { ProgressTracker } from "./progress-tracker.ts";
 import { StepWindow } from "./step-window.ts";
 import { TargetNames } from "./target-names.ts";
@@ -30,7 +32,11 @@ export class ExecutionState {
   readonly names: TargetNames;
   /** Prepared file steps that did not run yet; everything else runs them first. */
   readonly window: StepWindow;
+  /** Finds out when a source and a target folder are one folder behind two paths. */
+  readonly views: FolderViews;
   readonly warnings: string[] = [];
+  /** Operations whose folder could not be checked against its target in the scan phase. */
+  readonly unmarked = new Set<number>();
   itemsSkipped = 0;
   #seq = 0;
 
@@ -38,6 +44,7 @@ export class ExecutionState {
     this.input = input;
     this.progress = new ProgressTracker(input.clock, (progress) => input.reporter.progress(progress));
     this.window = new StepWindow(this);
+    this.views = new FolderViews(this);
     this.conflicts = new ConflictResolver(this);
     this.names = new TargetNames({
       provider: (path) => this.provider(path),
@@ -122,11 +129,22 @@ export class ExecutionState {
     this.#seq += 1;
     const seq = this.#seq;
     const parent = writesTo?.parent();
-    const name = parseEntryName(partialFileName(this.input.jobId, seq));
-    const partial = parent !== undefined && name.ok ? parent.child(name.value) : undefined;
+    const partial = parent === undefined ? undefined : this.#partialIn(parent, seq);
     this.progress.current(current);
     this.input.reporter.stepStarted(ref, current, partial);
     return partial === undefined ? { seq } : { seq, partial };
+  }
+
+  /** A temporary file of step `ref` in `folder`, announced like the one of a step that writes. */
+  temporaryIn(ref: StepRef, folder: VfsPath): VfsPath {
+    this.#seq += 1;
+    const path = this.#partialIn(folder, this.#seq);
+    this.input.reporter.stepStarted(ref, folder, path);
+    return path;
+  }
+
+  #partialIn(folder: VfsPath, seq: number): VfsPath {
+    return folder.child(unwrap(parseEntryName(partialFileName(this.input.jobId, seq))));
   }
 
   finishStep(

@@ -54,7 +54,7 @@ export function recordedStepFromDto(dto: WorkerRecordedStep): Result<RecordedSte
 }
 
 /** Without the keys zod leaves `undefined` (`exactOptionalPropertyTypes`). */
-function intentFromDto({ source, lookalike, emptied }: WorkerRecordedIntent): StepIntent {
+function intentFromDto({ source, lookalike, emptied, copied }: WorkerRecordedIntent): StepIntent {
   return {
     source: {
       kind: source.kind,
@@ -64,6 +64,7 @@ function intentFromDto({ source, lookalike, emptied }: WorkerRecordedIntent): St
     },
     ...(lookalike === undefined ? {} : { lookalike }),
     ...(emptied === undefined ? {} : { emptied }),
+    ...(copied === undefined ? {} : { copied }),
   };
 }
 

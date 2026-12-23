@@ -28,13 +28,16 @@ import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 /**
  * Jobs of the real worker on two roots that show the same files. With `FDASH_TEST_MOUNTED_ROOTS`
  * (`<folder>:<folder>`, one folder mounted twice, docs/testing.md) they also run over separate
- * mounts, where no rename leads across and a move copies.
+ * mounts, where no rename leads across and a move copies; with `FDASH_TEST_OVERLAY_ROOTS`
+ * (`<upper folder>:<overlay mount>`) over an overlay, which gives the same files other numbers.
  */
 // biome-ignore lint/style/noProcessEnv: test-only, mounts need root and are made outside the test.
-const MOUNTED = process.env.FDASH_TEST_MOUNTED_ROOTS?.split(":");
+const { FDASH_TEST_MOUNTED_ROOTS, FDASH_TEST_OVERLAY_ROOTS } = process.env;
 
 interface Overlap {
   readonly name: string;
+  /** Whether the numbers of the files tell that both roots show the same ones. */
+  readonly sameNumbers: boolean;
   /** The folder of the test under both paths. */
   make(dir: string): { readonly all: string; readonly media: string; remove(): void };
 }
@@ -42,16 +45,22 @@ interface Overlap {
 const OVERLAPS: Overlap[] = [
   {
     name: "a root inside another root",
+    sameNumbers: true,
     make: (dir) => {
       mkdirSync(join(dir, "all", "media"), { recursive: true });
       return { all: join(dir, "all"), media: join(dir, "all", "media"), remove: () => undefined };
     },
   },
 ];
-const [first, second] = MOUNTED ?? [];
-if (first !== undefined && second !== undefined) {
+for (const [name, folders] of [
+  ["two mounts of one folder", FDASH_TEST_MOUNTED_ROOTS],
+  ["an overlay and its upper folder", FDASH_TEST_OVERLAY_ROOTS],
+] as const) {
+  const [first, second] = folders?.split(":") ?? [];
+  if (first === undefined || second === undefined) continue;
   OVERLAPS.push({
-    name: "two mounts of one folder",
+    name,
+    sameNumbers: folders === FDASH_TEST_MOUNTED_ROOTS,
     make: () => {
       const all = mkdtempSync(join(first, "overlap-"));
       mkdirSync(join(all, "media"));
@@ -64,18 +73,21 @@ if (first !== undefined && second !== undefined) {
   });
 }
 
-describe.each(OVERLAPS)("jobs on $name", ({ make }) => {
+describe.each(OVERLAPS)("jobs on $name", ({ make, sameNumbers }) => {
   let dir: TempDir;
   let roots: ReturnType<typeof make>;
   let isolated: IsolationCore;
   let count = 0;
 
+  /** The folder itself: an overlay mount may still show a name that is gone below it. */
+  const folder = () => join(roots.all, "media");
+
   beforeEach(async () => {
     dir = createTempDir("overlapping-roots");
     roots = make(dir.path);
-    mkdirSync(join(roots.media, "show", "s1"), { recursive: true });
-    writeFileSync(join(roots.media, "a.txt"), "content");
-    writeFileSync(join(roots.media, "show", "s1", "e1.mkv"), "episode");
+    mkdirSync(join(folder(), "show", "s1"), { recursive: true });
+    writeFileSync(join(folder(), "a.txt"), "content");
+    writeFileSync(join(folder(), "show", "s1", "e1.mkv"), "episode");
     isolated = await createIsolationCore(dir.path, {
       extraRoots: ["all"],
       rootPaths: { all: roots.all, media: roots.media },
@@ -103,18 +115,21 @@ describe.each(OVERLAPS)("jobs on $name", ({ make }) => {
     return (await untilStatus(isolated.core, id, ["succeeded", "failed", "waitingInput"])).job;
   }
 
-  const read = (...names: string[]) => readFileSync(join(roots.media, ...names), "utf8");
+  const read = (...names: string[]) => readFileSync(join(folder(), ...names), "utf8");
 
   it("refuses to move or copy files and folders onto themselves, and loses none", async () => {
     for (const type of ["move", "copy"] as const) {
-      for (const policy of ["overwrite", "rename", "ask"] as const) {
+      // Without equal numbers the job finds out only when it writes, after a question.
+      for (const policy of sameNumbers
+        ? (["overwrite", "rename", "ask"] as const)
+        : (["overwrite", "rename"] as const)) {
         const file = await run([{ type, from: p("/all/media/a.txt"), to: p("/media/a.txt") }], policy);
         expect([type, policy, file.status, file.error?.code]).toEqual([type, policy, "failed", "CYCLE"]);
         const folder = await run([{ type, from: p("/media/show"), to: p("/all/media/show") }], policy);
         expect([type, policy, folder.status, folder.error?.code]).toEqual([type, policy, "failed", "CYCLE"]);
       }
     }
-    expect(readdirSync(roots.media).sort()).toEqual(["a.txt", "show"]);
+    expect(readdirSync(folder()).sort()).toEqual(["a.txt", "show"]);
     expect(read("a.txt")).toBe("content");
     expect(read("show", "s1", "e1.mkv")).toBe("episode");
   }, 60_000);
@@ -133,8 +148,8 @@ describe.each(OVERLAPS)("jobs on $name", ({ make }) => {
         expect([type, from, ended.status, ended.error?.code]).toEqual([type, from, "failed", "CYCLE"]);
       }
     }
-    expect(readdirSync(join(roots.media, "show", "s1"))).toEqual(["e1.mkv"]);
-    expect(readdirSync(roots.media).sort()).toEqual(["a.txt", "link", "show"]);
+    expect(readdirSync(join(folder(), "show", "s1"))).toEqual(["e1.mkv"]);
+    expect(readdirSync(folder()).sort()).toEqual(["a.txt", "link", "show"]);
   }, 60_000);
 
   it("still moves files and folders to other places through the other root", async () => {
@@ -143,16 +158,16 @@ describe.each(OVERLAPS)("jobs on $name", ({ make }) => {
       { type: "move", from: p("/media/show"), to: p("/all/moved") },
     ]);
     expect(ended.error).toBeUndefined();
-    expect(readdirSync(roots.media)).toEqual([]);
+    expect(readdirSync(folder())).toEqual([]);
     expect(readFileSync(join(roots.all, "moved", "a.txt"), "utf8")).toBe("content");
     expect(readFileSync(join(roots.all, "moved", "s1", "e1.mkv"), "utf8")).toBe("episode");
   }, 60_000);
 
   it("moves a hard link onto another one of the same file without losing it", async () => {
-    linkSync(join(roots.media, "a.txt"), join(roots.media, "show", "a.txt"));
+    linkSync(join(folder(), "a.txt"), join(folder(), "show", "a.txt"));
     const ended = await run([{ type: "move", from: p("/all/media/a.txt"), to: p("/media/show/a.txt") }]);
     expect(ended.error).toBeUndefined();
-    expect(existsSync(join(roots.media, "a.txt"))).toBe(false);
+    expect(existsSync(join(folder(), "a.txt"))).toBe(false);
     expect(read("show", "a.txt")).toBe("content");
   }, 60_000);
 });

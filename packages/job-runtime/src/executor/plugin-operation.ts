@@ -195,7 +195,7 @@ class OutputScope {
     const recorded = this.#state.recorded(ref);
     if (recorded?.status !== "started") return recorded?.status;
     const written = await this.#state.stat(recorded.target);
-    return written.ok && stepLanded(recorded.intent, written.value, false) ? "done" : undefined;
+    return written.ok && stepLanded(recorded.intent, written.value, undefined) ? "done" : undefined;
   }
 
   async #write(

@@ -98,13 +98,21 @@ export async function renameItem(
 /**
  * Deletes an item and everything below it, one item at a time so it can be cancelled and shows
  * progress; links are removed, never followed. Permanent in v1. A missing item counts as done.
+ * `afterOthers`: a step of another kind ran before, and it must be recorded as ended before its
+ * result may be deleted (a resumed job would look for it).
  */
 export async function deleteItem(
   state: ExecutionState,
   index: number,
   path: VfsPath,
+  afterOthers: boolean,
 ): Promise<Result<void, DomainError>> {
   const ref = stepRef(index, []);
+  const source = afterOthers ? await state.stat(path) : undefined;
+  if (source?.ok === true) {
+    const intent = stepIntent(source.value, undefined);
+    await state.intend([{ operationIndex: index, ref, source: path, target: path, intent }]);
+  }
   const { seq } = state.startStep(ref, path);
   const deleted = await deleteTree(state, path);
   if (!deleted.ok) {
@@ -148,7 +156,7 @@ export async function writeSmallFile(
   const recorded = state.recorded(ref);
   if (recorded?.status === "started") {
     const written = await state.stat(recorded.target);
-    if (written.ok && stepLanded(recorded.intent, written.value, false)) {
+    if (written.ok && stepLanded(recorded.intent, written.value, undefined)) {
       const { seq } = state.startStep(ref, path);
       return endWrite(state, index, ref, seq, recorded.target, content.byteLength);
     }

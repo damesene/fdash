@@ -56,6 +56,7 @@ async function runAll(state: ExecutionState): Promise<Result<void, DomainError>>
 }
 
 async function runOperations(state: ExecutionState): Promise<Result<void, DomainError>> {
+  let changed = false;
   for (const [index, operation] of state.input.plan.operations.entries()) {
     const recorded = state.recorded(stepRef(index, []))?.status;
     if (recorded === "skipped") state.itemsSkipped += 1;
@@ -66,8 +67,12 @@ async function runOperations(state: ExecutionState): Promise<Result<void, Domain
       const before = await state.window.run();
       if (!before.ok) return before;
     }
-    const done = await runOperation(state, index, operation);
+    const done =
+      operation.type === "delete"
+        ? await deleteItem(state, index, operation.path, changed)
+        : await runOperation(state, index, operation);
     if (!done.ok) return done;
+    changed = operation.type !== "delete";
   }
   return ok();
 }
@@ -75,7 +80,7 @@ async function runOperations(state: ExecutionState): Promise<Result<void, Domain
 function runOperation(
   state: ExecutionState,
   index: number,
-  operation: Operation,
+  operation: Exclude<Operation, { type: "delete" }>,
 ): Promise<Result<void, DomainError>> {
   switch (operation.type) {
     case "copy":
@@ -85,8 +90,6 @@ function runOperation(
       return makeDirectory(state, index, operation.path);
     case "rename":
       return renameItem(state, index, operation.path, operation.newName);
-    case "delete":
-      return deleteItem(state, index, operation.path);
     case "writeFile":
       return writeSmallFile(state, index, operation.path, operation.content);
     case "pluginOperation":

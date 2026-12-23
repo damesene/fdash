@@ -5,7 +5,6 @@ import {
   err,
   type IntendedStep,
   ok,
-  pathKey,
   type Result,
   type StepRef,
   stepIntent,
@@ -70,7 +69,7 @@ interface CopiedStep {
 
 /** Steps recorded and synced together: few enough that a stop loses little time over them. */
 const MAX_STEPS = 64;
-const MAX_BYTES = 8 * 1024 * 1024;
+export const GROUP_BYTES = 8 * 1024 * 1024;
 
 /**
  * Runs file steps in order, in groups. A step must be recorded before it changes anything, and a
@@ -82,7 +81,7 @@ export class StepWindow {
   readonly #host: StepWindowHost;
   #steps: PreparedStep[] = [];
   #bytes = 0;
-  /** Sources and targets of the waiting steps. */
+  /** Names of the sources and targets of the waiting steps. */
   readonly #touched = new Set<string>();
 
   constructor(host: StepWindowHost) {
@@ -93,10 +92,13 @@ export class StepWindow {
     this.#steps.push(step);
     this.#bytes += step.source.size ?? 0;
     this.#touched.add(touchKey(step.source.path)).add(touchKey(step.target));
-    return this.#steps.length >= MAX_STEPS || this.#bytes >= MAX_BYTES ? this.run() : ok();
+    return this.#steps.length >= MAX_STEPS || this.#bytes >= GROUP_BYTES ? this.run() : ok();
   }
 
-  /** Runs the waiting steps when one of them changes any of `paths`, so a lookup sees the result. */
+  /**
+   * Runs the waiting steps when one of them may change any of `paths`, so a lookup sees the result.
+   * Call it for the source, and for the target once its name is final.
+   */
   async settle(paths: readonly VfsPath[]): Promise<Result<void, DomainError>> {
     return paths.some((path) => this.#touched.has(touchKey(path))) ? this.run() : ok();
   }
@@ -140,6 +142,7 @@ export class StepWindow {
       copied.map(({ step }) => step.target),
     );
     if (!synced.ok) return synced;
+    await this.#recordCopied(copied);
     let result: Result<void, DomainError> = ok();
     for (const one of copied) {
       const removed = (await one.step.finish?.()) ?? ok();
@@ -150,6 +153,18 @@ export class StepWindow {
       }
     }
     return result;
+  }
+
+  /**
+   * Where the target held an item that looked like the source, finding one there after the source is
+   * gone would prove nothing: that the copy is made is recorded first, for the group at once.
+   */
+  async #recordCopied(copied: readonly CopiedStep[]): Promise<void> {
+    const unproven = copied
+      .map(({ step }) => intendedStep(step))
+      .filter(({ intent }) => intent.lookalike === true)
+      .map((step) => ({ ...step, intent: { ...step.intent, copied: true as const } }));
+    if (unproven.length > 0) await this.#host.intend(unproven);
   }
 
   #end({ step, seq }: CopiedStep, end: StepEnd): void {
@@ -199,7 +214,10 @@ async function syncTargets(
   return ok();
 }
 
-/** Equal for any two names a volume might take for one: case and Unicode composition ignored. */
+/**
+ * Equal for any two paths that may be one: case and Unicode composition ignored, and the folder left
+ * out, because links and overlapping roots give one folder several paths.
+ */
 function touchKey(path: VfsPath): string {
-  return pathKey(path, false).normalize("NFC");
+  return (path.name ?? "").toLowerCase().normalize("NFC");
 }

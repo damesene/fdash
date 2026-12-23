@@ -17,6 +17,7 @@ const StoredIntentSchema = z.object({
   }),
   lookalike: z.literal(true).optional(),
   emptied: z.literal(true).optional(),
+  copied: z.literal(true).optional(),
 });
 
 const INTENT_FORMAT = defineVersionedFormat({
@@ -35,7 +36,7 @@ export function intentFromColumn(json: unknown): StepIntent | undefined {
   if (typeof json !== "string") return undefined;
   const stored = decodeColumn(INTENT_FORMAT, json);
   if (!stored.ok) return undefined;
-  const { source, lookalike, emptied } = stored.value;
+  const { source, lookalike, emptied, copied } = stored.value;
   return {
     source: {
       kind: source.kind,
@@ -45,5 +46,6 @@ export function intentFromColumn(json: unknown): StepIntent | undefined {
     },
     ...(lookalike === undefined ? {} : { lookalike }),
     ...(emptied === undefined ? {} : { emptied }),
+    ...(copied === undefined ? {} : { copied }),
   };
 }

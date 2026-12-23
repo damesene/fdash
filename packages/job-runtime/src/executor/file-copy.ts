@@ -1,3 +1,4 @@
+import type { CancellationSignal } from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
@@ -11,18 +12,19 @@ import {
 } from "@fdash-app/domain";
 import { counted, sha256 } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
+import type { PlacedTarget } from "./folder-views.ts";
+import { GROUP_BYTES } from "./step-window.ts";
 
 /** Streams `entry` into `partial`, then renames it to `target`; on failure the partial is removed. */
 export async function copyFile(
   state: ExecutionState,
   entry: Entry,
   partial: VfsPath,
-  target: VfsPath,
-  overwrite: boolean,
+  target: PlacedTarget,
 ): Promise<Result<void, DomainError>> {
   const source = state.provider(entry.path);
   if (!source.ok) return source;
-  const destination = state.provider(target);
+  const destination = state.provider(target.to);
   if (!destination.ok) return destination;
   // A partial file of the same name may survive from a killed earlier attempt.
   await destination.value.remove(partial, { recursive: false });
@@ -39,12 +41,27 @@ export async function copyFile(
     },
   );
   if (!written.ok) return written;
-  const renamed = await destination.value.rename(partial, target, { overwrite });
-  if (!renamed.ok) {
-    await destination.value.remove(partial, { recursive: false });
-    return renamed;
-  }
-  return ok();
+  return putInPlace(state, entry.path, partial, target);
+}
+
+/**
+ * Renames the finished temporary file to its target, unless that is the source itself. On a failure
+ * it is removed, and what is at the target stays as it was.
+ */
+export async function putInPlace(
+  state: ExecutionState,
+  source: VfsPath,
+  partial: VfsPath,
+  target: PlacedTarget,
+): Promise<Result<void, DomainError>> {
+  const provider = state.provider(target.to);
+  if (!provider.ok) return provider;
+  const other = await state.views.refuseOntoItself(source, target, partial);
+  const placed = other.ok
+    ? await provider.value.rename(partial, target.to, { overwrite: target.overwrite })
+    : other;
+  if (!placed.ok) await provider.value.remove(partial, { recursive: false });
+  return placed;
 }
 
 /**
@@ -85,7 +102,18 @@ export async function removeCopiedSource(
   return provider.ok ? provider.value.remove(entry.path, { recursive: false }) : provider;
 }
 
-/** The copy has the same size, and the same checksum when configured. */
+/** For work a cancelled job still ends. */
+const NEVER: CancellationSignal = {
+  aborted: false,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+};
+
+/**
+ * The copy has the same size, and the same checksum when configured. A cancelled job still checks
+ * the files of a group, a few megabytes, so that none stays in both places; only a large file is
+ * left as it is, because the user would wait for its checksum.
+ */
 async function verifyCopy(
   state: ExecutionState,
   entry: Entry,
@@ -99,13 +127,14 @@ async function verifyCopy(
   );
   if (copy.size !== entry.size) return mismatch;
   if (!state.input.verifyChecksum) return ok();
+  const signal = (entry.size ?? 0) <= GROUP_BYTES ? NEVER : state.input.signal;
   const hashes: string[] = [];
   for (const path of [entry.path, copy.path]) {
     const provider = state.provider(path);
     if (!provider.ok) return provider;
     const data = await provider.value.read(path);
     if (!data.ok) return data;
-    const hash = await sha256(data.value, state.input.signal);
+    const hash = await sha256(data.value, signal);
     if (!hash.ok) return hash;
     hashes.push(hash.value);
   }

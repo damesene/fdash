@@ -129,8 +129,11 @@ describe("executePlan", () => {
     expect(await text(env.media, "/media/docs/a.txt")).toBe("aaaa");
     const fileStarts = recorded.started.filter((started) => started.partial !== undefined);
     expect(fileStarts.map((started) => started.partial)).toEqual([
-      "/backup/docs/.fdash-partial-job-1-1",
-      "/backup/docs/sub/.fdash-partial-job-1-2",
+      // Two markers show whether the target is inside the source, then the files come.
+      "/backup/.fdash-partial-job-1-1",
+      "/backup/docs/.fdash-partial-job-1-2",
+      "/backup/docs/.fdash-partial-job-1-3",
+      "/backup/docs/sub/.fdash-partial-job-1-4",
     ]);
     expect(recorded.steps.map((step) => [step.ref, step.status, step.bytes])).toEqual([
       ["0:a.txt", "done", 4],

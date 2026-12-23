@@ -753,6 +753,22 @@ describe("partialFilePlaces", () => {
 });
 
 describe("removePartialFiles", () => {
+  it("finds a copied folder under the name it got instead of the asked one", async () => {
+    const media = new InMemoryVfs({
+      rootId: "media" as never,
+      clock: new FakeClock(1),
+      capabilities: { nameRules: { charset: "windows", requiresUtf8: true, maxLength: 255 } },
+    })
+      .seedFile("/out/a_b/.fdash-partial-job-1-1", "replaced name")
+      .seedFile("/out/show (3)/sub/.fdash-partial-job-1-2", "numbered name")
+      .seedFile("/out/show (2)", "a file")
+      .seedFile("/out/shown/.fdash-partial-job-1-3", "not searched");
+    const places = ["a%3Ab", "show"].map((name) => ({ dir: p(`/media/out/${name}`), deep: true }));
+    const roots = new InMemoryRootRegistry([media]);
+    expect(await removePartialFiles(roots, "job-1" as JobId, places)).toBe(2);
+    expect(media.exists("/out/shown/.fdash-partial-job-1-3")).toBe(true);
+  });
+
   it("removes only partial files of the job, next to targets and below copied folders", async () => {
     const clock = new FakeClock(1);
     const media = new InMemoryVfs({

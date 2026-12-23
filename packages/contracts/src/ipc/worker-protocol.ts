@@ -75,6 +75,7 @@ const StepIntentSchema = z.object({
   }),
   lookalike: z.literal(true).optional(),
   emptied: z.literal(true).optional(),
+  copied: z.literal(true).optional(),
 });
 
 /** What earlier attempts recorded about a step (domain `RecordedStep`). */

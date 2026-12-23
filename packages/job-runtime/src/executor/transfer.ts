@@ -1,41 +1,14 @@
-import {
-  type DomainError,
-  type Entry,
-  type EntryName,
-  err,
-  type IntendedStep,
-  itemMark,
-  ok,
-  type Result,
-  type StepRef,
-  stepRef,
-  type VfsPath,
-} from "@fdash-app/domain";
+import { type DomainError, type Entry, err, ok, type Result, type VfsPath } from "@fdash-app/domain";
 import type { TargetDecision } from "./conflict-resolver.ts";
 import type { ExecutionState } from "./execution-state.ts";
 import { removeCopiedSource } from "./file-copy.ts";
-import { intoItself, type TargetFolders, type TransferMode, targetFoldersOf } from "./into-itself.ts";
+import { finishResumed } from "./finish-resumed.ts";
+import { intoItself, type TransferMode, targetFoldersOf } from "./into-itself.ts";
 import { canCopy, renameTo, takeItem } from "./item-steps.ts";
-import { type Remaining, remainingOf, type StartedStep } from "./resumed-step.ts";
-import { scanTree } from "./scanner.ts";
+import { remainingOf } from "./resumed-step.ts";
+import { scanIntoTarget, scanTree } from "./scanner.ts";
 import type { Tally } from "./step-window.ts";
-
-/** One copy or move operation being carried out. */
-interface Transfer {
-  readonly state: ExecutionState;
-  readonly index: number;
-  readonly mode: TransferMode;
-  readonly targetFolders: TargetFolders;
-}
-
-/** One item of it: where it is, where it should go, and the folder it counts for. */
-interface Item {
-  readonly from: VfsPath;
-  readonly requested: VfsPath;
-  readonly relative: readonly EntryName[];
-  readonly ref: StepRef;
-  readonly tally: Tally;
-}
+import { type Item, itemOf, skip, stepOf, type Transfer } from "./transfer-item.ts";
 
 /**
  * Copy or move of one operation (brief 7.5): folders are walked depth first and merged into
@@ -52,17 +25,11 @@ export async function transfer(
   to: VfsPath,
 ): Promise<Result<void, DomainError>> {
   const work: Transfer = { state, index, mode, targetFolders: new Set() };
-  return transferItem(work, itemOf(work, from, to, [], { partly: false }));
-}
-
-function itemOf(
-  { index }: Transfer,
-  from: VfsPath,
-  requested: VfsPath,
-  relative: readonly EntryName[],
-  tally: Tally,
-): Item {
-  return { from, requested, relative, ref: stepRef(index, relative), tally };
+  try {
+    return await transferItem(work, itemOf(work, from, to, [], { partly: false }));
+  } finally {
+    await work.marker?.remove();
+  }
 }
 
 async function transferItem(work: Transfer, item: Item): Promise<Result<void, DomainError>> {
@@ -78,7 +45,10 @@ async function transferItem(work: Transfer, item: Item): Promise<Result<void, Do
     state.progress.addItems(1);
     return ok();
   }
-  const settled = await state.window.settle([item.from, item.requested]);
+  const settled = await state.window.settle([
+    item.from,
+    ...(recorded === undefined ? [] : [recorded.target]),
+  ]);
   if (!settled.ok) return settled;
   const source = await state.stat(item.from);
   let resumeInto: VfsPath | undefined;
@@ -95,61 +65,11 @@ async function transferItem(work: Transfer, item: Item): Promise<Result<void, Do
   if (!named.ok) return named;
   // The user skipped a name the target cannot store (G45); the scan did not count it.
   if (named.value.action === "skip") return skip(work, item, item.requested, undefined);
-  return source.value.kind === "directory"
-    ? transferDirectory(work, item, source.value, named.value.to, false)
-    : transferLeaf(work, item, source.value, named.value.to);
-}
-
-/** Ends a step that an earlier attempt did (almost); `undefined` when the item still has to go. */
-async function finishResumed(
-  { state, index }: Transfer,
-  item: Item,
-  started: StartedStep,
-  source: Result<Entry, DomainError>,
-  remaining: Remaining,
-): Promise<Result<void, DomainError> | undefined> {
-  const { target } = started;
-  if (remaining.kind === "done") {
-    const { seq } = state.startStep(item.ref, item.from);
-    const bytes = started.intent.source.size ?? 0;
-    if (source.ok) state.progress.addBytes(bytes);
-    state.finishStep(seq, index, item.ref, "done", { source: item.from, target }, bytes);
-    state.progress.addItems(1);
-    return ok();
+  if (source.value.kind === "directory") {
+    return transferDirectory(work, item, source.value, named.value.to, false);
   }
-  if (remaining.kind !== "removeSource" || !source.ok) return undefined;
-  const entry = source.value;
-  return state.window.add({
-    operationIndex: index,
-    ref: item.ref,
-    source: entry,
-    target,
-    // The copy is the step's own, not something it would replace.
-    replaced: undefined,
-    tally: item.tally,
-    run: async () => {
-      state.progress.addBytes(entry.size ?? 0);
-      return ok("copied");
-    },
-    finish: () => removeCopiedSource(state, entry, target),
-  });
-}
-
-/** Records an item that stays where it is. `size` is what the scan counted for it. */
-function skip(
-  { state, index }: Transfer,
-  item: Item,
-  target: VfsPath,
-  counted: Entry | undefined,
-): Result<void, DomainError> {
-  const { seq } = state.startStep(item.ref, item.from);
-  state.finishStep(seq, index, item.ref, "skipped", { source: item.from, target });
-  if (counted !== undefined) {
-    state.progress.addItems(1);
-    state.progress.addBytes(counted.size ?? 0);
-  }
-  item.tally.partly = true;
-  return ok();
+  const free = await state.window.settle([named.value.to]);
+  return free.ok ? transferLeaf(work, item, source.value, named.value.to) : free;
 }
 
 /** A file, a link or another item without contents: decided here, done by the window. */
@@ -169,7 +89,7 @@ async function transferLeaf(
   if (!decision.ok) return decision;
   if (decision.value.action === "skip") return skip(work, item, to, entry);
   const { overwrite, existing } = decision.value;
-  const target = { to: decision.value.to, overwrite };
+  const target = { to: decision.value.to, asked: to, overwrite };
   return state.window.add({
     operationIndex: index,
     ref: item.ref,
@@ -193,7 +113,7 @@ async function transferDirectory(
   to: VfsPath,
   resumed: boolean,
 ): Promise<Result<void, DomainError>> {
-  const { state, mode, targetFolders } = work;
+  const { state, index, mode, targetFolders } = work;
   const ran = await state.window.run();
   if (!ran.ok) return ran;
   if (item.relative.length === 0) {
@@ -201,7 +121,9 @@ async function transferDirectory(
     if (!folders.ok) return folders;
     for (const folder of folders.value) targetFolders.add(folder);
   }
-  if (entry.identity !== undefined && targetFolders.has(entry.identity)) {
+  const marked = (await work.marker?.isIn(entry.path)) ?? ok(false);
+  if (!marked.ok) return marked;
+  if (marked.value || (entry.identity !== undefined && targetFolders.has(entry.identity))) {
     return err(intoItself(mode, entry, to));
   }
   const decision = await state.conflicts.decide(entry, to, mode);
@@ -216,8 +138,12 @@ async function transferDirectory(
       if (!renamed.ok) return renamed;
       if (renamed.value) return ok();
     }
-    const counted = await countContents(work, item, entry);
+    const counted = await countContents(work, item, entry, target);
     if (!counted.ok) return counted;
+  } else if (item.relative.length === 0 && state.unmarked.has(index)) {
+    const totals = { items: 0, bytes: 0 };
+    const checked = await scanIntoTarget(state, { index, mode, totals, bytes: false }, entry.path, target);
+    if (!checked.ok) return checked;
   }
   if (existing === undefined) {
     // Only a name of its own has to be found again; the asked one is found by asking again.
@@ -228,7 +154,32 @@ async function transferDirectory(
   } else if (existing.identity !== undefined) {
     targetFolders.add(existing.identity);
   }
+  if (item.relative.length === 0) {
+    const other = await markTarget(work, item, entry, target);
+    if (!other.ok) {
+      const provider = state.provider(target);
+      if (existing === undefined && provider.ok) await provider.value.remove(target, { recursive: false });
+      return other;
+    }
+  }
   return transferContents(work, item, entry, target);
+}
+
+/** Marks the target folder for the time its contents come, and refuses it when it is the source. */
+async function markTarget(
+  work: Transfer,
+  item: Item,
+  entry: Entry,
+  target: VfsPath,
+): Promise<Result<void, DomainError>> {
+  if (item.from.mount !== undefined) return ok();
+  const marked = await work.state.views.mark(item.ref, target);
+  if (!marked.ok) return marked;
+  work.marker = marked.value;
+  const same = await marked.value.isIn(entry.path);
+  if (same.ok && !same.value) return ok();
+  await marked.value.remove();
+  return same.ok ? err(intoItself(work.mode, entry, target)) : same;
 }
 
 async function transferContents(
@@ -257,6 +208,7 @@ async function transferContents(
     return ok();
   }
   const whole = item.relative.length === 0;
+  if (whole) await work.marker?.remove();
   if (mode === "move") {
     // The folder of a whole operation is not found again by listing one above it.
     if (whole) {
@@ -305,26 +257,15 @@ async function countContents(
   { state, index, mode, targetFolders }: Transfer,
   item: Item,
   entry: Entry,
+  target: VfsPath,
 ): Promise<Result<void, DomainError>> {
   const totals = { items: 0, bytes: 0 };
-  const scanned = await scanTree(
-    state,
-    { index, mode, totals, bytes: true, targetFolders },
-    entry.path,
-    undefined,
-    item.relative,
-  );
+  const tree = { index, mode, totals, bytes: true, targetFolders };
+  const scanned =
+    item.relative.length === 0
+      ? await scanIntoTarget(state, tree, entry.path, target)
+      : await scanTree(state, tree, entry.path, undefined, item.relative);
   if (!scanned.ok) return scanned;
   state.progress.addTotals(totals.items - 1, totals.bytes);
   return ok();
-}
-
-function stepOf({ index }: Transfer, item: Item, source: Entry, target: VfsPath): IntendedStep {
-  return {
-    operationIndex: index,
-    ref: item.ref,
-    source: item.from,
-    target,
-    intent: { source: itemMark(source) },
-  };
 }

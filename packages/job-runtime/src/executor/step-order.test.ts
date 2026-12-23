@@ -46,6 +46,65 @@ describe("the order of steps", () => {
     expect(env.media.readText("/b.txt")).toBe("bb");
   });
 
+  it("finishes the files it copied when the job is cancelled, checksums included", async () => {
+    const env = setup();
+    let cancelled = false;
+    const sync = env.backup.sync.bind(env.backup);
+    env.backup.sync = async (paths) => {
+      cancelled = true;
+      return sync(paths);
+    };
+    const run = await runPlan(
+      env,
+      [move("/media/a.txt", "/backup/a.txt"), move("/media/b.txt", "/backup/b.txt")],
+      { verifyChecksum: true, cancelled: () => cancelled },
+    );
+    // Nothing was left to do.
+    expect(run.outcome.status).toBe("succeeded");
+    for (const [name, text] of [
+      ["/a.txt", "aaaa"],
+      ["/b.txt", "bb"],
+    ] as const) {
+      expect(env.backup.readText(name)).toBe(text);
+      expect(env.media.readText(name)).toBeUndefined();
+    }
+  });
+
+  it("does not wait for the checksum of a large file when the job is cancelled", async () => {
+    const env = setup();
+    env.media.seedFile("/large", new Uint8Array(8 * 1024 * 1024 + 1), 500);
+    let cancelled = false;
+    let readAfter = 0;
+    const read = env.media.read.bind(env.media);
+    env.media.read = async (path, range) => {
+      const data = await read(path, range);
+      if (!cancelled || !data.ok) return data;
+      const chunks = data.value;
+      return {
+        ok: true,
+        value: (async function* () {
+          for await (const chunk of chunks) {
+            readAfter += chunk.byteLength;
+            yield chunk;
+          }
+        })(),
+      };
+    };
+    const sync = env.backup.sync.bind(env.backup);
+    env.backup.sync = async (paths) => {
+      cancelled = true;
+      return sync(paths);
+    };
+    const run = await runPlan(env, [move("/media/large", "/backup/large")], {
+      verifyChecksum: true,
+      cancelled: () => cancelled,
+    });
+    expect(run.outcome.status).toBe("cancelled");
+    expect(readAfter).toBeLessThan(1024 * 1024);
+    // Not verified, so both stay.
+    expect(env.media.exists("/large") && env.backup.exists("/large")).toBe(true);
+  });
+
   it("keeps a source that changed while it was moved", async () => {
     const env = setup();
     const sync = env.backup.sync.bind(env.backup);

@@ -57,7 +57,7 @@ export class ConflictResolver {
     if (!existing.ok) {
       return existing.error.code === "NOT_FOUND" ? ok({ action: "write", to, overwrite: false }) : existing;
     }
-    const same = await this.#isItself(source, existing.value, taking);
+    const same = taking === "content" ? ok(false) : await this.isOneItem(source, existing.value);
     if (!same.ok) return same;
     if (same.value) {
       return changesCaseOnly(source.path, to, taking)
@@ -88,8 +88,9 @@ export class ConflictResolver {
     }
   }
 
-  async #isItself(source: Entry, existing: Entry, taking: Taking): Promise<Result<boolean, DomainError>> {
-    if (taking === "content" || source.identity !== existing.identity) return ok(false);
+  /** Whether both paths lead to one directory entry; two hard links are two. */
+  async isOneItem(source: Entry, existing: Entry): Promise<Result<boolean, DomainError>> {
+    if (source.identity !== existing.identity) return ok(false);
     if (source.identity === undefined) return ok(this.#isOnePath(source.path, existing.path));
     return this.#state.input.roots.sameEntry(source.path, existing.path);
   }
@@ -163,7 +164,7 @@ function changesCaseOnly(from: VfsPath, to: VfsPath, taking: Taking): boolean {
   );
 }
 
-function ontoItself(from: VfsPath, to: VfsPath): DomainError {
+export function ontoItself(from: VfsPath, to: VfsPath): DomainError {
   return domainError("CYCLE", "The item is already in this folder", {
     from: from.toString(),
     to: to.toString(),

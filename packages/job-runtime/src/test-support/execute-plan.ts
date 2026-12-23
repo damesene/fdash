@@ -27,6 +27,9 @@ export interface PlanRunOptions {
   readonly policy?: ConflictPolicy;
   readonly answers?: readonly ConflictAnswer[];
   readonly recorded?: readonly RecordedStep[];
+  readonly verifyChecksum?: boolean;
+  /** Whether the user has cancelled the job by now. */
+  readonly cancelled?: () => boolean;
   /** Called before steps begin; `false` cuts the run off there, as a killed worker would be. */
   readonly onIntended?: (steps: readonly IntendedStep[]) => boolean | undefined;
   /** Called after each reported step; `false` cuts the run off before the report is stored. */
@@ -59,7 +62,7 @@ export async function runPlan(
     recordedSteps: new Map(recorded),
     signal: {
       get aborted() {
-        return cut;
+        return cut || options.cancelled?.() === true;
       },
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
@@ -93,7 +96,7 @@ export async function runPlan(
       warn: (message) => warnings.push(message),
     },
     clock: env.clock,
-    verifyChecksum: false,
+    verifyChecksum: options.verifyChecksum ?? false,
   });
   return { outcome, steps, intended, questions, warnings, recorded: [...recorded.values()] };
 }

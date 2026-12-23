@@ -53,6 +53,11 @@ export interface InMemoryVfsOptions {
    * disk: the same items under other paths, on the same device, but no rename leads across.
    */
   readonly mountOf?: { readonly vfs: InMemoryVfs; readonly path: string };
+  /**
+   * What `stat` says about identities: `own` ones that differ from every other view of the same items
+   * (an overlay or pooled mount and its member folder), or `none` (a filesystem without inodes).
+   */
+  readonly identities?: "own" | "none";
 }
 
 /**
@@ -69,6 +74,7 @@ export class InMemoryVfs implements VfsProvider {
   readonly #capabilities: RootCapabilities;
   readonly #capacity: number | undefined;
   readonly #pageSize: number | undefined;
+  readonly #identities: "own" | "none" | undefined;
   readonly #root: DirNode;
 
   constructor(options: InMemoryVfsOptions) {
@@ -78,6 +84,7 @@ export class InMemoryVfs implements VfsProvider {
     this.#clock = options.clock;
     this.#capacity = options.capacityBytes;
     this.#pageSize = options.pageSize;
+    this.#identities = options.identities;
     this.#capabilities = {
       writable: true,
       caseSensitive: true,
@@ -182,7 +189,14 @@ export class InMemoryVfs implements VfsProvider {
 
   async stat(path: VfsPath): Promise<Result<Entry, DomainError>> {
     const node = this.#resolve(path);
-    return node.ok ? ok({ ...entryOf(path, node.value), identity: identityOf(node.value) }) : node;
+    if (!node.ok) return node;
+    const identity = this.#identityOf(node.value);
+    return ok({ ...entryOf(path, node.value), ...(identity === undefined ? {} : { identity }) });
+  }
+
+  #identityOf(node: Node): string | undefined {
+    if (this.#identities === "none") return undefined;
+    return this.#identities === "own" ? `${this.root.rootKey}:${identityOf(node)}` : identityOf(node);
   }
 
   async folderLineage(dir: VfsPath): Promise<Result<readonly string[], DomainError>> {
@@ -190,7 +204,8 @@ export class InMemoryVfs implements VfsProvider {
     for (let at: VfsPath | undefined = dir; at !== undefined; at = at.parent()) {
       const node = this.#resolveDir(at);
       if (!node.ok) return node;
-      lineage.push(identityOf(node.value));
+      const identity = this.#identityOf(node.value);
+      if (identity !== undefined) lineage.push(identity);
     }
     return ok(lineage);
   }

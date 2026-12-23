@@ -17,6 +17,7 @@ import {
   stepRef,
   type UserIdentity,
   type VfsPath,
+  wasRenamed,
 } from "@fdash-app/domain";
 import { forEachRecordedStep } from "../jobs/recorded-steps.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
@@ -70,11 +71,12 @@ export class RetryJob {
   }
 
   /**
-   * Indexes of operations the failed run finished and that cannot run again: they removed their
-   * source (move, rename, delete) and their sources are gone now. That the run did it is shown by the
-   * operation's own recorded end, or, when the worker ended before it could report it, by what it
-   * recorded before the step and finds at the target (`stepLanded`). A source gone for another
-   * reason is not taken for done. A delete has nothing left to do either way.
+   * Indexes of operations the failed run finished and that must not run again, because they removed
+   * their source (move, rename, delete). That the run did it is shown by the operation's own recorded
+   * end, also when its source's path holds an item again: a later step put it there, and moving or
+   * deleting that one would lose it. When the worker ended before it could report the operation, what
+   * it recorded before the step and finds at the target shows it (`stepLanded`). A source gone for
+   * another reason is not taken for done. A delete of a missing item has nothing left to do.
    */
   async #finishedOperations(id: JobId, plan: Plan): Promise<Result<ReadonlySet<number>, DomainError>> {
     const recorded = new Map<StepRef, RecordedOutcome>();
@@ -87,13 +89,26 @@ export class RetryJob {
     for (const [index, operation] of plan.operations.entries()) {
       if (!removesSource(operation)) continue;
       const outcome = recorded.get(stepRef(index, []));
+      if (outcome?.status === "done") {
+        done.add(index);
+        continue;
+      }
       if (outcome === undefined && operation.type !== "delete") continue;
-      const sources = await Promise.all(operationSources(operation).map((path) => this.#entry(path)));
-      if (sources.some((entry) => entry !== "missing")) continue;
-      if (operation.type === "delete" || outcome?.status === "done") done.add(index);
+      const [source] = await Promise.all(operationSources(operation).map((path) => this.#entry(path)));
+      if (source === undefined || source === "unknown") continue;
+      const entry = source === "missing" ? undefined : source;
+      if (operation.type === "delete") {
+        if (entry === undefined) done.add(index);
+        continue;
+      }
       if (outcome?.status !== "started") continue;
       const target = await this.#entry(outcome.target);
-      if (typeof target === "object" && stepLanded(outcome.intent, target, true)) done.add(index);
+      if (typeof target !== "object") continue;
+      const moved =
+        entry === undefined
+          ? stepLanded(outcome.intent, target, entry)
+          : wasRenamed(outcome.intent, target, entry);
+      if (moved) done.add(index);
     }
     return ok(done);
   }

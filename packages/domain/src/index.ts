@@ -192,6 +192,7 @@ export {
   type StepIntent,
   stepIntent,
   stepLanded,
+  wasRenamed,
 } from "./step-intent.ts";
 export {
   createUploadJob,

@@ -233,7 +233,7 @@ describe("SqliteJobRepository", () => {
     db.connection.prepare("UPDATE job_steps SET intent_json = ?").run("{}");
     const [damaged] = unwrap(await repository.recordedSteps(job.id, { limit: 10 })).steps;
     const same: Entry = { path: target, name: byteName, isHidden: false, ...intent.source };
-    expect(damaged?.status === "started" && stepLanded(damaged.intent, same, true)).toBe(false);
+    expect(damaged?.status === "started" && stepLanded(damaged.intent, same, undefined)).toBe(false);
 
     const done: JobStep = { seq: 1, operationIndex: 0, ref, status: "done", bytes: 10, target };
     unwrap(await repository.saveSteps(job.id, [done]));

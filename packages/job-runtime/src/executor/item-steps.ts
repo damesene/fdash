@@ -8,14 +8,9 @@ import {
   type VfsPath,
 } from "@fdash-app/domain";
 import type { ExecutionState } from "./execution-state.ts";
-import { copyFile } from "./file-copy.ts";
+import { copyFile, putInPlace } from "./file-copy.ts";
+import type { PlacedTarget } from "./folder-views.ts";
 import type { StepEnd } from "./step-window.ts";
-
-/** Where one file or link goes, as decided. */
-export interface ItemTarget {
-  readonly to: VfsPath;
-  readonly overwrite: boolean;
-}
 
 /**
  * Renames an item, in its root or to another one on the same device. `UNSUPPORTED` when no rename
@@ -24,7 +19,7 @@ export interface ItemTarget {
 export async function renameTo(
   state: ExecutionState,
   from: VfsPath,
-  { to, overwrite }: ItemTarget,
+  { to, overwrite }: Pick<PlacedTarget, "to" | "overwrite">,
 ): Promise<Result<void, DomainError>> {
   if (from.rootKey !== to.rootKey) return state.input.roots.renameAcrossRoots(from, to, { overwrite });
   const provider = state.provider(from);
@@ -35,7 +30,7 @@ export async function renameTo(
 export async function takeItem(
   state: ExecutionState,
   entry: Entry,
-  target: ItemTarget,
+  target: PlacedTarget,
   partial: VfsPath | undefined,
   rename: boolean,
 ): Promise<Result<StepEnd, DomainError>> {
@@ -57,7 +52,7 @@ export async function takeItem(
   if (partial === undefined) return err(invalidTarget(target.to));
   const copied =
     entry.kind === "file"
-      ? await copyFile(state, entry, partial, target.to, target.overwrite)
+      ? await copyFile(state, entry, partial, target)
       : await copyLink(state, entry, partial, target);
   return copied.ok ? ok("copied") : copied;
 }
@@ -81,18 +76,15 @@ async function copyLink(
   state: ExecutionState,
   entry: Entry,
   partial: VfsPath,
-  { to, overwrite }: ItemTarget,
+  target: PlacedTarget,
 ): Promise<Result<void, DomainError>> {
-  const provider = state.provider(to);
+  const provider = state.provider(target.to);
   if (!provider.ok) return provider;
   const linkTarget = entry.symlink?.target;
   if (linkTarget === undefined) return err(domainError("NOT_FOUND", "The link leads nowhere"));
   await provider.value.remove(partial, { recursive: false });
   const linked = await provider.value.symlink(partial, linkTarget);
-  if (!linked.ok) return linked;
-  const renamed = await provider.value.rename(partial, to, { overwrite });
-  if (!renamed.ok) await provider.value.remove(partial, { recursive: false });
-  return renamed;
+  return linked.ok ? putInPlace(state, entry.path, partial, target) : linked;
 }
 
 export function invalidTarget(target: VfsPath): DomainError {
