@@ -1,4 +1,5 @@
 import type { PluginDto } from "@fdash-app/contracts";
+import type { InputMode } from "../layout/layout-policy.ts";
 import { fileTypeTable } from "./file-types.ts";
 import { viewersFor } from "./viewers.ts";
 
@@ -43,7 +44,7 @@ export interface FileTypeOverview {
 
 export interface FileTypesQuery {
   /** `coarse` leaves out viewers without touch layouts, as on this device. */
-  readonly input: "fine" | "coarse";
+  readonly input: InputMode;
   /** The user's "Always use" choices: extension (`.log`) to viewer id. */
   readonly choices: Readonly<Record<string, string>>;
 }

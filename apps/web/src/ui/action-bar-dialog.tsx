@@ -1,12 +1,12 @@
 import {
   AddList,
   Button,
-  Dialog,
   FieldGroup,
   Glyph,
   Icon,
   IconButton,
   type IconSource,
+  Modal,
   SortableList,
 } from "@fdash-app/ui-kit";
 import {
@@ -134,7 +134,7 @@ export function ActionBarDialog({
     );
   };
   return (
-    <Dialog
+    <Modal
       title={t("actionBarSettings.title")}
       onClose={onClose}
       onSubmit={() => onSave(encodeActionBarOrder(order))}
@@ -156,6 +156,6 @@ export function ActionBarDialog({
     >
       <p className="m-0 text-muted-fg">{t("actionBarSettings.help")}</p>
       {ACTION_BAR_MODES.map(list)}
-    </Dialog>
+    </Modal>
   );
 }

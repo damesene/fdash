@@ -51,7 +51,7 @@ function setup(
       useViewers({
         t: ((key: string) => key) as never,
         plugins,
-        pointer: "fine",
+        input: "fine",
         saveDefaultViewers,
         download,
         onShowing,

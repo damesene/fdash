@@ -16,6 +16,7 @@ import {
   DISCARD_JOB_COMMAND,
   FILE_COMMANDS,
   followShownFile,
+  type InputMode,
   isWritableLocation,
   JOB_COMMANDS,
   type JobActionKind,
@@ -102,8 +103,8 @@ export interface ShellContextDeps {
   readonly openSortMenu: () => void;
   /** Runs before every command: panel messages end. */
   readonly beforeRun: () => void;
-  /** The user's pointer, which plugin commands are told and when clauses read (`input`). */
-  readonly pointer: "fine" | "coarse";
+  /** The input `decideInput` decided: commands read it, plugin commands are told it (`pointer`). */
+  readonly input: InputMode;
 }
 
 /**
@@ -170,12 +171,12 @@ export function useShellContext(deps: ShellContextDeps) {
     registry,
     setNotice: deps.status.post,
     openFolder: openFolderHere,
-    pointer: deps.pointer,
+    pointer: deps.input,
   });
   const viewers = useViewers({
     t,
     plugins: plugins.list,
-    pointer: deps.pointer,
+    input: deps.input,
     saveDefaultViewers: (defaultViewers, done) => deps.saveSettingsPatch({ defaultViewers }, done),
     download,
     onShowing: (path) =>
@@ -192,7 +193,7 @@ export function useShellContext(deps: ShellContextDeps) {
 
   const context = (): AppContext => ({
     layout: deps.layout,
-    input: deps.pointer,
+    input: deps.input,
     workspace: store.getState(),
     dispatch: store.dispatch,
     newTabId: store.newTabId,

@@ -1,5 +1,5 @@
 import type { UserSettingsDto } from "@fdash-app/contracts";
-import { AttentionDot, Button, Checkbox, Dialog, Field, FieldGroup, Select } from "@fdash-app/ui-kit";
+import { AttentionDot, Button, Checkbox, Field, FieldGroup, Modal, Select } from "@fdash-app/ui-kit";
 import { type DeviceSettings, ENABLED_MODULES, moduleSetting, withModuleSetting } from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -74,7 +74,7 @@ export function SettingsDialog({
   };
 
   return (
-    <Dialog
+    <Modal
       title={t("settings.title")}
       onClose={onClose}
       onSubmit={() => onSave(patch, device)}
@@ -229,6 +229,6 @@ export function SettingsDialog({
           </Select>
         </Field>
       </FieldGroup>
-    </Dialog>
+    </Modal>
   );
 }

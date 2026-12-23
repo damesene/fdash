@@ -2,6 +2,7 @@ import { formatSegmentDisplay, type PluginDto, type VfsPathDto } from "@fdash-ap
 import {
   fileTypeTable,
   hasContentRules,
+  type InputMode,
   type ViewedFile,
   type ViewerControls,
   type ViewerMatches,
@@ -36,7 +37,7 @@ export interface ViewerQuestion {
 export interface ViewerDeps {
   readonly t: TFunction;
   readonly plugins: readonly PluginDto[];
-  readonly pointer: "fine" | "coarse";
+  readonly input: InputMode;
   readonly saveDefaultViewers: (defaultViewers: Readonly<Record<string, string>>, done: string) => void;
   /** Downloads a file ("Download" in "Open with…"). */
   readonly download: (path: VfsPathDto) => void;
@@ -54,7 +55,7 @@ export interface ViewerDeps {
  * offered) uses what is known of the type already.
  */
 export function useViewers(deps: ViewerDeps) {
-  const { t, plugins, pointer, saveDefaultViewers, download, onShowing } = deps;
+  const { t, plugins, input, saveDefaultViewers, download, onShowing } = deps;
   const settings = useSettings().data?.settings;
   const choices = settings?.defaultViewers;
   const fileTypes = useMemo(() => fileTypeTable(plugins), [plugins]);
@@ -63,12 +64,12 @@ export function useViewers(deps: ViewerDeps) {
     (name: string, contentType: string | null | undefined) =>
       viewersFor(plugins, {
         name,
-        input: pointer,
+        input,
         fileTypes,
         choices: choices ?? {},
         ...(contentType == null ? {} : { contentType }),
       }),
-    [plugins, pointer, fileTypes, choices],
+    [plugins, input, fileTypes, choices],
   );
   /** The file's viewers by its content's type, asked of the probe when not known yet. */
   const probedMatches = useCallback(

@@ -1,5 +1,5 @@
 import { formatPathText, formatSegmentDisplay, type RootDto, type VfsPathDto } from "@fdash-app/contracts";
-import { Button, ChoiceList, Dialog, FieldGroup, FormError } from "@fdash-app/ui-kit";
+import { Button, ChoiceList, FieldGroup, FormError, Modal } from "@fdash-app/ui-kit";
 import { parentOf, sameLocation } from "@fdash-app/web-core";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -32,7 +32,7 @@ export function FolderPicker(props: FolderPickerProps) {
   const [folder, setFolder] = useState<VfsPathDto | null>(null);
   const choosable = folder !== null && props.request.canChoose(folder);
   return (
-    <Dialog
+    <Modal
       title={props.request.title}
       onClose={props.onCancel}
       actions={
@@ -56,7 +56,7 @@ export function FolderPicker(props: FolderPickerProps) {
       ) : (
         <Browse folder={folder} onOpen={setFolder} />
       )}
-    </Dialog>
+    </Modal>
   );
 }
 

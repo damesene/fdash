@@ -1,5 +1,10 @@
 import { Button, InfoCard, Modal } from "@fdash-app/ui-kit";
-import { type ContentRuleSummary, type FileTypeOverview, fileTypesOverview } from "@fdash-app/web-core";
+import {
+  type ContentRuleSummary,
+  type FileTypeOverview,
+  fileTypesOverview,
+  type InputMode,
+} from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,7 +13,7 @@ import { useSettings } from "../features/settings/use-settings.ts";
 
 export interface FileTypesDialogProps {
   /** This device's input: on a touch screen viewers without touch layouts are left out. */
-  readonly input: "fine" | "coarse";
+  readonly input: InputMode;
   /** What modules add after the file types (the folder download module's download formats). */
   readonly sections: ReactNode;
   readonly onClose: () => void;

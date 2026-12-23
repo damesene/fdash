@@ -8,7 +8,7 @@ A: the worst places, fixed first; B: further places, planned after A.
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | A1  | Viewer page shell copied three times: the HTML, CSS, boot code, Vite config and file URL refresh of the built-in viewer pages diverged.                                                                                                                                                                                                           | Done 2026-12-23 (SDK page shell, `plugin-pages.test.ts`) |
 | A2  | Plugin version written twice, in `manifest.json` and `package.json`.                                                                                                                                                                                                                                                                              | Done 2026-12-23 (manifest only, `plugin-pages.test.ts`)  |
-| A3  | Input mode as many types, names and defaults (`"fine" or "coarse"` literals, `pointer` beside `input`, the default "fine" twice, a direct comparison in `viewers.ts`, `Dialog` used directly in 11 apps/web files instead of `Modal`, which decides dialog or sheet). Decided: `Modal` everywhere except listed exceptions, each with its reason. | Planned, after the content probe work merges             |
+| A3  | Input mode as many types, names and defaults (`"fine" or "coarse"` literals, `pointer` beside `input`, the default "fine" twice, a direct comparison in `viewers.ts`, `Dialog` used directly in 11 apps/web files instead of `Modal`, which decides dialog or sheet). Decided: `Modal` everywhere except listed exceptions, each with its reason. | Done 2026-12-23 (`layout-selection.test.ts`)             |
 | A4  | Hand-built `BrowseContext` fixtures in about 13 tests.                                                                                                                                                                                                                                                                                            | Done 2026-12-23 (decisions-log)                          |
 | A5  | Job action tables: the names, lead glyphs and text buttons of core job commands in three apps/web tables (`NAMES`, `LEADS`, `ACTIONS`) apart from the module model, with a silent fallback to the raw id.                                                                                                                                         | Done 2026-12-23 (decisions-log)                          |
 | A6  | Module leaks: a core table mapped the `tabSet` namespace to a shortcuts group, and core tests named module commands (`tabSet.undo`, `tabSet.save`).                                                                                                                                                                                               | Done 2026-12-23 (decisions-log)                          |
@@ -39,3 +39,15 @@ A: the worst places, fixed first; B: further places, planned after A.
   namespace table knows no module. Check: `tooling/architecture/src/module-leaks.test.ts` fails
   on a module's command id or module-only namespace named in any source, test or e2e file outside
   the module, with a proof that it fails on a violation.
+- A3: the input is decided once (web-core `decideInput`, `InputMode`) and every choice that depends
+  on it sits in one place: in web-core `renameUi` (inline or dialog), `needsTouchLayout` (viewers
+  without touch layouts left out, used by `viewersFor` and so by the File types page) and
+  `DEFAULT_INPUT` (when clauses without an input; the only default, the shell's command context
+  always carries the input); in ui-kit `Modal`, `Menu` and `FileList`. apps/web passes `InputMode`
+  as `input` (no `pointer` beside it; `pointer` stays only as the plugin wire field and when key of
+  the contract), and shows its 12 former `Dialog`s (11 files plus the tab sets module) as `Modal`,
+  which gained `role` (alertdialog) and `wide`; on coarse input they are now bottom sheets.
+  Checks in `tooling/architecture/src/layout-selection.test.ts`: the input rule also scans
+  web-core and fails on a spelt-out input name (`"fine" | "coarse"`, a `?? "fine"` default) outside
+  the allow-list; a new rule fails on importing `Dialog` or `Sheet` from ui-kit in apps/web outside
+  `DIALOG_ALLOW_LIST` (empty), each proven to fail on a violation.

@@ -1,5 +1,5 @@
 import type { JobQuestionDto } from "@fdash-app/contracts";
-import { Button, Checkbox, DetailList, Dialog, FormError } from "@fdash-app/ui-kit";
+import { Button, Checkbox, DetailList, FormError, Modal } from "@fdash-app/ui-kit";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -28,7 +28,7 @@ export function InvalidNameDialog(props: InvalidNameDialogProps) {
   const { t } = useTranslation();
   const [applyToAll, setApplyToAll] = useState(false);
   return (
-    <Dialog
+    <Modal
       title={t("invalidName.title")}
       onClose={props.onClose}
       actions={[
@@ -64,6 +64,6 @@ export function InvalidNameDialog(props: InvalidNameDialogProps) {
       />
       <Checkbox label={t("invalidName.applyToAll")} checked={applyToAll} onCheckedChange={setApplyToAll} />
       {props.error === null ? null : <FormError>{props.error}</FormError>}
-    </Dialog>
+    </Modal>
   );
 }

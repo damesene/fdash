@@ -236,7 +236,7 @@ Additional rules:
   `ui-kit/src/density.ts`, compared with the tokens by a test.
 - Runtime values are custom properties set inline (`style={{ "--offset": ... }}`); inline styles
   set nothing else (also not in the virtualised list).
-- Apps build UI only from `ui-kit` primitives (`Button`, `IconButton`, `Dialog`, `Sheet`, `Menu`,
+- Apps build UI only from `ui-kit` primitives (`Button`, `IconButton`, `Modal`, `Menu`,
   `Toolbar`, `Splitter`, ...), never from raw `<button>`, `<dialog>` or `role="menu"`; a new kind
   of control is a new primitive. Radix is imported only in `packages/ui-kit`.
 - An icon button inside a larger element (a tab's X, a job tile's Start, Retry or X) is the ui-kit
@@ -295,6 +295,10 @@ lists the approved split.
   behaviour is decided in web-core (commands get the layout in their context); input changes
   styles through `fine:`/`coarse:` tokens, and where it changes the element or a number the choice
   sits in one ui-kit primitive (`Modal`, `Menu`, `FileList`).
+- The input is decided once, by web-core `decideInput` (type `InputMode`, never `"fine" | "coarse"`
+  spelt out); what depends on it is one web-core function (`renameUi`, `needsTouchLayout`) or one
+  ui-kit primitive. apps/web shows every modal view with `Modal` (a sheet on coarse input, a dialog
+  on fine), never `Dialog` or `Sheet` directly, unless listed with a reason in `DIALOG_ALLOW_LIST`.
 - What headers, bars and menus offer is data from web-core (`functionKeyItems`, `actionBarItems`,
   `menuEntries` with shortcut hints from the keymap, the header's app menu `app` among them);
   components draw it and run commands by id. Never pass a literal array as the `items` of `Menu`.

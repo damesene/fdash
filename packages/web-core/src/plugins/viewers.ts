@@ -1,4 +1,5 @@
 import { FRAME_CALL_CAPABILITIES, type PluginDto } from "@fdash-app/contracts";
+import { type InputMode, needsTouchLayout } from "../layout/layout-policy.ts";
 import { lastExtension, MATCH_RANK, matchedExtension, mimeRank, mimeTypeOf } from "./file-match.ts";
 import { decideFileType, type FileTypeTable, resolveFileType } from "./file-types.ts";
 
@@ -35,7 +36,7 @@ export interface ViewerQuery {
   /** The file's display name. */
   readonly name: string;
   /** `coarse` leaves out pages that do not support touch layouts (`mobile: false`). */
-  readonly input: "fine" | "coarse";
+  readonly input: InputMode;
   readonly fileTypes: FileTypeTable;
   /** The user's choices: extension (`.log`) to viewer id (user setting `defaultViewers`). */
   readonly choices: Readonly<Record<string, string>>;
@@ -84,7 +85,7 @@ export function viewersFor(plugins: readonly PluginDto[], query: ViewerQuery): V
     .filter((plugin) => plugin.status === "enabled")
     .flatMap((plugin) =>
       (plugin.viewers ?? []).flatMap((viewer, order) => {
-        if (query.input === "coarse" && !viewer.mobile) return [];
+        if (needsTouchLayout(query.input) && !viewer.mobile) return [];
         // Content of another type rules out an extension match: of a viewer that declares types
         // without it, and of any viewer when the content contradicts the name (a wrong extension).
         const otherType =

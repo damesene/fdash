@@ -1176,8 +1176,12 @@ decision 2026-12-21): its logo opens the app menu, the web-core command menu `ap
 (`APP_MENU_COMMAND_IDS`: Upload, Settings, About), so a new app-wide action is one entry there. A new layout is a new folder under `layouts/` and one
 entry in `LAYOUTS`. Layout-dependent behaviour (tab walking, transfer targets, back ending
 selection) is decided in web-core from the layout in the command context, not in components.
-Input type changes styles through `fine:`/`coarse:` tokens; where it changes the element (`Modal`,
-`Menu`) or a number (the virtualised list's row height) the choice sits in one ui-kit primitive.
+Input type is decided once (web-core `decideInput`, typed `InputMode`; `DEFAULT_INPUT` where a
+context names none) and changes styles through `fine:`/`coarse:` tokens; where it changes the
+element (`Modal`, `Menu`) or a number (the virtualised list's row height) the choice sits in one
+ui-kit primitive, where it changes behaviour in one web-core function (`renameUi`,
+`needsTouchLayout`). apps/web shows every modal view as `Modal` (a sheet on coarse input, a dialog on
+fine), never `Dialog` or `Sheet` directly (owner decision 2026-12-23).
 Menus are popups at the pointer or their anchor on fine input (never centred dialogs) and sheets
 on coarse input; their items are web-core data (`menuEntries`, ESLint bans literal `Menu` items in
 apps/web, `menu-items.test.ts`). An anchored popup stays sideways inside the region its anchor
@@ -1376,8 +1380,10 @@ focus leaving cancel, Ctrl+A is the browser's, other function keys are swallowed
 do not reach the list. When it ends and the focus went nowhere else, the list takes it back.
 `tooling/architecture/src/layout-selection.test.ts` enforces this: no file but the allow-listed
 selection point and policy files reads the layout or compares with a layout name, a layout's
-folder is imported only by `layouts.ts`, and the input type is read in JavaScript only in the
-listed ui-kit primitives (`useInputDensity` is not exported).
+folder is imported only by `layouts.ts`, the input type is read, compared with or spelt out
+(`"fine" | "coarse"`) only in the listed ui-kit primitives and web-core decisions (apps/web,
+ui-kit and web-core are scanned), and apps/web imports neither `Dialog` nor `Sheet` outside an
+allow-list with reasons (empty).
 
 **Phone UI** (after MiXplorer, owner decision 2026-12-20): two-line rows with a type icon chosen by
 web-core `rowIcon` (the core's kind, or a plugin file type's own icon, OQ-7), the name, `date | size` and a folder's item count
