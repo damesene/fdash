@@ -31,11 +31,11 @@ function show(answer: (values: unknown) => Awaited<ReturnType<CoreClient["submit
   const outcomes: PluginCommandResultDto[] = [];
   let closed = 0;
   const client: Partial<CoreClient> = {
-    submitPluginForm: async (pluginId, formId, body) => {
+    submitPluginForm: async ({ params: { id: pluginId, formId }, body }) => {
       calls.push(["submit", pluginId, formId, body]);
       return answer(body.values);
     },
-    cancelPluginForm: async (pluginId, formId) => {
+    cancelPluginForm: async ({ params: { id: pluginId, formId } }) => {
       calls.push(["cancel", pluginId, formId]);
       return { ok: true, value: null };
     },

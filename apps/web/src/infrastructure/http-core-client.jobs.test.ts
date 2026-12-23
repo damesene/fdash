@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HttpCoreClient } from "./http-core-client.ts";
+import { createHttpCoreClient } from "./http-core-client.ts";
 import type { FetchFunction } from "./http-route-transport.ts";
 
 const job = {
@@ -36,19 +36,19 @@ describe("HttpCoreClient jobs and plans", () => {
       { status: 200, body: job },
       { status: 200, body: { jobs: [job] } },
     ]);
-    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
-    expect((await client.cancelJob("a/b")).ok).toBe(true);
+    const client = createHttpCoreClient({ fetch: fake.fetch, newKey });
+    expect((await client.cancelJob({ params: { id: "a/b" } })).ok).toBe(true);
     expect(fake.calls[0]?.url).toBe("/api/v1/jobs/a%2Fb/cancel");
     expect(fake.header(0, "idempotency-key")).toMatch(/^key-/);
     expect(fake.header(0, "x-fdash")).toBe("1");
-    await client.listJobs(["queued", "running"]);
+    await client.listJobs({ query: { status: "queued,running" } });
     expect(fake.calls[1]?.url).toBe("/api/v1/jobs?status=queued%2Crunning");
     expect(fake.header(1, "idempotency-key")).toBeNull();
   });
 
   it("clears finished jobs with one idempotent POST", async () => {
     const fake = server([{ status: 200, body: { removed: 2 } }]);
-    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    const client = createHttpCoreClient({ fetch: fake.fetch, newKey });
     expect(await client.clearFinishedJobs()).toEqual({ ok: true, value: { removed: 2 } });
     expect(fake.calls[0]?.url).toBe("/api/v1/jobs/clear-finished");
     expect(fake.calls[0]?.init.method).toBe("POST");
@@ -57,8 +57,8 @@ describe("HttpCoreClient jobs and plans", () => {
 
   it("sends a change once more with the same key when the network failed, never twice after an answer", async () => {
     const fake = server(["down", { status: 200, body: job }]);
-    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
-    const submitted = await client.submitJob({ planId: "p1" });
+    const client = createHttpCoreClient({ fetch: fake.fetch, newKey });
+    const submitted = await client.submitJob({ body: { planId: "p1" } });
     expect(submitted).toMatchObject({ ok: true, value: { id: "j1" } });
     expect(fake.calls).toHaveLength(2);
     expect(fake.header(1, "idempotency-key")).toBe(fake.header(0, "idempotency-key"));
@@ -67,16 +67,19 @@ describe("HttpCoreClient jobs and plans", () => {
       { status: 410, body: { error: { code: "PLAN_EXPIRED", message: "Expired" } } },
       { status: 200, body: job },
     ]);
-    const again = new HttpCoreClient({ fetch: refused.fetch, newKey });
-    expect(await again.submitJob({ planId: "p1" })).toMatchObject({
+    const again = createHttpCoreClient({ fetch: refused.fetch, newKey });
+    expect(await again.submitJob({ body: { planId: "p1" } })).toMatchObject({
       ok: false,
       error: { code: "PLAN_EXPIRED" },
     });
     expect(refused.calls).toHaveLength(1);
 
     const reads = server(["down", { status: 200, body: job }]);
-    const reader = new HttpCoreClient({ fetch: reads.fetch, newKey });
-    expect(await reader.getJob("j1")).toMatchObject({ ok: false, error: { kind: "network" } });
+    const reader = createHttpCoreClient({ fetch: reads.fetch, newKey });
+    expect(await reader.getJob({ params: { id: "j1" } })).toMatchObject({
+      ok: false,
+      error: { kind: "network" },
+    });
     expect(reads.calls).toHaveLength(1);
   });
 
@@ -99,15 +102,18 @@ describe("HttpCoreClient jobs and plans", () => {
       { status: 200, body: { outcome: "started", job } },
       { status: 200, body: { job: { ...job, status: "succeeded" } } },
     ]);
-    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
-    expect(await client.discardJob("j1")).toEqual({ ok: true, value: null });
+    const client = createHttpCoreClient({ fetch: fake.fetch, newKey });
+    expect(await client.discardJob({ params: { id: "j1" } })).toEqual({ ok: true, value: null });
     const request = {
       targetDir: { rootId: "media", segments: ["up"] },
       files: [{ path: ["a b.txt"], size: 3 }],
       folders: [],
       conflictPolicy: "ask" as const,
     };
-    expect(await client.createUploadJob(request)).toMatchObject({ ok: true, value: { outcome: "started" } });
+    expect(await client.createUploadJob({ body: request })).toMatchObject({
+      ok: true,
+      value: { outcome: "started" },
+    });
     expect(fake.calls[1]?.init.method).toBe("POST");
     expect(fake.calls[1]?.url).toBe("/api/v1/jobs/upload");
     expect(JSON.parse(fake.calls[1]?.init.body as string)).toEqual(request);
@@ -136,13 +142,16 @@ describe("HttpCoreClient jobs and plans", () => {
       attempt: 1,
     };
     const fake = server([{ status: 200, body: job }]);
-    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    const client = createHttpCoreClient({ fetch: fake.fetch, newKey });
     const request = {
       sources: [{ rootId: "media", segments: ["photos"] }],
       pluginId: "archive-zip",
       operationId: "pack",
     };
-    expect(await client.createDownloadJob(request)).toMatchObject({ ok: true, value: { kind: "download" } });
+    expect(await client.createDownloadJob({ body: request })).toMatchObject({
+      ok: true,
+      value: { kind: "download" },
+    });
     expect(fake.calls[0]?.init.method).toBe("POST");
     expect(fake.calls[0]?.url).toBe("/api/v1/jobs/download");
     expect(JSON.parse(fake.calls[0]?.init.body as string)).toEqual(request);
@@ -161,17 +170,17 @@ describe("HttpCoreClient jobs and plans", () => {
       { status: 204 },
       { status: 200, body: { ...restart, status: "restarting", mode: "afterJobs", requestedAt: 1 } },
     ]);
-    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
+    const client = createHttpCoreClient({ fetch: fake.fetch, newKey });
     const file = new File(["zip"], "movies 1.0.fdash-plugin");
     expect(await client.installPlugin(file)).toEqual({ ok: true, value: staged });
     expect(fake.calls[0]?.init.method).toBe("POST");
     expect(fake.calls[0]?.url).toBe("/api/v1/plugins?name=movies%201.0.fdash-plugin");
     expect(fake.calls[0]?.init.body).toBe(file);
     expect(fake.header(0, "content-type")).toBe("application/octet-stream");
-    expect(await client.cancelPluginChange("movies")).toEqual({ ok: true, value: null });
+    expect(await client.cancelPluginChange({ params: { id: "movies" } })).toEqual({ ok: true, value: null });
     expect(fake.calls[1]?.init.method).toBe("DELETE");
     expect(fake.calls[1]?.url).toBe("/api/v1/plugins/movies/pending");
-    expect((await client.requestRestart("afterJobs")).ok).toBe(true);
+    expect((await client.requestRestart({ body: { mode: "afterJobs" } })).ok).toBe(true);
     expect(fake.calls[2]?.url).toBe("/api/v1/system/restart");
     expect(JSON.parse(fake.calls[2]?.init.body as string)).toEqual({ mode: "afterJobs" });
     expect(await client.installPlugin({ name: "x", size: 1 })).toMatchObject({
@@ -189,9 +198,9 @@ describe("HttpCoreClient jobs and plans", () => {
         init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
       });
     };
-    const client = new HttpCoreClient({ fetch, newKey });
+    const client = createHttpCoreClient({ fetch, newKey });
     const controller = new AbortController();
-    const pending = client.submitJob({ planId: "p1" }, { signal: controller.signal });
+    const pending = client.submitJob({ body: { planId: "p1" } }, { signal: controller.signal });
     controller.abort();
     expect(await pending).toEqual({
       ok: false,
@@ -205,9 +214,8 @@ describe("HttpCoreClient jobs and plans", () => {
     const fake = server([{ status: 200, body: job }]);
     const controller = new AbortController();
     controller.abort();
-    const result = await new HttpCoreClient({ fetch: fake.fetch, newKey }).answerJob(
-      "j1",
-      { questionId: "q1", resolution: "skip", applyToAll: false },
+    const result = await createHttpCoreClient({ fetch: fake.fetch, newKey }).answerJob(
+      { params: { id: "j1" }, body: { questionId: "q1", resolution: "skip", applyToAll: false } },
       { signal: controller.signal },
     );
     expect(result.ok).toBe(false);

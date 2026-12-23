@@ -27,10 +27,10 @@ export async function mountFile(
   actions: MountFileActions,
 ): Promise<boolean> {
   if (!mayOpenAsFolder(actions.plugins, path)) return false;
-  const providers = await client.listMountProviders(formatPathText(path));
+  const providers = await client.listMountProviders({ query: { source: formatPathText(path) } });
   const providerId = providers.ok ? providers.value.onEnter[0]?.id : undefined;
   if (providerId === undefined) return false;
-  const opened = await client.openMount(path, providerId);
+  const opened = await client.openMount({ body: { source: path, providerId } });
   if (opened.ok) actions.openFolder(opened.value.root.path);
   else actions.fail(opened.error);
   return true;

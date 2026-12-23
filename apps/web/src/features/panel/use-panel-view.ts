@@ -70,10 +70,13 @@ export async function fetchListing(
   let cursor: string | undefined;
   for (;;) {
     const page = await callValue(
-      client.listDirectory(text, {
-        showHidden: true,
-        ...(cursor === undefined ? {} : { cursor }),
-        ...(filter === undefined ? {} : { filter }),
+      client.listDirectory({
+        query: {
+          path: text,
+          hidden: "true",
+          ...(cursor === undefined ? {} : { cursor }),
+          ...(filter === undefined ? {} : { filter }),
+        },
       }),
     );
     // One push per entry: spreading a page as arguments overflows the stack above about 120,000.

@@ -28,11 +28,11 @@ export async function resolveTypedPath(
   // `…zip:/` is the root of a mount and keeps its slash.
   if (trimmed.endsWith("/") && !trimmed.endsWith(":/")) trimmed = trimmed.slice(0, -1);
   if (/^\/[^/]*$/.test(trimmed)) {
-    const root = await client.getRoot(trimmed, options);
+    const root = await client.getRoot({ query: { path: trimmed } }, options);
     if (!root.ok) return missing(client, trimmed, root, options);
     return { ok: true, value: { location: root.value.path } };
   }
-  const stat = await client.stat(trimmed, options);
+  const stat = await client.stat({ query: { path: trimmed } }, options);
   if (!stat.ok) return missing(client, trimmed, stat, options);
   return { ok: true, value: stat.value.kind === "directory" ? { location: stat.value.path } : null };
 }
@@ -45,6 +45,6 @@ async function missing(
   options: CallOptions,
 ): Promise<ClientResult<TypedPath>> {
   if (failure.error.kind !== "api" || failure.error.code !== "NOT_FOUND") return failure;
-  const parsed = await client.parsePath(text, options);
+  const parsed = await client.parsePath({ query: { path: text } }, options);
   return parsed.ok ? { ok: true, value: { location: parsed.value.path } } : parsed;
 }

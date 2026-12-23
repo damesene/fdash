@@ -28,13 +28,15 @@ export type ProbeCall = (
 export function coreProbe(client: Pick<CoreClient, "fileHints">): ProbeCall {
   return async (files, look) => {
     const answer = await client.fileHints({
-      items: files.map((file) => ({
-        path: file.path,
-        probe: true,
-        ...(look === "open" ? { anyType: true } : {}),
-      })),
-      // No rendition is asked; the size only matters for renditions.
-      edge: 1,
+      body: {
+        items: files.map((file) => ({
+          path: file.path,
+          probe: true,
+          ...(look === "open" ? { anyType: true } : {}),
+        })),
+        // No rendition is asked; the size only matters for renditions.
+        edge: 1,
+      },
     });
     if (!answer.ok) return undefined;
     return answer.value.items.map((hint) => (hint.error === undefined ? (hint.contentType ?? null) : null));

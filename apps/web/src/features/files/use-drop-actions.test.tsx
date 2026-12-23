@@ -78,7 +78,7 @@ function uploadClient(overrides: Record<string, unknown> = {}) {
   const created: { files: { path: string[] }[]; folders: string[][] }[] = [];
   const sent: string[] = [];
   const client = {
-    createUploadJob: vi.fn(async (body: (typeof created)[number]) => {
+    createUploadJob: vi.fn(async ({ body }: { body: (typeof created)[number] }) => {
       created.push(body);
       return { ok: true, value: { outcome: "started", job: uploadJob } };
     }),

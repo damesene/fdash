@@ -44,7 +44,7 @@ function core(plugins: PluginDto[], restart: RestartStateDto = idle) {
   const client: Partial<CoreClient> = {
     listPlugins: async () => ({ ok: true, value: { plugins, restartRequired: restart.pendingChanges } }),
     getRestartState: async () => ({ ok: true, value: restart }),
-    enablePlugin: async (id) => {
+    enablePlugin: async ({ params: { id } }) => {
       calls.push(`enable ${id}`);
       return { ok: true, value: { ...crashed, status: "enabled" } };
     },
@@ -52,15 +52,15 @@ function core(plugins: PluginDto[], restart: RestartStateDto = idle) {
       calls.push(`upload ${file.name}`);
       return { ok: true, value: staged };
     },
-    confirmPluginInstall: async (token) => {
+    confirmPluginInstall: async ({ params: { token } }) => {
       calls.push(`confirm ${token}`);
       return { ok: true, value: { plugin: enabled, effective: "afterRestart" } };
     },
-    removePlugin: async (id, deleteData) => {
-      calls.push(`remove ${id} ${String(deleteData)}`);
+    removePlugin: async ({ params: { id }, query }) => {
+      calls.push(`remove ${id} ${query?.deleteData === "true"}`);
       return { ok: true, value: { plugin: crashed, effective: "afterRestart" } };
     },
-    requestRestart: async (mode) => {
+    requestRestart: async ({ body: { mode } }) => {
       calls.push(`restart ${mode}`);
       return { ok: true, value: { ...idle, status: "restarting", mode, requestedAt: 1 } };
     },
@@ -104,7 +104,7 @@ describe("PluginsDialog (brief 8.8, 11.11)", () => {
         secrets: { apiKey: false },
       },
     });
-    client.updatePluginSettings = async (id, patch, revision) => {
+    client.updatePluginSettings = async ({ params: { id }, body: patch, revision }) => {
       patches.push([id, patch, revision]);
       return {
         ok: true,

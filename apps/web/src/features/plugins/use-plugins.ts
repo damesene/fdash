@@ -110,7 +110,10 @@ export function usePlugins(deps: PluginDeps) {
   const invoke = useCallback(
     (call: PluginCall) => {
       void client
-        .invokePluginCommand(call.pluginId, call.commandId, { ...call.request, pointer })
+        .invokePluginCommand({
+          params: { id: call.pluginId, commandId: call.commandId },
+          body: { ...call.request, pointer },
+        })
         .then((result) => (result.ok ? outcome(call.pluginId, result.value) : failed(result.error)));
     },
     [client, pointer, outcome, failed],
@@ -126,12 +129,12 @@ export function usePlugins(deps: PluginDeps) {
       setPreview(null);
       if (plan === null) return;
       if (!run) {
-        void client.discardPlan(plan.id);
+        void client.discardPlan({ params: { id: plan.id } });
         return;
       }
       const request =
         excluded.length === 0 ? { planId: plan.id } : { planId: plan.id, excludedOperations: [...excluded] };
-      void client.submitJob(request).then((result) => {
+      void client.submitJob({ body: request }).then((result) => {
         if (!result.ok) return failed(result.error);
         rememberJob(queryClient, result.value);
         setNotice(t("plugins.planSubmitted", { title: plan.title }));
@@ -142,7 +145,7 @@ export function usePlugins(deps: PluginDeps) {
 
   const showReport = useCallback(
     (jobId: string, label: string) =>
-      void client.getJobReport(jobId).then((result) => {
+      void client.getJobReport({ params: { id: jobId } }).then((result) => {
         if (result.ok) setReport({ label, report: result.value });
         else failed(result.error);
       }),
@@ -152,7 +155,7 @@ export function usePlugins(deps: PluginDeps) {
   const reviewPlan = useCallback(
     (planId: string) =>
       void client
-        .getPlan(planId)
+        .getPlan({ params: { id: planId } })
         .then((result) => (result.ok ? setPreview(result.value) : failed(result.error))),
     [client, failed],
   );

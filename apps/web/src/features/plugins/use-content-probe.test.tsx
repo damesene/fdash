@@ -79,7 +79,7 @@ function client(answer: (body: RouteBody<typeof routes.fileHints>) => FileHintDt
   });
   const fake: Partial<CoreClient> = {
     listPlugins: async () => ({ ok: true, value: { plugins, restartRequired: false } }),
-    fileHints: async (body) => {
+    fileHints: async ({ body }) => {
       asked.push(body);
       await gate;
       return { ok: true, value: { items: answer(body) } };

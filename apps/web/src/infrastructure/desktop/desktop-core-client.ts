@@ -1,4 +1,5 @@
-import { HttpCoreClient } from "../http-core-client.ts";
+import type { CoreClient } from "@fdash-app/web-core";
+import { createHttpCoreClient } from "../http-core-client.ts";
 import { HttpRouteTransport } from "../http-route-transport.ts";
 import { randomUuid } from "../random-uuid.ts";
 import { BrowserEventStream } from "../ws-event-stream.ts";
@@ -13,7 +14,7 @@ import { PortRouteTransport } from "./port-route-transport.ts";
  * the page's own origin, served by the core through the scheme; JSON routes and events go over
  * the channel the preload hands over (`DesktopChannel`), never over localhost HTTP.
  */
-export function desktopCoreClient(bridge: DesktopBridge): HttpCoreClient {
+export function desktopCoreClient(bridge: DesktopBridge): CoreClient {
   const channel = new DesktopChannel();
   window.addEventListener("message", (event) => {
     // Only the preload's own message (posted on this window, from this origin) carries the port.
@@ -31,5 +32,5 @@ export function desktopCoreClient(bridge: DesktopBridge): HttpCoreClient {
       return portEventSocket(channel, `${randomUuid()}-${connections}`);
     },
   });
-  return new HttpCoreClient({ baseUrl: "", transport: new PortRouteTransport(channel, bytes), events });
+  return createHttpCoreClient({ baseUrl: "", transport: new PortRouteTransport(channel, bytes), events });
 }

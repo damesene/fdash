@@ -3,7 +3,7 @@ import { browserPlatform } from "./browser-platform.ts";
 import { desktopBridge } from "./desktop/desktop-bridge.ts";
 import { desktopCoreClient } from "./desktop/desktop-core-client.ts";
 import { desktopPlatform } from "./desktop/desktop-platform.ts";
-import { HttpCoreClient } from "./http-core-client.ts";
+import { createHttpCoreClient } from "./http-core-client.ts";
 import { registerServiceWorker } from "./service-worker-registration.ts";
 import { BrowserEventStream, eventsUrl } from "./ws-event-stream.ts";
 
@@ -29,5 +29,5 @@ export function appEnvironment(): AppEnvironment {
   /** Where the core's API lives: the page's own origin (HTTP and WebSocket alike). */
   const baseUrl = "";
   const events = new BrowserEventStream({ url: eventsUrl(window.location.href, baseUrl) });
-  return { client: new HttpCoreClient({ baseUrl, events }), platform: browserPlatform };
+  return { client: createHttpCoreClient({ baseUrl, events }), platform: browserPlatform };
 }

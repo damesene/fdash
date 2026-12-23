@@ -23,7 +23,9 @@ export class RetryRuntime implements ModuleInstance {
   async #retry(job: JobDto): Promise<void> {
     const { client, t, notify, reloadJobs } = this.#host;
     const result =
-      job.status === "interrupted" ? await client.resumeJob(job.id) : await client.retryJob(job.id);
+      job.status === "interrupted"
+        ? await client.resumeJob({ params: { id: job.id } })
+        : await client.retryJob({ params: { id: job.id } });
     if (!result.ok) {
       notify(t("jobs.actionFailed", { message: errorText(t, result.error) }), "error");
       return;

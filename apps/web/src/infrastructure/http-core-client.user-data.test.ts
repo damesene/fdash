@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HttpCoreClient } from "./http-core-client.ts";
+import { createHttpCoreClient } from "./http-core-client.ts";
 import type { FetchFunction } from "./http-route-transport.ts";
 
 /** Answers from a list in order and records every request. */
@@ -39,15 +39,23 @@ describe("HttpCoreClient clipboard, tab sets and per-user data", () => {
       { status: 200, body: { ...draftJob, id: "j2", status: "queued" } },
       { status: 200, body: { ...draftJob, status: "queued" } },
     ]);
-    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
-    expect(await client.createDraft({ kind: "copy", sources: [path("media", "a.txt")] })).toMatchObject({
+    const client = createHttpCoreClient({ fetch: fake.fetch, newKey });
+    expect(
+      await client.createDraft({ body: { kind: "copy", sources: [path("media", "a.txt")] } }),
+    ).toMatchObject({
       ok: true,
       value: { id: "d1", status: "draft" },
     });
-    await client.addToDraft("d1", { sources: [path("media", "b.txt")] });
-    const pasted = await client.pasteDraft("d1", { targetDir: path("media", "out"), conflictPolicy: "ask" });
+    await client.addToDraft({ params: { id: "d1" }, body: { sources: [path("media", "b.txt")] } });
+    const pasted = await client.pasteDraft({
+      params: { id: "d1" },
+      body: { targetDir: path("media", "out"), conflictPolicy: "ask" },
+    });
     expect(pasted).toMatchObject({ ok: true, value: { id: "j2", status: "queued" } });
-    const started = await client.startDraft("d1", { targetDir: path("media", "out") });
+    const started = await client.startDraft({
+      params: { id: "d1" },
+      body: { targetDir: path("media", "out") },
+    });
     expect(started).toMatchObject({ ok: true, value: { id: "d1", status: "queued" } });
     expect(fake.calls.map((call) => `${call.init.method} ${call.url}`)).toEqual([
       "POST /api/v1/jobs/drafts",
@@ -73,12 +81,18 @@ describe("HttpCoreClient clipboard, tab sets and per-user data", () => {
         body: { error: { code: "CONFLICT", message: "Changed", details: { currentRevision: 1 } } },
       },
     ]);
-    const client = new HttpCoreClient({ fetch: fake.fetch, newKey });
-    expect(await client.getUserData("notes")).toMatchObject({ ok: true, value: { revision: 0 } });
-    await client.saveUserDocument("notes", ["a"], 0);
-    await client.saveUserDataItem("sets", "a", 1);
-    await client.saveUserDataItem("sets", "a", 2, 1);
-    expect(await client.deleteUserDataItem("sets", "a", 2)).toEqual({ ok: true, value: null });
+    const client = createHttpCoreClient({ fetch: fake.fetch, newKey });
+    expect(await client.getUserData({ params: { key: "notes" } })).toMatchObject({
+      ok: true,
+      value: { revision: 0 },
+    });
+    await client.saveUserDocument({ params: { key: "notes" }, body: { value: ["a"] }, revision: 0 });
+    await client.saveUserDataItem({ params: { key: "sets", id: "a" }, body: { value: 1 } });
+    await client.saveUserDataItem({ params: { key: "sets", id: "a" }, body: { value: 2 }, revision: 1 });
+    expect(await client.deleteUserDataItem({ params: { key: "sets", id: "a" }, revision: 2 })).toEqual({
+      ok: true,
+      value: null,
+    });
     expect(fake.calls.map((call) => `${call.init.method} ${call.url}`)).toEqual([
       "GET /api/v1/me/data/notes",
       "PUT /api/v1/me/data/notes",
@@ -88,7 +102,9 @@ describe("HttpCoreClient clipboard, tab sets and per-user data", () => {
     ]);
     expect(fake.body(1)).toEqual({ value: ["a"] });
     expect([1, 2, 3, 4].map((index) => fake.header(index, "if-match"))).toEqual(['"0"', null, '"1"', '"2"']);
-    expect(await client.saveUserDocument("notes", [], 0)).toMatchObject({
+    expect(
+      await client.saveUserDocument({ params: { key: "notes" }, body: { value: [] }, revision: 0 }),
+    ).toMatchObject({
       ok: false,
       error: { kind: "api", code: "CONFLICT", details: { currentRevision: 1 } },
     });

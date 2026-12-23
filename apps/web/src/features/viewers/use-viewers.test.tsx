@@ -180,6 +180,6 @@ describe("useViewers", () => {
       // Known now: counting the row's viewers uses the probed type.
       expect(hook.result.current.controls.count(probedRow)).toBe(1);
     });
-    expect(asked[0]).toEqual({ items: [{ path: file.path, probe: true, anyType: true }], edge: 1 });
+    expect(asked[0]).toEqual({ body: { items: [{ path: file.path, probe: true, anyType: true }], edge: 1 } });
   });
 });

@@ -38,7 +38,9 @@ describe("frameCalls rendition (ADR-0034, viewer use)", () => {
       },
     }));
     const answer = await calls(fileHints).rendition(PATH, 1900);
-    expect(fileHints).toHaveBeenCalledWith({ items: [{ path: PATH, rendition: true }], edge: 1900 });
+    expect(fileHints).toHaveBeenCalledWith({
+      body: { items: [{ path: PATH, rendition: true }], edge: 1900 },
+    });
     expect(answer).toEqual({
       ok: true,
       value: {

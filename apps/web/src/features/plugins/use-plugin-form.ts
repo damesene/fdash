@@ -37,7 +37,10 @@ export function usePluginForm(shown: OpenPluginForm, t: TFunction, handlers: Plu
     const values: Record<string, FormValuesDto[string]> = {};
     for (const [key, value] of Object.entries(answer.values)) if (value !== null) values[key] = value;
     setSending(true);
-    const result = await client.submitPluginForm(pluginId, form.id, { values });
+    const result = await client.submitPluginForm({
+      params: { id: pluginId, formId: form.id },
+      body: { values },
+    });
     setSending(false);
     if (result.ok) return handlers.onOutcome(pluginId, result.value);
     const refused = refusedFields(result.error);
@@ -47,7 +50,7 @@ export function usePluginForm(shown: OpenPluginForm, t: TFunction, handlers: Plu
   }, [client, pluginId, form, draft, t, handlers]);
 
   const cancel = useCallback(() => {
-    void client.cancelPluginForm(pluginId, form.id);
+    void client.cancelPluginForm({ params: { id: pluginId, formId: form.id } });
     handlers.onClose();
   }, [client, pluginId, form.id, handlers]);
 

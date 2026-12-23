@@ -76,7 +76,7 @@ describe("ContentTypes (ADR-0034)", () => {
   it("asks the core with anyType only for the open look, and reads an item error as no match", async () => {
     const bodies: unknown[] = [];
     const probe = coreProbe({
-      fileHints: async (body) => {
+      fileHints: async ({ body }) => {
         bodies.push(body);
         return { ok: true, value: { items: [{ contentType: "image" }, { error: "NOT_FOUND" }] } };
       },

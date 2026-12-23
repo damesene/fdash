@@ -11,6 +11,11 @@ afterEach(cleanup);
 const movies = { rootId: "media", segments: ["Movies"] };
 const music = { rootId: "media", segments: ["Music"] };
 
+interface SaveItemRequest {
+  readonly params: { readonly key: string; readonly id: string };
+  readonly body: { readonly value: unknown };
+}
+
 interface Item {
   readonly id: string;
   readonly revision: number;
@@ -27,7 +32,7 @@ function setup(failSave = false) {
       ok: true as const,
       value: { shape: "collection" as const, key: "tab-sets", items },
     })),
-    saveUserDataItem: vi.fn(async (_key: string, id: string, value: unknown) => {
+    saveUserDataItem: vi.fn(async ({ params: { id }, body: { value } }: SaveItemRequest) => {
       if (failSave) {
         return {
           ok: false as const,
@@ -65,12 +70,10 @@ describe("tab sets in the shell", () => {
     });
     runtime.save("Films");
     await vi.waitFor(() => expect(notices).toEqual(["tabSets.saved"]));
-    expect(client.saveUserDataItem).toHaveBeenCalledWith(
-      "tab-sets",
-      "new-id",
-      { name: "Films", panels: [[movies], []] },
-      undefined,
-    );
+    expect(client.saveUserDataItem).toHaveBeenCalledWith({
+      params: { key: "tab-sets", id: "new-id" },
+      body: { value: { name: "Films", panels: [[movies], []] } },
+    });
     expect(runtime.overlay()).toBeNull();
     await vi.waitFor(() => expect(runtime.sets.map((set) => set.value.name)).toEqual(["Films", "Work"]));
     expect(runtime.folderGroups().map((group) => group.folders.map((folder) => folder.name))).toEqual([

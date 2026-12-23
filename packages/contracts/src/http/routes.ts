@@ -43,3 +43,11 @@ export const routes = {
 
 export type Routes = typeof routes;
 export type RouteName = keyof Routes;
+
+/** Routes whose body is raw bytes (F-19): transports stream them around the JSON path. */
+export type StreamRouteName = {
+  [N in RouteName]: Routes[N] extends { readonly streaming: "request" | "response" } ? N : never;
+}[RouteName];
+
+/** Routes with JSON (or no) bodies. */
+export type JsonRouteName = Exclude<RouteName, StreamRouteName>;

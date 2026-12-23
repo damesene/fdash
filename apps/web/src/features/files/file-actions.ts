@@ -27,11 +27,11 @@ export async function executeFileAction(
   const plan = await preparePlan(client, action, input, options);
   if (!plan.ok) return plan;
   if (options.signal?.aborted === true) {
-    await client.discardPlan(plan.value.id);
+    await client.discardPlan({ params: { id: plan.value.id } });
     return ABANDONED;
   }
-  const job = await client.submitJob({ planId: plan.value.id }, options);
-  if (!job.ok) await client.discardPlan(plan.value.id);
+  const job = await client.submitJob({ body: { planId: plan.value.id } }, options);
+  if (!job.ok) await client.discardPlan({ params: { id: plan.value.id } });
   return job;
 }
 
@@ -43,18 +43,20 @@ function preparePlan(client: CoreClient, action: DialogAction, input: ActionInpu
     case "transfer":
       return client.transferPlan(
         {
-          kind: action.mode,
-          sources: action.items.map((item) => item.path),
-          targetDir: input.targetDir ?? action.targetDir,
-          conflictPolicy: input.conflictPolicy ?? "ask",
+          body: {
+            kind: action.mode,
+            sources: action.items.map((item) => item.path),
+            targetDir: input.targetDir ?? action.targetDir,
+            conflictPolicy: input.conflictPolicy ?? "ask",
+          },
         },
         options,
       );
     case "mkdir":
-      return client.mkdirPlan({ parent: action.parent, name: input.name ?? "" }, options);
+      return client.mkdirPlan({ body: { parent: action.parent, name: input.name ?? "" } }, options);
     case "rename":
-      return client.renamePlan({ path: action.item.path, newName: input.name ?? "" }, options);
+      return client.renamePlan({ body: { path: action.item.path, newName: input.name ?? "" } }, options);
     case "delete":
-      return client.deletePlan({ paths: action.items.map((item) => item.path) }, options);
+      return client.deletePlan({ body: { paths: action.items.map((item) => item.path) } }, options);
   }
 }

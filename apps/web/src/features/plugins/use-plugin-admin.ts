@@ -51,13 +51,17 @@ export function usePluginAdmin(t: TFunction, notify: PostMessage) {
     error,
     staged,
     uploading,
-    enable: (id: string) => void change(client.enablePlugin(id)),
-    disable: (id: string) => void change(client.disablePlugin(id)),
+    enable: (id: string) => void change(client.enablePlugin({ params: { id } })),
+    disable: (id: string) => void change(client.disablePlugin({ params: { id } })),
     remove: (plugin: PluginDto, deleteData: boolean) =>
-      void change(client.removePlugin(plugin.id, deleteData), () =>
-        notify(t("plugins.removal.staged", { name: plugin.name })),
+      void change(
+        client.removePlugin({
+          params: { id: plugin.id },
+          query: { deleteData: deleteData ? "true" : "false" },
+        }),
+        () => notify(t("plugins.removal.staged", { name: plugin.name })),
       ),
-    cancelChange: (id: string) => void change(client.cancelPluginChange(id)),
+    cancelChange: (id: string) => void change(client.cancelPluginChange({ params: { id } })),
     /** Uploads the chosen package; `staged` then asks for the confirmation. */
     upload: async (file: UploadFile) => {
       setError(null);
@@ -71,7 +75,7 @@ export function usePluginAdmin(t: TFunction, notify: PostMessage) {
       const confirmed = staged;
       setStaged(null);
       if (confirmed === null) return;
-      void change(client.confirmPluginInstall(confirmed.token), () =>
+      void change(client.confirmPluginInstall({ params: { token: confirmed.token } }), () =>
         notify(t("plugins.install.staged", { name: confirmed.plugin.name })),
       );
     },

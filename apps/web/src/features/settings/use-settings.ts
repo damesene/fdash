@@ -46,11 +46,11 @@ type SaveOutcome = "saved" | "mergedAfterConflict";
  * applied on top of them once; a second conflict is reported.
  */
 export async function saveSettings(client: CoreClient, patch: SettingsPatch, baseRevision: number) {
-  const first = await client.updateSettings(patch, baseRevision);
+  const first = await client.updateSettings({ body: patch, revision: baseRevision });
   if (first.ok) return { outcome: "saved" as SaveOutcome, stored: first.value };
   if (first.error.kind !== "api" || first.error.code !== "CONFLICT") throw new CoreCallError(first.error);
   const current = await callValue(client.getSettings());
-  const second = await callValue(client.updateSettings(patch, current.revision));
+  const second = await callValue(client.updateSettings({ body: patch, revision: current.revision }));
   return { outcome: "mergedAfterConflict" as SaveOutcome, stored: second };
 }
 

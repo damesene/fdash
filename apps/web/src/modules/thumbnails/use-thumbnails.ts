@@ -69,7 +69,7 @@ export function useThumbnails(
       staleTime: RENDITION_TOKEN_STEP_MS,
       refetchInterval: RENDITION_TOKEN_STEP_MS,
       queryFn: async () =>
-        (await callValue(client.fileHints({ items: [...items], edge: LIST_THUMBNAIL_EDGE }))).items,
+        (await callValue(client.fileHints({ body: { items: [...items], edge: LIST_THUMBNAIL_EDGE } }))).items,
     })),
     combine: (results) => results.map((result) => result.data),
   });

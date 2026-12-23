@@ -18,7 +18,7 @@ A: the worst places, fixed first; B: further places, planned after A.
 | B4  | About 50 files read `tab.location` directly; first step of ADR-0038: `folderOf(tab)`.                                                                                                                                                                                                                                                             | Done 2026-12-23 (`tab-folder.test.ts`)                   |
 | B5  | `AppShell` and `useShellContext` are hubs; `places` sits in the generic `LayoutProps`.                                                                                                                                                                                                                                                            | Done 2026-12-23 (`layout-props.test.ts`, hub budget)     |
 | B6  | `docs/architecture.md` is too detailed: it changes in about a third of the commits.                                                                                                                                                                                                                                                               | Planned                                                  |
-| B7  | A hand-written client method per route.                                                                                                                                                                                                                                                                                                           | Planned                                                  |
+| B7  | A hand-written client method per route.                                                                                                                                                                                                                                                                                                           | Done 2026-12-23 (`derived-client.test.ts`)               |
 
 ## Done
 
@@ -108,3 +108,22 @@ A: the worst places, fixed first; B: further places, planned after A.
   `tooling/architecture/src/layout-props.test.ts` fails on a `LayoutProps` field named after one
   layout's part (a drawer, a pager, `places`), proven on a violation. No other agent had split
   `app-shell.tsx` when this started (checked with `git log --all`).
+- B7: the client's JSON route calls are derived from the contracts' `routes` table. contracts
+  gains `RouteRequest<C>` (params, query and body as their schemas' inputs, each required only
+  when the schema needs a value, and the revision as the contract asks for it) and exports
+  `JsonRouteName`/`StreamRouteName` (core-api re-exports them). web-core's `CoreClient` extends the
+  mapped `RouteCalls` (`(request, options?) => ClientResult<RouteResponse>` per JSON route, named
+  like it); written by hand stay only what is not a JSON call (URLs, raw uploads, events) and
+  `pluginFileUrl` (`HAND_WRITTEN_ROUTES`: it turns a token into a URL). apps/web
+  `routeCalls(caller)` (`infrastructure/route-calls.ts`) builds the calls by looping over `routes`;
+  `createHttpCoreClient` (replacing the `HttpCoreClient` and `HttpPluginCalls` classes) spreads them
+  over a `RouteCaller`, and the desktop client is the same factory over its `PortRouteTransport`.
+  About 60 call sites now pass the request (`client.cancelJob({ params: { id } })`). A new route is
+  its contract and its handler; the client method exists. Check:
+  `tooling/architecture/src/derived-client.test.ts` fails on a `CoreClient` member named like a
+  JSON route (other than `HAND_WRITTEN_ROUTES`) and on a `call(routes.<json route>, ...)` outside
+  `route-calls.ts`, proven on the old pattern; `route-calls.test.ts` proves one call per JSON route.
+  Type cost, measured because ESLint ran out of its 3 GB heap with it: the mapped types are not the
+  cause (apps/web: 200,774 types and 737,579 instantiations with them, 200,960 and 739,122 before;
+  lint time the same within noise). ESLint held 3,015 MB live before and 3,080 MB with B7, so dev
+  itself was at the limit; the lint now runs in two processes (docs/testing.md "Type-aware lint").

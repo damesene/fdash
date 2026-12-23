@@ -111,12 +111,20 @@ class UserCollectionSync<D extends UserCollectionDefinition> implements UserColl
 
   /** Stores an item (creates it without `baseRevision`); resolves to the error or `null`. */
   save(id: string, value: UserDataValue<D>, baseRevision?: number): Promise<CoreClientError | null> {
-    return this.#settle(this.#client.saveUserDataItem(this.#definition.key, id, value, baseRevision));
+    return this.#settle(
+      this.#client.saveUserDataItem({
+        params: { key: this.#definition.key, id },
+        body: { value },
+        ...(baseRevision === undefined ? {} : { revision: baseRevision }),
+      }),
+    );
   }
 
   /** Deletes an item at the revision last read; resolves to the error or `null`. */
   remove(id: string, baseRevision: number): Promise<CoreClientError | null> {
-    return this.#settle(this.#client.deleteUserDataItem(this.#definition.key, id, baseRevision));
+    return this.#settle(
+      this.#client.deleteUserDataItem({ params: { key: this.#definition.key, id }, revision: baseRevision }),
+    );
   }
 
   async #settle(call: Promise<ClientResult<unknown>>): Promise<CoreClientError | null> {

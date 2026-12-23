@@ -50,10 +50,13 @@ describe("useClipboard", () => {
     await act(() => result.current.actions.pasteDraft("d1", dst));
     await act(() => result.current.actions.startDraft("u1", dst));
     await act(() => result.current.actions.clearDraft("d1"));
-    expect(client.startDraft).toHaveBeenCalledWith("u1", { targetDir: dst });
-    expect(client.createDraft).toHaveBeenCalledWith({ kind: "copy", sources: [a] });
-    expect(client.pasteDraft).toHaveBeenCalledWith("d1", { targetDir: dst, conflictPolicy: "ask" });
-    expect(client.discardJob).toHaveBeenCalledWith("d1");
+    expect(client.startDraft).toHaveBeenCalledWith({ params: { id: "u1" }, body: { targetDir: dst } });
+    expect(client.createDraft).toHaveBeenCalledWith({ body: { kind: "copy", sources: [a] } });
+    expect(client.pasteDraft).toHaveBeenCalledWith({
+      params: { id: "d1" },
+      body: { targetDir: dst, conflictPolicy: "ask" },
+    });
+    expect(client.discardJob).toHaveBeenCalledWith({ params: { id: "d1" } });
     expect(log.log).toEqual(["stored copy 1", "pasted Copy a.txt", "pasted Unpack a.zip"]);
   });
 
@@ -69,7 +72,7 @@ describe("useClipboard", () => {
     expect(result.current.choice).toMatchObject({ mode: "copy", existing: { jobId: "d1" } });
     await act(async () => result.current.answer("add"));
     expect(result.current.choice).toBeNull();
-    expect(client.addToDraft).toHaveBeenCalledWith("d1", { sources: [a] });
+    expect(client.addToDraft).toHaveBeenCalledWith({ params: { id: "d1" }, body: { sources: [a] } });
     expect(client.createDraft).not.toHaveBeenCalled();
   });
 

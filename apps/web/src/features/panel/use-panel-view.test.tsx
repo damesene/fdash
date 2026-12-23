@@ -40,10 +40,10 @@ function fakeCore() {
   });
   const client: Partial<CoreClient> = {
     listRoots: async () => ({ ok: true, value: { roots: [] } }),
-    listDirectory: async (_path, options) => {
-      filters.push(options?.filter);
-      if (options?.filter === undefined) await whole;
-      const names = options?.filter === undefined ? NAMES : NAMES.filter((name) => /folder/i.test(name));
+    listDirectory: async ({ query }) => {
+      filters.push(query.filter);
+      if (query.filter === undefined) await whole;
+      const names = query.filter === undefined ? NAMES : NAMES.filter((name) => /folder/i.test(name));
       return { ok: true, value: { path: big, entries: names.map(entry), complete: true } };
     },
   };

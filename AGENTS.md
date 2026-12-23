@@ -166,6 +166,8 @@ Additional rules:
   (`createCoreApi`, a handler per route name). `apps/server` keeps only the Fastify glue: headers,
   CSRF and Origin, status codes, streamed bodies, WebSocket frames, static files. A new route is a
   contract plus a handler in `core-api/src/handlers/` (or a stream handler and its HTTP route).
+  The web client's call of a JSON route is derived from its contract (web-core `RouteCalls`), never
+  written by hand (`derived-client.test.ts`).
 - Runtime interfaces that plugins program against are types in `contracts`; `plugin-sdk` re-exports
   them; `apps/plugin-host` and `job-runtime` implement them without importing `plugin-sdk`.
 - Inside `apps/web`, only files under `src/infrastructure/` may use `fetch`, `WebSocket`,

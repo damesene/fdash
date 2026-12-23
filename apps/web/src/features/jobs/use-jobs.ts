@@ -148,7 +148,7 @@ export function useJobActions() {
       reply: JobAnswerDto,
       options: CallOptions = {},
     ): Promise<CoreClientError | null> => {
-      const result = await client.answerJob(jobId, reply, options);
+      const result = await client.answerJob({ params: { id: jobId }, body: reply }, options);
       if (!result.ok) return result.error;
       rememberJob(queryClient, result.value);
       return null;
@@ -165,7 +165,7 @@ async function runJobAction(
   action: JobAction,
 ): Promise<CoreClientError | null> {
   if (action === "discard") {
-    const result = await client.discardJob(jobId);
+    const result = await client.discardJob({ params: { id: jobId } });
     if (!result.ok) return result.error;
     const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
     if (jobs !== undefined)
@@ -175,7 +175,10 @@ async function runJobAction(
       );
     return null;
   }
-  const result = action === "cancel" ? await client.cancelJob(jobId) : await client.resumeJob(jobId);
+  const result =
+    action === "cancel"
+      ? await client.cancelJob({ params: { id: jobId } })
+      : await client.resumeJob({ params: { id: jobId } });
   if (!result.ok) return result.error;
   rememberJob(queryClient, result.value);
   return null;

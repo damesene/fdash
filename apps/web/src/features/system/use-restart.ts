@@ -35,7 +35,7 @@ export function useRestartActions(onError: (error: CoreClientError) => void) {
     [queryClient, onError],
   );
   return {
-    request: (mode: RestartMode) => void client.requestRestart(mode).then(settle),
+    request: (mode: RestartMode) => void client.requestRestart({ body: { mode } }).then(settle),
     cancel: () => void client.cancelRestart().then(settle),
   };
 }

@@ -83,7 +83,7 @@ function uploadCore(
   const created: CreateBody[] = [];
   const sent: string[] = [];
   const client = {
-    createUploadJob: vi.fn(async (body: CreateBody) => {
+    createUploadJob: vi.fn(async ({ body }: { body: CreateBody }) => {
       created.push(body);
       return options.create?.(body) ?? { ok: true, value: { outcome: "started", job: uploadJob() } };
     }),
@@ -164,7 +164,7 @@ describe("useFileActions", () => {
 
   it("resolves an edited target, refuses the items' own folder and submits to the typed one (W-6)", async () => {
     const out: VfsPathDto = { rootId: "work", segments: ["out"] };
-    const stat = vi.fn(async (path: string) =>
+    const stat = vi.fn(async ({ query: { path } }: { query: { path: string } }) =>
       path === "/work/src"
         ? { ok: true as const, value: { kind: "directory", path: src } }
         : path === "/work/out"
@@ -193,10 +193,12 @@ describe("useFileActions", () => {
     await act(() => result.current.confirm({ conflictPolicy: "overwrite", targetText: " /work/out " }));
     expect(transferPlan).toHaveBeenCalledWith(
       {
-        kind: "copy",
-        sources: [copy.kind === "transfer" ? copy.items[0]?.path : undefined],
-        targetDir: out,
-        conflictPolicy: "overwrite",
+        body: {
+          kind: "copy",
+          sources: [copy.kind === "transfer" ? copy.items[0]?.path : undefined],
+          targetDir: out,
+          conflictPolicy: "overwrite",
+        },
       },
       expect.anything(),
     );
@@ -216,7 +218,7 @@ describe("useFileActions", () => {
     act(() => result.current.request(copy));
     await act(() => result.current.confirm({ conflictPolicy: "ask", targetText: "/work/dst" }));
     expect(stat).not.toHaveBeenCalled();
-    expect(transferPlan).toHaveBeenCalledWith(expect.objectContaining({ targetDir: dst }), expect.anything());
+    expect(transferPlan.mock.calls[0]).toMatchObject([{ body: { targetDir: dst } }, {}]);
   });
 
   it("runs one upload at a time as one job and sends its files in order (W-9, ADR-0029)", async () => {

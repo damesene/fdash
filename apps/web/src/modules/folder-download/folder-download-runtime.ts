@@ -80,9 +80,11 @@ export class FolderDownloadRuntime implements ModuleInstance {
     const { client } = this.host;
     void client
       .createDownloadJob({
-        sources: [...sources],
-        pluginId: format.pluginId,
-        operationId: format.operationId,
+        body: {
+          sources: [...sources],
+          pluginId: format.pluginId,
+          operationId: format.operationId,
+        },
       })
       .then((result) => {
         if (!result.ok) {

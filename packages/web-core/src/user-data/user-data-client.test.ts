@@ -50,8 +50,9 @@ describe("the per-user data client", () => {
     const saveUserDocument = vi
       .fn()
       .mockResolvedValueOnce(conflict)
-      .mockImplementation(async (_key: string, value: unknown, revision: number) =>
-        document(revision + 1, value),
+      .mockImplementation(
+        async ({ body: { value }, revision }: { body: { value: unknown }; revision: number }) =>
+          document(revision + 1, value),
       );
     const getUserData = vi.fn(async () => document(4, { browsing: ["other"], selection: [] }));
     const client = { getUserData, saveUserDocument } as unknown as CoreClient;
@@ -64,7 +65,9 @@ describe("the per-user data client", () => {
       ok: true,
       value: { revision: 5, value: { browsing: ["other", "mine"], selection: [] } },
     });
-    expect(saveUserDocument.mock.calls.map((call: unknown[]) => call[2])).toEqual([3, 4]);
+    expect(
+      saveUserDocument.mock.calls.map((call: unknown[]) => (call[0] as { revision: number }).revision),
+    ).toEqual([3, 4]);
   });
 
   it("gives up after a second conflict, and reads the document first when none is known", async () => {

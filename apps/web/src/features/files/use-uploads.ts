@@ -119,7 +119,7 @@ export function useUploads(platform: Pick<Platform, "pickFiles">, events: Upload
         // The core announces how its job ended; only a core this browser cannot reach is said here.
         if (!sent.ok && !controller.signal.aborted && sent.error.kind !== "api") {
           events.onUploadFailed(sent.error);
-          void client.cancelJob(job.id);
+          void client.cancelJob({ params: { id: job.id } });
         }
       } finally {
         running.current = false;

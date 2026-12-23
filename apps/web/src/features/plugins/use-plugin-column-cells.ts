@@ -56,8 +56,11 @@ export function usePluginColumnCells(
           staleTime: 60_000,
           queryFn: async (): Promise<Values> => {
             const { values } = await callValue(
-              client.computePluginColumn(column.pluginId, column.id, {
-                paths: entries.map((row) => row.path),
+              client.computePluginColumn({
+                params: { id: column.pluginId, columnId: column.id },
+                body: {
+                  paths: entries.map((row) => row.path),
+                },
               }),
             );
             return new Map(entries.map((row, index) => [formatPathText(row.path), values[index] ?? null]));

@@ -15,29 +15,29 @@ const job = { id: "p1", label: "t" };
 function fakeCore(submit: "ok" | "fail") {
   const calls: string[] = [];
   const client = {
-    transferPlan: async (body: unknown) => {
+    transferPlan: async ({ body }: { body: unknown }) => {
       calls.push(`transfer ${JSON.stringify(body)}`);
       return { ok: true, value: plan };
     },
-    mkdirPlan: async (body: unknown) => {
+    mkdirPlan: async ({ body }: { body: unknown }) => {
       calls.push(`mkdir ${JSON.stringify(body)}`);
       return { ok: true, value: plan };
     },
-    renamePlan: async (body: unknown) => {
+    renamePlan: async ({ body }: { body: unknown }) => {
       calls.push(`rename ${JSON.stringify(body)}`);
       return { ok: true, value: plan };
     },
-    deletePlan: async (body: unknown) => {
+    deletePlan: async ({ body }: { body: unknown }) => {
       calls.push(`delete ${JSON.stringify(body)}`);
       return { ok: true, value: plan };
     },
-    submitJob: async ({ planId }: { planId: string }) => {
+    submitJob: async ({ body: { planId } }: { body: { planId: string } }) => {
       calls.push(`submit ${planId}`);
       return submit === "ok"
         ? { ok: true, value: job }
         : { ok: false, error: { kind: "api", code: "PLAN_EXPIRED", message: "expired" } };
     },
-    discardPlan: async (id: string) => {
+    discardPlan: async ({ params: { id } }: { params: { id: string } }) => {
       calls.push(`discard ${id}`);
       return { ok: true, value: null };
     },

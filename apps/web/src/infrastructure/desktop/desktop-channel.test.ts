@@ -1,6 +1,6 @@
 import { API_VERSION, type DesktopClientMessage, DesktopClientMessageSchema } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
-import { HttpCoreClient } from "../http-core-client.ts";
+import { createHttpCoreClient } from "../http-core-client.ts";
 import type { RouteTransport } from "../route-transport.ts";
 import { DesktopChannel, type PortLike } from "./desktop-channel.ts";
 import { portEventSocket } from "./port-event-socket.ts";
@@ -41,7 +41,7 @@ const unusedBytes: RouteTransport = {
 };
 
 function clientOver(channel: DesktopChannel, bytes: RouteTransport = unusedBytes) {
-  return new HttpCoreClient({
+  return createHttpCoreClient({
     baseUrl: "",
     transport: new PortRouteTransport(channel, bytes),
     newKey: () => "key-1",
@@ -58,7 +58,7 @@ describe("the desktop channel (CoreClient over IPC)", () => {
     const versions: unknown[] = [];
     const client = clientOver(channel);
     client.onServerVersions((reported) => versions.push(reported));
-    const listing = client.listDirectory("/media/docs", { showHidden: true });
+    const listing = client.listDirectory({ query: { path: "/media/docs", hidden: "true" } });
     await tick();
     expect(typeof core.raw[0]).toBe("string");
     expect(core.sent[0]).toEqual({
@@ -84,7 +84,11 @@ describe("the desktop channel (CoreClient over IPC)", () => {
     const first = fakePort();
     channel.attach(first.port);
     const client = clientOver(channel);
-    const saving = client.saveUserDocument("bookmarks", { items: [] }, 4);
+    const saving = client.saveUserDocument({
+      params: { key: "bookmarks" },
+      body: { value: { items: [] } },
+      revision: 4,
+    });
     await tick();
     expect(first.sent[0]).toMatchObject({
       route: "saveUserDocument",
