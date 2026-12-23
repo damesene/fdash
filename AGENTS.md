@@ -202,9 +202,10 @@ Additional rules:
 - `pnpm icons`: regenerate the app and PWA icons from the logo (`tooling/icon`).
 - `pnpm measure:plugin-memory`: resident memory of plugin host processes (needs `tsc -b`;
   docs/progress/m6-performance.md).
-- `pnpm measure:startup`: median cold start to health and to the first 10,000-entry listing against
-  budgets (needs `tsc -b`; docs/testing.md "Startup measurement"). Docker image checks:
-  `tooling/docker/check-image.sh <image>`; deployment example: `deploy/verify.sh`.
+- `pnpm measure:startup`: median cold start to health, to the first 10,000-entry listing and to its
+  first file drawn in the web app, against budgets (needs `tsc -b`, the web build and Chromium;
+  docs/testing.md "Startup measurement"). Docker image checks: `tooling/docker/check-image.sh <image>`;
+  deployment example: `deploy/verify.sh`.
 - `pnpm bench:core`: black-box core benchmark over the HTTP and WebSocket API, with PSS and CPU of
   every core process (needs `tsc -b`; run under the heavy lock; docs/benchmarks.md). Not in
   `pnpm check`; `--smoke` runs in the process suite; `--compare a.json b.json` compares two cores.

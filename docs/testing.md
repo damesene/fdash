@@ -46,7 +46,7 @@ Windows"; never to hide a failure.
 | `node`    | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite |
 | `process` | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first    |
 | `perf`    | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first    |
-| startup   | `pnpm measure:startup`: cold starts of the built server (see below)    | `tsc -b` first    |
+| startup   | `pnpm measure:startup`: cold starts of the built server (see below)    | builds, Chromium  |
 | bench     | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first    |
 | image     | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image  |
 
@@ -155,22 +155,34 @@ runs do not write thousands of files each time; delete the folder to rebuild the
 
 Brief 14 item 9 asks for startup to be measured from M6 onwards so regressions are visible.
 `pnpm measure:startup` (`tooling/startup/measure-startup.mjs`, CI job "Startup time") starts the
-built server 5 times, each with a fresh configuration folder as on a first start, and takes the
-median of:
+built server 5 times (or as many as its argument says), each with a fresh configuration folder as on
+a first start, and takes the median of:
 
-| Measure                                               | Budget  | Measured (2026-12-21, 3-core dev machine) |
-| ----------------------------------------------------- | ------- | ----------------------------------------- |
-| Spawn to `GET /api/v1/health` answering 200           | 2000 ms | 530 ms                                    |
-| Spawn to the first complete listing of 10,000 entries | 2500 ms | 750 ms                                    |
-| SIGTERM to exit (exit code 0 required)                | 1000 ms | 13 ms                                     |
+| Measure                                                                      | Budget  | Measured                                                                |
+| ---------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------- |
+| Spawn to `GET /api/v1/health` answering 200                                  | 2000 ms | 530 ms (2026-12-21, 3-core dev machine)                                 |
+| Spawn to the first complete listing of 10,000 entries                        | 2500 ms | 750 ms (same)                                                           |
+| Web: loading the folder's address to the frame that draws its first file     | 2500 ms | 685 ms in a Linux container, 315 ms on Windows (2026-12-23, 16 threads) |
+| SIGTERM to exit (exit code 0 required; not on Windows, which has no SIGTERM) | 1000 ms | 13 ms (2026-12-21, 3-core dev machine)                                  |
+
+It needs the built server and web app and Chromium: `pnpm run typecheck`,
+`pnpm --filter @fdash-app/web build`, `pnpm exec playwright install chromium`.
+
+The web measure (`tooling/startup/measure-web.mjs`) opens `/?path=/media/listing-10000` in a fresh
+Chromium context, so with an empty cache, at 1280 by 800. The page itself takes the time, from the
+start of the navigation to the frame that draws the first file of that folder (rows of the other
+panel and the parent row do not count). The server is up and has listed the folder once by then, so
+the number is the web's own part: loading the page, starting the app, fetching the listing and
+drawing it.
 
 The medians and every run go to the job summary; a median over its budget fails the job. The
 budgets are about 3.5 times the measured medians (a run with cold caches right after a Docker
 build took 1760 and 2510 ms), because CI runners differ and share their machine; they still catch a
-start that scans, activates plugins or migrates every time. Never raise a budget to make a run
-pass without finding the cause. The 10,000 empty files are built once under
-`.test-tmp/startup/` and reused. The web's time to the first rendered listing is not measured yet
-(m6-plan item 8).
+start that scans, activates plugins or migrates every time. The web budget is 3.6 times the Linux
+median: batches of 7 to 10 runs gave medians of 672 to 690 ms, 745 and 748 ms limited to 2 CPUs,
+1308 and 1315 ms limited to 1, and 2082 ms with four busy loops on 2 CPUs. It has no measurement from a
+GitHub runner yet; compare it with the job summary. Never raise a budget to make a run pass without
+finding the cause. The 10,000 empty files are built once under `.test-tmp/startup/` and reused.
 
 `pnpm measure:plugin-memory` (`tooling/startup/measure-plugin-host-memory.mjs`, Linux only,
 after `tsc -b`; not a CI job) starts built plugin hosts as the server does and prints each host's
