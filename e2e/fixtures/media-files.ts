@@ -28,7 +28,7 @@ export function writeMediaFiles(): void {
 /**
  * Files whose type only their content tells (ADR-0034 content probe), in `/work/probe`: a `.ts`
  * that is TypeScript, one that is an MPEG transport stream (sync bytes every 188 bytes), a text
- * file and a binary file without an extension.
+ * file and a binary file without an extension, and a PNG named `.txt` (a wrong extension).
  */
 export function writeProbeFiles(): void {
   const folder = join(WORK_ROOT, "probe");
@@ -40,6 +40,7 @@ export function writeProbeFiles(): void {
   writeFileSync(join(folder, "clip.ts"), stream);
   writeFileSync(join(folder, "README"), "Read me first.\n");
   writeFileSync(join(folder, "blob"), Buffer.from([0, 159, 146, 150, 0, 1, 2, 3]));
+  writeFileSync(join(folder, "photo.txt"), png(40, 30, [40, 160, 60]));
 }
 
 /** Photos for the image viewer's renditions (ADR-0034, viewer use): their own size, in pixels. */

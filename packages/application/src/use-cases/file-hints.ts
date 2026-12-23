@@ -17,15 +17,20 @@ import type { PluginView } from "../plugins.ts";
 import type { RenditionCache } from "../ports/rendition-cache.ts";
 import type { UrlSigner } from "../ports/url-signer.ts";
 import type { VfsProvider } from "../ports/vfs-provider.ts";
-import { cachedFacts } from "../renditions/cached-facts.ts";
+import { type CachedFacts, cachedFacts } from "../renditions/cached-facts.ts";
 import {
   contentCandidates,
   fileTypesOf,
   pluginsFingerprint,
   providerFor,
   renditionProviders,
+  wrongExtensionCandidates,
 } from "../renditions/file-roles.ts";
-import { renditionKey } from "../renditions/rendition-renderer.ts";
+import {
+  type RenditionRenderer,
+  type RenditionRequest,
+  renditionKey,
+} from "../renditions/rendition-renderer.ts";
 import { signRenditionToken } from "../renditions/rendition-token.ts";
 import { type ReadDeps, readableProvider } from "./read-access.ts";
 
@@ -37,7 +42,18 @@ const PROBE_CACHE_SIZE = 20_000;
 export interface FileHintRequest {
   readonly path: VfsPath;
   readonly probe?: boolean;
+  /**
+   * With `probe`: when no type declaring the extension matches, also try the other types' magic
+   * rules, so a wrong extension is found (opening a file, Info).
+   */
+  readonly anyType?: boolean;
   readonly rendition?: boolean;
+  /**
+   * With `rendition`: when the cache knows no placeholder of the file, make its smallest rendition
+   * now, so the answer carries the placeholder and the source's pixel size (a viewer opening a
+   * file, whether or not a list showed thumbnails). At most one item per request.
+   */
+  readonly facts?: boolean;
 }
 
 /**
@@ -64,6 +80,8 @@ export interface FileHintDeps extends ReadDeps {
   readonly plugins: { list(): Promise<Result<readonly PluginView[], DomainError>> };
   readonly renditionCache: RenditionCache;
   readonly urlSigner: UrlSigner;
+  /** Makes the smallest rendition for an item asking `facts`. */
+  readonly renditions: Pick<RenditionRenderer, "render">;
 }
 
 /**
@@ -90,6 +108,9 @@ export class GetFileHints {
     if (items.length > MAX_FILE_HINTS) {
       return err(domainError("VALIDATION_ERROR", `At most ${MAX_FILE_HINTS} items at once`, {}));
     }
+    if (items.filter((item) => item.facts === true).length > 1) {
+      return err(domainError("VALIDATION_ERROR", "At most one item may ask for facts", {}));
+    }
     const plugins = await this.#deps.plugins.list();
     if (!plugins.ok) return plugins;
     const providers = renditionProviders(plugins.value);
@@ -101,6 +122,8 @@ export class GetFileHints {
       readonly token: string;
       /** The file's cache keys by bucket, the asked bucket first. */
       readonly keys: readonly { readonly edge: number; readonly key: string }[];
+      /** Asked with `facts`: the smallest rendition to make when no placeholder is cached. */
+      readonly smallest?: { readonly request: RenditionRequest; readonly provider: VfsProvider };
     }[] = [];
     for (const item of items) {
       const provider = await readableProvider(this.#deps, identity, item.path);
@@ -113,7 +136,10 @@ export class GetFileHints {
       const file = entry.value;
       const contentType =
         item.probe === true
-          ? await this.#probe(provider.value, item.path, file, plugins.value, fingerprint)
+          ? await this.#probe(provider.value, item.path, file, plugins.value, {
+              fingerprint,
+              anyType: item.anyType === true,
+            })
           : undefined;
       const hint: { contentType?: string | null; rendition?: RenditionHint } =
         contentType === undefined ? {} : { contentType };
@@ -139,7 +165,12 @@ export class GetFileHints {
             e: bucket,
           });
           hint.rendition = { state: "available", token, edge: bucket };
-          pending.push({ index: hints.length, keys, token });
+          const smallestEdge = RENDITION_BUCKETS[0];
+          const smallest =
+            item.facts === true && smallestEdge !== undefined
+              ? { request: { source, provider: chosen, edge: smallestEdge }, provider: provider.value }
+              : undefined;
+          pending.push({ index: hints.length, keys, token, ...(smallest === undefined ? {} : { smallest }) });
         }
       }
       hints.push(hint);
@@ -147,7 +178,7 @@ export class GetFileHints {
     const cached = await this.#deps.renditionCache.lookup(
       pending.flatMap((item) => item.keys.map(({ key }) => key)),
     );
-    for (const { index, keys, token } of pending) {
+    for (const { index, keys, token, smallest } of pending) {
       const hint = hints[index];
       const asked = keys[0] === undefined ? undefined : cached.get(keys[0].key);
       if (hint === undefined) continue;
@@ -155,7 +186,11 @@ export class GetFileHints {
         hints[index] = { ...hint, rendition: { state: "failed", edge: bucket } };
         continue;
       }
-      const facts = cachedFacts(keys.map(({ edge, key }) => ({ edge, entry: cached.get(key) })));
+      const known = cachedFacts(keys.map(({ edge, key }) => ({ edge, entry: cached.get(key) })));
+      const facts =
+        smallest === undefined || known.placeholder !== undefined
+          ? known
+          : await this.#madeFacts(identity, smallest, known);
       hints[index] = {
         ...hint,
         rendition: { state: asked === undefined ? "available" : "ready", token, edge: bucket, ...facts },
@@ -164,20 +199,46 @@ export class GetFileHints {
     return ok(hints);
   }
 
-  /** The file type whose content rule matches the file's first bytes, `null` for none (cached). */
+  /**
+   * The placeholder and pixel size of the file's smallest rendition, made now (shared with a
+   * read of the same rendition in flight); what was known before when it cannot be made.
+   */
+  async #madeFacts(
+    identity: UserIdentity,
+    smallest: { readonly request: RenditionRequest; readonly provider: VfsProvider },
+    known: CachedFacts,
+  ): Promise<CachedFacts> {
+    const made = await this.#deps.renditions.render(
+      identity,
+      smallest.request,
+      smallest.provider,
+      () => true,
+    );
+    if (!made.ok) return known;
+    const entry = { kind: "ready" as const, bytes: made.value.bytes.length, ...made.value.info };
+    return { ...cachedFacts([{ edge: smallest.request.edge, entry }]), ...dropUndefined(known) };
+  }
+
+  /**
+   * The file type whose content rule matches the file's first bytes, `null` for none. Cached per
+   * file revision (path, size, modification time), plugin set and kind of look.
+   */
   async #probe(
     provider: VfsProvider,
     path: VfsPath,
     file: Entry,
     plugins: readonly PluginView[],
-    fingerprint: string,
+    look: { readonly fingerprint: string; readonly anyType: boolean },
   ): Promise<string | null> {
-    const key = JSON.stringify([path.toString(), file.size, file.mtimeMs, fingerprint]);
+    const key = JSON.stringify([path.toString(), file.size, file.mtimeMs, look.fingerprint, look.anyType]);
     const known = this.#probes.get(key);
     if (known !== undefined) return known;
-    const candidates = contentCandidates(file.name, plugins);
-    const head = candidates.length === 0 ? undefined : await readHead(provider, path, file.size);
-    const found = head === undefined ? null : (probeContent(head, candidates) ?? null);
+    const first = contentCandidates(file.name, plugins);
+    const second = look.anyType ? wrongExtensionCandidates(file.name, plugins) : [];
+    const head =
+      first.length === 0 && second.length === 0 ? undefined : await readHead(provider, path, file.size);
+    const found =
+      head === undefined ? null : (probeContent(head, first) ?? probeContent(head, second) ?? null);
     this.#probes.set(key, found);
     if (this.#probes.size > PROBE_CACHE_SIZE) {
       const oldest = this.#probes.keys().next();
@@ -212,4 +273,12 @@ async function readHead(
     return undefined;
   }
   return head.subarray(0, length);
+}
+
+/** The facts that are known, so they win over what a new rendition tells. */
+function dropUndefined(facts: CachedFacts): CachedFacts {
+  return {
+    ...(facts.placeholder === undefined ? {} : { placeholder: facts.placeholder }),
+    ...(facts.pixelSize === undefined ? {} : { pixelSize: facts.pixelSize }),
+  };
 }

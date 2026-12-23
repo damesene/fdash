@@ -12,6 +12,7 @@ import type {
 } from "@fdash-app/application";
 import { pluginHostArgs, type pluginRuntime } from "@fdash-app/contracts";
 import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
+import { processResidentBytes } from "../process/process-resident-bytes.ts";
 import type { PoolTimers } from "../process/worker-pool-options.ts";
 import { PluginHostProcess } from "./plugin-host-process.ts";
 import { pluginPackageDigest } from "./plugin-package-digest.ts";
@@ -52,6 +53,8 @@ export interface ForkPluginHostPoolOptions {
   readonly trustedWorkerPlugins?: readonly TrustedWorkerPlugin[];
   /** Computes a package's digest; `pluginPackageDigest` by default (tests replace it). */
   readonly digestOf?: (location: string) => Promise<string>;
+  /** Reads a process's resident set in bytes; `processResidentBytes` by default. */
+  readonly memoryOf?: (pid: number) => Promise<number | undefined>;
 }
 
 /** A built-in plugin the core lets start worker threads, by id and package digest. */
@@ -215,6 +218,12 @@ export class ForkPluginHostPool implements PluginHostPool {
       },
     );
     return false;
+  }
+
+  async memoryUsage(pluginId: string): Promise<number | undefined> {
+    const pid = this.#hosts.get(pluginId)?.pid;
+    if (pid === undefined) return undefined;
+    return (this.#options.memoryOf ?? processResidentBytes)(pid);
   }
 
   async release(pluginId: string): Promise<void> {

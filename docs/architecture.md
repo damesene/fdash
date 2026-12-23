@@ -52,7 +52,11 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   `jobs/job-actions.ts`), groups of plugin commands (`pluginCommandGroups`, read
   by `pluginCommands`; menus show a group as a submenu), a drawer swipe of the single layout's
   pager (`drawerSwipe`: whether a swipe to the right pulls in the places drawer instead of turning
-  to the previous tab, read by `swipeOpensDrawer`), members of the web app manifest (`webManifest`, merged in module order into
+  to the previous tab, read by `swipeOpensDrawer`), settings of this device (`deviceSettings`:
+  on/off choices with a default and a label key, `ComposedModules.deviceSettings`; the settings
+  dialog lists them among the device's settings, stored as `DeviceSettings.modules`
+  `<module id>.<key>` only once changed, read through `moduleSetting`; values of a module that is
+  switched off or removed stay untouched), members of the web app manifest (`webManifest`, merged in module order into
   `ComposedModules.webManifest` and read when the app is built, see "PWA") and a command factory. A command on one of a module's own
   items gets it as the generic `targetItem` (an id the module chooses); a job action gets its job as
   `targetJobId`. Only enabled modules contribute
@@ -72,7 +76,11 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   single layout's pages, `useTouchGestures` `onGesture`/`onEnd`; `Modules.listGesture` hands them
   to every module), `listOverlay({ fetching })` (drawn over the shown list without moving it),
   `fileTypesSection()` (a read-only section of the "File types" page after the file types; folder
-  download lists its formats there, `DownloadFormatsCard`), `start()` (run once the shell is up
+  download lists its formats there, `DownloadFormatsCard`), `rowDecorator(props)` (a component
+  every file list renders with its rows, the blocks in view and the module's device settings; it
+  draws nothing and reports through the bound `report` what to draw in place of rows' icons, ui-kit
+  `FileListRow.leading`, the first module's decoration of a row wins; `Modules.rowDecorators`,
+  given to the lists by `RowDecorationsProvider` and read by `useRowDecorations`), `start()` (run once the shell is up
   and the host's services are bound, each time the shell mounts) and strings merged into the i18n
   dictionary
   (`withModuleStrings`). A module reaches the shell through its `ModuleHost` (`store`, `run`,
@@ -393,6 +401,12 @@ A restart follows the pure state model
   validation of every message (an invalid one kills the host as `protocolError`).
   `plugin-process-limits.process.test.ts` proves a host whose manifest lists hosts and a task's
   sandbox reach no listener, and that both end as crashed over the heap limit.
+  **Memory recycling** (ADR-0034 follow-up d): once no call or lease of a host runs, the
+  coordinator reads `PluginHostPool.memoryUsage` (the host's resident set; adapters-node
+  `processResidentBytes`: `/proc/<pid>/status` on Linux, `ps` on other POSIX systems, none on
+  Windows) and releases a host above `plugins.recycleAboveMegabytes` (default 600) so the next call
+  starts a fresh one, without counting a failure; 3 recycles within the crash window are logged as
+  an error once per streak (`memory-recycling.ts`, `plugin-memory-recycling.process.test.ts`).
 - **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
   context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
   the plugin's SDK version and its required and used capabilities. The coordinator refuses an
@@ -655,6 +669,30 @@ capability `operation.download`); `GET /plugins` lists the enabled roles as `Plu
   `ready`. The image viewer draws the placeholder at once, then the rendition, the original only
   when zoom needs more pixels (`plugins/image-viewer/src/sources.ts`), and fetches the next and
   previous images' renditions ahead into a bounded `RenditionStore`.
+- **Content probe beyond the list (follow-up c).** One function decides a file's type, web-core
+  `decideFileType` (a probed type first, else the name; says whether the content or the name
+  decided, `pending` while a probe runs): row icons (`rowIcon`), viewers (`viewersFor`), Info and
+  the thumbnails module use it. Answers are cached per file revision (path, size, mtime) and plugin
+  set twice: in the core (`GetFileHints`) and in the browser (web-core `ContentTypes`, one store
+  per core client, `useContentTypes`). Two looks: `list` (only rows whose extension is missing or
+  claimed by several types, the types declaring the extension) and `open` (opening a file with
+  Enter, a tap, F3 or "Open with…", and Info: every file; `anyType` in `POST /fs/hints`, API
+  5.5.0: when no type of the extension matches, the other types' magic rules are tried, never
+  the text rule, so a PNG named `.txt` is an image and an SVG stays an image). The viewer choice
+  then drops extension and MIME matches that contradict the content, and a viewer declaring no
+  types opens the types its extensions belong to alone. The File types page shows each type's
+  content rules (priority first) and explains them.
+- **Web.** `TabList` takes the visible 50-row blocks (`useVisibleBlocks`) for plugin columns, the
+  content probe (`useContentProbe`: web-core `probedFiles`, rows' probed icons, the neutral icon
+  until the answer) and the row decorators of feature modules.
+- **List thumbnails are the feature module `thumbnails`** (follow-up a, ADR-0031): web-core
+  `modules/thumbnails` (`THUMBNAILS_MODULE` declares the device setting `shown`, on by default;
+  `renditionItems`, `mayHaveRendition`, `LIST_THUMBNAIL_EDGE`), apps/web `modules/thumbnails`
+  (its `rowDecorator` asks one hints request per block with `rendition` while the setting is on,
+  cached per file revision; `placeholderImage` decodes the ThumbHash; its string "Thumbnails in the
+  list"). It draws with the generic ui-kit row decoration `thumbnailLeading` (`RowThumbnail`: the
+  placeholder, then the picture, falling back to the type icon), which knows no renditions. Switched off or removed, nothing asks for renditions and rows keep
+  their icons.
 
 ## Plugin pages and viewers (M5, layer 5)
 
@@ -756,7 +794,9 @@ Web side:
   checks the pages, their builds and that a plugin's version is in its manifest only.
 - The rendition a viewer asks (ADR-0034 amendment 2026-12-23): contracts `rendition-fit.ts`
   (`fittedEdge`, `defaultFittedEdge`, `preloadedRenditionFits`), shared by `FrameHost` (its first
-  ask, from `FrameConnection.frameSize()`, again at the fitted size once the pixel size is known)
+  ask, from `FrameConnection.frameSize()`, with the hints item's `facts` so the core makes the
+  smallest rendition when no placeholder is cached, whether or not the `thumbnails` module runs;
+  again at the fitted size once the pixel size is known)
   and the image viewer (its settings `auto`, and the zoom steps 1024, 2048, original).
 - A viewer page that steps through its folder (the image viewer's Next and Previous) reports the
   file it shows with the frame call `viewer.showing` (OQ-12): `init.capabilities` tells the page

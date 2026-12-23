@@ -16,6 +16,7 @@ import { PULL_TO_REFRESH_WEB_MODULE } from "./pull-to-refresh/index.ts";
 import { RETRY_WEB_MODULE } from "./retry/index.ts";
 import { SHARE_TARGET_WEB_MODULE } from "./share-target/index.ts";
 import { TAB_SETS_WEB_MODULE } from "./tab-sets/index.ts";
+import { THUMBNAILS_WEB_MODULE } from "./thumbnails/index.ts";
 import type { WebModule } from "./web-module.ts";
 
 const WEB_MODULES: Readonly<Record<string, WebModule>> = {
@@ -30,6 +31,7 @@ const WEB_MODULES: Readonly<Record<string, WebModule>> = {
   "edge-swipe": EDGE_SWIPE_WEB_MODULE,
   "folder-download": FOLDER_DOWNLOAD_WEB_MODULE,
   "share-target": SHARE_TARGET_WEB_MODULE,
+  thumbnails: THUMBNAILS_WEB_MODULE,
 };
 
 /** The modules that run: registered here and switched on in web-core. */

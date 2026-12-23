@@ -234,6 +234,10 @@ export const EN = {
     folderItems_other: "{{formatted}} items",
     contents: "{{files}} files, {{folders}} folders",
     close: "Close",
+    /** A file's type and what told it (ADR-0034): its content (the probe) or its name. */
+    typeByContent: "{{type}} (by its content)",
+    typeByName: "{{type}} (by its name)",
+    typeDetecting: "Detecting…",
     types: {
       root: "Root",
       folder: "Folder",
@@ -497,7 +501,6 @@ export const EN = {
     density: "Touch sizes",
     densityCompact: "Compact",
     densityComfortable: "Comfortable",
-    thumbnails: "Thumbnails in the list",
     mouseSelection: "Mouse selection",
     mouseTotalCommander: "Total Commander (a click moves the cursor)",
     mouseStandard: "Standard (click selects, right button opens the menu)",
@@ -532,6 +535,12 @@ export const EN = {
     viewers: "Viewers",
     viewerDefault: "{{viewer}} (default)",
     viewerDefaultFor: "{{viewer}} (default for {{extensions}})",
+    content: "Content",
+    contentHelp:
+      "A file's content decides its type when its name has no extension or one several types claim, and when a file is opened or shown in Properties: fdash reads its first 8 KiB and compares them with each type's content rules. The rule with the higher priority wins, then the longer match; without a match the extension decides.",
+    contentText: "Text (priority {{priority}})",
+    contentBytes: "Bytes {{bytes}} (priority {{priority}})",
+    contentAt: "{{hex}} at {{offset}}",
     none: "None",
     close: "Close",
   },

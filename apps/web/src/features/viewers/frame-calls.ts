@@ -69,8 +69,9 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
       const read = await client.getPluginSettings(pluginId);
       return read.ok ? { ok: true, value: read.value.values } : answer(read);
     },
-    rendition: async (path, edge) => {
-      const hints = await client.fileHints({ items: [{ path, rendition: true }], edge });
+    rendition: async (path, edge, facts) => {
+      const item = { path, rendition: true, ...(facts === true ? { facts } : {}) };
+      const hints = await client.fileHints({ items: [item], edge });
       if (!hints.ok) return answer(hints);
       return { ok: true, value: frameRendition(hints.value.items[0], (token) => client.renditionUrl(token)) };
     },

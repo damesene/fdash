@@ -74,6 +74,11 @@ export interface PluginWiringOptions {
    * the configuration's default when absent, so no plugin process runs unbounded.
    */
   readonly maxHeapMegabytes?: number;
+  /**
+   * A plugin host above this resident memory is started afresh between calls
+   * (`plugins.recycleAboveMegabytes`, ADR-0034 follow-up d); never when absent.
+   */
+  readonly recycleAboveMegabytes?: number;
   /** Build version announced to plugins in `hello`. */
   readonly version: string;
   readonly logger: Logger;
@@ -136,6 +141,9 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
       ...(options.renderTimeoutMs === undefined ? {} : { renderTimeoutMs: options.renderTimeoutMs }),
       idleMs: options.idleMs,
       crashPolicy: DEFAULT_CRASH_POLICY,
+      ...(options.recycleAboveMegabytes === undefined
+        ? {}
+        : { recycleAboveBytes: options.recycleAboveMegabytes * 2 ** 20 }),
     },
     assets: new FsPluginAssetReader(),
     urlSigner: new HmacUrlSigner(),

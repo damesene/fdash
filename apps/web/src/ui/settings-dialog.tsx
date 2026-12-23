@@ -1,6 +1,6 @@
 import type { UserSettingsDto } from "@fdash-app/contracts";
 import { AttentionDot, Button, Checkbox, Dialog, Field, FieldGroup, Select } from "@fdash-app/ui-kit";
-import type { DeviceSettings } from "@fdash-app/web-core";
+import { type DeviceSettings, ENABLED_MODULES, moduleSetting, withModuleSetting } from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SettingsDraft } from "../features/settings/settings-draft.ts";
@@ -62,7 +62,10 @@ export function SettingsDialog({
     device.mouseSelection !== deviceSettings.mouseSelection ||
     device.rightButton !== deviceSettings.rightButton ||
     device.touchDrop !== deviceSettings.touchDrop ||
-    device.thumbnails !== deviceSettings.thumbnails;
+    ENABLED_MODULES.deviceSettings.some(
+      ({ moduleId, key }) =>
+        moduleSetting(device, moduleId, key) !== moduleSetting(deviceSettings, moduleId, key),
+    );
   const patch: SettingsPatch = {
     ...(theme === settings.theme ? {} : { theme }),
     ...(dateFormat === settings.dateFormat ? {} : { dateFormat }),
@@ -131,11 +134,15 @@ export function SettingsDialog({
         <Button onClick={() => onOpenFileTypes(current)}>{t("fileTypes.open")}</Button>
       </div>
       <FieldGroup label={t("settings.device")} boxed>
-        <Checkbox
-          label={t("settings.thumbnails")}
-          checked={device.thumbnails}
-          onCheckedChange={(thumbnails) => setDevice({ ...device, thumbnails })}
-        />
+        {/* The feature modules' settings of this device (ADR-0031), in module order. */}
+        {ENABLED_MODULES.deviceSettings.map(({ moduleId, key, labelKey }) => (
+          <Checkbox
+            key={`${moduleId}.${key}`}
+            label={t(labelKey)}
+            checked={moduleSetting(device, moduleId, key)}
+            onCheckedChange={(value) => setDevice(withModuleSetting(device, moduleId, key, value))}
+          />
+        ))}
         <Field label={t("settings.layout")}>
           <Select
             value={device.layout}

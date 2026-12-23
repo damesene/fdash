@@ -151,8 +151,10 @@ Where phase 1 differs from the text above, and why:
 - **Where renditions run.** In the plugin's host process, under the same permission flags as every
   plugin process (not a separate sandbox process): one render at a time per plugin, a call timeout
   (`renditions.renderTimeoutSeconds`, default 15), and the host is started afresh after a failed or
-  hanging call. A restart above a memory threshold is not built: the host has no memory reading of
-  its child yet (open, see STATUS).
+  hanging call. Since follow-up (d) (2026-12-23) any plugin host whose resident set is above
+  `plugins.recycleAboveMegabytes` (default 600, about twice the measured `wasm-vips` peak) once
+  its calls have ended is released and started afresh before the next call, never mid-call, not
+  counted as a failure; a host recycled 3 times within the crash window is logged as an error.
 - **Matching.** The rendition role names extensions and file types, not MIME types (listings carry
   none).
 - **Tokens.** A rendition URL carries an HMAC token of the user, path, size, mtime, plugin version
@@ -166,13 +168,19 @@ Where phase 1 differs from the text above, and why:
   could decode.
 - **EXIF fast path.** A JPEG's embedded thumbnail is used when it is at least the bucket's size and
   has the photo's shape (within 2 %); the ThumbHash is computed from the rendered image.
-- **Probe.** The list probes visible rows (neutral icon until the answer); opening a file, Info and
-  the File types page do not use the probe yet, and the viewer choice takes a probed type only
-  where it is passed (`viewersFor` `contentType`). `.ts` is declared by both Video and Text, so an
-  unprobed `.ts` opens in the text viewer as before.
-- **List thumbnails are core list behaviour** behind the device setting, not a feature module
-  (ADR-0031): the row's picture replaces its icon inside ui-kit `FileList`, which has no extension
-  point for row decorations; the setting is the switch.
+- **Probe.** The list probes visible rows (neutral icon until the answer). Since follow-up c
+  (2026-12-23) opening a file (Enter, tap, F3, "Open with…") and Info probe every file with a
+  second look (`anyType`): when no type declaring the extension matches, the other types' magic
+  rules are tried (not the text rule, so text in a binary format's name keeps its type), so a
+  wrong extension is found. One web-core function, `decideFileType`, decides the type everywhere;
+  answers are cached per file revision in the core and in the browser. The File types page shows
+  each type's content rules. The built-in File types plugin (1.2.0) adds rules so a type covers
+  its own containers: Office and EPUB files are ZIP (priority 40, below Archive's), Word 97 files
+  OLE, M4A audio and HEIC and AVIF images ISO media brands.
+- **List thumbnails are the feature module `thumbnails`** (follow-up a, 2026-12-23, ADR-0031
+  amendment): it draws the picture in place of a row's icon through the generic row decoration
+  extension point and declares its device setting through module device settings (device
+  settings format 7; a version 6 choice is not carried over).
 - **Viewer use is not built** in phase 1: it needs a frame call that was being changed at the same
   time. Built afterwards: see "Amendment: viewer use, as built".
 
@@ -243,6 +251,16 @@ desktop drawn 960 x 720).
   source's pixel size answers the page's first ask whatever size it asks
   (`preloadedRenditionFits`, used by the SDK and the host alike): fdash sized it to the source
   fitted in the frame, which the page's stage lies within.
+- **Placeholder without list thumbnails.** The placeholder and the source's size came only from
+  renditions the list's thumbnails (the feature module `thumbnails`) had cached, so the core
+  viewer depended on a feature module. The host's first ask now sets the hints item's new `facts`
+  (API 5.5.0, at most one item per request): when no placeholder of the file is cached, the core
+  makes its smallest rendition (128) through the renderer in the plugin host, which caches it, and
+  answers its placeholder and pixel size. Chosen over the host fetching a 128 rendition's bytes
+  and asking again (two more round trips, image bytes the host does not need) and over computing a
+  placeholder outside a rendition (a second decoder). The cost is one extra decode of the source
+  per file opened in a viewer while nothing of it is cached; the list's thumbnails, when on, make
+  the same 128 rendition, so with them nothing extra is made.
 - **Settings** (image viewer 1.4.0, `contributes.settings`): "Image size on small screens" and
   "Image size on large screens", stored as `small`, `medium`, `large`, `auto` (shown "Small
   (faster)", "Medium", "Large (sharper)", "Auto (match the screen)" through the new form schema

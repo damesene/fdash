@@ -29,8 +29,11 @@ export interface FrameCalls {
   showMessage(level: "info" | "warning" | "error", text: string): Promise<FrameCallResult>;
   /** A viewer shows another file of its folder now (checked by the host before this is reached). */
   showing(path: VfsPathDto): Promise<FrameCallResult>;
-  /** A rendition of the file for an image `edge` device pixels long (ADR-0034, viewer use). */
-  rendition(path: VfsPathDto, edge: number): Promise<FrameCallResult>;
+  /**
+   * A rendition of the file for an image `edge` device pixels long (ADR-0034, viewer use); with
+   * `facts`, the core makes the file's smallest rendition first when it knows no placeholder.
+   */
+  rendition(path: VfsPathDto, edge: number, facts?: boolean): Promise<FrameCallResult>;
   /** The page's plugin's settings for the user, secrets left out (`settings.get`). */
   settings(): Promise<FrameCallResult>;
 }
@@ -361,7 +364,12 @@ async function fittedRendition(
   path: VfsPathDto,
   frame: NonNullable<FrameHostDeps["renditionFrame"]>,
 ): Promise<FrameCallResult> {
-  const first = await calls.rendition(path, defaultFittedEdge(frame, frame.devicePixelRatio, undefined));
+  // With facts: the placeholder and the source's size even when no list showed thumbnails.
+  const first = await calls.rendition(
+    path,
+    defaultFittedEdge(frame, frame.devicePixelRatio, undefined),
+    true,
+  );
   if (!first.ok) return first;
   const answer = first.value as {
     readonly edge?: number;

@@ -86,6 +86,8 @@ async function setup(
     .seedFile("/code.ts", "export const a = 1;\n")
     .seedFile("/README", "Read me.\n")
     .seedFile("/photo", latin1(`${PNG}xx`))
+    .seedFile("/photo.txt", latin1(`${PNG}\u0000\u0000pixels`))
+    .seedFile("/drawing.png", "<svg/>\n")
     .seedFile("/big.png", "x".repeat(40))
     .seedDir("/d");
   const manager = new PluginManager({
@@ -128,7 +130,7 @@ async function setup(
     maxInputBytes: 32,
   });
   return {
-    hints: new GetFileHints(deps),
+    hints: new GetFileHints({ ...deps, renditions }),
     read: new ReadRendition({ ...deps, renditions }),
     calls,
     recycled,
@@ -172,6 +174,24 @@ describe("GetFileHints", () => {
     );
     expect(answer.map((hint) => hint.contentType)).toEqual(["video", "text", "text", "image"]);
     expect(calls).toEqual([]);
+  });
+
+  it("finds a wrong extension only when asked for any type, by magic rules alone", async () => {
+    const { hints } = await setup();
+    const ask = (anyType: boolean) =>
+      hints.execute(
+        OWNER_IDENTITY,
+        ["/media/photo.txt", "/media/drawing.png", "/media/code.ts"].map((text) => ({
+          path: p(text),
+          probe: true,
+          anyType,
+        })),
+        128,
+      );
+    // The list's look: only the types of the extension; nothing matches, the extension decides.
+    expect(unwrap(await ask(false)).map((hint) => hint.contentType)).toEqual([null, null, "text"]);
+    // Opening and Info: a PNG named .txt is an image; text named .png keeps its type (no text rule).
+    expect(unwrap(await ask(true)).map((hint) => hint.contentType)).toEqual(["image", null, "text"]);
   });
 
   it("offers a rendition with a token, then its placeholder once it is cached, at the policy's bucket", async () => {
@@ -218,6 +238,36 @@ describe("GetFileHints", () => {
       placeholder: { format: "thumbhash", value: "AAAA" },
       pixelSize: { width: 4000, height: 3000 },
     });
+  });
+
+  it("makes the smallest rendition for a viewer asking facts when no list brought a placeholder", async () => {
+    const { hints, calls } = await setup(() => ({
+      ...rendition(),
+      sourceSize: { width: 4000, height: 3000 },
+    }));
+    const ask = async (facts: boolean) =>
+      unwrap(
+        await hints.execute(OWNER_IDENTITY, [{ path: p("/media/a.png"), rendition: true, facts }], 1900),
+      )[0]?.rendition;
+    // A list's ask never makes one.
+    expect(await ask(false)).not.toHaveProperty("placeholder");
+    expect(calls).toEqual([]);
+    expect(await ask(true)).toMatchObject({
+      state: "available",
+      edge: 2048,
+      placeholder: { format: "thumbhash", value: "AAAA" },
+      pixelSize: { width: 4000, height: 3000 },
+    });
+    expect(calls.map(({ call }) => call)).toMatchObject([{ method: "renditions.render", maxEdge: 128 }]);
+    // Cached now: asked again, nothing is made.
+    expect(await ask(true)).toMatchObject({ placeholder: { format: "thumbhash", value: "AAAA" } });
+    expect(calls).toHaveLength(1);
+    const two = await hints.execute(
+      OWNER_IDENTITY,
+      ["/media/a.png", "/media/b.png"].map((text) => ({ path: p(text), rendition: true, facts: true })),
+      128,
+    );
+    expect(two).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR" } });
   });
 
   it("takes a rendition smaller than its bucket as the source's size when the plugin did not say", async () => {

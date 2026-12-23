@@ -52,8 +52,21 @@ const FileHintRequestItemSchema = z.object({
   path: VfsPathSchema,
   /** Probe the content (a missing or ambiguous extension): the answer's `contentType`. */
   probe: z.boolean().optional(),
+  /**
+   * With `probe` (API 5.5.0): when no file type declaring the extension matches the content, also
+   * try the other types' magic rules, so a wrong extension is found (opening a file, Info). The
+   * list leaves it out: it probes only missing or ambiguous extensions.
+   */
+  anyType: z.boolean().optional(),
   /** Look up a rendition (thumbnails are on): the answer's `rendition`. */
   rendition: z.boolean().optional(),
+  /**
+   * With `rendition` (API 5.5.0): when no placeholder of the file is cached, the core makes its
+   * smallest rendition now, so the answer carries the placeholder and the source's pixel size. A
+   * viewer's host asks it for the file it opens, so the viewer does not depend on a list having
+   * shown thumbnails; at most one item per request.
+   */
+  facts: z.boolean().optional(),
 });
 
 /** The answer for one item, in request order. */

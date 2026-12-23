@@ -5,10 +5,9 @@ import type { CoreClient, Row } from "@fdash-app/web-core";
 import { cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
-import { useFileHints } from "./use-file-hints.ts";
+import { useContentProbe } from "./use-content-probe.ts";
 
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24z"/></svg>';
-const HASH = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
 
 const plugins: PluginDto[] = [
   {
@@ -92,57 +91,38 @@ function client(answer: (body: RouteBody<typeof routes.fileHints>) => FileHintDt
 
 afterEach(cleanup);
 
-describe("useFileHints (ADR-0034)", () => {
-  it("asks for the visible block, shows the neutral icon until the probe answers, then the type and thumbnail", async () => {
-    const rows = [row("clip.ts"), row("a.jpg"), row("b.txt")];
-    const core = client(() => [
-      { contentType: "text" },
-      {
-        rendition: {
-          state: "available",
-          token: "t1",
-          edge: 128,
-          placeholder: { format: "thumbhash", value: HASH },
-        },
-      },
-    ]);
-    const hook = renderHookWithApp(() => useFileHints(rows, [0], true), core.fake);
+describe("useContentProbe (ADR-0034)", () => {
+  it("asks for the visible block's files whose type waits, shows the neutral icon until the answer, then the type", async () => {
+    const rows = [row("clip.ts"), row("a.jpg"), row("README")];
+    const core = client(() => [{ contentType: "text" }, { contentType: null }]);
+    const hook = renderHookWithApp(() => useContentProbe(rows, [0]), core.fake);
     await waitFor(() => expect(core.asked).toHaveLength(1));
+    // No rendition is asked: thumbnails are a module of their own.
     expect(core.asked[0]).toEqual({
-      edge: 128,
+      edge: 1,
       items: [
-        { path: rows[0]?.path, probe: true, rendition: true },
-        { path: rows[1]?.path, probe: false, rendition: true },
+        { path: rows[0]?.path, probe: true },
+        { path: rows[2]?.path, probe: true },
       ],
     });
-    const cells = [cell("clip.ts"), cell("a.jpg"), cell("b.txt")];
+    const cells = [cell("clip.ts"), cell("a.jpg"), cell("README")];
     // Pending: the neutral icon, never a guess.
     expect(hook.result.current(cells)[0]).not.toHaveProperty("iconSvg");
     core.release();
-    await waitFor(() => expect(hook.result.current(cells)[1]?.thumbnail?.src).toBe("/rendition?token=t1"));
+    await waitFor(() => expect(hook.result.current(cells)[0]?.iconSvg).toBe(`${ICON} `));
     const shown = hook.result.current(cells);
-    expect(shown[0]?.iconSvg).toBe(`${ICON} `);
-    expect(shown[1]?.thumbnail?.placeholder).toMatch(/^data:image\/png;base64,/);
-    expect(shown[2]).toBe(cells[2]);
+    // Not probed: untouched; probed without a match: the type by name (none for README here).
+    expect(shown[1]).toBe(cells[1]);
+    expect(shown[2]).not.toHaveProperty("iconSvg");
   });
 
-  it("gives no thumbnail for a failed rendition or none", async () => {
-    const rows = [row("a.jpg")];
-    const core = client(() => [{ rendition: { state: "failed", edge: 128 } }]);
-    core.release();
-    const hook = renderHookWithApp(() => useFileHints(rows, [0], true), core.fake);
-    await waitFor(() => expect(core.asked).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(hook.result.current([cell("a.jpg")])[0]?.thumbnail).toBeUndefined();
-  });
-
-  it("asks for no renditions with thumbnails off", async () => {
+  it("asks nothing for rows whose extension tells their type", async () => {
     const core = client(() => []);
     core.release();
-    renderHookWithApp(() => useFileHints([row("a.jpg"), row("clip.ts")], [0], false), core.fake);
-    await waitFor(() => expect(core.asked).toHaveLength(1));
-    expect(
-      core.asked[0]?.items.map((item) => [(item.path as { segments: string[] }).segments[0], item.rendition]),
-    ).toEqual([["clip.ts", false]]);
+    const hook = renderHookWithApp(() => useContentProbe([row("a.jpg"), row("b.txt")], [0]), core.fake);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(core.asked).toEqual([]);
+    const cells = [cell("a.jpg"), cell("b.txt")];
+    expect(hook.result.current(cells)).toBe(cells);
   });
 });

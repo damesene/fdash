@@ -32,9 +32,9 @@ import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
 import { useInlineEditor } from "../features/files/inline-editor-context.tsx";
 import { createFormatters, type Formatters } from "../features/panel/format.ts";
+import { useRowDecorations } from "../features/panel/row-decorations-context.tsx";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
-import { useListThumbnails } from "../features/plugins/list-thumbnails-context.tsx";
-import { useFileHints } from "../features/plugins/use-file-hints.ts";
+import { useContentProbe } from "../features/plugins/use-content-probe.ts";
 import { useFileTypes } from "../features/plugins/use-file-types.ts";
 import { usePluginColumnCells } from "../features/plugins/use-plugin-column-cells.ts";
 import { useVisibleBlocks } from "../features/plugins/use-visible-blocks.ts";
@@ -100,13 +100,17 @@ export function TabList(props: TabListProps) {
   );
   const { blocks, onVisibleRange } = useVisibleBlocks();
   const { withColumns, extraColumns } = usePluginColumnCells(view.rows, props.variant, formats, blocks);
-  const withHints = useFileHints(view.rows, blocks, useListThumbnails());
+  const withProbedIcons = useContentProbe(view.rows, blocks);
+  const { decorators, leadingOf } = useRowDecorations(view.rows, blocks);
   const rows = useMemo(() => {
-    const shown = withHints(withColumns(cells));
+    const shown = withProbedIcons(withColumns(cells)).map((cell, index) => {
+      const leading = leadingOf(index);
+      return leading === undefined ? cell : { ...cell, leading };
+    });
     if (tab.selection.length === 0) return shown;
     const selected = new Set(tab.selection.map(nameKey));
     return shown.map((cell) => (selected.has(cell.id) ? { ...cell, selected: true } : cell));
-  }, [cells, withColumns, withHints, tab.selection]);
+  }, [cells, withColumns, withProbedIcons, leadingOf, tab.selection]);
   const cursorIndex = cursorIndexOf(view.rows, tab.cursor);
   const editor = useInlineEditor()(tab.id, view.rows);
   const { viewportRef, onListElement } = props;
@@ -135,33 +139,37 @@ export function TabList(props: TabListProps) {
     );
   }
   return (
-    <FileList
-      label={tab.location === null ? t("panel.roots") : t("panel.files", { folder })}
-      rows={rows}
-      cursorIndex={cursorIndex}
-      active={props.active}
-      columns={{
-        name: t("columns.name"),
-        ext: t("columns.ext"),
-        size: t("columns.size"),
-        mtime: t("columns.mtime"),
-      }}
-      sort={tab.sort}
-      focusToken={props.focusToken}
-      variant={props.variant}
-      dropIndex={props.dropIndex ?? -1}
-      onRowClick={props.onRowClick}
-      onRowOpen={props.onRowOpen}
-      onSortClick={props.onSort}
-      onFocus={props.onFocus}
-      onPageSize={props.onPageSize}
-      {...(props.onRowPress === undefined ? {} : { onRowPress: props.onRowPress })}
-      {...(props.onListPointer === undefined ? {} : { onListPointer: props.onListPointer })}
-      viewportRef={listRef}
-      extraColumns={extraColumns}
-      onVisibleRange={onVisibleRange}
-      editor={editor}
-    />
+    <>
+      {/* The modules' row decorators draw nothing; they report what replaces rows' icons. */}
+      {decorators}
+      <FileList
+        label={tab.location === null ? t("panel.roots") : t("panel.files", { folder })}
+        rows={rows}
+        cursorIndex={cursorIndex}
+        active={props.active}
+        columns={{
+          name: t("columns.name"),
+          ext: t("columns.ext"),
+          size: t("columns.size"),
+          mtime: t("columns.mtime"),
+        }}
+        sort={tab.sort}
+        focusToken={props.focusToken}
+        variant={props.variant}
+        dropIndex={props.dropIndex ?? -1}
+        onRowClick={props.onRowClick}
+        onRowOpen={props.onRowOpen}
+        onSortClick={props.onSort}
+        onFocus={props.onFocus}
+        onPageSize={props.onPageSize}
+        {...(props.onRowPress === undefined ? {} : { onRowPress: props.onRowPress })}
+        {...(props.onListPointer === undefined ? {} : { onListPointer: props.onListPointer })}
+        viewportRef={listRef}
+        extraColumns={extraColumns}
+        onVisibleRange={onVisibleRange}
+        editor={editor}
+      />
+    </>
   );
 }
 

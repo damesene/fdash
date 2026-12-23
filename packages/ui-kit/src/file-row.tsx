@@ -2,7 +2,13 @@ import type { MouseEvent, ReactNode } from "react";
 import { cn } from "./cn.ts";
 import { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
 import { InlineNameEditor, type InlineNameEditorProps } from "./inline-name-editor.tsx";
-import { RowThumbnail, type RowThumbnailImage } from "./row-thumbnail.tsx";
+
+/**
+ * What a row draws in place of its type icon (a row decoration a feature module contributes, such
+ * as a picture of the file): it gets the icon it replaces, to show while it has nothing better or
+ * when it fails, and the icon's size classes. Decorative, like the icon.
+ */
+export type RowLeading = (icon: ReactNode, className: string | undefined) => ReactNode;
 
 /** How a click was made: a finger taps, a mouse or pen clicks (brief 11.3: per event). */
 /** One entry of a file list, formatted for display. */
@@ -18,8 +24,8 @@ export interface FileListRow {
   readonly icon: FileIconType;
   /** A file type's own icon from its plugin (sanitised SVG, drawn as a mask; OQ-7). */
   readonly iconSvg?: string;
-  /** A picture of the file drawn in place of the icon (ADR-0034); the icon stays if it fails. */
-  readonly thumbnail?: RowThumbnailImage;
+  /** Drawn in place of the type icon ({@link RowLeading}); the icon when absent. */
+  readonly leading?: RowLeading;
   /** Direct children of a folder, formatted; shown as "(N)" on a two-line row. Absent: unknown. */
   readonly count?: string;
   readonly selected: boolean;
@@ -161,19 +167,11 @@ function cursorState(cursor: RowCursor): string | false {
   );
 }
 
-/** The row's thumbnail, or its type icon (also while there is none or when it fails). */
+/** The row's type icon, or what its decoration draws in its place. */
 function RowIcon({ row, className }: { readonly row: FileListRow; readonly className?: string }) {
   const props = row.iconSvg === undefined ? { type: row.icon } : { type: row.icon, svg: row.iconSvg };
   const icon = <FileTypeIcon {...props} {...(className === undefined ? {} : { className })} />;
-  if (row.thumbnail === undefined) return icon;
-  return (
-    <RowThumbnail
-      key={row.thumbnail.src}
-      image={row.thumbnail}
-      fallback={icon}
-      {...(className === undefined ? {} : { className })}
-    />
-  );
+  return row.leading === undefined ? icon : row.leading(icon, className);
 }
 
 function DetailsContent({

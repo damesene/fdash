@@ -4,7 +4,10 @@ import type { ReactNode } from "react";
 import { DragLayer, type DragLayerProps } from "../../features/drag/drag-layer.tsx";
 import { InlineEditorProvider } from "../../features/files/inline-editor-context.tsx";
 import type { InlineEditorFor } from "../../features/files/use-inline-rename.ts";
-import { ListThumbnailsProvider } from "../../features/plugins/list-thumbnails-context.tsx";
+import {
+  type RowDecorations,
+  RowDecorationsProvider,
+} from "../../features/panel/row-decorations-context.tsx";
 
 /** The shell's parts every layout shows in the same place, built by the app shell. */
 export interface ShellFrameSlots {
@@ -14,8 +17,8 @@ export interface ShellFrameSlots {
   readonly drag: Omit<DragLayerProps, "children">;
   /** The ring at the pointer while the right button is held on a row (web-core `holdIndicator`). */
   readonly hold: Hold | null;
-  /** File lists show thumbnails (the device setting, ADR-0034), for every list of the layout. */
-  readonly thumbnails: boolean;
+  /** The feature modules' row decorations, for every file list of the layout. */
+  readonly rowDecorations: RowDecorations;
   /** The rename edited in its row (fine input), for every list of the layout (`useInlineRename`). */
   readonly inlineEditor: InlineEditorFor;
 }
@@ -45,7 +48,7 @@ export function ShellFrame({ slots, header, bar, children, below = (parts) => pa
     <>
       <DragLayer {...slots.drag}>
         {header}
-        <ListThumbnailsProvider enabled={slots.thumbnails}>
+        <RowDecorationsProvider decorations={slots.rowDecorations}>
           <InlineEditorProvider editorFor={slots.inlineEditor}>
             {below(
               <>
@@ -55,7 +58,7 @@ export function ShellFrame({ slots, header, bar, children, below = (parts) => pa
               </>,
             )}
           </InlineEditorProvider>
-        </ListThumbnailsProvider>
+        </RowDecorationsProvider>
       </DragLayer>
       {slots.hold === null ? null : (
         <HoldIndicator

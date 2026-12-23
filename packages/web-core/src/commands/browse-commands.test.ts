@@ -98,8 +98,8 @@ function setup() {
     },
     viewers: {
       count: () => viewerCount,
-      view: (_path, name) => void viewed.push(name),
-      chooseViewer: (_path, name) => void asked.push(name),
+      view: ({ name }) => void viewed.push(name),
+      chooseViewer: ({ name }) => void asked.push(name),
       shown: () => null,
       close: () => undefined,
     },

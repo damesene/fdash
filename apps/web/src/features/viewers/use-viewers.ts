@@ -1,6 +1,8 @@
 import { formatSegmentDisplay, type PluginDto, type VfsPathDto } from "@fdash-app/contracts";
 import {
   fileTypeTable,
+  hasContentRules,
+  type ViewedFile,
   type ViewerControls,
   type ViewerMatches,
   type ViewerOption,
@@ -8,6 +10,7 @@ import {
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useContentTypes } from "../plugins/use-content-types.ts";
 import { useSettings } from "../settings/use-settings.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 
@@ -45,16 +48,33 @@ export interface ViewerDeps {
 /**
  * The viewers of plugins (brief 8.7, owner decision 2026-12-21): which open a file (web-core
  * `viewersFor`, with the user's "Always use" choices from the settings), the open one and the
- * "Open with…" question. Commands reach it through `ViewerControls`.
+ * "Open with…" question. Commands reach it through `ViewerControls`. Opening a file asks the
+ * content probe first (ADR-0034, `open` look, cached per file revision), so a file whose content
+ * tells another type than its name opens in that type's viewer; counting viewers (whether View is
+ * offered) uses what is known of the type already.
  */
 export function useViewers(deps: ViewerDeps) {
   const { t, plugins, pointer, saveDefaultViewers, download, onShowing } = deps;
   const settings = useSettings().data?.settings;
   const choices = settings?.defaultViewers;
   const fileTypes = useMemo(() => fileTypeTable(plugins), [plugins]);
+  const contentTypes = useContentTypes();
   const matchesOf = useCallback(
-    (name: string) => viewersFor(plugins, { name, input: pointer, fileTypes, choices: choices ?? {} }),
+    (name: string, contentType: string | null | undefined) =>
+      viewersFor(plugins, {
+        name,
+        input: pointer,
+        fileTypes,
+        choices: choices ?? {},
+        ...(contentType == null ? {} : { contentType }),
+      }),
     [plugins, pointer, fileTypes, choices],
+  );
+  /** The file's viewers by its content's type, asked of the probe when not known yet. */
+  const probedMatches = useCallback(
+    async (file: ViewedFile) =>
+      matchesOf(file.name, hasContentRules(fileTypes) ? await contentTypes.probe(file, "open") : undefined),
+    [matchesOf, contentTypes, fileTypes],
   );
   const [open, setOpen] = useState<OpenViewer | null>(null);
   const [question, setQuestion] = useState<ViewerQuestion | null>(null);
@@ -68,21 +88,32 @@ export function useViewers(deps: ViewerDeps) {
 
   const controls = useMemo(
     (): ViewerControls => ({
-      count: (row) => matchesOf(row.displayName).viewers.length,
-      view: (path, name) => {
-        const { viewers } = matchesOf(name);
-        const [first] = viewers;
-        if (first !== undefined) show(path, name, first, viewers.length);
+      count: (row) =>
+        matchesOf(
+          row.displayName,
+          contentTypes.best({ path: row.path, size: row.size, mtimeMs: row.mtimeMs }),
+        ).viewers.length,
+      view: (file) => {
+        void probedMatches(file).then((matches) => {
+          const [first] = matches.viewers;
+          // No viewer opens what the content is: ask, as "Open with…" does.
+          if (first === undefined) setQuestion({ path: file.path, name: file.name, matches });
+          else show(file.path, file.name, first, matches.viewers.length);
+        });
       },
       // Also with no viewer: the question then offers Download only (owner decision 2026-12-22).
-      chooseViewer: (path, name) => setQuestion({ path, name, matches: matchesOf(name) }),
+      chooseViewer: (file) => {
+        void probedMatches(file).then((matches) =>
+          setQuestion({ path: file.path, name: file.name, matches }),
+        );
+      },
       shown: () => {
         const current = openRef.current;
         return current === null ? null : { ...current.showing, count: current.count };
       },
       close: () => setOpen(null),
     }),
-    [matchesOf, show],
+    [matchesOf, probedMatches, contentTypes, show],
   );
 
   /** Opens the file of the question in a viewer; `always` remembers it for the file's extension. */

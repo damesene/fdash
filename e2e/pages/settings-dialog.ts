@@ -67,11 +67,6 @@ export class SettingsDialog {
     await expect(this.dialog).toBeHidden();
   }
 
-  /** The device setting "Thumbnails in the list" (ADR-0034). */
-  async setThumbnails(on: boolean): Promise<void> {
-    await this.dialog.getByRole("checkbox", { name: "Thumbnails in the list" }).setChecked(on);
-  }
-
   async setShowHidden(show: boolean): Promise<void> {
     await this.dialog.getByRole("checkbox", { name: "Show hidden files" }).setChecked(show);
   }

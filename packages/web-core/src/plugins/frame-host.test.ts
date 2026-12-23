@@ -35,6 +35,7 @@ function setup(
   const keys: string[] = [];
   const called: string[] = [];
   const edges: number[] = [];
+  const facts: boolean[] = [];
   let left = 0;
   const answer = (name: string, value: unknown) => async () => {
     called.push(name);
@@ -49,9 +50,10 @@ function setup(
     showMessage: answer("showMessage", null),
     showing: answer("showing", null),
     settings: answer("settings", { smallScreenSize: "auto" }),
-    rendition: async (_path, edge) => {
+    rendition: async (_path, edge, withFacts) => {
       called.push("rendition");
       edges.push(edge);
+      facts.push(withFacts === true);
       // The core's bucket: the smallest of 1024 and 2048 at least as large (the RENDITION's size).
       return {
         ok: true as const,
@@ -90,7 +92,7 @@ function setup(
     host.receive({ type: "ready", protocolVersion: 2 });
     posted.length = 0;
   };
-  return { host, posted, keys, called, edges, prefetched, settle, ready, left: () => left };
+  return { host, posted, keys, called, edges, facts, prefetched, settle, ready, left: () => left };
 }
 
 describe("FrameHost", () => {
@@ -204,6 +206,8 @@ describe("FrameHost", () => {
     await desktop.settle();
     desktop.host.receive({ type: "ready", protocolVersion: 2 });
     expect(desktop.edges).toEqual([1280, 960]);
+    // The first ask has the core make the placeholder and size when no thumbnail brought them.
+    expect(desktop.facts).toEqual([true, false]);
     expect(desktop.posted[0]).toMatchObject({ type: "init", rendition: { ...RENDITION, edge: 1024 } });
     // A phone-sized frame asks 1024 at most, landscape or portrait, whatever its pixel ratio.
     const phone = { width: 412, height: 839, devicePixelRatio: 2.625 };

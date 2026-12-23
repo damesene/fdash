@@ -48,7 +48,6 @@ test("shows a photo's placeholder, then a rendition for the screen, and the orig
   const app = new FdashApp(page);
   await app.openSingle();
   await app.single.goTo("/work/photos");
-  await app.single.expectThumbnails(["p1.png", "p2.png", "p3.png"], []);
   const viewer = new ImageViewerPage(page);
   const reads = viewer.recordReads();
   const renditions = await app.traffic.holdRequests("/fs/rendition");

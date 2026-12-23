@@ -89,6 +89,8 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
 });
 
 // ADR-0034, viewer use: the placeholder at once, a screen-sized rendition, the original only for zoom.
+// The viewer's host has the core make the placeholder and the photo's size, so this holds whether
+// or not the list shows thumbnails (it does not wait for them).
 test("shows a large image's placeholder, then its rendition, and the original only past its resolution", async ({
   page,
 }) => {
@@ -96,8 +98,6 @@ test("shows a large image's placeholder, then its rendition, and the original on
   const app = new FdashApp(page);
   await app.open();
   await app.left.goTo("/work/photos");
-  // The list's thumbnails bring the placeholders and the photos' own sizes.
-  await app.left.expectThumbnails(["p1.png", "p2.png", "p3.png"], []);
   const viewer = new ImageViewerPage(page);
   const reads = viewer.recordReads();
   const renditions = await app.traffic.holdRequests("/fs/rendition");
