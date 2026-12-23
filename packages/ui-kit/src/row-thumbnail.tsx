@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { cn } from "./cn.ts";
+import type { RowLeading } from "./file-row.tsx";
 
 /** A picture of a file in place of its type icon (ADR-0034). */
 export interface RowThumbnailImage {
@@ -10,11 +11,26 @@ export interface RowThumbnailImage {
 }
 
 /**
+ * A row decoration (`FileListRow.leading`) drawing a picture in place of the row's icon, which it
+ * falls back to. Generic: whoever decorates rows (a feature module) supplies the picture.
+ */
+export function thumbnailLeading(image: RowThumbnailImage): RowLeading {
+  return (icon, className) => (
+    <RowThumbnail
+      key={image.src}
+      image={image}
+      fallback={icon}
+      {...(className === undefined ? {} : { className })}
+    />
+  );
+}
+
+/**
  * A row's thumbnail at the size of its type icon: the placeholder at once, the picture once it has
  * loaded, the type icon (`fallback`) when it cannot be loaded. Decorative, like the icon. Give it
  * a `key` of its `src`, so a new picture starts afresh.
  */
-export function RowThumbnail({
+function RowThumbnail({
   image,
   fallback,
   className,

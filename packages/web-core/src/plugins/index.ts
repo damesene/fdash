@@ -1,17 +1,28 @@
 /** Plugin commands in the registry and the menus (brief 8.6), plugin pages and viewers (brief 8.7). */
 
-export type { ViewerControls } from "../commands/viewer-controls.ts";
-export { hintItems, LIST_THUMBNAIL_EDGE, probedType } from "./file-hints.ts";
-export { mimeTypeOf } from "./file-match.ts";
+export type { ViewedFile, ViewerControls } from "../commands/viewer-controls.ts";
 export {
+  ContentTypes,
+  coreProbe,
+  type ProbeCall,
+  type ProbedFile,
+  type ProbeLook,
+} from "./content-types.ts";
+export { hasContentRules, needsProbe, probedFiles, probedType } from "./file-hints.ts";
+export { matchedExtension, mimeTypeOf } from "./file-match.ts";
+export {
+  decideFileType,
+  type FileTypeDecision,
   type FileTypeTable,
   fileTypeTable,
+  type ProbedType,
   type ResolvedFileType,
   type RowIcon,
   resolveFileType,
   rowIcon,
 } from "./file-types.ts";
 export {
+  type ContentRuleSummary,
   type FileTypeOverview,
   type FileTypesQuery,
   type FileTypeViewer,

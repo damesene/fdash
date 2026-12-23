@@ -168,13 +168,19 @@ Where phase 1 differs from the text above, and why:
   could decode.
 - **EXIF fast path.** A JPEG's embedded thumbnail is used when it is at least the bucket's size and
   has the photo's shape (within 2 %); the ThumbHash is computed from the rendered image.
-- **Probe.** The list probes visible rows (neutral icon until the answer); opening a file, Info and
-  the File types page do not use the probe yet, and the viewer choice takes a probed type only
-  where it is passed (`viewersFor` `contentType`). `.ts` is declared by both Video and Text, so an
-  unprobed `.ts` opens in the text viewer as before.
-- **List thumbnails are core list behaviour** behind the device setting, not a feature module
-  (ADR-0031): the row's picture replaces its icon inside ui-kit `FileList`, which has no extension
-  point for row decorations; the setting is the switch.
+- **Probe.** The list probes visible rows (neutral icon until the answer). Since follow-up c
+  (2026-12-23) opening a file (Enter, tap, F3, "Open with…") and Info probe every file with a
+  second look (`anyType`): when no type declaring the extension matches, the other types' magic
+  rules are tried (not the text rule, so text in a binary format's name keeps its type), so a
+  wrong extension is found. One web-core function, `decideFileType`, decides the type everywhere;
+  answers are cached per file revision in the core and in the browser. The File types page shows
+  each type's content rules. The built-in File types plugin (1.2.0) adds rules so a type covers
+  its own containers: Office and EPUB files are ZIP (priority 40, below Archive's), Word 97 files
+  OLE, M4A audio and HEIC and AVIF images ISO media brands.
+- **List thumbnails are the feature module `thumbnails`** (follow-up a, 2026-12-23, ADR-0031
+  amendment): it draws the picture in place of a row's icon through the generic row decoration
+  extension point and declares its device setting through module device settings (device
+  settings format 7; a version 6 choice is not carried over).
 - **Viewer use is not built** in phase 1: it needs a frame call that was being changed at the same
   time (open, see STATUS).
 

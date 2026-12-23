@@ -1,11 +1,13 @@
 import type { PluginDto } from "@fdash-app/contracts";
-import type {
-  CommandRegistry,
-  ListingNarrowing,
-  PanelIndex,
-  Platform,
-  Row,
-  TabState,
+import {
+  type CommandRegistry,
+  type DeviceSettings,
+  type ListingNarrowing,
+  moduleSetting,
+  type PanelIndex,
+  type Platform,
+  type Row,
+  type TabState,
 } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,6 +16,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useMemo,
   useReducer,
   useRef,
   useState,
@@ -21,6 +24,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../features/core-client-context.tsx";
 import { jobsQueryKey } from "../features/jobs/use-jobs.ts";
+import type { RowDecoratorsProps } from "../features/panel/row-decorations-context.tsx";
 import type { RunExtra } from "../features/shell/use-shell-context.ts";
 import { userDataAccess } from "../features/user-data/user-data-sync.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
@@ -38,6 +42,27 @@ import type {
   PlacesSectionProps,
   WebModule,
 } from "./web-module.ts";
+
+type Report = RowDecoratorsProps["report"];
+const bound = new WeakMap<Report, Map<number, (leadingFor: Parameters<Report>[1]) => void>>();
+
+/**
+ * A list's `report` bound to one module's index, the same function every time, so a decorator may
+ * report from an effect that depends on it without reporting on every render.
+ */
+function boundReport(report: Report, index: number): (leadingFor: Parameters<Report>[1]) => void {
+  let byIndex = bound.get(report);
+  if (byIndex === undefined) {
+    byIndex = new Map();
+    bound.set(report, byIndex);
+  }
+  let one = byIndex.get(index);
+  if (one === undefined) {
+    one = (leadingFor) => report(index, leadingFor);
+    byIndex.set(index, one);
+  }
+  return one;
+}
 
 /** The shell's services a module reaches through its host, bound once the shell has them. */
 interface ShellServices {
@@ -81,6 +106,11 @@ export interface Modules {
   readonly listGesture: ListGestureListener;
   /** What the modules draw over the shown list. */
   readonly listOverlay: (props: ListOverlayProps) => ReactNode;
+  /**
+   * The modules' decorators of a file list's rows, to render inside the list; each reads its own
+   * device settings from `device` and reports its decorations with its module's index.
+   */
+  readonly rowDecorators: (props: RowDecoratorsProps & { readonly device: DeviceSettings }) => ReactNode;
   readonly instances: readonly ModuleInstance[];
   /** Where {@link useModuleShell} binds the shell's services. */
   readonly services: RefObject<ShellServices | null>;
@@ -101,7 +131,7 @@ export function useModules(
   const client = useCoreClient();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  const [instances] = useState(() => {
+  const [started] = useState(() => {
     const host: ModuleHost = {
       store,
       userData: userDataAccess(client, queryClient),
@@ -122,8 +152,12 @@ export function useModules(
       isWritable: (path) => services.current?.isWritable(path) ?? false,
       upload: (dir, files) => services.current?.upload(dir, files) ?? Promise.resolve(false),
     };
-    return (modules ?? enabledWebModules()).map((module) => module.create(host));
+    return (modules ?? enabledWebModules()).map((module) => ({
+      id: module.id,
+      instance: module.create(host),
+    }));
   });
+  const instances = useMemo(() => started.map((entry) => entry.instance), [started]);
   const [, changed] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     const stops = instances.map((instance) => instance.subscribe(changed));
@@ -167,6 +201,19 @@ export function useModules(
       },
     },
     listOverlay: (props) => each((instance) => instance.listOverlay?.(props)),
+    rowDecorators: ({ rows, blocks, device, report }) =>
+      started.map(({ id, instance }, index) =>
+        createElement(
+          Fragment,
+          { key: index },
+          instance.rowDecorator?.({
+            rows,
+            blocks,
+            setting: (key) => moduleSetting(device, id, key),
+            report: boundReport(report, index),
+          }) ?? null,
+        ),
+      ),
     jobDetails: (props) =>
       instances.flatMap((instance) => {
         const detail = instance.jobDetail?.(props) ?? null;

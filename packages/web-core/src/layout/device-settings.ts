@@ -39,8 +39,12 @@ export interface DeviceSettings {
   readonly touchDrop: TouchDropSetting;
   /** The choice made in the last drop menu, highlighted as the default the next time. */
   readonly lastTouchDrop: "copy" | "move";
-  /** Pictures in place of the type icons of the file list (ADR-0034): on by default. */
-  readonly thumbnails: boolean;
+  /**
+   * Feature modules' own settings of this device (ADR-0031), by `<module id>.<key>`: only values
+   * the user changed; a missing one is the module's default (`moduleSetting`). Values of a module
+   * that is switched off or removed are kept untouched.
+   */
+  readonly modules: Readonly<Record<string, boolean>>;
 }
 
 export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
@@ -53,7 +57,7 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   split: SPLIT_DEFAULT,
   touchDrop: "ask",
   lastTouchDrop: "copy",
-  thumbnails: true,
+  modules: {},
 };
 
 /**
@@ -61,10 +65,11 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
  * 1: layout, input, newTabStart. 2: adds density (version 1 reads as compact). 3: adds
  * mouseSelection and split (versions 1 and 2 read as Total Commander and 50 : 50). 4: adds
  * touchDrop and lastTouchDrop (older versions read as ask and copy). 5: adds rightButton (older
- * versions read as marks, the behaviour they had). 6: adds thumbnails (older versions read as on, the
- * default).
+ * versions read as marks, the behaviour they had). 6: adds thumbnails. 7: replaces thumbnails by
+ * the modules' settings (`modules`; version 6's thumbnails choice is not carried over, the stored
+ * shapes exception until v1).
  */
-export const DEVICE_SETTINGS_SCHEMA_VERSION = 6;
+export const DEVICE_SETTINGS_SCHEMA_VERSION = 7;
 
 /** The stored form of the settings (plain JSON). */
 export interface StoredDeviceSettings extends DeviceSettings {
@@ -89,7 +94,7 @@ const RIGHT_BUTTONS: readonly RightButton[] = ["marks", "menu"];
 const TOUCH_DROPS: readonly TouchDropSetting[] = ["ask", "copy", "move"];
 const TRANSFER_MODES: readonly ("copy" | "move")[] = ["copy", "move"];
 /** Versions read: older ones get the defaults for the fields they did not have yet. */
-const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, DEVICE_SETTINGS_SCHEMA_VERSION];
+const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, DEVICE_SETTINGS_SCHEMA_VERSION];
 
 /**
  * Reads stored settings. Device settings are a convenience, so reading never fails: in a version
@@ -100,8 +105,8 @@ export function decodeDeviceSettings(stored: unknown): DeviceSettings {
   if (typeof stored !== "object" || stored === null) return DEFAULT_DEVICE_SETTINGS;
   const record = stored as Partial<Readonly<Record<keyof StoredDeviceSettings, unknown>>>;
   // Version 1 had no density, versions 1 and 2 no mouse selection and split, versions 1 to 3 no
-  // touch drop, versions 1 to 4 no right button, versions 1 to 5 no thumbnails: their other fields read as before and the
-  // missing ones are the defaults.
+  // touch drop, versions 1 to 4 no right button, versions 1 to 6 no module settings: their other
+  // fields read as before and the missing ones are the defaults.
   if (!READABLE_VERSIONS.includes(record.schemaVersion)) return DEFAULT_DEVICE_SETTINGS;
   return {
     layout: pick(LAYOUTS, record.layout, DEFAULT_DEVICE_SETTINGS.layout),
@@ -113,9 +118,19 @@ export function decodeDeviceSettings(stored: unknown): DeviceSettings {
     split: percent(record.split, DEFAULT_DEVICE_SETTINGS.split),
     touchDrop: pick(TOUCH_DROPS, record.touchDrop, DEFAULT_DEVICE_SETTINGS.touchDrop),
     lastTouchDrop: pick(TRANSFER_MODES, record.lastTouchDrop, DEFAULT_DEVICE_SETTINGS.lastTouchDrop),
-    thumbnails:
-      typeof record.thumbnails === "boolean" ? record.thumbnails : DEFAULT_DEVICE_SETTINGS.thumbnails,
+    modules: moduleValues(record.modules),
   };
+}
+
+/** The modules' values that are booleans under a `<module id>.<key>` name; the rest is dropped. */
+function moduleValues(value: unknown): Readonly<Record<string, boolean>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, boolean] =>
+        /^[a-z][a-z0-9-]*\.[A-Za-z0-9]+$/.test(entry[0]) && typeof entry[1] === "boolean",
+    ),
+  );
 }
 
 function pick<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {

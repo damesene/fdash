@@ -7,11 +7,13 @@
  * the end of a path row, a section of the places view, folder groups of the folder picker,
  * overlays (menus and dialogs a module opens), details of a job's row in the jobs list, the
  * jobs list's heading row, the gestures on the shown list with an overlay over it (phone), a
- * section of the read-only "File types" page, and a start once the shell is up (members of the web
+ * section of the read-only "File types" page, a row decoration of the file lists (a visual in
+ * place of a row's icon), settings of this device (declared by the web-core half, read through
+ * the decoration's props), and a start once the shell is up (members of the web
  * app manifest come from the web-core half, read when the app is built).
  */
 import type { JobDto, PluginDto, VfsPathDto } from "@fdash-app/contracts";
-import type { IconSource } from "@fdash-app/ui-kit";
+import type { IconSource, RowLeading } from "@fdash-app/ui-kit";
 import type {
   Command,
   CoreClient,
@@ -19,6 +21,7 @@ import type {
   GestureState,
   ListingNarrowing,
   PanelIndex,
+  Row,
   SharedFilesSource,
   StatusMessageAction,
   TabState,
@@ -128,6 +131,27 @@ export interface ListGestureListener {
   readonly end: (kind: GestureEnd) => void;
 }
 
+/** What a module draws in place of the icon of the row at an index; `undefined`: nothing. */
+export type RowLeadingFor = (index: number) => RowLeading | undefined;
+
+/**
+ * What a module's row decorator gets: a file list's rows, which of them are in view, the module's
+ * device settings, and where to report its decorations.
+ */
+export interface RowDecoratorProps {
+  /** The list's rows in their order (the row decorated is found by its index). */
+  readonly rows: readonly Row[];
+  /** The blocks of `COLUMN_BLOCK_ROWS` rows in view: what to ask the core about, block by block. */
+  readonly blocks: readonly number[];
+  /** The module's device setting `key` (declared by its web-core half), on this device. */
+  readonly setting: (key: string) => boolean;
+  /**
+   * Hands the list the module's decorations, again whenever they change; `undefined`: none. The
+   * same function for as long as the list shows (safe as an effect's dependency).
+   */
+  readonly report: (leadingFor: RowLeadingFor | undefined) => void;
+}
+
 /** A module running in the shell. */
 export interface ModuleInstance {
   /**
@@ -160,6 +184,12 @@ export interface ModuleInstance {
   readonly listGesture?: ListGestureListener;
   /** What the module draws over the shown list (single layout), without moving it. */
   readonly listOverlay?: (props: ListOverlayProps) => ReactNode;
+  /**
+   * The module's decorator of a file list's rows: rendered inside each list (it draws nothing; it
+   * may ask the core for data per block of rows in view) and reports what to draw in place of
+   * rows' icons. The first module that decorates a row wins.
+   */
+  readonly rowDecorator?: (props: RowDecoratorProps) => ReactNode;
   /** What the module adds to the "File types" page after the file types, read only (`null`: nothing). */
   readonly fileTypesSection?: () => ReactNode;
   /**

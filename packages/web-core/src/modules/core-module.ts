@@ -73,6 +73,18 @@ export type PluginCommandGroups = (plugins: readonly PluginDto[]) => ReadonlyMap
  */
 export type DrawerSwipe = (swipe: { readonly current: number; readonly fromLeftEdge: boolean }) => boolean;
 
+/**
+ * A setting of this device the module declares (ADR-0031): an on/off choice the settings dialog
+ * shows among the device's settings, under the module's string `labelKey`. Stored in the device
+ * settings as `<module id>.<key>` only once the user changed it.
+ */
+export interface ModuleDeviceSetting {
+  readonly key: string;
+  readonly default: boolean;
+  /** Key of the checkbox's text in the module's strings. */
+  readonly labelKey: string;
+}
+
 /** Top-level members of a web app manifest, as plain JSON. */
 export type WebManifestMembers = Readonly<Record<string, unknown>>;
 
@@ -86,6 +98,8 @@ export interface CoreModule {
   readonly jobActions?: readonly JobActionContribution[];
   readonly pluginCommandGroups?: PluginCommandGroups;
   readonly drawerSwipe?: DrawerSwipe;
+  /** Settings of this device the module declares (shown in the settings dialog). */
+  readonly deviceSettings?: readonly ModuleDeviceSetting[];
   /**
    * Members the module adds to the web app manifest (`share_target`, for example). The manifest is
    * generated when the app is built (`apps/web/vite.config.ts`), so they reach the browser only

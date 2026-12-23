@@ -21,6 +21,7 @@ import {
   pluginsFingerprint,
   providerFor,
   renditionProviders,
+  wrongExtensionCandidates,
 } from "../renditions/file-roles.ts";
 import { renditionKey } from "../renditions/rendition-renderer.ts";
 import { signRenditionToken } from "../renditions/rendition-token.ts";
@@ -34,6 +35,11 @@ const PROBE_CACHE_SIZE = 20_000;
 export interface FileHintRequest {
   readonly path: VfsPath;
   readonly probe?: boolean;
+  /**
+   * With `probe`: when no type declaring the extension matches, also try the other types' magic
+   * rules, so a wrong extension is found (opening a file, Info).
+   */
+  readonly anyType?: boolean;
   readonly rendition?: boolean;
 }
 
@@ -104,7 +110,10 @@ export class GetFileHints {
       const file = entry.value;
       const contentType =
         item.probe === true
-          ? await this.#probe(provider.value, item.path, file, plugins.value, fingerprint)
+          ? await this.#probe(provider.value, item.path, file, plugins.value, {
+              fingerprint,
+              anyType: item.anyType === true,
+            })
           : undefined;
       const hint: { contentType?: string | null; rendition?: RenditionHint } =
         contentType === undefined ? {} : { contentType };
@@ -155,20 +164,26 @@ export class GetFileHints {
     return ok(hints);
   }
 
-  /** The file type whose content rule matches the file's first bytes, `null` for none (cached). */
+  /**
+   * The file type whose content rule matches the file's first bytes, `null` for none. Cached per
+   * file revision (path, size, modification time), plugin set and kind of look.
+   */
   async #probe(
     provider: VfsProvider,
     path: VfsPath,
     file: Entry,
     plugins: readonly PluginView[],
-    fingerprint: string,
+    look: { readonly fingerprint: string; readonly anyType: boolean },
   ): Promise<string | null> {
-    const key = JSON.stringify([path.toString(), file.size, file.mtimeMs, fingerprint]);
+    const key = JSON.stringify([path.toString(), file.size, file.mtimeMs, look.fingerprint, look.anyType]);
     const known = this.#probes.get(key);
     if (known !== undefined) return known;
-    const candidates = contentCandidates(file.name, plugins);
-    const head = candidates.length === 0 ? undefined : await readHead(provider, path, file.size);
-    const found = head === undefined ? null : (probeContent(head, candidates) ?? null);
+    const first = contentCandidates(file.name, plugins);
+    const second = look.anyType ? wrongExtensionCandidates(file.name, plugins) : [];
+    const head =
+      first.length === 0 && second.length === 0 ? undefined : await readHead(provider, path, file.size);
+    const found =
+      head === undefined ? null : (probeContent(head, first) ?? probeContent(head, second) ?? null);
     this.#probes.set(key, found);
     if (this.#probes.size > PROBE_CACHE_SIZE) {
       const oldest = this.#probes.keys().next();

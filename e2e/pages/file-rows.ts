@@ -80,21 +80,6 @@ export abstract class FileRows {
     }
   }
 
-  /**
-   * Rows `shown` show their thumbnail, loaded (ADR-0034); rows `icons` show their type icon and no
-   * thumbnail.
-   */
-  async expectThumbnails(shown: readonly string[], icons: readonly string[]): Promise<void> {
-    for (const name of shown) {
-      await expect(this.row(name).getByTestId("row-thumbnail")).toHaveAttribute("data-state", "loaded");
-      await expect(this.row(name).getByTestId("file-type-icon")).toHaveCount(0);
-    }
-    for (const name of icons) {
-      await expect(this.row(name).getByTestId("file-type-icon")).toBeVisible();
-      await expect(this.row(name).getByTestId("row-thumbnail")).toHaveCount(0);
-    }
-  }
-
   get selectedRows(): Locator {
     return this.list.getByRole("option", { selected: true });
   }

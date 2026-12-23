@@ -213,7 +213,7 @@ export function AppShell({
             ) : null,
             drag,
             hold,
-            thumbnails: shape.deviceSettings.thumbnails,
+            rowDecorations: (props) => modules.rowDecorators({ ...props, device: shape.deviceSettings }),
             inlineEditor,
           }}
           status={{

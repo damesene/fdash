@@ -1,5 +1,5 @@
 import { Button, InfoCard, Modal } from "@fdash-app/ui-kit";
-import { type FileTypeOverview, fileTypesOverview } from "@fdash-app/web-core";
+import { type ContentRuleSummary, type FileTypeOverview, fileTypesOverview } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -33,11 +33,34 @@ function viewersText(t: TFunction, type: FileTypeOverview): string {
     .join("; ");
 }
 
+/** A type's content rules (ADR-0034): the text test or bytes at offsets, each with its priority. */
+function contentText(t: TFunction, rules: readonly ContentRuleSummary[]): string {
+  if (rules.length === 0) return t("fileTypes.none");
+  return rules
+    .map((rule) =>
+      rule.kind === "text"
+        ? t("fileTypes.contentText", { priority: rule.priority })
+        : t("fileTypes.contentBytes", {
+            priority: rule.priority,
+            bytes: rule.bytes
+              .map((part) =>
+                t("fileTypes.contentAt", {
+                  hex: (part.hex.toUpperCase().match(/../g) ?? []).join(" "),
+                  offset: part.offset,
+                }),
+              )
+              .join(", "),
+          }),
+    )
+    .join("; ");
+}
+
 /**
  * The "File types" page of the settings (OQ-11, owner decision 2026-12-22), read only: what the
  * enabled plugins declare about files. Each file type with its icon, extensions, MIME types and
- * plugin, and the viewers that open it with the default marked as opening a file would choose it
- * (web-core `fileTypesOverview`); then what modules add (download formats).
+ * plugin, its content rules (ADR-0034, explained once above the list) and the viewers that open
+ * it with the default marked as opening a file would choose it (web-core `fileTypesOverview`);
+ * then what modules add (download formats).
  */
 export function FileTypesDialog({ input, sections, onClose }: FileTypesDialogProps) {
   const { t } = useTranslation();
@@ -59,6 +82,7 @@ export function FileTypesDialog({ input, sections, onClose }: FileTypesDialogPro
       }
     >
       <p className="m-0 text-muted-fg">{t("fileTypes.help")}</p>
+      <p className="m-0 text-muted-fg">{t("fileTypes.contentHelp")}</p>
       {types === undefined ? null : types.length === 0 ? (
         <p className="m-0">{t("fileTypes.empty")}</p>
       ) : (
@@ -71,6 +95,7 @@ export function FileTypesDialog({ input, sections, onClose }: FileTypesDialogPro
               items={[
                 [t("fileTypes.extensions"), list(type.extensions)],
                 [t("fileTypes.mimeTypes"), list(type.mimeTypes)],
+                [t("fileTypes.content"), contentText(t, type.content)],
                 [
                   t("fileTypes.plugin"),
                   type.builtin ? t("fileTypes.builtin", { name: type.pluginName }) : type.pluginName,

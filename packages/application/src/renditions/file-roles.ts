@@ -101,6 +101,31 @@ export function contentCandidates(
     .map((type) => ({ id: type.id, rules: type.content.map(contentRule) }));
 }
 
+/**
+ * The types a second look tries when none of {@link contentCandidates} matched a file whose
+ * extension some type declares (opening a file, Info; ADR-0034): the other types, by their magic
+ * rules only, so a file with a wrong extension (a PNG named `.txt`) gets its real type. The core's
+ * text rule takes no part: text in a binary format's name (an SVG, an RTF) keeps its type. Empty
+ * when no type declares the extension (the first look already tried every type).
+ */
+export function wrongExtensionCandidates(
+  name: string,
+  plugins: readonly PluginView[],
+): readonly ContentCandidate<string>[] {
+  const types = ordered(plugins).flatMap((plugin) => plugin.fileTypes);
+  const claiming = new Set(
+    types.filter((type) => matchedExtension(name, type.extensions) !== undefined).map((type) => type.id),
+  );
+  if (claiming.size === 0) return [];
+  return types
+    .filter((type) => !claiming.has(type.id))
+    .map((type) => ({
+      id: type.id,
+      rules: type.content.filter((rule) => rule.magic !== undefined).map(contentRule),
+    }))
+    .filter((candidate) => candidate.rules.length > 0);
+}
+
 function contentRule(rule: ManifestContentRule): ContentRule {
   return rule.magic === undefined
     ? { kind: "text", priority: rule.priority }
