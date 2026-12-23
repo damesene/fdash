@@ -63,6 +63,14 @@ function setup(location: VfsPathDto | null = movies, sets: readonly StoredTabSet
 }
 
 describe("the tab sets module's commands", () => {
+  it("are listed with the tabs on the keyboard shortcuts page", () => {
+    expect(
+      setup()
+        .registry.all()
+        .map((command) => command.shortcutGroup),
+    ).toEqual(Array.from({ length: 5 }, () => "tabs"));
+  });
+
   it("save the folders of the open tabs, and need one", async () => {
     const empty = setup(null);
     expect(empty.registry.isEnabled("tabSet.save", empty.context())).toBe(false);

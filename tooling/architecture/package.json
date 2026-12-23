@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@fdash-app/contracts": "workspace:*",
+    "@fdash-app/web-core": "workspace:*",
     "zod": "4.6.7"
   }
 }

@@ -33,12 +33,20 @@ export interface JobsBarItem {
    */
   readonly leadCommandId?: string;
   /** The command of the X at the tile's end: Discard, Cancel or Remove; absent: none. */
-  readonly endCommandId?: "job.discard" | "job.cancel" | "job.remove";
+  readonly endCommandId?: JobTileEndCommandId;
   /** The command the rest of a chip runs: the job's details in the jobs list. */
   readonly detailsCommandId: "job.showDetails";
 }
 
 const DETAILS = "job.showDetails" as const;
+
+/** The commands the core puts at a tile's start (Start, Answer); a module's job action may too. */
+export const JOB_TILE_LEAD_COMMAND_IDS = ["job.start", "job.answer"] as const;
+
+/** The commands of the X at a tile's end. */
+export const JOB_TILE_END_COMMAND_IDS = ["job.discard", "job.cancel", "job.remove"] as const;
+
+type JobTileEndCommandId = (typeof JOB_TILE_END_COMMAND_IDS)[number];
 
 /** A job waiting for Start: Start at the start, Discard at the end. */
 export function waitingTile(waiting: WaitingJob): JobsBarItem {
@@ -73,7 +81,7 @@ export function jobTile(
 ): JobsBarItem {
   const tile = coreTile(job);
   if (tile.leadCommandId !== undefined) return tile;
-  const lead = actions.find((action) => action.lead?.applies(job) === true);
+  const lead = actions.find((action) => action.lead?.applies?.(job) === true);
   return lead === undefined ? tile : { ...tile, leadCommandId: lead.commandId };
 }
 

@@ -9,6 +9,7 @@ import type { JobDto } from "@fdash-app/contracts";
 import type { CommandIcon } from "../commands/command-icons.ts";
 import type { Command } from "../commands/command-registry.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";
+import { CORE_JOB_ACTIONS } from "./job-actions.ts";
 import { canCancel, canDiscard, canResume, isActiveJob } from "./job-list.ts";
 
 export type JobActionKind = "cancel" | "resume" | "discard";
@@ -143,16 +144,10 @@ export const JOB_COMMANDS: readonly JobCommand[] = [
 export const JOB_ROW_EXTRA_COMMAND_IDS = ["job.showReport", "job.reviewPlan"] as const;
 
 /**
- * Ids of the core's commands an outcome card in the corner offers, in order: the report or plan
- * of a plugin task, and Dismiss; removing the job stays in the panel.
- */
-const CORE_JOB_CARD_COMMAND_IDS = ["job.showReport", "job.reviewPlan", "job.dismissCard"] as const;
-
-/**
  * Ids of the commands an outcome card in the corner offers, in order: the enabled modules' job
- * actions for cards (such as Retry on a failure), then the core's.
+ * actions for cards (such as Retry on a failure), then the core's (the report or plan of a plugin
+ * task, and Dismiss; removing the job stays in the panel). `card` of `JobActionContribution`.
  */
-export const JOB_CARD_COMMAND_IDS: readonly string[] = [
-  ...ENABLED_MODULES.jobActions.filter((action) => action.card === true).map((action) => action.commandId),
-  ...CORE_JOB_CARD_COMMAND_IDS,
-];
+export const JOB_CARD_COMMAND_IDS: readonly string[] = [...ENABLED_MODULES.jobActions, ...CORE_JOB_ACTIONS]
+  .filter((action) => action.card === true)
+  .map((action) => action.commandId);
