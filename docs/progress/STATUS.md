@@ -1,5 +1,6 @@
 # Status
 
+**Handoff (2026-12-23):** a new session continues from [HANDOFF.md](HANDOFF.md); read it first.
 **Current:** M5 is done (tag `m5-done`, 2026-12-22, [m5-review.md](m5-review.md)); M6 is in review ([m6-plan.md](m6-plan.md), [m6-review.md](m6-review.md)): renditions phase 1, the release workflow and the desktop app are built. Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
 generated dummy data only.
 **Styling:** the M2 decision for one plain CSS file (decisions-log 2026-12-20, "M2: plain CSS") is
