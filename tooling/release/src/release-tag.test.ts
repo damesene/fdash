@@ -4,7 +4,7 @@ import {
   parseReleaseTag,
   parseVersion,
   previousTag,
-  serverTagProblem,
+  releaseTagProblem,
 } from "./release-tag.ts";
 
 function version(text: string) {
@@ -68,11 +68,15 @@ describe("release tags", () => {
     expect(previousTag(tag("desktop-v0.1.0"), tags)).toBeUndefined();
   });
 
-  it("accepts only a server tag naming the package.json version", () => {
-    expect(serverTagProblem("v0.9.0", "0.9.0")).toBeUndefined();
-    expect(serverTagProblem("v0.9.0-rc.1", "0.9.0-rc.1")).toBeUndefined();
-    expect(serverTagProblem("v0.9.1", "0.9.0")).toContain('set "version" to 0.9.1');
-    expect(serverTagProblem("desktop-v0.1.0", "0.1.0")).toContain("not a server tag");
-    expect(serverTagProblem("m6-done", "0.9.0")).toContain("not a release tag");
+  it("accepts a tag only when it names the version of its line", () => {
+    const versions = { server: "0.9.0", desktop: "0.1.0" };
+    expect(releaseTagProblem("v0.9.0", versions)).toBeUndefined();
+    expect(releaseTagProblem("v0.9.0-rc.1", { ...versions, server: "0.9.0-rc.1" })).toBeUndefined();
+    expect(releaseTagProblem("v0.9.1", versions)).toContain('in package.json: set "version" to 0.9.1');
+    expect(releaseTagProblem("desktop-v0.1.0", versions)).toBeUndefined();
+    expect(releaseTagProblem("desktop-v0.9.0", versions)).toContain(
+      'in apps/desktop/package.json: set "version" to 0.9.0',
+    );
+    expect(releaseTagProblem("m6-done", versions)).toContain("not a release tag");
   });
 });

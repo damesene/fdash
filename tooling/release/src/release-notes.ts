@@ -73,6 +73,8 @@ export interface NotesInput {
   readonly apiVersion: string;
   /** Image references this release publishes, `name:tag`. */
   readonly images: readonly string[];
+  /** The core version a desktop release embeds (absent for a server release). */
+  readonly coreVersion?: string;
 }
 
 function section(group: Group, commits: readonly ParsedCommit[]): string[] {
@@ -98,6 +100,7 @@ export function renderReleaseNotes(input: NotesInput): string {
   const tail = [
     "## Versions and images",
     "",
+    ...(input.coreVersion === undefined ? [] : [`- Embedded core: ${input.coreVersion}`]),
     `- API version: ${input.apiVersion}`,
     ...input.images.map((image) => `- \`${image}\``),
     "",

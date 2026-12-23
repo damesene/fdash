@@ -1,13 +1,14 @@
 import { parseArgs } from "node:util";
 import { renderReleaseNotes } from "./release-notes.ts";
-import { parseReleaseTag, previousTag, serverTagProblem } from "./release-tag.ts";
+import { parseReleaseTag, previousTag, releaseTagProblem, VERSION_FILES } from "./release-tag.ts";
 import { listCommits, listTags, readApiVersion, readPackageVersion } from "./repository.ts";
 
 /**
  * Release tooling for `.github/workflows/release.yml` (docs/releasing.md). Plain Node with no
  * dependencies, so the workflow runs it without installing the workspace:
  *
- * - `check-tag <tag>`: fails unless `<tag>` is `v<version>` of the root `package.json`;
+ * - `check-tag <tag>`: fails unless `<tag>` is `v<version>` of the root `package.json` or
+ *   `desktop-v<version>` of `apps/desktop/package.json`;
  * - `notes <tag> --image <name> ... [--to <revision>]`: prints the draft release notes for `<tag>`
  *   to stdout; `--to HEAD` previews them before the tag exists.
  */
@@ -23,12 +24,15 @@ if (tag === undefined || (command !== "check-tag" && command !== "notes")) {
 }
 
 if (command === "check-tag") {
-  const problem = serverTagProblem(tag, await readPackageVersion());
+  const problem = releaseTagProblem(tag, {
+    server: await readPackageVersion(VERSION_FILES.server),
+    desktop: await readPackageVersion(VERSION_FILES.desktop),
+  });
   if (problem !== undefined) {
     console.error(problem);
     process.exit(1);
   }
-  console.log(`${tag} matches package.json`);
+  console.log(`${tag} matches its version`);
 } else {
   const current = parseReleaseTag(tag);
   if (current === undefined) {
@@ -43,6 +47,7 @@ if (command === "check-tag") {
     commits: await listCommits(previous?.tag, values.to ?? tag),
     apiVersion: await readApiVersion(),
     images: (values.image ?? []).map((image) => `${image}:${current.version.text}`),
+    ...(current.line === "desktop" ? { coreVersion: await readPackageVersion(VERSION_FILES.server) } : {}),
   });
   process.stdout.write(notes);
 }

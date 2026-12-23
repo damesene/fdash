@@ -62,6 +62,7 @@ describe("release notes", () => {
       images: [],
     });
     expect(notes).toContain("First release of this line");
+    expect(notes).not.toContain("Embedded core");
     expect(notes).not.toContain("## Fixes");
     expect(notes).not.toContain("## Other changes");
   });
@@ -79,5 +80,17 @@ describe("release notes", () => {
     });
     expect(notes.length).toBeLessThan(MAX_NOTES_LENGTH);
     expect(notes).toContain("3000 more commits");
+  });
+
+  it("names the embedded core of a desktop release", () => {
+    const notes = renderReleaseNotes({
+      title: "fdash desktop 0.1.0",
+      previousTag: undefined,
+      commits: [commit("feat(desktop): first")],
+      apiVersion: "5.6.0",
+      images: [],
+      coreVersion: "0.9.0",
+    });
+    expect(notes).toContain("- Embedded core: 0.9.0\n- API version: 5.6.0");
   });
 });
