@@ -66,6 +66,15 @@ export class ActionBarSettings {
     return this.row(list, item).getByRole("button", { name: `Move ${item}`, exact: true });
   }
 
+  /**
+   * Opens the move menu of `item` with a click on its handle (owner decision 2026-12-23, WCAG 2.5.7):
+   * a menu named like the handle ("Move Sort") with Move up, Move down, Move to top and Move to bottom.
+   */
+  async openMoveMenu(list: ActionBarList, item: string): Promise<void> {
+    await this.handle(list, item).click();
+    await expect(this.#page.getByRole("menu", { name: `Move ${item}`, exact: true })).toBeVisible();
+  }
+
   /** Moves an item to the end of its list with the keyboard. */
   async moveToEnd(list: ActionBarList, item: string): Promise<void> {
     const items = await this.items(list);
