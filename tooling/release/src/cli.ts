@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { removeDanglingLinks } from "./dangling-links.ts";
 import { renderReleaseNotes } from "./release-notes.ts";
 import { parseReleaseTag, previousTag, releaseTagProblem, VERSION_FILES } from "./release-tag.ts";
 import { listCommits, listTags, readApiVersion, readPackageVersion } from "./repository.ts";
@@ -10,7 +11,10 @@ import { listCommits, listTags, readApiVersion, readPackageVersion } from "./rep
  * - `check-tag <tag>`: fails unless `<tag>` is `v<version>` of the root `package.json` or
  *   `desktop-v<version>` of `apps/desktop/package.json`;
  * - `notes <tag> --image <name> ... [--to <revision>]`: prints the draft release notes for `<tag>`
- *   to stdout; `--to HEAD` previews them before the tag exists.
+ *   to stdout; `--to HEAD` previews them before the tag exists;
+ * - `prune-links <folder>`: removes the symbolic links under a staged runtime that point nowhere
+ *   (pnpm's hoisted links to workspace packages the production install left out), which
+ *   electron-builder on Windows cannot package.
  */
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -18,12 +22,17 @@ const { positionals, values } = parseArgs({
 });
 const [command, tag] = positionals;
 
-if (tag === undefined || (command !== "check-tag" && command !== "notes")) {
-  console.error("Usage: cli.ts check-tag <tag> | notes <tag> [--image <name>]... [--to <revision>]");
+if (tag === undefined || (command !== "check-tag" && command !== "notes" && command !== "prune-links")) {
+  console.error(
+    "Usage: cli.ts check-tag <tag> | notes <tag> [--image <name>]... [--to <revision>] | prune-links <folder>",
+  );
   process.exit(2);
 }
 
-if (command === "check-tag") {
+if (command === "prune-links") {
+  const removed = await removeDanglingLinks(tag);
+  console.log(`Removed ${String(removed.length)} dangling links under ${tag}`);
+} else if (command === "check-tag") {
   const problem = releaseTagProblem(tag, {
     server: await readPackageVersion(VERSION_FILES.server),
     desktop: await readPackageVersion(VERSION_FILES.desktop),
