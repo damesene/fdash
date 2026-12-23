@@ -215,6 +215,9 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    plugin page in a `WebContentsView` moves between `BrowserWindow`s without a reload (ADR-0038,
    owner requirement for detached windows in the desktop app), and how tear-off by dragging a tab out of
    the window and attaching back by dragging behave on X11, Wayland, Windows and macOS.
+   Spike done 2026-12-23 (`spikes/electron/`, ADR-0006 "Electron spike result"): feasible; core
+   in a `utilityProcess`, IPC with JSON text plus a `fdash:` scheme; live view moves, tear-off and
+   attach verified on X11; Wayland, Windows and macOS not verifiable here.
 9. Release workflow: GitHub draft releases only (the owner publishes): `v0.9.0` (server image to
    Docker Hub `damson/fdash` and GHCR `ghcr.io/damesene/fdash`, pushed only on publish) and
    `desktop-v0.1.0` (Electron, Linux, macOS, Windows experimental, unsigned). Before it, remind

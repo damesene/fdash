@@ -1,0 +1,1178 @@
+{
+  "runs": 5,
+  "samples": {
+    "electron-in-process": [
+      {
+        "mode": "in-process",
+        "startedToReadyMs": 204,
+        "healthMs": 789,
+        "firstListingMs": 1400,
+        "transport": {
+          "entries": 10000,
+          "bodyBytes": 1777864,
+          "apiMedianMs": 113.59999990463257,
+          "staticHttpMedianMs": 2.200000286102295,
+          "ipcMedianMs": 38.5,
+          "ipcJsonTextMedianMs": 6.700000286102295
+        },
+        "memory": {
+          "processes": [
+            {
+              "pid": 2925582,
+              "kind": "electron/probes/embed.mjs",
+              "rssMb": 284,
+              "pssMb": 229
+            },
+            {
+              "pid": 2925584,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 13
+            },
+            {
+              "pid": 2925585,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 13
+            },
+            {
+              "pid": 2925613,
+              "kind": "gpu-process",
+              "rssMb": 112,
+              "pssMb": 71
+            },
+            {
+              "pid": 2925616,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 67,
+              "pssMb": 25
+            },
+            {
+              "pid": 2925654,
+              "kind": "renderer",
+              "rssMb": 279,
+              "pssMb": 236
+            }
+          ],
+          "totalRssMb": 838,
+          "totalPssMb": 587
+        },
+        "appMetrics": [
+          {
+            "type": "Browser",
+            "serviceName": null,
+            "workingSetMb": 284,
+            "privateMb": null
+          },
+          {
+            "type": "GPU",
+            "serviceName": "GPU",
+            "workingSetMb": 112,
+            "privateMb": null
+          },
+          {
+            "type": "Utility",
+            "serviceName": "network.mojom.NetworkService",
+            "workingSetMb": 67,
+            "privateMb": null
+          },
+          {
+            "type": "Tab",
+            "serviceName": null,
+            "workingSetMb": 279,
+            "privateMb": null
+          }
+        ]
+      },
+      {
+        "mode": "in-process",
+        "startedToReadyMs": 212,
+        "healthMs": 940,
+        "firstListingMs": 2130,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2926833,
+              "kind": "electron/probes/embed.mjs",
+              "rssMb": 185,
+              "pssMb": 131
+            },
+            {
+              "pid": 2926845,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 13
+            },
+            {
+              "pid": 2926846,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 13
+            },
+            {
+              "pid": 2926874,
+              "kind": "gpu-process",
+              "rssMb": 112,
+              "pssMb": 70
+            },
+            {
+              "pid": 2926877,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 67,
+              "pssMb": 25
+            },
+            {
+              "pid": 2926936,
+              "kind": "renderer",
+              "rssMb": 154,
+              "pssMb": 110
+            }
+          ],
+          "totalRssMb": 614,
+          "totalPssMb": 362
+        },
+        "appMetrics": [
+          {
+            "type": "Browser",
+            "serviceName": null,
+            "workingSetMb": 185,
+            "privateMb": null
+          },
+          {
+            "type": "GPU",
+            "serviceName": "GPU",
+            "workingSetMb": 112,
+            "privateMb": null
+          },
+          {
+            "type": "Utility",
+            "serviceName": "network.mojom.NetworkService",
+            "workingSetMb": 67,
+            "privateMb": null
+          },
+          {
+            "type": "Tab",
+            "serviceName": null,
+            "workingSetMb": 154,
+            "privateMb": null
+          }
+        ]
+      },
+      {
+        "mode": "in-process",
+        "startedToReadyMs": 147,
+        "healthMs": 1019,
+        "firstListingMs": 2387,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2927616,
+              "kind": "electron/probes/embed.mjs",
+              "rssMb": 186,
+              "pssMb": 131
+            },
+            {
+              "pid": 2927618,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 13
+            },
+            {
+              "pid": 2927619,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 13
+            },
+            {
+              "pid": 2927657,
+              "kind": "gpu-process",
+              "rssMb": 112,
+              "pssMb": 70
+            },
+            {
+              "pid": 2927659,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 68,
+              "pssMb": 25
+            },
+            {
+              "pid": 2927721,
+              "kind": "renderer",
+              "rssMb": 152,
+              "pssMb": 108
+            }
+          ],
+          "totalRssMb": 614,
+          "totalPssMb": 360
+        },
+        "appMetrics": [
+          {
+            "type": "Browser",
+            "serviceName": null,
+            "workingSetMb": 186,
+            "privateMb": null
+          },
+          {
+            "type": "GPU",
+            "serviceName": "GPU",
+            "workingSetMb": 112,
+            "privateMb": null
+          },
+          {
+            "type": "Utility",
+            "serviceName": "network.mojom.NetworkService",
+            "workingSetMb": 68,
+            "privateMb": null
+          },
+          {
+            "type": "Tab",
+            "serviceName": null,
+            "workingSetMb": 152,
+            "privateMb": null
+          }
+        ]
+      },
+      {
+        "mode": "in-process",
+        "startedToReadyMs": 179,
+        "healthMs": 1033,
+        "firstListingMs": 2245,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2928502,
+              "kind": "electron/probes/embed.mjs",
+              "rssMb": 185,
+              "pssMb": 130
+            },
+            {
+              "pid": 2928510,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 13
+            },
+            {
+              "pid": 2928511,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 14
+            },
+            {
+              "pid": 2928538,
+              "kind": "gpu-process",
+              "rssMb": 112,
+              "pssMb": 70
+            },
+            {
+              "pid": 2928539,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 68,
+              "pssMb": 25
+            },
+            {
+              "pid": 2928594,
+              "kind": "renderer",
+              "rssMb": 152,
+              "pssMb": 108
+            }
+          ],
+          "totalRssMb": 613,
+          "totalPssMb": 360
+        },
+        "appMetrics": [
+          {
+            "type": "Browser",
+            "serviceName": null,
+            "workingSetMb": 185,
+            "privateMb": null
+          },
+          {
+            "type": "GPU",
+            "serviceName": "GPU",
+            "workingSetMb": 112,
+            "privateMb": null
+          },
+          {
+            "type": "Utility",
+            "serviceName": "network.mojom.NetworkService",
+            "workingSetMb": 68,
+            "privateMb": null
+          },
+          {
+            "type": "Tab",
+            "serviceName": null,
+            "workingSetMb": 152,
+            "privateMb": null
+          }
+        ]
+      },
+      {
+        "mode": "in-process",
+        "startedToReadyMs": 238,
+        "healthMs": 969,
+        "firstListingMs": 2152,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2929233,
+              "kind": "electron/probes/embed.mjs",
+              "rssMb": 186,
+              "pssMb": 131
+            },
+            {
+              "pid": 2929235,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 13
+            },
+            {
+              "pid": 2929236,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 13
+            },
+            {
+              "pid": 2929262,
+              "kind": "gpu-process",
+              "rssMb": 112,
+              "pssMb": 70
+            },
+            {
+              "pid": 2929265,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 67,
+              "pssMb": 25
+            },
+            {
+              "pid": 2929335,
+              "kind": "renderer",
+              "rssMb": 143,
+              "pssMb": 99
+            }
+          ],
+          "totalRssMb": 604,
+          "totalPssMb": 351
+        },
+        "appMetrics": [
+          {
+            "type": "Browser",
+            "serviceName": null,
+            "workingSetMb": 186,
+            "privateMb": null
+          },
+          {
+            "type": "GPU",
+            "serviceName": "GPU",
+            "workingSetMb": 112,
+            "privateMb": null
+          },
+          {
+            "type": "Utility",
+            "serviceName": "network.mojom.NetworkService",
+            "workingSetMb": 67,
+            "privateMb": null
+          },
+          {
+            "type": "Tab",
+            "serviceName": null,
+            "workingSetMb": 143,
+            "privateMb": null
+          }
+        ]
+      }
+    ],
+    "electron-child": [
+      {
+        "mode": "child",
+        "startedToReadyMs": 141,
+        "healthMs": 884,
+        "firstListingMs": 1909,
+        "transport": {
+          "entries": 10000,
+          "bodyBytes": 1777864,
+          "apiMedianMs": 266.5,
+          "staticHttpMedianMs": 29,
+          "ipcMedianMs": 63.200000286102295,
+          "ipcJsonTextMedianMs": 8.5
+        },
+        "memory": {
+          "processes": [
+            {
+              "pid": 2925782,
+              "kind": "electron/probes/embed.mjs",
+              "rssMb": 131,
+              "pssMb": 69
+            },
+            {
+              "pid": 2925784,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 12
+            },
+            {
+              "pid": 2925785,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 12
+            },
+            {
+              "pid": 2925812,
+              "kind": "gpu-process",
+              "rssMb": 110,
+              "pssMb": 68
+            },
+            {
+              "pid": 2925813,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 68,
+              "pssMb": 23
+            },
+            {
+              "pid": 2925816,
+              "kind": "server/dist/main.js",
+              "rssMb": 234,
+              "pssMb": 180
+            },
+            {
+              "pid": 2925867,
+              "kind": "renderer",
+              "rssMb": 303,
+              "pssMb": 257
+            }
+          ],
+          "totalRssMb": 942,
+          "totalPssMb": 621
+        },
+        "appMetrics": [
+          {
+            "type": "Browser",
+            "serviceName": null,
+            "workingSetMb": 131,
+            "privateMb": null
+          },
+          {
+            "type": "GPU",
+            "serviceName": "GPU",
+            "workingSetMb": 110,
+            "privateMb": null
+          },
+          {
+            "type": "Utility",
+            "serviceName": "network.mojom.NetworkService",
+            "workingSetMb": 68,
+            "privateMb": null
+          },
+          {
+            "type": "Tab",
+            "serviceName": null,
+            "workingSetMb": 303,
+            "privateMb": null
+          }
+        ]
+      },
+      {
+        "mode": "child",
+        "startedToReadyMs": 151,
+        "healthMs": 1054,
+        "firstListingMs": 2233,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2927110,
+              "kind": "electron/probes/embed.mjs",
+              "rssMb": 127,
+              "pssMb": 65
+            },
+            {
+              "pid": 2927112,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 12
+            },
+            {
+              "pid": 2927113,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 12
+            },
+            {
+              "pid": 2927140,
+              "kind": "gpu-process",
+              "rssMb": 112,
+              "pssMb": 69
+            },
+            {
+              "pid": 2927143,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 68,
+              "pssMb": 23
+            },
+            {
+              "pid": 2927144,
+              "kind": "server/dist/main.js",
+              "rssMb": 151,
+              "pssMb": 97
+            },
+            {
+              "pid": 2927215,
+              "kind": "renderer",
+              "rssMb": 152,
+              "pssMb": 105
+            }
+          ],
+          "totalRssMb": 706,
+          "totalPssMb": 383
+        },
+        "appMetrics": [
+          {
+            "type": "Browser",
+            "serviceName": null,
+            "workingSetMb": 127,
+            "privateMb": null
+          },
+          {
+            "type": "GPU",
+            "serviceName": "GPU",
+            "workingSetMb": 112,
+            "privateMb": null
+          },
+          {
+            "type": "Utility",
+            "serviceName": "network.mojom.NetworkService",
+            "workingSetMb": 68,
+            "privateMb": null
+          },
+          {
+            "type": "Tab",
+            "serviceName": null,
+            "workingSetMb": 152,
+            "privateMb": null
+          }
+        ]
+      },
+      {
+        "mode": "child",
+        "startedToReadyMs": 257,
+        "healthMs": 1426,
+        "firstListingMs": 3207,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2927847,
+              "kind": "electron/probes/embed.mjs",
+              "rssMb": 127,
+              "pssMb": 65
+            },
+            {
+              "pid": 2927849,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 12
+            },
+            {
+              "pid": 2927850,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 12
+            },
+            {
+              "pid": 2927878,
+              "kind": "gpu-process",
+              "rssMb": 112,
+              "pssMb": 69
+            },
+            {
+              "pid": 2927879,
+              "kind": "server/dist/main.js",
+              "rssMb": 151,
+              "pssMb": 97
+            },
+            {
+              "pid": 2927880,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 68,
+              "pssMb": 23
+            },
+            {
+              "pid": 2927994,
+              "kind": "renderer",
+              "rssMb": 142,
+              "pssMb": 95
+            }
+          ],
+          "totalRssMb": 696,
+          "totalPssMb": 373
+        },
+        "appMetrics": [
+          {
+            "type": "Browser",
+            "serviceName": null,
+            "workingSetMb": 127,
+            "privateMb": null
+          },
+          {
+            "type": "GPU",
+            "serviceName": "GPU",
+            "workingSetMb": 112,
+            "privateMb": null
+          },
+          {
+            "type": "Utility",
+            "serviceName": "network.mojom.NetworkService",
+            "workingSetMb": 68,
+            "privateMb": null
+          },
+          {
+            "type": "Tab",
+            "serviceName": null,
+            "workingSetMb": 142,
+            "privateMb": null
+          }
+        ]
+      },
+      {
+        "mode": "child",
+        "startedToReadyMs": 191,
+        "healthMs": 1068,
+        "firstListingMs": 2082,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2928781,
+              "kind": "electron/probes/embed.mjs",
+              "rssMb": 127,
+              "pssMb": 65
+            },
+            {
+              "pid": 2928787,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 12
+            },
+            {
+              "pid": 2928788,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 12
+            },
+            {
+              "pid": 2928820,
+              "kind": "gpu-process",
+              "rssMb": 112,
+              "pssMb": 69
+            },
+            {
+              "pid": 2928821,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 67,
+              "pssMb": 23
+            },
+            {
+              "pid": 2928823,
+              "kind": "server/dist/main.js",
+              "rssMb": 151,
+              "pssMb": 97
+            },
+            {
+              "pid": 2928901,
+              "kind": "renderer",
+              "rssMb": 143,
+              "pssMb": 95
+            }
+          ],
+          "totalRssMb": 696,
+          "totalPssMb": 373
+        },
+        "appMetrics": [
+          {
+            "type": "Browser",
+            "serviceName": null,
+            "workingSetMb": 127,
+            "privateMb": null
+          },
+          {
+            "type": "GPU",
+            "serviceName": "GPU",
+            "workingSetMb": 112,
+            "privateMb": null
+          },
+          {
+            "type": "Utility",
+            "serviceName": "network.mojom.NetworkService",
+            "workingSetMb": 67,
+            "privateMb": null
+          },
+          {
+            "type": "Tab",
+            "serviceName": null,
+            "workingSetMb": 143,
+            "privateMb": null
+          }
+        ]
+      },
+      {
+        "mode": "child",
+        "startedToReadyMs": 148,
+        "healthMs": 865,
+        "firstListingMs": 1474,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2929419,
+              "kind": "electron/probes/embed.mjs",
+              "rssMb": 126,
+              "pssMb": 65
+            },
+            {
+              "pid": 2929421,
+              "kind": "zygote",
+              "rssMb": 48,
+              "pssMb": 12
+            },
+            {
+              "pid": 2929422,
+              "kind": "zygote",
+              "rssMb": 47,
+              "pssMb": 12
+            },
+            {
+              "pid": 2929455,
+              "kind": "gpu-process",
+              "rssMb": 111,
+              "pssMb": 68
+            },
+            {
+              "pid": 2929459,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 67,
+              "pssMb": 23
+            },
+            {
+              "pid": 2929465,
+              "kind": "server/dist/main.js",
+              "rssMb": 150,
+              "pssMb": 97
+            },
+            {
+              "pid": 2929516,
+              "kind": "renderer",
+              "rssMb": 156,
+              "pssMb": 109
+            }
+          ],
+          "totalRssMb": 705,
+          "totalPssMb": 386
+        },
+        "appMetrics": [
+          {
+            "type": "Browser",
+            "serviceName": null,
+            "workingSetMb": 126,
+            "privateMb": null
+          },
+          {
+            "type": "GPU",
+            "serviceName": "GPU",
+            "workingSetMb": 111,
+            "privateMb": null
+          },
+          {
+            "type": "Utility",
+            "serviceName": "network.mojom.NetworkService",
+            "workingSetMb": 67,
+            "privateMb": null
+          },
+          {
+            "type": "Tab",
+            "serviceName": null,
+            "workingSetMb": 156,
+            "privateMb": null
+          }
+        ]
+      }
+    ],
+    "browser": [
+      {
+        "mode": "browser",
+        "healthMs": 1175,
+        "firstListingMs": 3136,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2926341,
+              "kind": "server/dist/main.js",
+              "rssMb": 156,
+              "pssMb": 122
+            },
+            {
+              "pid": 2926416,
+              "kind": "chrome",
+              "rssMb": 157,
+              "pssMb": 81
+            },
+            {
+              "pid": 2926438,
+              "kind": "zygote",
+              "rssMb": 63,
+              "pssMb": 18
+            },
+            {
+              "pid": 2926439,
+              "kind": "zygote",
+              "rssMb": 63,
+              "pssMb": 13
+            },
+            {
+              "pid": 2926464,
+              "kind": "gpu-process",
+              "rssMb": 119,
+              "pssMb": 66
+            },
+            {
+              "pid": 2926465,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 95,
+              "pssMb": 37
+            },
+            {
+              "pid": 2926470,
+              "kind": "utility:storage.mojom.StorageService",
+              "rssMb": 43,
+              "pssMb": 8
+            },
+            {
+              "pid": 2926524,
+              "kind": "renderer",
+              "rssMb": 100,
+              "pssMb": 39
+            },
+            {
+              "pid": 2926532,
+              "kind": "renderer",
+              "rssMb": 58,
+              "pssMb": 15
+            },
+            {
+              "pid": 2926534,
+              "kind": "renderer",
+              "rssMb": 187,
+              "pssMb": 117
+            }
+          ],
+          "totalRssMb": 1041,
+          "totalPssMb": 516
+        }
+      },
+      {
+        "mode": "browser",
+        "healthMs": 705,
+        "firstListingMs": 2322,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2927333,
+              "kind": "server/dist/main.js",
+              "rssMb": 158,
+              "pssMb": 125
+            },
+            {
+              "pid": 2927352,
+              "kind": "chrome",
+              "rssMb": 157,
+              "pssMb": 82
+            },
+            {
+              "pid": 2927363,
+              "kind": "zygote",
+              "rssMb": 63,
+              "pssMb": 18
+            },
+            {
+              "pid": 2927364,
+              "kind": "zygote",
+              "rssMb": 63,
+              "pssMb": 13
+            },
+            {
+              "pid": 2927387,
+              "kind": "gpu-process",
+              "rssMb": 120,
+              "pssMb": 66
+            },
+            {
+              "pid": 2927390,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 96,
+              "pssMb": 37
+            },
+            {
+              "pid": 2927397,
+              "kind": "utility:storage.mojom.StorageService",
+              "rssMb": 43,
+              "pssMb": 8
+            },
+            {
+              "pid": 2927437,
+              "kind": "renderer",
+              "rssMb": 101,
+              "pssMb": 39
+            },
+            {
+              "pid": 2927451,
+              "kind": "renderer",
+              "rssMb": 60,
+              "pssMb": 15
+            },
+            {
+              "pid": 2927452,
+              "kind": "renderer",
+              "rssMb": 187,
+              "pssMb": 115
+            }
+          ],
+          "totalRssMb": 1048,
+          "totalPssMb": 518
+        }
+      },
+      {
+        "mode": "browser",
+        "healthMs": 1066,
+        "firstListingMs": 3096,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2928187,
+              "kind": "server/dist/main.js",
+              "rssMb": 156,
+              "pssMb": 124
+            },
+            {
+              "pid": 2928225,
+              "kind": "chrome",
+              "rssMb": 157,
+              "pssMb": 81
+            },
+            {
+              "pid": 2928232,
+              "kind": "zygote",
+              "rssMb": 63,
+              "pssMb": 18
+            },
+            {
+              "pid": 2928233,
+              "kind": "zygote",
+              "rssMb": 63,
+              "pssMb": 13
+            },
+            {
+              "pid": 2928257,
+              "kind": "gpu-process",
+              "rssMb": 119,
+              "pssMb": 66
+            },
+            {
+              "pid": 2928258,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 96,
+              "pssMb": 37
+            },
+            {
+              "pid": 2928264,
+              "kind": "utility:storage.mojom.StorageService",
+              "rssMb": 43,
+              "pssMb": 9
+            },
+            {
+              "pid": 2928305,
+              "kind": "renderer",
+              "rssMb": 100,
+              "pssMb": 39
+            },
+            {
+              "pid": 2928331,
+              "kind": "renderer",
+              "rssMb": 59,
+              "pssMb": 15
+            },
+            {
+              "pid": 2928333,
+              "kind": "renderer",
+              "rssMb": 185,
+              "pssMb": 114
+            }
+          ],
+          "totalRssMb": 1041,
+          "totalPssMb": 516
+        }
+      },
+      {
+        "mode": "browser",
+        "healthMs": 898,
+        "firstListingMs": 2962,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2929001,
+              "kind": "server/dist/main.js",
+              "rssMb": 162,
+              "pssMb": 129
+            },
+            {
+              "pid": 2929033,
+              "kind": "chrome",
+              "rssMb": 158,
+              "pssMb": 82
+            },
+            {
+              "pid": 2929040,
+              "kind": "zygote",
+              "rssMb": 63,
+              "pssMb": 18
+            },
+            {
+              "pid": 2929041,
+              "kind": "zygote",
+              "rssMb": 63,
+              "pssMb": 13
+            },
+            {
+              "pid": 2929068,
+              "kind": "gpu-process",
+              "rssMb": 119,
+              "pssMb": 66
+            },
+            {
+              "pid": 2929069,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 95,
+              "pssMb": 37
+            },
+            {
+              "pid": 2929081,
+              "kind": "utility:storage.mojom.StorageService",
+              "rssMb": 42,
+              "pssMb": 8
+            },
+            {
+              "pid": 2929117,
+              "kind": "renderer",
+              "rssMb": 101,
+              "pssMb": 39
+            },
+            {
+              "pid": 2929143,
+              "kind": "renderer",
+              "rssMb": 59,
+              "pssMb": 15
+            },
+            {
+              "pid": 2929144,
+              "kind": "renderer",
+              "rssMb": 186,
+              "pssMb": 114
+            }
+          ],
+          "totalRssMb": 1048,
+          "totalPssMb": 521
+        }
+      },
+      {
+        "mode": "browser",
+        "healthMs": 798,
+        "firstListingMs": 2446,
+        "memory": {
+          "processes": [
+            {
+              "pid": 2929604,
+              "kind": "server/dist/main.js",
+              "rssMb": 157,
+              "pssMb": 137
+            },
+            {
+              "pid": 2929731,
+              "kind": "chrome",
+              "rssMb": 157,
+              "pssMb": 81
+            },
+            {
+              "pid": 2929739,
+              "kind": "zygote",
+              "rssMb": 65,
+              "pssMb": 19
+            },
+            {
+              "pid": 2929740,
+              "kind": "zygote",
+              "rssMb": 63,
+              "pssMb": 13
+            },
+            {
+              "pid": 2929770,
+              "kind": "gpu-process",
+              "rssMb": 121,
+              "pssMb": 68
+            },
+            {
+              "pid": 2929772,
+              "kind": "utility:network.mojom.NetworkService",
+              "rssMb": 96,
+              "pssMb": 37
+            },
+            {
+              "pid": 2929775,
+              "kind": "utility:storage.mojom.StorageService",
+              "rssMb": 43,
+              "pssMb": 8
+            },
+            {
+              "pid": 2929817,
+              "kind": "renderer",
+              "rssMb": 100,
+              "pssMb": 39
+            },
+            {
+              "pid": 2929839,
+              "kind": "renderer",
+              "rssMb": 59,
+              "pssMb": 15
+            },
+            {
+              "pid": 2929841,
+              "kind": "renderer",
+              "rssMb": 185,
+              "pssMb": 114
+            }
+          ],
+          "totalRssMb": 1046,
+          "totalPssMb": 531
+        }
+      }
+    ]
+  },
+  "summary": {
+    "electron-in-process": {
+      "okRuns": 5,
+      "healthMedianMs": 969,
+      "firstListingMedianMs": 2152,
+      "firstListingRunsMs": [1400, 2130, 2387, 2245, 2152],
+      "totalRssMedianMb": 614,
+      "totalPssMedianMb": 360
+    },
+    "electron-child": {
+      "okRuns": 5,
+      "healthMedianMs": 1054,
+      "firstListingMedianMs": 2082,
+      "firstListingRunsMs": [1909, 2233, 3207, 2082, 1474],
+      "totalRssMedianMb": 705,
+      "totalPssMedianMb": 383
+    },
+    "browser": {
+      "okRuns": 5,
+      "healthMedianMs": 898,
+      "firstListingMedianMs": 2962,
+      "firstListingRunsMs": [3136, 2322, 3096, 2962, 2446],
+      "totalRssMedianMb": 1046,
+      "totalPssMedianMb": 518
+    }
+  }
+}
