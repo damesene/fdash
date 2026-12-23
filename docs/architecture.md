@@ -90,7 +90,9 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   ADR-0032; `client`: the core's API, `jobs`: the user's jobs as the shell knows them,
   `reloadJobs`: read them again, `plugins`, `download`, `sharedFiles`: `Platform.sharedFiles`,
   `pickFolder`: the core's folder picker, `isWritable`: by the roots known now, `upload`: the
-  core's upload path with its question about existing names).
+  core's upload path with its question about existing names). A module shows a command as an
+  item through `commandItem` and `commandChoiceAction` (`apps/web/src/modules/command-items.ts`),
+  which take the icon and whether it can run from `commandState` (B3, `command-items.test.ts`).
 - dependency-cruiser enforces it: outside `modules/<name>/` a module is imported only through its
   `index.ts` (`module-entry-only`), and modules reach each other only through their entries
   (`modules-isolated`). `pnpm check:module-removal <name>` (`tooling/check/module-removal.mjs`)

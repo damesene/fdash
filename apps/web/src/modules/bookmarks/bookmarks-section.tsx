@@ -1,5 +1,6 @@
-import { ChoiceList, FieldGroup, Glyph } from "@fdash-app/ui-kit";
+import { ChoiceList, FieldGroup } from "@fdash-app/ui-kit";
 import { BOOKMARK_ROW_ITEMS, bookmarkId } from "@fdash-app/web-core";
+import { commandChoiceAction } from "../command-items.ts";
 import type { PlacesSectionProps } from "../web-module.ts";
 import type { BookmarksState } from "./bookmarks-state.ts";
 
@@ -14,7 +15,7 @@ export interface BookmarksSectionProps extends PlacesSectionProps {
  * named with the bookmark ("Remove Movies") and run by id with it as `targetItem`.
  */
 export function BookmarksSection({ runtime, open }: BookmarksSectionProps) {
-  const { t, commandState, run } = runtime.host;
+  const { t } = runtime.host;
   const bookmarks = runtime.bookmarks;
   return (
     <FieldGroup label={t("bookmarks.bookmarks")}>
@@ -47,16 +48,12 @@ export function BookmarksSection({ runtime, open }: BookmarksSectionProps) {
               id: target.targetItem,
               label: name,
               onSelect: () => open(bookmark.path),
-              actions: BOOKMARK_ROW_ITEMS.map((item) => {
-                const state = commandState(item.commandId, target);
-                return {
-                  id: item.commandId,
+              actions: BOOKMARK_ROW_ITEMS.map((item) =>
+                commandChoiceAction(runtime.host, item.commandId, {
                   label: t(item.labelKey, { name }),
-                  icon: <Glyph source={state.icon} />,
-                  disabled: !state.enabled,
-                  onSelect: () => run(item.commandId, target),
-                };
-              }),
+                  extra: target,
+                }),
+              ),
             };
           })}
         />
