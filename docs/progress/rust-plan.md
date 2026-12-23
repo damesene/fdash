@@ -1,0 +1,387 @@
+# Rust core: plan
+
+The complete core of fdash in Rust, workers included, on the branch `rust-core`. Decision and scope:
+[ADR-0021](../adr/0021-rust-core-migration-path.md), last amendment. Allowed differences from the
+Node core: [ADR-0040](../adr/0040-differences-of-the-rust-core.md). Everything else behaves as the
+Node core does; its TypeScript code and tests are the specification.
+
+Facts marked **(probe)** were tried on 2026-12-24 with the real schemas or processes, on Windows 11 and
+in a Linux container on it. Facts marked **(unverified)** were not.
+
+## 1. Before the start
+
+`rust-core` was made from `dev` at 4045f603. The foundation starts when:
+
+1. `perf/fs-calls` is in `dev` with green CI (section 10), and `dev` is merged into `rust-core`;
+2. a new Node baseline of the shipped bundle exists for Linux and Windows. The code can start without
+   it, the comparison cannot.
+
+`dev` is merged into `rust-core` (never rebased) before each phase. A behaviour change in `dev` that
+arrives this way is ported by the owner of the package it touches.
+
+## 2. Workspace
+
+Everything is in `rust/`, so TypeScript tools ignore one folder.
+
+| Crate               | Node counterpart             | May depend on (workspace)                                       | Third party                                                                                                |
+| ------------------- | ---------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `fdash-domain`      | `domain`                     | nothing                                                         | `thiserror`, `unicode-normalization`                                                                       |
+| `fdash-contracts`   | `contracts`                  | nothing                                                         | `serde`, `serde_json`, `regress`, `ryu-js`                                                                 |
+| `fdash-application` | `application`                | domain                                                          | `async-trait`, `futures-util`, `tokio` with the feature `sync` only                                        |
+| `fdash-core-api`    | `core-api`                   | domain, application, contracts                                  | `serde_json`, `futures-util`                                                                               |
+| `fdash-os`          | none (ADR-0040, 6)           | nothing                                                         | `rustix`, `windows-sys`, `libc`                                                                            |
+| `fdash-adapters`    | `adapters-node`              | domain, application, contracts, core-api (`wire`), os           | `tokio`, `rusqlite`, `serde-saphyr`, `ureq`, `sha2`, `hmac`, `base64`, `uuid`, `flate2`, `semver`, `bytes` |
+| `fdash-job-runtime` | `job-runtime`                | domain, application, contracts, core-api (`wire`), adapters, os | `sha2`                                                                                                     |
+| `fdash-server`      | `apps/server`, `apps/worker` | all                                                             | `axum`, `tokio`, `http-body-util`, `percent-encoding`, `httpdate`                                          |
+
+Development only: `proptest`, `tempfile`, `insta`. The in-memory fakes of the ports are in
+`fdash-application` behind the feature `testing`.
+
+- `fdash_adapters::server` holds the persistence adapters. `fdash-job-runtime` must not name it (one
+  writer, principle 5).
+- `fdash-application` has no runtime: `tokio::sync` works in any. `cargo check -p fdash-application`
+  builds it with its own features only, so a use of `tokio::spawn` or `tokio::fs` fails there. A port
+  `TaskSpawner` starts background work.
+- All versions stand in `[workspace.dependencies]`, and the foundation declares every one of them, so
+  that parallel packages do not collide in `Cargo.lock`. A new dependency is a separate commit.
+- `edition = "2024"`, `rust-version = "1.100"`. CI pins 1.100.1. There is no `rust-toolchain.toml`,
+  because rustup would install another toolchain on every machine that enters the folder.
+
+### Build and checks
+
+- `pnpm check:rust` (`tooling/rust/check.mjs`): `cargo fmt --check`, `cargo clippy --workspace
+  --all-targets -- -D warnings`, `cargo test --workspace`, the check of `fdash-application` alone.
+- `pnpm check` has one more step, `rust`, that calls it. The step stores a hash of its inputs
+  (`rust/**`, the generated files, the vectors) after a pass and answers at once while they are the
+  same, so work on TypeScript does not wait for Rust. Without `cargo` it prints that it did not run and
+  passes; CI always runs it.
+- The rules of section 7 that need no compiler are TypeScript tests in `tooling/architecture`, and so
+  is the check that generated files are fresh. They run in today's Vitest without Rust.
+- CI: a job `rust` on Linux and Windows (check, `cargo-deny`), one on macOS (build and tests), and a
+  job that runs the conformance suite (section 8) against both cores. `rust-core` is added to the
+  branches that start CI. The required job `ci` waits for them.
+- Release profile: `lto = "thin"`, `codegen-units = 1`, `panic = "unwind"`, symbols stripped. A panic
+  must unwind so that one failed request does not end the server.
+- Image: a second build stage compiles `fdash-server`; the runtime image keeps Node, `apps/plugin-host`,
+  the plugins and the web assets, and drops the server and worker bundles.
+
+## 3. Types from the contracts
+
+**Decision: an own generator that walks the zod definitions** (`tooling/rust-codegen`, in the
+manner of `tooling/wit-codegen`), with committed output in `rust/crates/contracts/src/generated/`,
+`pnpm gen:rust-contracts` and a test that fails when it is stale.
+
+| Way                                   | Result with the real schemas **(probe)**                                                                                                                                                     | Verdict    |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| zod to JSON Schema to `typify` 0.11.0 | Fails on `PluginAssetParams` (a parameter named `*`). Without it 29,752 lines for 302 schemas. Union keys and zod's messages are not in the JSON Schema, so equal errors need another source | no         |
+| Own generator from zod definitions    | 302 schemas give 453 types in 4,282 lines; they compile and round trip. Of 7,780 valid values 7,709 came back equal, 65 without their defaults, 6 wrong (all `PluginRpcMessageSchema`)       | **chosen** |
+| Types by hand                         | Not tried. About 7,900 lines of contracts that change with every feature, and nothing that proves them equal                                                                                 | no         |
+
+The generator emits for each schema a serde type and a static table that describes the schema. The
+contracts use about 20 zod constructs and no refinements or transforms; the generator fails on
+one it does not know. Written by hand: the JSON-RPC envelope, and the field named `*`.
+
+**Order at each boundary:** parse the JSON, validate the value against the table, then make the type
+from it. The validator produces zod's issues (path, message, order), so the wire keeps
+`details.issues[{path, message}]`. **(probe)** An interpreter of about 70 lines gave the same verdict for
+27,931 of 27,960 values and an identical issue list for 27,494 (98.3 %). The rest has known causes: custom
+messages that the probe did not carry over, a required value of unknown type, and unions where only one
+branch matches so far. The acceptance limit is 100 % of the vectors.
+
+To take care of:
+
+- string lengths count UTF-16 units; 5 of about 31 patterns use lookahead, hence `regress`;
+- defaults are filled in by the validator, before the type is made;
+- `serde_json` refuses lone surrogates (`"\udc80"`), which `VfsPath` uses for bytes that are not
+  UTF-8 (ADR-0004). **(probe)** `deserialize_bytes` yields them, so names have their own type
+  `WireText`, holding generalised UTF-8. Writing them back is **(unverified)** and the first thing
+  the foundation solves. A plugin message with a lone surrogate elsewhere must not end the host;
+- integers are `i64` or `u64`; other numbers are `f64` written as JavaScript does (`1703`, not
+  `1703.0`);
+- names are sorted by UTF-16 units, not by bytes, or listings come in another order.
+
+## 4. Crates
+
+Versions, licences and dates are from crates.io on 2026-12-24. The licences are permissive (MIT,
+Apache-2.0, ISC and the like), so AGPL-3.0 allows them (ADR-0030); the last column names those that
+are neither MIT nor Apache-2.0. For CDLA-Permissive-2.0, a licence for data, this is **(unverified)**.
+
+| Purpose         | Crate (last release)                                                  | Reason                                                                                                                                                                 | Licence note                          |
+| --------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Async runtime   | `tokio` 1.55.0 (2026-12-20)                                           | What axum and hyper need; server only, never started in a worker                                                                                                       |                                       |
+| HTTP, WebSocket | `axum` 0.8.9 (2026-04-14) on `hyper` 1.13.1 (2026-12-07)              | Routing and upgrades without owning them. Its WebSocket is `tokio-tungstenite`. `fastwebsockets` has had no release since 2025-01                                      |                                       |
+| SQLite          | `rusqlite` 0.44.0 (2026-12-10), `bundled`                             | Synchronous like `node:sqlite`; the bundled library is the same on every platform. `sqlx` adds an async layer over one writer                                          |                                       |
+| JSON            | `serde` 1.0.230, `serde_json` 1.0.157                                 | Standard. `simd-json` and `sonic-rs` only if a profile shows JSON                                                                                                      |                                       |
+| Patterns        | `regress` 0.12.0 (2026-08-23)                                         | ECMAScript semantics with lookahead, which `regex` lacks                                                                                                               |                                       |
+| Numbers         | `ryu-js` 1.0.4 (2026-11-22)                                           | Writes numbers as JavaScript does                                                                                                                                      |                                       |
+| Errors          | `thiserror` 2.0.24                                                    | Typed errors. No `anyhow`: expected failures are domain errors                                                                                                         |                                       |
+| Configuration   | `serde-saphyr` 3.1.0 (2026-12-13)                                     | `serde_yaml` is deprecated. With `strict_booleans`, because by default `yes` and `on` are true **(probe)**. It also reads `1_000` as a number, Node as text: refuse it |                                       |
+| Unix calls      | `rustix` 1.1.7 (2026-12-22)                                           | Safe `openat2`, `statx`, `renameat2`, signals. `cap-std` hides the calls we count, and by its design an absolute link is an escape even into the root **(unverified)** |                                       |
+| Windows calls   | `windows-sys` 0.101.0 (2026-11-30)                                    | Raw bindings by Microsoft                                                                                                                                              |                                       |
+| HTTP client     | `ureq` 3.6.0 with `rustls` 0.23.49 (`ring`) and `webpki-roots` 1.0.12 | Blocking, for `http.fetch` in the worker. Mozilla's roots, as Node has them. Redirects off; decompression as in Node                                                   | `webpki-roots` is CDLA-Permissive-2.0 |
+| Hashes, tokens  | `sha2` 0.11.3, `hmac` 0.13.0, `base64` 0.23.1, `uuid` 1.30.0          | Pure Rust. Whether `sha2` is as fast as Node's OpenSSL is **(unverified)**                                                                                             |                                       |
+| Plugin packages | `flate2` 1.1.11 and an own zip reader                                 | Today's reader (`zip-extract.ts`) is strict on purpose; `zip` 9.10.1 accepts more                                                                                      |                                       |
+| Name filter     | `unicode-normalization` 0.1.26                                        | NFD as in `name-filter.ts`                                                                                                                                             | also Unicode-3.0                      |
+| Tests           | `proptest` 1.12.0, `insta` 1.49.0, `tempfile` 3.27.0                  |                                                                                                                                                                        |                                       |
+
+Not needed:
+
+- **images:** thumbnails are made by the renditions plugin in Node. The core only keeps the files and
+  their index;
+- **a file watcher:** the port has no implementation today;
+- **`tracing`:** the `Logger` port is implemented directly and writes the JSON lines of today's log;
+- **another allocator:** the system's. Trying `mimalloc` is a measurement of its own.
+
+The exact feature sets, and `cargo-deny`'s view of the whole tree, are **(unverified)** until the
+foundation declares them.
+
+## 5. Processes
+
+One executable, `fdash-server`. Without arguments it is the server; `fdash-server worker
+--fdash-job=<id>` is a job worker, also the one that cleans up. The worker mode starts no async runtime
+and opens no database.
+
+**One link for every child: Node's IPC channel**, as `child_process` speaks it, plus the two byte
+pipes of ADR-0014 with the same frames. Reasons: the plugin host needs it anyway, and with it the
+worker can be exchanged between the cores. The Rust worker runs under the Node server, so today's
+process tests check it long before the Rust server exists, and the gain of the worker and of the server
+can be measured apart. For this the Node launcher on `rust-core` starts an entry that is not
+JavaScript with `spawn` and an `ipc` stdio entry instead of `fork`; the worker protocol is the same.
+
+| Platform     | How the child gets the link                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux, macOS | Socket pairs on fds 3, 4 and 5, `NODE_CHANNEL_FD=3`, `NODE_CHANNEL_SERIALIZATION_MODE=json`, one JSON text per line. **(probe)** A plain Node child on Linux answered on fd 3, read fd 4, wrote fd 5 and saw the link close. The real plugin host was not run this way; macOS **(unverified)**                                                                                                                              |
+| Windows      | Own `CreateProcessW` with the C runtime's table of handles in `lpReserved2` and a list of inherited handles; fd 3 is an overlapped named pipe, 4 and 5 are synchronous. Each write on fd 3 starts with libuv's 16-byte frame (`1, 0, length, 0` as little-endian `u32`). **(probe)** Today's plugin host with the checksum plugin and `--permission` answered `lifecycle.hello` this way. Bytes on 4 and 5 **(unverified)** |
+
+- **Start.** Explicit environment (`childEnvironment` rules), all other handles closed, no console
+  window on Windows (`CREATE_NO_WINDOW`, as `dev` does since 26750d18). Its own process group, except a
+  sandbox, which stays in its worker's. On Windows the child starts suspended, enters its job object
+  and is resumed.
+- **Supervision.** Heartbeat 2 s, timeout 15 s, cancel grace 5 s, then SIGTERM, 3 s, SIGKILL to the
+  group; on restart 2 s. The messages and the rules for invalid ones are today's. Exit is seen through
+  `waitpid`, not through the closed pipe; bytes already in the pipe are read for up to 5 s after it.
+- **Server death.** A child ends when its link closes, and on Windows with the job object. No
+  `PR_SET_PDEATHSIG`: it follows the thread that started the child, not the process.
+- **Orphans** at startup: found by executable and `--fdash-job=<id>`, never by PID alone, killed, their
+  partial files removed by a worker.
+- **Plugin hosts.** The same Node flags (`--permission`, `--allow-fs-read`, `--max-old-space-size`),
+  the trust of the renditions plugin by package digest, crash policy, idle end and memory recycling.
+  `FDASH_NODE` names the Node executable (default `node` from the path).
+
+**Threads of the worker:** the file thread runs the job; a reader thread receives cancel, answers and
+`intentsRecorded`; a writer thread owns the channel; a heartbeat thread watches the file thread
+(ADR-0040, 2). They share atomics and bounded channels, no async code.
+
+**The server** runs tokio with at most 4 worker threads, one thread that owns SQLite and takes requests
+through a channel, and a pool for file calls (16 threads). `JobCoordinator` keeps its strict order: its
+state is behind one `tokio::sync::Mutex`, which is served first come, first served, as the promise
+chain is today.
+
+## 6. File access
+
+`BlockingVfs` (ADR-0040, 1) is implemented by `LocalVfs` over a small safe interface in `fdash-os`:
+open a folder, look up, list, open, create exclusively, rename, link, remove, sync, free space.
+
+- **Linux.** Open the root with `O_PATH`, then the parent folder with `openat2` and `RESOLVE_BENEATH |
+  RESOLVE_NO_MAGICLINKS`, then work with `*at` calls on that handle. **(probe)** In a container under
+  Docker's default profile `openat2` works, and `..` and absolute links out of the root fail with
+  `EXDEV`. An absolute link into the root fails too, although Node follows it: on `EXDEV` the path is
+  resolved as Node does, and the result opened from the root with `RESOLVE_NO_SYMLINKS`. On `ENOSYS` or
+  `EPERM` (old kernels, strict profiles) the walk below is used.
+- **macOS and fallback.** One `openat` with `O_NOFOLLOW | O_DIRECTORY` per name; links are read and
+  followed by us, inside the root, at most 40. **(unverified on macOS)**
+- **Windows.** `CreateFileW` with `FILE_FLAG_BACKUP_SEMANTICS`, `GetFinalPathNameByHandleW` on the opened
+  handle compared with the root's; items opened with `FILE_FLAG_OPEN_REPARSE_POINT`; rename and delete
+  through the handle (`SetFileInformationByHandle`). Long paths and reserved names as in
+  `platform-names.ts`. Flushing needs write access.
+- **The root is opened for each batch**, not kept open: a kept handle would block unmounting a
+  disk and go on using the old one after another is mounted there.
+- **Within a batch the parent handle is kept** (a folder listing, a group of steps in one folder). That
+  makes fewer calls than Node does, and is the kind of gain the comparison is about. The checks of
+  file-jobs.md stay.
+- **Listings** run as one task: read the names, look each up relative to the folder, count children
+  within today's budget, look at cancel between entries. When the first 64 lookups average over 1 ms
+  (a network disk), the rest is split among 4 tasks, as many as Node's thread pool runs. A listing
+  returns the whole folder with `complete: true`, as Node's does.
+- **Copies** read and write in chunks of at most 1 MiB with SHA-256 where Node computes it. No
+  `copy_file_range`, reflink or `CopyFileEx` in the first version (section 11).
+
+How the guarantees of [file-jobs.md](../architecture/file-jobs.md) are kept:
+
+| Guarantee                             | In Rust                                                                                                                                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Identity, `born`, hard links, lineage | `statx` on Linux, `fstatat` on macOS, `GetFileInformationByHandleEx` on Windows. The strings are those of Node (`local:dev:ino`), a creation time equal to the change time or 0 is unknown |
+| Two views of one folder               | The same marker files and lookups (`FolderViews`, `FolderMarkers`)                                                                                                                         |
+| Safe write                            | Partial file created exclusively, written, checked through its handle, renamed; `RENAME_NOREPLACE` where there is no overwrite, else today's check                                         |
+| Last check of a moved source          | The same, immediately before the removal                                                                                                                                                   |
+| Steps recorded before they begin      | The file thread sends `stepsIntended` and waits for `intentsRecorded`. Ended steps leave first on the same channel                                                                         |
+| Groups of 64 steps or 8 MiB, one sync | The same `StepWindow`; the files of a group are synced by up to 4 threads, then each folder once                                                                                           |
+| Resume                                | The table of file-jobs.md row by row, as one function that returns an enum                                                                                                                 |
+| Cancel                                | An atomic flag, looked at before each call and between chunks. A failed or cancelled group still finishes copies already made                                                              |
+| Hung disk                             | The watched heartbeat, the kill, the 10 s limit for removing partial files (ADR-0039)                                                                                                      |
+
+## 7. Quality rules
+
+| Rule                                                                                                                                     | Enforced by                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `rustfmt` with defaults                                                                                                                  | `cargo fmt --check`                                                                |
+| clippy `all` and `pedantic` as errors in `[workspace.lints]`; an exception is one lint with a reason (`allow_attributes_without_reason`) | clippy                                                                             |
+| No panics for expected errors: `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `indexing_slicing` denied outside tests   | clippy                                                                             |
+| `unsafe_code` forbidden in every crate except `fdash-os`; there each block has a `SAFETY` comment and `unsafe_op_in_unsafe_fn` is denied | rustc, clippy `undocumented_unsafe_blocks`                                         |
+| Expected failures are `Result<T, DomainError>`. A panic in a request is a 500 and a log line, in a worker a crashed job                  | review, a test for each                                                            |
+| No blocking file calls in async code: `std::fs` and `std::process` disallowed outside `fdash-os`, startup and tests                      | clippy `disallowed_methods`                                                        |
+| Clock, random numbers and environment only in adapters and startup                                                                       | the same                                                                           |
+| Crate dependencies as in section 2; `fdash_adapters::server` not used by the job runtime; third-party crates only where listed           | `tooling/architecture/src/rust-workspace.test.ts`, reads the manifests and sources |
+| Files up to 300 lines without blank lines, comments and `#[cfg(test)]` modules; generated files exempt; no em dash                       | the same test                                                                      |
+| Licences and advisories: allow-list, no unknown sources, no duplicates of large crates                                                   | `cargo-deny` 0.22.3 in CI; locally only when installed                             |
+| Licence texts of what ships                                                                                                              | `cargo-about` 0.9.3 at release, in `THIRD-PARTY-NOTICES.md`                        |
+
+Unit tests stand in the file they test; tests with files, processes or a database in the crate's
+`tests/`. Names follow the TypeScript code (`JobCoordinator`, `step_window.rs`) so that both can be
+read side by side, and each module's first line names its counterpart. AGENTS.md gets a section with
+these rules from the foundation, on `rust-core` only.
+
+## 8. Tests
+
+**Three sources of truth**, in the order in which they help:
+
+1. **Vectors.** TypeScript writes inputs and results to `rust/vectors/*.json`, a test keeps them fresh,
+   Rust reads them: contract validation, path parsing and text form, name rules and suggested names,
+   numbered names, name filter, plan validation, query decoding, ranges, resume decisions.
+2. **Conformance suite.** `tooling/conformance`, Vitest over HTTP and WebSocket against a started core:
+   `pnpm test:conformance --core node|rust`. Every case runs against both. A case that only one core
+   passes is a bug in one of them or a line in ADR-0040.
+3. **Today's process tests and the e2e suite**, with the executable exchanged.
+
+| Existing tests                                                                                                                                | Use                                                                                                                    | Package |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------- |
+| `packages/domain` (25 files), `packages/contracts` (19)                                                                                       | Vectors, property tests translated to `proptest`                                                                       | F       |
+| `packages/application` (41), with the same fakes                                                                                              | Translated test by test: the main specification of coordinator and use cases, with the deny-all probe of each use case | B, C    |
+| `adapters-node/src/vfs` (`local-vfs-provider`, `local-mutations`, `overlapping-roots`, `write-new-file`, ...)                                 | Translated, on real folders                                                                                            | A       |
+| `job-runtime/src/executor`, `job-runtime/src/plugin-task`                                                                                     | Translated. The kill matrix is below                                                                                   | A, E    |
+| `adapters-node/src/persistence`, `storage`, `config`, `renditions`, `plans`                                                                   | Translated                                                                                                             | B       |
+| `adapters-node/src/process`, `plugins`                                                                                                        | Translated, with today's plugin host as the child                                                                      | E       |
+| `apps/worker/src/main.process.test.ts`, `apps/server/src/jobs/*.process.test.ts`, `plugins/plugin-tasks`, `plugin-mounts`, `plugin-downloads` | Unchanged against the Node server with the Rust worker (`FDASH_TEST_WORKER_ENTRY`, read by `isolation-core.ts`)        | A, E    |
+| `apps/server/src/transport/http/**`, `transport/ws/register-event-socket.test.ts`                                                             | They use in-process fakes. What can be seen from outside moves to the conformance suite; the rest is translated        | D       |
+| `apps/server/src/composition/start-core.process.test.ts`, `plugins/*.process.test.ts`                                                         | Moved to the conformance suite: start, restart with code 75, end with code 0, crash and recycling of hosts             | D, E, I |
+| `e2e/` (Chromium, desktop and Android profile)                                                                                                | Unchanged. `FDASH_E2E_CORE=rust` lets `playwright.config.ts` start the executable under the same supervisor            | I       |
+| `e2e/electron`, `transport/fetch`                                                                                                             | Not used: the desktop app embeds the Node core                                                                         |         |
+
+**Kill matrix.** The 13 plans of `killed-plan-cases.ts` (`perf/fs-calls`) become data in
+`rust/vectors/killed-plans.json`. The Rust test ends the executor before and after every change of a
+plan, resumes, also after a second kill, and expects the files of an undisturbed run. It runs over the
+in-memory file system and over real folders. A process test then kills the real worker (SIGKILL, on Windows
+`TerminateProcess`) at random points under both servers.
+
+**Mixed runs.** Conformance and bench run in three combinations: Node server and Node worker, Node
+server and Rust worker, Rust server and Rust worker.
+
+## 9. Work packages
+
+### F: foundation (one agent, first)
+
+In this order, each a commit that passes `pnpm check`:
+
+1. **Workspace** with all crates, dependencies and lints, `tooling/rust/check.mjs`, the `rust` step, CI,
+   the architecture test, `cargo-deny` configuration, the AGENTS.md section, `.gitignore` for
+   `rust/target`.
+2. **`fdash-contracts` complete:** generator, validator, vectors at 100 %, `WireText` in both
+   directions, the route table (method, path, limits, mutating) of all 63 routes.
+3. **`fdash-domain` complete:** `DomainError`, paths, names, plans, jobs, steps, all services.
+4. **Ports:** every interface of `packages/application/src/ports/` as a trait, plus `BlockingVfs` and
+   `TaskSpawner`, with the promises of the TypeScript comments. Async ports use `async-trait`, because
+   they are used as `Arc<dyn Port>`. Fakes of all of them behind `testing`.
+5. **Use case signatures:** the input, output and constructor of each use case in its final file, with
+   a body that returns `UNSUPPORTED`. A test lists the bodies still missing; each package shortens
+   the list. This lets D work beside B and C.
+6. **`fdash-os`: starting a child and the link** on Linux and Windows, proven by a test against today's
+   plugin host including bytes in both directions, and by an echo worker under the Node server.
+   This is the riskiest part, so it is not left to a package.
+7. **`fdash-server`** that reads its mode and environment and ends cleanly, and
+   `tooling/conformance` with the harness and one case (health) that passes with the Node core.
+
+Done when: `pnpm check` passes on Windows and Linux, no port or shared type is missing in the lists of
+the packages below, and an agent can start each package without editing another one's files.
+
+### Parallel packages (after F)
+
+| Package                        | Owns (in `rust/crates/`)                                                                                                                                                                                                     | Builds on                                           | Done when                                                                                                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A Files and worker**         | `os/src/fs/`, `adapters/src/vfs/`, `job-runtime/src/executor/`, `job-runtime/src/worker_runtime/`, `server/src/worker/`                                                                                                      | `BlockingVfs`, worker messages, link                | Translated vfs and executor tests and the kill matrix pass on Linux and Windows; the process tests of `apps/server/src/jobs` pass with the Rust worker under the Node server  |
+| **B Storage and plugin logic** | `adapters/src/server/` (SQLite, JSON files, plans), `adapters/src/config/`, `adapters/src/renditions/`, `application/src/plugins/`, `application/src/renditions/`, use cases for plugins, settings, user data and renditions | repository ports, `PluginHostPool` fake             | Translated tests pass; a database and user files written by the Node core of the same version are read, and the other way round                                               |
+| **C Jobs and files logic**     | `application/src/jobs/`, `mounts/`, `idempotency/`, use cases for files, plans, drafts, jobs, uploads, downloads and restart, `createUseCases` with the access probes                                                        | `JobRepository`, `WorkerPool`, `RootRegistry` fakes | Translated tests pass, with the coordinator's order and restart tests; every use case has its deny-all probe                                                                  |
+| **D API and transport**        | `core-api/` (all, `wire` first), `server/src/http/`, `server/src/ws/`, `server/src/static_files/`, `tooling/conformance/src/`                                                                                                | use case signatures, fakes                          | Every route has its handler, statuses, headers and limits; the conformance cases of D pass against the Node core, and against the Rust core as far as the fakes allow         |
+| **E Processes and plugins**    | `adapters/src/process/`, `adapters/src/plugins/`, `job-runtime/src/plugin_sandbox/`, `job-runtime/src/plugin_task/`, `adapters/src/http/`                                                                                    | `fdash-os` link, plugin messages                    | Pool, supervision, orphans and hosts pass their translated tests with the real plugin host; plugin tasks, mounts and downloads run under the Node server with the Rust worker |
+
+Order between them:
+
+- D does `core-api/src/wire/` first and commits it early, because A, B and E use it at their boundaries.
+- E needs A's `worker_runtime` for the last part of its acceptance. A commits it, with the worker's
+  threads, before the executor is complete.
+- The merge order is D (`wire`), A, E, B, C, D, but each package merges as soon as it passes.
+- Each package has its own worktree and target folder. `Cargo.toml`, ports, `domain`, `contracts` and
+  `lib.rs` module lists belong to F. Who needs a change there makes it in a commit of its own, with
+  the reason, and merges it before going on; the main session tells the others.
+- E writes the pool against a scripted worker, C the coordinator against the fake pool. Neither waits for
+  the other.
+
+### I: integration (one agent, last)
+
+1. `server/src/composition/`: `start_core` in the order of `start-core.ts`, timers, shutdown, restart
+   (code 75), main. The list of missing use cases is empty.
+2. The whole conformance suite, the process tests, random kills, then e2e against the Rust core.
+3. The image, `pnpm bench:core` in all three combinations, first only to find defects.
+4. A review by an agent that did not write the code, against ADR-0040, file-jobs.md and the review
+   checklist.
+5. The comparison as in ADR-0021, with a profile of each scenario in which Rust is not faster. The
+   results go to the owner.
+
+## 10. Dependence on `perf/fs-calls`
+
+Read at 6762fb19. The plan takes these from it, so A must not start before it is merged:
+
+- ADR-0039 and its section in file-jobs.md: which calls are synchronous, hung disks, the 10 s limit;
+- `ReadOptions.now`, `OpenedContent.opened`, `ListOptions.childCounts`, and a `write` that answers
+  `ALREADY_EXISTS` before it reads. They are part of `BlockingVfs`;
+- worker protocol 11 with `synchronousFileCalls`; in Rust it only decides whether calls are watched;
+- partial files without a look first, times and mode of a copy from the opened file, an intent recorded
+  again when the source changed;
+- `killed-plan-cases.ts` and `fewer-calls.test.ts`. The numbers of the latter are an upper limit for Rust.
+
+Not taken: `FsCalls`, `SlowCalls` and `EventLoopTurns` exist only because of Node's event loop.
+
+## 11. Risks and fairness
+
+| Risk                                                                                     | Answer                                                                                     |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Node's IPC format on Windows is not a public contract and may change with a Node version | The test of F runs against the Node version that ships; the version is pinned in the image |
+| Subtle differences in file jobs lose files                                               | Kill matrix, process tests under both servers, no new shortcuts in the first version       |
+| The coordinator's order differs, because Rust tasks run in parallel                      | One fair lock, the translated tests of order, random kills                                 |
+| Lone surrogates, number format, sort order                                               | Vectors, solved in F before anything depends on them                                       |
+| `dev` moves on while two cores exist                                                     | Merge before each phase; the conformance suite shows what is missing                       |
+| macOS cannot be tried by hand                                                            | CI builds and tests it; no claim beyond that                                               |
+| Antivirus and disk cache distort file benchmarks                                         | Alternate the cores, same folders, medians, state the spread                               |
+
+What would make the comparison unfair:
+
+| In favour of Rust                                                                                                 | In favour of Node                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Comparing with the old baseline (`tsc` output, before `perf/fs-calls`)                                            | A debug build, or a Rust build without the release profile                                                              |
+| Paging in the listing scenarios, while Node returns the whole folder. Not done                                    | The plugin host in the memory figures: the same Node process in both. Report with and without                           |
+| Faster system calls that Node could use too (`copy_file_range`, reflink). A later step, measured apart            | `checksum-big-file` measures plugin code in Node under both cores. Marked as such                                       |
+| No response validation (ADR-0040, 7). Measure once with it turned on                                              | Stronger path checks and job objects, which Node does not have. Named, not subtracted                                   |
+| Fewer syncs, or a larger group. The same numbers are used                                                         | SQLite and OpenSSL builds differ (`rusqlite` bundles its own, `sha2` is pure Rust). Versions are recorded               |
+| Memory shared between server and worker of one executable. Real, but only visible as PSS, so the measure is named | Linux in WSL makes hand-offs between threads dear, which hurts Node; native Linux is needed for a statement about Linux |
+
+## 12. For the owner
+
+Work goes on with the defaults.
+
+| Question                                                                          | Default                                                                                     |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| What must the comparison show for Rust to replace the Node core?                  | No threshold; the owner decides from the results                                            |
+| How long may both cores live side by side?                                        | Until that decision; then one of them is removed                                            |
+| Does the desktop app get the Rust core?                                           | Not now; it would be a child process of the app, planned only if Rust replaces Node         |
+| Is macOS a supported platform of the Rust core?                                   | Built and tested in CI, not claimed as supported                                            |
+| May `rust-core` be pushed, so that CI runs on Linux, Windows and macOS?           | No; until then the Windows machine and a Linux container are used, and macOS stays untested |
+| May the Rust core later use faster copies than Node (reflink, `copy_file_range`)? | Only after the comparison, measured apart                                                   |

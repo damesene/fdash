@@ -1,0 +1,57 @@
+# ADR-0040: Where the Rust core differs from the Node core
+
+- **Status:** Proposed (2026-12-24)
+- **Date:** 2026-12-24
+
+## Context
+
+The Rust core (ADR-0021, amendment 2026-12-24) keeps the layers, ports, contracts and process
+boundaries of the Node core. In a few places a literal translation would be poor Rust, or the
+operating system offers more than Node exposes. Each such place is listed here, so that a difference
+that is not in this list is a bug.
+
+## Decision
+
+1. **The file port has a blocking form.** `VfsProvider` becomes `BlockingVfs`, with the same methods
+   and promises but plain function calls. The local provider and the job executor use it. The server
+   uses the asynchronous `VfsProvider`; an adapter runs a `BlockingVfs` on a bounded thread pool,
+   one task per listing or batch. A mounted archive in a worker implements `BlockingVfs` by waiting
+   for its sandbox's answer. Reason: the worker serves one job and has nothing else to do while it
+   waits (ADR-0039); an async runtime there would cost memory and hand-offs only.
+2. **The heartbeat has its own thread and watches the file thread.** In Node a hung synchronous call
+   stops the heartbeat by itself; a separate thread would hide it. The file thread therefore marks the
+   beginning and end of each watched call, and the heartbeat stops while one is running for longer than
+   a heartbeat interval. Watched are the calls that Node makes synchronously (metadata, small
+   files). Data of larger files and every `fsync` are not, because they may rightly take long.
+   With `jobs.synchronousFileCalls: false` nothing is watched. Node stops watching a root it found
+   slow (its 16 points); Rust has no such switch.
+3. **Files are opened relative to a directory handle.** Linux `openat2` with `RESOLVE_BENEATH`, an
+   `openat` walk without following links elsewhere, handles on Windows. This closes the race between
+   check and use that ADR-0004 accepts for Node. Results are the same: a link that stays in the root is
+   followed, one that leaves it is `OUTSIDE_ROOT`.
+4. **A killed process takes its children with it on Windows** (a job object per child). Node kills
+   the child alone, whose own children end when their link closes. Linux and macOS keep process groups.
+5. **One executable** with the modes `server` and `worker`, instead of two entries.
+6. **One more crate than layers:** `fdash-os` holds all `unsafe` code (system calls, starting
+   processes) behind a safe interface.
+7. **Responses are not validated at runtime in release builds.** Node checks each response against its
+   schema. In Rust the response types are generated from the same schemas; debug builds and tests
+   validate, and `FDASH_VALIDATE_RESPONSES=1` turns it on so that its cost can be measured.
+
+## Alternatives considered
+
+- **Asynchronous file calls in the worker** (`tokio::fs`): each call goes to a thread and back, the
+  cost ADR-0039 removed from Node.
+- **io_uring:** Linux only, often blocked in containers, and a second implementation of every call.
+- **Translating Node's path check** (`realpath`, compare, use): simpler, but keeps the race and makes
+  more calls for each file.
+- **A separate worker executable:** a smaller file, but two programs of nearly the same code; one
+  executable's pages are shared by all its processes.
+
+## Consequences
+
+- Shared black-box tests cannot tell the cores apart except for points 2 and 4, which have their own
+  tests.
+- Points 3 and 4 are stronger than in Node; point 7 is work the Rust core does not do. The comparison
+  names all three.
+- A new difference is added here in the same commit that makes it.
