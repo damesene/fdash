@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, matchesGlob, relative } from "node:path";
+import { join, matchesGlob } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { repoPath } from "./repo-path.ts";
 import { PERF_INCLUDE, TEST_SUITES, type TestSuite } from "./test-suites.ts";
 
 /**
@@ -29,7 +30,7 @@ function allTestFiles(dir: string): string[] {
     if (name === "node_modules" || name === "dist") return [];
     const path = join(absolute, name);
     if (statSync(path).isDirectory()) return allTestFiles(join(dir, name));
-    return TEST_FILE.test(name) ? [relative(repo, path)] : [];
+    return TEST_FILE.test(name) ? [repoPath(repo, path)] : [];
   });
 }
 

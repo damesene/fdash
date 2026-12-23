@@ -219,8 +219,9 @@ Additional rules:
 - Licences (ADR-0030): every `package.json` carries its SPDX `license`: `AGPL-3.0-or-later`, except
   `contracts` and `plugin-sdk` (and `templates/plugin`), which are `Apache-2.0` and never depend on
   an AGPL package (`tooling/architecture/src/licenses.test.ts`). Contributors sign `CLA.md`.
-- Tests that spawn processes write under `.test-tmp/` and keep Vitest at no more than 3 workers (the
-  OS temp directory may be memory-backed).
+- Tests that spawn processes write under `.test-tmp/` (the OS temp directory may be memory-backed).
+  Vitest takes its number of workers from the machine (`testWorkers`: 3 on small ones and in CI, up
+  to 12); `FDASH_TEST_WORKERS` overrides it when heavy runs share the machine.
 
 ## Styling
 

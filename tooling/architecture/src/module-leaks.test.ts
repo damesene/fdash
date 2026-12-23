@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MODULE_REGISTRY } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
@@ -11,6 +11,7 @@ import {
   moduleOnlyNamespaces,
   titleKeyNamespaces,
 } from "./module-leaks.ts";
+import { repoPath } from "./repo-path.ts";
 
 /** Feature modules are named only in their own folders (AGENTS.md "Features are modules"). */
 
@@ -21,7 +22,7 @@ function walk(dir: string): string[] {
     if (name === "node_modules" || name === "dist") return [];
     const path = join(dir, name);
     if (statSync(join(repo, path)).isDirectory()) return walk(path);
-    return /\.(?:tsx?|mjs)$/.test(name) ? [relative(repo, join(repo, path))] : [];
+    return /\.(?:tsx?|mjs)$/.test(name) ? [repoPath(repo, join(repo, path))] : [];
   });
 }
 

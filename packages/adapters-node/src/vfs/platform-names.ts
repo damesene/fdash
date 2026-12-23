@@ -25,6 +25,9 @@ export function platformNameProblem(bytes: Uint8Array, platform: NodeJS.Platform
     }
   }
   const text = Buffer.from(bytes).toString("utf8");
+  if (!Buffer.from(text, "utf8").equals(bytes)) {
+    return "is not valid UTF-8, which Windows cannot store";
+  }
   if (text.length > MAX_WINDOWS_NAME_UNITS) {
     return `longer than ${MAX_WINDOWS_NAME_UNITS} characters`;
   }

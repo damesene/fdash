@@ -9,7 +9,9 @@ const RENDITIONS = join(REPOSITORY, "plugins", "renditions");
 
 /** Builds the built-in renditions plugin (Vite) and copies its package into `dir/renditions`. */
 export async function installRenditionsPlugin(dir: string): Promise<string> {
-  await promisify(execFile)("pnpm", ["exec", "vite", "build"], { cwd: RENDITIONS, maxBuffer: 16 << 20 });
+  // Started through Node, not through pnpm, whose command on Windows is a script `execFile` cannot start.
+  const vite = join(REPOSITORY, "node_modules", "vite", "bin", "vite.js");
+  await promisify(execFile)(process.execPath, [vite, "build"], { cwd: RENDITIONS, maxBuffer: 16 << 20 });
   const folder = join(dir, "renditions");
   mkdirSync(folder, { recursive: true });
   cpSync(join(RENDITIONS, "manifest.json"), join(folder, "manifest.json"));

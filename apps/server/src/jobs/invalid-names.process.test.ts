@@ -10,7 +10,8 @@ import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 /**
  * Names a target root cannot store (G45) with a real worker process, real directories and the
  * real SQLite file: the share root is declared as following Windows name rules, so the worker's
- * scan finds `a?.txt` and `CON` and asks before writing anything.
+ * scan finds `a?.txt` and `CON` and asks before writing anything. Not on Windows, where no root can
+ * hold such a source.
  */
 /** The job's next unanswered question, or the job once it ended. */
 async function nextQuestionOrEnd(core: Core, id: JobId, answered: ReadonlySet<string>, timeoutMs = 15_000) {
@@ -27,7 +28,7 @@ async function nextQuestionOrEnd(core: Core, id: JobId, answered: ReadonlySet<st
   }
 }
 
-describe("names the target cannot store, in a real worker", () => {
+describe.skipIf(process.platform === "win32")("names the target cannot store, in a real worker", () => {
   let dir: TempDir;
   let isolated: IsolationCore | undefined;
 

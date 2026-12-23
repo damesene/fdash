@@ -13,7 +13,7 @@ import {
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { findWorkerOrphans, WORKER_JOB_ARG } from "@fdash-app/adapters-node";
+import { findWorkerOrphans, killProcessGroup, WORKER_JOB_ARG } from "@fdash-app/adapters-node";
 import { testPath as p } from "@fdash-app/application/testing";
 import type { Core } from "@fdash-app/core-api";
 import {
@@ -25,6 +25,7 @@ import {
   unwrap,
 } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { freezeProcess } from "../test-support/freeze-process.ts";
 import {
   createIsolationCore,
   type IsolationCore,
@@ -174,7 +175,7 @@ describe("jobs in real worker processes", () => {
     // took longer than 1.5 s on a loaded machine; 5 s still is 25 heartbeat intervals of 200 ms.
     const core = await start({ heartbeatTimeoutMs: 5_000 });
     const { id, pid } = await waitingJob(core);
-    process.kill(pid, "SIGSTOP");
+    freezeProcess(pid);
     const failed = await untilStatus(core, id, ["failed"]);
     expect(failed.job.error?.code).toBe("WORKER_UNRESPONSIVE");
     await untilNoWorker(id);
@@ -189,7 +190,7 @@ describe("jobs in real worker processes", () => {
     await untilNoWorker(polite.id);
 
     const stuck = await waitingJob(core);
-    process.kill(stuck.pid, "SIGSTOP");
+    freezeProcess(stuck.pid);
     unwrap(await core.useCases.cancelJob.execute(OWNER_IDENTITY, stuck.id));
     expect((await untilStatus(core, stuck.id, ["cancelled", "failed"])).job.status).toBe("cancelled");
     await untilNoWorker(stuck.id);
@@ -215,7 +216,7 @@ describe("jobs in real worker processes", () => {
       const watcher = watch(out, (_event, name) => {
         if (name?.startsWith(".fdash-partial-") === true) {
           // Killed as soon as the partial file exists: the worker is in the middle of writing it.
-          process.kill(-pid, "SIGKILL");
+          killProcessGroup(pid);
           watcher.close();
           resolve(name);
         }

@@ -1,6 +1,8 @@
+import { availableParallelism } from "node:os";
 import { defaultClientConditions, defaultServerConditions } from "vite";
 import { defineConfig } from "vitest/config";
 import { TEST_SUITES } from "./tooling/architecture/src/test-suites.ts";
+import { testWorkers } from "./tooling/architecture/src/test-workers.ts";
 
 // Workspace packages export their TypeScript sources under the "@fdash-app/source" condition, so tests
 // run against src/ without a build step.
@@ -19,8 +21,9 @@ export default defineConfig({
   test: {
     exclude: ["**/node_modules/**", "**/dist/**", "**/*.perf.test.{ts,tsx}"],
     environment: "node",
-    // The dev machine has 3 cores and 10 GB RAM shared with /tmp; keep parallelism modest.
-    maxWorkers: 3,
+    // By the machine: 3 on a small one and in CI, more on a workstation.
+    // biome-ignore lint/suspicious/noUndeclaredEnvVars: how many workers run never changes a result.
+    maxWorkers: testWorkers(availableParallelism(), process.env.FDASH_TEST_WORKERS),
     restoreMocks: true,
     unstubGlobals: true,
     unstubEnvs: true,

@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { processCommandLines } from "@fdash-app/adapters-node";
 import { testPath as p } from "@fdash-app/application/testing";
 import type { Core } from "@fdash-app/core-api";
 import { domainError, err, type JobId, OWNER_IDENTITY, ok, unwrap } from "@fdash-app/domain";
@@ -17,15 +17,10 @@ const context = (selection: readonly string[]) => ({
 });
 
 /** Process ids whose command line mentions `text` (the plugin's folder for sandboxes). */
-function processesWith(text: string): number[] {
-  try {
-    return execFileSync("pgrep", ["-f", text], { encoding: "utf8" })
-      .split("\n")
-      .filter((line) => line.trim() !== "")
-      .map(Number);
-  } catch {
-    return [];
-  }
+async function processesWith(text: string): Promise<number[]> {
+  return (await processCommandLines())
+    .filter(({ args }) => args.some((arg) => arg.includes(text)))
+    .map(({ pid }) => pid);
 }
 
 /**
@@ -166,15 +161,16 @@ describe.each(TEST_PLUGIN_RUNTIMES)(
           await core.useCases.invokePluginCommand.execute(OWNER_IDENTITY, "tasky", "tasky.echo", context([])),
         ),
       ).toMatchObject({ text: "selected 0" });
-      const hosts = processesWith(folder);
+      const hosts = await processesWith(folder);
       expect(hosts).toHaveLength(1);
       const [hostPid] = hosts;
       const hanging = await runTask(core, "hang");
       await untilStatus(core, hanging, ["running"]);
-      const sandboxes = () => processesWith(folder).filter((pid) => pid !== hostPid);
+      const sandboxes = async () => (await processesWith(folder)).filter((pid) => pid !== hostPid);
       const until = Date.now() + 10_000;
-      while (sandboxes().length < 1 && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
-      expect(sandboxes()).toHaveLength(1);
+      while ((await sandboxes()).length < 1 && Date.now() < until)
+        await new Promise((r) => setTimeout(r, 50));
+      expect(await sandboxes()).toHaveLength(1);
       const other = await runTask(core, "hash");
       expect((await untilStatus(core, other, ["succeeded", "failed"])).job.status).toBe("succeeded");
       unwrap(await core.useCases.cancelJob.execute(OWNER_IDENTITY, hanging));
@@ -182,9 +178,9 @@ describe.each(TEST_PLUGIN_RUNTIMES)(
         "cancelled",
       );
       const gone = Date.now() + 5_000;
-      while (sandboxes().length > 0 && Date.now() < gone) await new Promise((r) => setTimeout(r, 50));
-      expect(sandboxes()).toEqual([]);
-      expect(processesWith(folder)).toEqual([hostPid]);
+      while ((await sandboxes()).length > 0 && Date.now() < gone) await new Promise((r) => setTimeout(r, 50));
+      expect(await sandboxes()).toEqual([]);
+      expect(await processesWith(folder)).toEqual([hostPid]);
     });
 
     // A WebAssembly component has no process id and no file access to try (ADR-0037).

@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { firstShare, mixColours } from "./colour-mix.ts";
+import { repoPath } from "./repo-path.ts";
 import { THEME_CSS } from "./styling.ts";
 import {
   contrastRatio,
@@ -28,7 +29,8 @@ function walk(dir: string): string[] {
     if (name === "node_modules" || name === "dist") return [];
     const path = join(dir, name);
     if (statSync(join(repo, path)).isDirectory()) return walk(path);
-    return /\.(tsx?|css|html)$/.test(name) && path !== THEME_CSS ? [relative(repo, join(repo, path))] : [];
+    const file = repoPath(repo, join(repo, path));
+    return /\.(tsx?|css|html)$/.test(name) && file !== THEME_CSS ? [file] : [];
   });
 }
 

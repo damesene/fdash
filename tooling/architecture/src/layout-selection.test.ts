@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
@@ -11,6 +11,7 @@ import {
   LAYOUT_ALLOW_LIST,
   layoutReadViolations,
 } from "./layout-selection.ts";
+import { repoPath } from "./repo-path.ts";
 
 /** One layout selection point, no rendering branches on layout or input (AGENTS.md "Layout and input"). */
 
@@ -21,7 +22,7 @@ function walk(dir: string): string[] {
     if (name === "node_modules" || name === "dist" || name === "test-support") return [];
     const path = join(dir, name);
     if (statSync(join(repo, path)).isDirectory()) return walk(path);
-    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [relative(repo, join(repo, path))] : [];
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [repoPath(repo, join(repo, path))] : [];
   });
 }
 

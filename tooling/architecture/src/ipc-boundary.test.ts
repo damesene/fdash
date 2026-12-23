@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { repoPath } from "./repo-path.ts";
 
 /**
  * Inter-process links go through the `MessageTransport` port (ADR-0014): only the transport
@@ -21,7 +22,7 @@ function sourceFiles(dir: string): string[] {
     if (name === "node_modules" || name === "dist" || name === "test-fixtures") return [];
     const path = join(absolute, name);
     if (statSync(path).isDirectory()) return sourceFiles(join(dir, name));
-    return /\.(ts|tsx|mjs|js)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [relative(repo, path)] : [];
+    return /\.(ts|tsx|mjs|js)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [repoPath(repo, path)] : [];
   });
 }
 

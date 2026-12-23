@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync } from "node:fs";
 import { request as httpRequest, type IncomingMessage } from "node:http";
+import { connect } from "node:net";
 import { join } from "node:path";
 import {
   AllowAllAccessPolicy,
@@ -132,32 +133,31 @@ describe("upload limits and hostile uploads", () => {
 
     it("reads a refused body only up to a bound, then closes the connection", async () => {
       const total = 8 * REFUSED_BODY_DRAIN_BYTES;
-      const { request, answered } = raw("PUT", uploadUrl("flood.bin"), { "content-length": String(total) });
-      request.on("error", () => undefined);
-      let sent = 0;
-      let closed = false;
-      request.on("close", () => {
-        closed = true;
+      // A plain socket: once Node's HTTP client has its answer it may stop reporting that more can be
+      // sent (seen on Windows), and the flood would stall in the client.
+      const socket = connect({ host: "127.0.0.1", port: port() });
+      let answer = "";
+      socket.on("data", (data) => {
+        answer += data.toString();
       });
+      socket.on("error", () => undefined);
+      const closed = new Promise<void>((resolve) => socket.once("close", () => resolve()));
+      socket.write(
+        `PUT ${uploadUrl("flood.bin")} HTTP/1.1\r\nHost: 127.0.0.1\r\n${CSRF_HEADER}: 1\r\n` +
+          `Content-Type: application/octet-stream\r\nContent-Length: ${total}\r\n\r\n`,
+      );
+      let sent = 0;
       const chunk = Buffer.alloc(64 * 1024, 120);
-      while (sent < total && !closed && !request.destroyed) {
+      while (sent < total && !socket.destroyed) {
         sent += chunk.length;
-        if (!request.write(chunk)) {
-          await new Promise<void>((resolve) => {
-            const done = () => {
-              request.off("drain", done);
-              request.off("close", done);
-              resolve();
-            };
-            request.on("drain", done);
-            request.on("close", done);
-          });
+        if (!socket.write(chunk)) {
+          await Promise.race([closed, new Promise((resolve) => socket.once("drain", resolve))]);
         }
       }
-      const answer = await answered;
-      // The refusal was answered; the server stopped reading long before the announced length.
-      expect("status" in answer ? answer.status : 400).toBe(400);
-      expect(closed || request.destroyed).toBe(true);
+      // The refusal was answered; the server stopped reading long before the announced length. (A
+      // reset connection may lose the answer on its way.)
+      await closed;
+      if (answer !== "") expect(answer).toMatch(/^HTTP\/1\.1 400 /);
       expect(sent).toBeLessThan(total);
       nothingWritten();
     });
@@ -181,9 +181,16 @@ describe("upload limits and hostile uploads", () => {
         expect(response.statusCode, dir).toBeLessThan(500);
       }
       nothingWritten();
-      // A backslash is an ordinary character of a name here: the file stays in the folder.
-      expect((await put("/media/in", "..\\..\\x")).statusCode).toBe(200);
-      expect(readdirSync(join(media, "in"))).toEqual(["..\\..\\x"]);
+      const backslashes = await put("/media/in", "..\\..\\x");
+      if (process.platform === "win32") {
+        // A separator on Windows, which no name can hold: refused, never followed.
+        expect(backslashes.statusCode).toBe(400);
+        nothingWritten();
+      } else {
+        // An ordinary character of a name elsewhere: the file stays in the folder.
+        expect(backslashes.statusCode).toBe(200);
+        expect(readdirSync(join(media, "in"))).toEqual(["..\\..\\x"]);
+      }
     });
   });
 

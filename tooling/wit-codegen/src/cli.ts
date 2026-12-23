@@ -16,5 +16,7 @@ for (const file of files) {
   await writeFile(path, file.content);
 }
 const paths = files.map((file) => file.path);
-await promisify(execFile)("pnpm", ["exec", "biome", "check", "--write", ...paths], { cwd: REPOSITORY_ROOT });
+// Started through Node, not through pnpm, whose command on Windows is a script `execFile` cannot start.
+const biome = join(REPOSITORY_ROOT, "node_modules", "@biomejs", "biome", "bin", "biome");
+await promisify(execFile)(process.execPath, [biome, "check", "--write", ...paths], { cwd: REPOSITORY_ROOT });
 console.log(`Generated ${paths.length} files:\n${paths.join("\n")}`);

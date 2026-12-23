@@ -64,6 +64,7 @@ export {
   removePartialFiles,
 } from "./process/orphan-cleanup.ts";
 export { connectToParent } from "./process/parent-transport.ts";
+export { type ProcessCommandLine, processCommandLines } from "./process/process-command-lines.ts";
 export { SYSTEM_POOL_TIMERS } from "./process/system-pool-timers.ts";
 export type {
   ForkWorkerPoolOptions,

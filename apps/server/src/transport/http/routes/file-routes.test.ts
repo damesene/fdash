@@ -22,10 +22,16 @@ import { createCore } from "@fdash-app/core-api";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { jobTestDeps } from "../../../test-support/job-test-deps.ts";
+import { POSIX_NAMES, SYMLINKS } from "../../../test-support/platform.ts";
 import { createTempDir, type TempDir } from "../../../test-support/temp-dir.ts";
 import { createHttpServer } from "../create-http-server.ts";
 
 // Real directories on disk, under <repo>/.test-tmp (never the memory-backed /tmp).
+
+/** A name to escape in URLs, and one that is not UTF-8; on Windows the nearest names it can store. */
+const PERCENT_NAME = POSIX_NAMES ? "colon: 100%.txt" : "colon 100%.txt";
+const BYTES_NAME = POSIX_NAMES ? Buffer.from([0x62, 0xff, 0x2e, 0x74]) : Buffer.from("b_xFF.t");
+const BYTES_DISPLAY_NAME = POSIX_NAMES ? "b\\xFF.t" : "b_xFF.t";
 
 describe("file routes over a real root", () => {
   let temp: TempDir;
@@ -41,12 +47,9 @@ describe("file routes over a real root", () => {
     writeFileSync(join(media, "docs", "page.html"), "<script>alert(1)</script>");
     writeFileSync(join(media, "docs", ".hidden"), "");
     writeFileSync(join(media, "docs", "empty"), "");
-    writeFileSync(join(media, "docs", "colon: 100%.txt"), "special");
-    writeFileSync(
-      Buffer.concat([Buffer.from(join(media, "docs", "/")), Buffer.from([0x62, 0xff, 0x2e, 0x74])]),
-      "bytes",
-    );
-    symlinkSync(join(temp.path, "outside"), join(media, "escape"));
+    writeFileSync(join(media, "docs", PERCENT_NAME), "special");
+    writeFileSync(Buffer.concat([Buffer.from(join(media, "docs", "/")), BYTES_NAME]), "bytes");
+    if (SYMLINKS) symlinkSync(join(temp.path, "outside"), join(media, "escape"));
     const core = createCore({
       roots: new LocalRootRegistry([{ id: "media", path: media, writable: false }]),
       identity: new SingleUserIdentityProvider(),
@@ -76,8 +79,8 @@ describe("file routes over a real root", () => {
     const listing = DirectoryListingSchema.parse(response.json());
     expect(listing.entries.map((entry) => entry.displayName).sort()).toEqual([
       "a b.txt",
-      "b\\xFF.t",
-      "colon: 100%.txt",
+      BYTES_DISPLAY_NAME,
+      PERCENT_NAME,
       "empty",
       "page.html",
     ]);
@@ -97,16 +100,16 @@ describe("file routes over a real root", () => {
       listing.entries.map((entry) => entry.displayName).sort();
     // A substring, case and diacritics ignored; with spaces, word starts in order.
     expect(names(await list("&filter=AGE"))).toEqual(["page.html"]);
-    expect(names(await list(`&filter=${encodeURIComponent("c 1")}`))).toEqual(["colon: 100%.txt"]);
+    expect(names(await list(`&filter=${encodeURIComponent("c 1")}`))).toEqual([PERCENT_NAME]);
     expect(names(await list(`&filter=${encodeURIComponent("t h")}`))).toEqual([]);
     // Names that are not valid UTF-8 match on their display name.
-    expect(names(await list("&filter=xff"))).toEqual(["b\\xFF.t"]);
+    expect(names(await list("&filter=xff"))).toEqual([BYTES_DISPLAY_NAME]);
     // Hidden entries only with hidden=true; the filter comes with paging options.
     expect(names(await list("&filter=hid"))).toEqual([]);
     expect(names(await list("&filter=hid&hidden=true&limit=1"))).toEqual([".hidden"]);
     const page = await list("&filter=t&limit=2");
     expect(page.complete).toBe(true);
-    expect(names(page)).toEqual(["a b.txt", "b\\xFF.t", "colon: 100%.txt", "empty", "page.html"]);
+    expect(names(page)).toEqual(["a b.txt", BYTES_DISPLAY_NAME, PERCENT_NAME, "empty", "page.html"]);
     // An empty or too long filter is refused at the boundary.
     for (const bad of ["&filter=", `&filter=${"x".repeat(257)}`]) {
       const response = await get(`/api/v1/fs/list?path=${q("/media/docs")}${bad}`);
@@ -163,14 +166,7 @@ describe("file routes over a real root", () => {
     expect(page.headers["x-content-type-options"]).toBe("nosniff");
   });
 
-  it("refuses traversal: dot segments, encoded separators and symlinks out of the root", async () => {
-    for (const path of ["/media/../outside", "/media/docs/..", "/media/./docs", "/media/docs/%2e%2e"]) {
-      const response = await get(`/api/v1/fs/list?path=${q(path)}`);
-      expect(response.statusCode, path).toBe(400);
-    }
-    // An encoded slash is part of a name, which a POSIX filesystem cannot store.
-    const slash = await get(`/api/v1/fs/stat?path=${q("/media/docs%2Fa b.txt")}`);
-    expect(slash.json()).toMatchObject({ error: { code: "INVALID_NAME" } });
+  it.runIf(SYMLINKS)("refuses symlinks out of the root, telling nothing about their targets", async () => {
     for (const url of [
       `/api/v1/fs/list?path=${q("/media/escape")}`,
       `/api/v1/fs/content?path=${q("/media/escape/secret.txt")}`,
@@ -181,6 +177,16 @@ describe("file routes over a real root", () => {
       expect(response.body).not.toContain("secret");
       expect(response.body).not.toContain(temp.path);
     }
+  });
+
+  it("refuses traversal: dot segments and encoded separators", async () => {
+    for (const path of ["/media/../outside", "/media/docs/..", "/media/./docs", "/media/docs/%2e%2e"]) {
+      const response = await get(`/api/v1/fs/list?path=${q(path)}`);
+      expect(response.statusCode, path).toBe(400);
+    }
+    // An encoded slash is part of a name, which a POSIX filesystem cannot store.
+    const slash = await get(`/api/v1/fs/stat?path=${q("/media/docs%2Fa b.txt")}`);
+    expect(slash.json()).toMatchObject({ error: { code: "INVALID_NAME" } });
     // A wrongly encoded query never silently names another file (G42).
     for (const query of ["path=/media/docs/a%FFb", "path=/media/a&path=/media/b", "path=/media/docs/a:b"]) {
       const response = await get(`/api/v1/fs/stat?${query}`);
@@ -205,25 +211,33 @@ describe("file routes over a real root", () => {
     expect(foreign.statusCode).toBe(403);
   });
 
-  it("serves names with colons, percent signs and invalid UTF-8 through their text form", async () => {
-    const colon = await get(`/api/v1/fs/content?path=${q("/media/docs/colon%3A 100%25.txt")}`);
-    expect(colon.body).toBe("special");
-    expect(colon.headers["content-disposition"]).toContain("filename*=UTF-8''colon%3A%20100%25.txt");
-    const bytes = await get(`/api/v1/fs/content?path=${q("/media/docs/b%FF.t")}`);
-    expect(bytes.body).toBe("bytes");
-    expect(bytes.headers["content-disposition"]).toBe(
-      `attachment; filename="b_xFF.t"; filename*=UTF-8''b%5CxFF.t`,
-    );
-    const stat = await get(`/api/v1/fs/stat?path=${q("/media/docs/b%FF.t")}`);
-    expect(EntrySchema.parse(stat.json())).toMatchObject({ displayName: "b\\xFF.t", size: 5 });
-    const listed = DirectoryListingSchema.parse(
-      (await get(`/api/v1/fs/list?path=${q("/media/docs")}`)).json(),
-    );
-    expect(listed.entries.find((entry) => entry.displayName === "b\\xFF.t")?.path.segments).toEqual([
-      "docs",
-      { bytes: Buffer.from([0x62, 0xff, 0x2e, 0x74]).toString("base64") },
-    ]);
+  it("serves a name with a percent sign through its text form", async () => {
+    const text = PERCENT_NAME.replace("%", "%25").replace(":", "%3A");
+    expect((await get(`/api/v1/fs/content?path=${q(`/media/docs/${text}`)}`)).body).toBe("special");
   });
+
+  it.runIf(POSIX_NAMES)(
+    "serves names with colons, percent signs and invalid UTF-8 through their text form",
+    async () => {
+      const colon = await get(`/api/v1/fs/content?path=${q("/media/docs/colon%3A 100%25.txt")}`);
+      expect(colon.body).toBe("special");
+      expect(colon.headers["content-disposition"]).toContain("filename*=UTF-8''colon%3A%20100%25.txt");
+      const bytes = await get(`/api/v1/fs/content?path=${q("/media/docs/b%FF.t")}`);
+      expect(bytes.body).toBe("bytes");
+      expect(bytes.headers["content-disposition"]).toBe(
+        `attachment; filename="b_xFF.t"; filename*=UTF-8''b%5CxFF.t`,
+      );
+      const stat = await get(`/api/v1/fs/stat?path=${q("/media/docs/b%FF.t")}`);
+      expect(EntrySchema.parse(stat.json())).toMatchObject({ displayName: "b\\xFF.t", size: 5 });
+      const listed = DirectoryListingSchema.parse(
+        (await get(`/api/v1/fs/list?path=${q("/media/docs")}`)).json(),
+      );
+      expect(listed.entries.find((entry) => entry.displayName === "b\\xFF.t")?.path.segments).toEqual([
+        "docs",
+        { bytes: Buffer.from([0x62, 0xff, 0x2e, 0x74]).toString("base64") },
+      ]);
+    },
+  );
 
   it("answers HEAD with the headers only, and empty files without a range", async () => {
     const head = await app.inject({

@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cruise, type ICruiseResult } from "dependency-cruiser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { repoPath } from "./repo-path.ts";
 import {
   buildForbiddenRules,
   ENTRY_ONLY,
@@ -36,7 +37,7 @@ interface Case {
 const dirOf = (key: PackageKey): string => (key === "plugins" ? "plugins/alpha" : PACKAGE_RULES[key].dir);
 
 function importFrom(fromFile: string, targetFile: string): string {
-  const specifier = relative(dirname(fromFile), targetFile);
+  const specifier = repoPath(dirname(fromFile), targetFile);
   return `import { marker } from "${specifier.startsWith(".") ? specifier : `./${specifier}`}";\nexport const used = marker;\n`;
 }
 

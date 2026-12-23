@@ -38,9 +38,25 @@ const childEnv = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => !key.toLowerCase().startsWith("npm_config_")),
 );
 
+/**
+ * The program behind `pnpm`: on Windows the command on the PATH is a script `execFile` cannot start,
+ * so the pnpm running this test is used (`npm_execpath`).
+ */
+function pnpmProgram(): [string, ...string[]] {
+  // biome-ignore lint/style/noProcessEnv: read here, where Windows ignores the case; Vitest copies it in capitals.
+  const program = process.env.npm_execpath;
+  if (process.platform !== "win32" || program === undefined) return ["pnpm"];
+  return /\.[cm]?js$/.test(program) ? [process.execPath, program] : [program];
+}
+
 async function pnpm(cwd: string, ...args: string[]): Promise<string> {
   try {
-    const { stdout } = await run("pnpm", args, { cwd, env: childEnv, maxBuffer: 16 * 1024 * 1024 });
+    const [program, ...leading] = pnpmProgram();
+    const { stdout } = await run(program, [...leading, ...args], {
+      cwd,
+      env: childEnv,
+      maxBuffer: 16 * 1024 * 1024,
+    });
     return stdout;
   } catch (error) {
     const failed = error as { stdout?: string; stderr?: string; message: string };
@@ -57,7 +73,8 @@ describe("plugin template against the packed SDK", () => {
 
   beforeAll(async () => {
     dir = createTempDir("plugin-template");
-    const packs = join(dir.path, "packs");
+    // With "/" on every system: the paths go into JSON and YAML strings.
+    const packs = join(dir.path, "packs").replaceAll("\\", "/");
     // `prepack` builds the package (`tsc -b`, nothing to do after the repository's build).
     await pnpm(join(REPOSITORY, "packages", "contracts"), "pack", "--pack-destination", packs);
     await pnpm(join(REPOSITORY, "packages", "plugin-sdk"), "pack", "--pack-destination", packs);
@@ -69,13 +86,13 @@ describe("plugin template against the packed SDK", () => {
     const json = JSON.parse(readFileSync(join(project, "package.json"), "utf8")) as {
       devDependencies: Record<string, string>;
     };
-    json.devDependencies["@fdash-app/plugin-sdk"] = `file:${join(packs, "fdash-app-plugin-sdk-0.5.0.tgz")}`;
+    json.devDependencies["@fdash-app/plugin-sdk"] = `file:${packs}/fdash-app-plugin-sdk-0.5.0.tgz`;
     writeFileSync(join(project, "package.json"), JSON.stringify(json, null, 2));
     // A project of its own (not part of the repository's workspace); the SDK's dependency on the
     // unpublished contracts comes from its tarball too.
     writeFileSync(
       join(project, "pnpm-workspace.yaml"),
-      `packages: []\noverrides:\n  "@fdash-app/contracts": "file:${join(packs, "fdash-app-contracts-0.5.0.tgz")}"\n`,
+      `packages: []\noverrides:\n  "@fdash-app/contracts": "file:${packs}/fdash-app-contracts-0.5.0.tgz"\n`,
     );
     await pnpm(project, "install", "--prefer-offline");
     await pnpm(project, "run", "typecheck");
@@ -156,7 +173,10 @@ describe("plugin template against the packed SDK", () => {
       { kind: "valid", source: "installed", manifest: { id: "word-count" } },
     ]);
     const location = join(pluginsDir, "word-count", "1.1.0");
-    expect(readdirSync(location, { recursive: true }).map(String).sort()).toEqual([
+    const packaged = readdirSync(location, { recursive: true }).map((file) =>
+      String(file).replaceAll("\\", "/"),
+    );
+    expect(packaged.sort()).toEqual([
       "LICENSE",
       "README.md",
       "dist",

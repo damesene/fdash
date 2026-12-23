@@ -21,6 +21,7 @@ import {
   VfsPath,
 } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { POSIX_NAMES, SYMLINKS } from "../test-support/platform.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { probeCaseSensitivity } from "./local-root-registry.ts";
 import { LocalVfsProvider } from "./local-vfs-provider.ts";
@@ -89,7 +90,8 @@ describe("LocalVfsProvider", () => {
     expect(!directory.ok && directory.error.code).toBe("VALIDATION_ERROR");
   });
 
-  it("keeps names that are not valid UTF-8, byte for byte", async () => {
+  // Windows can store no such name; that it is refused is tested with the platform names below.
+  it.runIf(POSIX_NAMES)("keeps names that are not valid UTF-8, byte for byte", async () => {
     const raw = Buffer.from([0x66, 0xff, 0x3a, 0x2e, 0x74, 0x78, 0x74]); // f\xFF:.txt
     writeFileSync(Buffer.concat([Buffer.from(`${dir}/`), raw]), "bytes");
     const listed = unwrap(await provider.list(root)).entries.find(
@@ -107,13 +109,17 @@ describe("LocalVfsProvider", () => {
     const slash = await provider.stat(path("Movies/Alien (1979).mkv"));
     expect(!slash.ok && slash.error.code).toBe("INVALID_NAME");
     const windows = new LocalVfsProvider({ root, osPath: dir, capabilities, platform: "win32" });
+    const notUtf8 = await windows.stat(
+      VfsPath.fromSegments(rootId, [unwrap(entryNameFromBytes(Uint8Array.of(0x66, 0xff)))]),
+    );
+    expect(!notUtf8.ok && notUtf8.error.code).toBe("INVALID_NAME");
     for (const bad of ["a:b", "CON", "x.", "a\\b"]) {
       const result = await windows.stat(path(bad));
       expect(!result.ok && result.error.code, bad).toBe("INVALID_NAME");
     }
   });
 
-  it("lists a symlink that leaves the root but never follows it", async () => {
+  it.runIf(SYMLINKS)("lists a symlink that leaves the root but never follows it", async () => {
     symlinkSync(outside, join(dir, "escape"));
     symlinkSync(join(outside, "secret.txt"), join(dir, "secret-link"));
     symlinkSync(join(dir, "Movies"), join(dir, "inside"));
@@ -136,13 +142,16 @@ describe("LocalVfsProvider", () => {
     ]);
   });
 
-  it("notices a directory swapped for a symlink out of the root after it was listed", async () => {
-    expect(unwrap(await provider.list(path("Movies"))).entries).toHaveLength(1);
-    rmSync(join(dir, "Movies"), { recursive: true });
-    symlinkSync(outside, join(dir, "Movies"));
-    const result = await provider.list(path("Movies"));
-    expect(!result.ok && result.error.code).toBe("OUTSIDE_ROOT");
-  });
+  it.runIf(SYMLINKS)(
+    "notices a directory swapped for a symlink out of the root after it was listed",
+    async () => {
+      expect(unwrap(await provider.list(path("Movies"))).entries).toHaveLength(1);
+      rmSync(join(dir, "Movies"), { recursive: true });
+      symlinkSync(outside, join(dir, "Movies"));
+      const result = await provider.list(path("Movies"));
+      expect(!result.ok && result.error.code).toBe("OUTSIDE_ROOT");
+    },
+  );
 
   it("refuses paths of another root and reports missing items", async () => {
     const other = VfsPath.root(unwrap(parseRootId("backup")));
@@ -171,35 +180,38 @@ describe("LocalVfsProvider", () => {
     });
   });
 
-  it("does not tell whether the target of a dangling link out of the root exists", async () => {
-    symlinkSync(join(outside, "nothing-here"), join(dir, "dangling-out"));
-    symlinkSync(join(dir, "Movies", "missing"), join(dir, "dangling-in"));
-    for (const target of [path("dangling-out"), path("dangling-out", "x")]) {
-      const result = await provider.read(target);
-      expect(!result.ok && result.error.code).toBe("OUTSIDE_ROOT");
-    }
-    const inside = await provider.read(path("dangling-in"));
-    expect(!inside.ok && inside.error.code).toBe("NOT_FOUND");
-    // Chains: a dangling link through another link that leaves the root (second recheck).
-    symlinkSync(join(outside, "missing"), join(dir, "abs-out"));
-    symlinkSync(join(dir, "abs-out"), join(dir, "chain-missing"));
-    symlinkSync(outside, join(dir, "dir-out"));
-    symlinkSync("dir-out/missing", join(dir, "via-dir-out"));
-    symlinkSync("Movies/../dangling-out", join(dir, "relative-chain"));
-    for (const target of [
-      path("chain-missing"),
-      path("via-dir-out"),
-      path("relative-chain"),
-      path("dir-out", "missing"),
-    ]) {
-      const result = await provider.read(target);
-      expect(!result.ok && result.error.code, target.toString()).toBe("OUTSIDE_ROOT");
-    }
-    symlinkSync("Movies/nothing", join(dir, "inner-chain"));
-    symlinkSync("inner-chain", join(dir, "inner-chain-2"));
-    const innerChain = await provider.read(path("inner-chain-2"));
-    expect(!innerChain.ok && innerChain.error.code).toBe("NOT_FOUND");
-  });
+  it.runIf(SYMLINKS)(
+    "does not tell whether the target of a dangling link out of the root exists",
+    async () => {
+      symlinkSync(join(outside, "nothing-here"), join(dir, "dangling-out"));
+      symlinkSync(join(dir, "Movies", "missing"), join(dir, "dangling-in"));
+      for (const target of [path("dangling-out"), path("dangling-out", "x")]) {
+        const result = await provider.read(target);
+        expect(!result.ok && result.error.code).toBe("OUTSIDE_ROOT");
+      }
+      const inside = await provider.read(path("dangling-in"));
+      expect(!inside.ok && inside.error.code).toBe("NOT_FOUND");
+      // Chains: a dangling link through another link that leaves the root (second recheck).
+      symlinkSync(join(outside, "missing"), join(dir, "abs-out"));
+      symlinkSync(join(dir, "abs-out"), join(dir, "chain-missing"));
+      symlinkSync(outside, join(dir, "dir-out"));
+      symlinkSync("dir-out/missing", join(dir, "via-dir-out"));
+      symlinkSync("Movies/../dangling-out", join(dir, "relative-chain"));
+      for (const target of [
+        path("chain-missing"),
+        path("via-dir-out"),
+        path("relative-chain"),
+        path("dir-out", "missing"),
+      ]) {
+        const result = await provider.read(target);
+        expect(!result.ok && result.error.code, target.toString()).toBe("OUTSIDE_ROOT");
+      }
+      symlinkSync("Movies/nothing", join(dir, "inner-chain"));
+      symlinkSync("inner-chain", join(dir, "inner-chain-2"));
+      const innerChain = await provider.read(path("inner-chain-2"));
+      expect(!innerChain.ok && innerChain.error.code).toBe("NOT_FOUND");
+    },
+  );
 
   it("probes case sensitivity inside the root, never on the filesystem it is mounted on", async () => {
     const swappedExists = (() => {
@@ -228,7 +240,7 @@ describe("LocalVfsProvider", () => {
     await expect(collect(source)).rejects.toThrow(/replaced/);
   });
 
-  it("does not tell what exists behind a link out of the root", async () => {
+  it.runIf(SYMLINKS)("does not tell what exists behind a link out of the root", async () => {
     symlinkSync(outside, join(dir, "escape"));
     for (const name of ["secret.txt", "missing.txt"]) {
       const result = await provider.read(path("escape", name));
@@ -238,7 +250,8 @@ describe("LocalVfsProvider", () => {
     }
   });
 
-  it("refuses a FIFO without blocking", async () => {
+  // Windows has no FIFOs in folders.
+  it.skipIf(process.platform === "win32")("refuses a FIFO without blocking", async () => {
     execFileSync("mkfifo", [join(dir, "pipe")]);
     const result = await provider.read(path("pipe"));
     expect(!result.ok && result.error.code).toBe("VALIDATION_ERROR");

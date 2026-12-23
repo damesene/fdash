@@ -720,7 +720,7 @@ describe("findWorkerOrphans", () => {
     for (const child of children) child.kill("SIGKILL");
   });
 
-  it.runIf(process.platform === "linux")(
+  it.runIf(process.platform === "linux" || process.platform === "win32")(
     "finds a worker by its entry and job marker, not others",
     async () => {
       const child = spawn(process.execPath, [
@@ -737,7 +737,7 @@ describe("findWorkerOrphans", () => {
     },
   );
 
-  it("finds nothing on platforms without /proc", async () => {
+  it("finds nothing on platforms it cannot list processes on", async () => {
     expect(await findWorkerOrphans("/app/worker.js", "--fdash-job=", new Set(["j1"]), "darwin")).toEqual([]);
   });
 });

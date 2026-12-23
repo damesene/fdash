@@ -438,8 +438,8 @@ A restart follows the pure state model
   sandbox reach no listener, and that both end as crashed over the heap limit.
   **Memory recycling** (ADR-0034 follow-up d): once no call or lease of a host runs, the
   coordinator reads `PluginHostPool.memoryUsage` (the host's resident set; adapters-node
-  `processResidentBytes`: `/proc/<pid>/status` on Linux, `ps` on other POSIX systems, none on
-  Windows) and releases a host above `plugins.recycleAboveMegabytes` (default 600) so the next call
+  `processResidentBytes`: `/proc/<pid>/status` on Linux, `ps` on other POSIX systems,
+  `tasklist` on Windows) and releases a host above `plugins.recycleAboveMegabytes` (default 600) so the next call
   starts a fresh one, without counting a failure; 3 recycles within the crash window are logged as
   an error once per streak (`memory-recycling.ts`, `plugin-memory-recycling.process.test.ts`).
 - **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the

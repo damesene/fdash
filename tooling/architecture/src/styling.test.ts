@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { repoPath } from "./repo-path.ts";
 import {
   FOCUS_RING_FILE,
   focusRingViolations,
@@ -23,7 +24,7 @@ function walk(dir: string, accept: (name: string) => boolean): string[] {
     if (name === "node_modules" || name === "dist") return [];
     const path = join(dir, name);
     if (statSync(join(repo, path)).isDirectory()) return walk(path, accept);
-    return accept(name) ? [relative(repo, join(repo, path))] : [];
+    return accept(name) ? [repoPath(repo, join(repo, path))] : [];
   });
 }
 

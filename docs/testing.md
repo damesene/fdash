@@ -67,6 +67,25 @@ that live for seconds only burned CPU. Production keeps the default compiler tie
 new package adds its folder to the right suite. End-to-end tests are independent of each other, so
 CI shards them per test (`--shard`); locally they run with one worker because they share a server.
 
+The number of Vitest workers follows the machine (`tooling/architecture/src/test-workers.ts`): three
+quarters of its hardware threads, at least 3 and at most 12. Set `FDASH_TEST_WORKERS` to run fewer
+while another heavy run shares the machine. Timing tests always run one file at a time.
+
+## Tests on Windows
+
+`pnpm check` runs on Windows as on Linux. Where the systems differ, the Linux expectations stay as they
+are and Windows gets its own:
+
+- Names Windows cannot store (`POSIX_NAMES` in the packages' `test-support/platform.ts`): tests that
+  need such a file on disk run on POSIX only; that fdash refuses the name is tested on Windows.
+- Symlinks (`SYMLINKS`, same file) are off on Windows for now (owner decision 2026-12-23), because
+  creating one needs Developer Mode or an administrator.
+- Processes: find them with `processCommandLines` (adapters-node), end them with `killProcessGroup`,
+  hang them with `freezeProcess`; never `pgrep`, `/proc` or a negative pid in a test.
+- Start `pnpm` through `tooling/check/pnpm-command.mjs`, other tools through Node: on Windows their
+  commands are scripts that `spawn` cannot start without a shell.
+- Compare repository paths through `repoPath` (`tooling/architecture/src/repo-path.ts`).
+
 ## Test fakes
 
 In-memory fakes and fixtures of web-core live in its `testing` entry (`@fdash-app/web-core/testing`,

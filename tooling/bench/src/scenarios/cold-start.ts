@@ -111,7 +111,8 @@ async function coldStartOnce(
         : undefined;
     const stop = await instance.stop();
     stopped = true;
-    if (stop.exitCode !== 0)
+    // Windows has no SIGTERM to handle: the core is ended at once, without an exit code.
+    if (process.platform !== "win32" && stop.exitCode !== 0)
       throw new Error(`SIGTERM ended the core with exit code ${stop.exitCode}:\n${instance.log()}`);
     return {
       healthMs,

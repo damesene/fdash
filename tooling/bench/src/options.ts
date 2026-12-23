@@ -139,9 +139,11 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
     values.url === undefined
       ? {
           kind: "start",
-          command: (values.command ?? `${process.execPath} apps/server/dist/main.js`)
-            .split(/\s+/)
-            .filter(Boolean),
+          // The default is an argv already: the path of Node may hold spaces (`C:\\Program Files`).
+          command: values.command?.split(/\s+/).filter(Boolean) ?? [
+            process.execPath,
+            "apps/server/dist/main.js",
+          ],
           cwd: repo,
           port: integer(values.port, 18084, "port"),
           extraEnv: {},

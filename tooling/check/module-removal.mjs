@@ -15,15 +15,18 @@ import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pnpmCommand } from "./pnpm-command.mjs";
 
 const name = process.argv[2];
 if (name === undefined || !/^[a-z][a-z0-9-]*$/.test(name)) {
@@ -60,6 +63,28 @@ function trackedFiles() {
   return listed.stdout.split("\0").filter((file) => file !== "" && existsSync(join(root, file)));
 }
 
+/**
+ * Copies a `node_modules` folder with its links. pnpm's links are relative on POSIX and so point into
+ * the copy by themselves; on Windows they are junctions with absolute targets, which are moved there,
+ * or the copy would be checked against the original packages.
+ */
+function copyModules(from, to) {
+  if (process.platform !== "win32") {
+    cpSync(from, to, { recursive: true, verbatimSymlinks: true });
+    return;
+  }
+  mkdirSync(to, { recursive: true });
+  for (const entry of readdirSync(from)) {
+    const source = join(from, entry);
+    const target = join(to, entry);
+    const stats = lstatSync(source);
+    if (stats.isSymbolicLink()) {
+      symlinkSync(join(copy, relative(root, readlinkSync(source))), target, "junction");
+    } else if (stats.isDirectory()) copyModules(source, target);
+    else cpSync(source, target);
+  }
+}
+
 /** Copies the tree; each workspace package's `node_modules` (pnpm's links) is copied as links. */
 function copyTree() {
   rmSync(copy, { recursive: true, force: true });
@@ -67,22 +92,18 @@ function copyTree() {
     mkdirSync(dirname(join(copy, file)), { recursive: true });
     cpSync(join(root, file), join(copy, file));
   }
-  symlinkSync(join(root, "node_modules"), join(copy, "node_modules"));
+  // A junction on Windows, which needs no special rights; the type is ignored elsewhere.
+  symlinkSync(join(root, "node_modules"), join(copy, "node_modules"), "junction");
   for (const group of ["apps", "packages", "plugins", "tooling", "templates"]) {
     if (!existsSync(join(root, group))) continue;
     for (const entry of readdirSync(join(root, group))) {
       const modules = join(root, group, entry, "node_modules");
-      if (existsSync(modules))
-        cpSync(modules, join(copy, group, entry, "node_modules"), {
-          recursive: true,
-          verbatimSymlinks: true,
-        });
+      if (existsSync(modules)) copyModules(modules, join(copy, group, entry, "node_modules"));
     }
   }
   for (const project of ["e2e"]) {
     const modules = join(root, project, "node_modules");
-    if (existsSync(modules))
-      cpSync(modules, join(copy, project, "node_modules"), { recursive: true, verbatimSymlinks: true });
+    if (existsSync(modules)) copyModules(modules, join(copy, project, "node_modules"));
   }
 }
 
@@ -123,10 +144,11 @@ function removeModule() {
 copyTree();
 const removed = removeModule();
 console.log(`Removed the module "${name}" in ${copy}:\n  ${removed.join("\n  ")}`);
+const [pnpm, ...pnpmArgs] = pnpmCommand();
 const steps = [
-  ["pnpm", ["exec", "tsc", "-b"]],
-  ["pnpm", ["exec", "depcruise", "apps", "packages", "--config", "dependency-cruiser.config.mjs"]],
-  ["pnpm", ["exec", "vitest", "run", "--project", "unit", "--project", "web"]],
+  [pnpm, [...pnpmArgs, "exec", "tsc", "-b"]],
+  [pnpm, [...pnpmArgs, "exec", "depcruise", "apps", "packages", "--config", "dependency-cruiser.config.mjs"]],
+  [pnpm, [...pnpmArgs, "exec", "vitest", "run", "--project", "unit", "--project", "web"]],
 ];
 let code = 0;
 for (const [command, args] of steps) {

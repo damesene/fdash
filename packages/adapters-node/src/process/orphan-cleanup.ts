@@ -1,6 +1,6 @@
-import { readdir, readFile } from "node:fs/promises";
 import type { RootRegistry } from "@fdash-app/application";
 import { isPartialFileFor, type Job, type JobId, type VfsPath } from "@fdash-app/domain";
+import { processCommandLines } from "./process-command-lines.ts";
 
 /** Entries looked at per job while searching for partial files; a bound for huge target trees. */
 const MAX_VISITED = 100_000;
@@ -66,9 +66,9 @@ export async function removePartialFiles(
 }
 
 /**
- * Processes whose command line is a worker of one of `jobIds` (Linux, through `/proc/<pid>/cmdline`;
- * elsewhere none). A worker is recognised by its entry path and its job marker together, never by
- * PID alone, so an unrelated process that reused a PID is never killed.
+ * Processes whose command line is a worker of one of `jobIds` (Linux and Windows; elsewhere none).
+ * A worker is recognised by its entry path and its job marker together, never by PID alone, so an
+ * unrelated process that reused a PID is never killed.
  */
 export async function findWorkerOrphans(
   workerEntry: string,
@@ -76,35 +76,21 @@ export async function findWorkerOrphans(
   jobIds: ReadonlySet<string>,
   platform: NodeJS.Platform = process.platform,
 ): Promise<number[]> {
-  if (platform !== "linux") return [];
-  let names: string[];
-  try {
-    names = await readdir("/proc");
-  } catch {
-    return [];
-  }
-  const found: number[] = [];
-  for (const name of names) {
-    if (!/^[0-9]+$/.test(name) || Number(name) === process.pid) continue;
-    let cmdline: string;
-    try {
-      cmdline = await readFile(`/proc/${name}/cmdline`, "utf8");
-    } catch {
-      continue;
-    }
-    const args = cmdline.split("\0");
-    const marker = args.find((arg) => arg.startsWith(jobArg));
-    if (args.includes(workerEntry) && marker !== undefined && jobIds.has(marker.slice(jobArg.length))) {
-      found.push(Number(name));
-    }
-  }
-  return found;
+  return (await processCommandLines(platform))
+    .filter(({ args }) => {
+      const marker = args.find((arg) => arg.startsWith(jobArg));
+      return args.includes(workerEntry) && marker !== undefined && jobIds.has(marker.slice(jobArg.length));
+    })
+    .map(({ pid }) => pid);
 }
 
-/** Kills a worker's whole process group (it was started as a group leader). */
+/**
+ * Kills a worker's whole process group (it was started as a group leader). Windows has no groups:
+ * there the worker alone is killed, and the sandboxes it started end when their link to it closes.
+ */
 export function killProcessGroup(pid: number): void {
   try {
-    process.kill(-pid, "SIGKILL");
+    process.kill(process.platform === "win32" ? pid : -pid, "SIGKILL");
   } catch {
     // Already gone.
   }

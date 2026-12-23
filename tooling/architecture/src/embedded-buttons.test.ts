@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
@@ -9,6 +9,7 @@ import {
   HIT_AREA_FILES,
   OTHER_X_BUTTONS,
 } from "./embedded-buttons.ts";
+import { repoPath } from "./repo-path.ts";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -17,7 +18,7 @@ function walk(dir: string): string[] {
     if (name === "node_modules" || name === "dist") return [];
     const path = join(dir, name);
     if (statSync(join(repo, path)).isDirectory()) return walk(path);
-    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [relative(repo, join(repo, path))] : [];
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [repoPath(repo, join(repo, path))] : [];
   });
 }
 

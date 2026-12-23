@@ -1,6 +1,7 @@
 import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join, posix, win32 } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { SYMLINKS } from "../test-support/platform.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { FsPluginAssetReader, isStrictlyInside } from "./fs-plugin-asset-reader.ts";
 
@@ -13,6 +14,7 @@ beforeEach(async () => {
   await mkdir(join(dir, "plugin", "ui"), { recursive: true });
   await writeFile(join(dir, "plugin", "ui", "index.html"), "<p>page</p>");
   await writeFile(join(dir, "secret.txt"), "secret");
+  if (!SYMLINKS) return;
   await symlink(join("..", "..", "secret.txt"), join(dir, "plugin", "ui", "escape.txt"));
   await symlink("index.html", join(dir, "plugin", "ui", "alias.html"));
 });
@@ -28,7 +30,7 @@ async function text(source: AsyncIterable<Uint8Array>): Promise<string> {
 describe("FsPluginAssetReader", () => {
   it("reads a file of the plugin folder, also through a link inside it", async () => {
     const reader = new FsPluginAssetReader();
-    for (const name of ["index.html", "alias.html"]) {
+    for (const name of ["index.html", ...(SYMLINKS ? ["alias.html"] : [])]) {
       const asset = await reader.read(join(dir, "plugin"), ["ui", name]);
       if (!asset.ok) throw new Error(asset.error.message);
       expect(asset.value.size).toBe(11);
