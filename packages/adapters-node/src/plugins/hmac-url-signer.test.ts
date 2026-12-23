@@ -15,7 +15,8 @@ describe("HmacUrlSigner", () => {
     const [body = "", signature = ""] = token.split(".");
     const other = new HmacUrlSigner().sign("payload");
     const changedBody = `${Buffer.from("payloaD").toString("base64url")}.${signature}`;
-    const changedSignature = `${body}.${signature.slice(0, -2)}AA`;
+    // The key is random, so the new character must differ from whatever stands there.
+    const changedSignature = `${body}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
     for (const bad of [other, changedBody, changedSignature, body, `${token}.x`, "", "."]) {
       expect(signer.verify(bad)).toBeUndefined();
     }
