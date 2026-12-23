@@ -33,8 +33,7 @@ keeps it with the Playwright traces as the `windows-desktop` artifact. Vitest re
 `default` reporter (every failure repeated at the end) and `github-actions` (annotations and a job
 summary).
 
-The job is experimental: `continue-on-error: true` and not in the `ci` job's needs, so it cannot
-block a merge yet. Once it is green, drop `continue-on-error` and add it to `ci`'s needs.
+The job is required: it is in the `ci` job's needs like every Linux job (since 2026-12-23).
 
 ## Findings
 

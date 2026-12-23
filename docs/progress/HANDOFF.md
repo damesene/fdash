@@ -62,9 +62,8 @@ below is done, fold what still matters into STATUS.md and delete this file.
 
 ## What is left before v0.9.0, in this order
 
-1. **Windows**: read the first `windows` CI job on dev (`gh run list --branch dev`), fix the
-   failures behind the ports (open audit items W7, W12, W18 to W20 in windows-support.md), then the
-   owner installs a fresh dry-run build. Make the job required once green.
+1. **Windows**: done 2026-12-23. The CI job is green and required, and `pnpm check` and the web e2e
+   suite pass on the Windows workstation. Left: the owner installs a fresh dry-run build.
 2. **Desktop bundling**, branch `wip/desktop-bundle` (unfinished, unchecked, never merge as is):
    bundle the core, worker and plugin host into a few unminified files instead of a `node_modules`
    tree, target under 500 files in the staged runtime, remove the win32 `dereference` copy; Wasm
@@ -84,8 +83,8 @@ below is done, fold what still matters into STATUS.md and delete this file.
      guard `architecture-doc.ts` with its test). Run it on the current architecture.md, then fix
      references by section name (AGENTS.md, tooling/architecture styling, theme-tokens and
      layout-selection checks, ADR-0006, ADR-0014, ADR-0024, m6-performance.md, m6-review.md).
-4. **`pnpm check` under 2 minutes** without weakening anything (170 to 200 s on the old 3-CPU
-   machine, ESLint and Vitest about 160 s each; the Vitest worker limit of 3 was for that machine).
+4. **`pnpm check` under 2 minutes**: done 2026-12-23, 58 s on the workstation and 89 s in a Linux
+   container there (Vitest workers follow the machine).
 5. A short re-review of the M6 fix round and B1 to B7, then tag `m6-done` (with the owner's OK to
    push tags).
 

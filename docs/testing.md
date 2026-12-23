@@ -33,7 +33,7 @@ framework, as long as the UI stays a web UI. Owner decision of 2026-12-19 (brief
 
 Vitest tests are split by what they need, defined once in `tooling/architecture/src/test-suites.ts`
 and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own parallel job on
-Linux, and the `unit`, `web`, `node` and `process` suites once more on Windows (the experimental
+Linux, and the `unit`, `web`, `node` and `process` suites once more on Windows (the
 `windows` job, docs/progress/windows-support.md). A test that cannot run on Windows because the
 behaviour it checks is POSIX-only by design is skipped there with `skipIf(process.platform ===
 "win32")`, its reason in a comment and its row in windows-support.md "Tests skipped on
@@ -198,7 +198,7 @@ executable in `FDASH_DESKTOP_EXECUTABLE`, with a fresh data folder under `.test-
 must come from `fdash://`), copies a file as a job, checks that the app does not suggest a
 reload (the web build matches the core; meaningful against a packaged app), and finds the main
 process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
-`xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the experimental
+`xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the
 Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
 locally after changing apps/desktop, the fetch transport or the desktop adapters.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.

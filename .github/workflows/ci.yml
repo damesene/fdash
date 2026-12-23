@@ -153,12 +153,9 @@ jobs:
         run: tooling/docker/check-image.sh fdash:ci "$GITHUB_STEP_SUMMARY"
 
   windows:
-    name: Windows (experimental)
-    # The core has never run on Windows before (docs/progress/windows-support.md). Until this job
-    # is green it may fail without failing the `ci` check: it is not in `ci`'s needs and carries
-    # `continue-on-error`. Once green, drop `continue-on-error` and add it to `ci`'s needs.
+    name: Windows
+    # The suites and a start of the desktop app on Windows (docs/progress/windows-support.md).
     runs-on: windows-latest
-    continue-on-error: true
     timeout-minutes: 45
     permissions:
       contents: read
@@ -226,7 +223,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [static, types, test, perf, startup, e2e, docker]
+    needs: [static, types, test, perf, startup, e2e, docker, windows]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed
