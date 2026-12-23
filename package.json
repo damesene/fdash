@@ -33,7 +33,8 @@
     "release:notes": "node tooling/release/src/cli.ts notes",
     "test:e2e": "playwright test",
     "measure:startup": "node tooling/startup/measure-startup.mjs",
-    "measure:plugin-memory": "node tooling/startup/measure-plugin-host-memory.mjs"
+    "measure:plugin-memory": "node tooling/startup/measure-plugin-host-memory.mjs",
+    "bench:core": "node --conditions=@fdash-app/source tooling/bench/src/cli.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

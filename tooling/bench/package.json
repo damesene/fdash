@@ -1,0 +1,12 @@
+{
+  "name": "@fdash-app/bench",
+  "license": "AGPL-3.0-or-later",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Black-box core benchmark suite: drives a core only through the HTTP and WebSocket API (docs/benchmarks.md).",
+  "type": "module",
+  "dependencies": {
+    "@fdash-app/contracts": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

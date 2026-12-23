@@ -112,7 +112,8 @@ packages/
 plugins/           Built-in plugins, same format and SDK as external plugins
 templates/plugin/  Template for new plugins
 tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, architecture tests,
-                   Docker entrypoint and image checks (`tooling/docker`), startup measurement
+                   Docker entrypoint and image checks (`tooling/docker`), startup measurement,
+                   core benchmark (`tooling/bench`)
 deploy/            Deployment example of the README (Caddy, Authelia, fdash) and its verify script
 docs/              See "Where things go"
 ```
@@ -174,6 +175,9 @@ Additional rules:
 - `pnpm measure:startup`: median cold start to health and to the first 10,000-entry listing against
   budgets (needs `tsc -b`; docs/testing.md "Startup measurement"). Docker image checks:
   `tooling/docker/check-image.sh <image>`; deployment example: `deploy/verify.sh`.
+- `pnpm bench:core`: black-box core benchmark over the HTTP and WebSocket API, with PSS and CPU of
+  every core process (needs `tsc -b`; run under the heavy lock; docs/benchmarks.md). Not in
+  `pnpm check`; `--smoke` runs in the process suite; `--compare a.json b.json` compares two cores.
 - `pnpm dev`: server, worker build watch and web dev server together.
 - `pnpm format`: apply Biome formatting.
 - `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`

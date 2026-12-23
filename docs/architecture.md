@@ -1593,6 +1593,10 @@ touch input over CDP.
   (`pnpm measure:startup`, docs/testing.md "Startup measurement"), e2e; Docker build, build id check
   and `tooling/docker/check-image.sh` (size budget, hardened start with PUID/PGID and with `--user`,
   owner of written files, clean `docker stop`).
+- Core benchmark (`tooling/bench`, `pnpm bench:core`, docs/benchmarks.md): drives a core only
+  through the contracts (HTTP, WebSocket) and samples the PSS, RSS and CPU of every process of its
+  tree from `/proc`, so a different core implementation (ADR-0021) is measured unchanged; not a CI
+  job, its smoke mode runs in the process suite.
 - Releases (`.github/workflows/release.yml`, `docs/releasing.md`): a pushed `v<version>` tag builds
   and checks the image, then creates a draft release with notes from `tooling/release` (Node
   built-ins only: the tag against the root `package.json` version, Conventional Commits since the

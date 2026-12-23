@@ -1,0 +1,170 @@
+import { resolve } from "node:path";
+import { parseArgs } from "node:util";
+import type { BenchRoot, TargetSpec } from "./core-target.ts";
+
+/** Sizes of the scenarios' data. */
+export interface Sizes {
+  readonly listSmall: number;
+  readonly listLarge: number;
+  readonly pageLimit: number;
+  readonly smallFiles: number;
+  readonly smallFileBytes: number;
+  readonly bigCopyBytes: number;
+  readonly bigReadBytes: number;
+  readonly uploadBytes: number;
+  readonly manyJobs: number;
+}
+
+export interface Repeats {
+  readonly warmup: number;
+  readonly repetitions: number;
+  /** Repetitions of the scenarios that move gigabytes or start hundreds of jobs. */
+  readonly heavyRepetitions: number;
+  readonly coldStarts: number;
+  /** Wait after the last repetition before the "after" memory snapshot. */
+  readonly settleMs: number;
+}
+
+const GIB = 1024 * 1024 * 1024;
+const MIB = 1024 * 1024;
+
+const FULL_SIZES: Sizes = {
+  listSmall: 10_000,
+  listLarge: 100_000,
+  pageLimit: 1_000,
+  smallFiles: 10_000,
+  smallFileBytes: 1024,
+  bigCopyBytes: 2 * GIB,
+  bigReadBytes: GIB,
+  uploadBytes: 512 * MIB,
+  manyJobs: 200,
+};
+
+/** Tiny sizes for the smoke test (`--smoke`): every scenario runs once, in seconds. */
+const SMOKE_SIZES: Sizes = {
+  listSmall: 100,
+  listLarge: 300,
+  pageLimit: 50,
+  smallFiles: 50,
+  smallFileBytes: 512,
+  bigCopyBytes: 4 * MIB,
+  bigReadBytes: 2 * MIB,
+  uploadBytes: 2 * MIB,
+  manyJobs: 5,
+};
+
+export interface BenchOptions {
+  readonly mode: "full" | "smoke";
+  readonly sizes: Sizes;
+  readonly repeats: Repeats;
+  readonly target: TargetSpec;
+  /** Roots of an attached core; a started core gets roots under `workDir`. */
+  readonly attachedRoots: readonly BenchRoot[] | undefined;
+  readonly workDir: string;
+  readonly outDir: string;
+  readonly label: string;
+  readonly only: ReadonlySet<string> | undefined;
+  readonly keep: boolean;
+}
+
+export type Command =
+  | { readonly kind: "run"; readonly options: BenchOptions }
+  | { readonly kind: "compare"; readonly files: readonly [string, string] };
+
+export const USAGE = `Usage:
+  pnpm bench:core [--smoke] [--label node] [--reps N] [--warmup N] [--only id,id] [--keep]
+                  [--command "<core argv>"] [--port 18084] [--work-dir dir] [--out-dir dir]
+  pnpm bench:core --url http://host:port --root a=/dir --root b=/dir [--pid N] ...
+  pnpm bench:core --compare a.json b.json`;
+
+function integer(value: string | undefined, fallback: number, name: string): number {
+  if (value === undefined) return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0)
+    throw new Error(`--${name} must be a whole number, got '${value}'`);
+  return parsed;
+}
+
+function parseRoots(values: readonly string[]): BenchRoot[] {
+  return values.map((value) => {
+    const [id, dir] = value.split("=", 2);
+    if (id === undefined || dir === undefined || id === "" || dir === "") {
+      throw new Error(`--root must look like id=/dir, got '${value}'`);
+    }
+    return { id, dir: resolve(dir) };
+  });
+}
+
+/** Parses the command line; `repo` is the repository root (defaults are relative to it). */
+export function parseCommand(argv: readonly string[], repo: string): Command {
+  const { values, positionals } = parseArgs({
+    args: [...argv],
+    allowPositionals: true,
+    options: {
+      smoke: { type: "boolean" },
+      compare: { type: "boolean" },
+      label: { type: "string" },
+      reps: { type: "string" },
+      warmup: { type: "string" },
+      only: { type: "string" },
+      keep: { type: "boolean" },
+      command: { type: "string" },
+      port: { type: "string" },
+      url: { type: "string" },
+      pid: { type: "string" },
+      root: { type: "string", multiple: true },
+      "work-dir": { type: "string" },
+      "out-dir": { type: "string" },
+    },
+  });
+  if (values.compare === true) {
+    const [a, b] = positionals;
+    if (a === undefined || b === undefined) throw new Error(USAGE);
+    return { kind: "compare", files: [resolve(a), resolve(b)] };
+  }
+  const smoke = values.smoke === true;
+  const reps = values.reps === undefined ? undefined : integer(values.reps, 1, "reps");
+  const repeats: Repeats = {
+    warmup: integer(values.warmup, smoke ? 0 : 1, "warmup"),
+    repetitions: reps ?? (smoke ? 1 : 5),
+    heavyRepetitions: reps ?? (smoke ? 1 : 3),
+    coldStarts: reps ?? (smoke ? 1 : 5),
+    settleMs: smoke ? 100 : 1000,
+  };
+  const attachedRoots = values.url === undefined ? undefined : parseRoots(values.root ?? []);
+  if (attachedRoots !== undefined && attachedRoots.length < 2) {
+    throw new Error("--url needs two --root id=/dir options: the folders of two writable roots of that core");
+  }
+  const target: TargetSpec =
+    values.url === undefined
+      ? {
+          kind: "start",
+          command: (values.command ?? `${process.execPath} apps/server/dist/main.js`)
+            .split(/\s+/)
+            .filter(Boolean),
+          cwd: repo,
+          port: integer(values.port, 18084, "port"),
+          extraEnv: {},
+        }
+      : {
+          kind: "attach",
+          origin: values.url,
+          pid: values.pid === undefined ? undefined : integer(values.pid, 0, "pid"),
+        };
+  const workDir = resolve(values["work-dir"] ?? `${repo}/.test-tmp/bench/work`);
+  return {
+    kind: "run",
+    options: {
+      mode: smoke ? "smoke" : "full",
+      sizes: smoke ? SMOKE_SIZES : FULL_SIZES,
+      repeats,
+      target,
+      attachedRoots,
+      workDir,
+      outDir: resolve(values["out-dir"] ?? `${repo}/.test-tmp/bench`),
+      label: values.label ?? "node",
+      only: values.only === undefined ? undefined : new Set(values.only.split(",")),
+      keep: values.keep === true,
+    },
+  };
+}
