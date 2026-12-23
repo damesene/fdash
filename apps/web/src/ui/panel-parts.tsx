@@ -18,7 +18,6 @@ import {
   isWithin,
   itemCount,
   nameKey,
-  type Row,
   sameLocation,
   selectionSummary,
   type TabLocation,

@@ -98,7 +98,9 @@ describe("TabStrip keyboard (WAI-ARIA tabs)", () => {
     expect(stops()).toEqual(["Movies:0", "Music:-1", "Photos:-1"]);
     expect(screen.getByRole("tablist").getAttribute("tabindex")).toBeNull();
     expect(screen.getByRole("button", { name: "New tab" }).getAttribute("tabindex")).toBe("-1");
-    expect(screen.getByRole("button", { name: "Close Movies", hidden: true }).getAttribute("tabindex")).toBe("-1");
+    expect(screen.getByRole("button", { name: "Close Movies", hidden: true }).getAttribute("tabindex")).toBe(
+      "-1",
+    );
   });
 
   it("moves focus with Right, Left, Home and End, wrapping, and activates with Enter", async () => {
