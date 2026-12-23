@@ -17,7 +17,7 @@ export const RootCapabilitiesSchema = z.object({
   caseSensitive: z.boolean(),
   supportsSymlinks: z.boolean(),
   supportsPosixPermissions: z.boolean(),
-  /** Absent: the root stores every valid name (a mount). */
+  /** API 5.6.0. Absent: the root stores every valid name (a mount). */
   nameRules: NameRulesSchema.optional(),
 });
 
