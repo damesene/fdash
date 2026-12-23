@@ -5,10 +5,10 @@ import { promisify } from "node:util";
 import type { Commit } from "./release-notes.ts";
 
 /** The repository root, from this file's location (`tooling/release/src`). */
-export const REPOSITORY_ROOT = join(import.meta.dirname, "..", "..", "..");
+const REPOSITORY_ROOT = join(import.meta.dirname, "..", "..", "..");
 
 /** Where the API version is declared (ADR-0015); read as text so this tool needs no install. */
-export const API_VERSION_FILE = "packages/contracts/src/versioning.ts";
+const API_VERSION_FILE = "packages/contracts/src/versioning.ts";
 
 const run = promisify(execFile);
 
@@ -16,9 +16,14 @@ const run = promisify(execFile);
 export async function readPackageVersion(root = REPOSITORY_ROOT): Promise<string> {
   const text = await readFile(join(root, "package.json"), "utf8");
   const parsed: unknown = JSON.parse(text);
-  const version = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "version") : undefined;
-  if (typeof version !== "string") throw new Error("package.json has no version");
-  return version;
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    !("version" in parsed) ||
+    typeof parsed.version !== "string"
+  )
+    throw new Error("package.json has no version");
+  return parsed.version;
 }
 
 export function apiVersionIn(source: string): string | undefined {

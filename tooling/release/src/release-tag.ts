@@ -3,7 +3,7 @@
  * (the core with the web UI, one Docker image) is tagged `v<version>`, the desktop app
  * `desktop-v<version>`. Each line has its own version.
  */
-export type ReleaseLine = "server" | "desktop";
+type ReleaseLine = "server" | "desktop";
 
 const TAG_PREFIX: Readonly<Record<ReleaseLine, string>> = { server: "v", desktop: "desktop-v" };
 
@@ -45,7 +45,7 @@ export function parseReleaseTag(tag: string): ReleaseTag | undefined {
   return undefined;
 }
 
-export function isPrerelease(version: Version): boolean {
+function isPrerelease(version: Version): boolean {
   return version.prerelease.length > 0;
 }
 
