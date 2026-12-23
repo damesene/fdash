@@ -1,14 +1,17 @@
 import {
   type DomainError,
+  displayName,
   domainError,
   type Entry,
   type EntryName,
   err,
   isUploadTempFileName,
+  nameProblem,
   numberedName,
   ok,
   parseEntryName,
   type Result,
+  safeName,
   type UserIdentity,
   uploadTempFileName,
   type VfsPath,
@@ -80,6 +83,18 @@ export class UploadFile {
     }
     const provider = await this.#deps.resolver.provider(dir);
     if (!provider.ok) return provider;
+    // A name the root cannot store (G45) is refused before anything is written, as upload jobs do.
+    const rules = provider.value.capabilities().nameRules;
+    const problem = rules === undefined ? undefined : nameProblem(name, rules);
+    if (rules !== undefined && problem !== undefined) {
+      return err(
+        domainError("INVALID_NAME", "The target cannot store this name", {
+          path: dir.child(name).toString(),
+          problem,
+          suggestedName: displayName(safeName(name, rules)),
+        }),
+      );
+    }
     const folder = await provider.value.stat(dir);
     if (!folder.ok) return folder;
     if (folder.value.kind !== "directory") {
