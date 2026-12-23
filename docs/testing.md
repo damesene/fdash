@@ -84,6 +84,18 @@ folders under `.test-tmp/e2e/<port>` (`e2e/fixtures/run-folders.ts`); `FDASH_E2E
 (by default half the hardware threads, at most 6). It passes only when every part passed. New specs
 take their folders from `run-folders.ts`, never a fixed path in `.test-tmp`.
 
+## Type-aware lint
+
+`pnpm lint:eslint` (`tooling/check/run-eslint.mjs`) lints the repository in two processes side by
+side, each with a 3 GB heap: the web side (`WEB_SIDE`) and everything else, so a new folder is always
+linted. typescript-eslint's project service keeps the TypeScript program of every project it has
+opened (29 of them) and reads referenced packages from their sources, so one process for everything
+held 3.0 GB live on 2026-12-23 and any growth ran it out of memory. The two hold 1.5 and 1.9 GB and
+take 20 s instead of about 32 s (16-thread workstation). When a part reaches its limit, split it
+again; do not raise the limit. `disableSourceOfProjectReferenceRedirect` (declarations instead of
+sources) was measured and is worse: the contracts' zod types written out in declarations cost more
+than their sources (3.2 GB).
+
 ## Tests on Windows
 
 `pnpm check` runs on Windows as on Linux. Where the systems differ, the Linux expectations stay as they

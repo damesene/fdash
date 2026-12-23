@@ -14,7 +14,7 @@
     "typecheck": "tsc -b",
     "lint": "pnpm run lint:biome && pnpm run lint:eslint",
     "lint:biome": "biome ci --error-on-warnings .",
-    "lint:eslint": "node --max-old-space-size=3072 node_modules/eslint/bin/eslint.js . --max-warnings=0",
+    "lint:eslint": "node tooling/check/run-eslint.mjs",
     "arch": "depcruise apps packages plugins templates tooling --config dependency-cruiser.config.mjs",
     "knip": "knip",
     "test": "pnpm run test:suites && pnpm run test:perf",
