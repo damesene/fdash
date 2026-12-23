@@ -1,13 +1,17 @@
 import { close, read } from "node:fs";
 import { Readable } from "node:stream";
+import { FRAME_HEADER_BYTES, MAX_FRAME_PAYLOAD } from "@fdash-app/contracts";
 
+const WINDOWS = process.platform === "win32";
 /**
  * Most bytes one read asks for. The "pipes" of `child_process` are Unix socket pairs on Linux,
- * whose buffers hold about 200 KiB, so a read returns up to that much when the writer is ahead.
+ * whose buffers hold about 200 KiB, so a read returns up to that much when the writer is ahead. On
+ * Windows they are named pipes, where a read can return a whole write: asking for one full frame
+ * with its header takes a quarter of the reads (parent to child 1.2 instead of 2 times a bare pipe).
  */
-const READ_BYTES = 256 * 1024;
+const READ_BYTES = WINDOWS ? MAX_FRAME_PAYLOAD + FRAME_HEADER_BYTES : 256 * 1024;
 /** Bytes of one slab that successive reads fill. */
-const SLAB_BYTES = 2 << 20;
+const SLAB_BYTES = WINDOWS ? 4 * READ_BYTES : 2 << 20;
 const EMPTY = Buffer.alloc(0);
 
 /**

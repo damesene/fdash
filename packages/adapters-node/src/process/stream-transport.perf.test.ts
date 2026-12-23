@@ -157,6 +157,28 @@ async function consume(stream: IncomingBinaryStream): Promise<{ bytes: number; i
   return { bytes, intact };
 }
 
+/**
+ * Holds the transport to {@link MAX_SLOWDOWN}. The fastest of interleaved runs estimates each path's
+ * own cost: one sample of each is decided by whatever else the machine does at that moment.
+ */
+async function expectNearBarePipe(
+  direction: "toParent" | "toChild",
+  transportSeconds: () => Promise<number>,
+): Promise<void> {
+  const bareRuns: number[] = [];
+  const transportRuns: number[] = [];
+  for (let run = 0; run < 3; run += 1) {
+    bareRuns.push(await bareSeconds(direction, GIB));
+    transportRuns.push(await transportSeconds());
+  }
+  const bare = Math.min(...bareRuns);
+  const seconds = Math.min(...transportRuns);
+  expect(seconds).toBeLessThan(MAX_SECONDS_PER_GIB);
+  expect(seconds, `transport ${seconds.toFixed(2)} s, bare pipe ${bare.toFixed(2)} s`).toBeLessThan(
+    Math.max(MAX_SLOWDOWN * bare, 0.5),
+  );
+}
+
 afterEach(() => {
   for (const child of started.splice(0)) child.kill("SIGKILL");
 });
@@ -197,39 +219,35 @@ describe("StreamTransport over forked processes", () => {
   });
 
   it(`moves 1 GiB child to parent at most ${MAX_SLOWDOWN}x slower than a bare pipe`, async () => {
-    const bare = await bareSeconds("toParent", GIB);
-    const child = spawn();
-    await next(child, "ready");
-    const incoming = nextStream(child);
-    const startedAt = performance.now();
-    child.send({ type: "send", bytes: GIB });
-    const result = await consume(await incoming);
-    const seconds = (performance.now() - startedAt) / 1000;
-    expect(result).toEqual({ bytes: GIB, intact: true });
-    expect(seconds).toBeLessThan(MAX_SECONDS_PER_GIB);
-    expect(seconds, `transport ${seconds.toFixed(2)} s, bare pipe ${bare.toFixed(2)} s`).toBeLessThan(
-      Math.max(MAX_SLOWDOWN * bare, 0.5),
-    );
+    await expectNearBarePipe("toParent", async () => {
+      const child = spawn();
+      await next(child, "ready");
+      const incoming = nextStream(child);
+      const startedAt = performance.now();
+      child.send({ type: "send", bytes: GIB });
+      const result = await consume(await incoming);
+      const seconds = (performance.now() - startedAt) / 1000;
+      expect(result).toEqual({ bytes: GIB, intact: true });
+      return seconds;
+    });
   }, 60_000);
 
   it(`moves 1 GiB parent to child at most ${MAX_SLOWDOWN}x slower than a bare pipe`, async () => {
-    const bare = await bareSeconds("toChild", GIB);
-    const child = spawn();
-    await next(child, "ready");
-    const received = next(child, "received");
-    const startedAt = performance.now();
-    const stream = child.openStream();
-    for (let index = 0; index * CHUNK < GIB; index += 1) {
-      await stream.write(patternChunk(index));
-    }
-    await stream.end();
-    const result = await received;
-    const seconds = (performance.now() - startedAt) / 1000;
-    expect(result).toMatchObject({ bytes: GIB, intact: true });
-    expect(seconds).toBeLessThan(MAX_SECONDS_PER_GIB);
-    expect(seconds, `transport ${seconds.toFixed(2)} s, bare pipe ${bare.toFixed(2)} s`).toBeLessThan(
-      Math.max(MAX_SLOWDOWN * bare, 0.5),
-    );
+    await expectNearBarePipe("toChild", async () => {
+      const child = spawn();
+      await next(child, "ready");
+      const received = next(child, "received");
+      const startedAt = performance.now();
+      const stream = child.openStream();
+      for (let index = 0; index * CHUNK < GIB; index += 1) {
+        await stream.write(patternChunk(index));
+      }
+      await stream.end();
+      const result = await received;
+      const seconds = (performance.now() - startedAt) / 1000;
+      expect(result).toMatchObject({ bytes: GIB, intact: true });
+      return seconds;
+    });
   }, 60_000);
 
   it("would catch encoding: base64 in JSON messages fails the same limit (negative control)", async () => {

@@ -38,6 +38,11 @@ so they paid this cost before G16 too.
   slab, handed on as views (one allocation per several reads, no copy), and the next read starts
   before a chunk is handed on, so the thread pool reads while the chunk is parsed. Reads ask for
   256 KiB: `child_process` "pipes" are Unix socket pairs on Linux and hold about 200 KiB.
+- On Windows the pipes are named pipes, where one read can return a whole write, so reads there ask
+  for a full frame with its header (1 MiB + 8 bytes, 4 MiB slab). Measured 2026-12-23 on the Windows
+  workstation, fastest of three runs, five and three repeats: parent to child 0.51 to 0.67 s before
+  (bare 0.23 to 0.31 s, about 2x; the test's 0.5 s floor had hidden it), 0.23 to 0.24 s after (bare
+  0.20 to 0.21 s, at most 1.2x); child to parent as fast as the bare pipe.
 - A frame's header and payload leave in one vectored write (`cork`/`uncork`) instead of two system
   calls (on a file stream, two thread pool round trips with the pipe empty in between).
 - The fixtures send views of one pattern buffer (64 KiB segment n holds n % 251), as the bare-pipe

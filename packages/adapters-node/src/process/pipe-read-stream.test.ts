@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { PipeReadStream } from "./pipe-read-stream.ts";
 
+/** A full frame with its header on Windows, whose pipes return whole writes; 256 KiB elsewhere. */
+const LARGEST_READ = process.platform === "win32" ? (1 << 20) + 8 : 256 * 1024;
+
 let dir: TempDir | undefined;
 
 afterEach(() => {
@@ -37,8 +40,8 @@ describe("PipeReadStream", () => {
     const chunks: Buffer[] = [];
     for await (const chunk of stream) chunks.push(chunk as Buffer);
     expect(Buffer.concat(chunks).equals(content)).toBe(true);
-    expect(Math.max(...chunks.map((chunk) => chunk.length))).toBeLessThanOrEqual(256 * 1024);
-    // Fewer slabs than chunks (one per 8 full reads), and no byte of a slab handed on twice.
+    expect(Math.max(...chunks.map((chunk) => chunk.length))).toBeLessThanOrEqual(LARGEST_READ);
+    // Fewer slabs than chunks (one per several full reads), and no byte of a slab handed on twice.
     const ranges = new Map<ArrayBufferLike, [number, number][]>();
     for (const chunk of chunks) {
       const list = ranges.get(chunk.buffer) ?? [];
