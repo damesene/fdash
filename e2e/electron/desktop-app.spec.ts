@@ -51,4 +51,9 @@ test("starts, lists 10,000 entries, opens a viewer through fdash: and copies a f
   } finally {
     await electron.close();
   }
+  // The core's output and the main process's own entries reach the log file (docs/architecture.md "Logs").
+  const log = readFileSync(join(dataDir, "logs", "fdash.log"), "utf8");
+  expect(log).toContain('"msg":"fdash desktop starting"');
+  expect(log).toContain('"msg":"fdash desktop core started"');
+  expect(log).toContain('"msg":"The fdash core stopped"');
 });

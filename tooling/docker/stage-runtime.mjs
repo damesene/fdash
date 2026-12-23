@@ -13,7 +13,7 @@
 // Usage: node tooling/docker/stage-runtime.mjs <target> [--with <app folder>]...
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 /** The processes the image runs (brief 7): the server forks workers and plugin hosts. */
 const IMAGE_APPS = ["apps/server", "apps/worker", "apps/plugin-host"];
@@ -78,7 +78,7 @@ function copyFiltered(from, to) {
     recursive: true,
     verbatimSymlinks: true,
     filter: (source) => {
-      const name = source.slice(source.lastIndexOf("/") + 1);
+      const name = basename(source);
       if (statSync(source).isDirectory()) return !DROPPED_DIR.has(name);
       return !DROPPED_FILE.test(name);
     },

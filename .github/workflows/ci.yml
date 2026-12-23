@@ -152,6 +152,74 @@ jobs:
       - name: Image size, hardening and stop
         run: tooling/docker/check-image.sh fdash:ci "$GITHUB_STEP_SUMMARY"
 
+  windows:
+    name: Windows (experimental)
+    # The core has never run on Windows before (docs/progress/windows-support.md). Until this job
+    # is green it may fail without failing the `ci` check: it is not in `ci`'s needs and carries
+    # `continue-on-error`. Once green, drop `continue-on-error` and add it to `ci`'s needs.
+    runs-on: windows-latest
+    continue-on-error: true
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Vitest prints every failure again at the end; the github-actions reporter also annotates
+      # the failing lines and writes a summary of the run to the job page.
+      VITEST_REPORTERS: --reporter=default --reporter=github-actions
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Also builds the worker and plugin host entries the process suite starts.
+      - name: Typecheck
+        run: pnpm run typecheck
+      # Each suite in its own step, and every step runs even after an earlier one failed, so one
+      # run shows all Windows failures.
+      - name: Tests (unit)
+        if: ${{ !cancelled() }}
+        run: pnpm exec vitest run --project unit $VITEST_REPORTERS
+      - name: Tests (web)
+        if: ${{ !cancelled() }}
+        run: pnpm exec vitest run --project web $VITEST_REPORTERS
+      - name: Tests (node)
+        if: ${{ !cancelled() }}
+        run: pnpm exec vitest run --project node $VITEST_REPORTERS
+      - name: Tests (process)
+        if: ${{ !cancelled() }}
+        run: pnpm exec vitest run --project process $VITEST_REPORTERS
+      # Smoke start of the desktop app built from the repository: Electron starts the core in its
+      # utility process, the page lists a folder and a copy job runs in a forked worker
+      # (e2e/electron, docs/testing.md "Desktop app"). Windows runners have a desktop session, so
+      # no display server is needed.
+      - name: Build the desktop app
+        if: ${{ !cancelled() }}
+        run: pnpm build
+      - name: Desktop app smoke start
+        if: ${{ !cancelled() }}
+        run: pnpm test:e2e:desktop
+      - name: Desktop app log
+        if: ${{ failure() }}
+        run: cat .test-tmp/e2e-desktop/data/logs/fdash.log || echo "No desktop log was written"
+      - name: Keep the desktop log and traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-desktop
+          path: |
+            .test-tmp/e2e-desktop/data/logs
+            .test-tmp/playwright-electron
+          if-no-files-found: ignore
+          retention-days: 7
+
   ci:
     name: CI
     if: always()

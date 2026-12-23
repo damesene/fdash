@@ -101,10 +101,18 @@ export async function findWorkerOrphans(
   return found;
 }
 
-/** Kills a worker's whole process group (it was started as a group leader). */
-export function killProcessGroup(pid: number): void {
+/**
+ * Kills a worker's whole process group (it was started as a group leader). Windows has no process
+ * groups (a negative pid names no process there), so the worker alone is ended; its plugin
+ * sandboxes end when their link to it disconnects.
+ */
+export function killProcessGroup(
+  pid: number,
+  platform: NodeJS.Platform = process.platform,
+  kill: (pid: number, signal: NodeJS.Signals) => void = (target, signal) => process.kill(target, signal),
+): void {
   try {
-    process.kill(-pid, "SIGKILL");
+    kill(platform === "win32" ? pid : -pid, "SIGKILL");
   } catch {
     // Already gone.
   }

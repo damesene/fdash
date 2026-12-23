@@ -16,7 +16,11 @@ on your own computer without Docker, a port or a proxy: unsigned preview builds 
 (AppImage, deb), macOS (dmg) and Windows (experimental). It keeps its data in the OS's application
 data folder and starts with your home folder as its root; add roots in `core/fdash.yaml` there
 (the configuration file described below). See [`docs/releasing.md`](docs/releasing.md)
-"Desktop line".
+"Desktop line". Its log is `logs/fdash.log` in the same folder (on Windows
+`%APPDATA%\fdash\logs\fdash.log`); when the app cannot start, its error dialog shows the latest
+errors and opens that folder. **Windows status:** the core has not yet been seen running on
+Windows; a Windows CI job is being brought to green, and the known differences and fixes are
+listed in [`docs/progress/windows-support.md`](docs/progress/windows-support.md).
 
 ## Security model: read this first
 

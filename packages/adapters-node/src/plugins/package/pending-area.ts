@@ -1,10 +1,11 @@
-import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { AppliedPluginChange, Logger, PendingPluginChange } from "@fdash-app/application";
 import { PLUGIN_ID_PATTERN } from "@fdash-app/contracts";
 import { type DomainError, domainError, ok, type Result } from "@fdash-app/domain";
 import { z } from "zod";
 import { readJsonFile } from "../../storage/atomic-json-file.ts";
+import { renameWithRetry } from "../../system/rename-with-retry.ts";
 import { manifestFromJson } from "../manifest-mapping.ts";
 import { isDirectory } from "./package-staging.ts";
 
@@ -132,19 +133,19 @@ async function applyOne(paths: PendingAreaPaths, change: PendingPluginChange): P
   const versionFolder = join(installedFolder, change.change.version);
   if (change.change.kind === "install") {
     await mkdir(installedFolder, { recursive: true });
-    await rename(join(pendingFolder, "package"), versionFolder);
+    await renameWithRetry(join(pendingFolder, "package"), versionFolder);
     return;
   }
   // An upgrade: the old version folders move aside, so a failure can put them back.
   const previous = join(pendingFolder, "previous");
   await rm(previous, { recursive: true, force: true });
-  if (await isDirectory(installedFolder)) await rename(installedFolder, previous);
+  if (await isDirectory(installedFolder)) await renameWithRetry(installedFolder, previous);
   try {
     await mkdir(installedFolder, { recursive: true });
-    await rename(join(pendingFolder, "package"), versionFolder);
+    await renameWithRetry(join(pendingFolder, "package"), versionFolder);
   } catch (error) {
     await rm(installedFolder, { recursive: true, force: true });
-    if (await isDirectory(previous)) await rename(previous, installedFolder);
+    if (await isDirectory(previous)) await renameWithRetry(previous, installedFolder);
     throw error;
   }
 }

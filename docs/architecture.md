@@ -1592,6 +1592,13 @@ renderer (apps/web build, sandboxed, context isolation)
   restart) or a crash (at most 3 quick crashes a minute, then an error box) and hands every window
   a new channel. Workers and plugin hosts are forked from it in Node mode exactly as in the server
   (the `RunAsNode` fuse stays on).
+- **Logs.** The core's stdout and stderr are piped (a packaged app on Windows has no console)
+  into `<userData>/logs/fdash.log` (`app.setAppLogsPath`), together with the main process's own
+  entries and its uncaught errors, one JSON object per line in pino's shape like the server's
+  (`main/logging/`: `RotatingLogFile` rotates at 5 MiB and keeps 3 older files, `DesktopLog` keeps
+  the core's pino lines as they are and wraps other output). Every unexpected exit is logged with
+  its exit code (NTSTATUS codes in hexadecimal) and the core's latest error lines; the failure
+  dialog shows those lines and the log file's path and offers to open the log folder.
 - **Window channel.** The main process creates a `MessageChannelMain` per window and gives one end
   to the core (`window` control message) and the other to the page (through the preload, as a
   window message). Messages are JSON text, never structured clones of large objects

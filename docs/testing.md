@@ -32,7 +32,12 @@ framework, as long as the UI stays a web UI. Owner decision of 2026-12-19 (brief
 ## Test suites
 
 Vitest tests are split by what they need, defined once in `tooling/architecture/src/test-suites.ts`
-and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own parallel job.
+and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own parallel job on
+Linux, and the `unit`, `web`, `node` and `process` suites once more on Windows (the experimental
+`windows` job, docs/progress/windows-support.md). A test that cannot run on Windows because the
+behaviour it checks is POSIX-only by design is skipped there with `skipIf(process.platform ===
+"win32")`, its reason in a comment and its row in windows-support.md "Tests that are POSIX-only by
+design"; never to hide a failure.
 
 | Suite     | What it covers                                                         | Needs             |
 | --------- | ---------------------------------------------------------------------- | ----------------- |
@@ -149,9 +154,11 @@ Electron app with Playwright: it starts the repository's build (`pnpm build` fir
 executable in `FDASH_DESKTOP_EXECUTABLE`, with a fresh data folder under `.test-tmp/e2e-desktop`
 (`--fdash-data-dir`) whose `fdash.yaml` names a 10,000-file root and a work root
 (`e2e/fixtures/desktop-app.ts`). The test lists the large folder, opens the text viewer (its page
-must come from `fdash://`), and copies a file as a job. It needs a display: `xvfb-run -a` on a
-server. It is not part of `pnpm check` or CI yet (Electron and Xvfb on the runners are not set
-up); run it locally after changing apps/desktop, the fetch transport or the desktop adapters.
+must come from `fdash://`), copies a file as a job, and finds the main process's and the core's
+entries in the desktop log (`<data>/logs/fdash.log`). It needs a display: `xvfb-run -a` on a
+server. It is not part of `pnpm check`; CI runs it only in the experimental Windows job (as the
+desktop app's smoke start there, docs/progress/windows-support.md), so run it locally after
+changing apps/desktop, the fetch transport or the desktop adapters.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
 
 `xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the

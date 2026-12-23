@@ -1,5 +1,6 @@
-import { mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { mkdir, open, readFile, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { renameWithRetry } from "../system/rename-with-retry.ts";
 
 /** The result of reading a JSON state file. */
 export type JsonFileRead =
@@ -52,16 +53,31 @@ export async function writeJsonFileAtomic(path: string, value: unknown, tempSuff
     } finally {
       await handle.close();
     }
-    await rename(temp, path);
+    // Over a file another process reads, Windows refuses the rename for a moment (W5).
+    await renameWithRetry(temp, path);
   } catch (error) {
     await rm(temp, { force: true });
     throw error;
   }
-  const directory = await open(folder, "r");
+  await syncFolder(folder);
+}
+
+/**
+ * Flushes a folder so a rename in it survives a power loss. Some filesystems, and Windows, cannot
+ * open or flush a folder (EISDIR, EPERM); the rename is still atomic there, so that is no error
+ * (W4: the open used to sit outside the guard and turned a completed write into a failure).
+ */
+async function syncFolder(folder: string): Promise<void> {
+  let directory: Awaited<ReturnType<typeof open>>;
+  try {
+    directory = await open(folder, "r");
+  } catch {
+    return;
+  }
   try {
     await directory.sync();
   } catch {
-    // Some filesystems (and Windows) cannot flush a folder; the rename is still atomic there.
+    // See above.
   } finally {
     await directory.close();
   }

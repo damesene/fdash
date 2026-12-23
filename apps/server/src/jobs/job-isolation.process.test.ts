@@ -54,7 +54,10 @@ async function untilNoWorker(id: JobId, timeoutMs = 10_000): Promise<void> {
   }
 }
 
-describe("jobs in real worker processes", () => {
+// POSIX only by design: the suite finds a job's worker through /proc (`findWorkerOrphans`, Linux
+// only) and freezes workers with SIGSTOP, which Windows lacks. Worker processes on Windows are
+// covered by fork-worker-pool.process.test.ts (docs/progress/windows-support.md, T4).
+describe.skipIf(process.platform === "win32")("jobs in real worker processes", () => {
   let dir: TempDir;
   let isolated: IsolationCore | undefined;
 

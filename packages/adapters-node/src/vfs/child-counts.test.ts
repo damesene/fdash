@@ -17,6 +17,9 @@ const capabilities = {
 const fixedClock: Clock = { now: () => 1_000 };
 /** Root ignores permission bits, so an unreadable folder cannot be simulated. */
 const runsAsRoot = process.getuid?.() === 0;
+// POSIX only by design: Windows has no POSIX modes, so `chmod` cannot make a folder unreadable
+// there (docs/progress/windows-support.md, T3).
+const cannotLockFolders = runsAsRoot || process.platform === "win32";
 
 describe("direct child counts of listed folders", () => {
   let temp: TempDir;
@@ -67,19 +70,22 @@ describe("direct child counts of listed folders", () => {
     expect(entries.get("link")?.childCount).toBeUndefined();
   });
 
-  it.skipIf(runsAsRoot)("leaves the count out for a folder it cannot read, and still lists", async () => {
-    mkdirSync(join(dir, "Locked"));
-    writeFileSync(join(dir, "Locked", "x"), "");
-    chmodSync(join(dir, "Locked"), 0o000);
-    try {
-      const entries = await listed();
-      expect(entries.get("Locked")?.kind).toBe("directory");
-      expect(entries.get("Locked")?.childCount).toBeUndefined();
-      expect(entries.get("Nested")?.childCount).toBe(3);
-    } finally {
-      chmodSync(join(dir, "Locked"), 0o755);
-    }
-  });
+  it.skipIf(cannotLockFolders)(
+    "leaves the count out for a folder it cannot read, and still lists",
+    async () => {
+      mkdirSync(join(dir, "Locked"));
+      writeFileSync(join(dir, "Locked", "x"), "");
+      chmodSync(join(dir, "Locked"), 0o000);
+      try {
+        const entries = await listed();
+        expect(entries.get("Locked")?.kind).toBe("directory");
+        expect(entries.get("Locked")?.childCount).toBeUndefined();
+        expect(entries.get("Nested")?.childCount).toBe(3);
+      } finally {
+        chmodSync(join(dir, "Locked"), 0o755);
+      }
+    },
+  );
 
   it("counts nothing when the listing has more folders than the threshold", async () => {
     const entries = await listed({ ...DEFAULT_CHILD_COUNT_LIMITS, maxDirectories: 1 });
