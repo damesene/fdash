@@ -1,6 +1,6 @@
 {
   "name": "fdash",
-  "version": "0.0.0",
+  "version": "0.9.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
@@ -29,6 +29,8 @@
     "format": "biome check --write .",
     "icons": "node tooling/icon/generate-icons.mjs",
     "gen:plugin-runtime": "node tooling/wit-codegen/src/cli.ts",
+    "release:check-tag": "node tooling/release/src/cli.ts check-tag",
+    "release:notes": "node tooling/release/src/cli.ts notes",
     "test:e2e": "playwright test",
     "measure:startup": "node tooling/startup/measure-startup.mjs",
     "measure:plugin-memory": "node tooling/startup/measure-plugin-host-memory.mjs"

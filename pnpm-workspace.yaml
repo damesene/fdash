@@ -5,6 +5,7 @@ packages:
   - templates/plugin
   - tooling/architecture
   - tooling/wit-codegen
+  - tooling/release
 minimumReleaseAgeExclude:
   - globster@1.0.2
   - knip@6.57.0

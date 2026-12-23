@@ -1533,3 +1533,10 @@ touch input over CDP.
   (`pnpm measure:startup`, docs/testing.md "Startup measurement"), e2e; Docker build, build id check
   and `tooling/docker/check-image.sh` (size budget, hardened start with PUID/PGID and with `--user`,
   owner of written files, clean `docker stop`).
+- Releases (`.github/workflows/release.yml`, `docs/releasing.md`): a pushed `v<version>` tag builds
+  and checks the image, then creates a draft release with notes from `tooling/release` (Node
+  built-ins only: the tag against the root `package.json` version, Conventional Commits since the
+  previous tag of the line, the API version, the image names). Publishing the draft builds amd64
+  and arm64 and pushes Docker Hub `damson/fdash` and GHCR `ghcr.io/damesene/fdash`. The root
+  `package.json` `version` is the server line's release version; the image gets it as
+  `FDASH_VERSION`. The desktop line (`desktop-v*`) has no job until the Electron app exists.
