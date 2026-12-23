@@ -313,6 +313,13 @@ rules (AGENTS.md "Styling") concern the app, not these test helpers.
   `waitForTimeout`, no `setTimeout`/`setInterval`, also not in a script for the page: ESLint
   forbids them in `e2e/**/*.ts` (`noRealTime` in `eslint.config.mjs`, proven by
   `tooling/architecture/src/e2e-real-time.test.ts`).
+- **A hidden element proves nothing behind a modal.** While a dialog is open the rest of the page
+  is hidden from the accessibility tree, so a role locator behind it counts as hidden at once. A
+  test that confirms a dialog and then waits for something to disappear first waits for the dialog
+  to close (`FileActionDialog.expectClosed`). A value a poll reads is read in one go
+  (`FileRows.cursor()` reads the active descendant and its name in one `evaluate`): a second
+  lookup by an id read before waits forever once that element goes away, and the poll never
+  samples again.
 - **The one exception** is `desktop-viewer-timeline.spec.ts`, which measures the viewer's real
   speed: it opts out with `test.use({ realClock: true, reducedMotion: "no-preference" })` and polls
   its marks every 20 ms with `expect.poll`.

@@ -26,6 +26,8 @@ test("after a delete the cursor goes to the row below; marked rows elsewhere lea
 }) => {
   // Owner decision 2026-12-21: the cursor takes the place of its deleted row, the row below it
   // (above at the end); deleting only marked rows away from the cursor does not move it.
+  // Each delete waits for its dialog to close first: while it is open the panels are hidden from
+  // the accessibility tree, so a hidden row would prove nothing yet.
   for (const name of ["d.txt", "e.txt"]) writeFileSync(join(WORK_ROOT, "src", name), name);
   const app = new FdashApp(page);
   await openWork(app);
@@ -33,6 +35,7 @@ test("after a delete the cursor goes to the row below; marked rows elsewhere lea
   await app.left.click("b.txt");
   await app.press("F8");
   await app.fileDialog.confirm("Delete");
+  await app.fileDialog.expectClosed("Delete");
   await expect(app.left.row("b.txt")).toBeHidden();
   await app.left.expectCursor("c.txt");
 
@@ -41,12 +44,14 @@ test("after a delete the cursor goes to the row below; marked rows elsewhere lea
   await app.left.cursorTo("a.txt");
   await app.press("F8");
   await app.fileDialog.confirm("Delete");
+  await app.fileDialog.expectClosed("Delete");
   await expect(app.left.row("e.txt")).toBeHidden();
   await app.left.expectCursor("a.txt");
 
   await app.left.click("c.txt");
   await app.press("F8");
   await app.fileDialog.confirm("Delete");
+  await app.fileDialog.expectClosed("Delete");
   await expect(app.left.row("c.txt")).toBeHidden();
   await app.left.expectCursor("a.txt");
 });

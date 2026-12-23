@@ -8,6 +8,24 @@ function computed(element: unknown, property: string): string {
   return (globalThis as unknown as StyleWindow).getComputedStyle(element)[property] ?? "";
 }
 
+/** An element as `cursorName` reads it in the page (the e2e code is compiled without the DOM types). */
+type NamedElement = {
+  getAttribute(name: string): string | null;
+  ownerDocument: { getElementById(id: string): NamedElement | null };
+};
+
+/**
+ * Runs in the page: the name of a listbox's active descendant, `""` without one. One read of the
+ * page, so a row that goes away meanwhile (a delete, a refresh) cannot leave a lookup of its id
+ * waiting for an element that never comes back.
+ */
+function cursorName(list: unknown): string {
+  const listbox = list as NamedElement;
+  const id = listbox.getAttribute("aria-activedescendant");
+  if (id === null) return "";
+  return listbox.ownerDocument.getElementById(id)?.getAttribute("aria-label") ?? "";
+}
+
 /** The computed background of an element without a fill. */
 const NO_FILL = "rgba(0, 0, 0, 0)";
 
@@ -101,6 +119,15 @@ export abstract class FileRows {
   async expectSelected(names: readonly string[]): Promise<void> {
     await expect(this.selectedRows).toHaveCount(names.length);
     for (const name of names) await expect(this.row(name)).toHaveAttribute("aria-selected", "true");
+  }
+
+  /** Name of the row under the cursor (the listbox's active descendant), `""` without one. */
+  async cursor(): Promise<string> {
+    return this.list.evaluate(cursorName);
+  }
+
+  async expectCursor(name: string): Promise<void> {
+    await expect.poll(() => this.cursor()).toBe(name);
   }
 
   /** The row under the cursor (the listbox's active descendant). */
