@@ -244,7 +244,7 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
           "^packages/[^/]+/src/index\\.tsx?$",
           "^packages/plugin-sdk/src/(server|web|testing)\\.ts$",
           // The SDK's build entry `@fdash-app/plugin-sdk/vite`, for plugin page builds (ADR-0035).
-          "^packages/plugin-sdk/build/vite\\.(js|d\\.ts)$",
+          "^packages/plugin-sdk/vite/index\\.(js|d\\.ts)$",
           "^packages/adapters-node/src/server\\.ts$",
           // The wire codecs of core-api, for the Node adapters and the job runtime (`ENTRY_ONLY`).
           "^packages/core-api/src/wire/index\\.ts$",

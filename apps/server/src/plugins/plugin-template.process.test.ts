@@ -106,7 +106,7 @@ describe("plugin template against the packed SDK", () => {
     // The page head script that applies fdash's theme before the first paint (m6-plan item 17) and
     // the base styles of every page, and the Vite configuration of pages (m6 item 18, A1).
     expect(readdirSync(join(sdk, "page")).sort()).toEqual(["fdash-page.css", "fdash-theme.js"]);
-    expect(readdirSync(join(sdk, "build")).sort()).toEqual(["vite.d.ts", "vite.js"]);
+    expect(readdirSync(join(sdk, "vite")).sort()).toEqual(["index.d.ts", "index.js"]);
     // Published without the repository's source condition, with the contracts at its own version.
     expect(JSON.stringify(json.exports)).not.toContain("@fdash-app/source");
     expect(json.dependencies).toEqual({ "@fdash-app/contracts": "0.5.0" });

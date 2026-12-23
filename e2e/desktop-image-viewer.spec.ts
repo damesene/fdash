@@ -139,8 +139,7 @@ test("the image size setting chooses the rendition the viewer shows", async ({ p
   await app.settings.openPlugins();
   const plugins = new PluginsPage(page);
   await plugins.openSettings(IMAGE_VIEWER);
-  // Stored as a stable name, shown as "Auto (match the screen)".
-  await plugins.expectSetting(IMAGE_VIEWER, LARGE_SCREENS, "auto");
+  await plugins.expectChoice(IMAGE_VIEWER, LARGE_SCREENS, "Auto (match the screen)");
   await plugins.chooseSetting(IMAGE_VIEWER, LARGE_SCREENS, "Medium");
   await plugins.saveSettings(IMAGE_VIEWER);
   await plugins.close();

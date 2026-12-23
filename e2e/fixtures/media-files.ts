@@ -65,9 +65,11 @@ export function writePhotoFiles(): void {
  * pseudo-random pixels (a fixed seed, so every run writes the same bytes).
  */
 function noisyPng(width: number, height: number, seed: number): Buffer {
-  let state = seed * 2_654_435_761;
+  let state = Math.imul(seed, 2_654_435_761) >>> 0;
   const random = () => {
-    state = (state * 1_103_515_245 + 12_345) >>> 0;
+    // 32-bit arithmetic: a product of doubles past 2^53 loses its low bits and the noise repeats,
+    // so the file compressed to about 70 KB, less than a rendition, instead of about 2 MB.
+    state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
     return state >>> 24;
   };
   const rows: Buffer[] = [];

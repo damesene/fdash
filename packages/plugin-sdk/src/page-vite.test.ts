@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageViteConfig, SDK_PAGE_DIR, SDK_PAGE_FILES } from "../build/vite.js";
+import { pageViteConfig, SDK_PAGE_DIR, SDK_PAGE_FILES } from "../vite/index.js";
 
 describe("pageViteConfig (the Vite configuration of every plugin page, ADR-0035)", () => {
   it("builds ui/ into dist/ui/ relatively, without module preload, with the SDK's page files", () => {

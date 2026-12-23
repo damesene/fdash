@@ -35,15 +35,15 @@
     "./page/fdash-theme.js": "./page/fdash-theme.js",
     "./page/fdash-page.css": "./page/fdash-page.css",
     "./vite": {
-      "types": "./build/vite.d.ts",
-      "default": "./build/vite.js"
+      "types": "./vite/index.d.ts",
+      "default": "./vite/index.js"
     }
   },
   "files": [
     "dist",
     "page",
-    "build/vite.js",
-    "build/vite.d.ts",
+    "vite/index.js",
+    "vite/index.d.ts",
     "src",
     "!**/*.test.*",
     "!**/test-paths.*",
@@ -70,8 +70,8 @@
       "./page/fdash-theme.js": "./page/fdash-theme.js",
       "./page/fdash-page.css": "./page/fdash-page.css",
       "./vite": {
-        "types": "./build/vite.d.ts",
-        "default": "./build/vite.js"
+        "types": "./vite/index.d.ts",
+        "default": "./vite/index.js"
       }
     }
   },

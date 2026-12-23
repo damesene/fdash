@@ -21,7 +21,8 @@ test("views an image from More, swipes to the next one and back, and Back closes
   await app.viewers.expectOpen("b-wide.png", "Image viewer");
   const viewer = new ImageViewerPage(page);
   await viewer.expectOpen();
-  await viewer.expectImage("b-wide.png", 1600, 400);
+  // A phone gets at most the 1024 rendition of a larger image (ADR-0034, 2026-12-23).
+  await viewer.expectImage("b-wide.png", 1024, 256);
   await expect(viewer.position).toHaveText("2 of 3 · b-wide.png");
   // Fitted to the phone's width.
   expect(await viewer.drawnWidth("b-wide.png")).toBeLessThan(500);
