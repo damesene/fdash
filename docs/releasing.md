@@ -59,26 +59,38 @@ publish.
    does not run `ci.yml`).
 2. Update the README where it describes the state of the project (it becomes the Docker Hub
    overview).
-3. Set `version` in the root `package.json` (for example `0.9.0`, or `0.9.1-rc.1` for a
+3. Check that the LGPL source links still answer (GPLv3 section 6(d), which LGPL-3.0 applies to the
+   wasm-vips binaries the renditions plugin ships, requires them while the release is offered):
+
+   ```sh
+   curl -sfIL https://github.com/kleisauke/wasm-vips/releases/tag/v0.0.20 >/dev/null && echo ok
+   curl -sfIL https://github.com/kleisauke/wasm-vips/tree/43f66c1e5a2f1dba561bc1aec558cb79ebf0045e >/dev/null && echo ok
+   ```
+
+   When wasm-vips is upgraded, update the version, tag and commit in `THIRD-PARTY-NOTICES.md` and
+   `plugins/renditions/THIRD-PARTY-NOTICES.md` (`tooling/release/src/staged-tree.test.ts` fails
+   while the release link names another version than `plugins/renditions/package.json`).
+4. Set `version` in the root `package.json` (for example `0.9.0`, or `0.9.1-rc.1` for a
    pre-release) and commit: `chore: release 0.9.0`.
-4. Preview the notes if you like: `pnpm release:notes v0.9.0 --to HEAD`.
-5. Tag and push the tag:
+5. Preview the notes if you like: `pnpm release:notes v0.9.0 --to HEAD`.
+6. Tag and push the tag:
 
    ```sh
    git tag -a v0.9.0 -m "fdash 0.9.0"
    git push origin v0.9.0
    ```
 
-6. The **Release** workflow builds the image for amd64, runs `tooling/docker/check-image.sh` on it
-   (size budget, hardened start, PUID/PGID, `--user`, clean stop) and then creates a **draft**
+7. The **Release** workflow builds the image for amd64, runs `tooling/docker/check-image.sh` on it
+   (size budget, licence texts, hardened start, PUID/PGID, `--user`, clean stop; the image's
+   staging already checked the build id and the licence texts with `release check-stage`) and then creates a **draft**
    release `fdash 0.9.0` (marked pre-release when the version has a `-`). If the image check
    fails, no draft appears: fix, delete the tag (`git push origin :v0.9.0`, `git tag -d v0.9.0`)
    and tag again.
-7. Review the draft on GitHub (Releases). Its notes list the commits since the previous tag of the
+8. Review the draft on GitHub (Releases). Its notes list the commits since the previous tag of the
    same line (a final release skips pre-releases, so `v0.9.0` lists everything since `v0.8.0`)
    grouped into Features, Fixes and Other changes, then the API version and the image names. Edit
    them: they are a draft written from commit subjects.
-8. **Publish** the release. That starts the `publish-image` job: it checks the tag against
+9. **Publish** the release. That starts the `publish-image` job: it checks the tag against
    `package.json` again, builds amd64 and arm64, pushes both registries with the tags above and
    syncs the Docker Hub overview.
 
@@ -104,9 +116,9 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
 2. Tag and push: `git tag desktop-v0.1.0 && git push origin desktop-v0.1.0`.
 3. The workflow's `desktop-build` job checks the tag and builds on three runners, unsigned:
    Linux (AppImage and deb), macOS (dmg) and Windows (NSIS, **experimental**: `continue-on-error`,
-   a failed Windows build is left out of the draft). Each build installs and builds the workspace,
-   stages the runtime with a fresh production install (`tooling/desktop/stage-desktop.mjs`, as the
-   Docker image does) and runs electron-builder (`apps/desktop/electron-builder.config.cjs`,
+   a failed Windows build is left out of the draft). Each build installs the workspace and runs
+   `tooling/desktop/package-desktop.mjs`: it builds, stages the runtime with a fresh production
+   install (`tooling/desktop/stage-desktop.mjs`, as the Docker image does) and runs electron-builder (`apps/desktop/electron-builder.config.cjs`,
    app id `io.github.damesene.fdash`).
 4. `desktop-draft` creates a **draft pre-release** "fdash desktop <version> (preview)" with the
    files and generated notes that name the embedded core version
@@ -118,14 +130,40 @@ Files are named `fdash-desktop-<desktop>-core-<core>-<os>-<arch>.<ext>`, for exa
 `fdash-desktop-0.1.0-core-0.9.0-linux-x64.AppImage` (`<arch>` in Node's names: `x64`, `arm64`;
 each runner builds its own architecture, so macOS on `macos-latest` gives `arm64`).
 
-To build locally (Linux): `pnpm build`, then the staging commands of the workflow's "Stage the
-app" step (they replace `node_modules` with a production install and restore it), then
-`pnpm --filter @fdash-app/desktop package --linux AppImage deb`. Output in
+To build locally (Linux), after `pnpm install`:
+
+```sh
+pnpm --filter @fdash-app/desktop package:local --linux AppImage deb
+```
+
+It runs `tooling/desktop/package-desktop.mjs`, the same script as the workflow: `pnpm build` with
+`VITE_FDASH_BUILD` set to the root version (otherwise the app suggests a reload on every start, and
+the staging's `check-stage` refuses the tree), the filtered production install, the staging (which
+also removes pnpm links that point nowhere, fatal for electron-builder on Windows), the full install
+again, electron-builder, and the AppImage's size budget (170 MB; 149 MB measured; a staging from the
+full install is about 400 MB). It replaces every `node_modules` folder and restores them. Output in
 `apps/desktop/release/`; `FDASH_DESKTOP_EXECUTABLE=apps/desktop/release/linux-unpacked/fdash-desktop
 xvfb-run -a pnpm test:e2e:desktop` tests the packaged app.
 
-Not covered yet: signing and notarisation (macOS Gatekeeper and Windows SmartScreen warn about the
-unsigned files), auto-update, and builds for a second architecture per OS.
+The macOS job runs on `macos-latest`, which public repositories get for free. In the first dry run
+(run 51370655728) no macOS runner picked the job up for 15 minutes and it ended as cancelled
+without a step; the workflow itself had no error. `timeout-minutes` counts only from the job's
+start, not its time in the queue: re-run the job when this happens.
+
+desktop-v0.1.0 is built on Electron 46.0.0-beta.7 and published as a **pre-release** (owner
+decision 2026-12-23); say so in its notes and move to a stable 46.x when it exists.
+
+**Unsigned files.** The macOS dmg is signed ad hoc (`identity: "-"` in the electron-builder
+config, no hardened runtime, no notarisation): without any signature, Apple Silicon reports a
+downloaded app as "damaged" with no way past it; with the ad-hoc signature Gatekeeper only warns.
+Users open it the first time with a right click on the app, Open (on macOS 15 and later: open it
+once, then System Settings, Privacy & Security, Open Anyway), or remove the quarantine flag:
+`xattr -dr com.apple.quarantine /Applications/fdash.app`. This could not be verified on the Linux
+build machine; check it on a Mac before publishing the draft. Windows SmartScreen warns about the
+unsigned installer (More info, Run anyway).
+
+Not covered yet: signing with a developer identity and notarisation, Electron fuses (M6-28),
+auto-update, and builds for a second architecture per OS.
 
 ## Before the first release (owner)
 
@@ -138,11 +176,20 @@ unsigned files), auto-update, and builds for a second architecture per OS.
      with `apps/web/src/ui/about-dialog.test.tsx` and `e2e/pages/about-dialog.ts`;
    - `packages/contracts/package.json` and `packages/plugin-sdk/package.json` `repository.url`,
      and the links in their `README.md`;
-   - this file and the README's image names; the Docker Hub image `damson/fdash` stays.
-   - Check that the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (and the CLA workflow's)
-     exist in the moved repository.
+   - `apps/desktop/package.json` `homepage` (copied into the shipped app by
+     `tooling/desktop/stage-desktop.mjs`);
+   - this file, the README's image names (the Images table and the GHCR line of the quick start)
+     and `docs/architecture.md` "Build and delivery"; the Docker Hub image `damson/fdash` stays.
+   - Check that the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` exist in the moved
+     repository (the CLA workflow needs none but `GITHUB_TOKEN`).
+   - Afterwards, `grep -rni damesene --exclude-dir=node_modules --exclude-dir=.git .` should list
+     only history (decisions-log, progress files, the brief), `CLA.md` (it names the maintainer's
+     GitHub account, not the repository) and the desktop app id below.
 
-   The app id `io.github.damesene.fdash` of the desktop app is an owner decision of its own;
+   The app id `io.github.damesene.fdash` of the desktop app
+   (`apps/desktop/electron-builder.config.cjs`) is an owner decision of its own: changing it later
+   makes a new app for the operating system (a new bundle id on macOS, a new AppUserModelID on
+   Windows, so pins and notification settings start afresh);
    whether it follows the move is still open.
 2. **Publish the npm packages** `@fdash-app/contracts` and then `@fdash-app/plugin-sdk`, same
    version, from a clean checkout (`pnpm publish` in each package, ADR-0035). The release

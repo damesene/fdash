@@ -34,14 +34,17 @@ brief disagree, the brief wins and this file must be fixed.
 
 ## Where things go
 
-| Path                    | Content                                                                                        |
-| ----------------------- | ---------------------------------------------------------------------------------------------- |
-| `docs/brief.md`         | Approved implementation brief. Change only with the owner's approval.                          |
-| `docs/architecture.md`  | Living overview of the system as built.                                                        |
-| `docs/adr/`             | Architecture decision records, `NNNN-kebab-title.md`, from `docs/adr/template.md`.             |
-| `docs/decisions-log.md` | Small decisions, one line each.                                                                |
-| `docs/testing.md`       | UI test rules, page objects and the `data-testid` registry.                                    |
-| `docs/progress/`        | `STATUS.md`, `open-questions.md`, milestone plans (`m1-plan.md`) and reviews (`m1-review.md`). |
+| Path                     | Content                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `docs/brief.md`          | Approved implementation brief. Change only with the owner's approval.                          |
+| `docs/architecture.md`   | Living overview of the system as built.                                                        |
+| `docs/adr/`              | Architecture decision records, `NNNN-kebab-title.md`, from `docs/adr/template.md`.             |
+| `docs/decisions-log.md`  | Small decisions, one line each.                                                                |
+| `docs/testing.md`        | UI test rules, page objects and the `data-testid` registry.                                    |
+| `docs/progress/`         | `STATUS.md`, `open-questions.md`, milestone plans (`m1-plan.md`) and reviews (`m1-review.md`). |
+| `docs/releasing.md`      | How to release the server line (`v*`) and the desktop line (`desktop-v*`), owner steps.        |
+| `docs/plugins.md`        | The plugin author's guide (SDK, manifest, capabilities, page builds).                          |
+| `THIRD-PARTY-NOTICES.md` | Where the licence texts of shipped third-party code are, and the LGPL source links.            |
 
 ## Architectural principles
 
@@ -110,14 +113,20 @@ packages/
                    DTO mapping, error bodies, event protocol; `wire` entry: domain to wire codecs (OQ-3 A)
   adapters-node/   Node.js implementations of application ports
   job-runtime/     Code executed inside worker processes
-  plugin-sdk/      Public semver API for plugin authors (entry points `server`, `web` and `testing`)
+  plugin-sdk/      Public semver API for plugin authors (entry points `server`, `web`, `testing`,
+                   `vite` for plugin page builds and `page/*` for the page theme and stylesheet)
   web-core/        Frontend model and logic without React
   ui-kit/          Presentational React components (props in, events out)
 plugins/           Built-in plugins, same format and SDK as external plugins
 templates/plugin/  Template for new plugins
 tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, architecture tests,
-                   Docker entrypoint and image checks (`tooling/docker`), startup measurement,
-                   core benchmark (`tooling/bench`)
+                   Docker entrypoint, runtime staging and image checks (`tooling/docker`), startup
+                   measurement, core benchmark (`tooling/bench`), desktop staging
+                   (`tooling/desktop`), release notes, tag and staged-tree checks (`tooling/release`),
+                   icon generation (`tooling/icon`), the preview (`tooling/preview`), WIT code
+                   generation and the Rust guest (`tooling/wit-*`), the Wasm test plugin
+spikes/            Throwaway spikes kept for reference (Electron, image codecs, OQ-6 plugins); not built
+                   by `pnpm check`
 deploy/            Deployment example of the README (Caddy, Authelia, fdash) and its verify script
 docs/              See "Where things go"
 ```
@@ -145,8 +154,10 @@ docs/              See "Where things go"
 Additional rules:
 
 - No deep imports across packages. Each package exposes its public API through `src/index.ts`
-  (`plugin-sdk` through `server`, `web` and `testing`, its test harness; `application` and `web-core` also through `testing` for in-memory fakes;
-  `adapters-node` also through `server`, its persistence adapters, for `apps/server` only; `core-api`
+  (`plugin-sdk` through `server`, `web`, `testing`, its test harness, `vite`, its page build
+  config, and the static `page/*` files; `application` and `web-core` also through `testing` for in-memory fakes;
+  `adapters-node` also through `server`, its persistence adapters, for `apps/server` only;
+  `apps/server` through `core-host`, the core composition, for `apps/desktop` only; `core-api`
   also through `wire`, the domain to wire codecs, the only part `adapters-node` and `job-runtime` use).
 - `contracts` knows nothing about the domain. DTO to domain mapping lives in `core-api`: its request
   handlers map API DTOs, its `wire` codecs serve every boundary (worker IPC, stored jobs).
@@ -177,6 +188,17 @@ Additional rules:
 - `pnpm check:module-removal <name>`: proves a feature module can be removed (see "Features are
   modules"); run it after changing a module or its extension points.
 - `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile).
+- `pnpm test:e2e:desktop`: Playwright driving the Electron app (`xvfb-run -a` on Linux; with
+  `FDASH_DESKTOP_EXECUTABLE` a packaged app; docs/testing.md "Desktop app").
+- `pnpm --filter @fdash-app/desktop package:local <targets>`: build, stage and package the desktop
+  app exactly as the release workflow does (`tooling/desktop/package-desktop.mjs`, with the
+  AppImage size budget); `stage`, `package` and `start` are its single steps and the start from
+  source (docs/releasing.md "Desktop line").
+- `pnpm release:check-tag <tag>`, `pnpm release:notes <tag> [--to <ref>]`: check a release tag
+  against its version, preview the release notes (`tooling/release`, docs/releasing.md).
+- `pnpm icons`: regenerate the app and PWA icons from the logo (`tooling/icon`).
+- `pnpm measure:plugin-memory`: resident memory of plugin host processes (needs `tsc -b`;
+  docs/progress/m6-performance.md).
 - `pnpm measure:startup`: median cold start to health and to the first 10,000-entry listing against
   budgets (needs `tsc -b`; docs/testing.md "Startup measurement"). Docker image checks:
   `tooling/docker/check-image.sh <image>`; deployment example: `deploy/verify.sh`.
