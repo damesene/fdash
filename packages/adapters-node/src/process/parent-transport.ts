@@ -1,12 +1,14 @@
-import { createReadStream, createWriteStream } from "node:fs";
+import { createWriteStream } from "node:fs";
 import type { MessageTransport } from "@fdash-app/application";
 import { CHILD_BINARY_IN_FD, CHILD_BINARY_OUT_FD } from "./binary-fds.ts";
+import { PipeReadStream } from "./pipe-read-stream.ts";
 import { StreamTransport } from "./stream-transport.ts";
 
 /**
  * The child's side of the link set up by `ForkProcessLauncher`: the only code that touches
  * `process.send` and `process.on("message" | "disconnect")` (an architecture test enforces it).
- * Binary pipes are used through file streams on their descriptors, which work under the Node
+ * Binary pipes are used through thread pool reads and writes on their descriptors (a file write
+ * stream, {@link PipeReadStream}), which work under the Node
  * permission model without network access. Returns `undefined` when the process was not started
  * by an fdash launcher.
  */
@@ -15,7 +17,7 @@ export function connectToParent(): MessageTransport | undefined {
     return undefined;
   }
   const output = createWriteStream("", { fd: CHILD_BINARY_OUT_FD, highWaterMark: 1 << 20 });
-  const input = createReadStream("", { fd: CHILD_BINARY_IN_FD, highWaterMark: 1 << 20 });
+  const input = new PipeReadStream(CHILD_BINARY_IN_FD);
   // `process.send` is asynchronous: closing waits until every message is written, so a worker's
   // last message (its result) is never lost when it ends right after sending it.
   let unsent = 0;

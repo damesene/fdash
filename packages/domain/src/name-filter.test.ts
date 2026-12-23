@@ -19,4 +19,16 @@ describe("matchesNameFilter", () => {
       }),
     );
   });
+
+  it("decides ASCII names on its fast path exactly as on the Unicode path", async () => {
+    // A trailing no-break space sends a name down the Unicode path without changing its words or
+    // matches: it is no letter, digit or mark, and no ASCII query contains it.
+    const ascii = fc.string({ unit: fc.constantFrom(..."aAbBzZ09 -_.xMLH"), maxLength: 12 });
+    await fc.assert(
+      fc.property(ascii, ascii, (name, query) => {
+        expect(matchesNameFilter(name, query)).toBe(matchesNameFilter(`${name}\u00a0`, query));
+      }),
+      { numRuns: 2_000 },
+    );
+  });
 });

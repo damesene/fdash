@@ -72,11 +72,10 @@ function rowDetail(
 function jobRow(
   t: TFunction,
   item: JobsBarItem,
-  jobs: readonly JobDto[],
+  job: JobDto | undefined,
   isEnabled: JobCommandEnabled,
   details: JobDetails,
 ): JobRowItem {
-  const job = jobs.find((known) => known.id === item.jobId);
   const tile = jobTileItem(t, item, job, isEnabled, false);
   return {
     ...tile,
@@ -108,8 +107,10 @@ export function jobsSections(
   details: JobDetails,
 ): readonly JobsSection[] {
   const list = jobsPanelList(jobs);
+  // By id once: the list holds up to 500 finished jobs, and it is built on every render.
+  const byId = new Map(jobs.map((job) => [job.id, job]));
   const rows = (items: readonly JobsBarItem[]) =>
-    items.map((item) => jobRow(t, item, jobs, isEnabled, details));
+    items.map((item) => jobRow(t, item, byId.get(item.jobId), isEnabled, details));
   return [
     { title: t("jobs.pendingGroup"), items: rows(list.pending) },
     { title: t("jobs.finishedGroup"), items: rows(list.finished) },

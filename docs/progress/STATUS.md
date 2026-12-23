@@ -165,10 +165,10 @@ Superseded later: C-49 (bookmarks as a module, C-91), C-105 (the owner's answers
 
 ## Carried over to later milestones
 
-| ID    | Item                                                               | Milestone  |
-| ----- | ------------------------------------------------------------------ | ---------- |
-| M5-19 | `pnpm check` above its 2 minute budget (169 s in the M5 re-review) | M6         |
-| G28   | Batch access checks for plans with many sources                    | multi-user |
+| ID    | Item                                                                                                                                               | Milestone  |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| M5-19 | `pnpm check` above its 2 minute budget (169 s in the M5 re-review; 133 s after the M6 performance pass, docs/progress/m6-performance.md section 3) | M6         |
+| G28   | Batch access checks for plans with many sources                                                                                                    | multi-user |
 
 ## Queue to the first release (owner, 2026-12-21)
 

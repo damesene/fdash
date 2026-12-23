@@ -244,7 +244,12 @@ in another language implements that module's rules:
   it paused), and every stream whose frames arrived still completes. A worker's download file is
   the case that showed it (a finished file failed as cancelled under load).
 - The decoder hands payloads on as views of the pipe's chunks (no copy); only a header split across
-  chunks is copied. `stream-transport.perf.test.ts` keeps the 1 GiB throughput limit.
+  chunks is copied. A sender writes a frame's header and payload in one vectored write (`cork`).
+  The child reads its incoming pipe (a Unix socket pair on Linux) with `PipeReadStream`: thread pool
+  reads, as a file stream does, since a socket on the descriptor needs `--allow-net`, but each read
+  goes into the free part of a shared 2 MiB slab and the next read starts before a chunk is handed
+  on. `stream-transport.perf.test.ts` holds 1 GiB in each direction to 1.5 times a bare pipe
+  (measured 1.0 to 1.1, docs/progress/m6-performance.md).
 
 ## Packages and dependencies
 

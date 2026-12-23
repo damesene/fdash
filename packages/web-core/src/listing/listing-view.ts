@@ -127,7 +127,7 @@ export function viewEntries(entries: readonly Row[], options: ViewOptions): read
   const visible = options.showHidden ? [...entries] : entries.filter((entry) => !entry.isHidden);
   const byName = (a: Row, b: Row) =>
     options.collator.compare(a.displayName, b.displayName) || exactOrder(a.name, b.name);
-  const byKey = keyComparator(options.sort.key, options.collator);
+  const byKey = keyComparator(options.sort.key, options.collator, visible);
   const direction = options.sort.dir === "asc" ? 1 : -1;
   return visible.sort((a, b) => {
     const folders = Number(isFolder(b)) - Number(isFolder(a));
@@ -136,12 +136,23 @@ export function viewEntries(entries: readonly Row[], options: ViewOptions): read
   });
 }
 
-function keyComparator(key: SortSpec["key"], collator: Intl.Collator): (a: Row, b: Row) => number {
+function keyComparator(
+  key: SortSpec["key"],
+  collator: Intl.Collator,
+  rows: readonly Row[],
+): (a: Row, b: Row) => number {
   switch (key) {
     case "name":
       return () => 0;
-    case "ext":
-      return (a, b) => collator.compare(extensionOf(a), extensionOf(b));
+    case "ext": {
+      // Each extension once, not twice per comparison (a sort compares n log n times).
+      const extensions = new Map(rows.map((row) => [row, extensionOf(row)]));
+      return (a, b) => {
+        const extA = extensions.get(a) ?? "";
+        const extB = extensions.get(b) ?? "";
+        return extA === extB ? 0 : collator.compare(extA, extB);
+      };
+    }
     case "size":
       return (a, b) => (a.size ?? -1) - (b.size ?? -1);
     case "mtime":

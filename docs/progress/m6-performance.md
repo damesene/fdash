@@ -1,0 +1,147 @@
+# M6 performance pass (m6-plan items 12 and 13 M5-19)
+
+Measured on 2026-12-23 on the 3-core dev machine, each measurement under
+`flock .test-tmp/heavy.lock`. The machine is shared: its load average stays at 2 to 4 with none of
+these commands running, so absolute times vary by about 20 percent between runs. Ratios against a
+baseline measured in the same run are the stable figures, and they are what the timing tests
+assert.
+
+## 1. File bytes between processes (owner request)
+
+`StreamTransport` (ADR-0014, framing G16) against a bare pipe, 1 GiB in each direction. "bench" is
+a script that runs the fixtures of `stream-transport.perf.test.ts` three times in a row; "vitest" is
+the test itself.
+
+| Tree                                         | Harness              | Child to parent                                     | Parent to child                                     |
+| -------------------------------------------- | -------------------- | --------------------------------------------------- | --------------------------------------------------- |
+| dev before this pass (08112555)              | bench                | 0.66 to 0.82 s, bare 0.41 to 0.46 s (1.6 to 1.9x)   | 1.42 to 1.65 s, bare 0.47 to 0.70 s (2.8 to 3.2x)   |
+| dev before this pass                         | vitest (coordinator) | under 3x                                            | 1.68 to 1.78 s, bare 0.46 to 0.47 s (3.7x, fails)   |
+| before G16 (8d8034ef^1)                      | bench                | 0.44 to 0.52 s (1.3 to 1.5x)                        | 0.75 to 0.86 s (1.2 to 1.5x)                        |
+| before G16, contracts preloaded in the child | bench                | 0.59 to 0.76 s (1.5 to 2.1x)                        | 1.47 to 1.64 s (2.2 to 3.1x)                        |
+| after, new harness                           | bench                | 0.43 to 0.52 s, bare 0.41 to 0.48 s (1.0 to 1.1x)   | 0.40 to 0.43 s, bare 0.43 to 0.65 s (0.8 to 0.95x)  |
+| before G16, new harness                      | bench                | 0.33 to 0.34 s, bare 0.30 to 0.36 s (1.0 to 1.1x)   | 0.65 to 0.81 s, bare 0.47 to 0.55 s (1.4 to 1.6x)   |
+| after                                        | vitest, 5 runs       | 0.49 to 0.54 s, bare 0.46 to 0.50 s (at most 1.11x) | 0.41 to 0.43 s, bare 0.46 to 0.57 s (0.72 to 0.91x) |
+
+**Was G16 slower?** Not its code: the framing makes no extra copy (the decoder hands on views, as
+before). Since G16, `stream-transport.ts` imports `@fdash-app/contracts`, so the test's child loads
+the zod schemas and its heap grows from about 4 MB to about 11 MB. The child reads its pipe through
+a file stream, which allocated a 1 MiB buffer for every read (a read returns at most about 200 KiB)
+and copied the short result; that churn triggers about 25 full garbage collections per GiB, and
+each costs more with the bigger heap. The tree before G16 with the contracts preloaded in its child
+shows the same times as dev did. Production workers and plugin processes always load the contracts,
+so they paid this cost before G16 too.
+
+**What changed** (`packages/adapters-node/src/process/`):
+
+- `PipeReadStream` replaces the child's `fs.createReadStream`: thread pool reads (a socket on the
+  descriptor needs `--allow-net` under the permission model) into the free part of a shared 2 MiB
+  slab, handed on as views (one allocation per several reads, no copy), and the next read starts
+  before a chunk is handed on, so the thread pool reads while the chunk is parsed. Reads ask for
+  256 KiB: `child_process` "pipes" are Unix socket pairs on Linux and hold about 200 KiB.
+- A frame's header and payload leave in one vectored write (`cork`/`uncork`) instead of two system
+  calls (on a file stream, two thread pool round trips with the pipe empty in between).
+- The fixtures send views of one pattern buffer (64 KiB segment n holds n % 251), as the bare-pipe
+  baseline sends one buffer; before, each MiB was a fresh `Buffer.alloc`, which measured the
+  allocator. The integrity check (first and last byte of every piece against its offset) is
+  unchanged.
+- `MAX_SLOWDOWN` 3 to 1.5 (measured at most 1.11; the negative control, base64 in JSON, stays about
+  10x).
+
+Steps on the way, parent to child in the bench: cork alone and a 64 KiB read size 0.90 to 1.00 s;
+plus the slab 0.73 to 0.78 s; plus read-ahead 0.65 to 0.74 s; plus 256 KiB reads 0.40 to 0.43 s.
+
+**Other byte paths** (read, not measured end to end; there is no HTTP throughput test):
+
+- Download jobs (worker to server to response): the server reads the worker's pipe as a socket in
+  its event loop (no thread pool); `IncomingQueue` hands views to `startStream`, whose
+  `Readable.from` passes them to the response without copying. Same frames, same fix for the
+  sender's header write.
+- Uploads (`PUT /jobs/:id/files/:index`): each HTTP chunk (up to 64 KiB) becomes one frame to the
+  worker, which writes it with `handle.write`; no copies, one thread pool write per chunk.
+- Plugin task reads (`task-files.ts`): `readLocalFile` reads 256 KiB chunks and `pumpToStream`
+  writes each as a frame; the sandbox receives through `PipeReadStream` now.
+- `writeFile` content (`write-file-wire.ts`): one write per operation, split into 1 MiB frames.
+
+## 2. Large folders, many jobs, plugin hosts, memory
+
+### Folders of 10,000 and 100,000 entries
+
+| Measure                                                        | Before                                                      | After                                     |
+| -------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------- |
+| Type to filter, 100,000 names, substring query (one keystroke) | 1,190 ms                                                    | 10 ms (1.5 to 2x a lower-case `includes`) |
+| Type to filter, 100,000 names, word-start query ("ho ph")      | 1,140 ms                                                    | 50 ms (about 7x a lower-case `includes`)  |
+| Sort by extension, 100,000 names (script)                      | 283 ms                                                      | 238 ms (name sort 137 ms)                 |
+| Listing pages joined with `push(...page)`                      | stack overflow above about 125,000 entries                  | fixed                                     |
+| Plugin `files.list-dir` of a 100,000-entry folder (100 pages)  | 100 full listings                                           | 1                                         |
+| HTTP listing of 100,000 entries                                | 1.6 to 1.7 s, 2.1x plain readdir and lstat (0.78 to 0.81 s) | unchanged                                 |
+| `pnpm measure:startup`: health, first 10,000 listing, exit     | 618, 830, 30 ms (budgets 2000, 2500, 1000)                  | unchanged                                 |
+
+- The name filter (domain and web-core, the same code) prepares a query once (`nameFilter`) and
+  decides printable ASCII names on a fast path (lower case and character codes), which gives the
+  same result as the Unicode path; a property test compares both.
+- The HTTP listing's cost per run (profile): lstat about 230 ms of CPU, zod response validation
+  about 140 ms, JSON serialisation about 70 ms, garbage collection about 180 ms. The response
+  validation is principle 6 and stays.
+- Timing tests added, each against a baseline in the same run: the 100,000-entry HTTP listing at
+  most 4x plain readdir and lstat (measured 2.1), the view sort at most 3x a plain collator sort of
+  30,000 names (measured 1.1 to 1.2), the filter at most 20x a lower-case substring test (measured
+  1.5 to 7.3; the code before was about 100x).
+
+### Many jobs, plugin hosts, memory proportional to activity
+
+- Progress is throttled at the source (250 ms per job: executor, plugin tasks, uploads; steps flushed
+  every 500 ms), so at most about 24 progress events per second reach a client with the default
+  concurrency (4 jobs). The jobs list now looks a job up by id once per build instead of a `find`
+  per row.
+- Job workers exist only while their job runs (one process per job, it exits at the end; the pool
+  keeps none idle). Plugin hosts start on their first call and stop after `idleShutdownMinutes`
+  (5) without calls; a host above 600 MB RSS is recycled between calls (`plugin-memory-recycling`).
+- `pnpm measure:plugin-memory`: a minimal plugin host takes RSS 76.7 MiB, PSS 47.8 MiB, USS 40.5 MiB
+  (ADR-0003 estimated about 44 MiB PSS).
+
+### Found and not changed (each needs a design decision or more work than a fix)
+
+- Every finished job invalidates every folder listing on screen (`use-jobs.ts`), whatever it
+  touched: many jobs finishing in a large folder re-list it each time. Narrowing it needs the
+  folders a job touched (also wanted for "Job detail").
+- `job.updated` carries the job's whole plan (a copy of 50,000 files sends 50,000 operations in
+  each status event), validated and serialised per connection; `GET /jobs` returns up to 500
+  finished jobs with their plans. A summary DTO with the plan on request would change the API.
+- The web panel formats every row (`toFileListRow`, `resolveFileType` per row against every plugin
+  file type) on each listing change, not only the visible rows; the shell re-renders on every cursor
+  move and job event and rebuilds the jobs model then.
+- `GET /fs/list` requests during type to filter while a folder loads list the whole folder on the
+  server for each keystroke.
+- On macOS the plugin host memory check spawns `ps` after each call that leaves a host idle.
+- A WebAssembly plugin process compiles jco's bindings generator on every start, and V8 optimises it
+  in the background: in the WebAssembly half of `plugin-tasks.process.test.ts` that optimisation
+  was 8.5 of 26 s of CPU, for processes that live for seconds.
+
+## 3. `pnpm check` time (M5-19)
+
+| Run                   | Total   | typecheck | ESLint  | Vitest  | perf   | Load at start |
+| --------------------- | ------- | --------- | ------- | ------- | ------ | ------------- |
+| Before (12:25)        | 172.3 s | 2.9 s     | 116.4 s | 138.2 s | 29.3 s | 2.1           |
+| After (13:03)         | 132.5 s | 4.6 s     | 103.7 s | 108.5 s | 19.0 s | 3.3           |
+| After, loaded (13:08) | 142.3 s | 2.9 s     | 116.8 s | 118.0 s | 19.4 s | 6.7           |
+
+The gate is CPU-bound: ESLint and Vitest run side by side on 3 cores. The loaded run used 282 s user
+and 58 s system CPU. On their own: the process suite 66 s wall and 166 s CPU before, 51 s and 123 s
+after (built entries), less again with `--liftoff-only`; unit, web and node 36 s and 96 s; ESLint
+57 s and 88 s, of which TypeScript's checker is 37 s on its main thread (it type-checks the whole
+repository once more; `tsc -b --force` takes 34 s).
+
+**What changed:** process tests run the built worker and plugin host (`built-entries.ts` fails on a
+stale build), their WebAssembly runs on the baseline compiler, and the new timing tests were made
+cheaper (perf step 29 to 19 s; 18 s of it were this pass's own new tests at first).
+
+**Tried and dropped:** ESLint with `parserOptions.project` instead of the project service (out of
+memory at 3 GB); `disableSourceOfProjectReferenceRedirect` (no change); `--max-semi-space-size` for
+ESLint (no change); Vitest's `threads` pool (3 s less wall time, the same CPU time); the ESLint cache
+(unsafe with type-aware rules: a file's result depends on other files' types).
+
+**Not reached:** the 2 minute budget on this machine. The floor with this CPU time is about
+(290 to 340 s) / 3 + perf + typecheck, so 120 to 135 s. Further levers, each a decision of its own:
+TypeScript's native compiler for ESLint once typescript-eslint supports it; a cached compilation of
+jco's bindings generator (also a production gain); fewer separate isolation cores in the process
+tests.

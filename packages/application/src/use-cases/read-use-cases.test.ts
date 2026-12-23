@@ -98,6 +98,29 @@ describe("read use cases", () => {
     expect(hidden.entries.map((entry) => entry.name)).toEqual([".my-hidden", "MyFolder", "d-my-file"]);
   });
 
+  it("filters a page of 150,000 entries (more than a spread call takes as arguments)", async () => {
+    const clock = new FakeClock();
+    const media = new InMemoryVfs({ rootId: "media" as never, clock });
+    for (let index = 0; index < 150_000; index += 1) media.seedFile(`/huge/f${index}`, "");
+    const roots = new InMemoryRootRegistry([media]);
+    const useCases = createUseCases({
+      roots,
+      resolver: new RootResolver({ registry: roots, clock, idleGraceMs: 1000 }),
+      access: new FixedAccessPolicy("allow"),
+      settings: new InMemoryUserSettingsRepository(),
+      userData: new InMemoryUserDataStore([]),
+      userDataKeys: [],
+      ...jobTestDeps(clock),
+    });
+    const listing = unwrap(
+      await useCases.listDirectory.execute(OWNER_IDENTITY, p("/media/huge"), {
+        showHidden: false,
+        filter: "f",
+      }),
+    );
+    expect(listing.entries).toHaveLength(150_000);
+  });
+
   it("reads a whole file or a range checked against its size", async () => {
     const { useCases } = setup();
     const whole = unwrap(await useCases.readContent.execute(OWNER_IDENTITY, p("/media/docs/a.txt")));

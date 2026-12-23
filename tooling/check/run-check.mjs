@@ -25,9 +25,10 @@ const STEPS = [
 ];
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-// Node caches compiled modules (also the stripped TypeScript of workers and plugin hosts that the
-// process tests start), so later runs start their processes faster. Node checks each entry against
-// the source, so a stale entry is never used.
+// Node caches compiled modules of the steps' own processes (ESLint, Vitest and its test workers), so
+// later runs start them faster. Node checks each entry against the source, so a stale entry is never
+// used. Workers and plugin hosts that the process tests start do not see it: their launcher passes
+// an explicit environment.
 const compileCache = fileURLToPath(new URL("../../node_modules/.cache/node-compile-cache", import.meta.url));
 mkdirSync(compileCache, { recursive: true });
 const env = { ...process.env, NODE_COMPILE_CACHE: compileCache };
