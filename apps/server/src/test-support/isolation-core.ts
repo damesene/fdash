@@ -68,6 +68,8 @@ export async function createIsolationCore(
     readonly access?: AccessPolicy;
     /** Heap limit of plugin processes; the configuration's default when absent. */
     readonly pluginMaxHeapMegabytes?: number;
+    /** Resident memory above which a plugin host restarts between calls; never by default. */
+    readonly pluginRecycleAboveMegabytes?: number;
     /** Rendition wiring (ADR-0034): trusted worker plugins, the cache and the render timeout. */
     readonly renditions?: Pick<
       PluginWiringOptions,
@@ -96,6 +98,9 @@ export async function createIsolationCore(
     ...(options.pluginMaxHeapMegabytes === undefined
       ? {}
       : { maxHeapMegabytes: options.pluginMaxHeapMegabytes }),
+    ...(options.pluginRecycleAboveMegabytes === undefined
+      ? {}
+      : { recycleAboveMegabytes: options.pluginRecycleAboveMegabytes }),
     store: new PluginStore({ kv: new SqlitePluginKvStore(database), settings: pluginSettings }),
     settings: pluginSettings,
     ...options.renditions,

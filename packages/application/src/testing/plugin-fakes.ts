@@ -164,6 +164,13 @@ export class FakePluginHostPool implements PluginHostPool {
     return outcome as Result<PluginGuestResults[C["method"]], DomainError>;
   }
 
+  /** What `memoryUsage` reads, per plugin (absent: no reading); only while its host runs. */
+  readonly memory = new Map<string, number>();
+
+  async memoryUsage(pluginId: string): Promise<number | undefined> {
+    return this.#running.has(pluginId) ? this.memory.get(pluginId) : undefined;
+  }
+
   async release(pluginId: string): Promise<void> {
     this.released.push(pluginId);
     this.#end(pluginId, "stopped");

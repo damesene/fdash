@@ -112,6 +112,7 @@ const pluginWiring: PluginWiringOptions = {
   callTimeoutMs: config.plugins.callTimeoutSeconds * 1000,
   idleMs: config.plugins.idleShutdownMinutes * 60_000,
   maxHeapMegabytes: config.plugins.maxHeapMegabytes,
+  recycleAboveMegabytes: config.plugins.recycleAboveMegabytes,
   // Plugin key-value data and settings; only the server writes them (principle 5).
   store: new PluginStore({ kv: pluginKv, settings: pluginSettings }),
   kv: pluginKv,

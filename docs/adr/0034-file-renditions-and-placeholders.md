@@ -151,8 +151,10 @@ Where phase 1 differs from the text above, and why:
 - **Where renditions run.** In the plugin's host process, under the same permission flags as every
   plugin process (not a separate sandbox process): one render at a time per plugin, a call timeout
   (`renditions.renderTimeoutSeconds`, default 15), and the host is started afresh after a failed or
-  hanging call. A restart above a memory threshold is not built: the host has no memory reading of
-  its child yet (open, see STATUS).
+  hanging call. Since follow-up (d) (2026-12-23) any plugin host whose resident set is above
+  `plugins.recycleAboveMegabytes` (default 600, about twice the measured `wasm-vips` peak) once
+  its calls have ended is released and started afresh before the next call, never mid-call, not
+  counted as a failure; a host recycled 3 times within the crash window is logged as an error.
 - **Matching.** The rendition role names extensions and file types, not MIME types (listings carry
   none).
 - **Tokens.** A rendition URL carries an HMAC token of the user, path, size, mtime, plugin version

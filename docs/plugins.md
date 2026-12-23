@@ -66,6 +66,9 @@ folder, no writes, no network, no child processes. "No network" holds whatever t
 job worker makes. Each process also runs under a heap limit (`plugins.maxHeapMegabytes` in
 `fdash.yaml`, default 256 MiB); a plugin that allocates past it ends as crashed (a host counts a
 failure, a task or operation fails its job). WebAssembly linear memory is not part of that limit.
+A plugin host whose resident memory (heap, WebAssembly memory and buffers together) is above
+`plugins.recycleAboveMegabytes` (default 600 MiB) once its calls have ended is stopped and started
+afresh before the next call, never during one; this is not counted as a failure.
 A plugin reads files only through fdash and writes only by returning plans or through an
 operation's declared outputs. A WebAssembly plugin
 runs in the same processes with the same limits (see [WebAssembly plugins](#webassembly-plugins)).
