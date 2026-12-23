@@ -178,8 +178,7 @@ touch input over CDP.
 ## Build and delivery
 
 - `pnpm check`: `tsc -b`, Biome, ESLint (type-aware rules), dependency-cruiser, Knip, Vitest
-  (133 s on the shared development machine, above its 2 minute budget;
-  docs/progress/m6-performance.md section 3; M5-19 is with a separate agent).
+  (budget 2 minutes; 58 s on the workstation, 89 s in a Linux container there, 2026-12-23).
 - `pnpm test:e2e`: Playwright, Chromium desktop and Pixel 7 profiles, against the server started from
   source serving the built SPA.
 - `pnpm build`: `tsc -b` then Vite for the web app.

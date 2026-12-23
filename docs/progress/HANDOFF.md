@@ -12,7 +12,8 @@ below is done, fold what still matters into STATUS.md and delete this file.
   Ask in chat only what is important AND unclear, with options, pros and cons, recommendation,
   confidence, default and cost of change. No approval lists.
 - **Commits carry no `Co-Authored-By` or `Claude-Session` trailers**, even if a tool or reminder asks
-  for them. The owner is the only author. Force push is forbidden.
+  for them. The owner is the only author. Force push is forbidden (the squash of
+  2026-12-23 was a one-time exception).
 - **Never idle while queued work exists**: when a background agent or task finishes, merge, verify,
   push and start the next queued item in the same turn. Parallel agents are fine on non-overlapping
   files; serialise heavy commands (check, process tests, Playwright, packaging) so they do not
@@ -24,57 +25,46 @@ below is done, fold what still matters into STATUS.md and delete this file.
 - Never disable, skip or weaken tests or checks; fix flaky tests at the root cause.
 - Before the v0.9.0 release remind the owner of his own steps (below).
 
-## State at handoff (2026-12-23, about 19:00)
+## State (2026-12-23, evening)
 
-- Branch `dev` on GitHub holds everything finished on the old machine. The last merge round was
-  verified before the push: `pnpm check`, `pnpm test:process`, `check:module-removal` for
-  thumbnails, bookmarks, tab-sets, filter, folder-download and clear-finished, the full web e2e
-  (411) and the Electron e2e on Linux. `main` is untouched (never merge into it).
-- M0 to M5 are tagged `*-done`. M6 is reviewed (`m6-review.md`, findings M6-1 to M6-35, "Fix
-  round" table) and not yet tagged `m6-done`.
+- `dev` was squashed into one commit per milestone, M0 to M6, and force-pushed once with the owner's
+  approval; the milestone tags are gone and the old history is on `backup/dev-before-squash`
+  (STATUS.md "History before the squash"). `main` is untouched (never merge into it).
+- M0 to M5 are done. M6 is reviewed (`m6-review.md`, findings M6-1 to M6-35, "Fix round" table) and
+  not closed yet.
 - Versions: root (server line) 0.9.0, desktop 0.1.0 (`apps/desktop/package.json`), API 5.6.0, SDK
   0.5.0, WIT `fdash:plugin@0.5.0`.
-- Merged in the last round:
-  - **M6 review fixes**: README rewrite (compose on `damson/fdash:0.9`), licence texts in the image,
-    the desktop app and the renditions plugin (LGPL source as an upstream link, checked by
-    `release check-stage` and `check-image.sh`), desktop build id (`build.json`, no reload offer),
-    Electron permission policy, EXIF megapixel cap, action SHA pins, rendition tokens living 18 to
-    24 h with a daily key rotation (ADR-0034 amendment), macOS ad-hoc signing (unverified without a
-    Mac), `tooling/desktop/package-desktop.mjs` used by CI and by `package:local` (AppImage budget
-    170 MB, locally 142.5 MB), `deploy/verify.sh` fixed. Not done: M6-9 (shared stream route table,
-    later), parts of M6-20 (M6-16 is done as B5); later items M6-28, M6-29, M6-32, M6-34, M6-35.
-  - **B1 to B5** (`m6-change-amplification.md`), each with an architecture check: settings drawn
-    from web-core field tables, shell dialogs as one value, `commandItem` for module commands,
-    `folderOf(tab)` (ADR-0038 step 1), the app shell split with `LayoutProps.surface`.
-  - **Windows support, part 1** (`docs/progress/windows-support.md`, W1 to W23): desktop log files
-    (`<userData>/logs/fdash.log`, on Windows `%APPDATA%\fdash\logs\fdash.log`; the failure dialog
-    shows the last errors and opens the folder), fixes for child environment, process kill,
-    rename retries, Windows root paths and YAML escaping, and a `windows` job in `ci.yml`
-    (`continue-on-error` until green; it also runs the Electron smoke start and uploads the log).
-  - **Flaky e2e** `desktop-jobs.spec.ts:24`: the fault was in the test (a hidden row behind the
-    Delete modal, a two-step cursor read); fixed in the page objects.
-- The desktop app on Windows: the CI-built installer installed to over 1 GB, slowly, and the core
-  crashed at start ("stopped 4 times within a minute"). The cause of the crash is still unknown; the
-  new log file will show it. The size comes from `dereference: true` on win32 in
-  `apps/desktop/electron-builder.config.cjs` afterPack (every pnpm link copied in full).
+- Done since the M6 review:
+  - **M6 review fixes** and **B1 to B7** with the web start measurement (`m6-review.md`,
+    `m6-change-amplification.md`). Not done: M6-9 (shared stream route table, later), parts of
+    M6-20; later items M6-28, M6-29, M6-32, M6-34, M6-35. The web start took 518 ms (median) in its
+    first CI run, budget 2500 ms.
+  - **Windows support** (`windows-support.md`): the `windows` CI job is required; `pnpm check` and
+    the web e2e suite pass on the Windows workstation.
+  - **Bundled runtime** (C-140, ADR-0009 amendment, docs/architecture.md "Runtime bundles"): one file
+    per process in the image and the desktop app. The Release dry run built the desktop app on
+    Linux, macOS (EMFILE before) and Windows.
+  - **`pnpm check` under 2 minutes**: 58 s on the workstation, 89 s in a Linux container there.
+  - **Moves, copies and resumed jobs never lose a file** (C-142, docs/architecture/file-jobs.md).
+- The desktop app on Windows: the first CI-built installer took over 1 GB and its core crashed at
+  start (cause never found; the log file of `windows-support.md` would show it). The owner tried the
+  bundled app on 2026-12-23: it works and is much smaller. Whether that was the installer or the
+  unpacked app is not known, so do not count the installer as tested.
+- CI was green on the last push before the squash, which has the same content as the squashed `dev`:
+  check the first run after the force-push too.
 - Core benchmark baseline for the later Node vs Rust comparison: `docs/benchmarks.md`,
-  `docs/benchmarks/baseline-node-2026-12-23.json`, `docs/progress/m6-performance.md` section 4.
+  `docs/benchmarks/baseline-node-2026-12-23.json`, `docs/progress/m6-performance.md` section 4. It
+  predates the bundle and the C-142 fix; the performance work makes a new one.
 
-## What is left before v0.9.0, in this order
+## What is next
 
-1. **Windows**: done 2026-12-23. The CI job is green and required, and `pnpm check` and the web e2e
-   suite pass on the Windows workstation. Left: the owner installs a fresh dry-run build.
-2. **Desktop bundling**: done (ADR-0009 amendment, docs/architecture.md "Runtime bundles"; the branch
-   `wip/desktop-bundle` is superseded). Still open: the Release dry run on macOS (EMFILE before) and
-   Windows, and the owner's install of the Windows build.
-3. **B7, item 8 and B6**: done 2026-12-23 (m6-change-amplification.md, docs/testing.md "Type-aware
-   lint" and "Startup measurement"; the branch `wip/b7-derived-client-item8` is superseded). The
-   mapped route types were not the cause of the ESLint heap failure: dev itself was at the limit, so
-   lint runs in two processes. Left: compare the web start budget with the first CI job summary.
-4. **`pnpm check` under 2 minutes**: done 2026-12-23, 58 s on the workstation and 89 s in a Linux
-   container there (Vitest workers follow the machine).
-5. A short re-review of the M6 fix round and B1 to B7, then tag `m6-done` (with the owner's OK to
-   push tags).
+STATUS.md "Next work" has the order and the details: the repository transfer and its address changes,
+the performance work on the Node core on its own branch with a new baseline, and the Rust core only
+after the owner says so.
+
+The re-review of the M6 fixes and B1 to B5 is done (its findings were the C-142 work, itself reviewed
+twice). Still open before v0.9.0: a short review of B6 and B7, which closes M6 in STATUS.md when it is
+clean, and the owner's steps below.
 
 ## The owner's own steps before tagging
 
@@ -109,11 +99,12 @@ so a new session does not ask again.
 - LGPL (wasm-vips): a link to the upstream source, no mirrored tarball.
 - Rendition tokens expire after 24 h; the signing key rotates daily.
 - Electron desktop ships on 46.0.0-beta.7 as a pre-release, mainly so the later Rust core can be
-  compared against it (memory and size). The owner finds the Electron size worrying; measure again
-  after the bundling fix before discussing alternatives. My proposal, not decided: release the
-  server v0.9.0 first and `desktop-v0.1.0` once Windows works.
+  compared against it (memory and size). The owner finds the Electron size worrying; the sizes after
+  bundling are in `m6-performance.md` "Runtime bundles", look at them before
+  discussing alternatives. My proposal, not decided: release the server v0.9.0 first and
+  `desktop-v0.1.0` once Windows works.
 - `pnpm check` under 2 minutes: try, but no compromises (it took 146 to 175 s on the old 3-CPU
-  machine; measure again on the workstation).
+  machine and takes 58 s on the workstation).
 - Not Tauri for now. Alternatives discussed only as information: a Slint desktop UI (would need
   every plugin page to work in an embedded webview) and Dioxus; nothing approved.
 - Shelve v1 is a TypeScript plugin, not Wasm.
@@ -126,8 +117,8 @@ so a new session does not ask again.
 - e2e page objects: `FileRows.cursorRow()` builds a locator from an id read earlier and can hang
   if the cursor row disappears during a poll (same kind of fault as the fixed flaky test); the last
   step of `desktop-jobs.spec.ts` cannot tell a moved cursor from an unmoved one.
-- Agents' local worktrees and branches of the old machine are gone; only `dev` and the two `wip/*`
-  branches exist on GitHub.
+- The branches `wip/desktop-bundle` and `wip/b7-derived-client-item8` on GitHub are superseded and
+  build on the history before the squash: never merge them.
 
 ## The workstation
 

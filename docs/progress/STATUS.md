@@ -1,17 +1,50 @@
 # Status
 
 **Handoff (2026-12-23):** a new session continues from [HANDOFF.md](HANDOFF.md); read it first.
-**Current:** M5 is done (tag `m5-done`, 2026-12-22, [m5-review.md](m5-review.md)); M6 is in review ([m6-plan.md](m6-plan.md), [m6-review.md](m6-review.md)): renditions phase 1, the release workflow and the desktop app are built. Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
-generated dummy data only.
+**Current:** M0 to M5 are done; M6 is built and reviewed ([m6-plan.md](m6-plan.md),
+[m6-review.md](m6-review.md)) but not closed: a short review of B6 and B7 (the fix round and B1 to B5 are
+re-reviewed), and the owner's steps before v0.9.0 ([HANDOFF.md](HANDOFF.md)), are open. Done on 2026-12-23: Windows
+support with a required Windows CI job, the bundled runtime (C-140), B6 and B7, the web start
+measurement, and the fix that keeps files safe in moves, copies and resumed jobs (C-142). The owner
+tried the bundled desktop app on Windows: it works and is much smaller (whether the installer or the
+unpacked app was used is not known). What comes next: "Next work" below. Preview:
+`tooling/preview/run-preview.sh` on 10.102.0.10:8090 with generated dummy data only.
 **Styling:** the M2 decision for one plain CSS file (decisions-log 2026-12-20, "M2: plain CSS") is
 replaced by the brief's stack: shadcn/ui-style Radix primitives and Tailwind CSS in `ui-kit`, styles
 in the components, tokens as CSS variables (owner decision 2026-12-20; m4-plan item 10).
-**Done milestones:** M0 (`m0-done`, [m0-plan.md](m0-plan.md), reviews a to p in
-[architecture-review.md](architecture-review.md)); M1 (`m1-done`, [m1-plan.md](m1-plan.md),
-[m1-review.md](m1-review.md)); M2 (`m2-done`, [m2-plan.md](m2-plan.md),
-[m2-review.md](m2-review.md)); M3 (`m3-done`, [m3-plan.md](m3-plan.md),
-[m3-review.md](m3-review.md)); M4 (`m4-done`, [m4-plan.md](m4-plan.md),
-[m4-review.md](m4-review.md), including the recheck of late M4 work).
+**Done milestones:** M0 ([m0-plan.md](m0-plan.md), reviews a to p in
+[architecture-review.md](architecture-review.md)); M1 ([m1-plan.md](m1-plan.md),
+[m1-review.md](m1-review.md)); M2 ([m2-plan.md](m2-plan.md),
+[m2-review.md](m2-review.md)); M3 ([m3-plan.md](m3-plan.md),
+[m3-review.md](m3-review.md)); M4 ([m4-plan.md](m4-plan.md),
+[m4-review.md](m4-review.md), including the recheck of late M4 work); M5 (2026-12-22,
+[m5-plan.md](m5-plan.md), [m5-review.md](m5-review.md)).
+
+## History before the squash
+
+On 2026-12-23 `dev` was squashed once into one commit per milestone, M0 to M6, on top of `main`
+(decisions-log 2026-12-23), and the tags `m0-done` to `m5-done` were deleted; the trees of the M0 to
+M5 commits equal the trees of those tags. Commit hashes and `m*-done` tags named in the reviews,
+plans, measurements, benchmark results, the decisions log and this file refer to the history before
+the squash, kept on the branch `backup/dev-before-squash` and in a git bundle outside the repository.
+The hashes in the M0 to M3 reviews ([architecture-review.md](architecture-review.md) to
+[m3-review.md](m3-review.md)) are older still: they were already missing from that history.
+
+## Next work (2026-12-23)
+
+In this order:
+
+1. Transfer of the repository to `fdash-app/fdash` (the owner), then the address changes listed in
+   [releasing.md](../releasing.md) "Before the first release".
+2. Performance of the Node core, on its own branch:
+   - `pnpm bench:core` measures the shipped bundle instead of the `tsc` output;
+   - fewer filesystem calls in copy and delete;
+   - `yaml` and `pino` out of the worker bundle;
+   - synchronous metadata and small-file calls in the job worker only (approved by the owner
+     2026-12-23), adaptive and with an off switch. That work brings its ADR and the change of the
+     "No synchronous calls" rule in AGENTS.md; until then the rule holds unchanged;
+   - then a new Node baseline (docs/benchmarks.md).
+3. The Rust core (ADR-0021), only after the owner says so.
 
 ## To confirm afterwards
 
@@ -175,10 +208,10 @@ Superseded later: C-49 (bookmarks as a module, C-91), C-105 (the owner's answers
 
 ## Carried over to later milestones
 
-| ID    | Item                                                                                                                                               | Milestone  |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| M5-19 | `pnpm check` above its 2 minute budget (169 s in the M5 re-review; 133 s after the M6 performance pass, docs/progress/m6-performance.md section 3) | M6         |
-| G28   | Batch access checks for plans with many sources                                                                                                    | multi-user |
+| ID    | Item                                                                                                                | Milestone  |
+| ----- | ------------------------------------------------------------------------------------------------------------------- | ---------- |
+| M5-19 | Done 2026-12-23: `pnpm check` within its 2 minute budget (58 s on the workstation, 89 s in a Linux container there) | M6         |
+| G28   | Batch access checks for plans with many sources                                                                     | multi-user |
 
 ## Queue to the first release (owner, 2026-12-21)
 
@@ -196,7 +229,7 @@ The owner approved finishing M5 and M6 autonomously, in this order:
 6. Owner answers of 2026-12-22: tap or Enter opens the default viewer or "Open with…"; action bar
    settings reorder by drag handle; viewers report the file they show (OQ-12); a read-only file
    types overview (OQ-11); the share target as a module (OQ-9); `docs/brief.md` updated. Then L7,
-   L8, the M5 review, tag `m5-done` (the movie-organizer contract test is done, item 20).
+   L8, the M5 review, M5 closed (the movie-organizer contract test is done, item 20).
    Progress: tap or Enter opens the default viewer or "Open with…" with Download (done); action
    bar settings reorder by `SortableList` handles (done); viewers report the file they show
    (OQ-12, C-117, done); the read-only "File types" page (OQ-11, done); the share target as a
@@ -217,12 +250,12 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    check of a WebAssembly codec (`wasm-vips` or the Squoosh codecs) in the plugin sandbox; if it
    fails, pure JavaScript decoders with a megapixel limit. Done 2026-12-22 (C-124 to C-128),
    wasm-vips about 0.5 s and 230 to 350 MB against Squoosh about 1.7 s and 520 to 775 MB for a
-   12 MP JPEG. Follow-ups, before `m6-done`: (a) list thumbnails become a feature module through a
+   12 MP JPEG. Follow-ups, before M6 is closed: (a) list thumbnails become a feature module through a
    generic row decoration extension point (features-isolated rule; C-127 recorded it as core
    because no such point existed), done 2026-12-23 (C-127 decided: module); (b) the image viewer shows a large rendition first (owner 2026-12-22, phones above all): the file's ThumbHash at once while loading (handed in `init`, no extra request), then a rendition sized to the viewer's area times the device pixel ratio, the original only when zoom goes past the rendition's resolution or for Actual size, or at once when the original is not larger than the rendition would be; the next and previous images' renditions requested ahead; formats the browser cannot show (HEIC) always through renditions, done 2026-12-23 (C-131); (c) the
    content probe is used on open (Enter, tap, F3), in Info and on the File types page, done
    2026-12-23 (C-130); (d) a host restart above a memory threshold (m6-plan item 12), done
-   2026-12-23 (C-126). Then the rest of M6 (m6-plan), tag `m6-done`.
+   2026-12-23 (C-126). Then the rest of M6 (m6-plan), and M6 is closed.
 8. Electron spike on Electron 46 (Node 26) under `spikes/`; result into ADR-0006. Also check that a
    plugin page in a `WebContentsView` moves between `BrowserWindow`s without a reload (ADR-0038,
    owner requirement for detached windows in the desktop app), and how tear-off by dragging a tab out of

@@ -11,7 +11,8 @@ brief disagree, the brief wins and this file must be fixed.
    `docs/progress/`, and the sections of `docs/brief.md` relevant to the task. Read
    `docs/architecture.md`, and the topic file it links for the part you touch, before changing structure.
 2. Work milestone by milestone (brief section 16). Reviews follow `docs/progress/review-checklist.md`. A milestone starts only when the previous one meets
-   its acceptance criteria, its review is clean and it is tagged `<milestone>-done`.
+   its acceptance criteria, its review is clean and `docs/progress/STATUS.md` lists it as done
+   (there are no milestone tags).
 3. Never silently deviate from a hard constraint. If you believe one is wrong, write a proposed ADR in
    `docs/adr/` (status `Proposed`) explaining the problem and the alternative, then keep following the
    brief until the owner decides.

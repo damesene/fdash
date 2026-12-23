@@ -21,7 +21,9 @@ hexadecimal, `3221225477 (0xC0000005)`) and the core's latest error lines; the f
 shows those lines and the log file's path and opens the log folder (docs/architecture/desktop.md
 "Logs"). The cause of the first Windows failure is still unknown. The packaged app (unpacked,
 `--win dir`) built from the bundled runtime starts on Windows 11 and passes the desktop end-to-end
-test (2026-12-23); the installer was not tried.
+test (2026-12-23). The owner also ran the bundled app on Windows (2026-12-23): it works and is much
+smaller than the first build; whether that was the installer or the unpacked app is not known, so the
+installer counts as unconfirmed.
 
 ## Windows CI
 

@@ -1,6 +1,12 @@
 # Milestone review checklist
 
 Every milestone review (`<milestone>-review.md`) goes through all items and is repeated until clean.
+A clean review closes the milestone: STATUS.md then lists it under "Done milestones" (no tag is made).
+
+A review reads the diff since the commit that closed the previous milestone, and names both commits.
+M0 to M6 are one commit each on `dev`; later milestones start after the commit that lists the
+previous one as done in STATUS.md. Hashes and tags in the reviews of M0 to M6 are from the old
+history (STATUS.md "History before the squash").
 
 1. Acceptance criteria of the milestone (brief 16) are met and verified.
 2. Hard constraints of brief sections 2, 4 and 15 hold.
