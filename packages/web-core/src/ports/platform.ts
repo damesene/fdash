@@ -38,8 +38,11 @@ export interface Platform {
   readonly history: NavigationHistory;
   /** Puts text on the system clipboard; resolves to `false` when the environment refuses. */
   copyText(text: string): Promise<boolean>;
-  /** Sets the page's title (the window's or tab's name): the folder shown and the app's name. */
-  setTitle(title: string): void;
+  /**
+   * Names the folder shown in the page's title (the window's or tab's name), before the app's own
+   * title from the page ("Movies - fdash"); `""` leaves the app's title alone.
+   */
+  showFolderInTitle(folder: string): void;
   /** The current time in milliseconds since the epoch (the UI's clock; tests set it). */
   readonly now: () => number;
   /**

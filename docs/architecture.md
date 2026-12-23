@@ -1538,7 +1538,7 @@ Target WCAG 2.2 AA (brief 11.10, `docs/progress/m6-accessibility.md`).
   (`styling.test.ts`); touch areas that pan add `touch-pinch-zoom`.
 - **Targets**: coarse input gives the status line's `line` buttons at least 24 × 24 px inside the
   line (`--fd-line-target`, `--fd-line-min-height`; brief 11.7 item 11).
-- **Title and overlay**: `useDocumentTitle` sets "folder - fdash" through `Platform.setTitle`; the
+- **Title and overlay**: `useDocumentTitle` sets "folder - fdash" through `Platform.showFolderInTitle` (the app part is the page's own title); the
   restart overlay is a modal dialog that holds the focus.
 
 ## UI tests

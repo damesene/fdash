@@ -29,7 +29,10 @@ export class SingleLayout extends SinglePager {
   }
 
   get strip(): Locator {
-    return this.page.getByRole("tablist", { name: "Tabs", exact: true });
+    // The strip's scroll area: the tab list and, after it, New tab (m6-accessibility item 13).
+    return this.page
+      .getByTestId("tab-strip-scroller")
+      .filter({ has: this.page.getByRole("tablist", { name: "Tabs", exact: true }) });
   }
 
   /** How the strip's tabs look: icons, the shown tab's close button, long names. */
@@ -57,7 +60,10 @@ export class SingleLayout extends SinglePager {
 
   /** A tab's close button (only a tab that can be closed has one). */
   closeTabButton(name: string): Locator {
-    return this.strip.getByRole("button", { name: `Close ${name}`, exact: true, includeHidden: true });
+    // Hidden from assistive technology (a tab list holds only tabs, m6-accessibility item 18).
+    return this.strip
+      .getByRole("button", { name: `Close ${name}`, exact: true, includeHidden: true })
+      .filter({ visible: true });
   }
 
   get activeTab(): Locator {

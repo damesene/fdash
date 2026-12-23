@@ -8,6 +8,9 @@ import { CacheStorageSharedFiles } from "./shared-files.ts";
 const COARSE_POINTER = "(pointer: coarse)";
 
 /** `Platform` in a browser tab. */
+/** The page's own title, kept by `showFolderInTitle`. */
+let appTitle: string | undefined;
+
 export const browserPlatform: Platform = {
   download(url) {
     const link = document.createElement("a");
@@ -19,8 +22,10 @@ export const browserPlatform: Platform = {
     link.remove();
   },
 
-  setTitle(title) {
-    document.title = title;
+  showFolderInTitle(folder) {
+    // The app's own title is the page's (index.html), read once before the first change.
+    appTitle ??= document.title;
+    document.title = folder === "" ? appTitle : `${folder} - ${appTitle}`;
   },
 
   onKeyDown(listener) {

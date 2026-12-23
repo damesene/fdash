@@ -24,7 +24,10 @@ export class FilePanel extends FileRows {
     super();
     this.#page = page;
     this.region = page.getByRole("region", { name: `${side} panel` });
-    this.tabStrip = page.getByRole("tablist", { name: `${side} panel tabs`, exact: true });
+    // The strip's scroll area: the tab list and, after it, New tab (m6-accessibility item 13).
+    this.tabStrip = page
+      .getByTestId("tab-strip-scroller")
+      .filter({ has: page.getByRole("tablist", { name: `${side} panel tabs`, exact: true }) });
     this.status = page.getByRole("status", { name: `${side} panel status`, exact: true });
     this.tabLooks = new TabLooks(this.tabStrip);
   }

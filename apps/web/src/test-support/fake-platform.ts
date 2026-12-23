@@ -25,7 +25,7 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
     },
     history: new MemoryNavigationHistory(),
     copyText: () => Promise.resolve(true),
-    setTitle: () => undefined,
+    showFolderInTitle: () => undefined,
     now: () => 0,
     newId: () => {
       nextId += 1;

@@ -47,9 +47,14 @@ export class TabLooks {
     return this.#strip.getByRole("tab", { name, exact: true });
   }
 
-  /** The close button of the tab titled `title`, named "Close <title>". */
+  /**
+   * The close button of the tab titled `title`, named "Close <title>", while it is shown. It is
+   * hidden from assistive technology (a tab list holds only tabs, m6-accessibility item 18).
+   */
   closeButton(title: string): Locator {
-    return this.#strip.getByRole("button", { name: `Close ${title}`, exact: true, includeHidden: true });
+    return this.#strip
+      .getByRole("button", { name: `Close ${title}`, exact: true, includeHidden: true })
+      .filter({ visible: true });
   }
 
   /** Closes the tab titled `title` with its close button. */

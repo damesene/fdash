@@ -2,8 +2,6 @@
 export const EN = {
   app: {
     title: "fdash",
-    /** The page title while a folder is shown (m6-accessibility L4). */
-    titleWithFolder: "{{folder}} - fdash",
     reloadMessage: "A new version of fdash is available.",
     reload: "Reload",
     /** A button's accessible name with what its counts mean: "All jobs (2 running, 1 failed)". */
