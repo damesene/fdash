@@ -154,7 +154,7 @@ tests.
 ## Desktop
 
 The desktop app (`desktop-v0.1.0`, Electron 46.0.0-beta.7, core in a utility process, IPC
-transport; docs/architecture.md "Desktop app") measured on 2026-12-23 with
+transport; docs/architecture/desktop.md) measured on 2026-12-23 with
 `xvfb-run -a node tooling/startup/measure-desktop.mjs 5`: the 3-core development machine, Linux,
 X11 under Xvfb without a window manager, `--no-sandbox`, load average about 4 from other work.
 Each run starts with a fresh data folder (first start: SQLite and state files created), two roots

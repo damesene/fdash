@@ -9,7 +9,7 @@ brief disagree, the brief wins and this file must be fixed.
 
 1. Before starting work, read `docs/progress/STATUS.md`, the current milestone plan in
    `docs/progress/`, and the sections of `docs/brief.md` relevant to the task. Read
-   `docs/architecture.md` before changing structure.
+   `docs/architecture.md`, and the topic file it links for the part you touch, before changing structure.
 2. Work milestone by milestone (brief section 16). Reviews follow `docs/progress/review-checklist.md`. A milestone starts only when the previous one meets
    its acceptance criteria, its review is clean and it is tagged `<milestone>-done`.
 3. Never silently deviate from a hard constraint. If you believe one is wrong, write a proposed ADR in
@@ -24,7 +24,9 @@ brief disagree, the brief wins and this file must be fixed.
      with options, recommendation, confidence, default and cost of change.
 5. If a port, contract or domain type turns out to be wrong, change it properly (code, docs, ADR) and
    list the change under "To confirm afterwards". Never work around it outside the ports.
-6. Update `docs/architecture.md` in the same change that alters the architecture.
+6. Update `docs/architecture.md` in the same change that alters the architecture: structure and rules
+   there, a part's details in its topic file under `docs/architecture/` (`architecture-doc.test.ts`
+   keeps the overview small).
 7. `pnpm check` must pass before every commit. Commits follow Conventional Commits.
 8. Never disable, skip or weaken tests, lint rules or architecture checks to make them pass. Fix flaky
    tests; never delete them.
@@ -37,7 +39,8 @@ brief disagree, the brief wins and this file must be fixed.
 | Path                     | Content                                                                                        |
 | ------------------------ | ---------------------------------------------------------------------------------------------- |
 | `docs/brief.md`          | Approved implementation brief. Change only with the owner's approval.                          |
-| `docs/architecture.md`   | Living overview of the system as built.                                                        |
+| `docs/architecture.md`   | Living overview of the system as built, linking the topic files.                               |
+| `docs/architecture/`     | One file per topic with the details of a part (plugin hosts, layouts, stored state, ...).      |
 | `docs/adr/`              | Architecture decision records, `NNNN-kebab-title.md`, from `docs/adr/template.md`.             |
 | `docs/decisions-log.md`  | Small decisions, one line each.                                                                |
 | `docs/testing.md`        | UI test rules, page objects and the `data-testid` registry.                                    |
@@ -298,8 +301,8 @@ Additional rules:
 ## Features are modules
 
 Optional features (type to filter is the first) are modules, so each can be changed, switched off
-or removed in one place (owner decision 2026-12-21, ADR-0031; `docs/architecture.md` "Features are
-modules"). Core or feature: a part is core when the app is not a working file manager without it
+or removed in one place (owner decision 2026-12-21, ADR-0031;
+`docs/architecture/modules.md`). Core or feature: a part is core when the app is not a working file manager without it
 or other parts depend on it (extended in the core, with an ADR); anything else is a feature. ADR-0031
 lists the approved split.
 

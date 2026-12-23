@@ -17,7 +17,7 @@ A: the worst places, fixed first; B: further places, planned after A.
 | B3  | Module menus rebuild command items by hand.                                                                                                                                                                                                                                                                                                       | Done 2026-12-23 (`command-items.test.ts`)                |
 | B4  | About 50 files read `tab.location` directly; first step of ADR-0038: `folderOf(tab)`.                                                                                                                                                                                                                                                             | Done 2026-12-23 (`tab-folder.test.ts`)                   |
 | B5  | `AppShell` and `useShellContext` are hubs; `places` sits in the generic `LayoutProps`.                                                                                                                                                                                                                                                            | Done 2026-12-23 (`layout-props.test.ts`, hub budget)     |
-| B6  | `docs/architecture.md` is too detailed: it changes in about a third of the commits.                                                                                                                                                                                                                                                               | Planned                                                  |
+| B6  | `docs/architecture.md` is too detailed: it changes in about a third of the commits.                                                                                                                                                                                                                                                               | Done 2026-12-23 (`architecture-doc.test.ts`)             |
 | B7  | A hand-written client method per route.                                                                                                                                                                                                                                                                                                           | Done 2026-12-23 (`derived-client.test.ts`)               |
 
 ## Done
@@ -127,3 +127,11 @@ A: the worst places, fixed first; B: further places, planned after A.
   cause (apps/web: 200,774 types and 737,579 instantiations with them, 200,960 and 739,122 before;
   lint time the same within noise). ESLint held 3,015 MB live before and 3,080 MB with B7, so dev
   itself was at the limit; the lint now runs in two processes (docs/testing.md "Type-aware lint").
+- B6: `docs/architecture.md` is an overview (processes, packages, request path, boundaries, build and
+  delivery) that links one file per topic in `docs/architecture/` (19 topics and `packages.md`, the
+  detailed package table). The text moved unchanged, only heading levels and references between
+  sections were adapted; every line of the old document was compared with the new files. Before:
+  1,746 lines with table rows of 10 KB, which every change touched. Check:
+  `tooling/architecture/src/architecture-doc.test.ts` fails on an overview over 300 lines, a line
+  over 400 characters, a topic file it does not link and a link to a missing one, proven on a
+  violation.

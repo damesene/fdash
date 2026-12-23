@@ -1,7 +1,7 @@
 import ts from "typescript";
 
 /**
- * Styling rules (AGENTS.md "Styling", docs/architecture.md "Styling"): styles live in the
+ * Styling rules (AGENTS.md "Styling", docs/architecture/styling.md): styles live in the
  * components as Tailwind classes; the only style file is the Tailwind entry of ui-kit, which holds
  * tokens and the page base but no class selectors; inline styles only set CSS custom properties;
  * colours and pixel sizes come from tokens. Pure checks over file names and contents, so the tests

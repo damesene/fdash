@@ -125,7 +125,7 @@ macOS runner. Auto-update is not part of `desktop-v0.1.0`.
 
 ## Implementation (desktop-v0.1.0, 2026-12-23)
 
-Built as recommended above; details in docs/architecture.md "Desktop app". Status stays Accepted.
+Built as recommended above; details in docs/architecture/desktop.md. Status stays Accepted.
 
 - Electron 46.0.0-beta.7, still the newest 46.x on npm on 2026-12-23.
 - The core runs in a `utilityProcess` with the server's composition (`startCore`, extracted from

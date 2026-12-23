@@ -18,8 +18,8 @@ the main process's entries, the core's own JSON log lines and everything else th
 (an uncaught exception, a failed import), one JSON object per line like the server's log. Every
 unexpected exit of the core is logged with its exit code (Windows NTSTATUS codes also in
 hexadecimal, `3221225477 (0xC0000005)`) and the core's latest error lines; the failure dialog
-shows those lines and the log file's path and opens the log folder (docs/architecture.md "Desktop
-app", "Logs"). The cause of the first Windows failure is still unknown. The packaged app (unpacked,
+shows those lines and the log file's path and opens the log folder (docs/architecture/desktop.md
+"Logs"). The cause of the first Windows failure is still unknown. The packaged app (unpacked,
 `--win dir`) built from the bundled runtime starts on Windows 11 and passes the desktop end-to-end
 test (2026-12-23); the installer was not tried.
 

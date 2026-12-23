@@ -50,4 +50,4 @@ model for both.
 - A plugin task costs two processes. Reading inside mounts and `outputs` in tasks come later and
   answer `unsupported` until then. `http` came with m5-plan item 20 (2026-12-22): the worker makes
   a task's `http.fetch` within the manifest's `permissions.network`, so the sandbox keeps no
-  network (`docs/architecture.md` "HTTP in tasks").
+  network (`docs/architecture/plugin-commands.md` "HTTP in tasks").

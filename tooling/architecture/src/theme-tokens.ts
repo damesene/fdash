@@ -1,5 +1,5 @@
 /**
- * Colour token rules (AGENTS.md "Styling", docs/architecture.md "Styling"): `theme.css` holds two
+ * Colour token rules (AGENTS.md "Styling", docs/architecture/styling.md): `theme.css` holds two
  * tiers of colours. The primitive palette (`--fd-palette-*`) holds the only colour literals and is
  * used by `theme.css` alone; the semantic tokens (`--fd-header-bg`, `--fd-selected-fg`, ...) name a
  * role and are what components use, through utilities named like the token. Pure functions over

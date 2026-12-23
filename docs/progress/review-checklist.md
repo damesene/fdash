@@ -14,7 +14,7 @@ Every milestone review (`<milestone>-review.md`) goes through all items and is r
 6. Security items of brief section 12.
 7. No `any`, `@ts-ignore`, or `eslint-disable` / `biome-ignore` without a reason.
 8. UI tests use only roles, accessible names and documented data-testid through page objects.
-9. Documentation is up to date (architecture.md, ADRs, decisions-log, STATUS.md, testing.md).
+9. Documentation is up to date (architecture.md and its topic files in `docs/architecture/`, ADRs, decisions-log, STATUS.md, testing.md).
 10. No process link bypasses `MessageTransport`, and no file content travels in a JSON message.
 11. Every new use case checks `AccessPolicy` and has a deny-all probe; every new mutating route works
     with `Idempotency-Key`.

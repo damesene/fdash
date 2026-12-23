@@ -1,7 +1,7 @@
 import ts from "typescript";
 
 /**
- * One place decides the layout (AGENTS.md "Layout and input", docs/architecture.md "Layouts"):
+ * One place decides the layout (AGENTS.md "Layout and input", docs/architecture/layouts.md):
  * the app shell picks a screen composition from `LAYOUTS`, and every composition is a complete
  * screen of its own. No other component branches on the layout, or on the input type, to render
  * differently; density and input look come from tokens (`fine:`/`coarse:` variants). The input is

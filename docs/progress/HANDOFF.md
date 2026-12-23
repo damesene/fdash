@@ -67,17 +67,10 @@ below is done, fold what still matters into STATUS.md and delete this file.
 2. **Desktop bundling**: done (ADR-0009 amendment, docs/architecture.md "Runtime bundles"; the branch
    `wip/desktop-bundle` is superseded). Still open: the Release dry run on macOS (EMFILE before) and
    Windows, and the owner's install of the Windows build.
-3. **B7, item 8 and B6**, branch `wip/b7-derived-client-item8` (WIP commits, do not merge as is):
-   - B7, client calls derived from the `routes` table (`RouteCalls`, `createHttpCoreClient`,
-     about 60 call sites migrated): `tsc -b` passes; type-aware ESLint ran out of its 3 GB heap,
-     cause unmeasured. Find out first whether the mapped route types cause it.
-   - Item 8, web time to the first listing (`tooling/startup/measure-web.mjs`, wired into
-     `measure-startup.mjs`): never run; the 3000 ms budget is a placeholder; docs/testing.md and
-     the CI startup job still to do.
-   - B6, the architecture.md split: draft in `wip/b6-draft/` on that branch (`split_arch.py`, the
-     guard `architecture-doc.ts` with its test). Run it on the current architecture.md, then fix
-     references by section name (AGENTS.md, tooling/architecture styling, theme-tokens and
-     layout-selection checks, ADR-0006, ADR-0014, ADR-0024, m6-performance.md, m6-review.md).
+3. **B7, item 8 and B6**: done 2026-12-23 (m6-change-amplification.md, docs/testing.md "Type-aware
+   lint" and "Startup measurement"; the branch `wip/b7-derived-client-item8` is superseded). The
+   mapped route types were not the cause of the ESLint heap failure: dev itself was at the limit, so
+   lint runs in two processes. Left: compare the web start budget with the first CI job summary.
 4. **`pnpm check` under 2 minutes**: done 2026-12-23, 58 s on the workstation and 89 s in a Linux
    container there (Vitest workers follow the machine).
 5. A short re-review of the M6 fix round and B1 to B7, then tag `m6-done` (with the owner's OK to
@@ -133,8 +126,6 @@ so a new session does not ask again.
 - e2e page objects: `FileRows.cursorRow()` builds a locator from an id read earlier and can hang
   if the cursor row disappears during a poll (same kind of fault as the fixed flaky test); the last
   step of `desktop-jobs.spec.ts` cannot tell a moved cursor from an unmoved one.
-- B7 work in progress made type-aware ESLint run out of its 3 GB heap; unmeasured whether the
-  mapped route types cause it.
 - Agents' local worktrees and branches of the old machine are gone; only `dev` and the two `wip/*`
   branches exist on GitHub.
 
