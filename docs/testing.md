@@ -51,6 +51,13 @@ variables are restored by the config, and `tooling/architecture/src/shared-envir
 restores timers and storage and fails a file that leaves rendered elements in the document (call
 `cleanup` from Testing Library after each test). The `process` suite keeps isolation.
 
+The `process` suite starts the built worker and plugin host (`dist/main.js`, as production does),
+because stripping the types of every module again in every process it starts cost about a third
+of its CPU time; `apps/server/src/test-support/built-entries.ts` fails the suite with "Run `tsc -b`
+first" when a build is older than its sources. Its child processes run WebAssembly on V8's baseline
+compiler (`--liftoff-only`, `CHILD_RUNTIME_ARGS`): optimising jco's bindings generator in processes
+that live for seconds only burned CPU. Production keeps the default compiler tiers.
+
 `test-suites.test.ts` fails when a test file (under `apps`, `packages`, `plugins`, `templates` or
 `tooling`) belongs to no suite or to two, when a perf file is outside the perf run's globs
 (`PERF_INCLUDE`), when a test that starts a long-lived process (a worker, a plugin host) is not named

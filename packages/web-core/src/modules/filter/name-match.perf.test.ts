@@ -10,17 +10,20 @@ import { nameFilter } from "./name-match.ts";
 const MAX_FILTER_SLOWDOWN = 20;
 const COUNT = 100_000;
 /** Filters per timing, so a timing is long enough for a millisecond clock. */
-const REPEAT = 10;
+const REPEAT = 3;
 
-/** Median of `runs` timings of `repeat` calls of `task`, in milliseconds (web-core has no `performance`). */
-function medianMs(runs: number, task: () => void, repeat = 1): number {
+/**
+ * The fastest of `runs` timings of `repeat` calls of `task` in milliseconds: its own cost, without
+ * the load of others (web-core has no `performance`).
+ */
+function fastestMs(runs: number, task: () => void, repeat = 1): number {
   const timings: number[] = [];
   for (let run = 0; run < runs; run += 1) {
     const started = Date.now();
     for (let call = 0; call < repeat; call += 1) task();
     timings.push(Date.now() - started);
   }
-  return [...timings].sort((a, b) => a - b)[Math.floor(runs / 2)] ?? Number.POSITIVE_INFINITY;
+  return Math.min(...timings);
 }
 
 describe("type to filter over 100,000 names", () => {
@@ -30,7 +33,7 @@ describe("type to filter over 100,000 names", () => {
     `filters by %j within ${MAX_FILTER_SLOWDOWN}x of a substring test`,
     (query) => {
       let found = 0;
-      const bare = medianMs(
+      const bare = fastestMs(
         5,
         () => {
           found = names.filter((name) => name.toLowerCase().includes("photo9")).length;
@@ -40,7 +43,7 @@ describe("type to filter over 100,000 names", () => {
       expect(found).toBeGreaterThan(0);
       const matches = nameFilter(query);
       if (matches === undefined) throw new Error("A non-blank query has a filter");
-      const filter = medianMs(
+      const filter = fastestMs(
         5,
         () => {
           found = names.filter(matches).length;

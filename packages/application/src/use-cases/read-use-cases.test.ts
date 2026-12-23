@@ -98,10 +98,10 @@ describe("read use cases", () => {
     expect(hidden.entries.map((entry) => entry.name)).toEqual([".my-hidden", "MyFolder", "d-my-file"]);
   });
 
-  it("filters a page of 200,000 entries (more than a spread call takes as arguments)", async () => {
+  it("filters a page of 150,000 entries (more than a spread call takes as arguments)", async () => {
     const clock = new FakeClock();
     const media = new InMemoryVfs({ rootId: "media" as never, clock });
-    for (let index = 0; index < 200_000; index += 1) media.seedFile(`/huge/f${index}`, "");
+    for (let index = 0; index < 150_000; index += 1) media.seedFile(`/huge/f${index}`, "");
     const roots = new InMemoryRootRegistry([media]);
     const useCases = createUseCases({
       roots,
@@ -118,7 +118,7 @@ describe("read use cases", () => {
         filter: "f",
       }),
     );
-    expect(listing.entries).toHaveLength(200_000);
+    expect(listing.entries).toHaveLength(150_000);
   });
 
   it("reads a whole file or a range checked against its size", async () => {

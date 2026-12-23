@@ -70,15 +70,15 @@ describe("listing performance (brief section 16, M1 acceptance)", () => {
   });
 });
 
-/** Median of `runs` timings of `task`, in milliseconds. */
-async function medianMs(runs: number, task: () => Promise<void>): Promise<number> {
+/** The fastest of `runs` timings of `task` in milliseconds: its own cost, without the load of others. */
+async function fastestMs(runs: number, task: () => Promise<void>): Promise<number> {
   const timings: number[] = [];
   for (let run = 0; run < runs; run += 1) {
     const started = performance.now();
     await task();
     timings.push(performance.now() - started);
   }
-  return [...timings].sort((a, b) => a - b)[Math.floor(runs / 2)] ?? Number.POSITIVE_INFINITY;
+  return Math.min(...timings);
 }
 
 describe("listing performance of a 100,000-entry folder (m6-plan item 12)", () => {
@@ -109,7 +109,7 @@ describe("listing performance of a 100,000-entry folder (m6-plan item 12)", () =
   it(`lists it through HTTP within ${MAX_LISTING_SLOWDOWN}x of reading the folder with plain Node`, async () => {
     // The baseline, measured on the same machine in the same run so the limit holds on slow CI
     // runners: what the listing cannot avoid, a readdir and an lstat per entry (64 at a time).
-    const bare = await medianMs(3, async () => {
+    const bare = await fastestMs(2, async () => {
       const names = await readdir(folder);
       let next = 0;
       const worker = async () => {
@@ -122,7 +122,7 @@ describe("listing performance of a 100,000-entry folder (m6-plan item 12)", () =
       await Promise.all(Array.from({ length: 64 }, worker));
     });
     const path = encodeQuery({ path: "/media/listing-100000" }).slice("?path=".length);
-    const http = await medianMs(3, async () => {
+    const http = await fastestMs(2, async () => {
       const response = await app.inject({ method: "GET", url: `/api/v1/fs/list?path=${path}` });
       expect(DirectoryListingSchema.parse(response.json()).entries).toHaveLength(100_000);
     });

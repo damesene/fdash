@@ -13,7 +13,7 @@ import {
 } from "@fdash-app/application/testing";
 import { unwrap } from "@fdash-app/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PLUGIN_HOST_ENTRY } from "../test-support/isolation-core.ts";
+import { CHILD_RUNTIME_ARGS, PLUGIN_HOST_ENTRY } from "../test-support/isolation-core.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { nodePluginDependencies } from "./plugin-dependencies.ts";
 
@@ -176,7 +176,7 @@ describe("plugin template against the packed SDK", () => {
       configDir: config,
       builtinDir: join(config, "builtin"),
       hostEntry: PLUGIN_HOST_ENTRY,
-      runtimeArgs: ["--conditions=@fdash-app/source"],
+      runtimeArgs: [...CHILD_RUNTIME_ARGS],
       hostReadPaths: [REPOSITORY],
       version: "test",
       logger,
