@@ -208,11 +208,14 @@ renditions:
 
 Roots may overlap: one may be a folder of another, or two mounts may show the same folder. fdash
 compares the files themselves, not their paths, so it refuses to copy or move an item onto itself or
-a folder into itself through another root. Between two separate mounts of one disk a move copies
+a folder into itself through another root. That includes roots that show one folder with different file
+numbers, such as an overlay or mergerfs pool (or an Unraid user share) and one of its disks, or a share
+mounted twice: there fdash finds out with a small temporary file, sometimes only after it asked about a
+conflict. Between two separate mounts of one disk a move copies
 each file, writes it to disk, checks it and only then removes the source, because the kernel does
-not rename across mounts; one mount with several roots below it makes such a move instant. A network
-or FUSE filesystem that reports no file numbers leaves only the paths to compare, so do not overlap
-roots there.
+not rename across mounts; one mount with several roots below it makes such a move instant. Prefer the
+pool itself as the root: a pool that puts new files on another disk than the one you also mount can
+split a folder between the disks when you move it through both.
 
 Environment variables override single keys, which is convenient in Compose:
 

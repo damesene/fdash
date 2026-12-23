@@ -129,7 +129,21 @@ mount --bind .test-tmp/mounted /mnt/one && mount --bind .test-tmp/mounted /mnt/t
 FDASH_TEST_MOUNTED_ROOTS=/mnt/one:/mnt/two pnpm test:process overlapping-roots   # as the test user
 ```
 
-The same cases run everywhere on in-memory roots (`InMemoryVfs` with `mountOf`).
+The same cases run over an overlay mount and its upper folder, which show one file with two numbers,
+with `FDASH_TEST_OVERLAY_ROOTS=<upper>:<overlay>`. The upper folder must not be on an overlay itself (a
+container's own disk is one), so use a tmpfs (`docker run --tmpfs /ovl`):
+
+```sh
+mkdir -p /ovl/lower /ovl/upper /ovl/work /mnt/merged   # as root
+mount -t overlay overlay -o lowerdir=/ovl/lower,upperdir=/ovl/upper,workdir=/ovl/work /mnt/merged
+chown node:node /ovl/upper /mnt/merged
+FDASH_TEST_OVERLAY_ROOTS=/ovl/upper:/mnt/merged pnpm test:process overlapping-roots
+```
+
+The same variable takes a mergerfs pool and its first disk (`/disk1:/pool`, create policy `epmfs`).
+
+The same cases run everywhere on in-memory roots (`InMemoryVfs` with `mountOf`, and `identities` for
+views with other file numbers or none).
 
 ## Test fakes
 
