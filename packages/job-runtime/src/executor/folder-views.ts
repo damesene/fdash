@@ -37,6 +37,8 @@ export class FolderViews {
   readonly #host: FolderViewsHost;
   /** Answers for pairs of folders, so many files between two folders cost one lookup. */
   readonly #pairs = new Map<string, boolean>();
+  /** At most one stands at a time: a scan removes its own before the contents go. */
+  #marker: { readonly place: MarkerPlace; readonly path: VfsPath } | undefined;
 
   constructor(host: FolderViewsHost) {
     this.#host = host;
@@ -81,23 +83,49 @@ export class FolderViews {
 
   /** Puts a marker into `folder`, to be found when a walk of the source meets that folder. */
   async mark(ref: StepRef, folder: VfsPath): Promise<Result<FolderMarker, DomainError>> {
-    const path = this.#host.temporaryIn(ref, folder);
+    const place = { ref, folder };
+    const made = await this.#place(place);
+    if (!made.ok) return made;
+    return ok({
+      isIn: async (dir) => {
+        const name = this.#marker?.path.name;
+        return dir.mount !== undefined || name === undefined ? ok(false) : this.#holds(dir, name);
+      },
+      remove: async () => {
+        if (this.#marker?.place === place) await this.#withdraw();
+      },
+    });
+  }
+
+  /**
+   * Runs `wait`, which may take days, with no marker in the user's folder. It comes back under a new
+   * name, because lookups of the old one may be remembered as missing.
+   */
+  async withoutMarker<T>(wait: () => Promise<Result<T, DomainError>>): Promise<Result<T, DomainError>> {
+    const place = this.#marker?.place;
+    await this.#withdraw();
+    const waited = await wait();
+    if (place === undefined || !waited.ok) return waited;
+    const back = await this.#place(place);
+    return back.ok ? waited : back;
+  }
+
+  async #place(place: MarkerPlace): Promise<Result<void, DomainError>> {
+    const path = this.#host.temporaryIn(place.ref, place.folder);
     const provider = this.#host.provider(path);
     if (!provider.ok) return provider;
     // One of the same name may survive from a killed earlier attempt.
     await provider.value.remove(path, { recursive: false });
     const made = await provider.value.write(path, nothing(), { overwrite: false });
-    if (!made.ok) return made;
-    let there = true;
-    return ok({
-      isIn: async (dir) =>
-        dir.mount !== undefined || path.name === undefined ? ok(false) : this.#holds(dir, path.name),
-      remove: async () => {
-        if (!there) return;
-        there = false;
-        await provider.value.remove(path, { recursive: false });
-      },
-    });
+    if (made.ok) this.#marker = { place, path };
+    return made;
+  }
+
+  async #withdraw(): Promise<void> {
+    const path = this.#marker?.path;
+    this.#marker = undefined;
+    const provider = path === undefined ? undefined : this.#host.provider(path);
+    if (path !== undefined && provider?.ok === true) await provider.value.remove(path, { recursive: false });
   }
 
   async #holds(folder: VfsPath, name: EntryName): Promise<Result<boolean, DomainError>> {
@@ -105,6 +133,11 @@ export class FolderViews {
     if (entry.ok) return ok(true);
     return entry.error.code === "NOT_FOUND" ? ok(false) : entry;
   }
+}
+
+interface MarkerPlace {
+  readonly ref: StepRef;
+  readonly folder: VfsPath;
 }
 
 /** An empty temporary file of the job in a folder it writes to. */

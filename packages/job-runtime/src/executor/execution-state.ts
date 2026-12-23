@@ -113,8 +113,10 @@ export class ExecutionState {
   async ask(question: UserQuestion): Promise<Result<ConflictAnswer, DomainError>> {
     const ran = await this.window.run();
     if (!ran.ok) return ran;
-    const answer = await this.input.reporter.ask(question);
-    return answer === undefined ? err(domainError("CANCELLED", "The job was cancelled")) : ok(answer);
+    return this.views.withoutMarker(async () => {
+      const answer = await this.input.reporter.ask(question);
+      return answer === undefined ? err(domainError("CANCELLED", "The job was cancelled")) : ok(answer);
+    });
   }
 
   /**

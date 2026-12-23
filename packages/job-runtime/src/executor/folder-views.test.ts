@@ -1,5 +1,5 @@
 import { FakeClock, InMemoryRootRegistry, InMemoryVfs, testPath as p } from "@fdash-app/application/testing";
-import { type ConflictPolicy, isPartialFileFor, type JobId } from "@fdash-app/domain";
+import { type ConflictPolicy, isPartialFileFor, type JobId, type Operation } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { failureOf, runPlan } from "../test-support/execute-plan.ts";
 import { treeOf } from "../test-support/killed-plan.ts";
@@ -148,6 +148,34 @@ describe("a pooled mount of two disks", () => {
 });
 
 describe("the check for two views of one folder", () => {
+  it("leaves no marker in the target while the job waits for the user, and still checks after", async () => {
+    const env = setup("own");
+    env.disk.seedFile("/a%3Ab/x.txt", "x", 500);
+    const windows = new InMemoryVfs({
+      rootId: "windows" as never,
+      clock: env.clock,
+      capabilities: { nameRules: { charset: "windows", requiresUtf8: true, maxLength: 255 } },
+      mountOf: { vfs: env.disk, path: "/" },
+      identities: "own",
+    });
+    env.disk.seedDir("/a%3Ab/sub");
+    const roots = new InMemoryRootRegistry([env.disk, windows]);
+    const seen: string[] = [];
+    const operations: Operation[] = [
+      { type: "copy", from: p("/disk/a%3Ab"), to: p("/windows/a%3Ab/sub/a%3Ab") },
+    ];
+    const run = await runPlan({ clock: env.clock, roots }, operations, {
+      answers: [{ questionId: "q", resolution: "rename", applyToAll: false }],
+      onAsked: async () => {
+        seen.push(...Object.keys(await treeOf([env.disk])).filter((path) => path.includes(".fdash-")));
+      },
+    });
+    expect(run.questions).toHaveLength(1);
+    expect(seen).toEqual([]);
+    expect(failureOf(run)).toBe("CYCLE");
+    expect(Object.keys(await treeOf([env.disk])).filter((path) => path.includes(".fdash-"))).toEqual([]);
+  });
+
   it("costs an ordinary copy one lookup per folder and leaves nothing behind", async () => {
     const clock = new FakeClock(1_000);
     const media = new InMemoryVfs({ rootId: "media" as never, clock });

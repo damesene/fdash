@@ -30,6 +30,8 @@ export interface PlanRunOptions {
   readonly verifyChecksum?: boolean;
   /** Whether the user has cancelled the job by now. */
   readonly cancelled?: () => boolean;
+  /** Called with each question, while the job waits for its answer. */
+  readonly onAsked?: () => Promise<void>;
   /** Called before steps begin; `false` cuts the run off there, as a killed worker would be. */
   readonly onIntended?: (steps: readonly IntendedStep[]) => boolean | undefined;
   /** Called after each reported step; `false` cuts the run off before the report is stored. */
@@ -91,6 +93,7 @@ export async function runPlan(
       },
       ask: async (question) => {
         questions.push(question);
+        await options.onAsked?.();
         return answers.shift();
       },
       warn: (message) => warnings.push(message),
