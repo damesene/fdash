@@ -1,0 +1,101 @@
+import type { Entry, EntryKind } from "./entry.ts";
+import type { StepRef } from "./job-step.ts";
+import type { VfsPath } from "./vfs-path.ts";
+
+/** What an item looked like at one moment, enough to recognise it later at another path. */
+export interface ItemMark {
+  readonly kind: EntryKind;
+  readonly size?: number;
+  readonly mtimeMs: number;
+  /** `Entry.identity`: a renamed item keeps it, a copy never has it. */
+  readonly identity?: string;
+}
+
+/**
+ * What a job recorded durably before it began a step, so a resumed job can tell a step it did from
+ * one it did not (brief 7.4). Without it, a source that is gone and a target that exists would only
+ * be a guess.
+ */
+export interface StepIntent {
+  /** The item the step takes to its target. */
+  readonly source: ItemMark;
+  /**
+   * The target held an item of the source's kind, size and time before the step, so finding one
+   * there later proves nothing.
+   */
+  readonly lookalike?: true;
+  /**
+   * Everything of a moved folder is at the target and recorded; only its emptied source was left to
+   * remove.
+   */
+  readonly emptied?: true;
+}
+
+/** A step about to begin: recorded before anything changes, replaced when the step ends. */
+export interface IntendedStep {
+  readonly operationIndex: number;
+  readonly ref: StepRef;
+  readonly source: VfsPath;
+  /** Where the item goes, after names and conflicts were decided. */
+  readonly target: VfsPath;
+  readonly intent: StepIntent;
+}
+
+/** What earlier attempts of a job recorded about one step. */
+export type RecordedOutcome =
+  | { readonly status: "done" }
+  | { readonly status: "skipped" }
+  | { readonly status: "started"; readonly target: VfsPath; readonly intent: StepIntent };
+
+export type RecordedStep = { readonly ref: StepRef } & RecordedOutcome;
+
+/**
+ * Modification times are equal within this: FAT keeps two seconds, and setting a time through
+ * seconds as a floating point number can lose a millisecond.
+ */
+const TIME_TOLERANCE_MS = 2_000;
+
+export function itemMark(entry: Entry): ItemMark {
+  return {
+    kind: entry.kind,
+    ...(entry.size === undefined ? {} : { size: entry.size }),
+    mtimeMs: entry.mtimeMs,
+    ...(entry.identity === undefined ? {} : { identity: entry.identity }),
+  };
+}
+
+/** The intent to take `source` to a target where `replaced` stands now (`undefined`: nothing). */
+export function stepIntent(source: Entry, replaced: Entry | undefined): StepIntent {
+  const mark = itemMark(source);
+  return replaced !== undefined && looksLike(mark, replaced)
+    ? { source: mark, lookalike: true }
+    : { source: mark };
+}
+
+/**
+ * Whether the item at the step's target (`undefined`: nothing) is the one the step was about to
+ * put there. `sourceGone` tells that the source no longer exists: only then does the source's own
+ * identity at the target prove a rename (otherwise it is another hard link of the same file).
+ */
+export function stepLanded(intent: StepIntent, target: Entry | undefined, sourceGone: boolean): boolean {
+  if (target === undefined) return false;
+  if (intent.emptied === true) return sourceGone && target.kind === "directory";
+  const { identity } = intent.source;
+  if (sourceGone && identity !== undefined && identity === target.identity) return true;
+  return intent.lookalike !== true && looksLike(intent.source, target);
+}
+
+/**
+ * Whether `entry` is still what `mark` was taken of. The identity is left out: some network and
+ * FUSE filesystems number an unchanged file anew.
+ */
+export function isUnchanged(mark: ItemMark, entry: Entry): boolean {
+  return entry.kind === mark.kind && entry.size === mark.size && entry.mtimeMs === mark.mtimeMs;
+}
+
+/** Same kind, size and time; a link is made anew when it is copied, so its time says nothing. */
+function looksLike(mark: ItemMark, entry: Entry): boolean {
+  if (entry.kind !== mark.kind) return false;
+  if (mark.kind === "symlink") return true;
+  return entry.size === mark.size && Math.abs(entry.mtimeMs - mark.mtimeMs) <= TIME_TOLERANCE_MS;
+}

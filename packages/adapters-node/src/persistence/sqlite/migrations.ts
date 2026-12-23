@@ -77,6 +77,12 @@ export const MIGRATIONS: readonly string[] = [
   // 5 -> 6 (F-07): completed step refs are read in pages (keyset on `ref`); this partial index
   // serves them in order without reading failed steps.
   `CREATE INDEX job_steps_completed ON job_steps (job_id, ref) WHERE status IN ('done', 'skipped');`,
+  // 6 -> 7: steps are recorded before they begin (`started`, with what they were about to do in
+  // `intent_json`), and a resume reads them with the done and skipped ones.
+  `ALTER TABLE job_steps ADD COLUMN intent_json TEXT;
+   DROP INDEX job_steps_completed;
+   CREATE INDEX job_steps_recorded ON job_steps (job_id, ref)
+     WHERE status IN ('started', 'done', 'skipped');`,
 ];
 
 /** SQL rewriting a step path column from `rootId:/rest` to `/rootId/rest`; other values stay. */

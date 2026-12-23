@@ -15,6 +15,9 @@ import {
   type RootId,
   VfsPath,
 } from "@fdash-app/domain";
+import { equalButForCase, type LocatedItem, relateEntries } from "./entry-relation.ts";
+import { fsError } from "./fs-error.ts";
+import { lstatExact } from "./item-identity.ts";
 import { LocalVfsProvider } from "./local-vfs-provider.ts";
 import { defaultNameRules, type ProbedNameRules, probeNameRules } from "./probe-name-rules.ts";
 import { renameLocated } from "./rename-located.ts";
@@ -130,6 +133,27 @@ export class LocalRootRegistry implements RootRegistry {
     } catch {
       return false;
     }
+  }
+
+  async sameEntry(a: VfsPath, b: VfsPath): Promise<Result<boolean, DomainError>> {
+    const items: LocatedItem[] = [];
+    for (const path of [a, b]) {
+      const provider = path.mount === undefined ? this.#local(path.rootId) : undefined;
+      if (provider === undefined) return ok(false);
+      const at = await provider.locate(path);
+      if (!at.ok) return at;
+      const stats = await lstatExact(at.value.full);
+      if (stats === undefined) return err(domainError("NOT_FOUND", "Not found", { path: path.toString() }));
+      items.push({ at: at.value, stats });
+    }
+    const [first, second] = items;
+    if (first === undefined || second === undefined) return ok(false);
+    const relation = await relateEntries(first, second);
+    if (!relation.ok) return err(fsError(relation.error, b.toString()));
+    // Two links of one file in one folder, and no entry named exactly like the second: names that
+    // differ only in case are then one entry on a volume that ignores case.
+    if (relation.value === "unclear") return ok(equalButForCase(first.at.name, second.at.name));
+    return ok(relation.value === "sameEntry" || relation.value === "ownUnderOtherCase");
   }
 
   async renameAcrossRoots(

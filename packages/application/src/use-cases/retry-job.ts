@@ -3,16 +3,22 @@ import {
   checkRetryable,
   createPlanJob,
   type DomainError,
+  type Entry,
   type JobId,
   ok,
   operationSources,
   type Plan,
   type PlanId,
+  type RecordedOutcome,
   type Result,
   removesSource,
+  type StepRef,
+  stepLanded,
+  stepRef,
   type UserIdentity,
+  type VfsPath,
 } from "@fdash-app/domain";
-import { forEachCompletedStepRef } from "../jobs/completed-steps.ts";
+import { forEachRecordedStep } from "../jobs/recorded-steps.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
 import { ownJob } from "./job-queries.ts";
 import { checkedPlan } from "./plan-checks.ts";
@@ -65,27 +71,38 @@ export class RetryJob {
 
   /**
    * Indexes of operations the failed run finished and that cannot run again: they removed their
-   * source (move, rename, delete), recorded a finished step and their sources are gone now.
+   * source (move, rename, delete) and their sources are gone now. That the run did it is shown by the
+   * operation's own recorded end, or, when the worker ended before it could report it, by what it
+   * recorded before the step and finds at the target (`stepLanded`). A source gone for another
+   * reason is not taken for done. A delete has nothing left to do either way.
    */
   async #finishedOperations(id: JobId, plan: Plan): Promise<Result<ReadonlySet<number>, DomainError>> {
-    const stepped = new Set<number>();
-    const walked = await forEachCompletedStepRef(this.#deps.jobs, id, (ref) => {
-      stepped.add(Number(ref.slice(0, ref.indexOf(":"))));
+    const recorded = new Map<StepRef, RecordedOutcome>();
+    const walked = await forEachRecordedStep(this.#deps.jobs, id, (step) => {
+      // Only the step of a whole operation (`<index>:`) tells that all of it was done.
+      if (step.ref.endsWith(":")) recorded.set(step.ref, step);
     });
     if (!walked.ok) return walked;
     const done = new Set<number>();
     for (const [index, operation] of plan.operations.entries()) {
-      if (!stepped.has(index) || !removesSource(operation)) continue;
-      const present = await Promise.all(operationSources(operation).map((path) => this.#exists(path)));
-      if (present.every((exists) => !exists)) done.add(index);
+      if (!removesSource(operation)) continue;
+      const outcome = recorded.get(stepRef(index, []));
+      if (outcome === undefined && operation.type !== "delete") continue;
+      const sources = await Promise.all(operationSources(operation).map((path) => this.#entry(path)));
+      if (sources.some((entry) => entry !== "missing")) continue;
+      if (operation.type === "delete" || outcome?.status === "done") done.add(index);
+      if (outcome?.status !== "started") continue;
+      const target = await this.#entry(outcome.target);
+      if (typeof target === "object" && stepLanded(outcome.intent, target, true)) done.add(index);
     }
     return ok(done);
   }
 
-  async #exists(path: Parameters<JobDeps["resolver"]["provider"]>[0]): Promise<boolean> {
+  async #entry(path: VfsPath): Promise<Entry | "missing" | "unknown"> {
     const provider = await this.#deps.resolver.provider(path);
-    if (!provider.ok) return true;
+    if (!provider.ok) return "unknown";
     const entry = await provider.value.stat(path);
-    return entry.ok || entry.error.code !== "NOT_FOUND";
+    if (entry.ok) return entry.value;
+    return entry.error.code === "NOT_FOUND" ? "missing" : "unknown";
   }
 }

@@ -1,5 +1,7 @@
 import {
   type DomainError,
+  type EntryName,
+  err,
   ok,
   operationTargets,
   type Result,
@@ -7,8 +9,9 @@ import {
   type VfsPath,
 } from "@fdash-app/domain";
 import type { ExecutionState } from "./execution-state.ts";
+import { intoItself, type TargetFolders, type TransferMode, targetFoldersOf } from "./into-itself.ts";
 
-export interface Totals {
+interface Totals {
   items: number;
   bytes: number;
 }
@@ -26,7 +29,8 @@ export interface PlanTotals extends Totals {
  * It also checks every name the plan would write against the target root's name rules (G45),
  * before any byte is written: an item of a copy or move whose name the root refuses is asked about
  * (`invalidName`; a skipped folder is not scanned further), a name the plan gives itself fails the
- * job with `INVALID_NAME`.
+ * job with `INVALID_NAME`. A folder that would go into itself fails it with `CYCLE`. Items an earlier
+ * attempt recorded count without their bytes and are not asked about again.
  */
 export async function scanPlan(state: ExecutionState): Promise<Result<PlanTotals, DomainError>> {
   const totals: PlanTotals = { items: 0, bytes: 0, incoming: new Map() };
@@ -37,30 +41,30 @@ export async function scanPlan(state: ExecutionState): Promise<Result<PlanTotals
   };
   const { plan, roots } = state.input;
   for (const [index, operation] of plan.operations.entries()) {
-    if (state.isCompleted(stepRef(index, []))) continue;
+    const recorded = state.recorded(stepRef(index, []))?.status;
+    if (recorded === "done" || recorded === "skipped") continue;
     switch (operation.type) {
-      case "copy": {
-        const before = totals.bytes;
-        const scanned = await scanTree(state, operation.from, totals, true, operation.to);
-        if (!scanned.ok) return scanned;
-        incoming(operation.to, before);
-        break;
-      }
+      case "copy":
       case "move": {
-        if (await roots.sameDevice(operation.from, operation.to)) {
-          const named = await state.names.decide(operation.from, operation.to);
+        const { type: mode, from, to } = operation;
+        const targetFolders = await checkTarget(state, mode, from, to);
+        if (!targetFolders.ok) return targetFolders;
+        if (mode === "move" && (await roots.sameDevice(from, to))) {
+          const named =
+            recorded === undefined ? await state.names.decide(from, to) : ok({ action: "write" as const });
           if (!named.ok) return named;
           if (named.value.action === "write") totals.items += 1;
-        } else {
-          const before = totals.bytes;
-          const scanned = await scanTree(state, operation.from, totals, true, operation.to);
-          if (!scanned.ok) return scanned;
-          incoming(operation.to, before);
+          break;
         }
+        const before = totals.bytes;
+        const tree = { index, mode, totals, bytes: true, targetFolders: targetFolders.value };
+        const scanned = await scanTree(state, tree, from, to);
+        if (!scanned.ok) return scanned;
+        incoming(to, before);
         break;
       }
       case "delete": {
-        const scanned = await scanTree(state, operation.path, totals, false);
+        const scanned = await scanTree(state, { index, totals, bytes: false }, operation.path);
         if (!scanned.ok) return scanned;
         break;
       }
@@ -81,37 +85,82 @@ export async function scanPlan(state: ExecutionState): Promise<Result<PlanTotals
   return ok(totals);
 }
 
+/** Refuses a folder that goes into itself before anything changes; a missing source is left alone. */
+async function checkTarget(
+  state: ExecutionState,
+  mode: TransferMode,
+  from: VfsPath,
+  to: VfsPath,
+): Promise<Result<TargetFolders, DomainError>> {
+  const source = await state.stat(from);
+  if (!source.ok) return ok(new Set());
+  const folders = await targetFoldersOf(state, mode, source.value, to);
+  if (!folders.ok || source.value.kind !== "directory") return folders;
+  const existing = await state.stat(to);
+  if (existing.ok && existing.value.identity !== undefined) folders.value.add(existing.value.identity);
+  return folders;
+}
+
+/** What a tree is scanned for. */
+interface TreeScan {
+  readonly index: number;
+  readonly totals: Totals;
+  /** Whether file bytes count. */
+  readonly bytes: boolean;
+  /** For a copy or move: a folder of the tree that is one of `targetFolders` is refused. */
+  readonly mode?: TransferMode;
+  readonly targetFolders?: TargetFolders;
+}
+
 /**
- * Adds a tree's items (and file bytes when `bytes`) to `totals`; a missing item counts nothing.
- * With `to`, where the tree is written, every name is checked against the target root's rules
- * (G45); an item the user skips is not counted, nor anything below it.
+ * Adds a tree's items (and their bytes) to the totals; a missing item counts nothing. With `to`,
+ * where the tree is written, every name is checked against the target root's rules (G45); an item
+ * the user skips is not counted, nor anything below it.
  */
 export async function scanTree(
   state: ExecutionState,
+  tree: TreeScan,
   path: VfsPath,
-  totals: Totals,
-  bytes: boolean,
   to?: VfsPath,
+  relative: readonly EntryName[] = [],
 ): Promise<Result<void, DomainError>> {
   const cancelled = state.checkCancelled();
   if (!cancelled.ok) return cancelled;
+  const { totals } = tree;
+  const recorded = tree.mode === undefined ? undefined : state.recorded(stepRef(tree.index, relative));
+  if (recorded?.status === "done" || recorded?.status === "skipped") {
+    totals.items += 1;
+    return ok();
+  }
   const entry = await state.stat(path);
   if (!entry.ok) return entry.error.code === "NOT_FOUND" ? ok() : entry;
+  if (tree.mode !== undefined && isTargetFolder(entry.value.identity, tree.targetFolders)) {
+    return err(intoItself(tree.mode, entry.value, to ?? path));
+  }
   let target = to;
-  if (to !== undefined) {
+  if (recorded !== undefined) {
+    target = recorded.target;
+  } else if (to !== undefined) {
     const named = await state.names.decide(path, to);
     if (!named.ok) return named;
     if (named.value.action === "skip") return ok();
     target = named.value.to;
   }
   totals.items += 1;
-  if (entry.value.kind === "file" && bytes) totals.bytes += entry.value.size ?? 0;
+  if (entry.value.kind === "file" && tree.bytes) totals.bytes += entry.value.size ?? 0;
   if (entry.value.kind !== "directory") return ok();
   const listing = await state.list(path);
   if (!listing.ok) return listing;
   for (const child of listing.value) {
-    const scanned = await scanTree(state, child.path, totals, bytes, target?.child(child.name));
+    const scanned = await scanTree(state, tree, child.path, target?.child(child.name), [
+      ...relative,
+      child.name,
+    ]);
     if (!scanned.ok) return scanned;
   }
   return ok();
+}
+
+function isTargetFolder(identity: string | undefined, folders: TargetFolders | undefined): boolean {
+  return identity !== undefined && folders?.has(identity) === true;
 }

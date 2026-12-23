@@ -112,7 +112,7 @@ describe("JobCoordinator", () => {
     worker?.emit(exit);
     await coordinator.idle();
     expect(await status(copying.id)).toBe("succeeded");
-    expect(unwrap(await jobs.completedStepRefs(copying.id, { limit: 10 })).refs).toHaveLength(1);
+    expect(unwrap(await jobs.recordedSteps(copying.id, { limit: 10 })).steps).toHaveLength(1);
     expect(events.ofType("job.progress")).toHaveLength(1);
     expect(events.ofType("job.updated").map((event) => event.job.status)).toEqual([
       "queued",
@@ -294,7 +294,7 @@ describe("JobCoordinator", () => {
     expect(await status(newer.id)).toBe("queued");
   });
 
-  it("passes completed steps to a resumed job and discards an interrupted one on cancel", async () => {
+  it("passes recorded steps to a resumed job and discards an interrupted one on cancel", async () => {
     const { jobs, pool, coordinator, status } = setup();
     const interrupted = { ...job([copy()]), status: "interrupted" as const };
     unwrap(await jobs.save(interrupted));
@@ -303,8 +303,11 @@ describe("JobCoordinator", () => {
     );
     const resumed = unwrap(await coordinator.resume(interrupted.id));
     expect(resumed).toMatchObject({ status: "running", attempt: 2 });
-    const source = pool.workerFor(interrupted.id)?.request.completedSteps;
-    expect(source && unwrap(await source.page({ limit: 10 }))).toEqual({ refs: ["0:a"], more: false });
+    const source = pool.workerFor(interrupted.id)?.request.recordedSteps;
+    expect(source && unwrap(await source.page({ limit: 10 }))).toEqual({
+      steps: [{ ref: "0:a", status: "done" }],
+      more: false,
+    });
     const again = await coordinator.resume(interrupted.id);
     expect(!again.ok && again.error.code).toBe("INVALID_TRANSITION");
     const discarded = { ...job([copy()]), status: "interrupted" as const };

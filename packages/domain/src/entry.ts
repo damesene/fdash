@@ -26,6 +26,13 @@ export interface Entry {
    * no permission, a symlink, or a provider that does not count).
    */
   readonly childCount?: number;
+  /**
+   * Which item this is on the machine that holds it (device and file number): equal for two paths
+   * that lead to one item, also through different roots. Only `VfsProvider.stat` fills it, absent
+   * when the provider cannot tell. Hard links of one file share it, so equal identities of files
+   * still need `RootRegistry.sameEntry`. Never sent to a client.
+   */
+  readonly identity?: string;
 }
 
 /**

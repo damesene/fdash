@@ -3,6 +3,8 @@ import {
   domainError,
   type Entry,
   err,
+  isUnchanged,
+  itemMark,
   ok,
   type Result,
   type VfsPath,
@@ -45,24 +47,60 @@ export async function copyFile(
   return ok();
 }
 
-/** Before a cross-device move deletes its source: same size, and same checksum when configured. */
-export async function verifyCopy(
+/**
+ * Removes the source of a move that copied, as the last step. It is kept when it is the copy itself
+ * (two mounts lead to one item, `CYCLE`), when it changed since the copy began, or when the copy
+ * differs.
+ */
+export async function removeCopiedSource(
   state: ExecutionState,
   entry: Entry,
   target: VfsPath,
 ): Promise<Result<void, DomainError>> {
+  const source = await state.stat(entry.path);
+  if (!source.ok) return source;
   const copy = await state.stat(target);
   if (!copy.ok) return copy;
+  if (source.value.identity !== undefined && source.value.identity === copy.value.identity) {
+    return err(
+      domainError("CYCLE", "The item cannot be moved onto itself", {
+        from: entry.path.toString(),
+        to: target.toString(),
+      }),
+    );
+  }
+  if (!isUnchanged(itemMark(entry), source.value)) {
+    return err(
+      domainError("IO_ERROR", "The source changed while it was moved; it was kept", {
+        path: entry.path.toString(),
+        reason: "sourceChanged",
+      }),
+    );
+  }
+  if (entry.kind === "file") {
+    const verified = await verifyCopy(state, entry, copy.value);
+    if (!verified.ok) return verified;
+  }
+  const provider = state.provider(entry.path);
+  return provider.ok ? provider.value.remove(entry.path, { recursive: false }) : provider;
+}
+
+/** The copy has the same size, and the same checksum when configured. */
+async function verifyCopy(
+  state: ExecutionState,
+  entry: Entry,
+  copy: Entry,
+): Promise<Result<void, DomainError>> {
   const mismatch = err(
     domainError("IO_ERROR", "The copy differs from the source; the source was kept", {
-      path: target.toString(),
+      path: copy.path.toString(),
       reason: "verifyFailed",
     }),
   );
-  if (copy.value.size !== entry.size) return mismatch;
+  if (copy.size !== entry.size) return mismatch;
   if (!state.input.verifyChecksum) return ok();
   const hashes: string[] = [];
-  for (const path of [entry.path, target]) {
+  for (const path of [entry.path, copy.path]) {
     const provider = state.provider(path);
     if (!provider.ok) return provider;
     const data = await provider.value.read(path);

@@ -52,6 +52,15 @@ export class GatedWorker implements WorkerHandle {
     this.#inner?.answer(answer);
   }
 
+  intentsRecorded(batch: number): void {
+    this.#inner?.intentsRecorded(batch);
+  }
+
+  /** Nothing runs before the gate opens, so ending at once loses nothing. */
+  stop(): Promise<void> {
+    return this.#inner === undefined ? this.kill() : this.#inner.stop();
+  }
+
   async kill(): Promise<void> {
     if (this.#inner !== undefined) return this.#inner.kill();
     if (this.#ended) return;

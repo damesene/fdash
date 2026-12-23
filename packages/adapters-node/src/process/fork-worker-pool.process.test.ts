@@ -3,18 +3,17 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  type CompletedStepSource,
   type ExitListener,
   type IncomingBinaryStream,
   type ManagedProcess,
-  NO_COMPLETED_STEPS,
+  NO_RECORDED_STEPS,
   type OutgoingBinaryStream,
   type ProcessLauncher,
   type ProcessSpec,
+  type RecordedStepSource,
   type WorkerEvent,
 } from "@fdash-app/application";
 import {
-  completedStepsOf,
   createTransportPair,
   FakeClock,
   InMemoryRootRegistry,
@@ -22,8 +21,9 @@ import {
   InMemoryVfs,
   testPath as p,
   RecordingLogger,
+  recordedStepsOf,
 } from "@fdash-app/application/testing";
-import { COMPLETED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION } from "@fdash-app/contracts";
+import { RECORDED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION } from "@fdash-app/contracts";
 import { toPathDto } from "@fdash-app/core-api/wire";
 import {
   createPlan,
@@ -45,7 +45,7 @@ import {
   heartbeatIntervalFor,
   WORKER_JOB_ARG,
 } from "./fork-worker-pool.ts";
-import { findWorkerOrphans, removePartialFiles } from "./orphan-cleanup.ts";
+import { findWorkerOrphans, partialFilePlaces, removePartialFiles } from "./orphan-cleanup.ts";
 import { SYSTEM_POOL_TIMERS } from "./system-pool-timers.ts";
 import type { PoolTimers } from "./worker-pool-options.ts";
 
@@ -189,8 +189,8 @@ function setup(
   });
   const job = createPlanJob({ id: "job-1" as JobId, ownerId: "owner" as UserId, plan, now: 1 });
   const events: WorkerEvent[] = [];
-  const started = (completedSteps: CompletedStepSource = NO_COMPLETED_STEPS) => {
-    const handle = unwrap(pool.start({ job, completedSteps }, (event) => events.push(event)));
+  const started = (recordedSteps: RecordedStepSource = NO_RECORDED_STEPS) => {
+    const handle = unwrap(pool.start({ job, recordedSteps }, (event) => events.push(event)));
     const process = processes.at(-1);
     if (process === undefined) throw new Error("no process");
     const received: unknown[] = [];
@@ -227,7 +227,7 @@ describe("ForkWorkerPool", () => {
         kind: "plan",
         id: "job-1",
         roots: [{ id: "media", provider: { osPath: "/data/media" } }],
-        completedSteps: [],
+        recordedSteps: [],
       },
     });
   });
@@ -275,15 +275,16 @@ describe("ForkWorkerPool", () => {
     expect(await streams.get(second?.stream ?? -1)).toBe("");
   });
 
-  it("sends completed steps of a resumed job page by page, as the worker asks", async () => {
+  it("sends recorded steps of a resumed job page by page, as the worker asks", async () => {
     const { started, events } = setup();
     // Keyset order is the refs' order as text, not the order they were done in.
     const refs = Array.from(
-      { length: COMPLETED_STEPS_PAGE_SIZE + 5 },
+      { length: RECORDED_STEPS_PAGE_SIZE + 5 },
       (_, index) => `0:f${index}` as StepRef,
     ).sort();
+    const done = (page: readonly StepRef[]) => page.map((ref) => ({ ref, status: "done" }));
     let reads = 0;
-    const source = completedStepsOf(refs);
+    const source = recordedStepsOf(refs);
     const { process, received } = started({
       page: (request) => {
         reads += 1;
@@ -293,23 +294,23 @@ describe("ForkWorkerPool", () => {
     expect(reads).toBe(0);
     process.worker.send({ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION });
     await settle();
-    const start = received[0] as { job: { completedSteps: string[]; moreCompletedSteps?: boolean } };
-    expect(start.job.completedSteps).toEqual(refs.slice(0, COMPLETED_STEPS_PAGE_SIZE));
-    expect(start.job.moreCompletedSteps).toBe(true);
-    process.worker.send({ type: "nextCompletedSteps" });
+    const start = received[0] as { job: { recordedSteps: unknown[]; moreRecordedSteps?: boolean } };
+    expect(start.job.recordedSteps).toEqual(done(refs.slice(0, RECORDED_STEPS_PAGE_SIZE)));
+    expect(start.job.moreRecordedSteps).toBe(true);
+    process.worker.send({ type: "nextRecordedSteps" });
     await settle();
     expect(received[1]).toEqual({
-      type: "completedSteps",
-      refs: refs.slice(COMPLETED_STEPS_PAGE_SIZE),
+      type: "recordedSteps",
+      steps: done(refs.slice(RECORDED_STEPS_PAGE_SIZE)),
       more: false,
     });
     expect(reads).toBe(2);
-    process.worker.send({ type: "nextCompletedSteps" });
+    process.worker.send({ type: "nextRecordedSteps" });
     await settle();
     expect(events.at(-1)).toMatchObject({ type: "exited", reason: "protocolError" });
   });
 
-  it("fails the job when a page of completed steps cannot be read, and kills the worker", async () => {
+  it("fails the job when a page of recorded steps cannot be read, and kills the worker", async () => {
     const { started, events } = setup();
     const { process, received } = started({
       page: async () => err(domainError("IO_ERROR", "The job database could not be used")),
@@ -470,6 +471,43 @@ describe("ForkWorkerPool", () => {
     expect(logger.records.at(-1)).toMatchObject({ message: "careful", fields: { jobId: "job-1", n: 1 } });
   });
 
+  it("passes steps about to begin on and tells the worker when they are stored", async () => {
+    const { started, events } = setup();
+    const { handle, process, received } = started();
+    const intent = { source: { kind: "file", size: 1, mtimeMs: 5, identity: "local:1:2" } };
+    const step = {
+      operationIndex: 0,
+      ref: "0:",
+      source: toPathDto(p("/media/a.txt")),
+      target: toPathDto(p("/media/b.txt")),
+      intent,
+    };
+    process.worker.send({ type: "stepsIntended", batch: 7, steps: [step] });
+    await settle();
+    expect(events.at(-1)).toMatchObject({ type: "stepsIntended", batch: 7, steps: [{ ref: "0:", intent }] });
+    expect(received).toEqual([]);
+    handle.intentsRecorded(7);
+    await settle();
+    expect(received).toEqual([{ type: "intentsRecorded", batch: 7 }]);
+  });
+
+  it("stops a worker for a restart: a message, then SIGKILL when it stays, and waits for the exit", async () => {
+    const { started, timers } = setup();
+    const { handle, process, received } = started();
+    let stopped = false;
+    const stopping = handle.stop().then(() => {
+      stopped = true;
+    });
+    await settle();
+    expect(received).toEqual([{ type: "cancel", reason: "restart" }]);
+    expect(process.signals).toEqual([]);
+    expect(stopped).toBe(false);
+    timers.advance(2_000);
+    expect(process.signals).toEqual(["SIGKILL"]);
+    await stopping;
+    expect(stopped).toBe(true);
+  });
+
   it("escalates a cancel: message, SIGTERM after the grace period, SIGKILL after another", async () => {
     const { started, timers, events } = setup();
     const { process, handle, received } = started();
@@ -502,7 +540,7 @@ describe("ForkWorkerPool", () => {
       conflictPolicy: "ask",
     });
     const other = createPlanJob({ id: "job-2" as JobId, ownerId: job.ownerId, plan, now: 1 });
-    const result = pool.start({ job: other, completedSteps: NO_COMPLETED_STEPS }, () => undefined);
+    const result = pool.start({ job: other, recordedSteps: NO_RECORDED_STEPS }, () => undefined);
     expect(!result.ok && result.error.code).toBe("NOT_FOUND");
   });
 
@@ -517,7 +555,7 @@ describe("ForkWorkerPool", () => {
     expect(specs[0]?.args?.[0]).toMatch(/^--fdash-job=cleanup-/);
     // A resumed job waits for the cleanup worker before its own worker starts.
     const handle = unwrap(
-      pool.start({ job, completedSteps: NO_COMPLETED_STEPS }, (event) => events.push(event)),
+      pool.start({ job, recordedSteps: NO_RECORDED_STEPS }, (event) => events.push(event)),
     );
     expect(specs).toHaveLength(1);
     // Meanwhile the job says it waits instead of showing a scan that does not move (R-B1).
@@ -559,7 +597,7 @@ describe("ForkWorkerPool", () => {
     const { pool, job, specs, events } = setup();
     await pool.cleanupOrphans([job]);
     const handle = unwrap(
-      pool.start({ job, completedSteps: NO_COMPLETED_STEPS }, (event) => events.push(event)),
+      pool.start({ job, recordedSteps: NO_RECORDED_STEPS }, (event) => events.push(event)),
     );
     handle.cancel("user");
     await settle();
@@ -576,7 +614,7 @@ describe("ForkWorkerPool", () => {
     const { pool, job, specs, events } = setup();
     await pool.cleanupOrphans([job]);
     const handle = unwrap(
-      pool.start({ job, completedSteps: NO_COMPLETED_STEPS }, (event) => events.push(event)),
+      pool.start({ job, recordedSteps: NO_RECORDED_STEPS }, (event) => events.push(event)),
     );
     await handle.kill();
     handle.cancel("user");
@@ -593,7 +631,7 @@ describe("ForkWorkerPool", () => {
     await pool.cleanupOrphans([job]);
     const cleaner = cleanupProcess(specs);
     cleaner.stuck = true;
-    unwrap(pool.start({ job, completedSteps: NO_COMPLETED_STEPS }, (event) => events.push(event)));
+    unwrap(pool.start({ job, recordedSteps: NO_RECORDED_STEPS }, (event) => events.push(event)));
     let finished = false;
     void pool.cleanupDone().then(() => {
       finished = true;
@@ -669,7 +707,7 @@ describe("ForkWorkerPool with a real process", () => {
     const before = process.memoryUsage().rss;
     const exited = await new Promise<WorkerEvent>((resolve) => {
       unwrap(
-        pool.start({ job, completedSteps: NO_COMPLETED_STEPS }, (event) => {
+        pool.start({ job, recordedSteps: NO_RECORDED_STEPS }, (event) => {
           if (event.type === "exited") resolve(event);
         }),
       );
@@ -691,21 +729,50 @@ describe("heartbeatIntervalFor", () => {
   });
 });
 
+describe("partialFilePlaces", () => {
+  it("names a folder that receives many items once", () => {
+    const operations: Operation[] = ["a", "b"].map((name) => ({
+      type: "move",
+      from: p(`/media/in/${name}`),
+      to: p(`/media/out/${name}`),
+    }));
+    const plan = createPlan({
+      id: "plan-places" as PlanId,
+      title: "Move",
+      origin: { kind: "core" },
+      operations,
+      conflictPolicy: "ask",
+    });
+    const job = createPlanJob({ id: "job-1" as JobId, ownerId: "owner" as UserId, plan, now: 1 });
+    expect(partialFilePlaces(job).map(({ dir, deep }) => [dir.toString(), deep])).toEqual([
+      ["/media/out", false],
+      ["/media/out/a", true],
+      ["/media/out/b", true],
+    ]);
+  });
+});
+
 describe("removePartialFiles", () => {
   it("removes only partial files of the job, next to targets and below copied folders", async () => {
     const clock = new FakeClock(1);
-    const media = new InMemoryVfs({ rootId: "media" as never, clock })
+    const media = new InMemoryVfs({
+      rootId: "media" as never,
+      clock,
+      capabilities: { supportsSymlinks: true },
+    })
       .seedFile("/out/.fdash-partial-job-1-7", "x")
       .seedFile("/out/.fdash-partial-job-2-7", "other job")
       .seedFile("/out/keep.txt", "k")
       .seedFile("/out/tree/deep/.fdash-partial-job-1-9", "y")
       .seedFile("/elsewhere/.fdash-partial-job-1-3", "not searched");
+    // A link being copied has a partial name too; what it points to stays.
+    unwrap(await media.symlink(p("/media/out/.fdash-partial-job-1-8"), p("/media/out/keep.txt")));
     const roots = new InMemoryRootRegistry([media]);
     const removed = await removePartialFiles(roots, "job-1" as JobId, [
       { dir: p("/media/out"), deep: false },
       { dir: p("/media/out/tree"), deep: true },
     ]);
-    expect(removed).toBe(2);
+    expect(removed).toBe(3);
     const names = unwrap(await media.list(p("/media/out")))
       .entries.map((entry) => entry.name)
       .sort();

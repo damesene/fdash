@@ -242,7 +242,7 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
 
   interruptRunning(): Promise<void> {
     return this.#serial(async () => {
-      for (const job of await interruptAll(this.#inMemory, this.#saver)) this.#ended(job);
+      for (const job of await interruptAll(this.#inMemory, this.#saver, this.#deps)) this.#ended(job);
     });
   }
 
@@ -331,7 +331,12 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
       deps: this.#deps,
       saver: this.#saver,
       running: this.#running,
-      onEvent: (event) => void this.#serial(() => this.#onWorkerEvent(job.id, event)),
+      onEvent: (event) => {
+        // A job being stopped for a restart holds the chain: its last steps are kept for it.
+        const lastSteps = this.#running.get(job.id)?.lastSteps;
+        if (lastSteps === undefined) void this.#serial(() => this.#onWorkerEvent(job.id, event));
+        else if (event.type === "stepsDone") lastSteps.push(...event.steps);
+      },
       ended: (ended) => this.#ended(ended),
       download: (planned) =>
         run === undefined ? undefined : { run, planned: this.#downloads.planned(planned) },

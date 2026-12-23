@@ -4,12 +4,16 @@ import {
   type EntryName,
   ok,
   type Result,
+  type StepRef,
+  stepIntent,
+  stepLanded,
   stepRef,
   type VfsPath,
 } from "@fdash-app/domain";
 import { single } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
-import { invalidTarget } from "./transfer.ts";
+import { invalidTarget, renameTo } from "./item-steps.ts";
+import { remainingOf } from "./resumed-step.ts";
 
 /** Creates a folder; one that already exists as a folder counts as done (a resumed job). */
 export async function makeDirectory(
@@ -34,8 +38,9 @@ export async function makeDirectory(
 }
 
 /**
- * Renames an item in place. A source that is gone while the new name exists counts as done (a
- * resumed job); a case-only rename on a case-insensitive root is no conflict.
+ * Renames an item in place; to another case of its own name is no conflict. A source that is gone
+ * counts as done only when an earlier attempt recorded this rename and its item is found under the
+ * new name (`remainingOf`).
  */
 export async function renameItem(
   state: ExecutionState,
@@ -47,42 +52,47 @@ export async function renameItem(
   const parent = path.parent();
   if (parent === undefined) return { ok: false, error: invalidTarget(path) };
   const to = parent.child(newName);
-  const { seq } = state.startStep(ref, path);
+  const settled = await state.window.settle([path, to]);
+  if (!settled.ok) return settled;
   const source = await state.stat(path);
-  if (!source.ok) {
-    const target = await state.stat(to);
-    if (source.error.code === "NOT_FOUND" && target.ok) {
-      state.finishStep(seq, index, ref, "done", { source: path, target: to });
+  const recorded = state.recorded(ref);
+  if (recorded?.status === "started") {
+    const remaining = await remainingOf(state, "move", recorded, source);
+    if (remaining.ok && remaining.value.kind === "done") {
+      const { seq } = state.startStep(ref, path);
+      state.finishStep(seq, index, ref, "done", { source: path, target: recorded.target });
       state.progress.addItems(1);
       return ok();
     }
-    state.failStep(seq, index, ref, source.error, { source: path, target: to });
-    return source;
   }
-  const provider = state.provider(path);
-  if (!provider.ok) return provider;
-  const caseOnly =
-    !provider.value.capabilities().caseSensitive && path.name?.toLowerCase() === newName.toLowerCase();
-  const decision = await state.conflicts.decide(source.value, to, caseOnly);
-  if (!decision.ok) {
-    state.failStep(seq, index, ref, decision.error, { source: path, target: to });
-    return decision;
+  const decision = source.ok ? await state.conflicts.decide(source.value, to, "rename") : source;
+  if (!source.ok || !decision.ok) {
+    const { seq } = state.startStep(ref, path);
+    const failed = source.ok ? decision : source;
+    if (!failed.ok) state.failStep(seq, index, ref, failed.error, { source: path, target: to });
+    return failed.ok ? ok() : failed;
   }
   if (decision.value.action === "skip") {
+    const { seq } = state.startStep(ref, path);
     state.finishStep(seq, index, ref, "skipped", { source: path, target: to });
     state.progress.addItems(1);
     return ok();
   }
-  const renamed = await provider.value.rename(path, decision.value.to, {
-    overwrite: decision.value.overwrite,
+  const { to: target, overwrite, existing } = decision.value;
+  const added = await state.window.add({
+    operationIndex: index,
+    ref,
+    source: source.value,
+    target,
+    replaced: existing,
+    tally: { partly: false },
+    run: async () => {
+      const renamed = await renameTo(state, path, { to: target, overwrite });
+      return renamed.ok ? ok("renamed") : renamed;
+    },
   });
-  if (!renamed.ok) {
-    state.failStep(seq, index, ref, renamed.error, { source: path, target: decision.value.to });
-    return renamed;
-  }
-  state.finishStep(seq, index, ref, "done", { source: path, target: decision.value.to });
-  state.progress.addItems(1);
-  return ok();
+  // The paths below a folder change with it, so nothing may be decided about them before.
+  return added.ok && source.value.kind === "directory" ? state.window.run() : added;
 }
 
 /**
@@ -135,16 +145,24 @@ export async function writeSmallFile(
   content: Uint8Array,
 ): Promise<Result<void, DomainError>> {
   const ref = stepRef(index, []);
-  const now = state.input.clock.now();
-  const pseudo: Entry = {
+  const recorded = state.recorded(ref);
+  if (recorded?.status === "started") {
+    const written = await state.stat(recorded.target);
+    if (written.ok && stepLanded(recorded.intent, written.value, false)) {
+      const { seq } = state.startStep(ref, path);
+      return endWrite(state, index, ref, seq, recorded.target, content.byteLength);
+    }
+  }
+  const file: Entry = {
     path,
     name: path.name ?? ("" as EntryName),
     kind: "file",
     size: content.byteLength,
-    mtimeMs: now,
+    // Set on the file too, so a resumed job recognises it.
+    mtimeMs: Math.floor(state.input.clock.now()),
     isHidden: false,
   };
-  const decision = await state.conflicts.decide(pseudo, path);
+  const decision = await state.conflicts.decide(file, path, "content");
   if (!decision.ok) return decision;
   if (decision.value.action === "skip") {
     const { seq } = state.startStep(ref, path);
@@ -152,7 +170,11 @@ export async function writeSmallFile(
     state.progress.addItems(1);
     return ok();
   }
-  const target = decision.value.to;
+  const { to: target, overwrite, existing } = decision.value;
+  const intent = stepIntent(file, existing);
+  await state.intend([{ operationIndex: index, ref, source: path, target, intent }]);
+  const cancelled = state.checkCancelled();
+  if (!cancelled.ok) return cancelled;
   const { seq, partial } = state.startStep(ref, path, target);
   const provider = state.provider(target);
   if (!provider.ok) return provider;
@@ -161,17 +183,27 @@ export async function writeSmallFile(
   const written = await provider.value.write(partial, single(content), {
     overwrite: false,
     signal: state.input.signal,
+    mtimeMs: file.mtimeMs,
   });
-  const renamed = written.ok
-    ? await provider.value.rename(partial, target, { overwrite: decision.value.overwrite })
-    : written;
+  const renamed = written.ok ? await provider.value.rename(partial, target, { overwrite }) : written;
   if (!renamed.ok) {
     await provider.value.remove(partial, { recursive: false });
     state.failStep(seq, index, ref, renamed.error, { target });
     return renamed;
   }
-  state.finishStep(seq, index, ref, "done", { target }, content.byteLength);
-  state.progress.addBytes(content.byteLength);
+  return endWrite(state, index, ref, seq, target, content.byteLength);
+}
+
+function endWrite(
+  state: ExecutionState,
+  index: number,
+  ref: StepRef,
+  seq: number,
+  target: VfsPath,
+  bytes: number,
+): Result<void, DomainError> {
+  state.finishStep(seq, index, ref, "done", { target }, bytes);
+  state.progress.addBytes(bytes);
   state.progress.addItems(1);
   return ok();
 }

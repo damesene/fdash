@@ -12,8 +12,8 @@ export type {
   JobListFilter,
   JobLogEntry,
   JobRepository,
-  StepRefPage,
-  StepRefPageRequest,
+  RecordedStepPage,
+  RecordedStepPageRequest,
 } from "./job-repository.ts";
 export type { JobScheduler, LiveJob } from "./job-scheduler.ts";
 export type { LogFields, Logger } from "./logger.ts";
@@ -82,11 +82,11 @@ export type {
   WriteOptions,
 } from "./vfs-provider.ts";
 export type {
-  CompletedStepSource,
   DownloadLaunch,
   PlanPlugin,
   PlanPluginsLaunch,
   PluginTaskLaunch,
+  RecordedStepSource,
   WorkerEvent,
   WorkerExitReason,
   WorkerHandle,

@@ -1,22 +1,25 @@
-import type { VfsProvider } from "@fdash-app/application";
+import type { ConflictAnswer, VfsProvider } from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
   type Entry,
   err,
+  type IntendedStep,
   type JobStep,
   type JobStepStatus,
   ok,
   parseEntryName,
   partialFileName,
+  type RecordedOutcome,
   type Result,
   type StepRef,
   type VfsPath,
 } from "@fdash-app/domain";
 import { ConflictResolver } from "./conflict-resolver.ts";
 import { ProgressTracker } from "./progress-tracker.ts";
+import { StepWindow } from "./step-window.ts";
 import { TargetNames } from "./target-names.ts";
-import type { ExecutionInput } from "./types.ts";
+import type { ExecutionInput, UserQuestion } from "./types.ts";
 
 /** Shared state of one plan execution: providers, step numbering, progress, skips and warnings. */
 export class ExecutionState {
@@ -25,6 +28,8 @@ export class ExecutionState {
   readonly conflicts: ConflictResolver;
   /** Names the target roots cannot store (G45), asked about in the scan phase. */
   readonly names: TargetNames;
+  /** Prepared file steps that did not run yet; everything else runs them first. */
+  readonly window: StepWindow;
   readonly warnings: string[] = [];
   itemsSkipped = 0;
   #seq = 0;
@@ -32,10 +37,11 @@ export class ExecutionState {
   constructor(input: ExecutionInput) {
     this.input = input;
     this.progress = new ProgressTracker(input.clock, (progress) => input.reporter.progress(progress));
+    this.window = new StepWindow(this);
     this.conflicts = new ConflictResolver(this);
     this.names = new TargetNames({
       provider: (path) => this.provider(path),
-      ask: (question) => input.reporter.ask(question),
+      ask: (question) => this.ask(question),
     });
   }
 
@@ -86,8 +92,22 @@ export class ExecutionState {
     return this.input.signal.aborted ? err(domainError("CANCELLED", "The job was cancelled")) : ok();
   }
 
-  isCompleted(ref: StepRef): boolean {
-    return this.input.completedSteps.has(ref);
+  /** What an earlier attempt recorded about a step, if any. */
+  recorded(ref: StepRef): RecordedOutcome | undefined {
+    return this.input.recordedSteps.get(ref);
+  }
+
+  /** Records steps before they begin (brief 7.4); a cancelled job goes on to `checkCancelled`. */
+  async intend(steps: readonly IntendedStep[]): Promise<void> {
+    await this.input.reporter.stepsIntended(steps);
+  }
+
+  /** Asks the user, after the steps decided before ran: the answer may take long. */
+  async ask(question: UserQuestion): Promise<Result<ConflictAnswer, DomainError>> {
+    const ran = await this.window.run();
+    if (!ran.ok) return ran;
+    const answer = await this.input.reporter.ask(question);
+    return answer === undefined ? err(domainError("CANCELLED", "The job was cancelled")) : ok(answer);
   }
 
   /**

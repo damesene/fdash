@@ -183,6 +183,10 @@ export async function startCore(options: StartCoreOptions): Promise<StartCoreRes
   const startId = ids.next();
   const transports: (() => Promise<void>)[] = [];
   const shutdown = async () => {
+    // Running jobs stop first, also for a plain `docker stop`: their last steps are saved while the
+    // database is open, and no queued job starts any more.
+    await core.coordinator.holdQueued(true);
+    await core.coordinator.interruptRunning();
     await Promise.all([
       ...transports.map((close) => close()),
       core.mounts.dispose().then(() => core.pluginHosts.stopAll()),

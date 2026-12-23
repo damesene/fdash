@@ -36,6 +36,9 @@ export async function executePlan(input: ExecutionInput): Promise<ExecutionOutco
     : { status: "failed", result, error: run.error };
 }
 
+/** Operations that prepare their steps for the window; every other one waits for those before. */
+const GROUPED: ReadonlySet<Operation["type"]> = new Set(["copy", "move", "rename"]);
+
 async function runAll(state: ExecutionState): Promise<Result<void, DomainError>> {
   const unsupported = state.input.plan.operations.find((operation) => operation.type === "pluginOperation");
   if (unsupported !== undefined && state.input.plugins === undefined) {
@@ -46,10 +49,23 @@ async function runAll(state: ExecutionState): Promise<Result<void, DomainError>>
   const space = await checkFreeSpace(state, totals.value);
   if (!space.ok) return space;
   state.progress.startWorking(totals.value.items, totals.value.bytes);
+  const ran = await runOperations(state);
+  // The files prepared before a failing operation come before it, so they are done first.
+  const rest = await state.window.run();
+  return rest.ok ? ran : rest;
+}
+
+async function runOperations(state: ExecutionState): Promise<Result<void, DomainError>> {
   for (const [index, operation] of state.input.plan.operations.entries()) {
-    if (state.isCompleted(stepRef(index, []))) continue;
+    const recorded = state.recorded(stepRef(index, []))?.status;
+    if (recorded === "skipped") state.itemsSkipped += 1;
+    if (recorded === "done" || recorded === "skipped") continue;
     const cancelled = state.checkCancelled();
     if (!cancelled.ok) return cancelled;
+    if (!GROUPED.has(operation.type)) {
+      const before = await state.window.run();
+      if (!before.ok) return before;
+    }
     const done = await runOperation(state, index, operation);
     if (!done.ok) return done;
   }

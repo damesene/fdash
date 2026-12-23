@@ -7,6 +7,7 @@ import {
   type PlanId,
   parseEntryName,
   parseRootId,
+  stepRef,
   unwrap,
   VfsPath,
 } from "@fdash-app/domain";
@@ -86,12 +87,26 @@ describe("JobCoordinator during a restart (brief 8.4)", () => {
   });
 
   it("interrupts running jobs, so they resume after the restart", async () => {
-    const { coordinator, pool, status } = setup();
+    const { coordinator, jobs, pool, status } = setup();
     const running = copyJob("media");
     unwrap(await coordinator.submit(running));
+    const worker = pool.workerFor(running.id);
+    if (worker !== undefined) {
+      worker.lastEvents = [
+        {
+          type: "stepsDone",
+          steps: [{ seq: 1, operationIndex: 0, ref: stepRef(0, []), status: "done", bytes: 1 }],
+        },
+        { type: "result", status: "cancelled" },
+      ];
+    }
     await coordinator.interruptRunning();
-    expect(pool.workerFor(running.id)?.killed).toBe(true);
+    expect(worker?.stopped).toBe(true);
+    // Its last answer does not make it a cancelled job, and its last steps are kept for the resume.
     expect(await status(running.id)).toBe("interrupted");
+    expect(unwrap(await jobs.recordedSteps(running.id, { limit: 10 })).steps).toEqual([
+      { ref: "0:", status: "done" },
+    ]);
     expect(coordinator.runningJobs()).toBe(0);
   });
 });

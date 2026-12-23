@@ -18,16 +18,17 @@ import {
 import { planToDto, progressFromDto, questionFromDto } from "@fdash-app/core-api/wire";
 import { type DomainError, domainError, err, type JobId, ok, type Result } from "@fdash-app/domain";
 import { AnnouncedPartials } from "./announced-partials.ts";
-import { CompletedStepPager } from "./completed-step-pager.ts";
 import { DownloadStream, downloadWorkerJob } from "./download-wire.ts";
 import { planPluginFields, pluginTaskWorkerJob, serveStoreRequest } from "./plugin-task-wire.ts";
-import { finishedSteps, resultEvent, stepStartedEvent } from "./worker-message-events.ts";
+import { RecordedStepPager } from "./recorded-step-pager.ts";
+import { finishedSteps, intendedSteps, resultEvent, stepStartedEvent } from "./worker-message-events.ts";
 import type { ForkWorkerPoolOptions } from "./worker-pool-options.ts";
+import { WorkerStop } from "./worker-stop.ts";
 import { WriteFileContentStreams } from "./write-file-wire.ts";
 
 /**
  * One job's worker process under supervision (brief 7.1, 7.3, 7.4): validates every message,
- * enforces the heartbeat timeout and the cancel escalation, pages completed steps on request, and
+ * enforces the heartbeat timeout and the cancel escalation, pages recorded steps on request, and
  * removes the partial files of steps not reported done ({@link AnnouncedPartials}) when the worker
  * ends without finishing.
  */
@@ -40,13 +41,13 @@ export class SupervisedWorker implements WorkerHandle {
   readonly #exited: Promise<void>;
   #resolveExited: () => void = () => undefined;
   #heartbeat: unknown;
-  #escalation: unknown;
+  readonly #stop: WorkerStop;
   readonly #partials: AnnouncedPartials;
   #reason: WorkerExitReason | undefined;
   #result = false;
   #ready = false;
-  /** Completed step refs not yet sent; the worker asks for them page by page (F-07). */
-  readonly #completed: CompletedStepPager;
+  /** Recorded steps not yet sent; the worker asks for them page by page (F-07). */
+  readonly #completed: RecordedStepPager;
   #ended = false;
   /** The file stream of a download job (ADR-0033). */
   readonly #download: DownloadStream;
@@ -66,8 +67,11 @@ export class SupervisedWorker implements WorkerHandle {
     this.#roots = roots;
     this.#listener = listener;
     this.#partials = new AnnouncedPartials(request.job);
-    this.#completed = new CompletedStepPager(request.completedSteps);
+    this.#completed = new RecordedStepPager(request.recordedSteps);
     this.#download = new DownloadStream(child, options.timers, request.job.kind === "download");
+    this.#stop = new WorkerStop(options, child, () => {
+      this.#reason ??= "killedAfterCancel";
+    });
     this.#exited = new Promise((resolve) => {
       this.#resolveExited = resolve;
     });
@@ -84,17 +88,16 @@ export class SupervisedWorker implements WorkerHandle {
   }
 
   cancel(reason: string): void {
-    if (this.#ended) return;
-    this.#child.send({ type: "cancel", reason });
-    if (this.#escalation !== undefined) return;
-    this.#escalation = this.#options.timers.setTimeout(() => {
-      if (this.#ended) return;
-      this.#reason ??= "killedAfterCancel";
-      this.#child.kill("SIGTERM");
-      this.#escalation = this.#options.timers.setTimeout(() => {
-        if (!this.#ended) this.#child.kill("SIGKILL");
-      }, this.#options.killGraceMs);
-    }, this.#options.cancelGraceMs);
+    if (!this.#ended) this.#stop.cancel(reason);
+  }
+
+  async stop(): Promise<void> {
+    if (!this.#ended) this.#stop.restart();
+    await this.#exited;
+  }
+
+  intentsRecorded(batch: number): void {
+    if (!this.#ended) this.#child.send({ type: "intentsRecorded", batch });
   }
 
   answer(answer: JobAnswer): void {
@@ -144,13 +147,11 @@ export class SupervisedWorker implements WorkerHandle {
         return ok();
       case "heartbeat":
         return ok();
-      case "nextCompletedSteps":
+      case "nextRecordedSteps":
         if (!this.#completed.more) {
-          return err(
-            domainError("PROTOCOL_ERROR", "The worker asked for completed steps it was not offered"),
-          );
+          return err(domainError("PROTOCOL_ERROR", "The worker asked for recorded steps it was not offered"));
         }
-        void this.#sendCompletedSteps();
+        void this.#sendRecordedSteps();
         return ok();
       case "progress": {
         const progress = progressFromDto(message.progress);
@@ -174,6 +175,12 @@ export class SupervisedWorker implements WorkerHandle {
         // A finished step leaves no partial file behind; steps not in this batch may still write.
         for (const step of steps.value) this.#partials.done(step.ref);
         this.#listener({ type: "stepsDone", steps: steps.value });
+        return ok();
+      }
+      case "stepsIntended": {
+        const event = intendedSteps(message);
+        if (!event.ok) return event;
+        this.#listener(event.value);
         return ok();
       }
       case "question": {
@@ -208,7 +215,7 @@ export class SupervisedWorker implements WorkerHandle {
     }
   }
 
-  /** Sends `start` once the first page of completed steps is read (F-07). */
+  /** Sends `start` once the first page of recorded steps is read (F-07). */
   async #start(): Promise<void> {
     const job = await this.#workerJob();
     if (this.#ended) return;
@@ -225,18 +232,18 @@ export class SupervisedWorker implements WorkerHandle {
     void this.#writeFiles?.send(this.#options.logger, this.#jobId);
   }
 
-  async #sendCompletedSteps(): Promise<void> {
+  async #sendRecordedSteps(): Promise<void> {
     const page = await this.#completed.nextPage();
     if (this.#ended) return;
     if (!page.ok) {
       this.#failJob(page.error);
       return;
     }
-    this.#child.send({ type: "completedSteps", ...page.value });
+    this.#child.send({ type: "recordedSteps", ...page.value });
   }
 
   /**
-   * The job cannot go on for a reason of the server (its completed steps cannot be read): it fails
+   * The job cannot go on for a reason of the server (its recorded steps cannot be read): it fails
    * with that error and the worker is killed.
    */
   #failJob(error: DomainError): void {
@@ -266,8 +273,8 @@ export class SupervisedWorker implements WorkerHandle {
       writeFileStreams: [...this.#writeFiles.announced],
       roots: [...this.#roots],
       ...planPluginFields(this.#request, this.#options.pluginTasks),
-      completedSteps: first.refs,
-      ...(first.more ? { moreCompletedSteps: true } : {}),
+      recordedSteps: first.steps,
+      ...(first.more ? { moreRecordedSteps: true } : {}),
       verifyCrossDeviceMoveWithChecksum: this.#options.verifyCrossDeviceMoveWithChecksum,
     });
   }
@@ -311,9 +318,8 @@ export class SupervisedWorker implements WorkerHandle {
   async #onExit(exitCode: number | null, signal: string | null): Promise<void> {
     if (this.#ended) return;
     this.#ended = true;
-    for (const timer of [this.#heartbeat, this.#escalation]) {
-      if (timer !== undefined) this.#options.timers.clearTimeout(timer);
-    }
+    if (this.#heartbeat !== undefined) this.#options.timers.clearTimeout(this.#heartbeat);
+    this.#stop.end();
     await this.#partials.removeAll(this.#options.roots, this.#options.logger);
     // A download's file is handed on before the job ends.
     await this.#download.settled();

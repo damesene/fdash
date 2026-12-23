@@ -109,10 +109,11 @@ export function runCleanupWorker(
             });
           }
           return;
-        case "nextCompletedSteps":
+        case "nextRecordedSteps":
         case "progress":
         case "stepStarted":
         case "stepsDone":
+        case "stepsIntended":
         case "question":
         case "storeRequest":
         case "download":

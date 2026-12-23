@@ -1,7 +1,21 @@
 import type { WorkerEvent } from "@fdash-app/application";
 import type { WorkerToSupervisor } from "@fdash-app/contracts";
-import { errorFromDto, fromPathDto, stepFromDto, workerResultFromDto } from "@fdash-app/core-api/wire";
-import { type DomainError, type Job, type JobStep, ok, type Result, type StepRef } from "@fdash-app/domain";
+import {
+  errorFromDto,
+  fromPathDto,
+  intendedStepFromDto,
+  stepFromDto,
+  workerResultFromDto,
+} from "@fdash-app/core-api/wire";
+import {
+  type DomainError,
+  type IntendedStep,
+  type Job,
+  type JobStep,
+  ok,
+  type Result,
+  type StepRef,
+} from "@fdash-app/domain";
 import { pluginOutputOf } from "./plugin-task-wire.ts";
 
 type Message<T extends WorkerToSupervisor["type"]> = Extract<WorkerToSupervisor, { type: T }>;
@@ -28,6 +42,16 @@ export function finishedSteps(message: Message<"stepsDone">): Result<JobStep[], 
     steps.push(step.value);
   }
   return ok(steps);
+}
+
+export function intendedSteps(message: Message<"stepsIntended">): Result<WorkerEvent, DomainError> {
+  const steps: IntendedStep[] = [];
+  for (const dto of message.steps) {
+    const step = intendedStepFromDto(dto);
+    if (!step.ok) return step;
+    steps.push(step.value);
+  }
+  return ok({ type: "stepsIntended", batch: message.batch, steps });
 }
 
 /** The job's result; a plugin task's invalid output fails the job as the plugin's error. */

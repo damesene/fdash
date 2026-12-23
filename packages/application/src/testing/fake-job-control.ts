@@ -124,6 +124,10 @@ export class FakeWorker implements WorkerHandle {
   readonly request: WorkerStartRequest;
   readonly cancelReasons: string[] = [];
   readonly answers: JobAnswer[] = [];
+  readonly recordedBatches: number[] = [];
+  /** What the worker still reports when it is stopped, before it exits. */
+  lastEvents: readonly WorkerEvent[] = [];
+  stopped = false;
   killed = false;
   readonly #listener: (event: WorkerEvent) => void;
 
@@ -142,6 +146,16 @@ export class FakeWorker implements WorkerHandle {
 
   answer(answer: JobAnswer): void {
     this.answers.push(answer);
+  }
+
+  intentsRecorded(batch: number): void {
+    this.recordedBatches.push(batch);
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true;
+    for (const event of this.lastEvents) this.#listener(event);
+    this.#listener({ type: "exited", reason: "completed", exitCode: 0, signal: null });
   }
 
   async kill(): Promise<void> {

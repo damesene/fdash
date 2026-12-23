@@ -47,6 +47,19 @@ export function entryOf(path: VfsPath, node: Node): Entry {
   }
 }
 
+const identities = new WeakMap<Node, string>();
+let lastIdentity = 0;
+
+/** `Entry.identity` of a node: it keeps it when it is renamed or moved. */
+export function identityOf(node: Node): string {
+  const known = identities.get(node);
+  if (known !== undefined) return known;
+  lastIdentity += 1;
+  const identity = `memory:${lastIdentity}`;
+  identities.set(node, identity);
+  return identity;
+}
+
 /** Bytes of file content in the tree below `node`. */
 export function usedBytes(node: Node): number {
   if (node.kind === "file") {

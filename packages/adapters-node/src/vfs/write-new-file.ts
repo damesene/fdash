@@ -9,8 +9,9 @@ const CREATE_EXCLUSIVE =
 
 /**
  * Streams `data` into a new file at `into` (created exclusively, never through a link), then
- * applies the mode (when `applyMode`) and mtime of `options`. On a failure or cancellation the
- * partial file is removed. `path` is only used in errors.
+ * applies the mode (when `applyMode`) and mtime of `options`. On a failure (also one reported by closing
+ * the file) or a cancellation the partial file is removed. `path` is only used in errors, `openFile` is
+ * replaced only by tests.
  */
 export async function writeNewFile(
   path: VfsPath,
@@ -18,10 +19,11 @@ export async function writeNewFile(
   data: ByteSource,
   options: WriteOptions,
   applyMode: boolean,
+  openFile: typeof open = open,
 ): Promise<Result<void, DomainError>> {
   let handle: FileHandle;
   try {
-    handle = await open(into, CREATE_EXCLUSIVE, 0o666);
+    handle = await openFile(into, CREATE_EXCLUSIVE, 0o666);
   } catch (error) {
     return err(createError(error, path.toString()));
   }
@@ -43,7 +45,12 @@ export async function writeNewFile(
   } catch (error) {
     failure = error instanceof ByteSourceError ? error.error : fsError(error, path.toString());
   }
-  await handle.close().catch(() => undefined);
+  try {
+    await handle.close();
+  } catch (error) {
+    // A network filesystem may report only here that the data did not arrive.
+    failure ??= fsError(error, path.toString());
+  }
   if (failure !== undefined) {
     await unlink(into).catch(() => undefined);
     return err(failure);

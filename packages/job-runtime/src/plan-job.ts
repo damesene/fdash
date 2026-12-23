@@ -1,7 +1,7 @@
 import type { Clock, RootRegistry } from "@fdash-app/application";
 import type { WorkerJob } from "@fdash-app/contracts";
 import { planFromDto } from "@fdash-app/core-api/wire";
-import { domainError, type JobId, type StepRef } from "@fdash-app/domain";
+import { domainError, type JobId, type RecordedOutcome, type StepRef } from "@fdash-app/domain";
 import { executePlan } from "./executor/plan-executor.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
 import { type PlanPluginSupport, withPlanPlugins } from "./plugin-sandbox/plan-plugins.ts";
@@ -10,7 +10,7 @@ import { receiveWriteFileContents, type TakeStream } from "./write-file-contents
 
 export interface PlanJobEnvironment {
   readonly roots: RootRegistry;
-  readonly completed: ReadonlySet<StepRef>;
+  readonly recordedSteps: ReadonlyMap<StepRef, RecordedOutcome>;
   readonly signal: AbortSignal;
   readonly reporter: ExecutionReporter;
   readonly clock: Clock;
@@ -38,7 +38,7 @@ export async function runPlanJob(
       jobId: job.id as JobId,
       plan: plan.value,
       roots: env.roots,
-      completedSteps: env.completed,
+      recordedSteps: env.recordedSteps,
       signal: env.signal,
       reporter: env.reporter,
       clock: env.clock,

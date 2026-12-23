@@ -1,4 +1,4 @@
-import type { Job } from "@fdash-app/domain";
+import type { Job, JobStep } from "@fdash-app/domain";
 import type { JobQuestion } from "../jobs.ts";
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { Clock } from "../ports/clock.ts";
@@ -18,6 +18,11 @@ export interface RunningJob {
   handle: WorkerHandle | undefined;
   question: JobQuestion | undefined;
   result: Extract<WorkerEvent, { type: "result" }> | undefined;
+  /**
+   * Set while the job is stopped for a restart: the steps its worker still reports as finished, saved
+   * when the worker has ended. Its other events no longer matter.
+   */
+  lastSteps?: JobStep[];
 }
 
 export interface WorkerEventDeps {
@@ -55,6 +60,14 @@ export async function applyWorkerEvent(
     case "stepsDone": {
       const saved = await deps.jobs.saveSteps(id, event.steps);
       if (!saved.ok) deps.logger.error("Cannot record job steps", { jobId: id, error: saved.error });
+      return;
+    }
+    case "stepsIntended": {
+      const saved = await deps.jobs.saveIntents(id, event.steps);
+      // The job goes on without them: they only matter to a later resume, which then fails
+      // instead of guessing.
+      if (!saved.ok) deps.logger.error("Cannot record job steps", { jobId: id, error: saved.error });
+      running.handle?.intentsRecorded(event.batch);
       return;
     }
     case "log": {

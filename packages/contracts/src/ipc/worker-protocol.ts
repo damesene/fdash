@@ -22,7 +22,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 9;
+export const WORKER_PROTOCOL_VERSION = 10;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -60,10 +60,43 @@ function versionText(version: unknown): string {
 }
 
 /**
- * Refs of completed steps per message on resume (F-07): a job resumed after millions of copied
+ * Recorded steps per message on resume (F-07): a job resumed after millions of copied
  * files gets them page by page, each asked for by the worker, never as one huge message.
  */
-export const COMPLETED_STEPS_PAGE_SIZE = 1000;
+export const RECORDED_STEPS_PAGE_SIZE = 1000;
+
+/** What a step was about to do, recorded before it began (domain `StepIntent`). */
+const StepIntentSchema = z.object({
+  source: z.object({
+    kind: z.enum(["file", "directory", "symlink", "other"]),
+    size: z.number().nonnegative().optional(),
+    mtimeMs: z.number(),
+    identity: z.string().optional(),
+  }),
+  lookalike: z.literal(true).optional(),
+  emptied: z.literal(true).optional(),
+});
+
+/** What earlier attempts recorded about a step (domain `RecordedStep`). */
+export const WorkerRecordedStepSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("done"), ref: z.string().min(1) }),
+  z.object({ status: z.literal("skipped"), ref: z.string().min(1) }),
+  z.object({
+    status: z.literal("started"),
+    ref: z.string().min(1),
+    target: VfsPathSchema,
+    intent: StepIntentSchema,
+  }),
+]);
+
+/** A step the worker is about to begin (domain `IntendedStep`). */
+export const WorkerIntendedStepSchema = z.object({
+  operationIndex: z.int().nonnegative(),
+  ref: z.string().min(1),
+  source: VfsPathSchema,
+  target: VfsPathSchema,
+  intent: StepIntentSchema,
+});
 
 /**
  * Where the content of one `writeFile` operation comes (P-13, protocol 6): the plan names only its
@@ -170,13 +203,13 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     hello: WorkerHelloSchema.optional(),
     /** Whom the plugin calls act for (ADR-0020). */
     caller: RuntimeCallerSchema.optional(),
-    /** First page of the refs of steps completed in earlier attempts. */
-    completedSteps: z.array(z.string()).max(COMPLETED_STEPS_PAGE_SIZE),
+    /** First page of the steps recorded in earlier attempts. */
+    recordedSteps: z.array(WorkerRecordedStepSchema).max(RECORDED_STEPS_PAGE_SIZE),
     /**
-     * More pages follow (F-07). The worker asks for each with `nextCompletedSteps` and starts
+     * More pages follow (F-07). The worker asks for each with `nextRecordedSteps` and starts
      * executing only after the last page (`more: false`). Absent means no more pages.
      */
-    moreCompletedSteps: z.boolean().optional(),
+    moreRecordedSteps: z.boolean().optional(),
     verifyCrossDeviceMoveWithChecksum: z.boolean(),
   }),
   /**
@@ -252,12 +285,14 @@ export const SupervisorToWorkerSchema = z.discriminatedUnion("type", [
     heartbeatIntervalMs: z.int().positive(),
   }),
   z.object({ type: z.literal("cancel"), reason: z.string() }),
-  /** The next page of completed step refs, the answer to `nextCompletedSteps` (F-07). */
+  /** The next page of recorded steps, the answer to `nextRecordedSteps` (F-07). */
   z.object({
-    type: z.literal("completedSteps"),
-    refs: z.array(z.string()).max(COMPLETED_STEPS_PAGE_SIZE),
+    type: z.literal("recordedSteps"),
+    steps: z.array(WorkerRecordedStepSchema).max(RECORDED_STEPS_PAGE_SIZE),
     more: z.boolean(),
   }),
+  /** The steps of `stepsIntended { batch }` are stored: the worker may begin them. */
+  z.object({ type: z.literal("intentsRecorded"), batch: z.int().nonnegative() }),
   z.object({
     type: z.literal("answer"),
     questionId: z.string().min(1),
@@ -289,8 +324,8 @@ export const WorkerStepSchema = z.object({
 export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready"), protocolVersion: z.literal(WORKER_PROTOCOL_VERSION) }),
   z.object({ type: z.literal("heartbeat"), ts: z.int().nonnegative() }),
-  /** Asks for the next page of completed step refs, only while `start` or a page said `more`. */
-  z.object({ type: z.literal("nextCompletedSteps") }),
+  /** Asks for the next page of recorded steps, only while `start` or a page said `more`. */
+  z.object({ type: z.literal("nextRecordedSteps") }),
   /** At most four per second. */
   z.object({ type: z.literal("progress"), progress: JobProgressSchema }),
   z.object({
@@ -306,6 +341,15 @@ export const WorkerToSupervisorSchema = z.discriminatedUnion("type", [
     partial: VfsPathSchema.optional(),
   }),
   z.object({ type: z.literal("stepsDone"), steps: z.array(WorkerStepSchema).min(1) }),
+  /**
+   * Steps about to begin (brief 7.4). The worker changes nothing for them until the supervisor has
+   * stored them and answered `intentsRecorded` with the same `batch`.
+   */
+  z.object({
+    type: z.literal("stepsIntended"),
+    batch: z.int().nonnegative(),
+    steps: z.array(WorkerIntendedStepSchema).min(1),
+  }),
   /**
    * The file of a download job begins (ADR-0033): its bytes follow on binary stream `stream` of this
    * link, which ends normally when the file is complete and aborts when the job fails or is
@@ -341,6 +385,8 @@ export type WorkerJob = z.infer<typeof WorkerJobSchema>;
 export type SupervisorToWorker = z.infer<typeof SupervisorToWorkerSchema>;
 export type WorkerToSupervisor = z.infer<typeof WorkerToSupervisorSchema>;
 export type WorkerStep = z.infer<typeof WorkerStepSchema>;
+export type WorkerRecordedStep = z.infer<typeof WorkerRecordedStepSchema>;
+export type WorkerIntendedStep = z.infer<typeof WorkerIntendedStepSchema>;
 export type WriteFileStream = z.infer<typeof WriteFileStreamSchema>;
 export type PluginStoreRequest = z.infer<typeof PluginStoreRequestSchema>;
 export type PluginTaskOutput = z.infer<typeof PluginTaskOutputSchema>;

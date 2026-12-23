@@ -269,7 +269,7 @@ describe("worker IPC protocol", () => {
           },
         ],
         plugins: [],
-        completedSteps: [],
+        recordedSteps: [],
         verifyCrossDeviceMoveWithChecksum: false,
       },
       heartbeatIntervalMs: 2000,

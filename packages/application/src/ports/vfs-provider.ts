@@ -102,8 +102,16 @@ export interface VfsProvider {
   /**
    * Metadata of one item without following a final symlink. For a symlink, `Entry.symlink.target`
    * carries the target when it resolves inside this root (the copy step uses it to recreate links).
+   * `Entry.identity` is filled when the provider can tell which item it is.
    */
   stat(path: VfsPath): Promise<Result<Entry, DomainError>>;
+
+  /**
+   * `Entry.identity` of the folder `dir` (links on the way followed) and then of every folder above
+   * it, as far as the provider can see, also above its root. A folder that would be copied or moved
+   * into one of them goes into itself, whatever paths name the two. Empty when it cannot tell.
+   */
+  folderLineage(dir: VfsPath): Promise<Result<readonly string[], DomainError>>;
 
   /** Reads a file, optionally a byte range. A directory fails with `VALIDATION_ERROR`. */
   read(path: VfsPath, range?: ByteRange): Promise<Result<ByteSource, DomainError>>;
@@ -116,7 +124,8 @@ export interface VfsProvider {
 
   /**
    * Writes a file from a stream. On failure no partially written target is left under `path`
-   * (callers that need an atomic replace write to a partial file and `rename` it, brief 7.5).
+   * (callers that need an atomic replace write to a partial file and `rename` it, brief 7.5). An
+   * error the storage reports only when the file is closed fails the write too.
    */
   write(path: VfsPath, data: ByteSource, options: WriteOptions): Promise<Result<void, DomainError>>;
 
@@ -129,7 +138,9 @@ export interface VfsProvider {
 
   /**
    * Renames or moves an item within this root. Without `overwrite` an existing target fails with
-   * `ALREADY_EXISTS`; moving a directory into itself fails with `CYCLE`. Atomic on local storage.
+   * `ALREADY_EXISTS`; moving a directory into itself fails with `CYCLE`. An item renamed onto its
+   * own entry stays as it is; onto another hard link of the same file, only the target name stays.
+   * Atomic on local storage.
    * Moves between roots go through `RootRegistry.renameAcrossRoots`.
    */
   rename(
@@ -137,6 +148,13 @@ export interface VfsProvider {
     to: VfsPath,
     options: { readonly overwrite: boolean } & Confinement,
   ): Promise<Result<void, DomainError>>;
+
+  /**
+   * Waits until the given items are on disk: the content of files, and the entries of all of them
+   * in their folders. A move that copies calls it before it removes a source. Does nothing where
+   * the storage has no such request.
+   */
+  sync(paths: readonly VfsPath[]): Promise<Result<void, DomainError>>;
 
   /** Removes a file, or a directory (recursively only with `recursive`). Permanent in v1. */
   remove(path: VfsPath, options: { readonly recursive: boolean }): Promise<Result<void, DomainError>>;

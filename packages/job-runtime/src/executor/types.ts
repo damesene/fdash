@@ -10,16 +10,21 @@ import type {
 } from "@fdash-app/application";
 import type {
   DomainError,
+  IntendedStep,
   JobId,
   JobProgress,
   JobResult,
   JobStep,
   Operation,
   Plan,
+  RecordedOutcome,
   Result,
   StepRef,
   VfsPath,
 } from "@fdash-app/domain";
+
+/** A question about a conflict or a name the target cannot store, both answered with a resolution. */
+export type UserQuestion = Omit<ConflictQuestion, "questionId"> | Omit<InvalidNameQuestion, "questionId">;
 
 /** Where the executor reports to; the worker runtime turns these into IPC messages. */
 export interface ExecutionReporter {
@@ -29,12 +34,12 @@ export interface ExecutionReporter {
   stepStarted(ref: StepRef, current: VfsPath | undefined, partial: VfsPath | undefined): void;
   stepDone(step: JobStep): void;
   /**
-   * Asks the user about a conflict or a name the target cannot store (both answered with a
-   * resolution); resolves `undefined` when the job is cancelled while it waits.
+   * Resolves when the steps are recorded durably, so they may begin, or when the job is cancelled
+   * (check that before going on). Until then nothing of them may change a file.
    */
-  ask(
-    question: Omit<ConflictQuestion, "questionId"> | Omit<InvalidNameQuestion, "questionId">,
-  ): Promise<ConflictAnswer | undefined>;
+  stepsIntended(steps: readonly IntendedStep[]): Promise<void>;
+  /** Asks the user; resolves `undefined` when the job is cancelled while it waits. */
+  ask(question: UserQuestion): Promise<ConflictAnswer | undefined>;
   warn(message: string, fields?: Readonly<Record<string, unknown>>): void;
 }
 
@@ -42,8 +47,8 @@ export interface ExecutionInput {
   readonly jobId: JobId;
   readonly plan: Plan;
   readonly roots: RootRegistry;
-  /** Steps completed in earlier attempts; they are skipped (brief 7.4). */
-  readonly completedSteps: ReadonlySet<StepRef>;
+  /** What earlier attempts recorded: finished steps are not done again (brief 7.4). */
+  readonly recordedSteps: ReadonlyMap<StepRef, RecordedOutcome>;
   readonly signal: CancellationSignal;
   readonly reporter: ExecutionReporter;
   readonly clock: Clock;

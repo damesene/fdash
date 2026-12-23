@@ -183,6 +183,17 @@ export {
   satisfiesRange,
 } from "./semver.ts";
 export {
+  type IntendedStep,
+  type ItemMark,
+  isUnchanged,
+  itemMark,
+  type RecordedOutcome,
+  type RecordedStep,
+  type StepIntent,
+  stepIntent,
+  stepLanded,
+} from "./step-intent.ts";
+export {
   createUploadJob,
   MAX_UPLOAD_ITEMS,
   type UploadConflictPolicy,

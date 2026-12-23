@@ -47,6 +47,7 @@ async function run(
     progress: () => undefined,
     stepStarted: () => undefined,
     stepDone: (step) => steps.push(step),
+    stepsIntended: async () => undefined,
     ask: async (question) => {
       questions.push(question);
       writtenAtQuestion.push(steps.filter((step) => step.status === "done").length);
@@ -65,7 +66,7 @@ async function run(
       conflictPolicy: "ask",
     }),
     roots: env.roots,
-    completedSteps: new Set(),
+    recordedSteps: new Map(),
     signal: { aborted: false, addEventListener: () => undefined, removeEventListener: () => undefined },
     reporter,
     clock: env.clock,

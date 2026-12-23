@@ -1,0 +1,70 @@
+import type { WorkerIntendedStep, WorkerRecordedStep } from "@fdash-app/contracts";
+import {
+  type DomainError,
+  type IntendedStep,
+  ok,
+  type RecordedStep,
+  type Result,
+  type StepIntent,
+  type StepRef,
+} from "@fdash-app/domain";
+import { fromPathDto, toPathDto } from "./path-dto.ts";
+
+/**
+ * What a job records about its steps for a resume (brief 7.4), between domain and wire form: the
+ * worker announces steps before it begins them, and gets back what earlier attempts recorded.
+ */
+export function intendedStepToDto(step: IntendedStep): WorkerIntendedStep {
+  return {
+    operationIndex: step.operationIndex,
+    ref: step.ref,
+    source: toPathDto(step.source),
+    target: toPathDto(step.target),
+    intent: step.intent,
+  };
+}
+
+export function intendedStepFromDto(dto: WorkerIntendedStep): Result<IntendedStep, DomainError> {
+  const source = fromPathDto(dto.source);
+  if (!source.ok) return source;
+  const target = fromPathDto(dto.target);
+  if (!target.ok) return target;
+  return ok({
+    operationIndex: dto.operationIndex,
+    ref: dto.ref as StepRef,
+    source: source.value,
+    target: target.value,
+    intent: intentFromDto(dto.intent),
+  });
+}
+
+export function recordedStepToDto(step: RecordedStep): WorkerRecordedStep {
+  return step.status === "started"
+    ? { ref: step.ref, status: step.status, target: toPathDto(step.target), intent: step.intent }
+    : { ref: step.ref, status: step.status };
+}
+
+export function recordedStepFromDto(dto: WorkerRecordedStep): Result<RecordedStep, DomainError> {
+  const ref = dto.ref as StepRef;
+  if (dto.status !== "started") return ok({ ref, status: dto.status });
+  const target = fromPathDto(dto.target);
+  return target.ok
+    ? ok({ ref, status: dto.status, target: target.value, intent: intentFromDto(dto.intent) })
+    : target;
+}
+
+/** Without the keys zod leaves `undefined` (`exactOptionalPropertyTypes`). */
+function intentFromDto({ source, lookalike, emptied }: WorkerRecordedIntent): StepIntent {
+  return {
+    source: {
+      kind: source.kind,
+      ...(source.size === undefined ? {} : { size: source.size }),
+      mtimeMs: source.mtimeMs,
+      ...(source.identity === undefined ? {} : { identity: source.identity }),
+    },
+    ...(lookalike === undefined ? {} : { lookalike }),
+    ...(emptied === undefined ? {} : { emptied }),
+  };
+}
+
+type WorkerRecordedIntent = WorkerIntendedStep["intent"];

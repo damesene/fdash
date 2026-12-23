@@ -74,6 +74,8 @@ export async function createIsolationCore(
     readonly pluginCrashPolicy?: CrashPolicy;
     /** Extra roots (`<dir>/<id>`), for tests of what a plugin task may read. */
     readonly extraRoots?: readonly string[];
+    /** Where a root really is instead of `<dir>/<id>`, for roots that show the same files. */
+    readonly rootPaths?: Readonly<Record<string, string>>;
     /** Extra roots declared as following Windows name rules (`windowsNames`, G45). */
     readonly windowsNamesRoots?: readonly string[];
     readonly access?: AccessPolicy;
@@ -90,10 +92,10 @@ export async function createIsolationCore(
 ): Promise<IsolationCore> {
   const logger = new RecordingLogger();
   const roots = await LocalRootRegistry.open([
-    { id: "media", path: join(dir, "media"), writable: true },
+    { id: "media", path: options.rootPaths?.media ?? join(dir, "media"), writable: true },
     ...(options.extraRoots ?? []).map((id) => ({
       id,
-      path: join(dir, id),
+      path: options.rootPaths?.[id] ?? join(dir, id),
       writable: true,
       ...(options.windowsNamesRoots?.includes(id) === true ? { windowsNames: true } : {}),
     })),

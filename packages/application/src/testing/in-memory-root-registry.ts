@@ -15,7 +15,8 @@ import { InMemoryVfs } from "./in-memory-vfs.ts";
 
 /**
  * Roots backed by the given providers, in the given order. Two `InMemoryVfs` roots with the same
- * `deviceId` are on the same device, so `renameAcrossRoots` works between them.
+ * `deviceId` are on the same device, so `renameAcrossRoots` works between them, unless one is a second
+ * mount (`mountOf`), as on Linux.
  */
 export class InMemoryRootRegistry implements RootRegistry {
   readonly #roots: readonly Root[];
@@ -55,6 +56,19 @@ export class InMemoryRootRegistry implements RootRegistry {
     );
   }
 
+  /** This fake has no hard links, so one identity is one entry. */
+  async sameEntry(a: VfsPath, b: VfsPath): Promise<Result<boolean, DomainError>> {
+    const identities: (string | undefined)[] = [];
+    for (const path of [a, b]) {
+      const provider = this.#providers.get(path.rootKey);
+      if (provider === undefined) return err(domainError("NOT_FOUND", "Unknown root"));
+      const entry = await provider.stat(path);
+      if (!entry.ok) return entry;
+      identities.push(entry.value.identity);
+    }
+    return ok(identities[0] !== undefined && identities[0] === identities[1]);
+  }
+
   async renameAcrossRoots(
     from: VfsPath,
     to: VfsPath,
@@ -65,7 +79,8 @@ export class InMemoryRootRegistry implements RootRegistry {
     if (
       !(await this.sameDevice(from, to)) ||
       !(source instanceof InMemoryVfs) ||
-      !(target instanceof InMemoryVfs)
+      !(target instanceof InMemoryVfs) ||
+      (source !== target && (source.isMount || target.isMount))
     ) {
       return err(
         domainError("UNSUPPORTED", "The roots are not on the same device", {

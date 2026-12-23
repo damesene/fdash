@@ -28,6 +28,7 @@ import {
   type DirNode,
   entryOf,
   type FileNode,
+  identityOf,
   type Node,
   usedBytes,
 } from "./in-memory-vfs-nodes.ts";
@@ -47,6 +48,11 @@ export interface InMemoryVfsOptions {
    * without it every listing is one complete page, as v1 providers do.
    */
   readonly pageSize?: number;
+  /**
+   * Shows the folder `path` of another in-memory root as this root, like a second mount of the same
+   * disk: the same items under other paths, on the same device, but no rename leads across.
+   */
+  readonly mountOf?: { readonly vfs: InMemoryVfs; readonly path: string };
 }
 
 /**
@@ -57,6 +63,8 @@ export interface InMemoryVfsOptions {
 export class InMemoryVfs implements VfsProvider {
   readonly root: VfsPath;
   readonly deviceId: string;
+  /** Whether this root is a second mount of another one (`mountOf`). */
+  readonly isMount: boolean;
   readonly #clock: Clock;
   readonly #capabilities: RootCapabilities;
   readonly #capacity: number | undefined;
@@ -65,7 +73,8 @@ export class InMemoryVfs implements VfsProvider {
 
   constructor(options: InMemoryVfsOptions) {
     this.root = typeof options.rootId === "string" ? VfsPath.root(options.rootId) : options.rootId.rootPath;
-    this.deviceId = options.deviceId ?? this.root.rootKey;
+    this.isMount = options.mountOf !== undefined;
+    this.deviceId = options.deviceId ?? options.mountOf?.vfs.deviceId ?? this.root.rootKey;
     this.#clock = options.clock;
     this.#capacity = options.capacityBytes;
     this.#pageSize = options.pageSize;
@@ -76,12 +85,18 @@ export class InMemoryVfs implements VfsProvider {
       supportsPosixPermissions: false,
       ...options.capabilities,
     };
-    this.#root = {
+    this.#root = (options.mountOf === undefined
+      ? undefined
+      : options.mountOf.vfs.#folder(options.mountOf.path)) ?? {
       kind: "directory",
       name: "" as EntryName,
       mtimeMs: this.#clock.now(),
       children: new Map(),
     };
+  }
+
+  #folder(pathText: string): DirNode {
+    return unwrap(this.#resolveDir(this.#parse(pathText)));
   }
 
   // ---- test helpers -------------------------------------------------------------------------
@@ -167,7 +182,17 @@ export class InMemoryVfs implements VfsProvider {
 
   async stat(path: VfsPath): Promise<Result<Entry, DomainError>> {
     const node = this.#resolve(path);
-    return node.ok ? ok(entryOf(path, node.value)) : node;
+    return node.ok ? ok({ ...entryOf(path, node.value), identity: identityOf(node.value) }) : node;
+  }
+
+  async folderLineage(dir: VfsPath): Promise<Result<readonly string[], DomainError>> {
+    const lineage: string[] = [];
+    for (let at: VfsPath | undefined = dir; at !== undefined; at = at.parent()) {
+      const node = this.#resolveDir(at);
+      if (!node.ok) return node;
+      lineage.push(identityOf(node.value));
+    }
+    return ok(lineage);
   }
 
   async read(path: VfsPath, range?: ByteRange): Promise<Result<ByteSource, DomainError>> {
@@ -312,6 +337,14 @@ export class InMemoryVfs implements VfsProvider {
     target.value.parent.children.set(this.#key(target.value.name), node);
     source.value.parent.mtimeMs = this.#clock.now();
     target.value.parent.mtimeMs = this.#clock.now();
+    return ok();
+  }
+
+  /** Paths given to `sync`, in order (nothing to wait for in memory). */
+  readonly synced: string[] = [];
+
+  async sync(paths: readonly VfsPath[]): Promise<Result<void, DomainError>> {
+    this.synced.push(...paths.map((path) => path.toString()));
     return ok();
   }
 

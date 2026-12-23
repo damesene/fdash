@@ -17,6 +17,8 @@ export interface PartialFilePlace {
  */
 export function partialFilePlaces(job: Job): PartialFilePlace[] {
   const places: PartialFilePlace[] = [];
+  // Thousands of files usually go into one folder: it is searched once, not once per file.
+  const parents = new Set<string>();
   for (const operation of job.plan?.operations ?? []) {
     const target =
       operation.type === "copy" || operation.type === "move"
@@ -26,7 +28,10 @@ export function partialFilePlaces(job: Job): PartialFilePlace[] {
           : undefined;
     if (target === undefined || target.mount !== undefined) continue;
     const parent = target.parent();
-    if (parent !== undefined) places.push({ dir: parent, deep: false });
+    if (parent !== undefined && !parents.has(parent.toString())) {
+      parents.add(parent.toString());
+      places.push({ dir: parent, deep: false });
+    }
     if (operation.type !== "writeFile") places.push({ dir: target, deep: true });
   }
   return places;
@@ -53,7 +58,8 @@ export async function removePartialFiles(
     for (const entry of listing.value.entries) {
       visited += 1;
       if (visited > MAX_VISITED) return;
-      if (entry.kind === "file" && isPartialFileFor(entry.path, jobId)) {
+      // A copied link is made under a partial name too; removing it never touches what it points to.
+      if (entry.kind !== "directory" && isPartialFileFor(entry.path, jobId)) {
         const result = await provider.value.remove(entry.path, { recursive: false });
         if (result.ok) removed += 1;
       } else if (deep && entry.kind === "directory") {

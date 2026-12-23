@@ -6,6 +6,7 @@ import {
   createPlanJob,
   createUploadJob,
   domainError,
+  type Entry,
   type EntryName,
   entryNameFromBytes,
   type Job,
@@ -13,7 +14,9 @@ import {
   type JobStep,
   type PlanId,
   parseEntryName,
+  type StepIntent,
   type StepRef,
+  stepLanded,
   stepRef,
   type UserId,
   unwrap,
@@ -141,12 +144,12 @@ describe("SqliteJobRepository", () => {
     unwrap(await repository.saveSteps(job.id, batch.splice(0)));
     const plan = db.connection
       .prepare(
-        `EXPLAIN QUERY PLAN SELECT ref FROM job_steps WHERE job_id = ? AND status IN ('done', 'skipped')
-           AND ref > ? ORDER BY ref LIMIT ?`,
+        `EXPLAIN QUERY PLAN SELECT ref FROM job_steps
+           WHERE job_id = ? AND status IN ('started', 'done', 'skipped') AND ref > ? ORDER BY ref LIMIT ?`,
       )
       .all("big", "", 10)
       .map((row) => String(row.detail));
-    expect(plan.join(" ")).toContain("job_steps_completed");
+    expect(plan.join(" ")).toContain("job_steps_recorded");
     expect(plan.join(" ")).not.toContain("TEMP B-TREE");
 
     let after: StepRef | undefined;
@@ -154,19 +157,19 @@ describe("SqliteJobRepository", () => {
     let previous = "";
     for (;;) {
       const page = unwrap(
-        await repository.completedStepRefs(job.id, {
+        await repository.recordedSteps(job.id, {
           limit: 1000,
           ...(after === undefined ? {} : { after }),
         }),
       );
-      for (const ref of page.refs) {
+      for (const { ref } of page.steps) {
         expect(ref > previous).toBe(true);
         previous = ref;
       }
-      count += page.refs.length;
-      after = page.refs.at(-1);
+      count += page.steps.length;
+      after = page.steps.at(-1)?.ref;
       if (!page.more) break;
-      expect(page.refs).toHaveLength(1000);
+      expect(page.steps).toHaveLength(1000);
     }
     expect(count).toBe(total - total / 100);
   });
@@ -185,24 +188,59 @@ describe("SqliteJobRepository", () => {
     });
     unwrap(await repository.saveSteps(job.id, [step(1, "a", "failed"), step(2, "b", "done")]));
     unwrap(await repository.saveSteps(job.id, [step(3, "a", "done"), step(4, "c", "skipped")]));
-    expect(unwrap(await repository.completedStepRefs(job.id, { limit: 10 }))).toEqual({
-      refs: ["0:a", "0:b", "0:c"],
+    expect(unwrap(await repository.recordedSteps(job.id, { limit: 10 }))).toEqual({
+      steps: [
+        { ref: "0:a", status: "done" },
+        { ref: "0:b", status: "done" },
+        { ref: "0:c", status: "skipped" },
+      ],
       more: false,
     });
-    expect(unwrap(await repository.completedStepRefs(job.id, { limit: 2 }))).toEqual({
-      refs: ["0:a", "0:b"],
+    expect(unwrap(await repository.recordedSteps(job.id, { limit: 2 }))).toEqual({
+      steps: [
+        { ref: "0:a", status: "done" },
+        { ref: "0:b", status: "done" },
+      ],
       more: true,
     });
-    expect(unwrap(await repository.completedStepRefs(job.id, { after: "0:b" as StepRef, limit: 2 }))).toEqual(
-      {
-        refs: ["0:c"],
-        more: false,
-      },
-    );
+    expect(unwrap(await repository.recordedSteps(job.id, { after: "0:b" as StepRef, limit: 2 }))).toEqual({
+      steps: [{ ref: "0:c", status: "skipped" }],
+      more: false,
+    });
     const steps = unwrap(await repository.steps(job.id));
     expect(steps).toHaveLength(3);
     expect(steps.find((item) => item.ref === "0:a")).toMatchObject({ seq: 3, status: "done" });
     expect(steps[0]?.target?.equals(p("/backup").child(byteName))).toBe(true);
+  });
+
+  it("keeps what a step was about to do until the step ends", async () => {
+    const job = planJob("j1");
+    unwrap(await repository.save(job));
+    const ref = stepRef(0, []);
+    const target = p("/backup").child(byteName);
+    const intent: StepIntent = {
+      source: { kind: "file", size: 10, mtimeMs: 5, identity: "local:1:2" },
+      lookalike: true,
+    };
+    const intended = { operationIndex: 0, ref, source: p("/media/a"), target, intent };
+    unwrap(await repository.saveIntents(job.id, [intended]));
+    const begun = unwrap(await repository.recordedSteps(job.id, { limit: 10 }));
+    expect(begun).toEqual({ steps: [{ ref, status: "started", target, intent }], more: false });
+    // Not a finished step yet, so the job's steps do not show it.
+    expect(unwrap(await repository.steps(job.id))).toEqual([]);
+
+    // An intent of another version or a damaged one proves nothing.
+    db.connection.prepare("UPDATE job_steps SET intent_json = ?").run("{}");
+    const [damaged] = unwrap(await repository.recordedSteps(job.id, { limit: 10 })).steps;
+    const same: Entry = { path: target, name: byteName, isHidden: false, ...intent.source };
+    expect(damaged?.status === "started" && stepLanded(damaged.intent, same, true)).toBe(false);
+
+    const done: JobStep = { seq: 1, operationIndex: 0, ref, status: "done", bytes: 10, target };
+    unwrap(await repository.saveSteps(job.id, [done]));
+    expect(unwrap(await repository.recordedSteps(job.id, { limit: 10 })).steps).toEqual([
+      { ref, status: "done" },
+    ]);
+    expect(unwrap(await repository.steps(job.id))).toEqual([done]);
   });
 
   it("keeps the newest log lines per job and removes steps and logs with the job", async () => {

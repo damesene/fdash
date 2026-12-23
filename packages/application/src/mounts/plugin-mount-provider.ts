@@ -66,6 +66,11 @@ export class PluginMountProvider implements VfsProvider {
     return info.ok ? ok(this.#entry(path, info.value)) : info;
   }
 
+  /** Items of a mount are nowhere on disk: nothing can lie inside them but the mount itself. */
+  folderLineage(): Promise<Result<readonly string[], DomainError>> {
+    return Promise.resolve(ok([]));
+  }
+
   async read(path: VfsPath, range?: ByteRange): Promise<Result<ByteSource, DomainError>> {
     const inside = this.#check(path);
     if (!inside.ok) return inside;
@@ -91,6 +96,10 @@ export class PluginMountProvider implements VfsProvider {
 
   rename(path: VfsPath): Promise<Result<void, DomainError>> {
     return this.#readOnly(path);
+  }
+
+  sync(): Promise<Result<void, DomainError>> {
+    return Promise.resolve(ok());
   }
 
   remove(path: VfsPath): Promise<Result<void, DomainError>> {

@@ -1,4 +1,4 @@
-import type { ConflictAnswer, InvalidNameQuestion, VfsProvider } from "@fdash-app/application";
+import type { ConflictAnswer, VfsProvider } from "@fdash-app/application";
 import {
   type DomainError,
   displayName,
@@ -12,6 +12,7 @@ import {
   safeName,
   type VfsPath,
 } from "@fdash-app/domain";
+import type { UserQuestion } from "./types.ts";
 
 /** Where an item goes after the name check: its target (maybe renamed), or nowhere. */
 export type NameDecision = { readonly action: "write"; readonly to: VfsPath } | { readonly action: "skip" };
@@ -19,7 +20,7 @@ export type NameDecision = { readonly action: "write"; readonly to: VfsPath } | 
 /** What the check needs from the execution: providers and a way to ask the user. */
 export interface TargetNameContext {
   provider(path: VfsPath): Result<VfsProvider, DomainError>;
-  ask(question: Omit<InvalidNameQuestion, "questionId">): Promise<ConflictAnswer | undefined>;
+  ask(question: UserQuestion): Promise<Result<ConflictAnswer, DomainError>>;
 }
 
 /**
@@ -57,9 +58,9 @@ export class TargetNames {
         problem,
         suggestedName,
       });
-      if (answer === undefined) return err(domainError("CANCELLED", "The job was cancelled"));
-      resolution = answer.resolution === "rename" ? "rename" : "skip";
-      if (answer.applyToAll) this.#forAll = resolution;
+      if (!answer.ok) return answer;
+      resolution = answer.value.resolution === "rename" ? "rename" : "skip";
+      if (answer.value.applyToAll) this.#forAll = resolution;
       else this.#answers.set(key, resolution);
     }
     return ok(

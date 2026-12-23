@@ -2,11 +2,14 @@ import { type ByteSource, ByteSourceError, type VfsProvider } from "@fdash-app/a
 import {
   type DomainError,
   domainError,
+  type Entry,
   type EntryName,
   err,
   ok,
   type Result,
   type StepRef,
+  stepIntent,
+  stepLanded,
   stepRef,
   type VfsPath,
 } from "@fdash-app/domain";
@@ -56,6 +59,18 @@ export async function runPluginOperation(
   state.finishStep(seq, index, ref, "done", paths);
   state.progress.addItems(1);
   return ok();
+}
+
+/** An output file about to be written. */
+interface StartedOutput {
+  readonly ref: StepRef;
+  readonly seq: number;
+  readonly partial?: VfsPath;
+  /** The file as it will be, without its size. */
+  readonly source: Entry;
+  readonly to: VfsPath;
+  readonly overwrite: boolean;
+  readonly existing: Entry | undefined;
 }
 
 /** The declared outputs of one running operation: the only places its plugin may write. */
@@ -131,7 +146,9 @@ class OutputScope {
     const scope = this.#scopeOf(path, false);
     if (!scope.ok) return scope;
     const ref = stepRef(this.#index, scope.value);
-    if (state.isCompleted(ref)) {
+    const recorded = await this.#recorded(ref);
+    if (recorded !== undefined) {
+      if (recorded === "skipped") state.itemsSkipped += 1;
       state.progress.addItems(1);
       return ok(undefined);
     }
@@ -152,14 +169,15 @@ class OutputScope {
       state.progress.addItems(1);
       return ok(undefined);
     }
-    const source = {
+    const source: Entry = {
       path: target,
       name,
-      kind: "file" as const,
-      mtimeMs: mtimeMs ?? state.input.clock.now(),
+      kind: "file",
+      // Set on the file too, so a resumed job recognises it.
+      mtimeMs: Math.floor(mtimeMs ?? state.input.clock.now()),
       isHidden: false,
     };
-    const decision = await state.conflicts.decide(source, target);
+    const decision = await state.conflicts.decide(source, target, "content");
     if (!decision.ok) return decision;
     if (decision.value.action === "skip") {
       const { seq } = state.startStep(ref, path);
@@ -167,21 +185,24 @@ class OutputScope {
       state.progress.addItems(1);
       return ok(undefined);
     }
-    const { to, overwrite } = decision.value;
+    const { to, overwrite, existing } = decision.value;
     const started = state.startStep(ref, path, to);
-    return ok((data) => this.#write(ref, started, to, overwrite, data, mtimeMs));
+    return ok((data) => this.#write({ ref, ...started, source, to, overwrite, existing }, data));
+  }
+
+  /** How an earlier attempt ended this output, also when it could not report it any more. */
+  async #recorded(ref: StepRef): Promise<"done" | "skipped" | undefined> {
+    const recorded = this.#state.recorded(ref);
+    if (recorded?.status !== "started") return recorded?.status;
+    const written = await this.#state.stat(recorded.target);
+    return written.ok && stepLanded(recorded.intent, written.value, false) ? "done" : undefined;
   }
 
   async #write(
-    ref: StepRef,
-    started: { seq: number; partial?: VfsPath },
-    to: VfsPath,
-    overwrite: boolean,
+    { ref, seq, partial, source, to, overwrite, existing }: StartedOutput,
     data: Parameters<OutputSink>[0],
-    mtimeMs: number | undefined,
   ): Promise<Result<void, DomainError>> {
     const state = this.#state;
-    const { seq, partial } = started;
     const provider = state.provider(to);
     const fail = (error: DomainError): Result<void, DomainError> => {
       state.failStep(seq, this.#index, ref, error, { target: to });
@@ -197,9 +218,15 @@ class OutputScope {
         bytes += count;
         state.progress.addBytes(count);
       }),
-      { overwrite: false, signal: state.input.signal, ...(mtimeMs === undefined ? {} : { mtimeMs }) },
+      { overwrite: false, signal: state.input.signal, mtimeMs: source.mtimeMs },
     );
-    const renamed = written.ok ? await provider.value.rename(partial, to, { overwrite }) : written;
+    if (written.ok) {
+      // Recorded only now, when the size is known: nothing is at the target before the rename.
+      const intent = stepIntent({ ...source, size: bytes }, existing);
+      await state.intend([{ operationIndex: this.#index, ref, source: source.path, target: to, intent }]);
+    }
+    const ready = written.ok ? state.checkCancelled() : written;
+    const renamed = ready.ok ? await provider.value.rename(partial, to, { overwrite }) : ready;
     if (!renamed.ok) {
       await provider.value.remove(partial, { recursive: false });
       return fail(renamed.error);

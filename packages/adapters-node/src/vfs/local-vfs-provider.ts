@@ -1,4 +1,4 @@
-import type { Stats } from "node:fs";
+import type { BigIntStats, Stats } from "node:fs";
 import { lstat, readdir, statfs } from "node:fs/promises";
 import type {
   ByteRange,
@@ -28,11 +28,13 @@ import { SystemClock } from "../system/system-clock.ts";
 import { type ChildCountLimits, DEFAULT_CHILD_COUNT_LIMITS, withChildCounts } from "./child-counts.ts";
 import { entryFromStats } from "./entry-from-stats.ts";
 import { fsError } from "./fs-error.ts";
+import { identityOf, lineageOf } from "./item-identity.ts";
 import { readLocalFile } from "./local-file-read.ts";
 import { LocalMutations, type MutationHost } from "./local-mutations.ts";
 import { LocalPathResolver } from "./local-path-resolver.ts";
 import type { Location } from "./location.ts";
 import { joinOs as join } from "./os-path.ts";
+import { syncLocated } from "./sync-located.ts";
 
 /** `lstat` calls in flight while listing; enough to hide latency, few enough for slow disks. */
 const LIST_CONCURRENCY = 64;
@@ -152,7 +154,8 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
       const real = await this.#paths.resolve(path);
       if (!real.ok) return real;
       try {
-        return ok(this.#toEntry(path, rootName(path), await lstat(real.value), undefined));
+        const stats = await lstat(real.value, { bigint: true });
+        return ok(withIdentity(this.#toEntry(path, rootName(path), stats, undefined), stats));
       } catch (error) {
         return err(fsError(error, path.toString()));
       }
@@ -163,7 +166,7 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
     if (!realParent.ok) return realParent;
     const bytes = this.#paths.nameBytes(name, path);
     if (!bytes.ok) return bytes;
-    const entry = await this.#entry(path, name, join(realParent.value, bytes.value));
+    const entry = await this.#exactEntry(path, name, join(realParent.value, bytes.value));
     const again = await this.#paths.resolve(parent);
     if (!again.ok) return again;
     if (!again.value.equals(realParent.value)) {
@@ -175,6 +178,11 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
       );
     }
     return entry;
+  }
+
+  async folderLineage(dir: VfsPath): Promise<Result<readonly string[], DomainError>> {
+    const real = await this.#paths.resolve(dir);
+    return real.ok ? ok(await lineageOf(real.value)) : real;
   }
 
   read(path: VfsPath, range?: ByteRange): Promise<Result<ByteSource, DomainError>> {
@@ -210,6 +218,16 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
     options: { readonly overwrite: boolean } & Confinement,
   ): Promise<Result<void, DomainError>> {
     return this.#mutations.rename(from, to, options);
+  }
+
+  async sync(paths: readonly VfsPath[]): Promise<Result<void, DomainError>> {
+    const items: { path: VfsPath; at: Location }[] = [];
+    for (const path of paths) {
+      const at = await this.locate(path);
+      if (!at.ok) return at;
+      items.push({ path, at: at.value });
+    }
+    return syncLocated(items);
   }
 
   remove(path: VfsPath, options: { readonly recursive: boolean }): Promise<Result<void, DomainError>> {
@@ -251,21 +269,39 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
     } catch (error) {
       return err(fsError(error, path.toString()));
     }
-    let target: VfsPath | undefined;
-    if (stats.isSymbolicLink()) {
-      target = await this.#paths.symlinkTarget(osPath);
+    return ok(this.#toEntry(path, name, stats, await this.#linkOf(osPath, stats)));
+  }
+
+  /** {@link #entry} with the item's identity (bigint stats, which a listing does not pay for). */
+  async #exactEntry(path: VfsPath, name: EntryName, osPath: Buffer): Promise<Result<Entry, DomainError>> {
+    try {
+      const stats = await lstat(osPath, { bigint: true });
+      return ok(withIdentity(this.#toEntry(path, name, stats, await this.#linkOf(osPath, stats)), stats));
+    } catch (error) {
+      return err(fsError(error, path.toString()));
     }
-    return ok(this.#toEntry(path, name, stats, stats.isSymbolicLink() ? { target } : undefined));
+  }
+
+  async #linkOf(
+    osPath: Buffer,
+    stats: Stats | BigIntStats,
+  ): Promise<{ readonly target: VfsPath | undefined } | undefined> {
+    return stats.isSymbolicLink() ? { target: await this.#paths.symlinkTarget(osPath) } : undefined;
   }
 
   #toEntry(
     path: VfsPath,
     name: EntryName,
-    stats: Stats,
+    stats: Stats | BigIntStats,
     symlink: { readonly target: VfsPath | undefined } | undefined,
   ): Entry {
     return entryFromStats(path, name, stats, symlink, this.#capabilities.supportsPosixPermissions);
   }
+}
+
+function withIdentity(entry: Entry, stats: BigIntStats): Entry {
+  const identity = identityOf(stats);
+  return identity === undefined ? entry : { ...entry, identity };
 }
 
 function cancelled(signal: CancellationSignal | undefined): boolean {
