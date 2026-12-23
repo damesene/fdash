@@ -5,7 +5,7 @@ import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 
 /** fdash's source code, also the AGPL source offer (ADR-0030). */
-export const SOURCE_URL = "https://github.com/damesene/fdash";
+export const SOURCE_URL = "https://github.com/fdash-app/fdash";
 
 /** The author named in About (owner decision 2026-12-21). */
 export const AUTHOR = "Ondřej Slíva";

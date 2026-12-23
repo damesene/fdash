@@ -1,6 +1,6 @@
 # @fdash-app/plugin-sdk
 
-The SDK for [fdash](https://github.com/damesene/fdash) plugins. Apache-2.0, so a plugin may use
+The SDK for [fdash](https://github.com/fdash-app/fdash) plugins. Apache-2.0, so a plugin may use
 any licence.
 
 | Entry                           | For                                                                                 |

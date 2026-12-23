@@ -58,9 +58,9 @@ below is done, fold what still matters into STATUS.md and delete this file.
 
 ## What is next
 
-STATUS.md "Next work" has the order and the details: the repository transfer and its address changes,
-the performance work on the Node core on its own branch with a new baseline, and the Rust core only
-after the owner says so.
+STATUS.md "Next work" has the order and the details: the performance work on the Node core on its own
+branch with a new baseline (started), and the Rust core only after the owner says so. The repository
+transfer to `fdash-app/fdash` and its address changes are done (2026-12-24).
 
 The re-review of the M6 fixes and B1 to B5 is done (its findings were the C-142 work, itself reviewed
 twice). Still open before v0.9.0: a short review of B6 and B7, which closes M6 in STATUS.md when it is
@@ -71,8 +71,10 @@ clean, and the owner's steps below.
 1. Try the README quick start on a clean machine (M6 acceptance, M6-4), after the README rewrite.
 2. Docker Hub secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (Read, Write, Delete), the
    `damson/fdash` repository; make the GHCR package public after the first publish.
-3. Transfer `damesene/fdash` to the GitHub organisation `fdash-app`; then update every place listed
-   in `docs/releasing.md` (image names, links, `origin`).
+3. Done 2026-12-24: the repository is `fdash-app/fdash` and its addresses are updated. In every other
+   clone run `git remote set-url origin https://github.com/fdash-app/fdash.git` and `git fetch`, then
+   check out `origin/dev` afresh instead of a plain pull, because the history of `dev` was squashed
+   (`docs/releasing.md` "Before the first release").
 4. `pnpm publish` `@fdash-app/contracts`, then `@fdash-app/plugin-sdk`.
 5. Accept ADR-0038 (C-137); approve the brief change at `docs/brief.md:408` and `:1189` (the
    desktop exception to `MessageTransport`, C-135); check the macOS dmg on a Mac if one is at hand.
@@ -117,8 +119,6 @@ so a new session does not ask again.
 - e2e page objects: `FileRows.cursorRow()` builds a locator from an id read earlier and can hang
   if the cursor row disappears during a poll (same kind of fault as the fixed flaky test); the last
   step of `desktop-jobs.spec.ts` cannot tell a moved cursor from an unmoved one.
-- The branches `wip/desktop-bundle` and `wip/b7-derived-client-item8` on GitHub are superseded and
-  build on the history before the squash: never merge them.
 
 ## The workstation
 

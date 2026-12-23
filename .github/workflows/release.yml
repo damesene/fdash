@@ -34,10 +34,10 @@ on:
 permissions: {}
 
 env:
-  # The one place that names the images (docs/releasing.md lists what changes when the repository
-  # moves to the fdash-app organisation).
+  # The one place that names the images (docs/releasing.md "Images"). The GHCR image belongs to the
+  # organisation that owns the repository; the Docker Hub account is a separate one.
   DOCKERHUB_IMAGE: damson/fdash
-  GHCR_IMAGE: ghcr.io/damesene/fdash
+  GHCR_IMAGE: ghcr.io/fdash-app/fdash
 
 concurrency:
   group: release-${{ github.event.release.tag_name || github.ref_name }}

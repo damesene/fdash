@@ -31,7 +31,7 @@ Vite; nothing is obfuscated.
 Published only when the owner publishes a release, never when the draft is created:
 
 - Docker Hub `damson/fdash`
-- GHCR `ghcr.io/damesene/fdash`
+- GHCR `ghcr.io/fdash-app/fdash`
 
 Each for `linux/amd64` and `linux/arm64` (arm64 built under QEMU emulation, so the publish job
 takes much longer than CI's image build), with SBOM and provenance attestations. Tags:
@@ -101,7 +101,7 @@ publish.
 docker pull damson/fdash:0.9.0
 tooling/docker/check-image.sh damson/fdash:0.9.0
 docker run --rm --entrypoint node damson/fdash:0.9.0 -e "console.log(process.env.FDASH_VERSION)"   # 0.9.0
-docker buildx imagetools inspect ghcr.io/damesene/fdash:0.9.0   # lists linux/amd64 and linux/arm64
+docker buildx imagetools inspect ghcr.io/fdash-app/fdash:0.9.0   # lists linux/amd64 and linux/arm64
 ```
 
 `check-image.sh` takes an optional second argument, a file to append a Markdown summary to. On an
@@ -120,7 +120,7 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
    a failed Windows build is left out of the draft). Each build installs the workspace and runs
    `tooling/desktop/package-desktop.mjs`: it builds, stages the bundled runtime
    (`tooling/desktop/stage-desktop.mjs`, as the Docker image does) and runs electron-builder (`apps/desktop/electron-builder.config.cjs`,
-   app id `io.github.damesene.fdash`).
+   app id `io.github.fdash-app.fdash`).
 4. `desktop-draft` creates a **draft pre-release** "fdash desktop <version> (preview)" with the
    files and generated notes that name the embedded core version
    (`node tooling/release/src/cli.ts notes desktop-v<version> --to HEAD` previews them).
@@ -167,30 +167,34 @@ auto-update, and builds for a second architecture per OS.
 
 ## Before the first release (owner)
 
-1. **Move the repository to the organisation `fdash-app`** (decisions-log 2026-12-22). GitHub
-   redirects the old URLs, but these name the repository or its images and change with the move:
-   - `.github/workflows/release.yml`: `GHCR_IMAGE` becomes `ghcr.io/fdash-app/fdash` (the GHCR
-     package is created under the organisation; make it public there);
-   - `.github/workflows/cla.yml`: `path-to-document` (the CLA link);
-   - `apps/web/src/features/about/use-about.ts` `SOURCE_URL` (About and the AGPL source offer),
-     with `apps/web/src/ui/about-dialog.test.tsx` and `e2e/pages/about-dialog.ts`;
-   - `packages/contracts/package.json` and `packages/plugin-sdk/package.json` `repository.url`,
-     and the links in their `README.md`;
-   - `apps/desktop/package.json` `homepage` (copied into the shipped app by
-     `tooling/desktop/stage-desktop.mjs`);
-   - this file, the README's image names (the Images table and the GHCR line of the quick start)
-     and `docs/architecture.md` "Build and delivery"; the Docker Hub image `damson/fdash` stays.
+1. **Repository in the organisation `fdash-app`**: transferred on 2026-12-24 (decisions-log), and
+   every address in the repository names `fdash-app/fdash`; the Docker Hub image `damson/fdash`
+   stays. GitHub redirects the old URLs. `tooling/architecture/src/repository-address.test.ts`
+   fails when a living file names the old address (history is its only exception).
+   Still to do:
    - Check that the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` exist in the moved
      repository (the CLA workflow needs none but `GITHUB_TOKEN`).
-   - Afterwards, `grep -rni damesene --exclude-dir=node_modules --exclude-dir=.git .` should list
-     only history (decisions-log, progress files, the brief), `CLA.md` (it names the maintainer's
-     GitHub account, not the repository) and the desktop app id below.
+   - The GHCR package is created under the organisation by the first publish; make it public there
+     ("One-time setup").
+   - In every other clone, point `origin` at the new address. The history of `dev` was squashed on
+     2026-12-23, so check out `origin/dev` afresh instead of pulling (commit or copy away local
+     work first; the last command resets the local `dev`):
 
-   The app id `io.github.damesene.fdash` of the desktop app
-   (`apps/desktop/electron-builder.config.cjs`) is an owner decision of its own: changing it later
-   makes a new app for the operating system (a new bundle id on macOS, a new AppUserModelID on
-   Windows, so pins and notification settings start afresh);
-   whether it follows the move is still open.
+     ```sh
+     git remote set-url origin https://github.com/fdash-app/fdash.git
+     git fetch origin
+     git checkout -B dev origin/dev
+     ```
+
+   The desktop app id is `io.github.fdash-app.fdash` (owner, 2026-12-24;
+   `apps/desktop/electron-builder.config.cjs`). Keep it from the first release on: another id is a
+   new app for the operating system (the bundle id on macOS; on Windows the AppUserModelID and the
+   installer's registration, so pins and notification settings start afresh and an update no longer
+   replaces the installed app). The data folder does not depend on it (`<appData>/fdash`,
+   docs/architecture/desktop.md "Data").
+   A test build installed on Windows with the earlier id `io.github.damesene.fdash` is not replaced
+   by a build with the new one, although both install into the same folder by default: uninstall it
+   first (Settings, Apps). The uninstaller keeps the data folder, so settings and jobs stay.
 2. **Publish the npm packages** `@fdash-app/contracts` and then `@fdash-app/plugin-sdk`, same
    version, from a clean checkout (`pnpm publish` in each package, ADR-0035). The release
    workflow does not publish to npm.

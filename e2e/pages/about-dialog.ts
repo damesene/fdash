@@ -11,8 +11,8 @@ export class AboutDialog {
   /** It names the author, links the source code and shows the core's version and the API's. */
   async expectContents(): Promise<void> {
     await expect(this.dialog).toBeVisible();
-    const source = this.dialog.getByRole("link", { name: "github.com/damesene/fdash" });
-    await expect(source).toHaveAttribute("href", "https://github.com/damesene/fdash");
+    const source = this.dialog.getByRole("link", { name: "github.com/fdash-app/fdash" });
+    await expect(source).toHaveAttribute("href", "https://github.com/fdash-app/fdash");
     await expect(source).toHaveAttribute("target", "_blank");
     await expect(this.dialog.getByRole("term")).toHaveText(["Author", "Version", "API", "Licence"]);
     // The core answered: its version is shown, never "unknown".

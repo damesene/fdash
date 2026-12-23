@@ -29,6 +29,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           path-to-signatures: signatures/version1/cla.json
-          path-to-document: https://github.com/damesene/fdash/blob/main/CLA.md
+          path-to-document: https://github.com/fdash-app/fdash/blob/main/CLA.md
           branch: cla-signatures
           allowlist: damesene,dependabot[bot],github-actions[bot]
