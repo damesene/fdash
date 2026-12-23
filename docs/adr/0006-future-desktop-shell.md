@@ -138,8 +138,8 @@ Built as recommended above; details in docs/architecture.md "Desktop app". Statu
   credit window of 4, so a file is never held in memory.
 - These links (main process, core process and windows) are Electron message ports behind a small
   `ChannelPort` interface, not `MessageTransport` (ADR-0014): they are not a parent and its forked
-  child but ports Electron hands between processes, and the binary data is framed on them. Listed
-  under "To confirm afterwards" in STATUS.md.
+  child but ports Electron hands between processes, and the binary data is framed on them. Decided
+  2026-12-23 (STATUS C-135, ADR-0014 amendment).
 - The window buttons follow the theme through `Platform.followTheme` and `setTitleBarOverlay`;
   About shows the desktop and the core version.
 - The roots come from the server's configuration file in the app's data folder; the first start
