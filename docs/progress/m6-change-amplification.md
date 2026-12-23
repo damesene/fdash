@@ -16,7 +16,7 @@ A: the worst places, fixed first; B: further places, planned after A.
 | B2  | Shell dialogs as six booleans.                                                                                                                                                                                                                                                                                                                    | Done 2026-12-23 (`dialog-flags.test.ts`)                 |
 | B3  | Module menus rebuild command items by hand.                                                                                                                                                                                                                                                                                                       | Done 2026-12-23 (`command-items.test.ts`)                |
 | B4  | About 50 files read `tab.location` directly; first step of ADR-0038: `folderOf(tab)`.                                                                                                                                                                                                                                                             | Done 2026-12-23 (`tab-folder.test.ts`)                   |
-| B5  | `AppShell` and `useShellContext` are hubs; `places` sits in the generic `LayoutProps`.                                                                                                                                                                                                                                                            | Planned                                                  |
+| B5  | `AppShell` and `useShellContext` are hubs; `places` sits in the generic `LayoutProps`.                                                                                                                                                                                                                                                            | Done 2026-12-23 (`layout-props.test.ts`, hub budget)     |
 | B6  | `docs/architecture.md` is too detailed: it changes in about a third of the commits.                                                                                                                                                                                                                                                               | Planned                                                  |
 | B7  | A hand-written client method per route.                                                                                                                                                                                                                                                                                                           | Planned                                                  |
 
@@ -95,3 +95,16 @@ A: the worst places, fixed first; B: further places, planned after A.
   violation and on the old tree (over 40 reads). Syntactic, so a tab held in a variable named
   otherwise is not seen (the one such variable, `previous` in `navigation/replay.ts`, is now
   `previousTab`); tests may still read the field.
+- B5: `places` left the generic `LayoutProps`: the shell keeps which of a layout's own views is
+  shown as one generic slot, `LayoutProps.surface` (`useLayoutSurface`, web-core `LayoutSurface`,
+  today `"places"`), and the command context's `showSurface(surface)` replaced
+  `showPlacesDrawer`. The hubs are split by meaning: `useShell` (`features/shell/use-shell.ts`)
+  wires the shell's state and services and `AppShell` only draws them (300 to 148 lines of code);
+  `useShellContext` (284 to 194) takes the jobs panel as one `corner` and the views it opens as one
+  `ShellViews` group instead of 16 separate dependencies, with its job part in `job-context.ts`
+  and the core's command list in `core-commands.ts`. Checks: `max-lines` holds the four hub files
+  (`app-shell.tsx`, `use-shell.ts`, `use-shell-context.ts`, `layout-props.ts`) to 220 lines of
+  code (`eslint.config.mjs` `HUB_FILES`, proven in `max-lines.test.ts`), and
+  `tooling/architecture/src/layout-props.test.ts` fails on a `LayoutProps` field named after one
+  layout's part (a drawer, a pager, `places`), proven on a violation. No other agent had split
+  `app-shell.tsx` when this started (checked with `git log --all`).

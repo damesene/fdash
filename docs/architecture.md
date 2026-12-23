@@ -1137,25 +1137,27 @@ the right on the first tab pulls it in (from any tab with the `edge-swipe` modul
 the pager's thresholds and glide (web-core `drawer-swipe.ts`). A swipe to the left on it, a press
 on the scrim or the header, Back (`useBackEntry`), Escape, choosing a root, bookmark or tab set
 and tapping a tab close it; the tab under it keeps its scroll position and cursor because it never
-moved. Whether it is open the shell keeps (`usePlacesDrawer`, so a command can open it); the
+moved. Whether it is open the shell keeps as the layout surface `places` (`useLayoutSurface`, `LayoutProps.surface`, so a command can open it); the
 finger's moves go through a small store (`drawer-finger.ts`) only the drawer subscribes to, so the
 pages are not drawn again on every move. The drawer is a non-modal Radix dialog named "Bookmarks"
 that takes focus and gives it back; what it covers is `inert` instead of the whole page being
 modal, because the header stays usable.
 
-**One selection point.** `AppShell` holds what every layout shares (workspace store, core data,
-command registry and runner, dialogs, menus, the drag layer, job questions) and is the only
-component that knows which layout is shown: it renders the composition `LAYOUTS`
+**One selection point.** `AppShell` draws what every layout shares (wired by `useShell` in
+`features/shell/use-shell.ts`: workspace store, core data, command registry and runner, dialogs,
+menus, the drag layer, job questions; the command context is `useShellContext`, with its job part
+in `job-context.ts`, the views it opens as one `ShellViews` group and the core's commands in
+`core-commands.ts`) and is the only component that knows which layout is shown: it renders the composition `LAYOUTS`
 (`apps/web/src/ui/layouts/layouts.ts`) maps the layout to. Each composition is a complete screen
 with its own header, file panels and bottom bar, built from ui-kit primitives:
 
 ```
 apps/web/src/ui/
-  app-shell.tsx              shared state and hooks; LAYOUTS[layout] is the only layout branch
+  app-shell.tsx              draws useShell's state; LAYOUTS[layout] is the only layout branch
   layouts/
     layouts.ts               the selection point: layout id -> composition
     layout-props.ts          LayoutProps: header, workspace, bar, status and jobs models, the
-                             frame's slots
+                             frame's slots, the generic `surface` (a layout's own drawers)
     shell-frame.tsx          ShellFrame: the drag layer around header, panels and bar; `below`
                              wraps what lies under the header (the phone's places drawer)
     app-icon.ts              the app icon the headers show (the generated favicon)

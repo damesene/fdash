@@ -49,7 +49,7 @@ export {
 } from "./menus.ts";
 export { navigateIn, parentOf } from "./navigation.ts";
 export { isPluginCommandId, pluginCommandId } from "./plugin-command-id.ts";
-export { SHELL_COMMANDS, type ShellCommandContext } from "./shell-commands.ts";
+export { type LayoutSurface, SHELL_COMMANDS, type ShellCommandContext } from "./shell-commands.ts";
 export {
   PATH_MENU_COMMAND_IDS,
   TAB_MENU_COMMAND_IDS,

@@ -10,7 +10,7 @@ function setup(settingsAvailable: boolean, layout?: Layout) {
   const context: ShellCommandContext = {
     ...(layout === undefined ? {} : { layout }),
     showPlaces: () => calls.push("places"),
-    showPlacesDrawer: () => calls.push("places drawer"),
+    showSurface: (surface) => calls.push(`${surface} drawer`),
     settingsAvailable,
     openSettings: () => calls.push("settings"),
     openAbout: () => calls.push("about"),

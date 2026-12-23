@@ -1,49 +1,25 @@
-import {
-  formatPathText,
-  type JobDto,
-  type PluginDto,
-  type RootDto,
-  type VfsPathDto,
-} from "@fdash-app/contracts";
+import { formatPathText, type PluginDto, type RootDto, type VfsPathDto } from "@fdash-app/contracts";
 import {
   activeTab,
-  BROWSE_COMMANDS,
-  CLIPBOARD_COMMANDS,
   type ClipboardActions,
-  CommandRegistry,
-  type CoreClientError,
-  chooseQuestion,
-  DISCARD_JOB_COMMAND,
-  FILE_COMMANDS,
   folderOf,
   followShownFile,
   type InputMode,
   isWritableLocation,
-  JOB_COMMANDS,
-  type JobActionKind,
   type Layout,
-  type MenuScope,
   navigateIn,
   type Platform,
-  type QuestionState,
   type Row,
   restartAttention,
-  SHELL_COMMANDS,
-  START_JOB_COMMAND,
-  STATUS_COMMANDS,
-  TAB_MENU_COMMANDS,
   type TabDefaults,
-  VIEWER_COMMANDS,
 } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
-import type { TFunction } from "i18next";
 import { type RefObject, useCallback, useMemo, useRef } from "react";
 import type { AppContext } from "../../ui/app-shell-parts.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";
 import type { useFileActions } from "../files/use-file-actions.ts";
 import type { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
-import { jobName } from "../jobs/job-label-text.ts";
 import { downloadFile, mountFile } from "../panel/open-file.ts";
 import { listingQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
@@ -52,8 +28,10 @@ import type { SettingsPatch } from "../settings/use-settings.ts";
 import { useRestartActions, useRestartState } from "../system/use-restart.ts";
 import { useViewers } from "../viewers/use-viewers.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
+import { coreCommandRegistry } from "./core-commands.ts";
+import { type JobContextDeps, jobContext } from "./job-context.ts";
+import type { ShellViews } from "./shell-views.ts";
 import { tabMoveText } from "./tab-move-text.ts";
-import type { StatusMessages } from "./use-status-messages.ts";
 
 type Rows = readonly [readonly Row[], readonly Row[]];
 
@@ -64,8 +42,7 @@ type Rows = readonly [readonly Row[], readonly Row[]];
 export type RunExtra = Partial<Pick<AppContext, "targetTabId" | "targetJobId" | "targetItem" | "menuScope">>;
 
 /** What the command context is built from: the shell's features and state. */
-export interface ShellContextDeps {
-  readonly t: TFunction;
+export interface ShellContextDeps extends Omit<JobContextDeps, "plugins"> {
   readonly store: WorkspaceStore;
   readonly platform: Platform;
   readonly layout: Layout;
@@ -76,34 +53,11 @@ export interface ShellContextDeps {
   readonly files: ReturnType<typeof useFileActions>;
   readonly picker: ReturnType<typeof useFolderPicker>;
   readonly clipboard: ClipboardActions;
-  readonly jobs: readonly JobDto[];
-  readonly runJobAction: (jobId: string, action: JobActionKind) => Promise<CoreClientError | null>;
-  readonly toggleJobs: () => void;
-  readonly toggleJobsPin: () => void;
-  readonly showJob: (jobId: string) => void;
-  readonly dismissJobCard: (jobId: string) => void;
-  /** The jobs list row that has keyboard focus: keys run job commands on its job. */
-  readonly focusedJobId: string | undefined;
-  /** Opens the jobs list (an error in the status line is about a job). */
-  readonly openJobs: () => void;
-  /** The status line's message, which `STATUS_COMMANDS` open or dismiss. */
-  readonly status: StatusMessages;
-  readonly setQuestions: (update: (state: QuestionState) => QuestionState) => void;
   readonly saveSettingsPatch: (patch: SettingsPatch, done: string) => void;
   /** The user's home folder (settings), which Go home opens; `null` while none is set. */
   readonly homeFolder: VfsPathDto | null;
-  readonly showPlaces: () => void;
-  readonly showPlacesDrawer: () => void;
-  readonly settingsAvailable: boolean;
-  readonly openSettings: () => void;
-  readonly openAbout: () => void;
-  readonly editPath: (panel: 0 | 1) => void;
-  /** Shows the properties of the selection (or the cursor item) of the active tab. */
-  readonly showInfo: (scope: MenuScope) => void;
-  /** Opens the file context menu at the active panel's cursor row (Shift+F10). */
-  readonly openContextMenu: () => void;
-  /** Opens the Sort menu (`view.sortMenu` from More). */
-  readonly openSortMenu: () => void;
+  /** The shell's own views commands open (menus, dialogs, a layout's drawer). */
+  readonly views: ShellViews;
   /** Runs before every command: panel messages end. */
   readonly beforeRun: () => void;
   /** The input `decideInput` decided: commands read it, plugin commands are told it (`pointer`). */
@@ -117,23 +71,7 @@ export interface ShellContextDeps {
  */
 export function useShellContext(deps: ShellContextDeps) {
   const queryClient = useQueryClient();
-  const registry = useMemo(() => {
-    const commands = new CommandRegistry<AppContext>();
-    for (const command of [
-      ...BROWSE_COMMANDS,
-      ...FILE_COMMANDS,
-      ...JOB_COMMANDS,
-      ...CLIPBOARD_COMMANDS,
-      START_JOB_COMMAND,
-      DISCARD_JOB_COMMAND,
-      ...TAB_MENU_COMMANDS,
-      ...SHELL_COMMANDS,
-      ...STATUS_COMMANDS,
-      ...VIEWER_COMMANDS,
-    ])
-      commands.register(command);
-    return commands;
-  }, []);
+  const registry = useMemo(coreCommandRegistry, []);
   const { t, store, platform, roots, files, picker } = deps;
 
   const client = useCoreClient();
@@ -221,10 +159,6 @@ export function useShellContext(deps: ShellContextDeps) {
       const { text, kind } = tabMoveText(t, note);
       deps.status.post(text, kind);
     },
-    editPath: deps.editPath,
-    showInfo: deps.showInfo,
-    openContextMenu: deps.openContextMenu,
-    openSortMenu: deps.openSortMenu,
     isWritable,
     requestAction: files.request,
     askTarget: ({ mode, items }) =>
@@ -234,44 +168,13 @@ export function useShellContext(deps: ShellContextDeps) {
           if (targetDir !== null) files.request({ kind: "transfer", mode, items, targetDir });
         }),
     uploading: files.uploading !== null || files.uploadAsked,
-    jobs: deps.jobs,
+    ...jobContext({ ...deps, plugins }),
+    ...deps.views,
     clipboard: deps.clipboard,
-    toggleJobs: deps.toggleJobs,
-    toggleJobsPin: deps.toggleJobsPin,
-    showJob: deps.showJob,
-    dismissJobCard: deps.dismissJobCard,
-    focusedJobId: deps.focusedJobId,
-    // Commands only ask whether a posted error shows; standing messages are not dismissed.
-    statusMessage: deps.status.message([]),
-    openStatusMessage: () => {
-      deps.openJobs();
-      deps.status.dismiss();
-    },
-    dismissStatusMessage: deps.status.dismiss,
-    answerJob: (jobId) => {
-      const job = deps.jobs.find((known) => known.id === jobId);
-      if (job !== undefined) deps.setQuestions((state) => chooseQuestion(state, job));
-    },
-    runJobAction: (jobId, action) => {
-      void deps.runJobAction(jobId, action).then((error) => {
-        if (error !== null)
-          deps.status.post(t("jobs.actionFailed", { message: errorText(t, error) }), "error");
-      });
-    },
     invokePluginCommand: plugins.invoke,
     viewers: viewers.controls,
-    showJobReport: (jobId) => {
-      const job = deps.jobs.find((known) => known.id === jobId);
-      if (job !== undefined) plugins.showReport(jobId, jobName(t, job.label));
-    },
-    reviewJobPlan: (_jobId, planId) => plugins.reviewPlan(planId),
     setHome: (path) => deps.saveSettingsPatch({ homeFolder: path }, t("tabMenu.homeSet")),
     homeFolder: deps.homeFolder,
-    showPlaces: deps.showPlaces,
-    showPlacesDrawer: deps.showPlacesDrawer,
-    settingsAvailable: deps.settingsAvailable,
-    openSettings: deps.openSettings,
-    openAbout: deps.openAbout,
     restartPending: restartAttention(restart.data),
     restartScheduled: restart.data?.status === "scheduled",
     cancelRestart: restartActions.cancel,
