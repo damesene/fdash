@@ -192,7 +192,10 @@ jobs:
         run: pnpm exec vitest run --project web $VITEST_REPORTERS
       - name: Tests (node)
         if: ${{ !cancelled() }}
-        run: pnpm exec vitest run --project node $VITEST_REPORTERS
+        # Not Git Bash: run by an administrator, as here, it hands its programs the backup
+        # privilege, which reads folders whose access list forbids it (child-counts.test.ts).
+        shell: pwsh
+        run: pnpm exec vitest run --project node ($env:VITEST_REPORTERS -split " ")
       - name: Tests (process)
         if: ${{ !cancelled() }}
         run: pnpm exec vitest run --project process $VITEST_REPORTERS
