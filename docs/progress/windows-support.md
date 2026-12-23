@@ -22,8 +22,8 @@ shows those lines and the log file's path and opens the log folder (docs/archite
 "Logs"). The cause of the first Windows failure is still unknown. The packaged app (unpacked,
 `--win dir`) built from the bundled runtime starts on Windows 11 and passes the desktop end-to-end
 test (2026-12-23). The owner also ran the bundled app on Windows (2026-12-23): it works and is much
-smaller than the first build; whether that was the installer or the unpacked app is not known, so the
-installer counts as unconfirmed.
+smaller than the first build; it was installed with the installer (398 MB, seen on the
+workstation 2026-12-24).
 
 ## Windows CI
 

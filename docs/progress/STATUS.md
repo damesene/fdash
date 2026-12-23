@@ -6,8 +6,8 @@
 re-reviewed), and the owner's steps before v0.9.0 ([HANDOFF.md](HANDOFF.md)), are open. Done on 2026-12-23: Windows
 support with a required Windows CI job, the bundled runtime (C-140), B6 and B7, the web start
 measurement, and the fix that keeps files safe in moves, copies and resumed jobs (C-142). The owner
-tried the bundled desktop app on Windows: it works and is much smaller (whether the installer or the
-unpacked app was used is not known). What comes next: "Next work" below. Preview:
+tried the bundled desktop app on Windows: it works and is much smaller (398 MB
+installed with the installer). What comes next: "Next work" below. Preview:
 `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with generated dummy data only.
 **Styling:** the M2 decision for one plain CSS file (decisions-log 2026-12-20, "M2: plain CSS") is
 replaced by the brief's stack: shadcn/ui-style Radix primitives and Tailwind CSS in `ui-kit`, styles
