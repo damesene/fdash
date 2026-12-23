@@ -135,6 +135,7 @@ export function jobsModel(
     pinned: corner.pinned,
     panelId: corner.panelId,
     ...(corner.focusJobId === undefined ? {} : { focusJobId: corner.focusJobId }),
+    onFocusRow: corner.focusRow,
     bar: jobsBarModel(t, jobs, corner.lingering, isEnabled),
     all: jobsButtonModel(t, corner.summary, corner),
     sections: jobsSections(t, jobs, isEnabled, details),

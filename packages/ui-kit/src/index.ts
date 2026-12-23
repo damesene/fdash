@@ -22,7 +22,7 @@ export {
 } from "./button.tsx";
 export { type Choice, type ChoiceAction, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
 export { cn } from "./cn.ts";
-export { CornerPanel, type CornerPanelProps } from "./corner-panel.tsx";
+export { CornerPanel, type CornerPanelProps, KEY_PANEL_SELECTOR } from "./corner-panel.tsx";
 export { type CountBadge, CountBadges } from "./count-badges.tsx";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./data-table.tsx";
 export {

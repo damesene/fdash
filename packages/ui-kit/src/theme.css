@@ -27,11 +27,13 @@
   --color-fg: var(--fd-fg);
   --color-muted-fg: var(--fd-muted-fg);
   --color-border: var(--fd-border);
+  --color-control-border: var(--fd-control-border);
   --color-surface: var(--fd-surface);
   --color-hover-bg: var(--fd-hover-bg);
   --color-accent: var(--fd-accent);
   --color-accent-fg: var(--fd-accent-fg);
   --color-link-fg: var(--fd-link-fg);
+  --color-focus-ring: var(--fd-focus-ring);
   --color-danger: var(--fd-danger);
   --color-danger-fg: var(--fd-danger-fg);
   --color-backdrop: var(--fd-backdrop);
@@ -54,6 +56,9 @@
   --color-list-bg: var(--fd-list-bg);
   --color-statusbar-bg: var(--fd-statusbar-bg);
   --color-selected-fg: var(--fd-selected-fg);
+  --color-selected-mark: var(--fd-selected-mark);
+  --color-hidden-fg: var(--fd-hidden-fg);
+  --color-hidden-muted-fg: var(--fd-hidden-muted-fg);
   --color-selected-bg: var(--fd-selected-bg);
   --color-cursor-bg: var(--fd-cursor-bg);
   --color-cursor-outline: var(--fd-cursor-outline);
@@ -123,6 +128,7 @@
     --fd-palette-gray-200: #d9dee5;
     --fd-palette-gray-300: #c3cad3;
     --fd-palette-gray-400: #9ba4b0;
+    --fd-palette-gray-500: #737c88;
     --fd-palette-gray-600: #535b67;
     --fd-palette-gray-700: #3a414c;
     --fd-palette-gray-750: #2c323b;
@@ -153,9 +159,19 @@
     --fd-fg: light-dark(var(--fd-palette-gray-900), var(--fd-palette-gray-150));
     --fd-muted-fg: light-dark(var(--fd-palette-gray-600), var(--fd-palette-gray-400));
     --fd-border: light-dark(var(--fd-palette-gray-300), var(--fd-palette-gray-700));
+    /*
+     * The border of a form field (ui-kit `Input`, `TextArea`, `Select`): what shows where the
+     * field is, so 3:1 on the areas fields sit on (WCAG 1.4.11; `--fd-border` is a divider only).
+     */
+    --fd-control-border: var(--fd-palette-gray-500);
     --fd-accent: light-dark(var(--fd-palette-blue-700), var(--fd-palette-blue-400));
     /* A link to a page outside fdash (ui-kit `ExternalLink`). */
     --fd-link-fg: var(--fd-accent);
+    /*
+     * The keyboard focus ring of every control (ui-kit `FOCUS_RING`): 3:1 on every area a control
+     * sits on (`theme-tokens.test.ts`), set off the control by a gap in the surface colour.
+     */
+    --fd-focus-ring: var(--fd-accent);
     --fd-accent-fg: light-dark(var(--fd-palette-white), var(--fd-palette-gray-950));
     --fd-danger: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-200));
     --fd-danger-fg: light-dark(var(--fd-palette-white), var(--fd-palette-red-950));
@@ -228,6 +244,14 @@
      */
     --fd-selected-fg: light-dark(var(--fd-palette-red-700), var(--fd-palette-red-400));
     --fd-selected-bg: var(--fd-accent-tint-strong);
+    /* The check mark a selected row shows in place of its type icon (3:1 on every row state). */
+    --fd-selected-mark: var(--fd-accent);
+    /*
+     * A hidden file's name and its second line (dotfiles): dimmer than other rows, still 4.5:1 on
+     * the list and on the row states (an opacity would lower the contrast below AA).
+     */
+    --fd-hidden-fg: var(--fd-muted-fg);
+    --fd-hidden-muted-fg: var(--fd-muted-fg);
     --fd-cursor-bg: var(--fd-accent-tint);
     --fd-cursor-outline: var(--fd-accent);
     --fd-cursor-outline-style: solid;
@@ -287,6 +311,15 @@
     /* The path row (breadcrumbs): only as tall as its controls on fine input. */
     --fd-pathbar-height: auto;
     --fd-hit-area: 0px;
+    /*
+     * The status line's buttons (owner decision 2026-12-23, WCAG 2.5.8): on fine input as small as
+     * the line; on coarse input at least `--fd-line-target` square, inside the line, which is that
+     * tall plus its top border (`--fd-line-min-height`).
+     */
+    --fd-line-target: 0px;
+    --fd-line-min-height: 0px;
+    /* The smallest target of a control on any input (WCAG 2.5.8), e.g. the inline rename field. */
+    --fd-target-min: 24px;
     /* How far right of the pointer the drag image sits; a finger covers more (owner 2026-12-21). */
     --fd-drag-offset-x: 0.75rem;
     --fd-control-gap: 0.25rem;
@@ -397,6 +430,9 @@
      */
     --fd-pathbar-height: 36px;
     --fd-hit-area: 44px;
+    /* The status line stays low; its buttons are 24 px targets inside it (owner decision 2026-12-23). */
+    --fd-line-target: 24px;
+    --fd-line-min-height: calc(var(--fd-line-target) + 1px);
     /* Pills: a finger wide at least. */
     --fd-tab-min-width: var(--fd-hit-area);
     --fd-tab-max-width: 11rem;

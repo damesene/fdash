@@ -26,6 +26,12 @@ export abstract class FileRows {
   abstract get list(): Locator;
 
   /**
+   * The part of the page that holds the list and what is drawn over it: the rename field lies over
+   * its row, outside the listbox (m6-accessibility item 12).
+   */
+  abstract get listArea(): Locator;
+
+  /**
    * The entry rows of the list as rendered (large lists render only the visible part): every row
    * but the parent row, so counts and "the first row" mean the folder's items.
    */

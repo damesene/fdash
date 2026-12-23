@@ -1,8 +1,9 @@
 /**
  * Commands of the jobs panel and the job cards (principle 7, brief 11.4 and 11.8): open, close or
  * pin the panel and act on one job. A panel or card button runs a job command with `targetJobId`
- * set to its job; from the keyboard (no target) the job commands are disabled, so only
- * `jobs.toggle` has a default key.
+ * set to its job; from the keyboard a job command acts on the jobs list row that has focus
+ * (`focusedJobId`, m6-accessibility item 1) and is disabled without one. Only `jobs.toggle` has a
+ * default key; the rows' buttons are reached with Tab.
  */
 
 import type { JobDto } from "@fdash-app/contracts";
@@ -18,6 +19,8 @@ export interface JobsContext {
   readonly jobs: readonly JobDto[];
   /** The job a command acts on (a drawer button's job). */
   readonly targetJobId?: string;
+  /** The jobs list row that has keyboard focus: a key's job command acts on it when no target is given. */
+  readonly focusedJobId?: string | undefined;
   readonly toggleJobs: () => void;
   /** Keeps the jobs panel open when the user clicks elsewhere, or lets it close again. */
   readonly toggleJobsPin: () => void;
@@ -47,9 +50,8 @@ function proposedPlan(job: JobDto): boolean {
 }
 
 function target(context: JobsContext): JobDto | undefined {
-  return context.targetJobId === undefined
-    ? undefined
-    : context.jobs.find((job) => job.id === context.targetJobId);
+  const id = context.targetJobId ?? context.focusedJobId;
+  return id === undefined ? undefined : context.jobs.find((job) => job.id === id);
 }
 
 function onJob(

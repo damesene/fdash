@@ -179,7 +179,7 @@ export function Pager(props: PagerProps) {
   return (
     <div
       ref={setElement}
-      className="flex min-h-0 touch-pan-y snap-x snap-mandatory data-gliding:snap-none overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
+      className="flex min-h-0 touch-pan-y touch-pinch-zoom snap-x snap-mandatory data-gliding:snap-none overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
     >
       {Array.from({ length: props.count }, (_, index) => {
         const near = Math.abs(index - props.current) <= 1;

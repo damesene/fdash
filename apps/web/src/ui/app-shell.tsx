@@ -47,6 +47,7 @@ import { LAYOUTS } from "./layouts/layouts.ts";
 import { PluginDialogs } from "./plugin-dialogs.tsx";
 import { RestartOverlay } from "./restart-overlay.tsx";
 import { ShellDialogs, shellDialogOpen } from "./shell-dialogs.tsx";
+import { useDocumentTitle } from "./use-document-title.ts";
 import { useListEvents } from "./use-list-events.ts";
 import { useShellDrag } from "./use-shell-drag.ts";
 
@@ -85,6 +86,7 @@ export function AppShell({
   const { layout } = shape;
   const data = useShellData();
   const { settingsQuery, settings, save, roots, jobs, jobActions } = data;
+  useDocumentTitle(platform, workspace, roots);
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);
   const signals = usePanelSignals(workspace.activePanel);
   // Feature modules (type to filter) reach the shell only through `useModules` and `useModuleShell`.
@@ -133,6 +135,7 @@ export function AppShell({
     showJob: corner.show,
     toggleJobsPin: corner.togglePin,
     dismissJobCard: corner.dismiss,
+    focusedJobId: corner.focusedRow,
     openJobs: corner.openList,
     status: notices.status,
     setQuestions,
@@ -153,7 +156,7 @@ export function AppShell({
   const { registry, run } = shell;
   const keymap = useKeymap(settings.keymap, registry);
   useModuleShell(modules, { ...shell, ...signals, store, rowsRef, notify: notices.setNotice, picker, files });
-  useKeyboard({ platform, keymap, run, onType: modules.type });
+  useKeyboard({ platform, keymap, run, isEnabled: shell.isEnabled, onType: modules.type });
   const backEnds = layout !== undefined && backEndsSelection(layout, activeTab(workspace));
   useNavigation(navigation, { t, run, store, setMessage: signals.setMessage, backEndsSelection: backEnds });
   const { pressed, longPress, listEvents, hold } = useListEvents({

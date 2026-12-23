@@ -1,11 +1,13 @@
 import * as RovingFocus from "@radix-ui/react-roving-focus";
-import type { MouseEvent, PointerEvent } from "react";
+import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { EMBEDDED_HOST, EmbeddedButton } from "./embedded-button.tsx";
 import { FileTypeIcon } from "./file-type-icon.tsx";
+import { FOCUS_RING_INSET } from "./focus-ring.ts";
 import { Icon } from "./icons.tsx";
 import { type MenuAnchor, pointAnchor } from "./menu.tsx";
+import { isMenuKey } from "./menu-key.ts";
 import { TAB_PRESS_FEEDBACK } from "./press-feedback.ts";
 import { TabInsertionMarker } from "./tab-insertion-marker.tsx";
 import { stripTabMark } from "./tab-strip-geometry.ts";
@@ -105,6 +107,13 @@ export function StripTab(props: StripTabProps) {
             event.preventDefault();
             props.onClose(tab.id);
           }}
+          onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+            if (props.onMenu === undefined || !isMenuKey(event)) return;
+            event.preventDefault();
+            // The app keymap must not also act on the key.
+            event.stopPropagation();
+            props.onMenu(tab.id, event.currentTarget);
+          }}
           onContextMenu={(event: MouseEvent) => {
             if (props.onMenu === undefined) return;
             event.preventDefault();
@@ -112,7 +121,8 @@ export function StripTab(props: StripTabProps) {
           }}
           className={cn(
             // In the grid's first column, adding no width (the sizer gives the frame its width).
-            "col-start-1 row-start-1 h-auto min-w-0 gap-1.5 self-stretch rounded-none border-0 bg-transparent px-3 [contain:inline-size] hover:bg-transparent focus-visible:ring-inset [-webkit-touch-callout:none]",
+            "col-start-1 row-start-1 h-auto min-w-0 gap-1.5 self-stretch rounded-none border-0 bg-transparent px-3 [contain:inline-size] hover:bg-transparent [-webkit-touch-callout:none]",
+            FOCUS_RING_INSET,
             "fine:justify-start fine:py-key-pad",
             // Phone: as tall as a control in the middle of the strip; its target reaches the strip's height.
             "coarse:h-control coarse:self-center",
@@ -141,7 +151,11 @@ export function StripTab(props: StripTabProps) {
       </RovingFocus.Item>
       {closable ? (
         // A press here is a press on the tab too: held, it opens the tab's menu or drags the tab.
+        // Hidden from assistive technology: a tab list holds only tabs (axe aria-required-children,
+        // m6-accessibility item 18); the tab's menu (Shift+F10) and Alt+W close it by keyboard, and
+        // the button is out of the tab order.
         <span
+          aria-hidden="true"
           className="col-start-2 row-start-1 flex self-stretch"
           onPointerDown={() => props.onPress(tab.id)}
         >

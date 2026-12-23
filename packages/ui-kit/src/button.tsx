@@ -2,6 +2,7 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ButtonHTMLAttributes, Ref } from "react";
 import { cn } from "./cn.ts";
+import { FOCUS_RING } from "./focus-ring.ts";
 import { HIT_AREA } from "./hit-area.ts";
 import { PRESS_FEEDBACK } from "./press-feedback.ts";
 import { NO_DRAG_REGION } from "./window-region.ts";
@@ -11,7 +12,7 @@ export const buttonVariants = cva(
   [
     "inline-flex shrink-0 cursor-default items-center justify-center gap-1 rounded-sm border px-2",
     "font-[inherit] text-[length:inherit] leading-tight whitespace-nowrap select-none",
-    "outline-none focus-visible:ring-2 focus-visible:ring-accent",
+    FOCUS_RING,
     "disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50",
     HIT_AREA,
     PRESS_FEEDBACK,
@@ -22,8 +23,8 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default: "border-border bg-surface text-fg hover:bg-hover-bg",
-        primary: "border-accent bg-accent text-accent-fg hover:opacity-90",
-        danger: "border-danger bg-danger text-danger-fg hover:opacity-90",
+        primary: "border-accent bg-accent text-accent-fg hover:bg-accent/90",
+        danger: "border-danger bg-danger text-danger-fg hover:bg-danger/90",
         ghost: "border-transparent bg-transparent text-fg hover:bg-hover-bg",
       },
       size: {
@@ -36,9 +37,10 @@ export const buttonVariants = cva(
         bar: "h-control min-w-0 flex-1 rounded-none",
         /**
          * Fills the height of a status line (owner decision 2026-12-21: a low line, its buttons
-         * wide rather than tall); the press area is the button itself, never past the line.
+         * wide rather than tall); the press area is the button itself, never past the line, and
+         * on coarse input at least 24 px square (owner decision 2026-12-23, WCAG 2.5.8).
          */
-        line: "h-auto min-h-0 self-stretch rounded-none px-1.5 py-0 after:content-none [&_svg]:size-[1lh]",
+        line: "h-auto min-h-0 min-w-(--fd-line-target) self-stretch rounded-none px-1.5 py-0 after:content-none [&_svg]:size-[1lh]",
       },
     },
     defaultVariants: { variant: "default", size: "md" },

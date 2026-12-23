@@ -54,3 +54,22 @@ export function embeddedButtonViolations(fileName: string, source: string): stri
   );
   return [...icons, ...geometry];
 }
+
+/**
+ * Hosts whose embedded buttons may be tab stops (`focusable`), each with why (m6-accessibility
+ * item 1). Elsewhere an embedded button stays out of the tab order: its host is reached otherwise.
+ */
+export const FOCUSABLE_EMBEDDED_HOSTS: Readonly<Record<string, string>> = {
+  "packages/ui-kit/src/job-tile.tsx":
+    "a jobs list row is a focusable stop of the list's roving composite; its glyphs follow it in the tab order",
+};
+
+const FOCUSABLE_EMBEDDED = /<EmbeddedButton\b[^>]*?\bfocusable\b/gs;
+
+/** `file:line: ...` for each embedded button made a tab stop outside the allowed hosts. */
+export function focusableEmbeddedViolations(fileName: string, source: string): string[] {
+  if (fileName in FOCUSABLE_EMBEDDED_HOSTS) return [];
+  return [...source.matchAll(FOCUSABLE_EMBEDDED)].map(
+    (match) => `${fileName}:${at(source, match.index)}: a focusable EmbeddedButton outside a roving row`,
+  );
+}

@@ -27,6 +27,10 @@ export interface ViewerFrameProps {
   readonly failure?: { readonly message: string; readonly retryLabel: string };
   /** Controls of the header besides Close (switching to another viewer). */
   readonly tools?: ReactNode;
+  /** Focus moved into the page (the owner tells the page, `FrameHost.focusEntered`). */
+  readonly onFrameFocus?: () => void;
+  /** The Close button, where focus goes when the page hands it back (m6-accessibility item 14). */
+  readonly closeRef?: Ref<HTMLButtonElement>;
 }
 
 /**
@@ -44,6 +48,8 @@ export function ViewerFrame({
   frameRef,
   tools,
   failure,
+  onFrameFocus,
+  closeRef,
 }: ViewerFrameProps) {
   const container = usePortalContainer();
   // Retry makes a new frame element: a fresh document and window, and a new channel for it.
@@ -68,7 +74,12 @@ export function ViewerFrame({
               {title}
             </RadixDialog.Title>
             {tools}
-            <IconButton label={closeLabel} variant="ghost" onClick={onClose}>
+            <IconButton
+              label={closeLabel}
+              variant="ghost"
+              onClick={onClose}
+              {...(closeRef === undefined ? {} : { ref: closeRef })}
+            >
               <Icon name="dismiss" />
             </IconButton>
           </header>
@@ -90,6 +101,7 @@ export function ViewerFrame({
             referrerPolicy="no-referrer"
             data-autofocus=""
             data-testid="viewer-page"
+            onFocus={onFrameFocus}
             className="min-h-0 w-full flex-1 border-0 bg-surface"
           />
         </RadixDialog.Content>

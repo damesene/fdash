@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type PointerEvent, useState } from "react";
 import { cn } from "./cn.ts";
+import { FOCUS_RING } from "./focus-ring.ts";
 
 /** A key the focused splitter understands; the app turns it into a ratio. */
 export type SplitterKey = "left" | "right" | "home" | "end" | "reset";
@@ -58,7 +59,8 @@ export function Splitter(props: SplitterProps) {
       aria-valuetext={props.valueText}
       data-dragging={dragging ? "" : undefined}
       className={cn(
-        "relative z-10 w-px cursor-col-resize touch-none bg-border outline-none",
+        "relative z-10 w-px cursor-col-resize touch-none bg-border",
+        FOCUS_RING,
         // The grab zone: about 8 px around the visible line.
         "before:absolute before:inset-y-0 before:-inset-x-1 before:content-['']",
         "hover:bg-accent focus-visible:bg-accent data-dragging:bg-accent",

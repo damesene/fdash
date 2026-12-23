@@ -81,6 +81,8 @@ export interface JobsModel {
   readonly panelId: string;
   /** The job the list shows in view (a chip's details). */
   readonly focusJobId?: string;
+  /** The list's row that has keyboard focus changed (`null`: focus left the list). */
+  readonly onFocusRow: (jobId: string | null) => void;
   /** The jobs row; `null` while it has no chips (nothing pending, nothing just finished). */
   readonly bar: JobsBarModel | null;
   /** The jobs button at the end of the status line, always there. */

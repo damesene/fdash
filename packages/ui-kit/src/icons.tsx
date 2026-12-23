@@ -125,6 +125,8 @@ const ICONS = {
   invert: FlipHorizontal2,
   clearSelection: SquareDashed,
   toggleSelect: SquareCheck,
+  // A selected file row's mark in place of its type icon (m6-accessibility item 3)
+  rowSelected: SquareCheck,
   cursorUp: ArrowUp,
   cursorDown: ArrowDown,
   pageUp: ChevronsUp,

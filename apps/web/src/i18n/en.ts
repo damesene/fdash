@@ -2,6 +2,8 @@
 export const EN = {
   app: {
     title: "fdash",
+    /** The page title while a folder is shown (m6-accessibility L4). */
+    titleWithFolder: "{{folder}} - fdash",
     reloadMessage: "A new version of fdash is available.",
     reload: "Reload",
     /** A button's accessible name with what its counts mean: "All jobs (2 running, 1 failed)". */
@@ -11,6 +13,13 @@ export const EN = {
     /** The status line's live region of the app's messages. */
     messages: "Messages",
     dismissMessage: "Dismiss the message",
+  },
+  /** The menu a click on a sortable list's handle opens (m6-accessibility item 10). */
+  sortMenu: {
+    up: "Move up",
+    down: "Move down",
+    top: "Move to top",
+    bottom: "Move to bottom",
   },
   panel: {
     left: "Left panel",
@@ -35,6 +44,10 @@ export const EN = {
     noRoots: "No roots are configured.",
     readOnly: "read-only",
     parentRow: "Parent folder",
+    /** A folder row's accessible description, before its date (m6-accessibility item 11). */
+    rowFolder: "Folder",
+    rowFolderItems_one: "Folder, {{formatted}} item",
+    rowFolderItems_other: "Folder, {{formatted}} items",
     notFound: "Nothing matches “{{query}}”",
     selection_one: "{{selected}} of {{total}} selected, {{size}}",
     selection_other: "{{selected}} of {{total}} selected, {{size}}",
@@ -203,8 +216,9 @@ export const EN = {
   actionBar: {
     label: "Actions",
     done: "Done",
-    selected_one: "{{formatted}} selected, {{size}}: selection options",
-    selected_other: "{{formatted}} selected, {{size}}: selection options",
+    /** Starts with what the button shows, the count and the size (WCAG 2.5.3 label in name). */
+    selected_one: "{{formatted}}, {{size}} selected: selection options",
+    selected_other: "{{formatted}}, {{size}} selected: selection options",
   },
   pathBar: {
     menu: "Path actions",
@@ -574,6 +588,9 @@ export const EN = {
     title: "Keyboard shortcuts",
     open: "Keyboard shortcuts…",
     search: "Search commands or keys",
+    /** How focus leaves the file lists (m6-accessibility item 9). */
+    tabHelp:
+      "In the file lists Tab switches between the two panels, as in Total Commander. To reach other controls, use their shortcuts (Alt+L for the path, Alt+J for the jobs), click them, or press Tab in a dialog. With one panel shown, Tab moves to the next control.",
     add: "Add shortcut",
     recording: "Press keys…",
     keys: "Keys",

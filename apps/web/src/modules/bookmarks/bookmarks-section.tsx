@@ -31,6 +31,13 @@ export function BookmarksSection({ runtime, open }: BookmarksSectionProps) {
               movedTo: (name, position, count) => t("bookmarks.sort.movedTo", { name, position, count }),
               dropped: (name, position, count) => t("bookmarks.sort.dropped", { name, position, count }),
               cancelled: (name, position, count) => t("bookmarks.sort.cancelled", { name, position, count }),
+              move: {
+                label: (name) => t("bookmarks.sort.handle", { name }),
+                up: t("sortMenu.up"),
+                down: t("sortMenu.down"),
+                top: t("sortMenu.top"),
+                bottom: t("sortMenu.bottom"),
+              },
             },
           }}
           choices={bookmarks.map((bookmark) => {

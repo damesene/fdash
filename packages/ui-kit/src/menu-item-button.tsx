@@ -2,6 +2,7 @@ import * as RovingFocus from "@radix-ui/react-roving-focus";
 import type { KeyboardEvent, MouseEvent, PointerEvent, Ref } from "react";
 import { AttentionDot } from "./attention-dot.tsx";
 import { cn } from "./cn.ts";
+import { FOCUS_RING } from "./focus-ring.ts";
 import { Glyph } from "./glyph.tsx";
 import { HIT_AREA } from "./hit-area.ts";
 import { Icon } from "./icons.tsx";
@@ -48,8 +49,9 @@ export function MenuItemButton({
         {...(onKeyDown === undefined ? {} : { onKeyDown })}
         className={cn(
           "flex min-h-control w-full cursor-default items-center rounded-sm border-0 bg-transparent px-2",
-          "text-left font-[inherit] text-[length:inherit] text-fg wrap-anywhere outline-none",
-          "hover:bg-hover-bg focus-visible:bg-hover-bg focus-visible:ring-2 focus-visible:ring-accent",
+          "text-left font-[inherit] text-[length:inherit] text-fg wrap-anywhere",
+          "hover:bg-hover-bg focus-visible:bg-hover-bg",
+          FOCUS_RING,
           "disabled:opacity-50 aria-expanded:bg-hover-bg",
           item.preferred === true && "bg-accent text-accent-fg hover:bg-accent focus-visible:bg-accent",
           HIT_AREA,

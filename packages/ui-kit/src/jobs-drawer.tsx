@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "./cn.ts";
 import { JobTile, type JobTileItem } from "./job-tile.tsx";
 import { type TileAction, TileActionButton } from "./tile-action.tsx";
@@ -32,6 +32,61 @@ export interface JobsDrawerProps {
   readonly className?: string;
   /** The job shown in view and marked current (a jobs bar chip's details). */
   readonly focusId?: string;
+  /**
+   * The row that holds keyboard focus (itself or one of its buttons), `null` once focus leaves
+   * the list: keys bound to job commands act on its job (m6-accessibility item 1).
+   */
+  readonly onFocusRow?: (jobId: string | null) => void;
+}
+
+const NEXT_ROW: Readonly<Record<string, (index: number, count: number) => number>> = {
+  ArrowDown: (index, count) => Math.min(count - 1, index + 1),
+  ArrowUp: (index) => Math.max(0, index - 1),
+  Home: () => 0,
+  End: (_index, count) => count - 1,
+};
+
+/**
+ * The rows as one roving composite (m6-accessibility item 1): one row is the list's tab stop (the
+ * last one focused, else the job in view, else the first); the arrow keys, Home and End move focus
+ * between the rows of both groups; Tab goes on to the focused row's buttons.
+ */
+function useRovingRows(
+  list: { readonly current: HTMLDivElement | null },
+  ids: readonly string[],
+  focusId: string | undefined,
+  onFocusRow: ((jobId: string | null) => void) | undefined,
+) {
+  const [last, setLast] = useState<string | undefined>(undefined);
+  const stop =
+    last !== undefined && ids.includes(last)
+      ? last
+      : focusId !== undefined && ids.includes(focusId)
+        ? focusId
+        : ids[0];
+  const rowOf = (target: EventTarget | null) =>
+    target instanceof Element ? target.closest<HTMLElement>("[data-job-id]") : null;
+  return {
+    stop,
+    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+      const next = NEXT_ROW[event.key];
+      const row = rowOf(event.target);
+      if (next === undefined || row === null || row !== event.target) return;
+      event.preventDefault();
+      const rows = [...(list.current?.querySelectorAll<HTMLElement>("[data-job-id]") ?? [])];
+      rows[next(rows.indexOf(row), rows.length)]?.focus();
+    },
+    onFocus: (event: FocusEvent<HTMLDivElement>) => {
+      const id = rowOf(event.target)?.dataset.jobId;
+      if (id === undefined) return;
+      setLast(id);
+      onFocusRow?.(id);
+    },
+    onBlur: (event: FocusEvent<HTMLDivElement>) => {
+      const next = event.relatedTarget;
+      if (!(next instanceof Node) || !event.currentTarget.contains(next)) onFocusRow?.(null);
+    },
+  };
 }
 
 /**
@@ -51,6 +106,7 @@ export function JobsDrawer({
   showHeading = true,
   className,
   focusId,
+  onFocusRow,
 }: JobsDrawerProps) {
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -61,6 +117,12 @@ export function JobsDrawer({
     row?.scrollIntoView?.({ block: "nearest" });
   }, [focusId]);
   const shown = sections.filter((section) => section.items.length > 0);
+  const roving = useRovingRows(
+    listRef,
+    shown.flatMap((section) => section.items.map((item) => item.id)),
+    focusId,
+    onFocusRow,
+  );
   return (
     <section id={id} aria-label={title} className={cn("flex min-h-0 flex-col wrap-anywhere", className)}>
       {showHeading || headerAction !== undefined ? (
@@ -69,7 +131,14 @@ export function JobsDrawer({
           {headerAction}
         </div>
       ) : null}
-      <div ref={listRef} className="min-h-0 flex-1 overflow-auto px-4 pb-2">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the arrow keys move between the focusable rows inside (a roving composite). */}
+      <div
+        ref={listRef}
+        className="min-h-0 flex-1 overflow-auto px-4 pb-2"
+        onKeyDown={roving.onKeyDown}
+        onFocus={roving.onFocus}
+        onBlur={roving.onBlur}
+      >
         {shown.length === 0 ? <p className="m-0">{emptyText}</p> : null}
         {shown.map((section) => (
           <div key={section.title} className="mb-2 grid gap-1">
@@ -82,6 +151,7 @@ export function JobsDrawer({
                   shape="row"
                   onAction={onAction}
                   current={item.id === focusId}
+                  roving={{ stop: item.id === roving.stop }}
                 >
                   {item.detail === undefined && item.actions.length === 0 ? null : (
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta">
@@ -91,6 +161,7 @@ export function JobsDrawer({
                           key={action.id}
                           action={action}
                           size="sm"
+                          tabIndex={item.id === roving.stop ? 0 : -1}
                           onClick={() => onAction(item.id, action.id)}
                         />
                       ))}

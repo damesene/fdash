@@ -63,3 +63,20 @@ describe("row decorations", () => {
     },
   );
 });
+
+describe("selected rows (m6-accessibility item 3)", () => {
+  it.each(["details", "compact"] as const)(
+    "%s: show a check mark in place of the type icon or the decoration while selected",
+    (variant) => {
+      const leading: RowLeading = () => <span role="img" aria-label="Decoration" />;
+      list(
+        [row("a.jpg", { leading, selected: true }), row("b.txt"), row("c.txt", { selected: true })],
+        variant,
+      );
+      expect(screen.getAllByTestId("row-selected-mark")).toHaveLength(2);
+      expect(screen.queryByRole("img", { name: "Decoration", hidden: true })).toBeNull();
+      expect(screen.getAllByTestId("file-type-icon")).toHaveLength(1);
+      expect(screen.getByRole("option", { name: "a.jpg" }).getAttribute("aria-selected")).toBe("true");
+    },
+  );
+});

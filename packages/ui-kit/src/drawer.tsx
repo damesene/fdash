@@ -111,7 +111,7 @@ export function Drawer({ label, open, drag, settleMs, onClose, panelRef, content
             aria-hidden="true"
             data-held={held ? "" : undefined}
             data-leaving={leaving}
-            className="absolute inset-0 z-10 bg-drawer-scrim opacity-(--drawer-shown) transition-opacity duration-(--drawer-settle) ease-out data-held:transition-none data-leaving:pointer-events-none"
+            className="absolute inset-0 z-10 bg-drawer-scrim opacity-(--drawer-shown) transition-opacity duration-(--drawer-settle) ease-out data-held:transition-none motion-reduce:transition-none data-leaving:pointer-events-none"
           />
           <RadixDialog.Content
             ref={attach}
@@ -121,7 +121,7 @@ export function Drawer({ label, open, drag, settleMs, onClose, panelRef, content
             onFocusOutside={(event) => event.preventDefault()}
             data-held={held ? "" : undefined}
             data-leaving={leaving}
-            className="absolute inset-y-0 left-0 z-20 flex w-(--fd-drawer-width) max-w-full touch-pan-y translate-x-(--drawer-shift) flex-col overflow-hidden border-r border-border bg-surface text-fg shadow-md transition-[translate] duration-(--drawer-settle) ease-out outline-none data-held:transition-none data-leaving:pointer-events-none"
+            className="absolute inset-y-0 left-0 z-20 flex w-(--fd-drawer-width) max-w-full touch-pan-y touch-pinch-zoom translate-x-(--drawer-shift) flex-col overflow-hidden border-r border-border bg-surface text-fg shadow-md transition-[translate] duration-(--drawer-settle) ease-out outline-none data-held:transition-none motion-reduce:transition-none data-leaving:pointer-events-none"
           >
             <RadixDialog.Title className="sr-only">{label}</RadixDialog.Title>
             {open ? <CloseOnBack onClose={onClose} /> : null}

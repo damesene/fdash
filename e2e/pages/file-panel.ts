@@ -34,6 +34,10 @@ export class FilePanel extends FileRows {
     return this.region.getByRole("listbox");
   }
 
+  get listArea(): Locator {
+    return this.region;
+  }
+
   get tabs(): Locator {
     return this.tabStrip.getByRole("tab");
   }
@@ -169,6 +173,11 @@ export class FilePanel extends FileRows {
     const box = await this.activeTab.boundingBox();
     if (box === null) throw new Error("No active tab is shown");
     return box.height;
+  }
+
+  /** Puts the focus on a crumb of the path bar (keyboard tests of its menu). */
+  async focusCrumb(name: string): Promise<void> {
+    await this.crumbs.getByRole("button", { name, exact: true }).focus();
   }
 
   /** Opens a folder of the breadcrumb trail by clicking its crumb. */

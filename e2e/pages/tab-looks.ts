@@ -49,7 +49,7 @@ export class TabLooks {
 
   /** The close button of the tab titled `title`, named "Close <title>". */
   closeButton(title: string): Locator {
-    return this.#strip.getByRole("button", { name: `Close ${title}`, exact: true });
+    return this.#strip.getByRole("button", { name: `Close ${title}`, exact: true, includeHidden: true });
   }
 
   /** Closes the tab titled `title` with its close button. */

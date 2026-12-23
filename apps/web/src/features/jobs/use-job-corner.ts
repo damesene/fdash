@@ -25,6 +25,9 @@ export interface JobCorner {
   readonly lingering: ReadonlySet<string>;
   /** The job the list scrolls to (a jobs bar chip's details); `undefined`: none. */
   readonly focusJobId: string | undefined;
+  /** The jobs list row that has keyboard focus (keys run job commands on it); `undefined`: none. */
+  readonly focusedRow: string | undefined;
+  readonly focusRow: (jobId: string | null) => void;
   readonly toggle: () => void;
   /** Opens the jobs list (from an error in the status line). */
   readonly openList: () => void;
@@ -44,6 +47,7 @@ export function useJobCorner(jobs: readonly JobDto[], loaded: boolean, now: () =
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [focusJobId, setFocusJobId] = useState<string | undefined>(undefined);
+  const [focusedRow, setFocusedRow] = useState<string | undefined>(undefined);
   const [state, setState] = useState<JobCardState>(INITIAL_JOB_CARD_STATE);
   const [time, setTime] = useState(now);
   const clock = useRef(now);
@@ -72,6 +76,8 @@ export function useJobCorner(jobs: readonly JobDto[], loaded: boolean, now: () =
     cards: jobCards(state, jobs, open),
     lingering: lingeringJobs(state, jobs, time),
     focusJobId,
+    focusedRow,
+    focusRow: useCallback((jobId: string | null) => setFocusedRow(jobId ?? undefined), []),
     toggle: useCallback(() => {
       setFocusJobId(undefined);
       setOpen((shown) => !shown);

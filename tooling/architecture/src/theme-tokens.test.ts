@@ -130,6 +130,30 @@ const PAIRS: ReadonlyArray<readonly [string, readonly string[], number]> = [
   ["--fd-muted-fg", ["--fd-job-failed-bg"], 4.5],
   ["--fd-job-failed-border", ["--fd-statusbar-bg"], 3],
   ["--fd-plugin-badge-bg", ["--fd-surface", "--fd-list-bg", "--fd-header-bg", "--fd-statusbar-bg"], 3],
+  // The selected row's check mark (m6-accessibility item 3) on every row state.
+  ["--fd-selected-mark", ["--fd-list-bg", "--fd-selected-bg", "--fd-cursor-bg", "--fd-drop-bg"], 3],
+  // Hidden files (m6-accessibility item 5): their name and second line on the list and row states.
+  ["--fd-hidden-fg", ["--fd-list-bg", "--fd-selected-bg", "--fd-cursor-bg", "--fd-drop-bg"], 4.5],
+  ["--fd-hidden-muted-fg", ["--fd-list-bg", "--fd-selected-bg", "--fd-cursor-bg", "--fd-drop-bg"], 4.5],
+  // Form field borders (m6-accessibility item 6) on the areas fields sit on.
+  [
+    "--fd-control-border",
+    [
+      "--fd-surface",
+      "--fd-list-bg",
+      "--fd-header-bg",
+      "--fd-pathbar-bg",
+      "--fd-pathbar-active-bg",
+      "--fd-statusbar-bg",
+    ],
+    3,
+  ],
+  // The keyboard focus ring (m6-accessibility item 2): 3:1 on every area a focusable control sits on.
+  [
+    "--fd-focus-ring",
+    [...TEXT_SURFACES, "--fd-job-failed-bg", "--fd-accent-tint", "--fd-accent-tint-strong"],
+    3,
+  ],
 ];
 
 /** Neighbouring areas that must be told apart (top to bottom in a panel). */
@@ -229,6 +253,7 @@ const ACCENT_DERIVED = [
   "--fd-drop-bg",
   "--fd-job-progress-bg",
   "--fd-link-fg",
+  "--fd-focus-ring",
   "--fd-tab-accent",
   "--fd-tab-insert",
   "--fd-columns-sort-fg",

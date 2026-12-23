@@ -80,6 +80,8 @@ export interface ShellContextDeps {
   readonly toggleJobsPin: () => void;
   readonly showJob: (jobId: string) => void;
   readonly dismissJobCard: (jobId: string) => void;
+  /** The jobs list row that has keyboard focus: keys run job commands on its job. */
+  readonly focusedJobId: string | undefined;
   /** Opens the jobs list (an error in the status line is about a job). */
   readonly openJobs: () => void;
   /** The status line's message, which `STATUS_COMMANDS` open or dismiss. */
@@ -236,6 +238,7 @@ export function useShellContext(deps: ShellContextDeps) {
     toggleJobsPin: deps.toggleJobsPin,
     showJob: deps.showJob,
     dismissJobCard: deps.dismissJobCard,
+    focusedJobId: deps.focusedJobId,
     // Commands only ask whether a posted error shows; standing messages are not dismissed.
     statusMessage: deps.status.message([]),
     openStatusMessage: () => {
@@ -301,6 +304,8 @@ export function useShellContext(deps: ShellContextDeps) {
     context,
     contextRef,
     run,
+    /** Whether a command can run in the current context (keys left to the browser otherwise). */
+    isEnabled: (commandId: string) => registry.isEnabled(commandId, contextRef.current()),
     isWritable,
     downloadFile: download,
     openFolder: openFolderHere,

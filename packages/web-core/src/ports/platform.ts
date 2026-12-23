@@ -38,6 +38,8 @@ export interface Platform {
   readonly history: NavigationHistory;
   /** Puts text on the system clipboard; resolves to `false` when the environment refuses. */
   copyText(text: string): Promise<boolean>;
+  /** Sets the page's title (the window's or tab's name): the folder shown and the app's name. */
+  setTitle(title: string): void;
   /** The current time in milliseconds since the epoch (the UI's clock; tests set it). */
   readonly now: () => number;
   /**
@@ -88,7 +90,10 @@ export interface KeyEventLike {
   readonly metaKey: boolean;
   readonly isComposing: boolean;
   readonly defaultPrevented: boolean;
-  /** Where focus is: plain keys are only taken in a file list or on the page itself. */
-  readonly focus: "list" | "text" | "dialog" | "control" | "page";
+  /**
+   * Where focus is: plain keys are only taken in a file list or on the page itself; `panel` is a
+   * non-modal panel whose own commands' keys work in it (the jobs panel).
+   */
+  readonly focus: "list" | "text" | "dialog" | "panel" | "control" | "page";
   preventDefault(): void;
 }

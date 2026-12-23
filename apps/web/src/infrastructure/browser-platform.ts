@@ -1,3 +1,4 @@
+import { KEY_PANEL_SELECTOR } from "@fdash-app/ui-kit";
 import type { KeyEventLike, Platform } from "@fdash-app/web-core";
 import { BrowserNavigationHistory } from "./browser-navigation-history.ts";
 import { connectFrame, themeTokens } from "./frame-channel.ts";
@@ -16,6 +17,10 @@ export const browserPlatform: Platform = {
     document.body.append(link);
     link.click();
     link.remove();
+  },
+
+  setTitle(title) {
+    document.title = title;
   },
 
   onKeyDown(listener) {
@@ -91,6 +96,7 @@ function toKeyEvent(event: KeyboardEvent): KeyEventLike {
 
 function focusOf(target: EventTarget | null): KeyEventLike["focus"] {
   if (!(target instanceof Element) || target === document.body) return "page";
+  if (target.closest(KEY_PANEL_SELECTOR) !== null) return "panel";
   if (target.closest("dialog, [role=dialog], [role=alertdialog]") !== null) return "dialog";
   if (
     target instanceof HTMLInputElement ||

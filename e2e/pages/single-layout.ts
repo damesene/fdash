@@ -57,7 +57,7 @@ export class SingleLayout extends SinglePager {
 
   /** A tab's close button (only a tab that can be closed has one). */
   closeTabButton(name: string): Locator {
-    return this.strip.getByRole("button", { name: `Close ${name}`, exact: true });
+    return this.strip.getByRole("button", { name: `Close ${name}`, exact: true, includeHidden: true });
   }
 
   get activeTab(): Locator {
@@ -241,13 +241,13 @@ export class SingleLayout extends SinglePager {
   /** Selection mode's summary: `count` items of `size` selected (the selection menu's button). */
   async expectSelectionSummary(count: number, size: string): Promise<void> {
     await expect(
-      this.actionBar.getByRole("button", { name: `${count} selected, ${size}: selection options` }),
+      this.actionBar.getByRole("button", { name: `${count}, ${size} selected: selection options` }),
     ).toBeVisible();
   }
 
   /** Opens the selection menu (Select all, Invert selection) from the selected count. */
   async openSelectionMenu(): Promise<void> {
-    await this.touch.tap(this.actionBar.getByRole("button", { name: /selected, .*: selection options$/ }));
+    await this.touch.tap(this.actionBar.getByRole("button", { name: / selected: selection options$/ }));
   }
 
   /** Ends selection mode with the Done button. */
@@ -346,7 +346,7 @@ export class SingleLayout extends SinglePager {
   async expectSelectedCount(count: number): Promise<void> {
     const formatted = count.toLocaleString("en-US");
     await expect(
-      this.actionBar.getByRole("button", { name: new RegExp(`^${formatted} selected, `) }),
+      this.actionBar.getByRole("button", { name: new RegExp(`^${formatted}, .* selected: `) }),
     ).toBeVisible();
   }
 

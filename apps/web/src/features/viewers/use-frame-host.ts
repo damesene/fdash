@@ -5,7 +5,7 @@ import {
   type FrameStart,
   type Platform,
 } from "@fdash-app/web-core";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface FrameHostOptions {
   readonly platform: Pick<Platform, "connectFrame">;
@@ -91,5 +91,7 @@ export function useFrameHost(options: FrameHostOptions) {
     current?.host.theme(current.theme());
   }, [options.themeKey]);
 
-  return { frameRef: setFrame, failed };
+  /** Tells the page it has the focus now (the frame element got it, m6-accessibility item 14). */
+  const focusEntered = useCallback(() => host.current?.host.focusEntered(), []);
+  return { frameRef: setFrame, failed, focusEntered };
 }

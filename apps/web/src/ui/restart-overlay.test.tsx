@@ -21,7 +21,9 @@ describe("RestartOverlay (brief 11.11)", () => {
     const client: Partial<CoreClient> = { getRestartState: async () => ({ ok: true, value: state }) };
     let reloads = 0;
     renderWithApp(<RestartOverlay onReload={() => (reloads += 1)} />, client);
-    expect(await screen.findByRole("alertdialog", { name: "Restarting…" })).toBeTruthy();
+    const overlay = await screen.findByRole("alertdialog", { name: "Restarting…" });
+    // Modal (m6-accessibility L1): it holds the focus while the app cannot be used.
+    await waitFor(() => expect(overlay.contains(overlay.ownerDocument.activeElement)).toBe(true));
     expect(reloads).toBe(0);
     state = { status: "idle", pendingChanges: false, runningJobs: 0, startId: "after" };
     // The overlay asks again every second until the new start answers.

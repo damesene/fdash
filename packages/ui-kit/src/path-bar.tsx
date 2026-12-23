@@ -5,6 +5,7 @@ import { cn } from "./cn.ts";
 import { Input } from "./form.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
+import { isMenuKey } from "./menu-key.ts";
 import { useDragScroll } from "./use-drag-scroll.ts";
 
 export interface PathCrumb {
@@ -133,6 +134,18 @@ export function PathBar(props: PathBarProps) {
               props.onContextMenu?.({ x: event.clientX, y: event.clientY });
             }
       }
+      // The ContextMenu key or Shift+F10 on a control of the row opens the path's menu at it: the
+      // more button's menu where there is one, else the right-click menu below the control.
+      onKeyDown={(event) => {
+        const { target } = event;
+        if (!isMenuKey(event) || !(target instanceof HTMLElement)) return;
+        if (props.menu === undefined && props.onContextMenu === undefined) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (props.menu !== undefined) return props.menu.onOpen(target);
+        const box = target.getBoundingClientRect();
+        props.onContextMenu?.({ x: box.left, y: box.bottom });
+      }}
     >
       <nav
         ref={crumbRow}
@@ -211,7 +224,6 @@ export function PathBar(props: PathBarProps) {
         <IconButton
           label={props.menu.label}
           variant="ghost"
-          tabIndex={-1}
           aria-haspopup="dialog"
           onClick={(event) => props.menu?.onOpen(event.currentTarget)}
         >
