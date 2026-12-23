@@ -31,6 +31,7 @@ export {
   storeRequestOf,
 } from "./plugins/plugin-host-process.ts";
 export { pluginPackageDigest } from "./plugins/plugin-package-digest.ts";
+export { RotatingUrlSigner, URL_KEY_ROTATION_MS } from "./plugins/rotating-url-signer.ts";
 export {
   fromRuntimeError,
   fromRuntimePath,

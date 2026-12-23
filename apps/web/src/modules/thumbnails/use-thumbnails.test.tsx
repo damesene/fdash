@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { FileHintDto, PluginDto, RouteBody, routes } from "@fdash-app/contracts";
 import type { CoreClient, Row } from "@fdash-app/web-core";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
@@ -61,6 +61,7 @@ const row = (name: string): Row =>
   }) as Row;
 function client(answer: (body: RouteBody<typeof routes.fileHints>) => FileHintDto[]) {
   const asked: RouteBody<typeof routes.fileHints>[] = [];
+  const answered: number[] = [];
   let release: () => void = () => undefined;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -70,11 +71,12 @@ function client(answer: (body: RouteBody<typeof routes.fileHints>) => FileHintDt
     fileHints: async (body) => {
       asked.push(body);
       await gate;
+      answered.push(asked.length);
       return { ok: true, value: { items: answer(body) } };
     },
     renditionUrl: (token) => `/rendition?token=${token}`,
   };
-  return { fake, asked, release: () => release() };
+  return { fake, asked, answered, release: () => release() };
 }
 
 afterEach(cleanup);
@@ -82,6 +84,12 @@ afterEach(cleanup);
 /** Draws a decoration as the list would, around a stand-in icon. */
 function drawn(leading: ((icon: ReactNode, className: string | undefined) => ReactNode) | undefined) {
   render(<div>{leading?.(<span role="img" aria-label="Icon" />, "size-4")}</div>);
+}
+
+/** Like {@link drawn}, returning queries bound to what it drew. */
+function drawnIn(leading: ((icon: ReactNode, className: string | undefined) => ReactNode) | undefined) {
+  const { container } = render(<div>{leading?.(<span role="img" aria-label="Icon" />, "size-4")}</div>);
+  return within(container);
 }
 
 describe("useThumbnails (ADR-0034)", () => {
@@ -123,6 +131,38 @@ describe("useThumbnails (ADR-0034)", () => {
     ]);
   });
 
+  it("asks for a new token once when a picture fails to load (an expired token), then keeps the icon", async () => {
+    let calls = 0;
+    const core = client(() => {
+      calls += 1;
+      return [{ rendition: { state: "ready", token: calls === 1 ? "old" : "new", edge: 128 } }];
+    });
+    core.release();
+    const hook = renderHookWithApp(
+      () =>
+        useThumbnails(core.fake as CoreClient, { rows: [row("a.jpg")], blocks: [0], setting: () => true }),
+      core.fake,
+    );
+    await waitFor(() => expect(hook.result.current).toBeDefined());
+    const first = drawnIn(hook.result.current?.(0));
+    const oldPicture = first.getByRole("presentation", { hidden: true });
+    expect(oldPicture.getAttribute("src")).toBe("/rendition?token=old");
+    fireEvent.error(oldPicture);
+    // The icon stands in while the new token is asked for; no error is shown.
+    expect(first.getByRole("img", { name: "Icon" })).toBeDefined();
+    await waitFor(() => expect(core.asked).toHaveLength(2));
+    await waitFor(() => expect(hook.result.current?.(0)).toBeDefined());
+    const second = drawnIn(hook.result.current?.(0));
+    const newPicture = second.getByRole("presentation", { hidden: true });
+    expect(newPicture.getAttribute("src")).toBe("/rendition?token=new");
+    fireEvent.error(newPicture);
+    await waitFor(() => expect(core.asked).toHaveLength(3));
+    // A token seen failing is not renewed again: a broken picture keeps its icon.
+    const third = drawnIn(hook.result.current?.(0));
+    fireEvent.error(third.getByRole("presentation", { hidden: true }));
+    expect(core.asked).toHaveLength(3);
+  });
+
   it("draws nothing for a failed rendition", async () => {
     const core = client(() => [{ rendition: { state: "failed", edge: 128 } }]);
     core.release();
@@ -131,8 +171,13 @@ describe("useThumbnails (ADR-0034)", () => {
         useThumbnails(core.fake as CoreClient, { rows: [row("a.jpg")], blocks: [0], setting: () => true }),
       core.fake,
     );
-    await waitFor(() => expect(core.asked).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitFor(() => expect(core.answered).toHaveLength(1));
+    // The answer is in the query cache once the hook has rendered it: still nothing to draw.
+    await waitFor(() =>
+      expect(
+        hook.queryClient.getQueriesData({ queryKey: ["thumbnails"] }).some(([, data]) => data !== undefined),
+      ).toBe(true),
+    );
     expect(hook.result.current).toBeUndefined();
   });
 
@@ -148,7 +193,8 @@ describe("useThumbnails (ADR-0034)", () => {
         }),
       core.fake,
     );
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    // The plugin list loaded, so the hook decided with everything it needs, and asked nothing.
+    await waitFor(() => expect(hook.queryClient.getQueryState(["plugins"])?.status).toBe("success"));
     expect(core.asked).toEqual([]);
     expect(hook.result.current).toBeUndefined();
   });

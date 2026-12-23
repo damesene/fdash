@@ -4,6 +4,10 @@ import type { RouteContract } from "./route.ts";
 
 /** The most items one hints request asks about (a screen of rows and a margin). */
 export const MAX_FILE_HINTS = 200;
+/** The longest a rendition token is valid (ADR-0034 amendment 2026-12-23, owner decision). */
+export const RENDITION_TOKEN_LIFE_MS = 24 * 60 * 60 * 1000;
+/** Tokens given within one step share their expiry and URL; clients refresh hints this often. */
+export const RENDITION_TOKEN_STEP_MS = 6 * 60 * 60 * 1000;
 
 /**
  * A placeholder shown at once while a rendition loads (ADR-0034), named by its format so another
@@ -27,8 +31,10 @@ export const PixelSizeSchema = z.object({
  * - `failed`: the plugin could not make it (a broken or too large file); remembered until the file
  *   or the plugin changes, so the type icon stays;
  * - `none`: no rendition plugin covers the file.
- * `token` belongs to `GET /fs/rendition` and changes with the file, the plugin version and the
- * size, so the client may cache what it reads for long.
+ * `token` belongs to `GET /fs/rendition` and changes with the file, the plugin version, the size
+ * and every {@link RENDITION_TOKEN_STEP_MS}; it expires {@link RENDITION_TOKEN_LIFE_MS} after the
+ * start of its step at the latest (18 to 24 hours after it was given), so a client asks for hints
+ * again within a step and once more when reading a token fails.
  */
 export const RenditionHintSchema = z.object({
   state: z.enum(["ready", "available", "failed", "none"]),
@@ -84,7 +90,8 @@ export const renditionRoutes = {
   /**
    * Batch hints for the rows a list shows: rendition state, URL token and placeholder per file,
    * and the content probe for files whose extension is missing or ambiguous. Reads at most the
-   * first 8 KiB of a probed file and never runs plugin code. `edge` is the longest edge the client
+   * first 8 KiB of a probed file; runs plugin code only for the one item asking `facts`, whose
+   * smallest rendition it makes when no placeholder is cached. `edge` is the longest edge the client
    * shows, in device pixels; the core picks the size bucket. At most {@link MAX_FILE_HINTS} items.
    * Safe to repeat: no idempotency key is needed.
    */
@@ -101,10 +108,11 @@ export const renditionRoutes = {
   },
   /**
    * The rendition a hint's token names, made on demand by the rendition plugin and cached
-   * (ADR-0034). WebP, JPEG or PNG bytes with immutable caching, `Access-Control-Allow-Origin: *`
-   * (viewer pages have an opaque origin) and `nosniff`; no identity, the token names the user.
-   * `NOT_FOUND` when the file changed since the token was made, `UNSUPPORTED` when the plugin could
-   * not make it (cached as a failure).
+   * (ADR-0034). WebP, JPEG or PNG bytes, cached by the browser `immutable` until the token expires
+   * (`max-age` of the time left), `Access-Control-Allow-Origin: *` (viewer pages have an opaque
+   * origin) and `nosniff`; no identity, the token names the user. `PERMISSION_DENIED` for an
+   * expired or foreign token (ask for hints again), `NOT_FOUND` when the file changed since the
+   * token was made, `UNSUPPORTED` when the plugin could not make it (cached as a failure).
    */
   renditionContent: {
     method: "GET",

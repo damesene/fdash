@@ -102,6 +102,7 @@ export type {
 } from "./plugins.ts";
 export type * from "./ports/index.ts";
 export { ByteSourceError } from "./ports/vfs-provider.ts";
+export { RENDITION_TOKEN_LIFE_MS, RENDITION_TOKEN_STEP_MS } from "./renditions/rendition-token.ts";
 export {
   cancelRestart,
   holdsNewJobs,

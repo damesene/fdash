@@ -9,7 +9,7 @@ import {
   PLUGIN_ASSET_HEADERS,
   pluginAssetType,
 } from "../http/plugin-page-headers.ts";
-import { RENDITION_CACHE, RENDITION_HEADERS, RENDITION_TYPES } from "../http/rendition-headers.ts";
+import { RENDITION_HEADERS, RENDITION_TYPES, renditionCacheControl } from "../http/rendition-headers.ts";
 import { answerContent } from "../shared/content-answer.ts";
 import { startSource } from "../shared/started-source.ts";
 import { checkAppRequest } from "./app-request-guard.ts";
@@ -74,11 +74,11 @@ export async function serveStreamRoute(
           rendition.error.error.code === "UNSUPPORTED" ? { "cache-control": "private, max-age=300" } : {};
         return fail(rendition.error, { ...RENDITION_HEADERS, ...cache });
       }
-      const { info, bytes } = rendition.value;
+      const { info, bytes, maxAgeSeconds } = rendition.value;
       const headers = {
         ...RENDITION_HEADERS,
         "content-type": RENDITION_TYPES[info.format],
-        "cache-control": RENDITION_CACHE,
+        "cache-control": renditionCacheControl(maxAgeSeconds),
         "x-fdash-rendition-size": `${info.width}x${info.height}`,
       };
       if (head) return responses.respond(200, headers);

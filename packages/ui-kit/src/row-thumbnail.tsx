@@ -8,6 +8,8 @@ export interface RowThumbnailImage {
   readonly src: string;
   /** A tiny image (a decoded ThumbHash) shown blurred until `src` has loaded. */
   readonly placeholder?: string;
+  /** `src` could not be loaded (the type icon shows instead); the owner may offer a new `src`. */
+  readonly onFailed?: () => void;
 }
 
 /**
@@ -57,7 +59,10 @@ function RowThumbnail({
         loading="lazy"
         decoding="async"
         onLoad={() => setState("loaded")}
-        onError={() => setState("failed")}
+        onError={() => {
+          setState("failed");
+          image.onFailed?.();
+        }}
         className={cn(
           "absolute inset-0 size-full object-contain",
           state === "loaded" ? "opacity-100" : "opacity-0",

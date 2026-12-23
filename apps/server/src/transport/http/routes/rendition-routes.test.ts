@@ -97,7 +97,7 @@ describe("rendition routes", () => {
   const tokenOf = (hint: { rendition?: { token?: string | undefined } | undefined } | undefined) =>
     hint?.rendition?.token ?? "";
 
-  it("serves a rendition as an image any origin may read and the browser keeps for good", async () => {
+  it("serves a rendition as an image any origin may read and the browser keeps until its token expires", async () => {
     const [hint] = await hints([PNG]);
     expect(hint?.rendition).toMatchObject({ state: "available", edge: 128 });
     const response = await app.inject({ method: "GET", url: `/api/v1/fs/rendition?token=${tokenOf(hint)}` });
@@ -105,7 +105,8 @@ describe("rendition routes", () => {
     expect([...response.rawPayload]).toEqual([82, 73, 70, 70]);
     expect(response.headers).toMatchObject({
       "content-type": "image/webp",
-      "cache-control": "private, max-age=31536000, immutable",
+      // Made at midnight, the token lives 24 hours (ADR-0034 amendment 2026-12-23).
+      "cache-control": "private, max-age=86400, immutable",
       "access-control-allow-origin": "*",
       "x-content-type-options": "nosniff",
       "cross-origin-resource-policy": "cross-origin",
