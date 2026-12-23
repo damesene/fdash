@@ -102,18 +102,23 @@ describe("ForkProcessLauncher (probe)", () => {
     expect(keys).not.toContain("HOME");
   });
 
-  it("kills the whole process group, including grandchildren", async () => {
-    const child = spawn("echo-child.mjs");
-    await nextMessage(child, "ready");
-    const grandchildMessage = nextMessage(child, "grandchild");
-    child.send({ type: "spawnGrandchild" });
-    const grandchildPid = (await grandchildMessage).pid ?? -1;
-    expect(isAlive(grandchildPid)).toBe(true);
-    const exit = exited(child);
-    child.kill("SIGTERM");
-    expect((await exit).signal).toBe("SIGTERM");
-    await waitFor(() => !isAlive(grandchildPid), 3000);
-  });
+  // POSIX only by design: Windows has no process groups; there `kill` ends the child alone and
+  // its children end when their link disconnects (docs/progress/windows-support.md, T1).
+  it.skipIf(process.platform === "win32")(
+    "kills the whole process group, including grandchildren",
+    async () => {
+      const child = spawn("echo-child.mjs");
+      await nextMessage(child, "ready");
+      const grandchildMessage = nextMessage(child, "grandchild");
+      child.send({ type: "spawnGrandchild" });
+      const grandchildPid = (await grandchildMessage).pid ?? -1;
+      expect(isAlive(grandchildPid)).toBe(true);
+      const exit = exited(child);
+      child.kill("SIGTERM");
+      expect((await exit).signal).toBe("SIGTERM");
+      await waitFor(() => !isAlive(grandchildPid), 3000);
+    },
+  );
 
   it("a detached worker exits by itself when its parent is killed", async () => {
     const parent = spawn("intermediate.mjs");

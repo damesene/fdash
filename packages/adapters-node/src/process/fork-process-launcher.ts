@@ -10,6 +10,7 @@ import type {
   ProcessSpec,
 } from "@fdash-app/application";
 import { CHILD_BINARY_IN_FD, CHILD_BINARY_OUT_FD } from "./binary-fds.ts";
+import { childEnvironment, parentEnvironment } from "./child-environment.ts";
 import { StreamTransport } from "./stream-transport.ts";
 
 /**
@@ -17,14 +18,21 @@ import { StreamTransport } from "./stream-transport.ts";
  * {@link StreamTransport}: JSON messages over the IPC channel (`serialization: "json"`, never
  * handles) and raw binary streams over two extra pipes (fd 4 into the child, fd 5 out of it).
  * On POSIX the child gets a new process group (`detached`) so the whole group can be signalled with
- * `kill(-pid)`. Children are not tied to the parent's lifetime by the OS; they must exit when the
- * link disconnects (`connectToParent`).
+ * `kill(-pid)`; Windows has no process groups to signal, so there `kill` ends the child alone (its
+ * own children end when their link to it disconnects). Children are not tied to the parent's
+ * lifetime by the OS; they must exit when the link disconnects (`connectToParent`). The child's
+ * environment is the spec's (plus the OS variables Windows needs, {@link childEnvironment}).
  */
 export class ForkProcessLauncher implements ProcessLauncher {
   readonly #platform: NodeJS.Platform;
+  readonly #systemEnv: Readonly<Record<string, string | undefined>>;
 
-  constructor(platform: NodeJS.Platform = process.platform) {
+  constructor(
+    platform: NodeJS.Platform = process.platform,
+    systemEnv: Readonly<Record<string, string | undefined>> = parentEnvironment(),
+  ) {
     this.#platform = platform;
+    this.#systemEnv = systemEnv;
   }
 
   spawn(spec: ProcessSpec): ManagedProcess {
@@ -32,7 +40,7 @@ export class ForkProcessLauncher implements ProcessLauncher {
     const child = fork(spec.entry, [...(spec.args ?? [])], {
       detached: ownGroup,
       execArgv: [...(spec.runtimeArgs ?? []), ...permissionArgs(spec.permissions)],
-      env: { ...(spec.env ?? {}) },
+      env: childEnvironment(spec.env, this.#platform, this.#systemEnv),
       serialization: "json",
       stdio: ["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"],
     });

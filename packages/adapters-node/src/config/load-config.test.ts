@@ -109,6 +109,22 @@ describe("loadConfig", () => {
     const result = await loadConfig({ file, env: {} });
     expect(result.ok ? "" : result.error.message).toContain("roots");
   });
+  it("refuses a relative root path by the platform's rules (W8)", async () => {
+    writeFileSync(file, 'roots:\n  - id: media\n    path: "C:\\\\data"\n');
+    const windows = await loadConfig({ file, env: {}, platform: "win32" });
+    expect(windows.ok && windows.config.roots[0]?.path).toBe("C:\\data");
+    const posixResult = await loadConfig({ file, env: {}, platform: "linux" });
+    expect(!posixResult.ok && posixResult.error.message).toContain(
+      "The path 'C:\\data' of root 'media' must be absolute",
+    );
+    writeFileSync(file, "roots:\n  - id: media\n    path: data/media\n");
+    for (const platform of ["win32", "linux"] as const) {
+      const result = await loadConfig({ file, env: {}, platform });
+      expect(!result.ok && result.error.message).toContain("must be absolute");
+    }
+    writeFileSync(file, "roots:\n  - id: media\n    path: \\\\server\\share\\media\n");
+    expect((await loadConfig({ file, env: {}, platform: "win32" })).ok).toBe(true);
+  });
 });
 
 describe("parseCompactRoots", () => {
@@ -118,6 +134,18 @@ describe("parseCompactRoots", () => {
       { id: "a", path: "/mnt/x:y", writable: true },
       { id: "b", path: "/b", writable: false },
     ]);
+  });
+
+  it("keeps the drive colon of Windows paths and accepts UNC paths (W8)", () => {
+    expect(parseCompactRoots("media=D:\\Media:ro,c=C:\\,nas=\\\\server\\share:rw:windows,x=E:\\x")).toEqual({
+      ok: true,
+      value: [
+        { id: "media", path: "D:\\Media", writable: false },
+        { id: "c", path: "C:\\", writable: true },
+        { id: "nas", path: "\\\\server\\share", writable: true, windowsNames: true },
+        { id: "x", path: "E:\\x", writable: true },
+      ],
+    });
   });
 
   it("rejects entries without an id", () => {

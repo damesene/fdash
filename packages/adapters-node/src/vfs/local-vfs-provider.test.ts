@@ -238,7 +238,8 @@ describe("LocalVfsProvider", () => {
     }
   });
 
-  it("refuses a FIFO without blocking", async () => {
+  // POSIX only by design: Windows file systems have no FIFOs (docs/progress/windows-support.md, T2).
+  it.skipIf(process.platform === "win32")("refuses a FIFO without blocking", async () => {
     execFileSync("mkfifo", [join(dir, "pipe")]);
     const result = await provider.read(path("pipe"));
     expect(!result.ok && result.error.code).toBe("VALIDATION_ERROR");
