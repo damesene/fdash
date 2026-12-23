@@ -691,7 +691,7 @@ capability `operation.download`); `GET /plugins` lists the enabled roles as `Plu
   pixels) and gets `{ url?, edge?, pixelSize?, placeholder? }` (contracts `FrameRenditionSchema`;
   apps/web `frameCalls.rendition` asks `POST /fs/hints` for one file, web-core `frameRendition`
   maps the hint, `CoreClient.renditionUrl` is absolute). A viewer's `FrameHost` asks for the opened
-  file's rendition at the frame's size (`FrameConnection.edgeInDevicePixels`) while the frame
+  file's rendition at the frame's fitted size (`FrameConnection.frameSize`) while the frame
   loads, like its content URL (`Prefetched`), and `init.rendition` carries it when it came by
   `ready`. The image viewer draws the placeholder at once, then the rendition, the original only
   when zoom needs more pixels (`plugins/image-viewer/src/sources.ts`), and fetches the next and
@@ -806,8 +806,25 @@ Web side:
   from the parent window only, keeps the token of the first `init`, validates them, applies the
   theme to the root element, forwards the announced keys and offers `call`, `fileUrl` (its first
   call for the opened file answers with `init.fileUrl` without a message), `onFile`, `onFocus`,
-  `giveBackFocus`, `showing` and `rendition` (capability `frame.renditions`; its first call for
-  the opened file answers with `init.rendition` when that size covers the ask).
+  `giveBackFocus`, `showing`, `rendition` (capability `frame.renditions`; its first call for
+  the opened file answers with `init.rendition` by `preloadedRenditionFits`) and `settings`
+  (capability `frame.settings`, frame call `settings.get`: the plugin's settings without secrets,
+  read by the host while the page loads).
+- The page shell is the SDK's (m6 item 18, A1): every page links `page/fdash-page.css` after the
+  theme script and builds with `pageViteConfig` (`@fdash-app/plugin-sdk/vite`); the viewers use
+  `viewerChrome` (status, note, Retry), `openViewer` (connect, locale, the reading region's name
+  and focus) and `fileAccess`, the one rule for content URLs: kept until 30 s before they end, a
+  new one asked once on 403 or 410 or a network error past the end, forgotten on any other network
+  error, and for elements (`<img>`) asked again once on any failure. The PDF viewer reads through
+  it with a pdf.js range transport (`pdf-input.ts`), so an expired URL is renewed mid-document
+  and a failed range is asked again on Retry. `tooling/architecture/src/plugin-pages.test.ts`
+  checks the pages, their builds and that a plugin's version is in its manifest only.
+- The rendition a viewer asks (ADR-0034 amendment 2026-12-23): contracts `rendition-fit.ts`
+  (`fittedEdge`, `defaultFittedEdge`, `preloadedRenditionFits`), shared by `FrameHost` (its first
+  ask, from `FrameConnection.frameSize()`, with the hints item's `facts` so the core makes the
+  smallest rendition when no placeholder is cached, whether or not the `thumbnails` module runs;
+  again at the fitted size once the pixel size is known)
+  and the image viewer (its settings `auto`, and the zoom steps 1024, 2048, original).
 - A viewer page that steps through its folder (the image viewer's Next and Previous) reports the
   file it shows with the frame call `viewer.showing` (OQ-12): `init.capabilities` tells the page
   whether the host answers it (`FRAME_CALL_CAPABILITIES`; the SDK's `showing` resolves `false`

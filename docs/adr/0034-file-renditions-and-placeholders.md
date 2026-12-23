@@ -198,7 +198,8 @@ The image viewer shows a large rendition first, phones above all:
   file or it failed, the page shows the original. The protocol stays version 2: the addition is
   a capability (ADR-0020), and `init` gains the optional `rendition`.
 - **At once, no extra request.** A viewer's `FrameHost` asks for the opened file's rendition at
-  the frame's size (`FrameConnection.edgeInDevicePixels`) while the frame loads, beside its
+  the frame's size (`FrameConnection.edgeInDevicePixels`; since 2026-12-23 the fitted size, see
+  the amendment below) while the frame loads, beside its
   content URL; `init.rendition` carries the answer when it came by `ready`, else it answers the
   page's first `rendition.url` for the file when its size covers the ask (the SDK does the same
   with `init.rendition`). So the placeholder and the source's size arrive with `init`.
@@ -228,6 +229,50 @@ The image viewer shows a large rendition first, phones above all:
 - **Versions.** API 5.5.0 (hint `pixelSize`, plugin DTO `capabilities`), WIT and SDK stay 0.5.0
   (unpublished; the frame call is announced by its capability and the record field is optional),
   image viewer 1.3.0, renditions plugin 1.1.0.
+
+## Amendment: rendition size and zoom steps, as built (owner 2026-12-23)
+
+Phones loaded more than they show: the host asked the frame's longer edge times the full pixel
+ratio (2048 for any photo on a 412 x 839 phone at 2.625, and for a 4:3 photo on a 1280 x 720
+desktop drawn 960 x 720).
+
+- **One rule, shared** (contracts `plugins/rendition-fit.ts`, re-exported by the SDK's `web`
+  entry): `fittedEdge(stage, ratio, pixelSize)` is the picture fitted to the stage in device
+  pixels for its aspect, the ratio capped at 2 (`MAX_RENDITION_PIXEL_RATIO`); the stage's longer
+  edge while the pixel size is unknown. `defaultFittedEdge` caps it at 1024 (`SMALL_STAGE_EDGE`)
+  on a small stage, one whose longer CSS edge is at most 1000 (`SMALL_STAGE_CSS_EDGE`). The core
+  rounds up to its buckets, which stay 128, 256, 512, 1024 and 2048. Expected and tested: phone
+  412 x 839, landscape or portrait 12 MP: 1024; desktop 1280 x 720 at ratio 1, 4:3: 1024;
+  2560 x 1440 at 1 or 1280 x 720 at 2: 2048.
+- **The host's first ask.** `FrameConnection.frameSize()` (CSS size and ratio) replaces
+  `edgeInDevicePixels`. `FrameHost` asks at `defaultFittedEdge` without the pixel size; when the
+  answer brings it (cached facts) and the fitted size is at most half the answered bucket, it asks
+  once more at the fitted size (a hints answer, no image bytes). A rendition answered with the
+  source's pixel size answers the page's first ask whatever size it asks
+  (`preloadedRenditionFits`, used by the SDK and the host alike): fdash sized it to the source
+  fitted in the frame, which the page's stage lies within.
+- **Placeholder without list thumbnails.** The placeholder and the source's size came only from
+  renditions the list's thumbnails (the feature module `thumbnails`) had cached, so the core
+  viewer depended on a feature module. The host's first ask now sets the hints item's new `facts`
+  (API 5.6.0, at most one item per request): when no placeholder of the file is cached, the core
+  makes its smallest rendition (128) through the renderer in the plugin host, which caches it, and
+  answers its placeholder and pixel size. Chosen over the host fetching a 128 rendition's bytes
+  and asking again (two more round trips, image bytes the host does not need) and over computing a
+  placeholder outside a rendition (a second decoder). The cost is one extra decode of the source
+  per file opened in a viewer while nothing of it is cached; the list's thumbnails, when on, make
+  the same 128 rendition, so with them nothing extra is made.
+- **Settings** (image viewer 1.4.0, `contributes.settings`): "Image size on small screens" and
+  "Image size on large screens", stored as `small`, `medium`, `large`, `auto` (shown "Small
+  (faster)", "Medium", "Large (sharper)", "Auto (match the screen)" through the new form schema
+  field `enumTitles`), both `auto` by default. One table in the plugin (`LEVEL_EDGES`) maps
+  small 512, medium 1024, large 2048; `auto` is `defaultFittedEdge`. The page reads them through
+  the new frame call `settings.get` (capability `frame.settings`, SDK `page.settings()`); the
+  host reads them while the page loads. With a level other than `auto`, the page asks again when
+  the preloaded answer is the wrong bucket (`askAgain`).
+- **Zoom steps.** Zoom past the shown rendition's pixels asks a rendition at the drawn size
+  (ratio capped at 2): a larger bucket when fdash has one (1024, then 2048), decoded off screen
+  and swapped in the same box; the original only when fdash has none larger. Actual size (100 %)
+  loads the original at once, as before.
 
 ## Alternatives considered
 

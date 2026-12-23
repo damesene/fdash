@@ -13,7 +13,13 @@ export function renditionHandlers({ core }: HandlerContext): Pick<JsonHandlers, 
   const { useCases } = core;
   return {
     fileHints: async ({ identity, body }) => {
-      const items: { path: VfsPath; probe?: boolean; anyType?: boolean; rendition?: boolean }[] = [];
+      const items: {
+        path: VfsPath;
+        probe?: boolean;
+        anyType?: boolean;
+        rendition?: boolean;
+        facts?: boolean;
+      }[] = [];
       for (const item of body.items) {
         const path = fromPathDto(item.path);
         if (!path.ok) return path;
@@ -22,6 +28,7 @@ export function renditionHandlers({ core }: HandlerContext): Pick<JsonHandlers, 
           ...(item.probe === undefined ? {} : { probe: item.probe }),
           ...(item.anyType === undefined ? {} : { anyType: item.anyType }),
           ...(item.rendition === undefined ? {} : { rendition: item.rendition }),
+          ...(item.facts === undefined ? {} : { facts: item.facts }),
         });
       }
       const hints = await useCases.getFileHints.execute(identity, items, body.edge);

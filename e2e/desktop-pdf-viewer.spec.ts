@@ -58,3 +58,21 @@ test("a PDF whose read fails offers Retry and is drawn once the server answers a
   await expect(viewer.position).toHaveText("Page 1 of 2");
   await expect(viewer.note).toBeHidden();
 });
+
+// m6 item 18 (A1): the SDK's file URL rule; the PDF viewer never asked for a new URL before.
+test("a PDF whose content URL has expired is drawn with a new one, without Retry", async ({ page }) => {
+  writeMediaFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/media");
+  const contentUrl = await app.traffic.expireContentUrlOnce();
+  await app.left.cursorTo("guide.pdf");
+  await app.left.list.press("F3");
+  const viewer = new PdfViewerPage(page, "guide.pdf");
+  await viewer.expectDrawn(1);
+  expect(contentUrl.expired()).toBe(true);
+  await expect(viewer.position).toHaveText("Page 1 of 2");
+  await expect(viewer.note).toBeHidden();
+  await viewer.button("Next page").click();
+  await viewer.expectDrawn(2);
+});

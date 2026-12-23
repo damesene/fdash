@@ -161,7 +161,7 @@ export function createUseCases(deps: UseCaseDeps) {
     cancelPluginChange: new CancelPluginChange(deps),
     invokePluginCommand,
     computePluginColumn: new ComputePluginColumn(deps),
-    getFileHints: new GetFileHints({ ...deps, renditionCache }),
+    getFileHints: new GetFileHints({ ...deps, renditionCache, renditions }),
     readRendition: new ReadRendition({ ...deps, renditionCache, renditions }),
     submitPluginForm: new SubmitPluginForm({ access: deps.access, forms, commands: invokePluginCommand }),
     cancelPluginForm: new CancelPluginForm({ access: deps.access, forms }),
