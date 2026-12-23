@@ -39,12 +39,12 @@ export function useClipboard(events: ClipboardEvents) {
     };
     return {
       createDraft: async (mode, sources) => {
-        const result = await client.createDraft({ kind: mode, sources: [...sources] });
+        const result = await client.createDraft({ body: { kind: mode, sources: [...sources] } });
         if (result.ok) stored(result.value, mode, sources.length);
         else latest.current.onFailed(result.error);
       },
       addToDraft: async (draftId, sources) => {
-        const result = await client.addToDraft(draftId, { sources: [...sources] });
+        const result = await client.addToDraft({ params: { id: draftId }, body: { sources: [...sources] } });
         if (!result.ok) return latest.current.onFailed(result.error);
         // The extended draft replaces the one listed (no event may have arrived yet).
         const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
@@ -57,19 +57,22 @@ export function useClipboard(events: ClipboardEvents) {
         stored(result.value, draft?.kind === "transfer" ? draft.mode : "copy", sources.length);
       },
       pasteDraft: async (draftId, targetDir) => {
-        const result = await client.pasteDraft(draftId, { targetDir, conflictPolicy: "ask" });
+        const result = await client.pasteDraft({
+          params: { id: draftId },
+          body: { targetDir, conflictPolicy: "ask" },
+        });
         if (!result.ok) return latest.current.onFailed(result.error);
         rememberJob(queryClient, result.value);
         latest.current.onPasted(result.value.label);
       },
       startDraft: async (draftId, targetDir) => {
-        const result = await client.startDraft(draftId, { targetDir });
+        const result = await client.startDraft({ params: { id: draftId }, body: { targetDir } });
         if (!result.ok) return latest.current.onFailed(result.error);
         rememberJob(queryClient, result.value);
         latest.current.onPasted(result.value.label);
       },
       clearDraft: async (draftId) => {
-        const result = await client.discardJob(draftId);
+        const result = await client.discardJob({ params: { id: draftId } });
         if (!result.ok) return latest.current.onFailed(result.error);
         const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
         if (jobs !== undefined)

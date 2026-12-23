@@ -3,90 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The SDK's page files, copied as they are (`pageViteConfig`, `vite-ignore`): fdash's theme from the URL, applied before the first paint, and the base styles every fdash page shares. -->
+    <script vite-ignore src="fdash-theme.js"></script>
+    <link rel="stylesheet" vite-ignore href="fdash-page.css" />
     <title>PDF viewer</title>
     <style>
-      :root {
-        color-scheme: light dark;
-        font-family: var(--fd-font-sans, system-ui, sans-serif);
-        font-size: var(--fd-font-size, 14px);
-        color: var(--fd-fg, CanvasText);
-        background: var(--fd-list-bg, Canvas);
-      }
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-      }
-      body {
-        display: flex;
-        flex-direction: column;
-      }
-      header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.25rem 0.5rem;
-        padding: 0.25rem 0.5rem;
-        border-bottom: 1px solid var(--fd-border, GrayText);
-        background: var(--fd-surface, Canvas);
-        color: var(--fd-muted-fg, GrayText);
-        font-size: 0.85em;
-      }
-      header p {
-        margin: 0;
-        min-width: 0;
+      /* The page's own rules; the page shell comes from fdash-page.css. */
+      #position {
+        flex: 1;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      #position {
-        flex: 1;
-      }
-      .group {
-        display: flex;
-        align-items: center;
-        gap: 0.25rem;
-      }
-      button {
-        min-width: var(--fd-control-height, 2rem);
-        min-height: var(--fd-control-height, 2rem);
-        padding: 0 0.5rem;
-        border: 1px solid var(--fd-border, GrayText);
-        border-radius: var(--fd-radius-sm, 0.25rem);
-        background: var(--fd-surface, Canvas);
-        color: var(--fd-fg, CanvasText);
-        font: inherit;
-        cursor: pointer;
-      }
-      button:disabled {
-        color: var(--fd-muted-fg, GrayText);
-        cursor: default;
-      }
-      button:focus-visible {
-        outline: 2px solid var(--fd-accent, Highlight);
-        outline-offset: -2px;
-      }
-      button:hover:not(:disabled) {
-        background: var(--fd-hover-bg, Canvas);
-      }
-      main {
-        flex: 1;
-        min-height: 0;
-        overflow: auto;
+      #pages {
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 0.75rem;
         padding: 0.75rem;
         background: var(--fd-surface, Canvas);
-      }
-      /* The picture region fills the page and takes the focus on open: no outline around the
-         whole page (owner 2026-12-22); buttons keep theirs. */
-      main:focus {
-        outline: none;
-      }
-      #notice {
-        color: var(--fd-fg, CanvasText);
       }
       canvas {
         flex: none;
@@ -111,6 +46,7 @@
         <p id="zoom" role="status" aria-label="Zoom"></p>
       </div>
       <p id="notice" role="note" hidden></p>
+      <button id="retry" type="button" hidden>Retry</button>
     </header>
     <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: the pages take the focus so the keyboard scrolls them (WCAG scrollable-region-focusable). -->
     <main id="pages" tabindex="0"></main>

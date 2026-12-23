@@ -12,7 +12,9 @@ import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
 import { listMetrics } from "./density.ts";
-import { DETAILS_COLUMNS, type FileListRow, FileRow, type RowClick } from "./file-row.tsx";
+import { DETAILS_COLUMNS, type FileListRow, FileRow, FileRowEditor, type RowClick } from "./file-row.tsx";
+import type { InlineNameEditorProps } from "./inline-name-editor.tsx";
+import { useKeyedFocus } from "./keyed-focus.ts";
 import { useDensity, useInputDensity } from "./ui-root.tsx";
 
 export type { FileListRow } from "./file-row.tsx";
@@ -42,6 +44,11 @@ export type FileListColumn = "name" | "ext" | "size" | "mtime";
  * from the input and density of the `UiRoot` (`density.ts`).
  */
 export type FileListVariant = "details" | "compact";
+
+/** A name edited in its row (an inline rename): the row and the editor's props. */
+export interface FileListEditor extends InlineNameEditorProps {
+  readonly index: number;
+}
 
 export interface FileListProps {
   /** Accessible name of the list, e.g. "Files in Movies". */
@@ -86,6 +93,11 @@ export interface FileListProps {
   readonly extraColumns?: readonly { readonly id: string; readonly label: string }[];
   /** The rows rendered now (`first` to `last`, exclusive), as they change with scrolling. */
   readonly onVisibleRange?: (first: number, last: number) => void;
+  /**
+   * A row whose name is edited in place; the editor holds the focus. When it ends and the focus
+   * went nowhere else, the list takes it back.
+   */
+  readonly editor?: FileListEditor | undefined;
 }
 
 /** Rows rendered above and below the visible part. */
@@ -148,6 +160,17 @@ export function FileList(props: FileListProps) {
     if (props.focusToken > 0) viewport.current?.focus({ preventScroll: true });
   }, [props.focusToken]);
 
+  const editing = props.editor !== undefined;
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    const element = viewport.current;
+    if (wasEditing.current && !editing && element !== null) {
+      const focused = element.ownerDocument.activeElement;
+      if (focused === null || focused === element.ownerDocument.body) element.focus({ preventScroll: true });
+    }
+    wasEditing.current = editing;
+  }, [editing]);
+
   const first = Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN);
   const last = Math.min(rows.length, first + pageRows + 2 * OVERSCAN);
   const { onVisibleRange } = props;
@@ -163,8 +186,11 @@ export function FileList(props: FileListProps) {
   if (cursorRow !== undefined && cursorIndex < first) rendered.push(cursorIndex);
   for (let index = first; index < last; index += 1) rendered.push(index);
   if (cursorRow !== undefined && cursorIndex >= last) rendered.push(cursorIndex);
+  const { editor } = props;
+  const editorRow = editor === undefined ? undefined : rows[editor.index];
   const cursor = props.active ? "active" : "inactive";
   const { onListPointer } = props;
+  const keyed = useKeyedFocus();
   const pointer = (phase: ListPointerEvent["phase"]) => (event: PointerEvent<HTMLDivElement>) => {
     if (onListPointer === undefined || event.pointerType === "touch") return;
     if (phase === "move" && event.buttons === 0) return;
@@ -206,46 +232,63 @@ export function FileList(props: FileListProps) {
       {...NO_BROWSER_MENU}
     >
       {twoLine ? <div /> : <ListHeader {...props} />}
+      {/* The listbox and, over it, an inline rename's field, which may not sit inside an option. */}
       <div
-        ref={setViewport}
-        role="listbox"
-        aria-label={props.label}
-        aria-multiselectable="true"
-        aria-activedescendant={cursorRow === undefined ? undefined : rowId(cursorIndex)}
-        tabIndex={0}
-        className="min-h-0 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-y-contain bg-list-bg outline-none"
-        style={{ "--row-height": `${rowHeight}px`, "--list-height": `${rows.length * rowHeight}px` }}
-        onFocus={props.onFocus}
-        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-        onPointerDown={pointer("down")}
-        onPointerMove={pointer("move")}
-        onPointerUp={pointer("up")}
-        onPointerCancel={pointer("cancel")}
+        className="relative grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]"
+        style={{ "--row-height": `${rowHeight}px` }}
       >
-        <div className="relative h-(--list-height)">
-          {rendered.map((index) => {
-            const row = rows[index];
-            if (row === undefined) return null;
-            return (
-              <FileRow
-                key={row.id}
-                id={rowId(index)}
-                row={row}
-                index={index}
-                top={index * rowHeight}
-                count={rows.length}
-                twoLine={twoLine}
-                cursor={index === cursorIndex ? cursor : "none"}
-                dropTarget={index === props.dropIndex}
-                onClick={props.onRowClick}
-                onOpen={props.onRowOpen}
-                onPress={(pressed) => {
-                  pressedRow.current = pressed;
-                }}
-              />
-            );
-          })}
+        <div
+          ref={setViewport}
+          role="listbox"
+          aria-label={props.label}
+          aria-multiselectable="true"
+          aria-activedescendant={cursorRow === undefined ? undefined : rowId(cursorIndex)}
+          tabIndex={0}
+          {...keyed.props}
+          className="group/list min-h-0 touch-pan-y touch-pinch-zoom overflow-x-hidden overflow-y-auto overscroll-y-contain bg-list-bg outline-none"
+          style={{ "--list-height": `${rows.length * rowHeight}px` }}
+          onFocus={props.onFocus}
+          onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+          onPointerDown={pointer("down")}
+          onPointerMove={pointer("move")}
+          onPointerUp={pointer("up")}
+          onPointerCancel={pointer("cancel")}
+        >
+          <div className="relative h-(--list-height)">
+            {rendered.map((index) => {
+              const row = rows[index];
+              if (row === undefined) return null;
+              return (
+                <FileRow
+                  key={row.id}
+                  id={rowId(index)}
+                  row={row}
+                  index={index}
+                  top={index * rowHeight}
+                  count={rows.length}
+                  twoLine={twoLine}
+                  cursor={index === cursorIndex ? cursor : "none"}
+                  dropTarget={index === props.dropIndex}
+                  onClick={props.onRowClick}
+                  onOpen={props.onRowOpen}
+                  onPress={(pressed) => {
+                    pressedRow.current = pressed;
+                  }}
+                />
+              );
+            })}
+          </div>
         </div>
+        {editor === undefined || editorRow === undefined ? null : (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <FileRowEditor
+              row={editorRow}
+              top={editor.index * rowHeight - scrollTop}
+              twoLine={twoLine}
+              editor={editor}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

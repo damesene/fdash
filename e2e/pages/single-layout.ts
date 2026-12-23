@@ -3,7 +3,8 @@ import {
   DIRECTION_LOCK_DISTANCE_PX,
   LONG_PRESS_MS,
 } from "../../packages/web-core/src/gestures/gesture-constants.ts";
-import { PlacesList } from "./menus.ts";
+import { PlacesDrawer } from "./places-drawer.ts";
+import { selectedTabsWhileTimePasses } from "./selected-tabs.ts";
 import { SingleLayoutChecks } from "./single-layout-checks.ts";
 import { SinglePager } from "./single-pager.ts";
 import { expectTabsStayWhenSwitching } from "./tab-edges.ts";
@@ -11,21 +12,27 @@ import { TabLooks } from "./tab-looks.ts";
 
 /**
  * The single layout (brief 11.7): one tab strip for both panels (in the header after the app menu,
- * owner decision 2026-12-21), the shown tab's path bar and list as paged views, the phantom pages,
- * the bottom action bar. Gestures are real touch input; the gestures on the pages themselves
+ * owner decision 2026-12-21), the shown tab's path bar and list as paged views, the phantom "New
+ * tab" page, the bottom action bar and the places drawer over them (`PlacesDrawer`). Gestures are real touch input; the gestures on the pages themselves
  * (paging, pull to refresh) are `SinglePager`'s.
  */
 export class SingleLayout extends SinglePager {
   /** Geometry checks: touch targets, rows, header, path bar and the order of the parts. */
   readonly checks: SingleLayoutChecks;
+  /** The places drawer ("Bookmarks") that slides over everything below the header. */
+  readonly places: PlacesDrawer;
 
   constructor(page: Page) {
     super(page);
     this.checks = new SingleLayoutChecks(page);
+    this.places = new PlacesDrawer(page, this.touch, this.activeTab);
   }
 
   get strip(): Locator {
-    return this.page.getByRole("tablist", { name: "Tabs", exact: true });
+    // The strip's scroll area: the tab list and, after it, New tab (m6-accessibility item 13).
+    return this.page
+      .getByTestId("tab-strip-scroller")
+      .filter({ has: this.page.getByRole("tablist", { name: "Tabs", exact: true }) });
   }
 
   /** How the strip's tabs look: icons, the shown tab's close button, long names. */
@@ -51,6 +58,14 @@ export class SingleLayout extends SinglePager {
     return this.strip.getByRole("tab", { name, exact: true });
   }
 
+  /** A tab's close button (only a tab that can be closed has one). */
+  closeTabButton(name: string): Locator {
+    // Hidden from assistive technology (a tab list holds only tabs, m6-accessibility item 18).
+    return this.strip
+      .getByRole("button", { name: `Close ${name}`, exact: true, includeHidden: true })
+      .filter({ visible: true });
+  }
+
   get activeTab(): Locator {
     return this.strip.getByRole("tab", { selected: true });
   }
@@ -61,23 +76,20 @@ export class SingleLayout extends SinglePager {
    */
   async expectShownTabStays(name: string): Promise<void> {
     await this.expectSettled();
-    // The selected tab's name sampled every 16 ms for 1.5 s, recorded in the page.
-    type Strip = { querySelector(selector: string): { getAttribute(name: string): string | null } | null };
-    const seen = await this.strip.evaluate(
-      (strip: Strip) =>
-        new Promise<string[]>((resolve) => {
-          const selected = '[role="tab"][aria-selected="true"]';
-          const names = new Set<string>();
-          const end = Date.now() + 1500;
-          const sample = () => {
-            names.add(strip.querySelector(selected)?.getAttribute("aria-label") ?? "");
-            if (Date.now() < end) setTimeout(sample, 16);
-            else resolve([...names]);
-          };
-          sample();
-        }),
-    );
+    const seen = await selectedTabsWhileTimePasses(this.strip, 1500);
     expect(seen).toEqual([name]);
+  }
+
+  /** The selected tab is the strip's tab at `index` (from 0), for tabs that share a name. */
+  async expectActiveTabAt(index: number): Promise<void> {
+    type Tab = { getAttribute(name: string): string | null };
+    await expect
+      .poll(async () =>
+        (
+          await this.tabs.evaluateAll((tabs: Tab[]) => tabs.map((tab) => tab.getAttribute("aria-selected")))
+        ).indexOf("true"),
+      )
+      .toBe(index);
   }
 
   /** Tapping the tab `name` makes it active without moving or resizing any tab. */
@@ -179,22 +191,6 @@ export class SingleLayout extends SinglePager {
     return this.page.getByTestId("new-tab-page");
   }
 
-  /** The phantom places page before the first tab (titled "Bookmarks"). */
-  get placesPage(): PlacesList {
-    return new PlacesList(this.main.getByRole("region", { name: "Bookmarks" }));
-  }
-
-  /** Whether the places page is in view at rest; while it is, no tab is active. */
-  async expectPlacesPageShown(shown: boolean): Promise<void> {
-    if (shown) {
-      await expect(this.placesPage.scope).toBeVisible();
-      await expect(this.activeTab).toHaveCount(0);
-      await this.expectSettled();
-    } else {
-      await expect(this.placesPage.scope).toBeHidden();
-    }
-  }
-
   get actionBar(): Locator {
     return this.page.getByRole("toolbar", { name: "Actions" });
   }
@@ -251,13 +247,13 @@ export class SingleLayout extends SinglePager {
   /** Selection mode's summary: `count` items of `size` selected (the selection menu's button). */
   async expectSelectionSummary(count: number, size: string): Promise<void> {
     await expect(
-      this.actionBar.getByRole("button", { name: `${count} selected, ${size}: selection options` }),
+      this.actionBar.getByRole("button", { name: `${count}, ${size} selected: selection options` }),
     ).toBeVisible();
   }
 
   /** Opens the selection menu (Select all, Invert selection) from the selected count. */
   async openSelectionMenu(): Promise<void> {
-    await this.touch.tap(this.actionBar.getByRole("button", { name: /selected, .*: selection options$/ }));
+    await this.touch.tap(this.actionBar.getByRole("button", { name: / selected: selection options$/ }));
   }
 
   /** Ends selection mode with the Done button. */
@@ -356,7 +352,7 @@ export class SingleLayout extends SinglePager {
   async expectSelectedCount(count: number): Promise<void> {
     const formatted = count.toLocaleString("en-US");
     await expect(
-      this.actionBar.getByRole("button", { name: new RegExp(`^${formatted} selected, `) }),
+      this.actionBar.getByRole("button", { name: new RegExp(`^${formatted}, .* selected: `) }),
     ).toBeVisible();
   }
 

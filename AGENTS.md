@@ -9,9 +9,10 @@ brief disagree, the brief wins and this file must be fixed.
 
 1. Before starting work, read `docs/progress/STATUS.md`, the current milestone plan in
    `docs/progress/`, and the sections of `docs/brief.md` relevant to the task. Read
-   `docs/architecture.md` before changing structure.
+   `docs/architecture.md`, and the topic file it links for the part you touch, before changing structure.
 2. Work milestone by milestone (brief section 16). Reviews follow `docs/progress/review-checklist.md`. A milestone starts only when the previous one meets
-   its acceptance criteria, its review is clean and it is tagged `<milestone>-done`.
+   its acceptance criteria, its review is clean and `docs/progress/STATUS.md` lists it as done
+   (there are no milestone tags).
 3. Never silently deviate from a hard constraint. If you believe one is wrong, write a proposed ADR in
    `docs/adr/` (status `Proposed`) explaining the problem and the alternative, then keep following the
    brief until the owner decides.
@@ -24,7 +25,9 @@ brief disagree, the brief wins and this file must be fixed.
      with options, recommendation, confidence, default and cost of change.
 5. If a port, contract or domain type turns out to be wrong, change it properly (code, docs, ADR) and
    list the change under "To confirm afterwards". Never work around it outside the ports.
-6. Update `docs/architecture.md` in the same change that alters the architecture.
+6. Update `docs/architecture.md` in the same change that alters the architecture: structure and rules
+   there, a part's details in its topic file under `docs/architecture/` (`architecture-doc.test.ts`
+   keeps the overview small).
 7. `pnpm check` must pass before every commit. Commits follow Conventional Commits.
 8. Never disable, skip or weaken tests, lint rules or architecture checks to make them pass. Fix flaky
    tests; never delete them.
@@ -34,14 +37,18 @@ brief disagree, the brief wins and this file must be fixed.
 
 ## Where things go
 
-| Path                    | Content                                                                                        |
-| ----------------------- | ---------------------------------------------------------------------------------------------- |
-| `docs/brief.md`         | Approved implementation brief. Change only with the owner's approval.                          |
-| `docs/architecture.md`  | Living overview of the system as built.                                                        |
-| `docs/adr/`             | Architecture decision records, `NNNN-kebab-title.md`, from `docs/adr/template.md`.             |
-| `docs/decisions-log.md` | Small decisions, one line each.                                                                |
-| `docs/testing.md`       | UI test rules, page objects and the `data-testid` registry.                                    |
-| `docs/progress/`        | `STATUS.md`, `open-questions.md`, milestone plans (`m1-plan.md`) and reviews (`m1-review.md`). |
+| Path                     | Content                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| `docs/brief.md`          | Approved implementation brief. Change only with the owner's approval.                          |
+| `docs/architecture.md`   | Living overview of the system as built, linking the topic files.                               |
+| `docs/architecture/`     | One file per topic with the details of a part (plugin hosts, layouts, stored state, ...).      |
+| `docs/adr/`              | Architecture decision records, `NNNN-kebab-title.md`, from `docs/adr/template.md`.             |
+| `docs/decisions-log.md`  | Small decisions, one line each.                                                                |
+| `docs/testing.md`        | UI test rules, page objects and the `data-testid` registry.                                    |
+| `docs/progress/`         | `STATUS.md`, `open-questions.md`, milestone plans (`m1-plan.md`) and reviews (`m1-review.md`). |
+| `docs/releasing.md`      | How to release the server line (`v*`) and the desktop line (`desktop-v*`), owner steps.        |
+| `docs/plugins.md`        | The plugin author's guide (SDK, manifest, capabilities, page builds).                          |
+| `THIRD-PARTY-NOTICES.md` | Where the licence texts of shipped third-party code are, and the LGPL source links.            |
 
 ## Architectural principles
 
@@ -80,6 +87,8 @@ brief disagree, the brief wins and this file must be fixed.
 15. **Process links only through `MessageTransport`** (ADR-0014). JSON messages carry plain JSON;
     binary data over about 1 MiB (file content) never goes into a message but through a binary
     stream. Plugin code in a job runs in a plugin sandbox process, never in the worker (ADR-0013).
+    Exception: the desktop app's Electron links (main process, core, windows) use message ports
+    behind `ChannelPort` with the same rules (ADR-0014 amendment 2026-12-23).
 16. **Structured paths** (ADR-0004). `VfsPath { rootId, mount?, segments[] }` on the wire and in
     storage; the escaped text form only for display and URLs. Never join names into path strings,
     never normalise names, keep names with invalid UTF-8 reversible.
@@ -98,6 +107,8 @@ apps/
   worker/          Entry point of a job worker process
   plugin-host/     Entry point of a plugin host process
   web/             React SPA (UI layer and browser adapters), PWA
+  desktop/         Electron desktop app: main process (window, `fdash:` scheme), preload, and the core
+                   process (the server's core composition in a utility process, IPC instead of HTTP)
 packages/
   domain/          Entities, value objects, domain services, domain errors. Pure TypeScript.
   application/     Use cases, port interfaces, JobCoordinator. Pure TypeScript.
@@ -106,41 +117,51 @@ packages/
                    DTO mapping, error bodies, event protocol; `wire` entry: domain to wire codecs (OQ-3 A)
   adapters-node/   Node.js implementations of application ports
   job-runtime/     Code executed inside worker processes
-  plugin-sdk/      Public semver API for plugin authors (entry points `server`, `web` and `testing`)
+  plugin-sdk/      Public semver API for plugin authors (entry points `server`, `web`, `testing`,
+                   `vite` for plugin page builds and `page/*` for the page theme and stylesheet)
   web-core/        Frontend model and logic without React
   ui-kit/          Presentational React components (props in, events out)
 plugins/           Built-in plugins, same format and SDK as external plugins
 templates/plugin/  Template for new plugins
 tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, architecture tests,
-                   Docker entrypoint and image checks (`tooling/docker`), startup measurement
+                   Docker entrypoint, runtime staging and image checks (`tooling/docker`), startup
+                   measurement, core benchmark (`tooling/bench`), desktop staging
+                   (`tooling/desktop`), release notes, tag and staged-tree checks (`tooling/release`),
+                   icon generation (`tooling/icon`), the preview (`tooling/preview`), WIT code
+                   generation and the Rust guest (`tooling/wit-*`), the Wasm test plugin
+spikes/            Throwaway spikes kept for reference (Electron, image codecs, OQ-6 plugins); not built
+                   by `pnpm check`
 deploy/            Deployment example of the README (Caddy, Authelia, fdash) and its verify script
 docs/              See "Where things go"
 ```
 
 ## Allowed imports
 
-| Package            | May import (workspace)                                                 | Must not import                                                                            |
-| ------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `domain`           | nothing                                                                | any workspace package, `node:*`, DOM, React, zod, any I/O library                          |
-| `application`      | `domain`                                                               | everything else, `node:*`, DOM, React, zod                                                 |
-| `contracts`        | nothing (third party: zod)                                             | any workspace package                                                                      |
-| `core-api`         | `domain`, `application`, `contracts` (third party: zod)                | `adapters-node`, `job-runtime`, `plugin-sdk`, web packages, apps, I/O built-ins            |
-| `adapters-node`    | `domain`, `application`, `contracts`, `core-api/wire`                  | `web-core`, `ui-kit`, any app, `plugin-sdk`, the `core-api` index                          |
-| `job-runtime`      | `domain`, `application`, `contracts`, `core-api/wire`, `adapters-node` | web packages, apps, the `core-api` index                                                   |
-| `plugin-sdk`       | `contracts`                                                            | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps                |
-| `web-core`         | `contracts`                                                            | React, DOM globals (use ports), Node packages, `ui-kit`, apps                              |
-| `ui-kit`           | nothing internal (third party: React, Radix, Tailwind)                 | any workspace package                                                                      |
-| `apps/server`      | `domain`, `application`, `contracts`, `core-api`, `adapters-node`      | `job-runtime`, web packages                                                                |
-| `apps/worker`      | `domain`, `contracts`, `adapters-node`, `job-runtime`                  | web packages, `apps/*`                                                                     |
-| `apps/plugin-host` | `contracts`, `adapters-node`                                           | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages                         |
-| `apps/web`         | `web-core`, `ui-kit`, `contracts`                                      | Node packages, `domain`, `application`, `plugin-sdk` (plugin UI runs in sandboxed iframes) |
-| `plugins/*`        | `plugin-sdk` only                                                      | everything else                                                                            |
+| Package            | May import (workspace)                                                              | Must not import                                                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `domain`           | nothing                                                                             | any workspace package, `node:*`, DOM, React, zod, any I/O library                                                              |
+| `application`      | `domain`                                                                            | everything else, `node:*`, DOM, React, zod                                                                                     |
+| `contracts`        | nothing (third party: zod)                                                          | any workspace package                                                                                                          |
+| `core-api`         | `domain`, `application`, `contracts` (third party: zod)                             | `adapters-node`, `job-runtime`, `plugin-sdk`, web packages, apps, I/O built-ins                                                |
+| `adapters-node`    | `domain`, `application`, `contracts`, `core-api/wire`                               | `web-core`, `ui-kit`, any app, `plugin-sdk`, the `core-api` index                                                              |
+| `job-runtime`      | `domain`, `application`, `contracts`, `core-api/wire`, `adapters-node`              | web packages, apps, the `core-api` index                                                                                       |
+| `plugin-sdk`       | `contracts`                                                                         | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps                                                    |
+| `web-core`         | `contracts`                                                                         | React, DOM globals (use ports), Node packages, `ui-kit`, apps                                                                  |
+| `ui-kit`           | nothing internal (third party: React, Radix, Tailwind)                              | any workspace package                                                                                                          |
+| `apps/server`      | `domain`, `application`, `contracts`, `core-api`, `adapters-node`                   | `job-runtime`, web packages                                                                                                    |
+| `apps/worker`      | `domain`, `contracts`, `adapters-node`, `job-runtime`                               | web packages, `apps/*`                                                                                                         |
+| `apps/plugin-host` | `contracts`, `adapters-node`                                                        | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages                                                             |
+| `apps/web`         | `web-core`, `ui-kit`, `contracts`                                                   | Node packages, `domain`, `application`, `plugin-sdk` (plugin UI runs in sandboxed iframes)                                     |
+| `apps/desktop`     | `domain`, `application`, `contracts`, `core-api`, `server` (`core-host` entry only) | `adapters-node`, `job-runtime`, `plugin-sdk`, web packages; its main process (`main`, `preload`, `shared`) nothing of the core |
+| `plugins/*`        | `plugin-sdk` only                                                                   | everything else                                                                                                                |
 
 Additional rules:
 
 - No deep imports across packages. Each package exposes its public API through `src/index.ts`
-  (`plugin-sdk` through `server`, `web` and `testing`, its test harness; `application` and `web-core` also through `testing` for in-memory fakes;
-  `adapters-node` also through `server`, its persistence adapters, for `apps/server` only; `core-api`
+  (`plugin-sdk` through `server`, `web`, `testing`, its test harness, `vite`, its page build
+  config, and the static `page/*` files; `application` and `web-core` also through `testing` for in-memory fakes;
+  `adapters-node` also through `server`, its persistence adapters, for `apps/server` only;
+  `apps/server` through `core-host`, the core composition, for `apps/desktop` only; `core-api`
   also through `wire`, the domain to wire codecs, the only part `adapters-node` and `job-runtime` use).
 - `contracts` knows nothing about the domain. DTO to domain mapping lives in `core-api`: its request
   handlers map API DTOs, its `wire` codecs serve every boundary (worker IPC, stored jobs).
@@ -149,6 +170,8 @@ Additional rules:
   (`createCoreApi`, a handler per route name). `apps/server` keeps only the Fastify glue: headers,
   CSRF and Origin, status codes, streamed bodies, WebSocket frames, static files. A new route is a
   contract plus a handler in `core-api/src/handlers/` (or a stream handler and its HTTP route).
+  The web client's call of a JSON route is derived from its contract (web-core `RouteCalls`), never
+  written by hand (`derived-client.test.ts`).
 - Runtime interfaces that plugins program against are types in `contracts`; `plugin-sdk` re-exports
   them; `apps/plugin-host` and `job-runtime` implement them without importing `plugin-sdk`.
 - Inside `apps/web`, only files under `src/infrastructure/` may use `fetch`, `WebSocket`,
@@ -170,10 +193,26 @@ Additional rules:
   process `*.process.test.ts`.
 - `pnpm check:module-removal <name>`: proves a feature module can be removed (see "Features are
   modules"); run it after changing a module or its extension points.
-- `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile).
-- `pnpm measure:startup`: median cold start to health and to the first 10,000-entry listing against
-  budgets (needs `tsc -b`; docs/testing.md "Startup measurement"). Docker image checks:
-  `tooling/docker/check-image.sh <image>`; deployment example: `deploy/verify.sh`.
+- `pnpm test:e2e`: Playwright in Chromium (desktop and one Android profile);
+  `pnpm test:e2e:parallel` runs it in parts side by side on a larger machine (docs/testing.md).
+- `pnpm test:e2e:desktop`: Playwright driving the Electron app (`xvfb-run -a` on Linux; with
+  `FDASH_DESKTOP_EXECUTABLE` a packaged app; docs/testing.md "Desktop app").
+- `pnpm --filter @fdash-app/desktop package:local <targets>`: build, stage and package the desktop
+  app exactly as the release workflow does (`tooling/desktop/package-desktop.mjs`, with the
+  AppImage size budget); `stage`, `package` and `start` are its single steps and the start from
+  source (docs/releasing.md "Desktop line").
+- `pnpm release:check-tag <tag>`, `pnpm release:notes <tag> [--to <ref>]`: check a release tag
+  against its version, preview the release notes (`tooling/release`, docs/releasing.md).
+- `pnpm icons`: regenerate the app and PWA icons from the logo (`tooling/icon`).
+- `pnpm measure:plugin-memory`: resident memory of plugin host processes (needs `tsc -b`;
+  docs/progress/m6-performance.md).
+- `pnpm measure:startup`: median cold start to health, to the first 10,000-entry listing and to its
+  first file drawn in the web app, against budgets (needs `tsc -b`, the web build and Chromium;
+  docs/testing.md "Startup measurement"). Docker image checks: `tooling/docker/check-image.sh <image>`;
+  deployment example: `deploy/verify.sh`.
+- `pnpm bench:core`: black-box core benchmark over the HTTP and WebSocket API, with PSS and CPU of
+  every core process (needs `tsc -b`; run under the heavy lock; docs/benchmarks.md). Not in
+  `pnpm check`; `--smoke` runs in the process suite; `--compare a.json b.json` compares two cores.
 - `pnpm dev`: server, worker build watch and web dev server together.
 - `pnpm format`: apply Biome formatting.
 - `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`
@@ -210,14 +249,17 @@ Additional rules:
 - Licences (ADR-0030): every `package.json` carries its SPDX `license`: `AGPL-3.0-or-later`, except
   `contracts` and `plugin-sdk` (and `templates/plugin`), which are `Apache-2.0` and never depend on
   an AGPL package (`tooling/architecture/src/licenses.test.ts`). Contributors sign `CLA.md`.
-- Tests that spawn processes write under `.test-tmp/` and keep Vitest at no more than 3 workers (the
-  OS temp directory may be memory-backed).
+- Tests that spawn processes write under `.test-tmp/` (the OS temp directory may be memory-backed).
+  Vitest takes its number of workers from the machine (`testWorkers`: 3 on small ones and in CI, up
+  to 8); `FDASH_TEST_WORKERS` overrides it when heavy runs share the machine.
 
 ## Styling
 
 - Styles live in the components: Tailwind utility classes in JSX (`cn()`, `cva` variants). No
   per-component or global style files; the only `.css` file is `packages/ui-kit/src/theme.css`,
   holding the Tailwind imports, `@theme` tokens and the html/body/#root base, never class selectors.
+  Plugin pages are not the app: they link the SDK's `packages/plugin-sdk/page/fdash-page.css`
+  (their shared base) and add their own rules in the page, never restyling its selectors.
 - Design tokens are CSS variables named `--fd-*` (colours, fonts, spacing, radius, density). Use
   them through Tailwind utilities; never hard-code colours or sizes (`[13px]`, `[0.3rem]`,
   `[1em]`, `#fff`, `rgb(...)`) in class names: a width or padding is a token (`--fd-dialog-width`,
@@ -234,7 +276,7 @@ Additional rules:
   `ui-kit/src/density.ts`, compared with the tokens by a test.
 - Runtime values are custom properties set inline (`style={{ "--offset": ... }}`); inline styles
   set nothing else (also not in the virtualised list).
-- Apps build UI only from `ui-kit` primitives (`Button`, `IconButton`, `Dialog`, `Sheet`, `Menu`,
+- Apps build UI only from `ui-kit` primitives (`Button`, `IconButton`, `Modal`, `Menu`,
   `Toolbar`, `Splitter`, ...), never from raw `<button>`, `<dialog>` or `role="menu"`; a new kind
   of control is a new primitive. Radix is imported only in `packages/ui-kit`.
 - An icon button inside a larger element (a tab's X, a job tile's Start, Retry or X) is the ui-kit
@@ -260,8 +302,8 @@ Additional rules:
 ## Features are modules
 
 Optional features (type to filter is the first) are modules, so each can be changed, switched off
-or removed in one place (owner decision 2026-12-21, ADR-0031; `docs/architecture.md` "Features are
-modules"). Core or feature: a part is core when the app is not a working file manager without it
+or removed in one place (owner decision 2026-12-21, ADR-0031;
+`docs/architecture/modules.md`). Core or feature: a part is core when the app is not a working file manager without it
 or other parts depend on it (extended in the core, with an ADR); anything else is a feature. ADR-0031
 lists the approved split.
 
@@ -293,6 +335,10 @@ lists the approved split.
   behaviour is decided in web-core (commands get the layout in their context); input changes
   styles through `fine:`/`coarse:` tokens, and where it changes the element or a number the choice
   sits in one ui-kit primitive (`Modal`, `Menu`, `FileList`).
+- The input is decided once, by web-core `decideInput` (type `InputMode`, never `"fine" | "coarse"`
+  spelt out); what depends on it is one web-core function (`renameUi`, `needsTouchLayout`) or one
+  ui-kit primitive. apps/web shows every modal view with `Modal` (a sheet on coarse input, a dialog
+  on fine), never `Dialog` or `Sheet` directly, unless listed with a reason in `DIALOG_ALLOW_LIST`.
 - What headers, bars and menus offer is data from web-core (`functionKeyItems`, `actionBarItems`,
   `menuEntries` with shortcut hints from the keymap, the header's app menu `app` among them);
   components draw it and run commands by id. Never pass a literal array as the `items` of `Menu`.
@@ -315,6 +361,9 @@ UI tests (brief 15.2, `docs/testing.md`):
 - End-to-end specs use only page objects from `e2e/pages/`; selectors live only there.
 - Tests run in English. A missing role or name is an accessibility bug: fix it instead of adding a
   `data-testid`.
+- End-to-end tests never wait for real time or an animation (owner decision 2026-12-22): motion is
+  off, holds and delays move the page's clock (`page.clock.runFor`), waits are for a state; no
+  `waitForTimeout` or timers in e2e code (lint-enforced; docs/testing.md "Time and motion").
 
 Every layer has tests as described in brief section 15.2: pure unit and property tests for `domain`;
 in-memory adapters for every use case in `application`; real temp directories and a real SQLite file

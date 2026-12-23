@@ -30,11 +30,15 @@ export function TileActionButton({
   action,
   size,
   onClick,
+  tabIndex,
 }: {
   readonly action: TileAction;
   readonly size?: ButtonSize;
   readonly onClick: () => void;
+  /** -1 keeps it out of the tab order (a jobs list row without the list's roving stop). */
+  readonly tabIndex?: number;
 }) {
+  const tab = tabIndex === undefined ? {} : { tabIndex };
   const variant = action.tone === "primary" ? "primary" : undefined;
   if (action.icon !== undefined || action.text === undefined) {
     return (
@@ -43,6 +47,7 @@ export function TileActionButton({
         variant={variant ?? "ghost"}
         disabled={action.disabled === true}
         onClick={onClick}
+        {...tab}
       >
         <Icon name={action.icon ?? "discard"} />
       </IconButton>
@@ -55,6 +60,7 @@ export function TileActionButton({
       aria-label={action.label === action.text ? undefined : action.label}
       disabled={action.disabled === true}
       onClick={onClick}
+      {...tab}
     >
       {action.text}
     </Button>

@@ -46,10 +46,15 @@ function setup(fail = false) {
       ok: true as const,
       value: { shape: "document" as const, key: "folder-download", ...stored },
     })),
-    saveUserDocument: vi.fn(async (_key: string, value: typeof stored.value, revision: number) => {
-      stored = { revision: revision + 1, value };
-      return { ok: true as const, value: { shape: "document" as const, key: "folder-download", ...stored } };
-    }),
+    saveUserDocument: vi.fn(
+      async ({ body: { value }, revision }: { body: { value: unknown }; revision: number }) => {
+        stored = { revision: revision + 1, value: value as typeof stored.value };
+        return {
+          ok: true as const,
+          value: { shape: "document" as const, key: "folder-download", ...stored },
+        };
+      },
+    ),
   };
   const fetched: string[] = [];
   const notices: string[] = [];
@@ -74,9 +79,7 @@ describe("folder download in the shell", () => {
     if (format !== undefined) runtime.download([photos], format);
     await vi.waitFor(() => expect(fetched).toEqual(["/api/v1/jobs/d1/download"]));
     expect(client.createDownloadJob).toHaveBeenCalledWith({
-      sources: [photos],
-      pluginId: "acme-tar",
-      operationId: "tar",
+      body: { sources: [photos], pluginId: "acme-tar", operationId: "tar" },
     });
     expect(reloads).toEqual(["jobs"]);
   });
@@ -99,15 +102,13 @@ describe("folder download in the shell", () => {
     if (zip !== undefined) runtime.choose(zip, true);
     expect(runtime.overlay()).toBeNull();
     await vi.waitFor(() => expect(fetched).toHaveLength(1));
-    expect(client.createDownloadJob).toHaveBeenCalledWith(
-      expect.objectContaining({ pluginId: "archive-zip" }),
-    );
+    expect(client.createDownloadJob.mock.calls.at(-1)).toMatchObject([{ body: { pluginId: "archive-zip" } }]);
     await vi.waitFor(() =>
-      expect(client.saveUserDocument).toHaveBeenCalledWith(
-        "folder-download",
-        { defaultFormat: { pluginId: "archive-zip", operationId: "pack" } },
-        0,
-      ),
+      expect(client.saveUserDocument).toHaveBeenCalledWith({
+        params: { key: "folder-download" },
+        body: { value: { defaultFormat: { pluginId: "archive-zip", operationId: "pack" } } },
+        revision: 0,
+      }),
     );
     await vi.waitFor(() => expect(runtime.formats()[0]?.pluginId).toBe("archive-zip"));
     stop();

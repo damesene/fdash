@@ -32,7 +32,12 @@ class ManualTimers implements WorkerTimers {
 function setup() {
   const [supervisor, worker] = createTransportPair();
   const sent: { type: string; [key: string]: unknown }[] = [];
-  supervisor.onMessage((message) => sent.push(WorkerToSupervisorSchema.parse(message)));
+  supervisor.onMessage((raw) => {
+    const message = WorkerToSupervisorSchema.parse(raw);
+    sent.push(message);
+    // The supervisor stores the steps about to begin and lets the worker go on.
+    if (message.type === "stepsIntended") supervisor.send({ type: "intentsRecorded", batch: message.batch });
+  });
   const timers = new ManualTimers();
   const exits: number[] = [];
   const clock = new FakeClock(1000);
@@ -98,7 +103,7 @@ function startPlan(
       ],
       writeFileStreams,
       plugins: [],
-      completedSteps: [],
+      recordedSteps: [],
       verifyCrossDeviceMoveWithChecksum: false,
     },
     heartbeatIntervalMs: 2000,
@@ -264,7 +269,7 @@ describe("WorkerRuntime", () => {
     });
   });
 
-  it("asks for further pages of completed steps and runs only after the last one", async () => {
+  it("asks for further pages of recorded steps and runs only after the last one", async () => {
     const { channel, media } = setup();
     const plan = startPlan([
       copy("/media/a.txt", "/media/out/a.txt"),
@@ -272,10 +277,10 @@ describe("WorkerRuntime", () => {
     ]);
     await channel.deliver({
       ...plan,
-      job: { ...plan.job, completedSteps: ["0:"], moreCompletedSteps: true },
+      job: { ...plan.job, recordedSteps: [{ ref: "0:", status: "done" }], moreRecordedSteps: true },
     });
-    expect(channel.sent.map((message) => message.type)).toEqual(["ready", "nextCompletedSteps"]);
-    await channel.deliver({ type: "completedSteps", refs: ["1:"], more: false });
+    expect(channel.sent.map((message) => message.type)).toEqual(["ready", "nextRecordedSteps"]);
+    await channel.deliver({ type: "recordedSteps", steps: [{ ref: "1:", status: "done" }], more: false });
     expect(channel.sent.at(-1)).toEqual({ type: "result", status: "succeeded" });
     expect(channel.sent.some((message) => message.type === "stepStarted")).toBe(false);
     expect(unwrap(await media.list(p("/media/out"))).entries).toEqual([]);
@@ -306,9 +311,9 @@ describe("WorkerRuntime", () => {
     expect(exits).toEqual([WORKER_EXIT_CODES.completed]);
   });
 
-  it("refuses completed steps it did not ask for", async () => {
+  it("refuses recorded steps it did not ask for", async () => {
     const { channel, exits } = setup();
-    await channel.deliver({ type: "completedSteps", refs: [], more: false });
+    await channel.deliver({ type: "recordedSteps", steps: [], more: false });
     expect(exits).toEqual([WORKER_EXIT_CODES.protocolError]);
   });
 

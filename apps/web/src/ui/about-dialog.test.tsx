@@ -51,4 +51,19 @@ describe("AboutDialog", () => {
       Licence: "AGPL-3.0-or-later",
     });
   });
+
+  it("names the desktop app's version and the core's in the desktop app", async () => {
+    renderWithApp(<AboutDialog onClose={() => undefined} desktopVersion="0.1.0" />, {
+      health: async () => ({ ok: true, value: { status: "ok", version: "dev" } }),
+    });
+    const dialog = screen.getByRole("dialog", { name: "About fdash" });
+    await waitFor(() => expect(details(dialog).Core).toBe("dev"));
+    expect(details(dialog)).toEqual({
+      Author: "Ondřej Slíva",
+      "Desktop app": "0.1.0",
+      Core: "dev",
+      API: API_VERSION,
+      Licence: "AGPL-3.0-or-later",
+    });
+  });
 });

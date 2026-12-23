@@ -1,15 +1,23 @@
-import type { JobListFilter, JobLogEntry, JobReport, JobRepository } from "@fdash-app/application";
+import type {
+  JobListFilter,
+  JobLogEntry,
+  JobReport,
+  JobRepository,
+  RecordedStepPage,
+  RecordedStepPageRequest,
+} from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
   err,
+  type IntendedStep,
   type Job,
   type JobId,
   type JobStatus,
   type JobStep,
   ok,
+  type RecordedStep,
   type Result,
-  type StepRef,
 } from "@fdash-app/domain";
 import { decodeColumn, encodeColumn, REPORT_FORMAT } from "./job-codec.ts";
 import {
@@ -18,10 +26,12 @@ import {
   jobFromRow,
   jobRowValues,
   type KeptColumns,
+  recordedStepFromRow,
   stepFromRow,
 } from "./job-row.ts";
 import { migrate } from "./migrations.ts";
 import type { SqliteDatabase } from "./sqlite-database.ts";
+import { intentToColumn } from "./step-intent-codec.ts";
 
 /** Log lines kept per job; older lines are dropped. */
 export const MAX_LOG_LINES_PER_JOB = 1000;
@@ -129,8 +139,9 @@ export class SqliteJobRepository implements JobRepository {
       const insert = this.#db.connection.prepare(
         `INSERT INTO job_steps (job_id, seq, ref, operation_index, source, target, status, bytes, error_code)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (job_id, ref) DO UPDATE SET seq = excluded.seq, status = excluded.status,
-           bytes = excluded.bytes, error_code = excluded.error_code`,
+         ON CONFLICT (job_id, ref) DO UPDATE SET seq = excluded.seq, source = excluded.source,
+           target = excluded.target, status = excluded.status, bytes = excluded.bytes,
+           error_code = excluded.error_code, intent_json = NULL`,
       );
       this.#db.transaction(() => {
         for (const step of steps) {
@@ -150,20 +161,60 @@ export class SqliteJobRepository implements JobRepository {
     });
   }
 
-  async completedStepRefs(jobId: JobId): Promise<Result<ReadonlySet<StepRef>, DomainError>> {
-    const rows = this.#query(() =>
-      this.#db.connection
-        .prepare("SELECT ref FROM job_steps WHERE job_id = ? AND status IN ('done', 'skipped')")
-        .all(jobId),
-    );
-    if (!rows.ok) return rows;
-    return ok(new Set(rows.value.map((row) => row.ref as StepRef)));
+  async saveIntents(jobId: JobId, steps: readonly IntendedStep[]): Promise<Result<void, DomainError>> {
+    return this.#run(() => {
+      const insert = this.#db.connection.prepare(
+        `INSERT INTO job_steps (job_id, seq, ref, operation_index, source, target, status, bytes, intent_json)
+         VALUES (?, 0, ?, ?, ?, ?, 'started', 0, ?)
+         ON CONFLICT (job_id, ref) DO UPDATE SET seq = 0, source = excluded.source,
+           target = excluded.target, status = 'started', bytes = 0, error_code = NULL,
+           intent_json = excluded.intent_json`,
+      );
+      this.#db.transaction(() => {
+        for (const step of steps) {
+          insert.run(
+            jobId,
+            step.ref,
+            step.operationIndex,
+            step.source.toString(),
+            step.target.toString(),
+            intentToColumn(step.intent),
+          );
+        }
+      });
+    });
   }
 
-  /** Recorded steps of a job in order (for the job details view and tests). */
+  /**
+   * Keyset paging over the `job_steps_recorded` index (F-07): `ref > after ORDER BY ref`, one row
+   * more than the page to know whether another follows. The cost of a page does not grow with the
+   * pages before it.
+   */
+  async recordedSteps(
+    jobId: JobId,
+    page: RecordedStepPageRequest,
+  ): Promise<Result<RecordedStepPage, DomainError>> {
+    const limit = Math.max(1, Math.floor(page.limit));
+    const rows = this.#query(() =>
+      this.#db.connection
+        .prepare(
+          `SELECT ref, status, target, intent_json FROM job_steps
+           WHERE job_id = ? AND status IN ('started', 'done', 'skipped') AND ref > ?
+           ORDER BY ref LIMIT ?`,
+        )
+        .all(jobId, page.after ?? "", limit + 1),
+    );
+    if (!rows.ok) return rows;
+    const steps: RecordedStep[] = rows.value.slice(0, limit).map(recordedStepFromRow);
+    return ok({ steps, more: rows.value.length > limit });
+  }
+
+  /** Ended steps of a job in order (for the job details view and tests). */
   async steps(jobId: JobId): Promise<Result<readonly JobStep[], DomainError>> {
     const rows = this.#query(() =>
-      this.#db.connection.prepare("SELECT * FROM job_steps WHERE job_id = ? ORDER BY seq").all(jobId),
+      this.#db.connection
+        .prepare("SELECT * FROM job_steps WHERE job_id = ? AND status <> 'started' ORDER BY seq")
+        .all(jobId),
     );
     if (!rows.ok) return rows;
     return ok(rows.value.map(stepFromRow));

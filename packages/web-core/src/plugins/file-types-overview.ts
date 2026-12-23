@@ -1,4 +1,5 @@
 import type { PluginDto } from "@fdash-app/contracts";
+import type { InputMode } from "../layout/layout-policy.ts";
 import { fileTypeTable } from "./file-types.ts";
 import { viewersFor } from "./viewers.ts";
 
@@ -10,6 +11,18 @@ export interface FileTypeViewer {
   readonly defaultFor: readonly string[];
 }
 
+/**
+ * One content rule of a type (ADR-0034) as the page explains it: the core's text test, or bytes
+ * (lower-case hex) that must be at offsets; the higher priority wins, then the longer match.
+ */
+export type ContentRuleSummary =
+  | { readonly kind: "text"; readonly priority: number }
+  | {
+      readonly kind: "magic";
+      readonly priority: number;
+      readonly bytes: readonly { readonly offset: number; readonly hex: string }[];
+    };
+
 /** One file type as the read-only "File types" page shows it (OQ-11). */
 export interface FileTypeOverview {
   readonly id: string;
@@ -17,6 +30,8 @@ export interface FileTypeOverview {
   readonly iconSvg: string;
   readonly extensions: readonly string[];
   readonly mimeTypes: readonly string[];
+  /** Its content rules, highest priority first (none: only the name tells the type). */
+  readonly content: readonly ContentRuleSummary[];
   /** The plugin that declares the type. */
   readonly pluginName: string;
   readonly builtin: boolean;
@@ -29,14 +44,14 @@ export interface FileTypeOverview {
 
 export interface FileTypesQuery {
   /** `coarse` leaves out viewers without touch layouts, as on this device. */
-  readonly input: "fine" | "coarse";
+  readonly input: InputMode;
   /** The user's "Always use" choices: extension (`.log`) to viewer id. */
   readonly choices: Readonly<Record<string, string>>;
 }
 
 /**
  * What the system knows about files (OQ-11, owner decision 2026-12-22), read only: every file type
- * of the enabled plugins with its extensions, MIME types and plugin, and the viewers that open its
+ * of the enabled plugins with its extensions, MIME types, content rules (ADR-0034) and plugin, and the viewers that open its
  * files, each marked with the extensions it opens by default. Defaults come from `viewersFor`, so
  * they follow the user's "Always use" choices exactly as opening a file does. Sorted by title.
  */
@@ -65,6 +80,14 @@ export function fileTypesOverview(plugins: readonly PluginDto[], query: FileType
         iconSvg: type.iconSvg,
         extensions: type.extensions,
         mimeTypes: type.mimeTypes,
+        content: (type.content ?? [])
+          .map(
+            (rule): ContentRuleSummary =>
+              rule.magic === undefined
+                ? { kind: "text", priority: rule.priority }
+                : { kind: "magic", priority: rule.priority, bytes: rule.magic },
+          )
+          .sort((a, b) => b.priority - a.priority),
         pluginName: names.get(type.pluginId) ?? type.pluginId,
         builtin: type.builtin,
         viewers: [...viewers].map(([id, viewer]) => ({ id, ...viewer })),

@@ -9,7 +9,8 @@ test("draws the File types plugin's icons in the two-line rows", async ({ page }
   const app = new FdashApp(page);
   await app.openSingle();
   await app.single.goTo("/work/media");
-  await app.single.expectTypeIcons(["a-red.png", "guide.pdf", "song.mp3"], ["album.jpg", "data.bin"]);
+  // The SVG: pictures a rendition plugin covers may show thumbnails in place of their icons.
+  await app.single.expectTypeIcons(["c-shape.svg", "guide.pdf", "song.mp3"], ["album.jpg", "data.bin"]);
 });
 
 /**
@@ -27,7 +28,7 @@ test("shows each file type with its viewers on a phone", async ({ page }) => {
     Viewers: "PDF viewer (default for .pdf)",
   });
   await fileTypes.expectFacts("Text", {
-    Viewers: "Text viewer (default for .txt, .md, .nfo, .srt, .csv); Log viewer (default for .log)",
+    Viewers: "Text viewer (default for .txt, .md, .nfo, .srt, .csv, .ts); Log viewer (default for .log)",
   });
   await fileTypes.close();
   await app.settings.cancel();

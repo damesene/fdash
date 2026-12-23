@@ -1,4 +1,4 @@
-import { Button, Dialog, FieldGroup, Input } from "@fdash-app/ui-kit";
+import { Button, FieldGroup, Input, Modal } from "@fdash-app/ui-kit";
 import { type KeymapBindings, nameCollator, type ShortcutCommand } from "@fdash-app/web-core";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,7 +28,7 @@ export function ShortcutsDialog({ commands, keymap, saving, onSave, onClose }: S
   const titleOf = (commandId: string) =>
     commands.find((command) => command.id === commandId)?.title ?? commandId;
   return (
-    <Dialog
+    <Modal
       title={t("shortcuts.title")}
       onClose={onClose}
       onSubmit={() => onSave(editor.overrides)}
@@ -53,6 +53,7 @@ export function ShortcutsDialog({ commands, keymap, saving, onSave, onClose }: S
         />
         <Button onClick={editor.resetAll}>{t("shortcuts.resetAll")}</Button>
       </div>
+      <p className="m-0 text-muted-fg">{t("shortcuts.tabHelp")}</p>
       {editor.sections.length === 0 ? <p className="m-0 text-muted-fg">{t("shortcuts.noMatch")}</p> : null}
       {editor.sections.map((section) => (
         <FieldGroup key={section.group} label={t(`shortcuts.groups.${section.group}`)} boxed>
@@ -70,6 +71,6 @@ export function ShortcutsDialog({ commands, keymap, saving, onSave, onClose }: S
           </ul>
         </FieldGroup>
       ))}
-    </Dialog>
+    </Modal>
   );
 }

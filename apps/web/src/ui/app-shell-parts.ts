@@ -6,6 +6,7 @@ import {
   type CommandMenuKind,
   type CommandRegistry,
   commandLook,
+  type InputMode,
   inSelectionMode,
   type JobsContext,
   type Keymap,
@@ -39,7 +40,10 @@ export type AppContext = JobsContext &
   ShellCommandContext &
   StatusCommandContext &
   PluginCommandContext &
-  ViewerCommandContext;
+  ViewerCommandContext & {
+    /** Always known in the app: `decideInput` decided it. */
+    readonly input: InputMode;
+  };
 
 /**
  * The menu or sheet the shell has open: a menu of commands (a popup at `anchor` on fine input;

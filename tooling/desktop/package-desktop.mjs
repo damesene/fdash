@@ -1,0 +1,61 @@
+// Builds, stages and packages the desktop app exactly as the release workflow does
+// (`.github/workflows/release.yml`, job desktop-build, runs this script; docs/releasing.md
+// "Desktop line"), so a local package has the size and content of the released one:
+//
+// 1. `pnpm build` with `VITE_FDASH_BUILD` = the root version (the core the app embeds);
+// 2. `stage-desktop.mjs` into apps/desktop/stage (bundled runtime files outside app.asar);
+// 3. electron-builder with the given targets, unsigned, into apps/desktop/release;
+// 4. the AppImage against its size budget, when one was built.
+//
+// Run from the repo root after `pnpm install`: `pnpm --filter @fdash-app/desktop package:local -- --linux AppImage deb`.
+//
+// Usage: node tooling/desktop/package-desktop.mjs [--skip-build] <electron-builder targets>...
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { emptyOutputFolder } from "../release/src/output-folder.ts";
+
+/**
+ * The AppImage's budget in bytes: 149 MB when measured on 2026-12-23 (Electron, the core, the
+ * built-in plugins with wasm-vips). A dependency tree
+ * that slips back in is caught earlier, by the staging's `check-stage`.
+ */
+const APPIMAGE_BUDGET = 170 * 1024 * 1024;
+
+const args = process.argv.slice(2);
+const skipBuild = args.includes("--skip-build");
+const targets = args.filter((arg) => arg !== "--skip-build" && arg !== "--");
+if (!existsSync("pnpm-workspace.yaml")) {
+  console.error("Run from the repository root.");
+  process.exit(2);
+}
+const coreVersion = JSON.parse(readFileSync("package.json", "utf8")).version;
+
+/**
+ * Runs a command. pnpm is a .cmd on Windows and needs the shell there; Node never goes through it,
+ * since the shell would split its path at a space (`C:\Program Files\...`).
+ */
+function run(command, commandArgs, options = {}) {
+  console.log(`> ${command} ${commandArgs.join(" ")}`);
+  const shell = process.platform === "win32" && command === "pnpm";
+  execFileSync(command, commandArgs, { stdio: "inherit", shell, ...options });
+}
+
+if (!skipBuild) run("pnpm", ["build"], { env: { ...process.env, VITE_FDASH_BUILD: coreVersion } });
+run(process.execPath, ["tooling/desktop/stage-desktop.mjs", "apps/desktop/stage"]);
+const release = await emptyOutputFolder("apps/desktop/release", resolve("."));
+run(
+  "pnpm",
+  ["exec", "electron-builder", "--config", "electron-builder.config.cjs", "--publish", "never", ...targets],
+  { cwd: "apps/desktop", env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false" } },
+);
+
+for (const name of readdirSync(release).filter((file) => file.endsWith(".AppImage"))) {
+  const size = statSync(join(release, name)).size;
+  const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  console.log(`${name}: ${megabytes(size)} (budget ${megabytes(APPIMAGE_BUDGET)})`);
+  if (size > APPIMAGE_BUDGET) {
+    console.error(`${name} is over its size budget (docs/releasing.md "Desktop line")`);
+    process.exit(1);
+  }
+}

@@ -10,7 +10,8 @@ export function coreHandlers({
 }: HandlerContext): Pick<JsonHandlers, "health" | "me" | "listRoots"> {
   return {
     health: () => ok({ status: "ok", version }),
-    me: ({ identity }) => ok(toUserDto(identity)),
+    me: ({ identity }) =>
+      ok({ ...toUserDto(identity), limits: { maxUploadFileBytes: core.limits.maxUploadBytes } }),
     listRoots: async ({ identity }) =>
       ok({ roots: (await core.useCases.listRoots.execute(identity)).map(toRootDto) }),
   };

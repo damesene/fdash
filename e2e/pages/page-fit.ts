@@ -123,7 +123,7 @@ export class PageFit {
     return [
       page.getByRole("banner", hidden),
       page.getByRole("main", hidden),
-      page.getByRole("tablist", hidden),
+      page.getByTestId("tab-strip-scroller"),
       page.getByRole("toolbar", { name: "Function keys", ...hidden }),
       page.getByRole("toolbar", { name: "Actions", ...hidden }),
     ];

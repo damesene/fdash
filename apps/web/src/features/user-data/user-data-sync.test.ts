@@ -28,7 +28,13 @@ describe("per-user data kept current for modules", () => {
     let stored = { revision: 0, value: { browsing: [] as string[], selection: [] as string[] } };
     const client = {
       getUserData: async () => ({ ok: true, value: { shape: "document", key: "notes", ...stored } }),
-      saveUserDocument: async (_key: string, value: typeof stored.value, revision: number) => {
+      saveUserDocument: async ({
+        body: { value },
+        revision,
+      }: {
+        body: { value: typeof stored.value };
+        revision: number;
+      }) => {
         stored = { revision: revision + 1, value };
         return { ok: true, value: { shape: "document", key: "notes", ...stored } };
       },
@@ -55,7 +61,10 @@ describe("per-user data kept current for modules", () => {
     expect(sets.items.map((item) => item.value.rootId)).toEqual(["media"]);
     const backup = { rootId: "backup", segments: [] };
     expect(await sets.save("b", backup)).toBeNull();
-    expect(saveUserDataItem).toHaveBeenCalledWith("sets", "b", backup, undefined);
+    expect(saveUserDataItem).toHaveBeenCalledWith({
+      params: { key: "sets", id: "b" },
+      body: { value: backup },
+    });
     await settle();
     expect(getUserData).toHaveBeenCalledTimes(2);
     stop();

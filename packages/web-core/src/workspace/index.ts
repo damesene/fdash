@@ -3,11 +3,8 @@
 export { mountsInUse } from "./mounts.ts";
 export {
   currentPageIndex,
-  INITIAL_PAGER_VIEW,
   type NewTabOptions,
   type Page,
-  type PagerView,
-  PLACES_PAGER_VIEW,
   pages,
   pagesToRender,
   type StripItem,
@@ -17,6 +14,14 @@ export {
   stripNeighbour,
   stripTabIds,
 } from "./single-layout.ts";
+export {
+  insertionMarker,
+  type StripTabBox,
+  type TabDropOutcome,
+  type TabInsertion,
+  tabDropOutcome,
+  tabSlotAt,
+} from "./tab-move.ts";
 export { isWithin } from "./trail.ts";
 export { HISTORY_LIMIT, workspaceReducer } from "./workspace.ts";
 export * from "./workspace-layout.ts";
@@ -29,6 +34,7 @@ export {
   DEFAULT_TAB_DEFAULTS,
   type EntryNameDto,
   findTab,
+  folderOf,
   type NewTab,
   type PanelIndex,
   type PanelState,
@@ -40,7 +46,9 @@ export {
   sameName,
   type TabDefaults,
   type TabLocation,
+  type TabSlot,
   type TabState,
+  tabFolders,
   type ViewMode,
   type WorkspaceAction,
   type WorkspaceState,

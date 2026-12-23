@@ -5,6 +5,13 @@ packages:
   - templates/plugin
   - tooling/architecture
   - tooling/wit-codegen
+  - tooling/release
+  - tooling/bench
+# Build scripts of dependencies run only when listed here. electron-builder depends on the Squirrel
+# installer for Windows, whose script fdash never needs (Windows builds use NSIS); Electron itself
+# has no install script (it downloads its binary on first use).
+allowBuilds:
+  electron-winstaller: false
 minimumReleaseAgeExclude:
   - globster@1.0.2
   - knip@6.57.0
@@ -20,3 +27,13 @@ overrides:
   "@bytecodealliance/jco-transpile>@bytecodealliance/preview2-shim": "-"
   "@bytecodealliance/jco-transpile>@bytecodealliance/preview3-shim": "-"
   "@bytecodealliance/jco-transpile>@bytecodealliance/jco-cm-runtime": "-"
+  # electron-builder 26.18 (app-builder-lib, and node-gyp through @electron/rebuild) still asks for
+  # tar 7, which has a high advisory (UnpackSync never completes after a failing entry, patched in
+  # 8.0.0). Only the desktop packaging uses it, at build time; tar 8 keeps the API it calls. Drop
+  # this once electron-builder depends on tar 8.
+  tar: "^8.0.2"
+  # The same for plist 3 under app-builder-lib, @electron/osx-sign 1.3.3 and @electron/universal
+  # (high advisory: uncontrolled recursion in the binary parser, patched in 5.0.1); osx-sign 2
+  # already uses plist 5 with the same parse/build calls. Build time only (macOS packaging); drop
+  # once electron-builder moves to plist 5.
+  plist: "^5.0.1"

@@ -8,11 +8,17 @@ import {
   type HostToFrame,
   HostToFrameSchema,
   parseFrameRpcParams,
+  preloadedRenditionFits,
 } from "@fdash-app/contracts";
 
 type Init = Extract<HostToFrame, { type: "init" }>;
 /** The file a viewer shows: its path, display name and, when known, size and MIME type. */
 export type FrameFile = NonNullable<Init["file"]>;
+/**
+ * A rendition of a file (capability `frame.renditions`): its URL and size bucket, the source
+ * image's pixel size and a placeholder, each when fdash has it; no `url` means "show the original".
+ */
+export type FrameRendition = NonNullable<Init["rendition"]>;
 // The schemas have no transforms: what a call sends is what fdash parses.
 type Params<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["params"]["parse"]>;
 type Result<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["result"]["parse"]>;
@@ -44,7 +50,20 @@ export interface FrameWindow {
   readonly document: {
     readonly documentElement: { readonly style: { setProperty(name: string, value: string): void } };
   };
+  /**
+   * Timers, for the time limit of a call (a browser window has them); without them a call waits
+   * for its answer however long it takes.
+   */
+  readonly setTimeout?: (handler: () => void, ms: number) => unknown;
+  readonly clearTimeout?: (timer: never) => void;
 }
+
+/**
+ * How long a call waits for fdash's answer: fdash answers within seconds or not at all (the
+ * server restarted, the connection dropped), and a page shows an error with Retry rather than
+ * waiting forever (m6-plan item 16).
+ */
+export const FRAME_CALL_TIMEOUT_MS = 20_000;
 
 /** A refused call: fdash's error code and message. */
 export class FrameCallError extends Error {
@@ -73,7 +92,9 @@ export interface FramePage {
   call<M extends FrameRpcMethod>(method: M, params: Params<M>): Promise<Result<M>>;
   /**
    * A URL for reading a file's content (`fetch` with `Range`, `<img src>`, `<video src>`),
-   * valid for `expiresInSeconds`. Needs `permissions.fs: "read"` in the manifest.
+   * valid for `expiresInSeconds`. Needs `permissions.fs: "read"` in the manifest. The first call
+   * for the file a viewer opened on answers at once with the URL fdash sent in `init`; any later
+   * call (after the URL expired or a read failed) asks fdash for a new one.
    */
   fileUrl(path: FrameFile["path"]): Promise<Result<"file.url">>;
   /**
@@ -83,6 +104,22 @@ export interface FramePage {
    * {@link FrameCallError} for a file outside the folder the viewer was opened in.
    */
   showing(path: FrameFile["path"]): Promise<boolean>;
+  /**
+   * A rendition of an image file for showing it `edge` device pixels long (CSS pixels times
+   * `devicePixelRatio`); fdash picks the nearest size it makes (`edge` of the answer). Resolves to
+   * `undefined` without asking when fdash does not offer it (capability `frame.renditions`, also
+   * to be listed in the manifest's `capabilities.uses`). The first call for the file a viewer
+   * opened on answers at once with the rendition fdash sent in `init` when its size covers `edge`.
+   * Needs `permissions.fs: "read"`.
+   */
+  rendition(path: FrameFile["path"], edge: number): Promise<FrameRendition | undefined>;
+  /**
+   * The plugin's settings for the user (capability `frame.settings`, listed in the manifest's
+   * `capabilities.uses`): the values of the fields that are not secret, a field never saved with
+   * its default. Resolves to `undefined` without asking on an fdash that does not offer it. Read
+   * them at start: a change takes effect the next time the page opens.
+   */
+  settings(): Promise<Result<"settings.get"> | undefined>;
   /** Called when fdash shows another file in this page. */
   onFile(listener: (file: FrameFile) => void): void;
   /** Called when fdash hands the focus to the page. */
@@ -95,6 +132,7 @@ interface Pending {
   readonly method: FrameRpcMethod;
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: Error) => void;
+  readonly timer: unknown;
 }
 
 /**
@@ -147,6 +185,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
           const call = pending.get(message.id);
           if (call === undefined) return;
           pending.delete(message.id);
+          view.clearTimeout?.(call.timer as never);
           const result = FRAME_RPC[call.method].result.safeParse(message.result);
           if (result.success) call.resolve(result.data);
           else
@@ -158,6 +197,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         case "rpc.error": {
           const call = pending.get(message.id);
           pending.delete(message.id);
+          if (call !== undefined) view.clearTimeout?.(call.timer as never);
           call?.reject(new FrameCallError(message.error));
           return;
         }
@@ -197,10 +237,29 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         }
         const id = nextId;
         nextId += 1;
-        pending.set(id, { method, resolve: resolveCall as (value: unknown) => void, reject });
+        // No answer in time: the call fails, so the page can offer Retry (m6-plan item 16).
+        const timer = view.setTimeout?.(() => {
+          if (!pending.delete(id)) return;
+          reject(new FrameCallError({ code: "IO_ERROR", message: `fdash did not answer ${method} in time` }));
+        }, FRAME_CALL_TIMEOUT_MS);
+        pending.set(id, { method, resolve: resolveCall as (value: unknown) => void, reject, timer });
         post({ type: "rpc.call", token: pageToken, id, method, params: params as never });
       });
     const capabilities = init.capabilities ?? [];
+    // The content URL fdash sent with `init`, for the first `fileUrl` of the opened file (item 17).
+    let preloaded =
+      init.fileUrl === undefined || init.file === undefined
+        ? undefined
+        : {
+            path: JSON.stringify(init.file.path),
+            url: init.fileUrl,
+            until: Date.now() + init.fileUrl.expiresInSeconds * 1000,
+          };
+    // The opened file's rendition fdash sent with `init`, for the first `rendition` call of it.
+    let preloadedRendition =
+      init.rendition === undefined || init.file === undefined
+        ? undefined
+        : { path: JSON.stringify(init.file.path), rendition: init.rendition };
     return {
       pluginId: init.pluginId,
       slot: init.slot,
@@ -208,11 +267,32 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       file: init.file,
       capabilities,
       call,
-      fileUrl: (path) => call("file.url", { path }),
+      fileUrl: (path) => {
+        const ready = preloaded;
+        if (ready !== undefined && ready.path === JSON.stringify(path)) {
+          preloaded = undefined;
+          if (Date.now() < ready.until) return Promise.resolve(ready.url);
+        }
+        return call("file.url", { path });
+      },
       showing: async (path) => {
         if (!capabilities.includes(FRAME_CALL_CAPABILITIES["viewer.showing"])) return false;
         await call("viewer.showing", { path });
         return true;
+      },
+      rendition: async (path, edge) => {
+        if (!capabilities.includes(FRAME_CALL_CAPABILITIES["rendition.url"])) return undefined;
+        const ready = preloadedRendition;
+        if (ready !== undefined && ready.path === JSON.stringify(path)) {
+          preloadedRendition = undefined;
+          // fdash's rule for when the rendition it asked while the page loaded answers this ask.
+          if (preloadedRenditionFits(ready.rendition, edge)) return ready.rendition;
+        }
+        return call("rendition.url", { path, edge });
+      },
+      settings: async () => {
+        if (!capabilities.includes(FRAME_CALL_CAPABILITIES["settings.get"])) return undefined;
+        return call("settings.get", {});
       },
       onFile: (listener) => fileListeners.push(listener),
       onFocus: (listener) => focusListeners.push(listener),

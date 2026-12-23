@@ -16,6 +16,7 @@ import type { WorkerEvent, WorkerHandle, WorkerPool } from "../ports/worker-pool
 import { answerProblem, type Lane } from "./job-rules.ts";
 import type { JobSaver } from "./job-saver.ts";
 import { prepareDownload, preparePlanPlugins, preparePluginTask } from "./plugin-task-steps.ts";
+import { NO_RECORDED_STEPS, storedSteps } from "./recorded-steps.ts";
 import type { RunningJob } from "./running-job.ts";
 
 interface WorkerStartDeps {
@@ -43,18 +44,19 @@ async function startWorker(
     }
     const prepared = await prepareDownload(download.planned, download.run, deps);
     if (!prepared.ok) return prepared;
-    return deps.pool.start({ job: entry.job, completedSteps: new Set(), download: prepared.value }, onEvent);
+    return deps.pool.start(
+      { job: entry.job, recordedSteps: NO_RECORDED_STEPS, download: prepared.value },
+      onEvent,
+    );
   }
   const launch = await preparePluginTask(entry, deps, (next) => saver.save(next));
   if (!launch.ok) return launch;
   const planPlugins = await preparePlanPlugins(entry.job, deps);
   if (!planPlugins.ok) return planPlugins;
-  const completed = await deps.jobs.completedStepRefs(entry.job.id);
-  if (!completed.ok) return completed;
   return deps.pool.start(
     {
       job: entry.job,
-      completedSteps: completed.value,
+      recordedSteps: storedSteps(deps.jobs, entry.job.id),
       ...(launch.value === undefined ? {} : { pluginTask: launch.value }),
       ...(planPlugins.value === undefined ? {} : { planPlugins: planPlugins.value }),
     },

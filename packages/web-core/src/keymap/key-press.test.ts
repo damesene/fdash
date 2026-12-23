@@ -63,4 +63,39 @@ describe("what a key press does", () => {
     expect(press("KeyM", "m", "dialog")).toEqual({ kind: "ignore" });
     expect(press("F5", "F5", "control")).toEqual({ kind: "command", commandId: "entry.copy" });
   });
+
+  it("runs only the jobs panel's own commands in a key panel, like a dialog otherwise (m6-accessibility item 1)", () => {
+    expect(press("KeyJ", "j", "panel", { altKey: true })).toEqual({
+      kind: "command",
+      commandId: "jobs.toggle",
+    });
+    expect(press("KeyJ", "j", "dialog", { altKey: true })).toEqual({ kind: "ignore" });
+    expect(press("F8", "F8", "panel")).toEqual({ kind: "block" });
+    expect(press("Escape", "Escape", "panel")).toEqual({ kind: "ignore" });
+    expect(press("ArrowDown", "ArrowDown", "panel")).toEqual({ kind: "ignore" });
+  });
+
+  it("leaves Tab to the browser while the panel switch cannot run, the single layout (m6-accessibility item 9)", () => {
+    const event = {
+      code: "Tab",
+      key: "Tab",
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+      isComposing: false,
+      defaultPrevented: false,
+      focus: "list" as const,
+    };
+    expect(keyPressAction(event, keymap, () => true)).toEqual({
+      kind: "command",
+      commandId: "panel.focusOther",
+    });
+    expect(keyPressAction(event, keymap, () => false)).toEqual({ kind: "ignore" });
+    // Other keys still take their command when it is disabled: a function key never reaches the browser.
+    expect(keyPressAction({ ...event, code: "F5", key: "F5" }, keymap, () => false)).toEqual({
+      kind: "command",
+      commandId: "entry.copy",
+    });
+  });
 });

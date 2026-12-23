@@ -85,12 +85,20 @@ export class Pwa {
     );
   }
 
+  /** The page's own title comes last; the folder shown comes before it ("Roots - fdash"). */
   async expectNewBuild(): Promise<void> {
-    await expect(this.#page).toHaveTitle(NEW_BUILD_TITLE);
+    await expect.poll(() => this.#appTitle()).toBe(NEW_BUILD_TITLE);
   }
 
   async expectFirstBuild(): Promise<void> {
-    await expect(this.#page).toHaveTitle("fdash");
+    await expect.poll(() => this.#appTitle()).toBe("fdash");
+  }
+
+  /** The page's own title: what follows the folder's name, if one is shown. */
+  async #appTitle(): Promise<string> {
+    const title = await this.#page.title();
+    const at = title.indexOf(" - ");
+    return at < 0 ? title : title.slice(at + 3);
   }
 
   /** Reloads the page; reports whether the service worker answered the page load. */

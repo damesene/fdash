@@ -1,5 +1,6 @@
-import { chmodSync, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { clearFinishedButton, expectClearFinishedOnHeadingRow } from "./pages/clear-finished-button.ts";
@@ -30,12 +31,12 @@ test("Clear finished on the jobs panel's heading row removes the done job and ke
   const done = 'Copy "b.txt" to /work/dst';
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await app.single.touch.tap(app.jobsBar.button("Copy · a.txt", "Start"));
     await expect(app.jobsBar.details(failed)).toHaveAccessibleName(/: Failed/);
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
   await app.single.touch.tap(app.jobsBar.button("Copy · b.txt", "Start"));
   await expect.poll(() => existsSync(join(WORK_ROOT, "dst/b.txt"))).toBe(true);

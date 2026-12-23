@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { type JobRowItem, JobsDrawer } from "./jobs-drawer.tsx";
 
@@ -125,5 +125,52 @@ describe("JobsDrawer", () => {
     expect(follows(heading, clear)).toBe(true);
     expect(follows(clear, list)).toBe(true);
     expect(list.contains(clear)).toBe(false);
+  });
+});
+
+describe("JobsDrawer by keyboard (m6-accessibility item 1)", () => {
+  function renderDrawer(focused: (string | null)[]) {
+    render(
+      <JobsDrawer
+        title="Jobs"
+        emptyText="No jobs"
+        sections={[
+          { title: "Pending", items: [running, failed] },
+          { title: "Finished", items: [report] },
+        ]}
+        onAction={() => undefined}
+        onFocusRow={(jobId) => focused.push(jobId)}
+      />,
+    );
+    return (name: string) => screen.getByRole("listitem", { name });
+  }
+
+  it("makes the rows one roving tab stop moved by the arrow keys across both groups", () => {
+    const focused: (string | null)[] = [];
+    const row = renderDrawer(focused);
+    expect([row("Copy 2 items"), row("Delete 1 item"), row("Checksums")].map((r) => r.tabIndex)).toEqual([
+      0, -1, -1,
+    ]);
+    row("Copy 2 items").focus();
+    fireEvent.keyDown(row("Copy 2 items"), { key: "ArrowDown" });
+    expect(row("Delete 1 item").ownerDocument.activeElement).toBe(row("Delete 1 item"));
+    fireEvent.keyDown(row("Delete 1 item"), { key: "End" });
+    expect(row("Checksums").ownerDocument.activeElement).toBe(row("Checksums"));
+    expect([row("Copy 2 items"), row("Delete 1 item"), row("Checksums")].map((r) => r.tabIndex)).toEqual([
+      -1, -1, 0,
+    ]);
+    fireEvent.keyDown(row("Checksums"), { key: "Home" });
+    expect(row("Copy 2 items").ownerDocument.activeElement).toBe(row("Copy 2 items"));
+    expect(focused).toEqual(["j1", "j2", "j3", "j1"]);
+  });
+
+  it("puts only the focused row's buttons in the tab order", () => {
+    const row = renderDrawer([]);
+    const cancel = within(row("Copy 2 items")).getByRole("button", { name: "Cancel Copy 2 items" });
+    const retry = within(row("Delete 1 item")).getByRole("button", { name: "Retry Delete 1 item" });
+    const reportButton = within(row("Checksums")).getByRole("button", { name: "Report Checksums" });
+    expect([cancel.tabIndex, retry.tabIndex, reportButton.tabIndex]).toEqual([0, -1, -1]);
+    act(() => row("Checksums").focus());
+    expect([cancel.tabIndex, retry.tabIndex, reportButton.tabIndex]).toEqual([-1, -1, 0]);
   });
 });

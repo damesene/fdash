@@ -4,6 +4,7 @@ import { useBackEntry } from "./back-entry.tsx";
 import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
 import { cn } from "./cn.ts";
 import { useFocusReturn } from "./focus-return.ts";
+import { useMenuBoundary } from "./menu-boundary.tsx";
 import { DrillMenu } from "./menu-drill.tsx";
 import type { MenuItem } from "./menu-item.ts";
 import { MenuList } from "./menu-list.tsx";
@@ -146,6 +147,8 @@ interface MenuDropdownProps {
 function MenuDropdown({ label, anchor, onClose, children }: MenuDropdownProps) {
   const container = usePortalContainer();
   const focus = useFocusReturn();
+  // Kept inside the anchor's panel sideways when it fits there (`useMenuBoundary`).
+  const region = useMenuBoundary(anchor, container);
   useBackEntry(onClose);
   return (
     <Popover.Root
@@ -156,12 +159,16 @@ function MenuDropdown({ label, anchor, onClose, children }: MenuDropdownProps) {
       }}
     >
       <Popover.Anchor virtualRef={{ current: anchor }} />
+      {region.boundary === null ? null : (
+        <Popover.Portal container={container}>{region.boundary}</Popover.Portal>
+      )}
       <Popover.Portal container={container}>
         <Popover.Content
           aria-label={label}
           side="bottom"
           align="start"
           collisionPadding={8}
+          {...(region.element === null ? {} : { collisionBoundary: region.element })}
           // A right button released over the menu (Windows opens the browser's menu on release).
           {...NO_BROWSER_MENU}
           {...focus}

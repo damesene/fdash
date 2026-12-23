@@ -56,4 +56,21 @@ describe("ViewerFrame", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: "Close viewer" }), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("offers Retry for a page that did not start, which loads it again in a new frame", () => {
+    render(
+      <ViewerFrame
+        title="notes.txt"
+        src="about:blank"
+        frameLabel="Text viewer"
+        closeLabel="Close viewer"
+        onClose={() => undefined}
+        failure={{ message: "The viewer did not load", retryLabel: "Retry" }}
+      />,
+    );
+    const first = screen.getByTestId("viewer-page");
+    expect(screen.getByRole("status").textContent).toContain("The viewer did not load");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByTestId("viewer-page")).not.toBe(first);
+  });
 });

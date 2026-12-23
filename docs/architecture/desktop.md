@@ -1,0 +1,89 @@
+# Desktop app (desktop-v0.1.0, ADR-0006)
+
+Part of the [architecture overview](../architecture.md).
+
+The Electron app (`apps/desktop`, Electron 46.0.0-beta.7) runs the same core as the server and
+loads the same web build; only the transport and the frame around the page differ.
+
+```
+Electron main process (apps/desktop/src/main)       window, `fdash:` scheme, single instance lock
+  │  utilityProcess.fork ─▶ core process (apps/desktop/src/core)    startCore() of apps/server, no Fastify
+  │                           ├─ fork (Node mode, ForkProcessLauncher) ─▶ workers, plugin hosts (as in the server)
+  │                           └─ createCoreApi() + createFetchHandler()
+  ├─ MessagePort per window ───────────────▶ core: JSON route calls and the event protocol
+  └─ protocol.handle("fdash") ─ port per request ─▶ core: stream routes and the web build
+renderer (apps/web build, sandboxed, context isolation)
+  preload: forwards the window's port, exposes `window.fdashDesktop` (version, window buttons)
+```
+
+- **One composition.** `apps/server/src/composition/start-core.ts` (`startCore`) holds all core
+  wiring (config, SQLite, roots, plugins, worker pool, timers); `apps/server/src/main.ts` adds
+  Fastify, the desktop core process (`core-main.ts`) adds the IPC servers. The desktop app imports
+  only `@fdash-app/server/core-host` (dependency-cruiser `ENTRY_ONLY`); its main process, preload
+  and shared code never import the core (`desktop-main-no-core`).
+- **Core process.** A `utilityProcess`, never the main process: a crash or a memory blow-up of
+  the core cannot close the windows. The main process restarts it after exit code 75 (plugin
+  restart) or a crash (at most 3 quick crashes a minute, then an error box) and hands every window
+  a new channel. Workers and plugin hosts are forked from it in Node mode exactly as in the server
+  (the `RunAsNode` fuse stays on).
+- **Logs.** The core's stdout and stderr are piped (a packaged app on Windows has no console)
+  into `<userData>/logs/fdash.log` (`app.setAppLogsPath`), together with the main process's own
+  entries and its uncaught errors, one JSON object per line in pino's shape like the server's
+  (`main/logging/`: `RotatingLogFile` rotates at 5 MiB and keeps 3 older files, `DesktopLog` keeps
+  the core's pino lines as they are and wraps other output). Every unexpected exit is logged with
+  its exit code (NTSTATUS codes in hexadecimal) and the core's latest error lines; the failure
+  dialog shows those lines and the log file's path and offers to open the log folder.
+- **Window channel.** The main process creates a `MessageChannelMain` per window and gives one end
+  to the core (`window` control message) and the other to the page (through the preload, as a
+  window message). Messages are JSON text, never structured clones of large objects
+  (`DesktopClientMessageSchema`, `DesktopCoreMessageSchema` in `contracts/src/ipc`): a `call`
+  carries a route name and its request (params, query, body, revision, idempotency key) to
+  `core-api`'s handler of that name and gets the outcome and the versions back; `events.*` carry the
+  WebSocket protocol's text messages per connection. Stream routes are refused on the channel.
+- **`fdash:` scheme.** A privileged standard, secure scheme with fetch, CORS and streaming. Each
+  request gets its own port to the core; bodies move as byte frames of at most 256 KiB with a
+  credit window of 4 frames in each direction (`ByteChannel`), so neither side buffers a whole
+  file. The core answers with `createFetchHandler` (`apps/server/src/transport/fetch`): the stream
+  routes of the HTTP API (content with `Range`, capability content, renditions, plugin assets,
+  downloads, uploads, plugin installs) with the same headers as Fastify, and the web build with
+  an SPA fallback; JSON routes are not served there. Mutating requests need the CSRF header and,
+  when an `Origin` is sent, `fdash://app` (`checkAppRequest`, since the URL standard gives custom
+  schemes the origin `"null"`). Plugin pages keep their CSP sandbox (opaque origin).
+- **Web side.** `appEnvironment()` (`apps/web/src/infrastructure/app-environment.ts`) picks the
+  desktop adapters when the preload's bridge is present: `createHttpCoreClient` with a
+  `PortRouteTransport` (the route calls over the channel) instead of `HttpRouteTransport`, the same
+  `BrowserEventStream` over a port socket, `desktopPlatform` (browser services plus
+  `desktopVersion` and `followTheme`), and no service worker. URLs (`contentUrl` and friends) stay
+  relative, so they resolve to `fdash://app/...`. Components do not know which one runs.
+- **Window.** `titleBarStyle: "hidden"` with `titleBarOverlay` (the ADR-0028 header as in the PWA);
+  `Platform.followTheme` reads the header's colours on the UI root when its theme attribute or the
+  OS scheme changes and the main process applies them with `setTitleBarOverlay`. The app menu is
+  removed; links to `http(s)` open in the system browser, navigation away from `fdash://app` is
+  blocked.
+- **Permissions.** `installPermissionPolicy` (`src/main/permissions.ts`) installs request and
+  check handlers on the default session that grant only what the app uses
+  (`GRANTED_PERMISSIONS` in `permission-policy.ts`: `clipboard-sanitized-write` for copying a
+  path, asked by the main frame of `fdash://app/`), deny every other permission, every device
+  (HID, serial, USB) and every `<webview>`. Electron would grant them by default.
+- **Data.** `userData` is `<appData>/fdash` (or `--fdash-data-dir=<folder>`); the core's state
+  folder is `<userData>/core` (the server's state files and SQLite, apart from Chromium's own
+  folders, whose `Cache` would clash with fdash's `cache` on case-insensitive file systems). Roots
+  come from `<userData>/core/fdash.yaml`, the server's configuration file: on first start the app
+  writes one with the home folder as root `home`, which the user edits like the server's.
+- **Packaging.** electron-builder (`apps/desktop/electron-builder.config.cjs`): app.asar holds only
+  a bootstrap; the app, the core and the built-in plugins are real files in `resources/core`, the
+  runtime bundles of [Build and delivery](../architecture.md#build-and-delivery) (staged by `tooling/desktop/stage-desktop.mjs` with
+  `stage-runtime.mjs --desktop`: about 300 plain files, copied the same way on every system;
+  `tooling/desktop/package-desktop.mjs` runs the whole build for CI and `package:local`),
+  because the permission model grants real paths. electron-builder keeps Electron's
+  `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html` next to the executable
+  (Contents/Resources on macOS). macOS builds are signed ad hoc (`identity: "-"`, no hardened
+  runtime), so Gatekeeper offers Open instead of "damaged" (docs/releasing.md). Release flow in
+  docs/releasing.md "Desktop line".
+- **Tests.** Unit tests of both scheme ends and the window server over Node message ports, a
+  process test of the core process under plain Node (`test-fixtures/node-core.mjs` stands in for
+  Electron's `parentPort`), and an end-to-end test driving Electron (`e2e/electron`,
+  `pnpm test:e2e:desktop`, docs/testing.md "Desktop app"). Measurements:
+  `tooling/startup/measure-desktop.mjs`, results in docs/progress/m6-performance.md "Desktop".
+- **Not yet.** Detached windows (ADR-0038), auto-update, signing with a developer identity and
+  Electron fuses (M6-28).

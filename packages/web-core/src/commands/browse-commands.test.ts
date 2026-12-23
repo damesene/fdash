@@ -8,11 +8,11 @@ import {
   viewEntries,
   withParentRow,
 } from "../listing/listing-view.ts";
+import { fakeBrowseContext } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   activeTab,
   createWorkspace,
-  DEFAULT_TAB_DEFAULTS,
   type PanelIndex,
   type TabLocation,
   type WorkspaceState,
@@ -82,38 +82,38 @@ function setup() {
           location,
         );
   };
-  const context = (): BrowseContext => ({
-    workspace,
-    dispatch: (action) => {
-      workspace = workspaceReducer(workspace, action);
-    },
-    newTabId: () => `t${++next}`,
-    tabDefaults: DEFAULT_TAB_DEFAULTS,
-    rowsOf: (panel) => rowsFor(activeTab(workspace, panel).location),
-    pageSize: 3,
-    mountFile: async (path) => {
-      if (!mountable.has(JSON.stringify(path.segments.at(-1)))) return false;
-      opened.push(path);
-      return true;
-    },
-    viewers: {
-      count: () => viewerCount,
-      view: (_path, name) => void viewed.push(name),
-      chooseViewer: (_path, name) => void asked.push(name),
-      shown: () => null,
-      close: () => undefined,
-    },
-    downloadFile: (path) => void downloaded.push(path),
-    refresh: async (panel) => {
-      refreshed.push(panel);
-      return loads;
-    },
-    reloaded: (location) => void reloaded.push(location),
-    editPath: (panel) => void edited.push(panel),
-    showInfo: () => {
-      infos += 1;
-    },
-  });
+  const context = (): BrowseContext =>
+    fakeBrowseContext({
+      workspace,
+      dispatch: (action) => {
+        workspace = workspaceReducer(workspace, action);
+      },
+      newTabId: () => `t${++next}`,
+      rowsOf: (panel) => rowsFor(activeTab(workspace, panel).location),
+      pageSize: 3,
+      mountFile: async (path) => {
+        if (!mountable.has(JSON.stringify(path.segments.at(-1)))) return false;
+        opened.push(path);
+        return true;
+      },
+      viewers: {
+        count: () => viewerCount,
+        view: ({ name }) => void viewed.push(name),
+        chooseViewer: ({ name }) => void asked.push(name),
+        shown: () => null,
+        close: () => undefined,
+      },
+      downloadFile: (path) => void downloaded.push(path),
+      refresh: async (panel) => {
+        refreshed.push(panel);
+        return loads;
+      },
+      reloaded: (location) => void reloaded.push(location),
+      editPath: (panel) => void edited.push(panel),
+      showInfo: () => {
+        infos += 1;
+      },
+    });
   const run = async (...ids: string[]) => {
     for (const id of ids) await registry.execute(id, context());
   };
@@ -298,9 +298,11 @@ describe("browse commands", () => {
     // A middle click on the background tab closes it, not the active one.
     await registry.execute("tab.close", { ...context(), targetTabId: "t1" });
     expect(state().panels[0].tabs.map((tab) => tab.id)).toEqual(["l1"]);
-    expect(await registry.execute("tab.close", { ...context(), targetTabId: "l1" })).toMatchObject({
-      status: "disabled",
-    });
+    // The panel's last tab closes too: a new tab on the home folder (the roots without one) takes its place.
+    await registry.execute("tab.close", { ...context(), targetTabId: "l1", homeFolder: movies });
+    expect(state().panels[0].tabs).toEqual([expect.objectContaining({ id: "t2", location: movies })]);
+    await registry.execute("tab.close", context());
+    expect(state().panels[0].tabs).toEqual([expect.objectContaining({ id: "t3", location: null })]);
     context().dispatch({ type: "navigate", location: movies });
     await run("cursor.first");
     expect(registry.isEnabled("entry.openInNewTab", context())).toBe(false);

@@ -13,7 +13,10 @@ interface Point {
   readonly y: number;
 }
 
-/** How long a finished job's chip may still show: it lingers 3 s (`JOB_CHIP_LINGER_MS`), plus slack. */
+/**
+ * How long a non-empty `expectChips` may wait for a finished job's chip to leave: it lingers 3 s
+ * (`JOB_CHIP_LINGER_MS`), plus slack.
+ */
 const LINGER_TIMEOUT = 10_000;
 
 /** The jobs button of the status line: "All jobs (1 running)" on a desktop, "Jobs (...)" on a phone. */
@@ -106,21 +109,33 @@ export class JobsBar {
 
   /**
    * The chips shown, left to right; `[]`: the bar is hidden. A finished job's chip may linger a
-   * moment first, so this waits that long.
+   * moment first (3 s, `JOB_CHIP_LINGER_MS`): the page's clock moves on a second on each look, so
+   * lingering chips leave without waiting for real time (in CI a lingering chip once outlived
+   * 10 s of real waiting); a chip that stays (waiting, running, failed) is not timed.
    */
   async expectChips(labels: readonly string[]): Promise<void> {
     if (labels.length === 0) {
-      await expect(this.region).toHaveCount(0, { timeout: LINGER_TIMEOUT });
+      await expect
+        .poll(
+          async () => {
+            await this.#page.clock.runFor(1000);
+            return this.region.count();
+          },
+          { timeout: LINGER_TIMEOUT },
+        )
+        .toBe(0);
       return;
     }
     await expect
       .poll(
-        () =>
-          this.region
+        async () => {
+          await this.#page.clock.runFor(1000);
+          return this.region
             .getByRole("listitem")
             .evaluateAll((elements: { getAttribute(name: string): string | null }[]) =>
               elements.map((element) => element.getAttribute("aria-label")),
-            ),
+            );
+        },
         { timeout: LINGER_TIMEOUT },
       )
       .toEqual([...labels]);

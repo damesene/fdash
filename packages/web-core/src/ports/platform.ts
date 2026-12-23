@@ -38,6 +38,11 @@ export interface Platform {
   readonly history: NavigationHistory;
   /** Puts text on the system clipboard; resolves to `false` when the environment refuses. */
   copyText(text: string): Promise<boolean>;
+  /**
+   * Names the folder shown in the page's title (the window's or tab's name), before the app's own
+   * title from the page ("Movies - fdash"); `""` leaves the app's title alone.
+   */
+  showFolderInTitle(folder: string): void;
   /** The current time in milliseconds since the epoch (the UI's clock; tests set it). */
   readonly now: () => number;
   /**
@@ -51,6 +56,23 @@ export interface Platform {
    * `receive` gets only the messages whose source is that frame's window.
    */
   connectFrame(frame: object, receive: (data: unknown) => void): FrameConnection;
+  /**
+   * The current values of the given `--fd-*` theme tokens on `element`, the environment's element
+   * (the UI root, where a plugin page's frame will be): a page's URL carries them so it is styled
+   * from its first paint (m6-plan item 17). Empty without an element.
+   */
+  themeTokens(element: object | null, names: readonly string[]): Record<string, string>;
+  /**
+   * The version of the desktop app the UI runs in (About names it next to the core's, m6-plan
+   * item 15); `undefined` in a browser.
+   */
+  readonly desktopVersion: string | undefined;
+  /**
+   * Follow the theme shown on `element` (the UI root, `null` when it is gone): the desktop app
+   * recolours the window buttons it draws over the header (ADR-0028) whenever the theme changes;
+   * a browser does nothing.
+   */
+  followTheme(element: object | null): void;
 }
 
 /** The app's end of a plugin page's message channel. */
@@ -64,6 +86,11 @@ export interface FrameConnection {
   post(message: unknown): void;
   /** The current values of the given `--fd-*` theme tokens where the frame is. */
   theme(names: readonly string[]): Record<string, string>;
+  /**
+   * The frame's CSS size and the device pixel ratio, which a viewer's rendition is fitted to while
+   * the page loads (ADR-0034, viewer use); a size of 0 is unknown.
+   */
+  frameSize(): { readonly width: number; readonly height: number; readonly devicePixelRatio: number };
   close(): void;
 }
 
@@ -77,7 +104,10 @@ export interface KeyEventLike {
   readonly metaKey: boolean;
   readonly isComposing: boolean;
   readonly defaultPrevented: boolean;
-  /** Where focus is: plain keys are only taken in a file list or on the page itself. */
-  readonly focus: "list" | "text" | "dialog" | "control" | "page";
+  /**
+   * Where focus is: plain keys are only taken in a file list or on the page itself; `panel` is a
+   * non-modal panel whose own commands' keys work in it (the jobs panel).
+   */
+  readonly focus: "list" | "text" | "dialog" | "panel" | "control" | "page";
   preventDefault(): void;
 }

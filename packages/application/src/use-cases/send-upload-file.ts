@@ -24,6 +24,10 @@ type SendDeps = Pick<JobDeps, "jobs" | "access" | "scheduler"> & { readonly uplo
  * the browser goes away mid-file, the write stops, its temporary file is removed and the job fails
  * (`UPLOAD_INTERRUPTED`). Cancelling the job aborts the write the same way and ends it `cancelled`.
  * A file that was received already is answered again without writing (a repeated request).
+ *
+ * Exactly the size the job announced for the file must arrive: a request whose `contentLength`
+ * says otherwise is refused before anything is written, and a stream that runs past it or ends
+ * short of it is cut off (`VALIDATION_ERROR`, reason `sizeMismatch`); the job fails either way.
  */
 export class SendUploadFile {
   readonly #deps: SendDeps;
@@ -40,6 +44,7 @@ export class SendUploadFile {
     index: number,
     data: ByteSource,
     request?: CancellationSignal,
+    contentLength?: number,
   ): Promise<Result<Job, DomainError>> {
     const own = await ownJob(this.#deps, identity, id, "control");
     if (!own.ok) return own;
@@ -58,13 +63,23 @@ export class SendUploadFile {
         yield chunk;
       }
     };
-    const written = await this.#files.execute(identity, {
-      dir: ticket.value.dir,
-      name: ticket.value.name,
-      data: counted(this.#deps.uploads),
-      conflict: ticket.value.conflictPolicy === "ask" ? "fail" : ticket.value.conflictPolicy,
-      signal: stop,
-    });
+    const { size } = ticket.value;
+    const written =
+      contentLength !== undefined && contentLength !== size
+        ? err(
+            domainError("VALIDATION_ERROR", "The request's length differs from the file's announced size", {
+              reason: "sizeMismatch",
+              expectedBytes: size,
+            }),
+          )
+        : await this.#files.execute(identity, {
+            dir: ticket.value.dir,
+            name: ticket.value.name,
+            data: counted(this.#deps.uploads),
+            conflict: ticket.value.conflictPolicy === "ask" ? "fail" : ticket.value.conflictPolicy,
+            signal: stop,
+            expectedBytes: size,
+          });
     request?.removeEventListener("abort", clientGone);
     const outcome: UploadFileOutcome = written.ok
       ? { kind: "written", bytes }

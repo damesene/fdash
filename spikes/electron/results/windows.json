@@ -1,0 +1,298 @@
+{
+  "pageUrl": "http://127.0.0.1:18088/api/v1/plugins/text-viewer/1.1.0/assets/dist/ui/index.html",
+  "steps": [
+    {
+      "step": "q5.titleBarOverlay",
+      "geometry": {
+        "mode": "main",
+        "overlayVisible": true,
+        "titlebarAreaRect": {
+          "x": 0,
+          "y": 0,
+          "width": 787,
+          "height": 36,
+          "top": 0,
+          "right": 787,
+          "bottom": 36,
+          "left": 0
+        },
+        "header": {
+          "left": "0px",
+          "width": "787px",
+          "height": "36px"
+        },
+        "strip": {
+          "x": 0,
+          "y": 8,
+          "width": 148.6875,
+          "height": 28
+        },
+        "inner": {
+          "width": 900,
+          "height": 600
+        }
+      },
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 900,
+        "height": 600
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 900,
+        "height": 600
+      }
+    },
+    {
+      "step": "q3.loaded",
+      "ms": 92,
+      "pid": 2931270
+    },
+    {
+      "step": "q3.before",
+      "state": {
+        "timeOrigin": 1798016374762.3,
+        "navigations": 1,
+        "counter": 30,
+        "frames": 19,
+        "stampedAt": 1798016374855,
+        "typed": "typed before the move",
+        "activeElement": "TEXTAREA",
+        "hasFocus": true,
+        "visibility": "visible",
+        "inner": {
+          "width": 900,
+          "height": 564
+        },
+        "devicePixelRatio": 1
+      },
+      "focused": true,
+      "events": {
+        "startLoading": 1,
+        "finishLoad": 1,
+        "domReady": 1,
+        "crashed": 0,
+        "destroyed": 0,
+        "resizes": []
+      }
+    },
+    {
+      "step": "q3.afterMove",
+      "move": {
+        "ms": 9,
+        "pageSawSize": {
+          "width": 700,
+          "height": 492
+        }
+      },
+      "state": {
+        "timeOrigin": 1798016374762.3,
+        "navigations": 1,
+        "counter": 227,
+        "frames": 138,
+        "stampedAt": 1798016374855,
+        "typed": "typed before the move",
+        "activeElement": "MAIN",
+        "hasFocus": false,
+        "visibility": "visible",
+        "inner": {
+          "width": 700,
+          "height": 492
+        },
+        "devicePixelRatio": 1
+      },
+      "sameDocument": true,
+      "counterAdvanced": 197,
+      "framesAdvanced": 119,
+      "samePid": true,
+      "focusedWebContents": false,
+      "devtoolsBefore": true,
+      "devtoolsAfter": true,
+      "secondWindowFocused": false,
+      "viewBounds": {
+        "x": 0,
+        "y": 28,
+        "width": 700,
+        "height": 492
+      },
+      "events": {
+        "startLoading": 1,
+        "finishLoad": 1,
+        "domReady": 1,
+        "crashed": 0,
+        "destroyed": 0,
+        "resizes": []
+      }
+    },
+    {
+      "step": "q3.paintsInNewWindow",
+      "captured": {
+        "width": 700,
+        "height": 492
+      },
+      "empty": false
+    },
+    {
+      "step": "q3.refocus",
+      "focusedWebContents": true,
+      "state": {
+        "timeOrigin": 1798016374762.3,
+        "navigations": 1,
+        "counter": 249,
+        "frames": 151,
+        "stampedAt": 1798016374855,
+        "typed": "typed before the move",
+        "activeElement": "MAIN",
+        "hasFocus": true,
+        "visibility": "visible",
+        "inner": {
+          "width": 700,
+          "height": 492
+        },
+        "devicePixelRatio": 1
+      }
+    },
+    {
+      "step": "q3.backHome",
+      "move": {
+        "ms": 8,
+        "pageSawSize": {
+          "width": 900,
+          "height": 564
+        }
+      },
+      "sameDocument": true,
+      "counterAdvanced": 58,
+      "viewAliveAfterSecondWindowDestroyed": true,
+      "events": {
+        "startLoading": 1,
+        "finishLoad": 1,
+        "domReady": 1,
+        "crashed": 0,
+        "destroyed": 0,
+        "resizes": []
+      }
+    },
+    {
+      "step": "q3.closeWindowWithView",
+      "windowDestroyed": true,
+      "viewWebContentsDestroyed": false
+    },
+    {
+      "step": "q4.tearOff",
+      "requested": {
+        "x": 1260,
+        "y": 290,
+        "width": 700,
+        "height": 520
+      },
+      "actual": {
+        "x": 1260,
+        "y": 290,
+        "width": 700,
+        "height": 520
+      },
+      "dropToShownMs": 97,
+      "move": {
+        "ms": 5,
+        "pageSawSize": {
+          "width": 700,
+          "height": 492
+        }
+      }
+    },
+    {
+      "step": "q4.dragOut",
+      "tabPoint": {
+        "x": 30,
+        "y": 20
+      },
+      "target": {
+        "x": 1300,
+        "y": 300
+      },
+      "rendererRelease": {
+        "moves": 30,
+        "outside": 11,
+        "last": {
+          "screenX": 1300,
+          "screenY": 300,
+          "clientX": 1300,
+          "clientY": 300
+        },
+        "screenX": 1300,
+        "screenY": 300
+      },
+      "cursorAtRelease": {
+        "x": 1300,
+        "y": 300
+      },
+      "polledSamples": 47,
+      "polledOutside": 21,
+      "lastPolled": {
+        "x": 1300,
+        "y": 300,
+        "outside": true
+      }
+    },
+    {
+      "step": "q4.attachBack",
+      "barPoint": {
+        "x": 1290,
+        "y": 308
+      },
+      "dropPoint": {
+        "x": 168.6875,
+        "y": 18
+      },
+      "stripScreen": {
+        "x": 0,
+        "y": 8,
+        "width": 348.6875,
+        "height": 28
+      },
+      "rendererRelease": {
+        "moves": 30,
+        "outside": 30,
+        "last": {
+          "screenX": 169,
+          "screenY": 18,
+          "clientX": -1091,
+          "clientY": -272
+        },
+        "screenX": 169,
+        "screenY": 18
+      },
+      "releasePoint": {
+        "x": 169,
+        "y": 18
+      },
+      "hitStrip": true,
+      "insertionMarkerUpdatesInMain": [true],
+      "mainWindowPointerMovesDuringForeignDrag": 1,
+      "attach": {
+        "ms": 11,
+        "pageSawSize": {
+          "width": 900,
+          "height": 564
+        }
+      }
+    },
+    {
+      "step": "final",
+      "sameDocumentAsFirstLoad": true,
+      "counterTotal": 606,
+      "events": {
+        "startLoading": 1,
+        "finishLoad": 1,
+        "domReady": 1,
+        "crashed": 0,
+        "destroyed": 0,
+        "resizes": []
+      },
+      "frameMessages": ["ready"]
+    }
+  ]
+}

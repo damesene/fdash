@@ -8,13 +8,13 @@ const movies = { rootId: "media", segments: ["Movies"] };
 function fakeCore() {
   const calls: string[] = [];
   const client = {
-    getRoot: async (path: string) => {
+    getRoot: async ({ query: { path } }: { query: { path: string } }) => {
       calls.push(`root ${path}`);
       return path === "/media"
         ? { ok: true, value: { path: media } }
         : { ok: false, error: { kind: "api", code: "NOT_FOUND", message: "Unknown root" } };
     },
-    stat: async (path: string) => {
+    stat: async ({ query: { path } }: { query: { path: string } }) => {
       calls.push(`stat ${path}`);
       if (path === "/media/Movies") return { ok: true, value: { kind: "directory", path: movies } };
       if (path === "/media/a.txt") return { ok: true, value: { kind: "file", path: movies } };
@@ -23,7 +23,7 @@ function fakeCore() {
       }
       return { ok: false, error: { kind: "api", code: "VALIDATION_ERROR", message: "Bad path" } };
     },
-    parsePath: async (path: string) => {
+    parsePath: async ({ query: { path } }: { query: { path: string } }) => {
       calls.push(`parse ${path}`);
       const [, rootId = "", ...segments] = path.split("/");
       return { ok: true, value: { path: { rootId, segments } } };

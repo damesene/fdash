@@ -1,11 +1,16 @@
 // Startup measurement (brief 14 item 9: "Measure startup in CI from M6 onwards (time to first
 // listing) so regressions are visible"; docs/testing.md "Startup measurement").
 //
-// Starts the built server (`apps/server/dist/main.js`, so run `tsc -b` first) several times, each
-// time with a fresh configuration folder as on a first start, and measures:
+// Starts the built server (`apps/server/dist/main.js`, so run `tsc -b` first) with the built web app
+// (`pnpm --filter @fdash-app/web build`) several times, each time with a fresh configuration folder as on a first start, and measures:
 //   - health: from spawning the process to the first `GET /api/v1/health` answering 200;
 //   - first listing: from spawning to the first complete listing of a 10,000-entry folder;
-//   - stop: from SIGTERM to the process exit (it must exit with code 0).
+//   - web first listing: from loading the app's address in Chromium to the frame that draws the
+//     first file of the same folder (`measure-web.mjs`); the server is up and has listed the folder
+//     once by then, so this is the web's own part: loading the page, starting the app, fetching the
+//     listing and drawing it. Needs Chromium (`pnpm exec playwright install chromium`);
+//   - stop: from SIGTERM to the process exit (it must exit with code 0). Not on Windows, which has
+//     no SIGTERM: there the signal ends the process at once.
 // It reports the median of each (robust against CI noise, like the timing tests), writes a table to
 // the GitHub job summary when GITHUB_STEP_SUMMARY is set, and fails when a median exceeds its
 // budget.
@@ -15,6 +20,7 @@ import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
+import { openWebMeter } from "./measure-web.mjs";
 
 /**
  * Budgets for the medians, in milliseconds. Measured on the 3-core development machine on
@@ -22,11 +28,13 @@ import { join, resolve } from "node:path";
  * 13 ms; one run right after a Docker build, with cold caches, took 1760 and 2510 ms. The budgets
  * allow about 3.5 times the usual medians, because CI runners differ and share their machine; a real
  * regression (startup doing a scan, activating plugins or migrating on every start, brief 14 item 9)
- * costs more. Never raise a budget to make a run pass without finding the cause.
+ * costs more. The web's budget follows the same rule (2026-12-23, docs/testing.md "Startup
+ * measurement"). Never raise a budget to make a run pass without finding the cause.
  */
-const BUDGET_MS = { health: 2000, firstListing: 2500, stop: 1000 };
+const BUDGET_MS = { health: 2000, firstListing: 2500, webFirstListing: 2500, stop: 1000 };
 const ENTRIES = 10_000;
 const TIMEOUT_MS = 30_000;
+const STOPS_ON_SIGTERM = process.platform !== "win32";
 
 const repo = resolve(".");
 const runs = Number(process.argv[2] ?? 5);
@@ -34,9 +42,14 @@ const serverEntry = join(repo, "apps/server/dist/main.js");
 const workDir = join(repo, ".test-tmp/startup");
 const mediaDir = join(workDir, "media");
 const folderName = `listing-${ENTRIES}`;
+const webDir = join(repo, "apps/web/dist");
 
 if (!existsSync(serverEntry)) {
   console.error(`${serverEntry} is missing: build first (pnpm run typecheck or pnpm build).`);
+  process.exit(2);
+}
+if (!existsSync(join(webDir, "index.html"))) {
+  console.error(`${webDir} has no web build: run pnpm --filter @fdash-app/web build first.`);
   process.exit(2);
 }
 
@@ -62,13 +75,13 @@ function freePort() {
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-async function measureOnce(run) {
+async function measureOnce(run, web) {
   const configDir = join(workDir, `config-${run}`);
   rmSync(configDir, { recursive: true, force: true });
   mkdirSync(configDir, { recursive: true });
   const port = await freePort();
-  const base = `http://127.0.0.1:${port}/api/v1`;
-  const webDir = join(repo, "apps/web/dist");
+  const origin = `http://127.0.0.1:${port}`;
+  const base = `${origin}/api/v1`;
   const started = performance.now();
   const server = spawn(process.execPath, [serverEntry], {
     cwd: repo,
@@ -81,7 +94,7 @@ async function measureOnce(run) {
       FDASH_HOST: "127.0.0.1",
       FDASH_PORT: String(port),
       FDASH_LOG_LEVEL: "warn",
-      ...(existsSync(webDir) ? { FDASH_WEB_DIR: webDir } : {}),
+      FDASH_WEB_DIR: webDir,
     },
   });
   let stderr = "";
@@ -104,14 +117,18 @@ async function measureOnce(run) {
       throw new Error(`unexpected listing: ${listing.status} ${JSON.stringify(body).slice(0, 300)}`);
     }
     const firstListing = performance.now() - started;
+    const webFirstListing = await web.measure(origin, `/media/${folderName}`, "file-");
+    if (!STOPS_ON_SIGTERM) return { health, firstListing, webFirstListing };
     const stopping = performance.now();
     server.kill("SIGTERM");
     const exit = await exited;
     const stop = performance.now() - stopping;
     if (exit.code !== 0) throw new Error(`SIGTERM ended the server with ${JSON.stringify(exit)}:\n${stderr}`);
-    return { health, firstListing, stop };
+    return { health, firstListing, webFirstListing, stop };
   } finally {
     server.kill("SIGKILL");
+    // Windows keeps the folder of a running process's files locked.
+    await exited;
     rmSync(configDir, { recursive: true, force: true });
   }
 }
@@ -123,12 +140,18 @@ const median = (values) => {
 
 prepareFolder();
 const samples = [];
-for (let run = 0; run < runs; run += 1) samples.push(await measureOnce(run));
+const web = await openWebMeter();
+try {
+  for (let run = 0; run < runs; run += 1) samples.push(await measureOnce(run, web));
+} finally {
+  await web.close();
+}
 
 const rows = [
   ["health", "Start to `/api/v1/health` OK"],
   ["firstListing", `Start to first listing of ${ENTRIES.toLocaleString("en")} entries`],
-  ["stop", "SIGTERM to exit"],
+  ["webFirstListing", `Web: page load to the first drawn file of ${ENTRIES.toLocaleString("en")}`],
+  ...(STOPS_ON_SIGTERM ? [["stop", "SIGTERM to exit"]] : []),
 ].map(([key, label]) => {
   const values = samples.map((sample) => sample[key]);
   return { label, values, median: median(values), budget: BUDGET_MS[key] };

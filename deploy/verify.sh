@@ -67,7 +67,7 @@ for file in "$WORK/compose.yml" "$WORK/Caddyfile" "$WORK/authelia/configuration.
 done
 sed -i \
   -e "s#^name: fdash#name: $PREFIX#" \
-  -e "s#image: fdash:latest#image: $IMAGE#" \
+  -e "s#image: damson/fdash:0.9#image: $IMAGE#" \
   -e "s#- \"80:80\"#- \"127.0.0.1:$PORT:443\"#" \
   -e "/- \"443:443\"/d" \
   -e "/- \"443:443\/udp\"/d" \
@@ -76,6 +76,11 @@ sed -i \
   -e "s#PUID: \"1000\"#PUID: \"$(id -u)\"#" \
   -e "s#PGID: \"1000\"#PGID: \"$(id -g)\"#" \
   "$WORK/compose.yml"
+# The example must name the published image, and the test must run the one it built.
+grep -q "image: $IMAGE\$" "$WORK/compose.yml" || {
+  echo "verify: deploy/compose.yml does not name damson/fdash:0.9, so the built image would not be tested" >&2
+  exit 1
+}
 # Certificates from Caddy's own local authority: the test domain is not public.
 printf '{\n\tlocal_certs\n}\n\n' | cat - "$WORK/Caddyfile" > "$WORK/Caddyfile.new"
 mv "$WORK/Caddyfile.new" "$WORK/Caddyfile"
@@ -139,7 +144,9 @@ if [ "$page" = 200 ]; then pass "the web app loads"; else fail "web app: got $pa
 
 # ---- 3b. plugin pages: sandboxed frames send no cookies, so Authelia lets two routes through ----
 # A built-in plugin's page file loads without a session (it holds no user data).
-code="$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$FILES/api/v1/plugins/text-viewer/1.0.0/assets/dist/ui/index.html")"
+# The version comes from the manifest, so a plugin release does not break the check.
+viewer_version="$(node -p 'require(process.argv[1]).version' "$REPO/plugins/text-viewer/manifest.json")"
+code="$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$FILES/api/v1/plugins/text-viewer/$viewer_version/assets/dist/ui/index.html")"
 if [ "$code" = 200 ]; then pass "a plugin page file loads without a session"; else fail "plugin page file: got $code"; fi
 # A capability URL reaches fdash without a session, and fdash refuses a forged token itself.
 code="$("${CURL[@]}" -o /dev/null -w '%{http_code}' "$FILES/api/v1/fs/cap?token=forged")"

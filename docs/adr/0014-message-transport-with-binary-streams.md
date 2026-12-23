@@ -70,3 +70,34 @@ measured, several times the CPU time.
 ## Amendment 2026-12-20 (M3 review)
 
 Worker protocol version 2: `nextCompletedSteps` and `completedSteps` page the refs of completed steps on resume (F-07); the `cleanup` job kind removes partial files of interrupted jobs off the server process (P-8). A version mismatch is reported as `UNSUPPORTED` with reason `incompatibleWorkerProtocol` (G19).
+
+## Amendment 2026-12-23 (M6, G16)
+
+The byte framing is defined in one place, `@fdash-app/contracts` `ipc/framing.ts` (constants,
+`encodeFrameHeader`, `nextStreamId`, `FrameDecoder`, tested in `framing.test.ts`), together with the
+rules a peer follows: ids per direction from 1 with 0 reserved, announcement and first frame in
+either order, frames of at most 1 MiB, a receiver buffer of 8 MiB, cancel local to the receiver,
+an abort's reason sent as JSON. `StreamTransport` uses that module and closes a link whose bytes are
+not frames (id 0, a payload length above 1 MiB). It lives in contracts, not in the Node adapter, so
+a peer in another language reads the format from the same definition the server uses.
+docs/architecture.md "Binary stream framing" summarises it.
+
+Worker protocol 9 (G45): `start` roots carry `capabilities.nameRules`, and a worker may ask the
+`invalidName` question. Protocol 8 to 9 is otherwise unchanged.
+
+Worker protocol 10 (2026-12-23): steps are recorded before they begin. The worker sends
+`stepsIntended { batch, steps }` and changes nothing for them until `intentsRecorded { batch }`;
+`recordedSteps` and `nextRecordedSteps` replace `completedSteps` and `nextCompletedSteps` and carry
+each step's state (`done`, `skipped`, or `started` with its target and intent) instead of a ref.
+docs/architecture/file-jobs.md describes the rules.
+
+## Amendment 2026-12-23: the desktop app's Electron links
+
+The desktop app (ADR-0006) links its main process, the core's utility process and its windows
+through Electron message ports behind `ChannelPort` (`contracts/src/ipc/desktop-channel.ts`), not
+through `MessageTransport`. Electron offers no pipes between these processes, and a port transfers
+straight to each window without the main process as a hop. The rules of this ADR still hold on
+those links: messages carry JSON text (never large structured clones), and bytes go as credit-paced
+frames of at most 256 KiB on a byte channel, never inside a JSON message. The core's own children
+(workers, plugin hosts, sandboxes) keep `MessageTransport` unchanged. Principle 15 in AGENTS.md
+names this exception.

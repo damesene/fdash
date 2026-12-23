@@ -46,3 +46,7 @@ Thumbs.db
 
 # Generated dummy data of the preview container (tooling/preview)
 .preview-data/
+
+# Desktop app packaging (tooling/desktop/stage-desktop.mjs, electron-builder)
+apps/desktop/stage/
+apps/desktop/release/

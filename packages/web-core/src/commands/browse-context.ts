@@ -1,5 +1,5 @@
 import type { VfsPathDto } from "@fdash-app/contracts";
-import type { Layout } from "../layout/layout-policy.ts";
+import type { InputMode, Layout } from "../layout/layout-policy.ts";
 import { cursorRow as cursorRowOf, type Row } from "../listing/listing-view.ts";
 import type { MenuScope } from "../listing/pointer-policy.ts";
 import {
@@ -11,6 +11,7 @@ import {
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
 import type { Command } from "./command-registry.ts";
+import type { TabMoveNote } from "./tab-place.ts";
 import type { ViewerControls } from "./viewer-controls.ts";
 
 /** What the read-only commands of the desktop UI work on, and the calls that leave the model. */
@@ -20,10 +21,20 @@ export interface BrowseContext {
    * holding both panels' tabs.
    */
   readonly layout?: Layout;
+  /**
+   * The primary pointer as `decideInput` decided it; unknown when not given (commands that depend
+   * on it choose their conservative variant, the rename dialog).
+   */
+  readonly input?: InputMode;
   readonly workspace: WorkspaceState;
   readonly dispatch: (action: WorkspaceAction) => void;
   readonly newTabId: () => string;
   readonly tabDefaults: TabDefaults;
+  /**
+   * The user's home folder (settings): a panel whose last tab closes or moves out gets a new tab
+   * on it; `null` or absent while none is set (the roots overview).
+   */
+  readonly homeFolder?: VfsPathDto | null;
   /** Rows of a panel's active tab in view order; `undefined` while loading or after an error. */
   readonly rowsOf: (panel: PanelIndex) => readonly Row[] | undefined;
   /** Rows visible at once in the active panel (PageUp and PageDown). */
@@ -49,6 +60,11 @@ export interface BrowseContext {
    * live events never call it.
    */
   readonly reloaded?: (location: VfsPathDto | null) => void;
+  /**
+   * Tells the user where a tab went, or why it could not (the status line, read out by screen
+   * readers); absent in contexts that announce nothing.
+   */
+  readonly noteTabMove?: (note: TabMoveNote) => void;
   /** Turns a panel's path bar into a text field (the user types a path). */
   readonly editPath: (panel: PanelIndex) => void;
   /**

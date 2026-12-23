@@ -15,13 +15,17 @@ import {
   type RootId,
   VfsPath,
 } from "@fdash-app/domain";
+import { equalButForCase, type LocatedItem, relateEntries } from "./entry-relation.ts";
+import { fsError } from "./fs-error.ts";
+import { lstatExact } from "./item-identity.ts";
 import { LocalVfsProvider } from "./local-vfs-provider.ts";
+import { defaultNameRules, type ProbedNameRules, probeNameRules } from "./probe-name-rules.ts";
 import { renameLocated } from "./rename-located.ts";
 
 /** Capabilities found on disk at startup; anything missing keeps the platform default. */
 export type ProbedCapabilities = Partial<
   Pick<RootCapabilities, "caseSensitive" | "supportsSymlinks" | "supportsPosixPermissions">
->;
+> & { readonly nameRules?: ProbedNameRules | undefined };
 
 /**
  * Roots from `fdash.yaml` on the local filesystem. Capabilities beyond `writable` are platform
@@ -76,6 +80,12 @@ export class LocalRootRegistry implements RootRegistry {
             probed.get(root.id)?.caseSensitive ?? (platform !== "win32" && platform !== "darwin"),
           supportsSymlinks: probed.get(root.id)?.supportsSymlinks ?? posix,
           supportsPosixPermissions: probed.get(root.id)?.supportsPosixPermissions ?? posix,
+          nameRules: {
+            ...defaultNameRules(platform),
+            ...probed.get(root.id)?.nameRules,
+            // A declaration sets only the character rules; UTF-8 and length stay as probed.
+            ...(root.windowsNames === true ? { charset: "windows" as const } : {}),
+          },
         },
       };
     });
@@ -123,6 +133,27 @@ export class LocalRootRegistry implements RootRegistry {
     } catch {
       return false;
     }
+  }
+
+  async sameEntry(a: VfsPath, b: VfsPath): Promise<Result<boolean, DomainError>> {
+    const items: LocatedItem[] = [];
+    for (const path of [a, b]) {
+      const provider = path.mount === undefined ? this.#local(path.rootId) : undefined;
+      if (provider === undefined) return ok(false);
+      const at = await provider.locate(path);
+      if (!at.ok) return at;
+      const stats = await lstatExact(at.value.full);
+      if (stats === undefined) return err(domainError("NOT_FOUND", "Not found", { path: path.toString() }));
+      items.push({ at: at.value, stats });
+    }
+    const [first, second] = items;
+    if (first === undefined || second === undefined) return ok(false);
+    const relation = await relateEntries(first, second);
+    if (!relation.ok) return err(fsError(relation.error, b.toString()));
+    // Two links of one file in one folder, and no entry named exactly like the second: names that
+    // differ only in case are then one entry on a volume that ignores case.
+    if (relation.value === "unclear") return ok(equalButForCase(first.at.name, second.at.name));
+    return ok(relation.value === "sameEntry" || relation.value === "ownUnderOtherCase");
   }
 
   async renameAcrossRoots(
@@ -182,8 +213,9 @@ async function probeReadOnlyRoot(osPath: string): Promise<ProbedCapabilities> {
 
 /**
  * Probes a writable root in a temporary folder `.fdash-probe-<random>` inside it: a file under two
- * spellings (case sensitivity), a symlink, and a mode change that must read back. The folder is
- * removed again; a root that cannot be probed keeps the platform defaults.
+ * spellings (case sensitivity), a symlink, a mode change that must read back, and names a
+ * Windows-like file system refuses (G45). The folder is removed again; a root that cannot be
+ * probed keeps the platform defaults.
  */
 export async function probeWritableRoot(osPath: string): Promise<ProbedCapabilities> {
   let dir: string;
@@ -223,8 +255,9 @@ export async function probeWritableRoot(osPath: string): Promise<ProbedCapabilit
     } catch {
       result.supportsPosixPermissions = false;
     }
+    result.nameRules = await probeNameRules(dir);
   } finally {
-    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
   }
   return result;
 }

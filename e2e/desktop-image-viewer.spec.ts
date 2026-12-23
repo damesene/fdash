@@ -1,7 +1,8 @@
-import { writeMediaFiles } from "./fixtures/media-files.ts";
+import { PHOTO_SIZE, writeMediaFiles, writePhotoFiles } from "./fixtures/media-files.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { ImageViewerPage } from "./pages/image-viewer.ts";
+import { PluginsPage } from "./pages/plugins-page.ts";
 
 /**
  * The built-in image viewer with a keyboard and a mouse (M5 L7): F3 shows an image fitted to the
@@ -10,6 +11,28 @@ import { ImageViewerPage } from "./pages/image-viewer.ts";
  * and the panel's cursor follows it (OQ-12). Escape closes it.
  */
 const IMAGES = "3";
+const IMAGE_VIEWER = "Image viewer";
+const LARGE_SCREENS = "Image size on large screens";
+
+// m6-plan item 16: an image that cannot be read now offers Retry, which shows it once it can.
+test("an image whose read fails offers Retry and is shown once the server answers again", async ({
+  page,
+}) => {
+  writeMediaFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/media");
+  const offline = await app.traffic.dropContentReads();
+  await app.left.cursorTo("a-red.png");
+  await app.left.list.press("F3");
+  const viewer = new ImageViewerPage(page);
+  await expect(viewer.note).toHaveText("This image could not be read: fdash did not answer.");
+  await offline.restore();
+  await viewer.button("Retry").click();
+  await viewer.expectImage("a-red.png", 320, 200);
+  await expect(viewer.note).toBeHidden();
+  await expect(viewer.button("Retry")).toBeHidden();
+});
 
 test("F3 shows an image fitted, steps through the folder's images and zooms", async ({ page }) => {
   writeMediaFiles();
@@ -34,13 +57,18 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
   expect(await viewer.drawnWidth("b-wide.png")).toBeLessThan(1600);
 
+  // The zoom buttons stay put whether the zoom text says "Fit · n %" or "n %" (owner 2026-12-22).
+  const zoomOutAtFit = await viewer.buttonLeft("Zoom out");
   await viewer.press("1");
   await expect(viewer.zoom).toHaveText("100 %");
   expect(await viewer.drawnWidth("b-wide.png")).toBe(1600);
+  expect(await viewer.buttonLeft("Zoom out")).toBe(zoomOutAtFit);
   await viewer.button("Zoom in").click();
   await expect(viewer.zoom).toHaveText("150 %");
+  expect(await viewer.buttonLeft("Zoom out")).toBe(zoomOutAtFit);
   await viewer.button("Fit to window").click();
   await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+  expect(await viewer.buttonLeft("Zoom out")).toBe(zoomOutAtFit);
 
   await viewer.button("Next image").click();
   await expect(viewer.position).toHaveText(`3 of ${IMAGES} · c-shape.svg`);
@@ -58,4 +86,69 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await app.viewers.expectClosed("b-wide.png");
   await app.left.expectCursor("b-wide.png");
   await expect(app.left.list).toBeFocused();
+});
+
+// ADR-0034, viewer use: the placeholder at once, a screen-sized rendition, the original only for zoom.
+// The viewer's host has the core make the placeholder and the photo's size, so this holds whether
+// or not the list shows thumbnails (it does not wait for them).
+test("shows a large image's placeholder, then its rendition, and the original only past its resolution", async ({
+  page,
+}) => {
+  writePhotoFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/photos");
+  const viewer = new ImageViewerPage(page);
+  const reads = viewer.recordReads();
+  const renditions = await app.traffic.holdRequests("/fs/rendition");
+  await app.left.cursorTo("p1.png");
+  await app.left.list.press("F3");
+  await renditions.expectHeld();
+  await viewer.expectPlaceholder("p1.png");
+  await renditions.release();
+  // The rendition: 2048 pixels long, the size fdash makes nearest above the fitted picture (the
+  // photo fills the 1280 pixel wide window, more than 1024).
+  await viewer.expectDrawn("p1.png", 2048, 788);
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+  // The next image's rendition is fetched ahead; no original is read while the rendition is enough.
+  await expect.poll(() => reads.renditions()).toEqual(["p1.png", "p2.png"]);
+  await viewer.button("Zoom in").click();
+  await expect(viewer.zoom).toHaveText("50 %");
+  expect(reads.originals()).toBe(0);
+
+  // Actual size draws more pixels than the rendition has: the original replaces it in the same box.
+  await viewer.button("Actual size").click();
+  await expect(viewer.zoom).toHaveText("100 %");
+  expect(await viewer.drawnWidth("p1.png")).toBe(PHOTO_SIZE.width);
+  await viewer.expectDrawn("p1.png", PHOTO_SIZE.width, PHOTO_SIZE.height);
+  expect(await viewer.drawnWidth("p1.png")).toBe(PHOTO_SIZE.width);
+  expect(reads.originals()).toBeGreaterThan(0);
+
+  // The next image comes from what was fetched ahead; the one after it is fetched now.
+  await viewer.button("Next image").click();
+  await viewer.expectDrawn("p2.png", 2048, 788);
+  await expect.poll(() => reads.renditions()).toEqual(["p1.png", "p2.png", "p3.png"]);
+});
+
+// ADR-0034, 2026-12-23: the image viewer's settings choose the rendition's size; Auto by default.
+test("the image size setting chooses the rendition the viewer shows", async ({ page }) => {
+  writePhotoFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.openSettings();
+  await app.settings.openPlugins();
+  const plugins = new PluginsPage(page);
+  await plugins.openSettings(IMAGE_VIEWER);
+  await plugins.expectChoice(IMAGE_VIEWER, LARGE_SCREENS, "Auto (match the screen)");
+  await plugins.chooseSetting(IMAGE_VIEWER, LARGE_SCREENS, "Medium");
+  await plugins.saveSettings(IMAGE_VIEWER);
+  await plugins.close();
+  await app.settings.cancel();
+
+  await app.left.goTo("/work/photos");
+  await app.left.cursorTo("p1.png");
+  await app.left.list.press("F3");
+  const viewer = new ImageViewerPage(page);
+  // Medium is the 1024 rendition, where Auto shows the 2048 one on this window.
+  await viewer.expectDrawn("p1.png", 1024, 394);
 });

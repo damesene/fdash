@@ -1,0 +1,86 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { renderReleaseNotes } from "./release-notes.ts";
+import { parseReleaseTag, previousTag, releaseTagProblem, VERSION_FILES } from "./release-tag.ts";
+import { listCommits, listTags, readApiVersion, readPackageVersion } from "./repository.ts";
+import { megabytes, missingEntries, shapeProblems, stagedShape } from "./staged-shape.ts";
+import { stagedTreeProblems } from "./staged-tree.ts";
+
+/**
+ * Release tooling for `.github/workflows/release.yml` (docs/releasing.md). Plain Node with no
+ * dependencies, so the workflow runs it without installing the workspace:
+ *
+ * - `check-tag <tag>`: fails unless `<tag>` is `v<version>` of the root `package.json` or
+ *   `desktop-v<version>` of `apps/desktop/package.json`;
+ * - `notes <tag> --image <name> ... [--to <revision>]`: prints the draft release notes for `<tag>`
+ *   to stdout; `--to HEAD` previews them before the tag exists;
+ * - `check-stage <folder> --core-version <version>`: fails unless a staged runtime tree holds the
+ *   licence texts, a web bundle built as `<version>` (`staged-tree.ts`) and the worker and plugin
+ *   host entries, in a few hundred plain files without links or `node_modules` (`staged-shape.ts`).
+ */
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    image: { type: "string", multiple: true },
+    to: { type: "string" },
+    "core-version": { type: "string" },
+  },
+});
+const [command, tag] = positionals;
+
+if (tag === undefined || (command !== "check-tag" && command !== "notes" && command !== "check-stage")) {
+  console.error(
+    "Usage: cli.ts check-tag <tag> | notes <tag> [--image <name>]... [--to <revision>] | check-stage <folder> --core-version <version>",
+  );
+  process.exit(2);
+}
+
+if (command === "check-stage") {
+  const coreVersion = values["core-version"];
+  if (coreVersion === undefined) {
+    console.error("check-stage needs --core-version <version>");
+    process.exit(2);
+  }
+  const read = (path: string) => readFile(join(tag, path), "utf8").catch(() => undefined);
+  const shape = await stagedShape(tag);
+  const problems = [
+    ...(await stagedTreeProblems(read, coreVersion)),
+    ...(await missingEntries(tag)),
+    ...shapeProblems(shape),
+  ];
+  if (problems.length > 0) {
+    console.error(`${tag} may not ship:\n${problems.map((problem) => `- ${problem}`).join("\n")}`);
+    process.exit(1);
+  }
+  console.log(
+    `${tag} may ship: ${String(shape.files)} files, ${megabytes(shape.bytes)}, every licence text, web bundle built as ${coreVersion}`,
+  );
+} else if (command === "check-tag") {
+  const problem = releaseTagProblem(tag, {
+    server: await readPackageVersion(VERSION_FILES.server),
+    desktop: await readPackageVersion(VERSION_FILES.desktop),
+  });
+  if (problem !== undefined) {
+    console.error(problem);
+    process.exit(1);
+  }
+  console.log(`${tag} matches its version`);
+} else {
+  const current = parseReleaseTag(tag);
+  if (current === undefined) {
+    console.error(`${tag} is not a release tag (v<semver> or desktop-v<semver>)`);
+    process.exit(1);
+  }
+  const previous = previousTag(current, await listTags());
+  const product = current.line === "server" ? "fdash" : "fdash desktop";
+  const notes = renderReleaseNotes({
+    title: `${product} ${current.version.text}`,
+    previousTag: previous?.tag,
+    commits: await listCommits(previous?.tag, values.to ?? tag),
+    apiVersion: await readApiVersion(),
+    images: (values.image ?? []).map((image) => `${image}:${current.version.text}`),
+    ...(current.line === "desktop" ? { coreVersion: await readPackageVersion(VERSION_FILES.server) } : {}),
+  });
+  process.stdout.write(notes);
+}

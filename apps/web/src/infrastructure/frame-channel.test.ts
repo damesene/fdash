@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { connectFrame } from "./frame-channel.ts";
+import { connectFrame, themeTokens } from "./frame-channel.ts";
 
 /**
  * An iframe of the document (not attached) with a stand-in for its window (the test DOM loads no frame pages),
@@ -48,5 +48,20 @@ describe("connectFrame", () => {
     const second = connectFrame(frame().element, () => undefined);
     expect(first.token).toMatch(/^[0-9a-f]{32}$/);
     expect(second.token).not.toBe(first.token);
+  });
+});
+
+describe("themeTokens", () => {
+  it("reads the given custom properties where the element is, leaving out empty ones", () => {
+    const root = document.createElement("div");
+    root.style.setProperty("--fd-fg", " #111 ");
+    root.style.setProperty("--fd-long", "x".repeat(201));
+    document.body.append(root);
+    try {
+      expect(themeTokens(root, ["--fd-fg", "--fd-surface", "--fd-long"])).toEqual({ "--fd-fg": "#111" });
+      expect(themeTokens(null, ["--fd-fg"])).toEqual({});
+    } finally {
+      root.remove();
+    }
   });
 });

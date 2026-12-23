@@ -1,11 +1,12 @@
 import { formatSegmentDisplay, type JobDto } from "@fdash-app/contracts";
 import type { JobCardItem, JobRowItem, JobsSection, JobTileItem, TileAction } from "@fdash-app/ui-kit";
 import {
-  ENABLED_MODULES,
   isActiveJob,
   JOB_CARD_COMMAND_IDS,
   JOB_ROW_EXTRA_COMMAND_IDS,
   type JobsBarItem,
+  jobAction,
+  jobActionTextKey,
   jobsPanelList,
   progressFraction,
 } from "@fdash-app/web-core";
@@ -16,20 +17,10 @@ import { type JobCommandEnabled, statusText } from "./job-status.ts";
 import { jobsBarModel, jobsButtonModel, jobTileItem, tileStatus } from "./jobs-bar-model.ts";
 import type { JobsModel } from "./layouts/layout-props.ts";
 
-/** Button text and accessible name of each core job command drawn as a text button. */
-const ACTIONS: Readonly<Record<string, { readonly text: string; readonly label: string }>> = {
-  "job.showReport": { text: "jobs.report", label: "jobs.reportJob" },
-  "job.reviewPlan": { text: "jobs.reviewPlan", label: "jobs.reviewPlanJob" },
-  "job.dismissCard": { text: "jobs.dismiss", label: "jobs.dismissJob" },
-};
-
-/** A text button's keys: the core's, or those of the module whose job action it is. */
-function actionKeys(id: string): { readonly text: string; readonly label: string } {
-  const module = ENABLED_MODULES.jobActions.find((action) => action.commandId === id);
-  return ACTIONS[id] ?? { text: module?.textKey ?? id, label: module?.labelKey ?? id };
-}
-
-/** The job commands that apply as tile actions; each action's id is its command id. */
+/**
+ * The job commands that apply as text buttons; each action's id is its command id, its text and
+ * name its job action's (web-core `jobAction`).
+ */
 function actions(
   t: TFunction,
   jobId: string,
@@ -39,7 +30,7 @@ function actions(
 ): readonly TileAction[] {
   return ids
     .filter((id) => isEnabled(id, jobId))
-    .map((id) => ({ id, text: t(actionKeys(id).text), label: t(actionKeys(id).label, { label }) }));
+    .map((id) => ({ id, text: t(jobActionTextKey(id)), label: t(jobAction(id).labelKey, { label }) }));
 }
 
 /** What the feature modules add to a job's row after its state (`Modules.jobDetails`). */
@@ -81,11 +72,10 @@ function rowDetail(
 function jobRow(
   t: TFunction,
   item: JobsBarItem,
-  jobs: readonly JobDto[],
+  job: JobDto | undefined,
   isEnabled: JobCommandEnabled,
   details: JobDetails,
 ): JobRowItem {
-  const job = jobs.find((known) => known.id === item.jobId);
   const tile = jobTileItem(t, item, job, isEnabled, false);
   return {
     ...tile,
@@ -117,8 +107,10 @@ export function jobsSections(
   details: JobDetails,
 ): readonly JobsSection[] {
   const list = jobsPanelList(jobs);
+  // By id once: the list holds up to 500 finished jobs, and it is built on every render.
+  const byId = new Map(jobs.map((job) => [job.id, job]));
   const rows = (items: readonly JobsBarItem[]) =>
-    items.map((item) => jobRow(t, item, jobs, isEnabled, details));
+    items.map((item) => jobRow(t, item, byId.get(item.jobId), isEnabled, details));
   return [
     { title: t("jobs.pendingGroup"), items: rows(list.pending) },
     { title: t("jobs.finishedGroup"), items: rows(list.finished) },
@@ -144,6 +136,7 @@ export function jobsModel(
     pinned: corner.pinned,
     panelId: corner.panelId,
     ...(corner.focusJobId === undefined ? {} : { focusJobId: corner.focusJobId }),
+    onFocusRow: corner.focusRow,
     bar: jobsBarModel(t, jobs, corner.lingering, isEnabled),
     all: jobsButtonModel(t, corner.summary, corner),
     sections: jobsSections(t, jobs, isEnabled, details),

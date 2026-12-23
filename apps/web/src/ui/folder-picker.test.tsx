@@ -31,7 +31,7 @@ const folders: Record<string, EntryDto[]> = {
   "/archive": [dir("archive", ["old"])],
 };
 const client = {
-  listDirectory: (text: string) =>
+  listDirectory: ({ query: { path: text } }: { query: { path: string } }) =>
     Promise.resolve({
       ok: true as const,
       value: { path: { rootId: "x", segments: [] }, entries: folders[text] ?? [], complete: true },

@@ -14,23 +14,20 @@ COPY plugins ./plugins
 COPY tooling ./tooling
 COPY templates/plugin/package.json ./templates/plugin/package.json
 COPY tsconfig.json turbo.json ./
-# The pnpm store lives in a build cache, never in a layer; the second install reuses it offline.
+# Shipped with the runtime (ADR-0030; the staging's check-stage refuses a tree without them).
+COPY LICENSE THIRD-PARTY-NOTICES.md ./
+# The pnpm store lives in a build cache, never in a layer.
 RUN --mount=type=cache,id=fdash-pnpm-store,target=/pnpm-store \
     pnpm install --frozen-lockfile --store-dir /pnpm-store
 # Only the projects the image needs (the root `tsc -b` would also check e2e, which is not in the
 # build context): the runtime apps with their packages, then the web bundle and built-in plugins.
 RUN pnpm exec tsc -b apps/server apps/worker apps/plugin-host \
  && pnpm exec turbo run build --filter=@fdash-app/web --filter='./plugins/*'
-# A fresh production install of the runtime apps' dependency closure: `pnpm install --prod` over the
-# full install would keep every dev and web package in the virtual store.
-RUN --mount=type=cache,id=fdash-pnpm-store,target=/pnpm-store \
-    rm -rf node_modules apps/*/node_modules packages/*/node_modules plugins/*/node_modules tooling/*/node_modules \
- && CI=true pnpm install --frozen-lockfile --prod --offline --ignore-scripts --store-dir /pnpm-store \
-      --filter=@fdash-app/server... --filter=@fdash-app/worker... --filter=@fdash-app/plugin-host... \
- && node tooling/docker/stage-runtime.mjs /runtime \
+# One bundled module per process, the web bundle, the plugins and the licence texts; no node_modules.
+RUN node tooling/docker/stage-runtime.mjs /runtime --core-version "$FDASH_VERSION" \
  && chmod -R u=rwX,go=rX /runtime
 
-# ---- runtime: compiled code and runtime dependencies only ----
+# ---- runtime: the staged files only ----
 FROM node:26-slim AS runtime
 ARG FDASH_VERSION=dev
 ENV FDASH_VERSION=$FDASH_VERSION \

@@ -1,13 +1,17 @@
 import {
   createUploadJob,
   type DomainError,
+  displayName,
   domainError,
   type EntryName,
   err,
   type Job,
   type JobId,
+  type NameRules,
+  nameProblem,
   ok,
   type Result,
+  safeName,
   type UploadRun,
   type UserIdentity,
   uploadFolders,
@@ -32,7 +36,8 @@ const keyOf = (path: readonly EntryName[]): string => JSON.stringify(path);
 /**
  * Starts an upload as one job (owner decision 2026-12-21, ADR-0029): the files and folders of one
  * user action into `target`. Before anything is written it checks access, the size limit and the
- * names: a folder whose name a file takes is `ALREADY_EXISTS`; with policy `ask` existing file
+ * names: a name the target root cannot store is `INVALID_NAME` (G45), a folder whose name a file
+ * takes is `ALREADY_EXISTS`; with policy `ask` existing file
  * names are answered as `exists`, so the client asks the user before any byte moves (and starts
  * again with `overwrite` or `rename`, or without those files). Then the folders are created and
  * the job starts; its files come with `SendUploadFile`.
@@ -67,6 +72,8 @@ export class CreateUploadJob {
     }
     const provider = await this.#writableFolder(run.target);
     if (!provider.ok) return provider;
+    const refused = refusedName(run, provider.value.capabilities().nameRules);
+    if (refused !== undefined) return err(refused);
     const folders = await this.#newFolders(provider.value, run);
     if (!folders.ok) return folders;
     if (run.conflictPolicy === "ask") {
@@ -161,6 +168,27 @@ export class CreateUploadJob {
     }
     return ok();
   }
+}
+
+/**
+ * The first name of the upload the target root cannot store (G45), as `INVALID_NAME`, found before
+ * anything is created. An upload has no question in a running job (the bytes wait in the
+ * browser, ADR-0029), so the client shows the error with the suggested name.
+ */
+function refusedName(run: UploadRun, rules: NameRules | undefined): DomainError | undefined {
+  if (rules === undefined) return undefined;
+  for (const path of [...uploadFolders(run), ...run.files.map((file) => file.path)]) {
+    for (const [depth, name] of path.entries()) {
+      const problem = nameProblem(name, rules);
+      if (problem === undefined) continue;
+      return domainError("INVALID_NAME", "The target cannot store this name", {
+        path: below(run.target, path.slice(0, depth + 1)).toString(),
+        problem,
+        suggestedName: displayName(safeName(name, rules)),
+      });
+    }
+  }
+  return undefined;
 }
 
 function below(target: VfsPath, path: readonly EntryName[]): VfsPath {

@@ -1,12 +1,16 @@
+import { KEY_PANEL_SELECTOR } from "@fdash-app/ui-kit";
 import type { KeyEventLike, Platform } from "@fdash-app/web-core";
 import { BrowserNavigationHistory } from "./browser-navigation-history.ts";
-import { connectFrame } from "./frame-channel.ts";
+import { connectFrame, themeTokens } from "./frame-channel.ts";
 import { randomUuid } from "./random-uuid.ts";
 import { CacheStorageSharedFiles } from "./shared-files.ts";
 
 const COARSE_POINTER = "(pointer: coarse)";
 
 /** `Platform` in a browser tab. */
+/** The page's own title, kept by `showFolderInTitle`. */
+let appTitle: string | undefined;
+
 export const browserPlatform: Platform = {
   download(url) {
     const link = document.createElement("a");
@@ -16,6 +20,12 @@ export const browserPlatform: Platform = {
     document.body.append(link);
     link.click();
     link.remove();
+  },
+
+  showFolderInTitle(folder) {
+    // The app's own title is the page's (index.html), read once before the first change.
+    appTitle ??= document.title;
+    document.title = folder === "" ? appTitle : `${folder} - ${appTitle}`;
   },
 
   onKeyDown(listener) {
@@ -61,6 +71,13 @@ export const browserPlatform: Platform = {
 
   connectFrame,
 
+  themeTokens,
+
+  desktopVersion: undefined,
+
+  // The browser draws its own window buttons (also over a PWA's window controls overlay).
+  followTheme: () => undefined,
+
   async copyText(text) {
     try {
       await navigator.clipboard.writeText(text);
@@ -89,6 +106,7 @@ function toKeyEvent(event: KeyboardEvent): KeyEventLike {
 
 function focusOf(target: EventTarget | null): KeyEventLike["focus"] {
   if (!(target instanceof Element) || target === document.body) return "page";
+  if (target.closest(KEY_PANEL_SELECTOR) !== null) return "panel";
   if (target.closest("dialog, [role=dialog], [role=alertdialog]") !== null) return "dialog";
   if (
     target instanceof HTMLInputElement ||

@@ -90,6 +90,22 @@ describe("ForkProcessLauncher (probe)", () => {
     expect(await exit).toEqual({ code: 0, signal: null });
   });
 
+  /** Variables Windows programs need to start; libuv adds them to any environment it is given. */
+  const WINDOWS_REQUIRED = [
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "LOGONSERVER",
+    "PATH",
+    "SYSTEMDRIVE",
+    "SYSTEMROOT",
+    "TEMP",
+    "TMP",
+    "USERDOMAIN",
+    "USERNAME",
+    "USERPROFILE",
+    "WINDIR",
+  ];
+
   it("gives the child only the environment in the spec, nothing inherited", async () => {
     const child = launcher.spawn({ entry: join(fixtures, "echo-child.mjs"), env: { FDASH_PROBE: "1" } });
     started.push(child);
@@ -98,10 +114,16 @@ describe("ForkProcessLauncher (probe)", () => {
     child.send({ type: "env" });
     const keys = (await reply).keys ?? [];
     expect(keys).toContain("FDASH_PROBE");
-    expect(keys).not.toContain("PATH");
-    expect(keys).not.toContain("HOME");
+    if (process.platform === "win32") {
+      const extra = keys.map((key) => key.toUpperCase()).filter((key) => !WINDOWS_REQUIRED.includes(key));
+      expect(extra).toEqual(["FDASH_PROBE"]);
+    } else {
+      expect(keys).not.toContain("PATH");
+      expect(keys).not.toContain("HOME");
+    }
   });
 
+  // Windows has no process groups; there libuv ties the children of a Node process to its life.
   it("kills the whole process group, including grandchildren", async () => {
     const child = spawn("echo-child.mjs");
     await nextMessage(child, "ready");

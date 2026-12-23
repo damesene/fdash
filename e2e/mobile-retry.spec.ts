@@ -1,5 +1,6 @@
-import { chmodSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FINGER } from "./pages/embedded-targets.ts";
@@ -25,12 +26,12 @@ test("a failed job's Retry, finger-sized on its chip and row, runs it again once
   const label = 'Copy "a.txt" to /work/dst';
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await app.single.touch.tap(app.jobsBar.button("Copy · a.txt", "Start"));
     await expect(app.jobsBar.details(label)).toHaveAccessibleName(/: Failed/);
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
   await app.jobsBar.expectTargets(label, RETRY, "Remove", FINGER);
   await app.single.touch.tap(app.jobs.toggle);

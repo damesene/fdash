@@ -15,13 +15,10 @@ import {
 import {
   crumbsOf,
   cursorIndex as cursorIndexOf,
-  extensionOf,
-  type FileTypeTable,
+  folderOf,
   isWithin,
   itemCount,
   nameKey,
-  type Row,
-  rowIcon,
   sameLocation,
   selectionSummary,
   type TabLocation,
@@ -30,10 +27,15 @@ import {
 import { type ReactNode, type Ref, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
+import { useInlineEditor } from "../features/files/inline-editor-context.tsx";
 import { createFormatters, type Formatters } from "../features/panel/format.ts";
+import { useRowDecorations } from "../features/panel/row-decorations-context.tsx";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
+import { useContentProbe } from "../features/plugins/use-content-probe.ts";
 import { useFileTypes } from "../features/plugins/use-file-types.ts";
 import { usePluginColumnCells } from "../features/plugins/use-plugin-column-cells.ts";
+import { useVisibleBlocks } from "../features/plugins/use-visible-blocks.ts";
+import { toFileListRow } from "./file-list-row.ts";
 
 /** How a drop target looks while dragged items are over it. */
 export const DROP_OVER = "outline-2 -outline-offset-2 outline-drop-outline outline-dashed";
@@ -90,22 +92,27 @@ export function TabList(props: TabListProps) {
           toFileListRow(row, formats, fileTypes, {
             readOnly: t("panel.readOnly"),
             parent: t("panel.parentRow"),
+            folder: (count, formatted) =>
+              count === undefined ? t("panel.rowFolder") : t("panel.rowFolderItems", { count, formatted }),
           }),
       ),
     [view.rows, formats, fileTypes, t],
   );
-  const { withColumns, extraColumns, onVisibleRange } = usePluginColumnCells(
-    view.rows,
-    props.variant,
-    formats,
-  );
+  const { blocks, onVisibleRange } = useVisibleBlocks();
+  const { withColumns, extraColumns } = usePluginColumnCells(view.rows, props.variant, formats, blocks);
+  const withProbedIcons = useContentProbe(view.rows, blocks);
+  const { decorators, leadingOf } = useRowDecorations(view.rows, blocks);
   const rows = useMemo(() => {
-    const shown = withColumns(cells);
+    const shown = withProbedIcons(withColumns(cells)).map((cell, index) => {
+      const leading = leadingOf(index);
+      return leading === undefined ? cell : { ...cell, leading };
+    });
     if (tab.selection.length === 0) return shown;
     const selected = new Set(tab.selection.map(nameKey));
     return shown.map((cell) => (selected.has(cell.id) ? { ...cell, selected: true } : cell));
-  }, [cells, withColumns, tab.selection]);
+  }, [cells, withColumns, withProbedIcons, leadingOf, tab.selection]);
   const cursorIndex = cursorIndexOf(view.rows, tab.cursor);
+  const editor = useInlineEditor()(tab.id, view.rows);
   const { viewportRef, onListElement } = props;
   const listRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -115,7 +122,7 @@ export function TabList(props: TabListProps) {
     },
     [viewportRef, onListElement],
   );
-  const folder = crumbsOf(tab.location, props.roots, t("panel.roots")).at(-1)?.label ?? "";
+  const folder = crumbsOf(folderOf(tab), props.roots, t("panel.roots")).at(-1)?.label ?? "";
 
   if (view.status === "error") {
     return (
@@ -132,32 +139,37 @@ export function TabList(props: TabListProps) {
     );
   }
   return (
-    <FileList
-      label={tab.location === null ? t("panel.roots") : t("panel.files", { folder })}
-      rows={rows}
-      cursorIndex={cursorIndex}
-      active={props.active}
-      columns={{
-        name: t("columns.name"),
-        ext: t("columns.ext"),
-        size: t("columns.size"),
-        mtime: t("columns.mtime"),
-      }}
-      sort={tab.sort}
-      focusToken={props.focusToken}
-      variant={props.variant}
-      dropIndex={props.dropIndex ?? -1}
-      onRowClick={props.onRowClick}
-      onRowOpen={props.onRowOpen}
-      onSortClick={props.onSort}
-      onFocus={props.onFocus}
-      onPageSize={props.onPageSize}
-      {...(props.onRowPress === undefined ? {} : { onRowPress: props.onRowPress })}
-      {...(props.onListPointer === undefined ? {} : { onListPointer: props.onListPointer })}
-      viewportRef={listRef}
-      extraColumns={extraColumns}
-      onVisibleRange={onVisibleRange}
-    />
+    <>
+      {/* The modules' row decorators draw nothing; they report what replaces rows' icons. */}
+      {decorators}
+      <FileList
+        label={folderOf(tab) === null ? t("panel.roots") : t("panel.files", { folder })}
+        rows={rows}
+        cursorIndex={cursorIndex}
+        active={props.active}
+        columns={{
+          name: t("columns.name"),
+          ext: t("columns.ext"),
+          size: t("columns.size"),
+          mtime: t("columns.mtime"),
+        }}
+        sort={tab.sort}
+        focusToken={props.focusToken}
+        variant={props.variant}
+        dropIndex={props.dropIndex ?? -1}
+        onRowClick={props.onRowClick}
+        onRowOpen={props.onRowOpen}
+        onSortClick={props.onSort}
+        onFocus={props.onFocus}
+        onPageSize={props.onPageSize}
+        {...(props.onRowPress === undefined ? {} : { onRowPress: props.onRowPress })}
+        {...(props.onListPointer === undefined ? {} : { onListPointer: props.onListPointer })}
+        viewportRef={listRef}
+        extraColumns={extraColumns}
+        onVisibleRange={onVisibleRange}
+        editor={editor}
+      />
+    </>
   );
 }
 
@@ -262,7 +274,7 @@ export function PanelCount({ tab, view, label, message, ...props }: PanelCountPr
                     formatted: formats.count(view.narrowed.of),
                   })
               : items === 0 && view.status === "ready"
-                ? tab.location === null
+                ? folderOf(tab) === null
                   ? t("panel.noRoots")
                   : t("panel.empty")
                 : t("panel.items", {
@@ -281,47 +293,6 @@ export function tabTitle(location: TabLocation, roots: readonly RootDto[], roots
 /** The icon a tab shows instead of its title: the roots overview's drive, so its tab is no `/`. */
 export function tabIcon(location: TabLocation): { readonly icon?: "root" } {
   return location === null ? { icon: "root" } : {};
-}
-
-/** A row's icon as the list draws it: the core's kind, and a file type's own icon (OQ-7). */
-function iconOf(row: Row, fileTypes: FileTypeTable): Pick<FileListRow, "icon" | "iconSvg"> {
-  const { icon, fileType } = rowIcon(row, fileTypes);
-  return fileType === undefined ? { icon } : { icon, iconSvg: fileType.iconSvg };
-}
-
-function toFileListRow(
-  row: Row,
-  formats: Formatters,
-  fileTypes: FileTypeTable,
-  texts: { readonly readOnly: string; readonly parent: string },
-): FileListRow {
-  const { readOnly } = texts;
-  if (row.kind === "parent") {
-    // `..` with empty columns; read out and shown below the name on a phone as "Parent folder".
-    const parent = { name: row.displayName, ext: "", size: "", modified: "", kind: row.kind };
-    return {
-      ...parent,
-      id: nameKey(row.name),
-      ...iconOf(row, fileTypes),
-      selected: false,
-      hidden: false,
-      label: texts.parent,
-      note: texts.parent,
-    };
-  }
-  return {
-    id: nameKey(row.name),
-    name: row.displayName,
-    ext: extensionOf(row),
-    size: row.kind === "file" && row.size !== undefined ? formats.size(row.size) : "",
-    modified: row.kind === "root" ? "" : formats.date(row.mtimeMs),
-    kind: row.kind,
-    ...iconOf(row, fileTypes),
-    ...(row.childCount === undefined ? {} : { count: formats.count(row.childCount) }),
-    selected: false,
-    hidden: row.isHidden,
-    ...(row.readOnly ? { description: readOnly } : {}),
-  };
 }
 
 function textOf(location: TabLocation): string {

@@ -1,4 +1,12 @@
-import type { ApiError, RouteContract, RouteName, RouteResponse, Routes } from "@fdash-app/contracts";
+import type {
+  ApiError,
+  JsonRouteName,
+  RouteContract,
+  RouteName,
+  RouteResponse,
+  Routes,
+  StreamRouteName,
+} from "@fdash-app/contracts";
 import type { DomainError, Result, UserIdentity } from "@fdash-app/domain";
 import type { z } from "zod";
 
@@ -48,13 +56,9 @@ type RouteOutput<C extends RouteContract> = Result<
 export type ApiOutcome<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: ApiError };
 
-/** Routes whose body is raw bytes (F-19): the transport streams them around the core API. */
-export type StreamRouteName = {
-  [N in RouteName]: Routes[N] extends { readonly streaming: "request" | "response" } ? N : never;
-}[RouteName];
-
-/** Routes with JSON (or no) bodies, served entirely by `CoreApi.handle`. */
-export type JsonRouteName = Exclude<RouteName, StreamRouteName>;
+// Routes with JSON (or no) bodies are served entirely by `CoreApi.handle`; stream routes (raw
+// bytes, F-19) are streamed by the transport around it. Both lists come from the contracts.
+export type { JsonRouteName, StreamRouteName };
 
 /** The validated response of a JSON route, `null` for a route that answers without a body. */
 export type ApiResponse<N extends RouteName> = RouteResponse<Routes[N]>;

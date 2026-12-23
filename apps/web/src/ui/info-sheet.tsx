@@ -1,14 +1,28 @@
 import { formatPathText } from "@fdash-app/contracts";
 import { Button, DetailList, Modal } from "@fdash-app/ui-kit";
-import { resolveFileType, type SelectionInfo } from "@fdash-app/web-core";
+import { decideFileType, hasContentRules, type SelectionInfo } from "@fdash-app/web-core";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
+import { useContentTypeOf } from "../features/plugins/use-content-types.ts";
 import { useFileTypes } from "../features/plugins/use-file-types.ts";
 
 export interface InfoSheetProps {
   readonly info: SelectionInfo;
   readonly formats: Formatters;
   readonly onClose: () => void;
+}
+
+/**
+ * A file's type as Info shows it: a plugin's type with what told it (its content or its name),
+ * "Detecting…" while the probe runs, `undefined` when no plugin names it (the core's kind shows).
+ */
+function fileTypeText(t: TFunction, decided: ReturnType<typeof decideFileType>): string | undefined {
+  if (decided.pending) return t("info.typeDetecting");
+  if (decided.fileType === undefined) return undefined;
+  return decided.source === "content"
+    ? t("info.typeByContent", { type: decided.fileType.title })
+    : t("info.typeByName", { type: decided.fileType.title });
 }
 
 /**
@@ -19,13 +33,30 @@ export interface InfoSheetProps {
 export function InfoSheet({ info, formats, onClose }: InfoSheetProps) {
   const { t } = useTranslation();
   const fileTypes = useFileTypes();
+  const one = info.kind === "one" ? info.item : undefined;
+  // A file is probed with the `open` look (ADR-0034): a wrong extension shows.
+  const probed = one?.kind === "file" && hasContentRules(fileTypes) ? one : undefined;
+  const contentType = useContentTypeOf(probed);
   const rows: (readonly [string, string])[] = [];
   if (info.kind === "one") {
     const { item } = info;
     rows.push([t("info.name"), item.name], [t("info.path"), formatPathText(item.path)]);
-    // A file's type is the one a plugin declares (its title, OQ-7), else the core's kind.
-    const fileType = item.kind === "file" ? resolveFileType(item.name, fileTypes) : undefined;
-    rows.push([t("info.type"), fileType?.title ?? t(`info.types.${item.type}`)]);
+    rows.push([
+      t("info.type"),
+      item.kind === "file"
+        ? (fileTypeText(
+            t,
+            decideFileType(item.name, fileTypes, {
+              ...(probed === undefined
+                ? {}
+                : {
+                    probed:
+                      contentType === undefined ? { state: "pending" } : { state: "known", id: contentType },
+                  }),
+            }),
+          ) ?? t(`info.types.${item.type}`))
+        : t(`info.types.${item.type}`),
+    ]);
     if (item.size !== undefined) rows.push([t("info.size"), formats.size(item.size)]);
     if (item.childCount !== undefined) {
       rows.push([

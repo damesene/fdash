@@ -4,10 +4,11 @@
  * test read the same values.
  */
 import type { VfsPathDto, WhenContextKey, WhenLookup, WhenValue } from "@fdash-app/contracts";
+import { DEFAULT_INPUT } from "../layout/layout-policy.ts";
 import { extensionOf, isEntryRow, type Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { inSelectionMode } from "../listing/touch-interaction.ts";
-import { activeTab } from "../workspace/workspace-state.ts";
+import { activeTab, folderOf } from "../workspace/workspace-state.ts";
 import type { FileContext } from "./file-commands.ts";
 
 /** Where the core runs and what the environment can do natively (brief 18). */
@@ -29,8 +30,6 @@ export const WEB_PLATFORM: PlatformInfo = {
 
 /** What the context keys are computed from: the file commands' context plus the environment. */
 export interface WhenContextSource extends FileContext {
-  /** The primary pointer; `fine` when not given. */
-  readonly input?: "fine" | "coarse";
   /** The environment; {@link WEB_PLATFORM} when not given. */
   readonly platform?: PlatformInfo;
 }
@@ -40,13 +39,13 @@ export type WhenContext = Readonly<Record<WhenContextKey, WhenValue>>;
 /** Every context key's value now. */
 export function whenContext(source: WhenContextSource): WhenContext {
   const tab = activeTab(source.workspace);
-  const location = tab.location;
+  const location = folderOf(tab);
   const rows = source.rowsOf(source.workspace.activePanel) ?? [];
   const targets = location === null ? [] : targetRows(tab, rows, source.menuScope).filter(isEntryRow);
   const kinds = distinct(targets.map((row) => row.kind));
   const extensions = distinct(targets.map(dottedExtension));
   const platform = source.platform ?? WEB_PLATFORM;
-  const input = source.input ?? "fine";
+  const input = source.input ?? DEFAULT_INPUT;
   return {
     selectionCount: tab.selection.length,
     targetCount: targets.length,

@@ -9,7 +9,10 @@ import {
   type JobStep,
   type JobStepStatus,
   ok,
+  type RecordedStep,
   type Result,
+  type RootId,
+  type StepIntent,
   type StepRef,
   type UserId,
   VfsPath,
@@ -35,6 +38,7 @@ import {
   taskToStored,
 } from "./job-codec.ts";
 import { labelColumns, labelFromColumns } from "./label-codec.ts";
+import { intentFromColumn } from "./step-intent-codec.ts";
 
 /** Rows of the `jobs` and `job_steps` tables and how jobs map to and from them (ADR-0018). */
 
@@ -198,14 +202,34 @@ export function decodeRow(row: JobRow): {
   return { job, unreadable, derivedReason };
 }
 
-export function stepFromRow(row: Record<string, unknown>): JobStep {
-  const path = (value: unknown) => {
-    if (typeof value !== "string") return undefined;
-    const parsed = VfsPath.parseText(value);
-    return parsed.ok ? parsed.value : undefined;
+/** Stand for a stored target and intent that cannot be read: no item is there or looks like it. */
+const UNREADABLE_TARGET = VfsPath.root("unreadable" as RootId);
+const UNREADABLE_INTENT: StepIntent = { source: { kind: "other", mtimeMs: Number.MIN_SAFE_INTEGER } };
+
+/**
+ * A step as a resume reads it. A begun step that cannot be read is given an intent that matches
+ * nothing, so the step is done again and its end is never guessed.
+ */
+export function recordedStepFromRow(row: Record<string, unknown>): RecordedStep {
+  const ref = String(row.ref) as StepRef;
+  if (row.status !== "started") return { ref, status: row.status === "skipped" ? "skipped" : "done" };
+  return {
+    ref,
+    status: "started",
+    target: pathFromColumn(row.target) ?? UNREADABLE_TARGET,
+    intent: intentFromColumn(row.intent_json) ?? UNREADABLE_INTENT,
   };
-  const source = path(row.source);
-  const target = path(row.target);
+}
+
+function pathFromColumn(value: unknown): VfsPath | undefined {
+  if (typeof value !== "string") return undefined;
+  const parsed = VfsPath.parseText(value);
+  return parsed.ok ? parsed.value : undefined;
+}
+
+export function stepFromRow(row: Record<string, unknown>): JobStep {
+  const source = pathFromColumn(row.source);
+  const target = pathFromColumn(row.target);
   const code =
     typeof row.error_code === "string" && isDomainErrorCode(row.error_code) ? row.error_code : undefined;
   return {

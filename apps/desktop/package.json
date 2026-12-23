@@ -1,0 +1,30 @@
+{
+  "name": "@fdash-app/desktop",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "description": "The fdash desktop app (Electron): window, fdash: scheme and the core in a utility process.",
+  "author": {
+    "name": "Ondřej Slíva"
+  },
+  "homepage": "https://github.com/damesene/fdash",
+  "type": "module",
+  "main": "./dist/main/main.js",
+  "scripts": {
+    "stage": "cd ../.. && node tooling/desktop/stage-desktop.mjs apps/desktop/stage",
+    "package": "electron-builder --config electron-builder.config.cjs --publish never",
+    "package:local": "cd ../.. && node tooling/desktop/package-desktop.mjs",
+    "start": "electron ."
+  },
+  "dependencies": {
+    "@fdash-app/application": "workspace:*",
+    "@fdash-app/contracts": "workspace:*",
+    "@fdash-app/core-api": "workspace:*",
+    "@fdash-app/domain": "workspace:*",
+    "@fdash-app/server": "workspace:*"
+  },
+  "devDependencies": {
+    "electron": "46.0.0-beta.7",
+    "electron-builder": "26.18.0"
+  }
+}

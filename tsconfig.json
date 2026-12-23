@@ -14,6 +14,7 @@
     { "path": "apps/worker" },
     { "path": "apps/plugin-host" },
     { "path": "apps/web" },
+    { "path": "apps/desktop" },
     { "path": "plugins/checksum" },
     { "path": "plugins/archive-zip" },
     { "path": "plugins/text-viewer" },
@@ -21,6 +22,8 @@
     { "path": "plugins/pdf-viewer" },
     { "path": "e2e" },
     { "path": "tooling/architecture" },
-    { "path": "tooling/wit-codegen" }
+    { "path": "tooling/wit-codegen" },
+    { "path": "tooling/release" },
+    { "path": "tooling/bench" }
   ]
 }

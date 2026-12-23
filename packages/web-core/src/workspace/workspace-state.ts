@@ -59,10 +59,30 @@ export interface WorkspaceState {
   readonly activePanel: PanelIndex;
 }
 
+/**
+ * A place between a panel's tabs: before the tab now at `index` of `panel` (the tabs as they are,
+ * a tab being moved there included), its tab count for the end.
+ */
+export interface TabSlot {
+  readonly panel: PanelIndex;
+  readonly index: number;
+}
+
 /** A tab to create: its id and where it starts. */
 export interface NewTab {
   readonly id: string;
   readonly location: TabLocation;
+}
+
+/**
+ * The tab a panel gets when its last tab is closed or moved out (owner decision 2026-12-22): a
+ * new tab on the user's home folder, or on the roots overview while none is set
+ * (`lastTabReplacement`).
+ */
+export interface ReplacementTab {
+  readonly id: string;
+  readonly location: TabLocation;
+  readonly defaults: TabDefaults;
 }
 
 /** How a selection changes: replace it, add or remove names, or toggle each name. */
@@ -80,11 +100,31 @@ export type WorkspaceAction =
       /** Opens the tab behind the others: the active panel and its active tab stay as they are. */
       readonly background?: boolean;
     }
-  | { readonly type: "closeTab"; readonly tabId: string }
+  /**
+   * Closes an unlocked tab. A panel's last tab closes only with `replacement`, which then becomes
+   * the panel's one tab; without it the last tab stays.
+   */
+  | { readonly type: "closeTab"; readonly tabId: string; readonly replacement?: ReplacementTab }
   /** Closes every other unlocked tab of the panel holding `tabId`, which becomes active. */
   | { readonly type: "closeOtherTabs"; readonly tabId: string }
   /** Opens a copy of `tabId` (folder, history, view options; not the lock) right after it. */
   | { readonly type: "duplicateTab"; readonly tabId: string; readonly id: string }
+  /**
+   * Moves tab `tabId` with its whole state to `slot` (`tab-move.ts`): reordered in its panel or
+   * moved to the other one; it becomes its panel's active tab and its panel the active one.
+   * `replacement` is the tab a panel left without tabs gets; without it its last tab stays.
+   */
+  | {
+      readonly type: "moveTab";
+      readonly tabId: string;
+      readonly slot: TabSlot;
+      readonly replacement?: ReplacementTab;
+    }
+  /**
+   * Opens a copy of `tabId` at `slot` as `tab.copyToOther` does (folder, cursor and view options),
+   * shown in its panel; the active panel stays.
+   */
+  | { readonly type: "copyTab"; readonly tabId: string; readonly id: string; readonly slot: TabSlot }
   /**
    * Replaces the unlocked tabs of both panels (opening a saved tab set, `tab-replace.ts`). Each
    * panel keeps its locked tabs and gets the tabs given after them (a folder a locked tab shows is
@@ -145,6 +185,25 @@ export type WorkspaceAction =
 /** Exact comparison of two names (no normalisation; bytes and text never equal). */
 export function sameName(a: EntryNameDto, b: EntryNameDto): boolean {
   return typeof a === "string" || typeof b === "string" ? a === b : a.bytes === b.bytes;
+}
+
+/**
+ * The folder a tab shows (`null`: the roots overview). Code outside the workspace model reads a
+ * tab's folder only through this (m6-change-amplification B4, `tab-folder.test.ts`): it is the
+ * first step of tab kinds (ADR-0038), where a tab is `{ id, kind, data }` and only the `folder`
+ * kind's data holds a location. Then this asks the tab's kind, and a tab of another kind (a viewer)
+ * answers the folder it belongs to, so its callers stay as they are.
+ */
+export function folderOf(tab: Pick<TabState, "location">): TabLocation {
+  return tab.location;
+}
+
+/** The folders some tabs show, in their order; tabs showing the roots overview are left out. */
+export function tabFolders(tabs: readonly Pick<TabState, "location">[]): VfsPathDto[] {
+  return tabs.flatMap((tab) => {
+    const folder = folderOf(tab);
+    return folder === null ? [] : [folder];
+  });
 }
 
 /** Exact comparison of two locations (same root, mount chain and names). */
@@ -222,11 +281,24 @@ export function canOpenTab(state: WorkspaceState, panel: PanelIndex): boolean {
   return state.panels[panel].tabs.length < MAX_TABS_PER_PANEL;
 }
 
-/** Whether the tab `tabId` may be closed: it is not locked and not its panel's last tab. */
+/**
+ * Whether the tab `tabId` may be closed: it is not locked. A panel's last tab may be closed too
+ * (owner decision 2026-12-22): a replacement tab takes its place (`lastTabReplacement`).
+ */
 export function canCloseTab(state: WorkspaceState, tabId: string): boolean {
   const tab = findTab(state, tabId);
-  const panel = panelOf(state, tabId);
-  return tab !== undefined && panel !== undefined && !tab.locked && state.panels[panel].tabs.length > 1;
+  return tab !== undefined && !tab.locked;
+}
+
+/** A panel's tabs after its last one left: the replacement alone, or `null` (refused). */
+export function replacedPanel(
+  state: WorkspaceState,
+  panel: PanelState,
+  replacement: ReplacementTab | undefined,
+): PanelState | null {
+  if (replacement === undefined || panelOf(state, replacement.id) !== undefined) return null;
+  const tab = createTab(replacement.id, replacement.location, replacement.defaults);
+  return { ...panel, tabs: [tab], activeTabId: tab.id };
 }
 
 /**

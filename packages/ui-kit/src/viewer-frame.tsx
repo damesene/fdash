@@ -1,7 +1,7 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 import { useBackEntry } from "./back-entry.tsx";
-import { cn } from "./cn.ts";
+import { Banner } from "./banner.tsx";
 import { useFocusReturn } from "./focus-return.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
@@ -21,12 +21,16 @@ export interface ViewerFrameProps {
   /** The page's element, for its message channel. */
   readonly frameRef?: Ref<HTMLIFrameElement>;
   /**
-   * Whether the page is painted yet (default true). The owner keeps it hidden until the page has its
-   * theme, so it never flashes unstyled; it keeps its size and focus meanwhile.
+   * The page did not start (its files did not load): the message, shown above it with a Retry
+   * action that loads the page again in a new frame.
    */
-  readonly pageShown?: boolean;
+  readonly failure?: { readonly message: string; readonly retryLabel: string };
   /** Controls of the header besides Close (switching to another viewer). */
   readonly tools?: ReactNode;
+  /** Focus moved into the page (the owner tells the page, `FrameHost.focusEntered`). */
+  readonly onFrameFocus?: () => void;
+  /** The Close button, where focus goes when the page hands it back (m6-accessibility item 14). */
+  readonly closeRef?: Ref<HTMLButtonElement>;
 }
 
 /**
@@ -43,9 +47,13 @@ export function ViewerFrame({
   onClose,
   frameRef,
   tools,
-  pageShown = true,
+  failure,
+  onFrameFocus,
+  closeRef,
 }: ViewerFrameProps) {
   const container = usePortalContainer();
+  // Retry makes a new frame element: a fresh document and window, and a new channel for it.
+  const [attempt, setAttempt] = useState(0);
   const focus = useFocusReturn();
   useBackEntry(onClose);
   return (
@@ -66,11 +74,24 @@ export function ViewerFrame({
               {title}
             </RadixDialog.Title>
             {tools}
-            <IconButton label={closeLabel} variant="ghost" onClick={onClose}>
+            <IconButton
+              label={closeLabel}
+              variant="ghost"
+              onClick={onClose}
+              {...(closeRef === undefined ? {} : { ref: closeRef })}
+            >
               <Icon name="dismiss" />
             </IconButton>
           </header>
+          {failure === undefined ? null : (
+            <Banner
+              message={failure.message}
+              actionLabel={failure.retryLabel}
+              onAction={() => setAttempt((count) => count + 1)}
+            />
+          )}
           <iframe
+            key={attempt}
             ref={frameRef}
             src={src}
             title={frameLabel}
@@ -80,7 +101,8 @@ export function ViewerFrame({
             referrerPolicy="no-referrer"
             data-autofocus=""
             data-testid="viewer-page"
-            className={cn("min-h-0 w-full flex-1 border-0 bg-surface", !pageShown && "opacity-0")}
+            onFocus={onFrameFocus}
+            className="min-h-0 w-full flex-1 border-0 bg-surface"
           />
         </RadixDialog.Content>
       </RadixDialog.Portal>

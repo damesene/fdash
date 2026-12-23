@@ -71,3 +71,14 @@ test("a bookmark opens in the panel whose bookmark button was used; Ctrl+D opens
   await panelHotlist(page, app.left).choose("Manage bookmarks…");
   await expect(app.dialog("Bookmarks")).toBeVisible();
 });
+
+test("each panel's hotlist stays inside its panel, never reaching over the other one", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  for (const panel of [app.left, app.right]) {
+    const hotlist = panelHotlist(page, panel);
+    await hotlist.openInside(panel.region, app.menus);
+    await app.press("Escape");
+    await expect(hotlist.menu).toHaveCount(0);
+  }
+});

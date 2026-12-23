@@ -1,8 +1,15 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { embeddedButtonViolations, HIT_AREA_FILES, OTHER_X_BUTTONS } from "./embedded-buttons.ts";
+import {
+  embeddedButtonViolations,
+  FOCUSABLE_EMBEDDED_HOSTS,
+  focusableEmbeddedViolations,
+  HIT_AREA_FILES,
+  OTHER_X_BUTTONS,
+} from "./embedded-buttons.ts";
+import { repoPath } from "./repo-path.ts";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -11,7 +18,7 @@ function walk(dir: string): string[] {
     if (name === "node_modules" || name === "dist") return [];
     const path = join(dir, name);
     if (statSync(join(repo, path)).isDirectory()) return walk(path);
-    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [relative(repo, join(repo, path))] : [];
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [repoPath(repo, join(repo, path))] : [];
   });
 }
 
@@ -45,5 +52,22 @@ describe("embedded icon buttons", () => {
       "apps/web/src/ui/chip.tsx:3: a hand-rolled hit area (after:right-) outside EmbeddedButton",
     ]);
     expect(embeddedButtonViolations("packages/ui-kit/src/embedded-button.tsx", source)).toEqual([]);
+  });
+
+  it("are tab stops only in a jobs list row, the list's roving composite (m6-accessibility item 1)", () => {
+    for (const file of Object.keys(FOCUSABLE_EMBEDDED_HOSTS)) expect(read(file)).toMatch(/focusable=\{/);
+    expect(files.flatMap((file) => focusableEmbeddedViolations(file, read(file)))).toEqual([]);
+    expect(read("packages/ui-kit/src/embedded-button.tsx")).toMatch(/tabIndex=\{focusable \? 0 : -1\}/);
+  });
+
+  it("fails on a focusable embedded button in another host", () => {
+    const source = [
+      "const a = 1;",
+      '<EmbeddedButton icon="dismiss"\n  label="Close" focusable onClick={close} />',
+    ].join("\n");
+    expect(focusableEmbeddedViolations("packages/ui-kit/src/tab-strip-tab.tsx", source)).toEqual([
+      "packages/ui-kit/src/tab-strip-tab.tsx:2: a focusable EmbeddedButton outside a roving row",
+    ]);
+    expect(focusableEmbeddedViolations("packages/ui-kit/src/job-tile.tsx", source)).toEqual([]);
   });
 });

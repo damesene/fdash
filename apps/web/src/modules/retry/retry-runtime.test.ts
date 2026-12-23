@@ -20,8 +20,8 @@ function setup(fail = false) {
       ? { ok: false as const, error: { kind: "network" as const, message: "Offline" } }
       : { ok: true as const, value: job(id, "queued") };
   const client = {
-    retryJob: vi.fn(async (id: string) => reply(id)),
-    resumeJob: vi.fn(async (id: string) => reply(id)),
+    retryJob: vi.fn(async ({ params }: { params: { id: string } }) => reply(params.id)),
+    resumeJob: vi.fn(async ({ params }: { params: { id: string } }) => reply(params.id)),
   };
   const notices: string[] = [];
   const reloads: string[] = [];
@@ -44,8 +44,8 @@ describe("Retry in the shell", () => {
     await retry("f");
     await retry("i");
     await vi.waitFor(() => expect(reloads).toEqual(["jobs", "jobs"]));
-    expect(client.retryJob).toHaveBeenCalledWith("f");
-    expect(client.resumeJob).toHaveBeenCalledWith("i");
+    expect(client.retryJob).toHaveBeenCalledWith({ params: { id: "f" } });
+    expect(client.resumeJob).toHaveBeenCalledWith({ params: { id: "i" } });
   });
 
   it("shows a failure in the status line", async () => {

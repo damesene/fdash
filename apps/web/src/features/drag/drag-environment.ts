@@ -1,6 +1,6 @@
 /**
  * What dragging needs from the browser (owner decision 2026-12-20): hit tests at the pointer,
- * Shift and Escape during a drag, and files dragged in from the computer. Implemented in
+ * Shift, Ctrl and Escape during a drag, and files dragged in from the computer. Implemented in
  * `infrastructure/browser-drag-environment.ts`; the app passes it in like the other ports.
  */
 
@@ -25,8 +25,10 @@ export interface DroppedItems {
 
 /** Keys that change a drag while it runs. */
 export interface DragKeyListener {
-  /** Shift went down or up: move or copy. */
+  /** Shift went down or up: move or copy (a drag of files). */
   readonly shift: (down: boolean) => void;
+  /** Ctrl went down or up: copy or move (a drag of a tab). */
+  readonly ctrl: (down: boolean) => void;
   /** Escape: the drag is cancelled (the key goes no further). */
   readonly escape: () => void;
 }
@@ -47,7 +49,7 @@ export interface FileDragListener {
 export interface DragEnvironment {
   /** The element at a point of the viewport (the drag image takes no pointer events). */
   elementAt(x: number, y: number): Element | null;
-  /** Listens to Shift and Escape until the returned function is called. */
+  /** Listens to Shift, Ctrl and Escape until the returned function is called. */
   watchKeys(listener: DragKeyListener): () => void;
   /** Listens to drags of files from the computer over the page until the returned function is called. */
   watchFileDrags(listener: FileDragListener): () => void;

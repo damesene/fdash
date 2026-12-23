@@ -13,7 +13,7 @@ import {
 } from "@fdash-app/application/testing";
 import { unwrap } from "@fdash-app/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PLUGIN_HOST_ENTRY } from "../test-support/isolation-core.ts";
+import { CHILD_RUNTIME_ARGS, PLUGIN_HOST_ENTRY } from "../test-support/isolation-core.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { nodePluginDependencies } from "./plugin-dependencies.ts";
 
@@ -38,9 +38,25 @@ const childEnv = Object.fromEntries(
   Object.entries(process.env).filter(([key]) => !key.toLowerCase().startsWith("npm_config_")),
 );
 
+/**
+ * The program behind `pnpm`: on Windows the command on the PATH is a script `execFile` cannot start,
+ * so the pnpm running this test is used (`npm_execpath`).
+ */
+function pnpmProgram(): [string, ...string[]] {
+  // biome-ignore lint/style/noProcessEnv: read here, where Windows ignores the case; Vitest copies it in capitals.
+  const program = process.env.npm_execpath;
+  if (process.platform !== "win32" || program === undefined) return ["pnpm"];
+  return /\.[cm]?js$/.test(program) ? [process.execPath, program] : [program];
+}
+
 async function pnpm(cwd: string, ...args: string[]): Promise<string> {
   try {
-    const { stdout } = await run("pnpm", args, { cwd, env: childEnv, maxBuffer: 16 * 1024 * 1024 });
+    const [program, ...leading] = pnpmProgram();
+    const { stdout } = await run(program, [...leading, ...args], {
+      cwd,
+      env: childEnv,
+      maxBuffer: 16 * 1024 * 1024,
+    });
     return stdout;
   } catch (error) {
     const failed = error as { stdout?: string; stderr?: string; message: string };
@@ -57,7 +73,8 @@ describe("plugin template against the packed SDK", () => {
 
   beforeAll(async () => {
     dir = createTempDir("plugin-template");
-    const packs = join(dir.path, "packs");
+    // With "/" on every system: the paths go into JSON and YAML strings.
+    const packs = join(dir.path, "packs").replaceAll("\\", "/");
     // `prepack` builds the package (`tsc -b`, nothing to do after the repository's build).
     await pnpm(join(REPOSITORY, "packages", "contracts"), "pack", "--pack-destination", packs);
     await pnpm(join(REPOSITORY, "packages", "plugin-sdk"), "pack", "--pack-destination", packs);
@@ -69,25 +86,25 @@ describe("plugin template against the packed SDK", () => {
     const json = JSON.parse(readFileSync(join(project, "package.json"), "utf8")) as {
       devDependencies: Record<string, string>;
     };
-    json.devDependencies["@fdash-app/plugin-sdk"] = `file:${join(packs, "fdash-app-plugin-sdk-0.5.0.tgz")}`;
+    json.devDependencies["@fdash-app/plugin-sdk"] = `file:${packs}/fdash-app-plugin-sdk-0.5.0.tgz`;
     writeFileSync(join(project, "package.json"), JSON.stringify(json, null, 2));
     // A project of its own (not part of the repository's workspace); the SDK's dependency on the
     // unpublished contracts comes from its tarball too.
     writeFileSync(
       join(project, "pnpm-workspace.yaml"),
-      `packages: []\noverrides:\n  "@fdash-app/contracts": "file:${join(packs, "fdash-app-contracts-0.5.0.tgz")}"\n`,
+      `packages: []\noverrides:\n  "@fdash-app/contracts": "file:${packs}/fdash-app-contracts-0.5.0.tgz"\n`,
     );
     await pnpm(project, "install", "--prefer-offline");
     await pnpm(project, "run", "typecheck");
     await pnpm(project, "exec", "vitest", "run", "--maxWorkers=1");
     await pnpm(project, "run", "build");
     await pnpm(project, "run", "package");
-    packageFile = join(project, "word-count-1.0.0.fdash-plugin");
+    packageFile = join(project, "word-count-1.1.0.fdash-plugin");
   }, 240_000);
 
   afterAll(() => dir.remove());
 
-  it("installs the SDK with its three entries and only its published files", () => {
+  it("installs the SDK with its entries and only its published files", () => {
     const sdk = join(project, "node_modules", "@fdash-app", "plugin-sdk");
     const json = JSON.parse(readFileSync(join(sdk, "package.json"), "utf8")) as {
       license: string;
@@ -95,7 +112,18 @@ describe("plugin template against the packed SDK", () => {
       dependencies: Record<string, string>;
     };
     expect(json.license).toBe("Apache-2.0");
-    expect(Object.keys(json.exports)).toEqual(["./server", "./web", "./testing"]);
+    expect(Object.keys(json.exports)).toEqual([
+      "./server",
+      "./web",
+      "./testing",
+      "./page/fdash-theme.js",
+      "./page/fdash-page.css",
+      "./vite",
+    ]);
+    // The page head script that applies fdash's theme before the first paint (m6-plan item 17) and
+    // the base styles of every page, and the Vite configuration of pages (m6 item 18, A1).
+    expect(readdirSync(join(sdk, "page")).sort()).toEqual(["fdash-page.css", "fdash-theme.js"]);
+    expect(readdirSync(join(sdk, "vite")).sort()).toEqual(["index.d.ts", "index.js"]);
     // Published without the repository's source condition, with the contracts at its own version.
     expect(JSON.stringify(json.exports)).not.toContain("@fdash-app/source");
     expect(json.dependencies).toEqual({ "@fdash-app/contracts": "0.5.0" });
@@ -122,7 +150,7 @@ describe("plugin template against the packed SDK", () => {
     const bytes = readFileSync(packageFile);
     const staged = unwrap(
       await manager.stageInstall({
-        fileName: "word-count-1.0.0.fdash-plugin",
+        fileName: "word-count-1.1.0.fdash-plugin",
         sizeBytes: bytes.length,
         data: (async function* () {
           yield new Uint8Array(bytes);
@@ -131,7 +159,7 @@ describe("plugin template against the packed SDK", () => {
     );
     expect(staged).toMatchObject({
       pluginId: "word-count",
-      version: "1.0.0",
+      version: "1.1.0",
       permissions: { fs: "read", network: [] },
     });
     unwrap(await manager.commit(staged.token));
@@ -144,15 +172,22 @@ describe("plugin template against the packed SDK", () => {
     expect(discovered).toMatchObject([
       { kind: "valid", source: "installed", manifest: { id: "word-count" } },
     ]);
-    const location = join(pluginsDir, "word-count", "1.0.0");
-    expect(readdirSync(location, { recursive: true }).map(String).sort()).toEqual([
+    const location = join(pluginsDir, "word-count", "1.1.0");
+    const packaged = readdirSync(location, { recursive: true }).map((file) =>
+      String(file).replaceAll("\\", "/"),
+    );
+    expect(packaged.sort()).toEqual([
       "LICENSE",
       "README.md",
       "dist",
       "dist/server.js",
       "dist/ui",
+      // The page bundle's third-party licences (Vite `build.license`, plugin-sdk `pageViteConfig`).
+      "dist/ui/THIRD-PARTY-LICENSES.md",
       "dist/ui/assets",
       expect.stringMatching(/^dist\/ui\/assets\/index-[\w-]+\.js$/),
+      "dist/ui/fdash-page.css",
+      "dist/ui/fdash-theme.js",
       "dist/ui/index.html",
       "icons",
       "icons/count.svg",
@@ -163,7 +198,7 @@ describe("plugin template against the packed SDK", () => {
       configDir: config,
       builtinDir: join(config, "builtin"),
       hostEntry: PLUGIN_HOST_ENTRY,
-      runtimeArgs: ["--conditions=@fdash-app/source"],
+      runtimeArgs: [...CHILD_RUNTIME_ARGS],
       hostReadPaths: [REPOSITORY],
       version: "test",
       logger,
@@ -177,7 +212,7 @@ describe("plugin template against the packed SDK", () => {
     try {
       const spec = {
         pluginId: "word-count",
-        version: "1.0.0",
+        version: "1.1.0",
         location,
         serverEntry: "dist/server.js",
         runtime: "js" as const,

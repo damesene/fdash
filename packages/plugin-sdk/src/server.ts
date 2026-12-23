@@ -31,6 +31,7 @@ export {
 export type * from "./generated/runtime-types.ts";
 export type { OperationContext, OperationHandler, OperationOutputs } from "./operation-support.ts";
 export { pluginError } from "./plugin-error.ts";
+export type { RenditionAsk, RenditionHandler, RenditionImage, RenditionSource } from "./rendition-support.ts";
 export type { TaskHttp, TaskHttpRequest, TaskHttpResponse } from "./task-http.ts";
 export { PLUGIN_API_STABILITY, PLUGIN_API_VERSION } from "./version.ts";
 export type { MountedFolder, VfsProviderDefinition, VfsSource } from "./vfs-support.ts";

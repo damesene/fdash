@@ -32,7 +32,12 @@ framework, as long as the UI stays a web UI. Owner decision of 2026-12-19 (brief
 ## Test suites
 
 Vitest tests are split by what they need, defined once in `tooling/architecture/src/test-suites.ts`
-and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own parallel job.
+and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own parallel job on
+Linux, and the `unit`, `web`, `node` and `process` suites once more on Windows (the
+`windows` job, docs/progress/windows-support.md). A test that cannot run on Windows because the
+behaviour it checks is POSIX-only by design is skipped there with `skipIf(process.platform ===
+"win32")`, its reason in a comment and its row in windows-support.md "Tests skipped on
+Windows"; never to hide a failure.
 
 | Suite     | What it covers                                                         | Needs             |
 | --------- | ---------------------------------------------------------------------- | ----------------- |
@@ -41,7 +46,8 @@ and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own 
 | `node`    | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite |
 | `process` | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first    |
 | `perf`    | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first    |
-| startup   | `pnpm measure:startup`: cold starts of the built server (see below)    | `tsc -b` first    |
+| startup   | `pnpm measure:startup`: cold starts of the built server (see below)    | builds, Chromium  |
+| bench     | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first    |
 | image     | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image  |
 
 The `unit`, `web` and `node` suites run without per-file isolation (`isolate: false`): the files
@@ -51,6 +57,13 @@ variables are restored by the config, and `tooling/architecture/src/shared-envir
 restores timers and storage and fails a file that leaves rendered elements in the document (call
 `cleanup` from Testing Library after each test). The `process` suite keeps isolation.
 
+The `process` suite starts the built worker and plugin host (`dist/main.js`, as production does),
+because stripping the types of every module again in every process it starts cost about a third
+of its CPU time; `apps/server/src/test-support/built-entries.ts` fails the suite with "Run `tsc -b`
+first" when a build is older than its sources. Its child processes run WebAssembly on V8's baseline
+compiler (`--liftoff-only`, `CHILD_RUNTIME_ARGS`): optimising jco's bindings generator in processes
+that live for seconds only burned CPU. Production keeps the default compiler tiers.
+
 `test-suites.test.ts` fails when a test file (under `apps`, `packages`, `plugins`, `templates` or
 `tooling`) belongs to no suite or to two, when a perf file is outside the perf run's globs
 (`PERF_INCLUDE`), when a test that starts a long-lived process (a worker, a plugin host) is not named
@@ -58,6 +71,88 @@ restores timers and storage and fails a file that leaves rendered elements in th
 `spawnSync`) outside the node and process suites, or when a unit test of a pure package imports I/O. A
 new package adds its folder to the right suite. End-to-end tests are independent of each other, so
 CI shards them per test (`--shard`); locally they run with one worker because they share a server.
+
+The number of Vitest workers follows the machine (`tooling/architecture/src/test-workers.ts`): three
+quarters of its hardware threads, at least 3 and at most 8. Set `FDASH_TEST_WORKERS` to run fewer
+while another heavy run shares the machine. Timing tests always run one file at a time.
+
+## End-to-end tests in parallel
+
+The specs of one run share a server and its folders, so a run has one worker. `pnpm test:e2e:parallel`
+builds once and runs the suite as Playwright shards side by side, each with its own port, server and
+folders under `.test-tmp/e2e/<port>` (`e2e/fixtures/run-folders.ts`); `FDASH_E2E_PARTS` sets how many
+(by default half the hardware threads, at most 6). It passes only when every part passed. New specs
+take their folders from `run-folders.ts`, never a fixed path in `.test-tmp`.
+
+## Type-aware lint
+
+`pnpm lint:eslint` (`tooling/check/run-eslint.mjs`) lints the repository in two processes side by
+side, each with a 3 GB heap: the web side (`WEB_SIDE`) and everything else, so a new folder is always
+linted. typescript-eslint's project service keeps the TypeScript program of every project it has
+opened (29 of them) and reads referenced packages from their sources, so one process for everything
+held 3.0 GB live on 2026-12-23 and any growth ran it out of memory. The two hold 1.5 and 1.9 GB and
+take 20 s instead of about 32 s (16-thread workstation). When a part reaches its limit, split it
+again; do not raise the limit. `disableSourceOfProjectReferenceRedirect` (declarations instead of
+sources) was measured and is worse: the contracts' zod types written out in declarations cost more
+than their sources (3.2 GB).
+
+## Tests on Windows
+
+`pnpm check` runs on Windows as on Linux. Where the systems differ, the Linux expectations stay as they
+are and Windows gets its own:
+
+- Names Windows cannot store (`POSIX_NAMES` in the packages' `test-support/platform.ts`): tests that
+  need such a file on disk run on POSIX only; that fdash refuses the name is tested on Windows.
+- Symlinks (`SYMLINKS`, same file) are off on Windows for now (owner decision 2026-12-23), because
+  creating one needs Developer Mode or an administrator.
+- Processes: find them with `processCommandLines` (adapters-node), end them with `killProcessGroup`,
+  hang them with `freezeProcess`; never `pgrep`, `/proc` or a negative pid in a test.
+- Start `pnpm` through `tooling/check/pnpm-command.mjs`, other tools through Node: on Windows their
+  commands are scripts that `spawn` cannot start without a shell.
+- The end-to-end suite runs there too: names Windows cannot store come from
+  `e2e/fixtures/special-names.ts`, and a folder is made unwritable with `setWritable`
+  (`e2e/fixtures/folder-access.ts`), never `chmod`.
+- An administrator's Git Bash hands its programs the backup privilege, which ignores access lists, so
+  tests of an unreadable folder fail there: use PowerShell or a shell that is not elevated.
+- Compare repository paths through `repoPath` (`tooling/architecture/src/repo-path.ts`).
+
+## One folder mounted twice
+
+`overlapping-roots.process.test.ts` runs jobs on two roots that show the same files. One root inside
+the other works everywhere. Two separate mounts, where the kernel refuses to rename across, need
+root to make, so that variant runs only with `FDASH_TEST_MOUNTED_ROOTS=<folder>:<folder>`, in a
+container started with `--cap-add SYS_ADMIN`:
+
+```sh
+mkdir -p .test-tmp/mounted /mnt/one /mnt/two   # as root
+mount --bind .test-tmp/mounted /mnt/one && mount --bind .test-tmp/mounted /mnt/two
+FDASH_TEST_MOUNTED_ROOTS=/mnt/one:/mnt/two pnpm test:process overlapping-roots   # as the test user
+```
+
+The same cases run over an overlay mount and its upper folder, which show one file with two numbers,
+with `FDASH_TEST_OVERLAY_ROOTS=<upper>:<overlay>`. The upper folder must not be on an overlay itself (a
+container's own disk is one), so use a tmpfs (`docker run --tmpfs /ovl`):
+
+```sh
+mkdir -p /ovl/lower /ovl/upper /ovl/work /mnt/merged   # as root
+mount -t overlay overlay -o lowerdir=/ovl/lower,upperdir=/ovl/upper,workdir=/ovl/work /mnt/merged
+chown node:node /ovl/upper /mnt/merged
+FDASH_TEST_OVERLAY_ROOTS=/ovl/upper:/mnt/merged pnpm test:process overlapping-roots
+```
+
+The same variable takes a mergerfs pool and its first disk (`/disk1:/pool`, create policy `epmfs`).
+
+The same cases run everywhere on in-memory roots (`InMemoryVfs` with `mountOf`, and `identities` for
+views with other file numbers or none).
+
+## Test fakes
+
+In-memory fakes and fixtures of web-core live in its `testing` entry (`@fdash-app/web-core/testing`,
+`packages/web-core/src/testing/`), which web-core's own tests, its feature modules' tests and
+apps/web tests import. A test builds a `BrowseContext` (or a wider command context) only with
+`fakeBrowseContext(overrides)` and names just the fields it works with, so a new field of the
+context gets its default in one place; `tooling/architecture/src/browse-context-fixtures.test.ts`
+fails on a context built by hand in a test.
 
 ## Plugin contract tests
 
@@ -89,35 +184,99 @@ runs do not write thousands of files each time; delete the folder to rebuild the
 
 Brief 14 item 9 asks for startup to be measured from M6 onwards so regressions are visible.
 `pnpm measure:startup` (`tooling/startup/measure-startup.mjs`, CI job "Startup time") starts the
-built server 5 times, each with a fresh configuration folder as on a first start, and takes the
-median of:
+built server 5 times (or as many as its argument says), each with a fresh configuration folder as on
+a first start, and takes the median of:
 
-| Measure                                               | Budget  | Measured (2026-12-21, 3-core dev machine) |
-| ----------------------------------------------------- | ------- | ----------------------------------------- |
-| Spawn to `GET /api/v1/health` answering 200           | 2000 ms | 530 ms                                    |
-| Spawn to the first complete listing of 10,000 entries | 2500 ms | 750 ms                                    |
-| SIGTERM to exit (exit code 0 required)                | 1000 ms | 13 ms                                     |
+| Measure                                                                      | Budget  | Measured                                                                |
+| ---------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------- |
+| Spawn to `GET /api/v1/health` answering 200                                  | 2000 ms | 530 ms (2026-12-21, 3-core dev machine)                                 |
+| Spawn to the first complete listing of 10,000 entries                        | 2500 ms | 750 ms (same)                                                           |
+| Web: loading the folder's address to the frame that draws its first file     | 2500 ms | 685 ms in a Linux container, 315 ms on Windows (2026-12-23, 16 threads) |
+| SIGTERM to exit (exit code 0 required; not on Windows, which has no SIGTERM) | 1000 ms | 13 ms (2026-12-21, 3-core dev machine)                                  |
+
+It needs the built server and web app and Chromium: `pnpm run typecheck`,
+`pnpm --filter @fdash-app/web build`, `pnpm exec playwright install chromium`.
+
+The web measure (`tooling/startup/measure-web.mjs`) opens `/?path=/media/listing-10000` in a fresh
+Chromium context, so with an empty cache, at 1280 by 800. The page itself takes the time, from the
+start of the navigation to the frame that draws the first file of that folder (rows of the other
+panel and the parent row do not count). The server is up and has listed the folder once by then, so
+the number is the web's own part: loading the page, starting the app, fetching the listing and
+drawing it.
 
 The medians and every run go to the job summary; a median over its budget fails the job. The
 budgets are about 3.5 times the measured medians (a run with cold caches right after a Docker
 build took 1760 and 2510 ms), because CI runners differ and share their machine; they still catch a
-start that scans, activates plugins or migrates every time. Never raise a budget to make a run
-pass without finding the cause. The 10,000 empty files are built once under
-`.test-tmp/startup/` and reused. The web's time to the first rendered listing is not measured yet
-(m6-plan item 8).
+start that scans, activates plugins or migrates every time. The web budget is 3.6 times the Linux
+median: batches of 7 to 10 runs gave medians of 672 to 690 ms, 745 and 748 ms limited to 2 CPUs,
+1308 and 1315 ms limited to 1, and 2082 ms with four busy loops on 2 CPUs. It has no measurement from a
+GitHub runner yet; compare it with the job summary. Never raise a budget to make a run pass without
+finding the cause. The 10,000 empty files are built once under `.test-tmp/startup/` and reused.
 
 `pnpm measure:plugin-memory` (`tooling/startup/measure-plugin-host-memory.mjs`, Linux only,
 after `tsc -b`; not a CI job) starts built plugin hosts as the server does and prints each host's
 RSS, PSS and private memory from `/proc` (ADR-0003 "Memory per plugin host": about 44 MiB PSS per
 active plugin). Build `plugins/checksum` and `plugins/archive-zip` first to include their bundles.
 
+`pnpm bench:core` (`tooling/bench/`, not a CI job) is the black-box core benchmark: listings,
+copies, moves, deletes, checksums, downloads, uploads and many jobs through the HTTP and WebSocket
+API only, with the PSS, RSS and CPU time of every process of the core, so another core can be
+measured the same way ([benchmarks.md](benchmarks.md)). Its smoke mode runs in the process suite
+(`tooling/bench/src/bench.process.test.ts`, on a port the OS picks, so two process suites never
+collide).
+
 `tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its size
-against a budget (320 MB, measured 284 MB), a healthy start with a read-only root filesystem,
+against a budget (320 MB), that the licence texts are in the image (`LICENSE`,
+`THIRD-PARTY-NOTICES.md`, the web bundle's licence file, the renditions plugin's LGPL-3.0 text),
+a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
 worker creates; a zip opened by the built-in archive plugin in its host process), a healthy start with `--user` and no capabilities, the refusal of `PUID=0`, and a
 clean `docker stop` (exit code 0 within 5 s). `deploy/verify.sh` checks the README's deployment
 example end to end (README "Verifying the example"); it needs network access for the Caddy and
 Authelia images and is run by hand, not in CI.
+
+Both the image and the desktop app are staged by `tooling/docker/stage-runtime.mjs`, which ends
+with `node tooling/release/src/cli.ts check-stage <folder> --core-version <version>`: it fails when
+a licence text is missing, the web build's id (`apps/web/dist/build.json`) is not the core's
+version, or the tree is not a few hundred plain files (500 files or more, over 45 MB, any link,
+any `node_modules` folder, no worker or plugin host entry). Its rules
+(`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the LGPL
+source link names the bundled wasm-vips version.
+
+The staging and packaging scripts empty only their own output folders (`apps/desktop/stage`,
+`apps/desktop/release`, `.test-tmp`), never one that a link leads elsewhere, and refuse a target
+outside the repository that is not empty (`tooling/release/src/output-folder.ts`).
+
+The tests run the unbundled `tsc` output; what ships is bundled (docs/architecture.md "Runtime
+bundles"). `apps/server/src/plugins/plugin-bundled-host.process.test.ts` bundles the plugin host and
+runs a JavaScript and a WebAssembly plugin in it, able to read only the bundle and the plugin;
+`check-image.sh` covers the bundled server, worker and plugin host, and `pnpm test:e2e:desktop` with
+`FDASH_DESKTOP_EXECUTABLE` the packaged desktop app.
+
+## Desktop app
+
+`pnpm test:e2e:desktop` (`playwright.electron.config.ts`, specs in `e2e/electron/`) drives the
+Electron app with Playwright: it starts the repository's build (`pnpm build` first) or the packaged
+executable in `FDASH_DESKTOP_EXECUTABLE`, with a fresh data folder under `.test-tmp/e2e-desktop`
+(`--fdash-data-dir`) whose `fdash.yaml` names a 10,000-file root and a work root
+(`e2e/fixtures/desktop-app.ts`). The test lists the large folder, opens the text viewer (its page
+must come from `fdash://`), copies a file as a job, checks that the app does not suggest a
+reload (the web build matches the core; meaningful against a packaged app), and finds the main
+process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
+`xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the
+Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
+locally after changing apps/desktop, the fetch transport or the desktop adapters.
+Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
+
+`xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the
+Electron spike did: medians of spawn to the first window, to the roots list and to the first rows
+of the 10,000-entry folder, and PSS and RSS of all its processes (Linux); results in
+docs/progress/m6-performance.md "Desktop".
+
+The desktop app's core side has ordinary tests: both ends of the `fdash:` scheme and the window
+server over Node message ports (node suite) and the core process under plain Node
+(`core-main.process.test.ts`, with `apps/desktop/test-fixtures/node-core.mjs` standing in for
+Electron's `parentPort`).
 
 ## Page objects
 
@@ -155,16 +314,17 @@ Authelia images and is run by hand, not in CI.
 | `CommandMenus`                                           | `e2e/pages/menus.ts`                   | Menus (`menu`, `menuitem`): file ("File actions"), tab, path, the app menu ("fdash"), "More actions", "Sort", "Selection"; where a menu opened (at a point, below an element), shortcut hints; entries in order with separators (`---`); category submenus (owner decision 2026-12-21: a `menuitem` with `aria-haspopup="menu"` opening a `menu` named by the category, by hover, Right Arrow or a tap; a flyout beside its parent; the phone sheet's "Back from <category>" row); `choosePluginCommand` runs a plugin command wherever the menu lists it (itself or a submenu), so specs outside the `command-categories` module do not depend on the grouping |
 | `ListMouse`                                              | `e2e/pages/mouse.ts`                   | The mouse in lists and tab strips: right click, right drag across rows, right hold until a menu shows, middle click; counting browser context menus nobody kept away                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `PanelSplitter`                                          | `e2e/pages/panel-splitter.ts`          | The splitter between the dual layout's panels ("Panel width" `separator`): drag, ratio tip, double click, keys, panel widths                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `PlacesList`                                             | `e2e/pages/menus.ts`                   | The places view: roots and what modules add (bookmarks, saved tab sets), as a dialog (`FdashApp.openPlaces`, Alt+B) or the first page of the single layout; entries of a group, opening one                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `PlacesList`                                             | `e2e/pages/menus.ts`                   | The places view: roots and what modules add (bookmarks, saved tab sets), as a dialog (`FdashApp.openPlaces`, Alt+B) or the places drawer of the single layout; entries of a group, opening one                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `BookmarkRows`                                           | `e2e/pages/bookmarks-places.ts`        | Bookmarks module: the bookmarks section of the places view: the handle of each row (`handle`, `drag` by mouse or finger, `moveWithKeys`, `cancelMove`, `announcement`) and Remove (`manageBookmarks` opens it from the hotlist)                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `TabSetDialog`, `clearTabSets`                           | `e2e/pages/tab-sets-dialog.ts`         | Tab sets module: the dialog naming a new tab set; `clearTabSets` empties the `tab-sets` collection for a spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `TabSetsMenu`, `addFromPlaces`                           | `e2e/pages/tab-sets-menu.ts`           | Tab sets module: the menu "Tab sets…" opens (a popup or a sheet): its items, opening a set, the "+" of a set's row ("Add <name> to tabs"); `addFromPlaces` presses the same "+" in the places view                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `GoHome`, `panelGoHome`, `singleGoHome`                  | `e2e/pages/go-home.ts`                 | The Go home button of a path row: disabled (its name saying no home is set) or enabled, and a press (a click or a tap)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `SingleLayout`                                           | `e2e/pages/single-layout.ts`           | The single layout: one tab strip (in the header), shown list (or its listing error), phantom pages, action bar, drop targets, row gestures by real touch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `SinglePager`                                            | `e2e/pages/single-pager.ts`            | The single layout's pages (`SingleLayout` extends it): paging swipes, the left edge swipe to "Bookmarks" and touches in its zone, direction lock                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `GoHome`, `panelGoHome`, `singleGoHome`                  | `e2e/pages/go-home.ts`                 | The Go home button of a path row and a press (a click or a tap)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `SingleLayout`                                           | `e2e/pages/single-layout.ts`           | The single layout: one tab strip (in the header), shown list (or its listing error), the phantom "New tab" page, action bar, drop targets, row gestures by real touch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `SinglePager`                                            | `e2e/pages/single-pager.ts`            | The single layout's pages (`SingleLayout` extends it): paging swipes, the left edge swipe (to the places drawer) and touches in its zone, direction lock                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `PlacesDrawer`                                           | `e2e/pages/places-drawer.ts`           | The single layout's places drawer ("Bookmarks" dialog, `SingleLayout.places`): open at rest, width, the places view in it, closing by a swipe and the scrim, a slow drag from the left edge, and the parts it covers out of reach                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `FileRows`                                               | `e2e/pages/file-rows.ts`               | Rows of a file list and its selection, shared by `FilePanel` and `SinglePager`; `rows` are the entries, `allRows` adds the parent row, `parentRow` (`PARENT_ROW`, "Parent folder")                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `SingleLayoutChecks`                                     | `e2e/pages/single-layout-checks.ts`    | Geometry on a phone: touch target hit areas, 44 px rows, order of the parts, one-row header, path alignment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `Touch`                                                  | `e2e/pages/touch.ts`                   | Real touch input over CDP `Input.dispatchTouchEvent`: tap, hold, long-press, swipe, touch drag                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `Touch`                                                  | `e2e/pages/touch.ts`                   | Real touch input over CDP `Input.dispatchTouchEvent` on the page's clock: tap, hold, long-press, rest, swipe, touch drag                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `MouseDrag`                                              | `e2e/pages/mouse-drag.ts`              | A mouse drag in progress (`FilePanel.startDrag`): over a target, Shift down or up, Escape, drop; the drag image by its name ("Copy 2 items", "Move 1 item", "Cannot drop here"). `FileRows.expectDropTargetRow` checks the framed row, `FilePanel.dropFiles` drops files from the computer (drag events with a `DataTransfer`), `FilePanel.dropFromDisk` drops real files and folders from the disk over CDP `Input.dispatchDragEvent`, so folders arrive as folder entries                                                                                                                                                                                     |
 | `PluginDialogs`                                          | `e2e/pages/plugin-dialogs.ts`          | A plugin's plan preview ("Plan: <title>": operations, Run, Cancel) and a plugin task's report ("Report: <title>": table, Copy, Close); the test plugin `e2e-demo` is written by `make-e2e-root.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `FileTypesPage`                                          | `e2e/pages/file-types-page.ts`         | The read-only "File types" page of the settings (OQ-11): each file type, and each module section (download formats), as a region named by its heading; `expectFacts` reads its terms and values (`term`, `definition` roles), `expectAbsent`, `close`                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -210,7 +370,8 @@ element hit there as Windows does on the release (`rightClickAsWindows`, `holdRi
 the left edge zone, edge exclusion, pull distance, 44 px targets) from `web-core/gestures`, so tests and app agree;
 `mobile-thresholds.spec.ts` touches just inside and just outside each of them. A swipe rests the
 finger before lifting it, so Chrome starts no fling (a tap during a fling only stops it, no click,
-as on a phone), then waits until the page had no scroll or pointer events for 150 ms.
+as on a phone), then lets the pages' glide run on the page's clock and waits until the browser's
+own scrolling is at rest (no scroll event for six rendered frames; see "Time and motion").
 
 Touch targets are checked by their hit area, not their box (`SingleLayoutChecks.expectTouchTargets`):
 `elementFromPoint` 21 px above, below, left and right of a control's centre must hit the control,
@@ -225,10 +386,83 @@ fixture survives removing the module. Specs keep no
 resets or restores of their own; a `beforeEach` only adds data a file needs (many files, long
 names). Device settings live in the browser context, which is new for every test.
 
+The second automatic fixture, `csp`, watches every test's page and frames for
+Content-Security-Policy violations (`securitypolicyviolation`, reported on the console by an init
+script, page object `CspViolations`) and fails the test when there is one: the whole suite runs
+the built app under its production policy. A test that provokes a violation on purpose checks it
+and calls `csp.forget()`.
+
 Specs named `desktop-*.spec.ts` run only on `desktop-chromium`, `mobile-*.spec.ts` only on
 `android-chromium` (Pixel 7 with real touch); the others run on both.
 
 Planned with their features: `PluginSettings` (M5).
+
+## Time and motion
+
+The end-to-end suite never waits for real time to pass and never for an animation (owner decision
+2026-12-22). This is test support only: the app is styled and timed as always, and the styling
+rules (AGENTS.md "Styling") concern the app, not these test helpers.
+
+- **Motion off.** `playwright.config.ts` sets `reducedMotion: "reduce"`, and the automatic
+  `stillPage` fixture (`e2e/fixtures/still-page.ts`) adds to every document of the page, frames
+  included, a stylesheet that under reduced motion sets `transition: none`, `animation: none` and
+  `scroll-behavior: auto` with `!important` on every element. A test that checks an animation's
+  course turns motion on with `FdashApp.allowMotion()` (reduced motion off, which also lifts the
+  stylesheet), never with CSS in a spec: `desktop-hold-indicator.spec.ts` (the ring fills).
+- **The page's clock is the test's.** The same fixture installs Playwright's clock
+  (`page.clock.install()`) before the page opens anything; it runs as usual until a page object
+  moves it on with `page.clock.runFor(ms)`, which fires the timers, intervals and animation frames
+  due. Every timer of the app runs on it: `setTimeout`, `requestAnimationFrame`, `Date.now()` (the
+  web `Platform.now` clock behind the long-press, the right-hold menu, the pull spinner's minimum
+  spin, status message and job chip times, the spring-loaded tabs). A hold (`Touch.holdAt`,
+  `longPress`, `rest`, `ListMouse.holdRight`), a gesture's pace (`Touch.moveTo`) and the time
+  something lingers (`StatusMessages.expectInfoGoes`, `JobsBar.expectChips([])`,
+  `PullToRefresh.expectSpinEnds`) move the clock. Touch events carry the clock's time as their CDP
+  `timestamp`, so `event.timeStamp`, the app's speeds and the browser's fling see the gesture at the
+  pace it describes. `FdashApp.stopTime()` stops the clock so a test looks at each moment
+  (`passTime(ms)` moves it), `runTime()` lets it run again.
+- **Waits are for a state.** Page objects wait with web-first assertions, `expect.poll` or
+  `page.waitForFunction`; `waitFrames(page, n)` (`e2e/pages/frames.ts`) waits for real rendered
+  frames where the browser does something on its own (resize observers, its scrolling). No
+  `waitForTimeout`, no `setTimeout`/`setInterval`, also not in a script for the page: ESLint
+  forbids them in `e2e/**/*.ts` (`noRealTime` in `eslint.config.mjs`, proven by
+  `tooling/architecture/src/e2e-real-time.test.ts`).
+- **A hidden element proves nothing behind a modal.** While a dialog is open the rest of the page
+  is hidden from the accessibility tree, so a role locator behind it counts as hidden at once. A
+  test that confirms a dialog and then waits for something to disappear first waits for the dialog
+  to close (`FileActionDialog.expectClosed`). A value a poll reads is read in one go
+  (`FileRows.cursor()` reads the active descendant and its name in one `evaluate`): a second
+  lookup by an id read before waits forever once that element goes away, and the poll never
+  samples again.
+- **The one exception** is `desktop-viewer-timeline.spec.ts`, which measures the viewer's real
+  speed: it opts out with `test.use({ realClock: true, reducedMotion: "no-preference" })` and polls
+  its marks every 20 ms with `expect.poll`.
+- **Server time is not the page's.** Moving the page's clock moves it ahead of the server's, and the
+  app compares the two where a job's end time (server) meets the page's `now`: a finished job's chip
+  lingers 3 s counted from the server's end time, so a test that moved the clock on by seconds
+  before a job ends sees that chip for a shorter time. Tests that look at the linger stop the clock
+  first and move it in small steps.
+
+## Accessibility scans
+
+The UI targets WCAG 2.2 AA (brief 11.10). `e2e/desktop-a11y.spec.ts` and `e2e/mobile-a11y.spec.ts`
+bring the app into its main states (the dual layout with a selection; the file, tab, path and app
+menus; path edit; typed text; the delete, new folder and conflict dialogs and rename in place; the
+jobs panel with a failed and a waiting job; Settings, shortcuts while recording, Plugins and a
+plugin's settings; a plugin's form; the text viewer; on a phone the single layout, selection mode,
+a sheet menu drilled into a category and the places drawer), each in the light and the dark theme,
+and scan each with axe-core through the page object `AccessibilityScan`
+(`e2e/pages/accessibility-scan.ts`, tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`).
+Any violation fails the test with its rule and elements. Contrast that axe cannot decide (text
+over an image or a gradient) is attached to the report and does not fail: token contrast is proven
+by `theme-tokens.test.ts`. A rule is switched off only in `DISABLED_RULES` with a reason naming its
+item in `docs/progress/m6-accessibility.md`. A new state worth scanning (a new dialog, menu or
+page) is added to these specs.
+
+Keyboard and target checks that axe cannot make live in `KeyboardAccess`
+(`e2e/pages/keyboard-access.ts`): reaching a control by Tab, a visible outline on the focused
+element in forced colours, the page title, and the phone status line's 24 px targets that never
+overlap (`desktop-keyboard-access.spec.ts`, `mobile-keyboard-access.spec.ts`).
 
 ## The page never scrolls
 
@@ -256,31 +490,68 @@ open.
 Status `in use` means the value exists in the code; `planned` values are reserved names for upcoming
 features and may change until they are in use.
 
-| data-testid          | Element                                                         | Why no role or name is enough                                                                              | Status                                                                      |
-| -------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `file-panel-left`    | Left file panel                                                 | Two panels share the same role and structure                                                               | dropped (M2): a region named "Left panel"                                   |
-| `file-panel-right`   | Right file panel                                                | Same as above                                                                                              | dropped (M2): a region named "Right panel"                                  |
-| `tab-strip`          | Tab strip of a panel                                            | A tablist exists per panel; identifies the panel's strip                                                   | dropped (M2): a tablist named "<panel> tabs"                                |
-| `file-row`           | One entry in a file list                                        | Rows have a role, but tests need the row container of a named entry                                        | dropped (M2): an option named after the entry                               |
-| `jobs-drawer`        | Jobs drawer                                                     | A region whose title changes with its state                                                                | dropped (M4): the jobs corner, by role and name                             |
-| `new-tab-page`       | "+ New tab" phantom page on mobile                              | Not interactive, no accessible name                                                                        | in use                                                                      |
-| `row-icon`           | Type icon of a row (tap target)                                 | Part of a listbox option; a control inside an option is not allowed                                        | in use                                                                      |
-| `pull-spinner`       | Pull-to-refresh spinner                                         | Decorative (`aria-hidden`); its state is announced by a status                                             | in use                                                                      |
-| `file-type-icon`     | File type icon of a row                                         | Decorative (`aria-hidden`); the option is named after the entry                                            | in use                                                                      |
-| `viewer-page`        | The iframe of a viewer's plugin page                            | An iframe has no role; its title names it, but title locators are not allowed                              | in use                                                                      |
-| `menu-item-icon`     | Icon before a menu item's label                                 | Decorative (`aria-hidden`); the menu item is named by its label                                            | in use                                                                      |
-| `leading-icon`       | Command icon before a text label                                | Decorative (`aria-hidden`); the button is named by its text                                                | in use                                                                      |
-| `plugin-badge`       | Puzzle badge on a plugin command's icon                         | Decorative (`aria-hidden`); the command is named by its title (ADR-0026)                                   | in use                                                                      |
-| `plugin-icon`        | A plugin's own SVG icon (a mask): a command's or a file type's  | Decorative (`aria-hidden`); drawn as a CSS mask, it has no role (ADR-0026, OQ-7)                           | in use                                                                      |
-| `reorder-grip`       | Drag grip of a `ReorderList` row                                | Decorative (`aria-hidden`); Move up and Move down are its accessible way                                   | dropped (2026-12-22): rows reorder by `SortableList` handles, named buttons |
-| `ui-root`            | The UI root (`UiRoot`)                                          | A plain container with no role; it carries the theme and input tokens                                      | in use                                                                      |
-| `drop-target-row`    | Marker inside the row a drop would go into                      | The frame is a style only; drag states have no ARIA role (`aria-dropeffect` is deprecated)                 | in use                                                                      | in use |
-| `drag-icon`          | Icon of the drag image                                          | Decorative (`aria-hidden`); the drag image is named by what a drop does                                    | in use                                                                      | in use |
-| `count-badge`        | A count on a button (the jobs button)                           | Decorative (`aria-hidden`); the button's name says what the counts mean                                    | in use                                                                      |
-| `hold-indicator`     | Ring at the pointer while a button is held                      | Decorative (`aria-hidden`); what the hold does is the menu that opens                                      | in use                                                                      |
-| `tab-strip-scroller` | Scroll area of a tab strip (tabs and New tab)                   | A plain scrolling container with no role; tests check it is no window drag region in the header (ADR-0028) | dropped (2026-12-21): the tablist is the scroll area                        |
-| `tab-icon`           | An icon a tab draws: the roots tab's drive, a locked tab's lock | Decorative (`aria-hidden`) inside a tab, whose children are presentational; the tab is named by its title  | in use                                                                      |
+| data-testid              | Element                                                                                                                                            | Why no role or name is enough                                                                                                                            | Status                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `file-panel-left`        | Left file panel                                                                                                                                    | Two panels share the same role and structure                                                                                                             | dropped (M2): a region named "Left panel"                                   |
+| `file-panel-right`       | Right file panel                                                                                                                                   | Same as above                                                                                                                                            | dropped (M2): a region named "Right panel"                                  |
+| `tab-strip`              | Tab strip of a panel                                                                                                                               | A tablist exists per panel; identifies the panel's strip                                                                                                 | dropped (M2): a tablist named "<panel> tabs"                                |
+| `file-row`               | One entry in a file list                                                                                                                           | Rows have a role, but tests need the row container of a named entry                                                                                      | dropped (M2): an option named after the entry                               |
+| `jobs-drawer`            | Jobs drawer                                                                                                                                        | A region whose title changes with its state                                                                                                              | dropped (M4): the jobs corner, by role and name                             |
+| `new-tab-page`           | "+ New tab" phantom page on mobile                                                                                                                 | Not interactive, no accessible name                                                                                                                      | in use                                                                      |
+| `row-icon`               | Type icon of a row (tap target)                                                                                                                    | Part of a listbox option; a control inside an option is not allowed                                                                                      | in use                                                                      |
+| `pull-spinner`           | Pull-to-refresh spinner                                                                                                                            | Decorative (`aria-hidden`); its state is announced by a status                                                                                           | in use                                                                      |
+| `file-type-icon`         | File type icon of a row                                                                                                                            | Decorative (`aria-hidden`); the option is named after the entry                                                                                          | in use                                                                      |
+| `row-selected-mark`      | Check mark a selected row shows in place of its type icon                                                                                          | Decorative (`aria-hidden`); the option's `aria-selected` carries the state                                                                               | in use                                                                      |
+| `row-thumbnail`          | Thumbnail of a row in place of its type icon (ADR-0034); `data-state` loading, loaded                                                              | Decorative (`aria-hidden`); the option is named after the entry                                                                                          | in use                                                                      |
+| `viewer-page`            | The iframe of a viewer's plugin page                                                                                                               | An iframe has no role; its title names it, but title locators are not allowed                                                                            | in use                                                                      |
+| `menu-item-icon`         | Icon before a menu item's label                                                                                                                    | Decorative (`aria-hidden`); the menu item is named by its label                                                                                          | in use                                                                      |
+| `leading-icon`           | Command icon before a text label                                                                                                                   | Decorative (`aria-hidden`); the button is named by its text                                                                                              | in use                                                                      |
+| `plugin-badge`           | Puzzle badge on a plugin command's icon                                                                                                            | Decorative (`aria-hidden`); the command is named by its title (ADR-0026)                                                                                 | in use                                                                      |
+| `plugin-icon`            | A plugin's own SVG icon (a mask): a command's or a file type's                                                                                     | Decorative (`aria-hidden`); drawn as a CSS mask, it has no role (ADR-0026, OQ-7)                                                                         | in use                                                                      |
+| `reorder-grip`           | Drag grip of a `ReorderList` row                                                                                                                   | Decorative (`aria-hidden`); Move up and Move down are its accessible way                                                                                 | dropped (2026-12-22): rows reorder by `SortableList` handles, named buttons |
+| `ui-root`                | The UI root (`UiRoot`)                                                                                                                             | A plain container with no role; it carries the theme and input tokens                                                                                    | in use                                                                      |
+| `drop-target-row`        | Marker inside the row a drop would go into                                                                                                         | The frame is a style only; drag states have no ARIA role (`aria-dropeffect` is deprecated)                                                               | in use                                                                      | in use |
+| `drag-icon`              | Icon of the drag image                                                                                                                             | Decorative (`aria-hidden`); the drag image is named by what a drop does                                                                                  | in use                                                                      | in use |
+| `count-badge`            | A count on a button (the jobs button)                                                                                                              | Decorative (`aria-hidden`); the button's name says what the counts mean                                                                                  | in use                                                                      |
+| `hold-indicator`         | Ring at the pointer while a button is held                                                                                                         | Decorative (`aria-hidden`); what the hold does is the menu that opens                                                                                    | in use                                                                      |
+| `tab-strip-scroller`     | Scroll area of a tab strip (the tablist, then New tab)                                                                                             | A plain scrolling container with no role; page objects use it as the strip (its tab list, then New tab) and check it is no window drag region (ADR-0028) | in use                                                                      |
+| `tab-icon`               | An icon a tab draws: the roots tab's drive, a locked tab's lock                                                                                    | Decorative (`aria-hidden`) inside a tab, whose children are presentational; the tab is named by its title                                                | in use                                                                      |
+| `tab-insertion-marker`   | Bar showing where a dragged tab will go (`data-side` before or after)                                                                              | Decorative (`aria-hidden`); the move is announced in the status line when it happens                                                                     | in use                                                                      |
+| `tab-strip-hidden-start` | Fade at a tab strip's start while tabs are hidden past it                                                                                          | Decorative (`aria-hidden`); "All tabs" lists every tab                                                                                                   | in use                                                                      |
+| `tab-strip-hidden-end`   | Fade at a tab strip's end while tabs are hidden past it                                                                                            | Decorative (`aria-hidden`); "All tabs" lists every tab                                                                                                   | in use                                                                      |
+| `menu-boundary`          | Invisible box an anchored menu stays inside sideways (its panel's width)                                                                           | Decorative (`aria-hidden`, invisible); unit tests read the width it was given                                                                            | in use                                                                      |
+| `image-placeholder`      | The image viewer page's blurred ThumbHash placeholder (ADR-0034, viewer use)                                                                       | Decorative (`aria-hidden`, empty `alt`); the picture is named after the file once it is drawn                                                            | in use                                                                      |
+| data-testid              | Element                                                                                                                                            | Why no role or name is enough                                                                                                                            | Status                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------                                               | --------------------------------------------------------------------------- |
+| `file-panel-left`        | Left file panel                                                                                                                                    | Two panels share the same role and structure                                                                                                             | dropped (M2): a region named "Left panel"                                   |
+| `file-panel-right`       | Right file panel                                                                                                                                   | Same as above                                                                                                                                            | dropped (M2): a region named "Right panel"                                  |
+| `tab-strip`              | Tab strip of a panel                                                                                                                               | A tablist exists per panel; identifies the panel's strip                                                                                                 | dropped (M2): a tablist named "<panel> tabs"                                |
+| `file-row`               | One entry in a file list                                                                                                                           | Rows have a role, but tests need the row container of a named entry                                                                                      | dropped (M2): an option named after the entry                               |
+| `jobs-drawer`            | Jobs drawer                                                                                                                                        | A region whose title changes with its state                                                                                                              | dropped (M4): the jobs corner, by role and name                             |
+| `new-tab-page`           | "+ New tab" phantom page on mobile                                                                                                                 | Not interactive, no accessible name                                                                                                                      | in use                                                                      |
+| `row-icon`               | Type icon of a row (tap target)                                                                                                                    | Part of a listbox option; a control inside an option is not allowed                                                                                      | in use                                                                      |
+| `pull-spinner`           | Pull-to-refresh spinner                                                                                                                            | Decorative (`aria-hidden`); its state is announced by a status                                                                                           | in use                                                                      |
+| `file-type-icon`         | File type icon of a row                                                                                                                            | Decorative (`aria-hidden`); the option is named after the entry                                                                                          | in use                                                                      |
+| `row-selected-mark`      | Check mark a selected row shows in place of its type icon                                                                                          | Decorative (`aria-hidden`); the option's `aria-selected` carries the state                                                                               | in use                                                                      |
+| `row-thumbnail`          | Thumbnail of a row in place of its type icon (ADR-0034; ui-kit `thumbnailLeading`, drawn by the module `thumbnails`); `data-state` loading, loaded | Decorative (`aria-hidden`); the option is named after the entry                                                                                          | in use                                                                      |
+| `viewer-page`            | The iframe of a viewer's plugin page                                                                                                               | An iframe has no role; its title names it, but title locators are not allowed                                                                            | in use                                                                      |
+| `menu-item-icon`         | Icon before a menu item's label                                                                                                                    | Decorative (`aria-hidden`); the menu item is named by its label                                                                                          | in use                                                                      |
+| `leading-icon`           | Command icon before a text label                                                                                                                   | Decorative (`aria-hidden`); the button is named by its text                                                                                              | in use                                                                      |
+| `plugin-badge`           | Puzzle badge on a plugin command's icon                                                                                                            | Decorative (`aria-hidden`); the command is named by its title (ADR-0026)                                                                                 | in use                                                                      |
+| `plugin-icon`            | A plugin's own SVG icon (a mask): a command's or a file type's                                                                                     | Decorative (`aria-hidden`); drawn as a CSS mask, it has no role (ADR-0026, OQ-7)                                                                         | in use                                                                      |
+| `reorder-grip`           | Drag grip of a `ReorderList` row                                                                                                                   | Decorative (`aria-hidden`); Move up and Move down are its accessible way                                                                                 | dropped (2026-12-22): rows reorder by `SortableList` handles, named buttons |
+| `ui-root`                | The UI root (`UiRoot`)                                                                                                                             | A plain container with no role; it carries the theme and input tokens                                                                                    | in use                                                                      |
+| `drop-target-row`        | Marker inside the row a drop would go into                                                                                                         | The frame is a style only; drag states have no ARIA role (`aria-dropeffect` is deprecated)                                                               | in use                                                                      | in use |
+| `drag-icon`              | Icon of the drag image                                                                                                                             | Decorative (`aria-hidden`); the drag image is named by what a drop does                                                                                  | in use                                                                      | in use |
+| `count-badge`            | A count on a button (the jobs button)                                                                                                              | Decorative (`aria-hidden`); the button's name says what the counts mean                                                                                  | in use                                                                      |
+| `hold-indicator`         | Ring at the pointer while a button is held                                                                                                         | Decorative (`aria-hidden`); what the hold does is the menu that opens                                                                                    | in use                                                                      |
+| `tab-strip-scroller`     | Scroll area of a tab strip (the tablist, then New tab)                                                                                             | A plain scrolling container with no role; page objects use it as the strip (its tab list, then New tab) and check it is no window drag region (ADR-0028) | in use                                                                      |
+| `tab-icon`               | An icon a tab draws: the roots tab's drive, a locked tab's lock                                                                                    | Decorative (`aria-hidden`) inside a tab, whose children are presentational; the tab is named by its title                                                | in use                                                                      |
+| `tab-insertion-marker`   | Bar showing where a dragged tab will go (`data-side` before or after)                                                                              | Decorative (`aria-hidden`); the move is announced in the status line when it happens                                                                     | in use                                                                      |
+| `tab-strip-hidden-start` | Fade at a tab strip's start while tabs are hidden past it                                                                                          | Decorative (`aria-hidden`); "All tabs" lists every tab                                                                                                   | in use                                                                      |
+| `tab-strip-hidden-end`   | Fade at a tab strip's end while tabs are hidden past it                                                                                            | Decorative (`aria-hidden`); "All tabs" lists every tab                                                                                                   | in use                                                                      |
+| `menu-boundary`          | Invisible box an anchored menu stays inside sideways (its panel's width)                                                                           | Decorative (`aria-hidden`, invisible); unit tests read the width it was given                                                                            | in use                                                                      |
 
-`new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon`, `menu-item-icon`, `leading-icon`, `plugin-badge`, `plugin-icon`, `ui-root`, `drop-target-row`, `drag-icon`, `count-badge`, `hold-indicator`, `tab-icon` are the `data-testid` values in use (`ui-root` only to read the theme the page applies). The row icon toggles the row's
+`new-tab-page`, `row-icon`, `pull-spinner`, `file-type-icon`, `row-selected-mark`, `row-thumbnail`, `menu-item-icon`, `leading-icon`, `plugin-badge`, `plugin-icon`, `ui-root`, `drop-target-row`, `drag-icon`, `count-badge`, `hold-indicator`, `tab-icon`, `tab-insertion-marker`, `tab-strip-hidden-start`, `tab-strip-hidden-end`, `tab-strip-scroller`, `menu-boundary` are the `data-testid` values in use (`ui-root` only to read the theme the page applies and the drag cursor it shows). The row icon toggles the row's
 selection when tapped (owner decision 2026-12-20); keyboard and screen reader users select through
 the listbox (Space, Shift+arrows) and the selection commands, so the icon needs no role of its own.

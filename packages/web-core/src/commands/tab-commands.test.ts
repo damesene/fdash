@@ -1,5 +1,6 @@
 import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
+import { fakeBrowseContext } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
@@ -28,20 +29,14 @@ function setup(options: { location?: VfsPathDto | null } = {}) {
   let next = 0;
   const calls: string[] = [];
   const context = (extra: Partial<TabMenuContext> = {}): TabMenuContext => ({
-    workspace,
-    dispatch: (action: WorkspaceAction) => {
-      workspace = workspaceReducer(workspace, action);
-    },
-    newTabId: () => `n${++next}`,
-    tabDefaults: DEFAULT_TAB_DEFAULTS,
-    rowsOf: () => [],
-    pageSize: 10,
-    mountFile: async () => false,
-    downloadFile: () => undefined,
-    refresh: async () => true,
-    editPath: () => undefined,
-    showInfo: () => undefined,
-    setHome: (path) => void calls.push(`home ${name(path)}`),
+    ...fakeBrowseContext({
+      workspace,
+      dispatch: (action: WorkspaceAction) => {
+        workspace = workspaceReducer(workspace, action);
+      },
+      newTabId: () => `n${++next}`,
+    }),
+    setHome: (path) => void calls.push(`home ${path === null ? "roots" : name(path)}`),
     homeFolder: null,
     copyPath: (path) => void calls.push(`copy ${name(path)}`),
     ...extra,
@@ -74,10 +69,12 @@ describe("tab menu commands", () => {
     ).toBe(true);
   });
 
-  it("needs a folder for home and copying the path", async () => {
+  it("needs a folder for copying the path; the roots overview may be home", async () => {
     const roots = setup({ location: null });
-    for (const id of ["tab.setHome", "path.copy"])
-      expect(roots.registry.isEnabled(id, roots.context()), id).toBe(false);
+    expect(roots.registry.isEnabled("path.copy", roots.context())).toBe(false);
+    expect(roots.registry.isEnabled("tab.setHome", roots.context())).toBe(true);
+    await roots.registry.execute("tab.setHome", roots.context());
+    expect(roots.calls).toEqual(["home roots"]);
     const folder = setup();
     await folder.registry.execute("tab.setHome", folder.context());
     await folder.registry.execute("path.copy", folder.context());
@@ -118,13 +115,12 @@ describe("tab menu commands", () => {
     expect(workspace().activePanel).toBe(0);
   });
 
-  it("goes home in the active panel, a fresh trail, only once a home is set", async () => {
+  it("goes home in the active panel with a fresh trail; the roots while no home is set", async () => {
     const music: VfsPathDto = { rootId: "media", segments: ["Music"] };
     const { registry, context, workspace } = setup();
-    expect(registry.isEnabled("navigate.home", context())).toBe(false);
+    expect(registry.isEnabled("navigate.home", context())).toBe(true);
     await registry.execute("navigate.home", context());
-    expect(workspace().panels[0].tabs.map((tab) => tab.location)).toEqual([movies]);
-    expect(registry.isEnabled("navigate.home", context({ homeFolder: music }))).toBe(true);
+    expect(workspace().panels[0].tabs.map((tab) => tab.location)).toEqual([null]);
     await registry.execute("navigate.home", context({ homeFolder: music }));
     expect(workspace().panels[0].tabs.map((tab) => [tab.location, tab.trail])).toEqual([[music, music]]);
     // A locked tab keeps its folder: home opens in a new tab.

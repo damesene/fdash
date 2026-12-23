@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
+import { repoPath } from "./repo-path.ts";
 
 /**
  * The plugin SDK stays core-language neutral (owner 2026-12-21, ADR-0023): a later core in another
@@ -61,7 +62,7 @@ export function sdkSurfaceFiles(root: string): string[] {
     for (const [, specifier] of text.matchAll(IMPORT)) {
       if (specifier === undefined) continue;
       const target = specifier.startsWith(".")
-        ? relative(root, join(root, dirname(file), specifier))
+        ? repoPath(root, join(root, dirname(file), specifier))
         : WORKSPACE_ENTRIES[specifier];
       if (target !== undefined) visit(target);
     }

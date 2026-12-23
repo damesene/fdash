@@ -3,12 +3,14 @@ import { FakeClock, InMemoryRootRegistry, InMemoryVfs, testPath as p } from "@fd
 import {
   type ConflictPolicy,
   createPlan,
+  type IntendedStep,
   type JobId,
   type JobProgress,
   type JobStep,
   type Operation,
   type PlanId,
   parseEntryName,
+  type RecordedStep,
   type StepRef,
   stepRef,
   unwrap,
@@ -24,6 +26,7 @@ interface Recorded {
   readonly progress: JobProgress[];
   readonly started: { ref: StepRef; partial?: string }[];
   readonly steps: JobStep[];
+  readonly intended: IntendedStep[];
   readonly questions: Omit<JobQuestion, "questionId">[];
   readonly warnings: string[];
 }
@@ -51,12 +54,19 @@ async function run(
   options: {
     policy?: ConflictPolicy;
     answers?: (ConflictAnswer | undefined)[];
-    completed?: StepRef[];
+    recorded?: RecordedStep[];
     signal?: { aborted: boolean };
     verifyChecksum?: boolean;
   } = {},
 ) {
-  const recorded: Recorded = { progress: [], started: [], steps: [], questions: [], warnings: [] };
+  const recorded: Recorded = {
+    progress: [],
+    started: [],
+    steps: [],
+    intended: [],
+    questions: [],
+    warnings: [],
+  };
   const answers = [...(options.answers ?? [])];
   const signal = {
     get aborted() {
@@ -70,6 +80,9 @@ async function run(
     stepStarted: (ref, _current, partial) =>
       recorded.started.push(partial === undefined ? { ref } : { ref, partial: partial.toString() }),
     stepDone: (step) => recorded.steps.push(step),
+    stepsIntended: async (steps) => {
+      recorded.intended.push(...steps);
+    },
     ask: async (question) => {
       recorded.questions.push(question);
       return answers.shift();
@@ -86,7 +99,7 @@ async function run(
       conflictPolicy: options.policy ?? "ask",
     }),
     roots: env.roots,
-    completedSteps: new Set(options.completed ?? []),
+    recordedSteps: new Map((options.recorded ?? []).map((step) => [step.ref, step])),
     signal,
     reporter,
     clock: env.clock,
@@ -116,12 +129,16 @@ describe("executePlan", () => {
     expect(await text(env.media, "/media/docs/a.txt")).toBe("aaaa");
     const fileStarts = recorded.started.filter((started) => started.partial !== undefined);
     expect(fileStarts.map((started) => started.partial)).toEqual([
-      "/backup/docs/.fdash-partial-job-1-1",
-      "/backup/docs/sub/.fdash-partial-job-1-2",
+      // Two markers show whether the target is inside the source, then the files come.
+      "/backup/.fdash-partial-job-1-1",
+      "/backup/docs/.fdash-partial-job-1-2",
+      "/backup/docs/.fdash-partial-job-1-3",
+      "/backup/docs/sub/.fdash-partial-job-1-4",
     ]);
     expect(recorded.steps.map((step) => [step.ref, step.status, step.bytes])).toEqual([
       ["0:a.txt", "done", 4],
       ["0:sub/b.txt", "done", 2],
+      ["0:", "done", 0],
     ]);
     const last = recorded.progress.at(-1);
     expect(last).toMatchObject({
@@ -223,11 +240,11 @@ describe("executePlan", () => {
       env,
       [{ type: "copy", from: p("/media/docs"), to: p("/backup/docs") }],
       {
-        completed: [stepRef(0, [name("a.txt")])],
+        recorded: [{ ref: stepRef(0, [name("a.txt")]), status: "done" }],
       },
     );
     expect(outcome.status).toBe("succeeded");
-    expect(recorded.steps.map((step) => step.ref)).toEqual(["0:sub/b.txt"]);
+    expect(recorded.steps.map((step) => step.ref)).toEqual(["0:sub/b.txt", "0:"]);
     expect((await env.backup.stat(p("/backup/docs/a.txt"))).ok).toBe(false);
   });
 

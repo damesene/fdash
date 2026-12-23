@@ -2,7 +2,7 @@
 import { FRAME_PROTOCOL_VERSION } from "@fdash-app/contracts";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type FrameHostOptions, useFrameHost } from "./use-frame-host.ts";
+import { type FrameHostOptions, PAGE_START_LIMIT_MS, useFrameHost } from "./use-frame-host.ts";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -14,12 +14,12 @@ afterEach(() => {
 
 interface PageProps {
   readonly options: FrameHostOptions;
-  readonly onShown: (shown: boolean) => void;
+  readonly onFailed: (failed: boolean) => void;
 }
 
-function Page({ options, onShown }: PageProps) {
+function Page({ options, onFailed }: PageProps) {
   const host = useFrameHost(options);
-  onShown(host.shown);
+  onFailed(host.failed);
   // A plain element stands in for the iframe: the hook only hands it to `connectFrame`, and
   // happy-dom refuses to load iframe pages.
   return (
@@ -34,15 +34,16 @@ function Page({ options, onShown }: PageProps) {
 function setup() {
   let receive: (data: unknown) => void = () => undefined;
   const posted: unknown[] = [];
-  const shown: boolean[] = [];
+  const failed: boolean[] = [];
   const options: FrameHostOptions = {
     platform: {
       connectFrame: (_frame, onData) => {
         receive = onData;
         return {
-          token: "test-token",
+          token: "test-token-0123456789abcdef",
           post: (message) => posted.push(message),
           theme: () => ({}),
+          frameSize: () => ({ width: 1000, height: 500, devicePixelRatio: 1 }),
           close: () => undefined,
         };
       },
@@ -54,32 +55,34 @@ function setup() {
     onFocusLeave: () => undefined,
     themeKey: "light",
   };
-  render(<Page options={options} onShown={(value) => shown.push(value)} />);
-  return { ready: () => receive({ type: "ready", protocolVersion: FRAME_PROTOCOL_VERSION }), posted, shown };
+  render(<Page options={options} onFailed={(value) => failed.push(value)} />);
+  return { ready: () => receive({ type: "ready", protocolVersion: FRAME_PROTOCOL_VERSION }), posted, failed };
 }
 
-describe("useFrameHost reveal", () => {
-  it("keeps the page hidden until it got its theme in init, then shows it", () => {
+// The page is never hidden: its theme comes in its URL (m6-plan item 17). A page that does not
+// start in time failed to load and the viewer offers Retry (m6-plan item 16).
+describe("useFrameHost", () => {
+  it("answers a page that starts with init and reports no failure", () => {
     const page = setup();
-    expect(page.shown.at(-1)).toBe(false);
     act(() => page.ready());
     expect(page.posted.some((message) => (message as { type: string }).type === "init")).toBe(true);
-    expect(page.shown.at(-1)).toBe(false);
     act(() => {
-      vi.advanceTimersByTime(60);
+      vi.advanceTimersByTime(PAGE_START_LIMIT_MS + 1);
     });
-    expect(page.shown.at(-1)).toBe(true);
+    expect(page.failed.at(-1)).toBe(false);
   });
 
-  it("shows a page that never starts the protocol after the fallback", () => {
+  it("reports a page that does not start in time as failed, until it starts after all", () => {
     const page = setup();
     act(() => {
-      vi.advanceTimersByTime(1_000);
+      vi.advanceTimersByTime(PAGE_START_LIMIT_MS - 1);
     });
-    expect(page.shown.at(-1)).toBe(false);
+    expect(page.failed.at(-1)).toBe(false);
     act(() => {
-      vi.advanceTimersByTime(600);
+      vi.advanceTimersByTime(1);
     });
-    expect(page.shown.at(-1)).toBe(true);
+    expect(page.failed.at(-1)).toBe(true);
+    act(() => page.ready());
+    expect(page.failed.at(-1)).toBe(false);
   });
 });

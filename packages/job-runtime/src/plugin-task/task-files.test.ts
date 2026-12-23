@@ -2,7 +2,7 @@ import { RuntimeFailure } from "@fdash-app/adapters-node";
 import type { OutgoingBinaryStream } from "@fdash-app/application";
 import { FakeClock, InMemoryRootRegistry, InMemoryVfs } from "@fdash-app/application/testing";
 import type { RootId } from "@fdash-app/domain";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { registryScope, TaskFiles } from "./task-files.ts";
 
 const path = (rootId: string, ...names: string[]) => ({
@@ -31,7 +31,7 @@ function setup(files = 3) {
     () => stream,
     new AbortController().signal,
   );
-  return { taskFiles, chunks, ended: () => ended };
+  return { taskFiles, vfs, chunks, ended: () => ended };
 }
 
 async function failureCode(promise: Promise<unknown>): Promise<string | undefined> {
@@ -66,6 +66,26 @@ describe("TaskFiles", () => {
     expect(second.entries).toHaveLength(500);
     expect(second.cursor).toBeUndefined();
     expect(await failureCode(taskFiles.listDir(path("media", "many"), "x"))).toBe("invalidInput");
+  });
+
+  it("reads a folder once for all its pages, and again for a new listing", async () => {
+    const { taskFiles, vfs } = setup(3_500);
+    const list = vi.spyOn(vfs, "list");
+    const names: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await taskFiles.listDir(path("media", "many"), cursor);
+      for (const entry of page.entries) names.push(entry.name.tag === "text" ? entry.name.val : "");
+      cursor = page.cursor;
+    } while (cursor !== undefined);
+    expect(names).toHaveLength(3_500);
+    expect(new Set(names).size).toBe(3_500);
+    expect(list).toHaveBeenCalledTimes(1);
+    // A finished listing is not kept: listing again reads the folder again.
+    await taskFiles.listDir(path("media", "many"));
+    expect(list).toHaveBeenCalledTimes(2);
+    // A cursor whose listing is gone (pushed out, or served already) still works: it reads again.
+    expect((await taskFiles.listDir(path("media", "many"), "3000")).entries).toHaveLength(500);
   });
 
   it("denies roots the task may not read and invalid paths", async () => {

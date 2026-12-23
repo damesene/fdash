@@ -90,10 +90,11 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
     [uploads.pick, setDialog],
   );
 
+  /** Confirms the open action; resolves to whether its job was submitted. */
   const confirm = useCallback(
-    async (input: DialogInput) => {
+    async (input: DialogInput): Promise<boolean> => {
       const open = current.current;
-      if (open?.kind !== "action" || open.busy) return;
+      if (open?.kind !== "action" || open.busy) return false;
       const { action } = open;
       const busy = { ...open, busy: true, error: null };
       const controller = new AbortController();
@@ -104,6 +105,7 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
       const mine = () => current.current === busy && !controller.signal.aborted;
       const fail = (error: ActionError) => {
         if (mine()) setDialog({ ...open, busy: false, error });
+        return false;
       };
       try {
         let targetDir: VfsPathDto | undefined;
@@ -121,7 +123,7 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
           if (source !== undefined && sameLocation(source, targetDir ?? action.targetDir))
             return fail({ kind: "sameFolder" });
         }
-        if (!mine()) return;
+        if (!mine()) return false;
         const job = await executeFileAction(
           client,
           action,
@@ -134,10 +136,11 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
         );
         if (!job.ok) return fail({ kind: "core", error: job.error });
         rememberJob(queryClient, job.value);
-        if (!mine()) return;
+        if (!mine()) return false;
         setDialog(null);
         events.onSubmitted(action);
         events.onStarted(job.value.label);
+        return true;
       } finally {
         if (pending.current?.controller === controller) pending.current = null;
       }
@@ -168,6 +171,11 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
     setDialog(null);
   }, [events, setDialog, uploads.dismiss]);
 
+  /** Closes an inline rename, and nothing else (its editor lost the focus after it ended). */
+  const cancelInline = useCallback(() => {
+    if (isInlineRename(current.current)) close();
+  }, [close]);
+
   return {
     dialog,
     uploading: uploads.uploading,
@@ -178,7 +186,16 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
     confirm,
     resolveUploads,
     close,
+    cancelInline,
   };
+}
+
+/** Whether the open "dialog" is a rename edited in its row (fine input), which no dialog shows. */
+export function isInlineRename(dialog: FileDialog): dialog is FileDialog & {
+  readonly kind: "action";
+  readonly action: Extract<DialogAction, { readonly kind: "rename" }>;
+} {
+  return dialog?.kind === "action" && dialog.action.kind === "rename" && dialog.action.inline !== undefined;
 }
 
 /** The files of an upload question whose names exist, for the dialog. */

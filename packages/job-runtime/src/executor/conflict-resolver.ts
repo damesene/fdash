@@ -1,16 +1,33 @@
+import type { ConflictAnswer } from "@fdash-app/application";
 import type { ConflictResolution, DomainError, Entry, Result, VfsPath } from "@fdash-app/domain";
-import { domainError, err, numberedName, ok } from "@fdash-app/domain";
-import type { ExecutionInput } from "./types.ts";
+import { domainError, err, numberedName, ok, pathKey } from "@fdash-app/domain";
+import type { StepWindow } from "./step-window.ts";
+import type { ExecutionInput, UserQuestion } from "./types.ts";
 
 /** What the resolver needs: the plan's policy, a way to ask, and lookups. */
 export interface ConflictContext {
-  readonly input: Pick<ExecutionInput, "plan" | "reporter">;
+  readonly input: Pick<ExecutionInput, "plan" | "roots">;
+  readonly window: Pick<StepWindow, "run">;
   stat(path: VfsPath): Promise<Result<Entry, DomainError>>;
+  ask(question: UserQuestion): Promise<Result<ConflictAnswer, DomainError>>;
 }
+
+/**
+ * What happens to the source: a `content` has none (its `path` is only where it goes), a `rename`
+ * onto the item's own entry changes at most the case of its name.
+ */
+export type Taking = "copy" | "move" | "rename" | "content";
 
 /** What to do with one item whose target may exist. */
 export type TargetDecision =
-  | { readonly action: "write"; readonly to: VfsPath; readonly overwrite: boolean; readonly existing?: Entry }
+  | {
+      readonly action: "write";
+      readonly to: VfsPath;
+      readonly overwrite: boolean;
+      readonly existing?: Entry;
+      /** The existing target is the source itself under another case of its name. */
+      readonly sameItem?: true;
+    }
   | { readonly action: "skip"; readonly existing: Entry };
 
 /** Candidates tried for the `rename` policy before giving up. */
@@ -31,15 +48,23 @@ export class ConflictResolver {
   /**
    * Decides for `source` going to `to`. Two folders never conflict (the copy merges); a folder is
    * never replaced by a file or the other way round (`ALREADY_EXISTS` when the decision is to
-   * overwrite). `sameItem` tells whether the existing target is the source itself (a case-only
-   * rename on a case-insensitive root), which is no conflict either.
+   * overwrite). An existing target that is the source itself is no conflict either: a rename or
+   * move to another case of the name goes on, anything else is refused (`CYCLE`), also when links
+   * or overlapping roots hide that both paths lead to one item. Replacing it would lose it.
    */
-  async decide(source: Entry, to: VfsPath, sameItem = false): Promise<Result<TargetDecision, DomainError>> {
+  async decide(source: Entry, to: VfsPath, taking: Taking): Promise<Result<TargetDecision, DomainError>> {
     const existing = await this.#state.stat(to);
     if (!existing.ok) {
       return existing.error.code === "NOT_FOUND" ? ok({ action: "write", to, overwrite: false }) : existing;
     }
-    if (sameItem || (source.kind === "directory" && existing.value.kind === "directory")) {
+    const same = taking === "content" ? ok(false) : await this.isOneItem(source, existing.value);
+    if (!same.ok) return same;
+    if (same.value) {
+      return changesCaseOnly(source.path, to, taking)
+        ? ok({ action: "write", to, overwrite: false, existing: existing.value, sameItem: true })
+        : err(ontoItself(source.path, to));
+    }
+    if (source.kind === "directory" && existing.value.kind === "directory") {
       return ok({ action: "write", to, overwrite: false, existing: existing.value });
     }
     const resolution = await this.#resolution(source, existing.value);
@@ -63,6 +88,20 @@ export class ConflictResolver {
     }
   }
 
+  /** Whether both paths lead to one directory entry; two hard links are two. */
+  async isOneItem(source: Entry, existing: Entry): Promise<Result<boolean, DomainError>> {
+    if (source.identity !== existing.identity) return ok(false);
+    if (source.identity === undefined) return ok(this.#isOnePath(source.path, existing.path));
+    return this.#state.input.roots.sameEntry(source.path, existing.path);
+  }
+
+  /** Without identities only the paths can tell, with the root's case rules. */
+  #isOnePath(a: VfsPath, b: VfsPath): boolean {
+    const provider = a.mount === undefined ? this.#state.input.roots.provider(a.rootId) : undefined;
+    const caseSensitive = provider?.ok !== true || provider.value.capabilities().caseSensitive;
+    return pathKey(a, caseSensitive) === pathKey(b, caseSensitive);
+  }
+
   async #resolution(source: Entry, existing: Entry): Promise<Result<ConflictResolution, DomainError>> {
     switch (this.#state.input.plan.conflictPolicy) {
       case "overwrite":
@@ -75,7 +114,7 @@ export class ConflictResolver {
         return ok(source.mtimeMs > existing.mtimeMs ? "overwrite" : "skip");
       case "ask": {
         if (this.#forAll !== undefined) return ok(this.#forAll);
-        const answer = await this.#state.input.reporter.ask({
+        const answer = await this.#state.ask({
           kind: "conflict",
           source: source.path,
           target: existing.path,
@@ -84,20 +123,25 @@ export class ConflictResolver {
           sourceMtimeMs: source.mtimeMs,
           targetMtimeMs: existing.mtimeMs,
         });
-        if (answer === undefined) return err(domainError("CANCELLED", "The job was cancelled"));
-        if (answer.applyToAll) this.#forAll = answer.resolution;
-        return ok(answer.resolution);
+        if (!answer.ok) return answer;
+        if (answer.value.applyToAll) this.#forAll = answer.value.resolution;
+        return ok(answer.value.resolution);
       }
     }
   }
 
-  /** `name (2).ext`, `name (3).ext`, ... : the first that does not exist. */
+  /**
+   * `name (2).ext`, `name (3).ext`, ... : the first that does not exist, after the steps before,
+   * which may take one of them, ran.
+   */
   async #freeName(to: VfsPath): Promise<Result<VfsPath, DomainError>> {
     const parent = to.parent();
     const name = to.name;
     if (parent === undefined || name === undefined) {
       return err(domainError("VALIDATION_ERROR", "A root cannot be a target", { path: to.toString() }));
     }
+    const ran = await this.#state.window.run();
+    if (!ran.ok) return ran;
     for (let n = 2; n < MAX_NUMBERED_NAMES; n += 1) {
       const candidate = parent.child(numberedName(name, n));
       const existing = await this.#state.stat(candidate);
@@ -106,4 +150,23 @@ export class ConflictResolver {
     }
     return err(domainError("ALREADY_EXISTS", "No free numbered name was found", { path: to.toString() }));
   }
+}
+
+/** A rename or move inside one folder to a name that differs from the old one at most in case. */
+function changesCaseOnly(from: VfsPath, to: VfsPath, taking: Taking): boolean {
+  const [folder, target] = [from.parent(), to.parent()];
+  return (
+    (taking === "rename" || taking === "move") &&
+    folder !== undefined &&
+    target !== undefined &&
+    folder.equals(target) &&
+    from.name !== to.name
+  );
+}
+
+export function ontoItself(from: VfsPath, to: VfsPath): DomainError {
+  return domainError("CYCLE", "The item is already in this folder", {
+    from: from.toString(),
+    to: to.toString(),
+  });
 }

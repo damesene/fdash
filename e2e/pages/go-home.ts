@@ -1,11 +1,10 @@
-import { expect, type Locator } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import type { FilePanel } from "./file-panel.ts";
 import type { SingleLayout } from "./single-layout.ts";
 
 /**
  * The Go home button of a path row (owner decision 2026-12-22): next to the bookmark button, it
- * opens the folder set with "Set as home" in the row's panel; disabled while none is set, its name
- * then saying so ("Go home: no home folder set ...").
+ * opens the folder set with "Set as home" in the row's panel, or the roots while none is set.
  */
 export class GoHome {
   readonly #scope: Locator;
@@ -18,18 +17,7 @@ export class GoHome {
   }
 
   get button(): Locator {
-    return this.#scope.getByRole("button", { name: /^Go home/ });
-  }
-
-  /** No home folder is set: the button is disabled and its name says why. */
-  async expectDisabled(): Promise<void> {
-    await expect(this.button).toBeDisabled();
-    await expect(this.button).toHaveAccessibleName(/^Go home: no home folder set/);
-  }
-
-  async expectEnabled(): Promise<void> {
-    await expect(this.button).toBeEnabled();
-    await expect(this.button).toHaveAccessibleName("Go home");
+    return this.#scope.getByRole("button", { name: "Go home" });
   }
 
   async press(): Promise<void> {

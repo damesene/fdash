@@ -1,23 +1,35 @@
-import { connect, type FrameFile, type FramePage } from "@fdash-app/plugin-sdk/web";
-import { CHUNK_BYTES, TextDecoding, totalOf } from "./text-decoding.ts";
+import {
+  contentRangeTotal,
+  type FileAccess,
+  fileAccess,
+  openViewer,
+  pageElement,
+  type ViewerChrome,
+  viewerChrome,
+} from "@fdash-app/plugin-sdk/web";
+import { CHUNK_BYTES, TextDecoding } from "./text-decoding.ts";
 
 /**
  * The text viewer's page (brief 8.7): reads the file fdash opened it on through a capability URL,
  * one range at a time as the reader scrolls, and shows it as text. fdash's keys (Escape, F3) and
- * theme reach it through the SDK.
+ * theme reach it through the SDK, as does the page shell (header, status, note, Retry, focus).
  */
 
-function element<T extends HTMLElement>(id: string): T {
-  const found = document.getElementById(id);
-  if (found === null) throw new Error(`The page has no #${id}`);
-  return found as T;
-}
-
+const element = <T extends HTMLElement>(id: string) => pageElement<T>(document, id);
 const scroller = element<HTMLElement>("scroller");
 const text = element<HTMLPreElement>("text");
-const status = element<HTMLParagraphElement>("status");
-const notice = element<HTMLParagraphElement>("notice");
 const more = element<HTMLDivElement>("more");
+const chrome = viewerChrome({
+  status: element<HTMLParagraphElement>("status"),
+  notice: element<HTMLParagraphElement>("notice"),
+  retry: element<HTMLButtonElement>("retry"),
+});
+
+/**
+ * How long one part may take to arrive: a read that outlives the server (a restart, a dropped
+ * connection) fails and offers Retry rather than "Reading…" forever (m6-plan item 16).
+ */
+const PART_TIMEOUT_MS = 30_000;
 
 const sizeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
@@ -33,18 +45,21 @@ function size(bytes: number): string {
 }
 
 class FileReader {
-  readonly #page: FramePage;
-  readonly #file: FrameFile;
+  readonly #access: FileAccess;
+  readonly #chrome: ViewerChrome;
   readonly #decoding = new TextDecoding();
-  #url: string | undefined;
   #next = 0;
   #total: number | undefined;
   #done = false;
   #busy = false;
+  /** A read failed: nothing more is read until Retry. */
+  #failed = false;
+  /** What the status line says after the last part shown. */
+  #status = "";
 
-  constructor(page: FramePage, file: FrameFile) {
-    this.#page = page;
-    this.#file = file;
+  constructor(access: FileAccess, chrome: ViewerChrome) {
+    this.#access = access;
+    this.#chrome = chrome;
   }
 
   get done(): boolean {
@@ -53,7 +68,7 @@ class FileReader {
 
   /** Reads and shows the next part, unless one is on its way or the file ended. */
   async readMore(): Promise<void> {
-    if (this.#busy || this.#done) return;
+    if (this.#busy || this.#done || this.#failed) return;
     this.#busy = true;
     try {
       const response = await this.#fetchRange(this.#next);
@@ -61,35 +76,51 @@ class FileReader {
         this.#show(new Uint8Array(), true);
         return;
       }
-      if (!response.ok) throw new Error(`The file could not be read (HTTP ${String(response.status)})`);
+      if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
       const part = new Uint8Array(await response.arrayBuffer());
       // A server without ranges sends the whole file at once.
       const whole = response.status === 200;
-      this.#total = whole ? part.length : (totalOf(response.headers.get("content-range")) ?? this.#total);
+      this.#total = whole
+        ? part.length
+        : (contentRangeTotal(response.headers.get("content-range")) ?? this.#total);
       this.#next += part.length;
       const last = whole || part.length === 0 || (this.#total !== undefined && this.#next >= this.#total);
       this.#show(part, last);
     } catch (error) {
-      this.#done = true;
-      notice.textContent = error instanceof Error ? error.message : String(error);
-      notice.hidden = false;
+      this.#fail(error);
     } finally {
       this.#busy = false;
     }
   }
 
-  async #fetchRange(start: number): Promise<Response> {
+  /** Says why the read failed and offers Retry, which reads the part again with a new URL. */
+  #fail(error: unknown): void {
+    this.#failed = true;
+    const reason = error instanceof Error ? error.message : String(error);
+    this.#chrome.fail(`The file could not be read: ${reason}`, {
+      retry: true,
+      status: this.#next === 0 ? "Not read" : this.#status,
+    });
+  }
+
+  /** Reads again after a failure (the server is back, the connection too) with a new URL. */
+  async retry(): Promise<void> {
+    if (!this.#failed) return;
+    this.#failed = false;
+    this.#access.forget();
+    await this.readMore();
+  }
+
+  /** One part; the SDK's `fileAccess` renews an expired URL (the same rule on every page). */
+  #fetchRange(start: number): Promise<Response> {
     const end = start + CHUNK_BYTES - 1;
-    for (let attempt = 0; ; attempt += 1) {
-      this.#url ??= (await this.#page.fileUrl(this.#file.path)).url;
-      const response = await fetch(this.#url, {
+    return this.#access.fetch((url) =>
+      fetch(url, {
         headers: { Range: `bytes=${String(start)}-${String(end)}` },
         credentials: "omit",
-      });
-      // The URL expired (it lives an hour): ask fdash for a new one, once.
-      if (response.status !== 403 || attempt > 0) return response;
-      this.#url = undefined;
-    }
+        signal: AbortSignal.timeout(PART_TIMEOUT_MS),
+      }),
+    );
   }
 
   #show(part: Uint8Array, last: boolean): void {
@@ -99,31 +130,22 @@ class FileReader {
     this.#done = last;
     more.hidden = last;
     const read = this.#total === undefined ? size(this.#next) : `${size(this.#next)} of ${size(this.#total)}`;
-    status.textContent = last
-      ? `${size(this.#next)} · ${decoded.encoding === "utf-8" ? "UTF-8" : "Windows-1252"}`
-      : `${read} read · ${decoded.encoding === "utf-8" ? "UTF-8" : "Windows-1252"}`;
+    const encoding = decoded.encoding === "utf-8" ? "UTF-8" : "Windows-1252";
+    this.#status = last ? `${size(this.#next)} · ${encoding}` : `${read} read · ${encoding}`;
+    this.#chrome.status(this.#status);
     if (decoded.binary) {
-      notice.textContent = "This looks like a binary file: shown as text, control characters as symbols.";
-      notice.hidden = false;
+      this.#chrome.note("This looks like a binary file: shown as text, control characters as symbols.");
     } else if (decoded.encoding === "windows-1252") {
-      notice.textContent = "This file is not valid UTF-8: shown as Windows-1252.";
-      notice.hidden = false;
+      this.#chrome.note("This file is not valid UTF-8: shown as Windows-1252.");
     }
   }
 }
 
 async function start(): Promise<void> {
-  const page = await connect(window);
-  document.documentElement.lang = page.locale;
-  const file = page.file;
-  if (file === undefined) {
-    status.textContent = "No file to show.";
-    return;
-  }
-  scroller.setAttribute("aria-label", file.displayName);
-  const reader = new FileReader(page, file);
-  page.onFocus(() => scroller.focus());
-  scroller.focus();
+  const opened = await openViewer(window, { region: scroller, chrome, noFile: "No file to show." });
+  if (opened === undefined) return;
+  const reader = new FileReader(fileAccess(opened.page, opened.file.path), chrome);
+  chrome.onRetry(() => void reader.retry());
   await reader.readMore();
   // The next part is read when the end of the text comes into view.
   const observer = new IntersectionObserver((entries) => {

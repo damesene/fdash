@@ -30,7 +30,7 @@ function workspace(): WorkspaceState {
 function props(events: string[], overrides: Partial<PhoneTabsProps> = {}): PhoneTabsProps {
   return {
     workspace: workspace(),
-    placesShown: false,
+    placesOpen: false,
     roots: [],
     onActivateTab: (tabId) => events.push(`activate ${tabId}`),
     onNewTab: () => events.push("new"),
@@ -63,8 +63,8 @@ describe("PhoneTabs", () => {
     expect(events).toEqual(["activate r", "new"]);
   });
 
-  it("selects no tab while the Bookmarks page is shown", () => {
-    renderWithApp(<PhoneTabs {...props([], { placesShown: true })} />);
+  it("selects no tab while the Bookmarks drawer is open", () => {
+    renderWithApp(<PhoneTabs {...props([], { placesOpen: true })} />);
     expect(screen.queryByRole("tab", { selected: true })).toBeNull();
   });
 

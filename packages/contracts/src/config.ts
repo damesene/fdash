@@ -14,6 +14,14 @@ export const RootConfigSchema = z.strictObject({
   path: z.string().min(1),
   writable: z.boolean().default(true),
   label: z.string().min(1).optional(),
+  /**
+   * The root follows the Windows character rules (an SMB or NTFS volume): names with
+   * `< > : " \\ | ? *`, device names and a trailing dot or space are found before a copy writes
+   * anything (G45). Writable roots are probed at startup; this declares it where the probe cannot
+   * tell (a read-only root, a share that maps such characters). Whether names must be UTF-8 stays
+   * as the platform and the probe say.
+   */
+  windowsNames: z.boolean().optional(),
 });
 
 /** Version of the `fdash.yaml` format. Older files are migrated by the loader (D1). */
@@ -44,11 +52,20 @@ export const MAX_WRITE_FILE_KILOBYTES = 1024;
 const UPLOADS_DEFAULTS = { maxFileMegabytes: 4096 } as const;
 /** Heap limit of one plugin process when `plugins.maxHeapMegabytes` is not set (M5-17). */
 export const DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES = 256;
+/**
+ * Resident set above which a plugin host is started afresh between calls (ADR-0034 follow-up d):
+ * the renditions plugin's `wasm-vips` peaks at about 230 to 350 MB, so twice that is a leak or
+ * a codec's linear memory that never shrinks.
+ */
+export const DEFAULT_PLUGIN_RECYCLE_ABOVE_MEGABYTES = 600;
 const PLUGINS_DEFAULTS = {
   idleShutdownMinutes: 5,
   callTimeoutSeconds: 5,
   maxHeapMegabytes: DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES,
+  recycleAboveMegabytes: DEFAULT_PLUGIN_RECYCLE_ABOVE_MEGABYTES,
 } as const;
+
+const RENDITIONS_DEFAULTS = { cacheMegabytes: 1024, renderTimeoutSeconds: 15 } as const;
 
 /**
  * Only constructs that convert to JSON Schema without loss (C2): defaults are plain values, and
@@ -105,8 +122,22 @@ export const FdashConfigSchema = z.strictObject({
        * container's memory. WebAssembly linear memory is not counted in it.
        */
       maxHeapMegabytes: z.int().min(32).default(PLUGINS_DEFAULTS.maxHeapMegabytes),
+      /**
+       * A plugin host whose resident set (heap, WebAssembly memory and buffers together) is above
+       * this after its calls is stopped and started afresh before the next call, never during one.
+       */
+      recycleAboveMegabytes: z.int().min(64).default(PLUGINS_DEFAULTS.recycleAboveMegabytes),
     })
     .default(PLUGINS_DEFAULTS),
+  /** Thumbnails and previews made by plugins (ADR-0034). */
+  renditions: z
+    .strictObject({
+      /** Size of the rendition cache in `<config>/cache/renditions`; the oldest used go first. */
+      cacheMegabytes: positiveInt.default(RENDITIONS_DEFAULTS.cacheMegabytes),
+      /** How long one render may take before its plugin process is killed and started again. */
+      renderTimeoutSeconds: positiveInt.default(RENDITIONS_DEFAULTS.renderTimeoutSeconds),
+    })
+    .default(RENDITIONS_DEFAULTS),
 });
 
 export type FdashConfigInput = z.input<typeof FdashConfigSchema>;

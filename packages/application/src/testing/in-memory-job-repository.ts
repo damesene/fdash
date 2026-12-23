@@ -2,22 +2,31 @@ import {
   type DomainError,
   domainError,
   err,
+  type IntendedStep,
   isTerminal,
   type Job,
   type JobId,
   type JobStep,
   ok,
+  type RecordedStep,
   type Result,
   type StepRef,
 } from "@fdash-app/domain";
 import type { JobReport } from "../plugins.ts";
-import type { JobListFilter, JobLogEntry, JobRepository } from "../ports/job-repository.ts";
+import type {
+  JobListFilter,
+  JobLogEntry,
+  JobRepository,
+  RecordedStepPage,
+  RecordedStepPageRequest,
+} from "../ports/job-repository.ts";
+import type { RecordedStepSource } from "../ports/worker-pool.ts";
 
 const MAX_LOGS_PER_JOB = 1000;
 
 export class InMemoryJobRepository implements JobRepository {
   readonly #jobs = new Map<JobId, Job>();
-  readonly #steps = new Map<JobId, Map<StepRef, JobStep>>();
+  readonly #steps = new Map<JobId, Map<StepRef, JobStep | IntendedStep>>();
   readonly #logs = new Map<JobId, JobLogEntry[]>();
   readonly #reports = new Map<JobId, JobReport>();
 
@@ -40,7 +49,15 @@ export class InMemoryJobRepository implements JobRepository {
   }
 
   async saveSteps(jobId: JobId, steps: readonly JobStep[]): Promise<Result<void, DomainError>> {
-    const byRef = this.#steps.get(jobId) ?? new Map<StepRef, JobStep>();
+    return this.#record(jobId, steps);
+  }
+
+  async saveIntents(jobId: JobId, steps: readonly IntendedStep[]): Promise<Result<void, DomainError>> {
+    return this.#record(jobId, steps);
+  }
+
+  #record(jobId: JobId, steps: readonly (JobStep | IntendedStep)[]): Result<void, DomainError> {
+    const byRef = this.#steps.get(jobId) ?? new Map<StepRef, JobStep | IntendedStep>();
     for (const step of steps) {
       byRef.set(step.ref, step);
     }
@@ -48,9 +65,20 @@ export class InMemoryJobRepository implements JobRepository {
     return ok();
   }
 
-  async completedStepRefs(jobId: JobId): Promise<Result<ReadonlySet<StepRef>, DomainError>> {
-    const steps = [...(this.#steps.get(jobId)?.values() ?? [])];
-    return ok(new Set(steps.filter((step) => step.status !== "failed").map((step) => step.ref)));
+  async recordedSteps(
+    jobId: JobId,
+    page: RecordedStepPageRequest,
+  ): Promise<Result<RecordedStepPage, DomainError>> {
+    const { after } = page;
+    const steps = [...(this.#steps.get(jobId)?.values() ?? [])]
+      .flatMap((step): RecordedStep[] => {
+        if ("intent" in step)
+          return [{ ref: step.ref, status: "started", target: step.target, intent: step.intent }];
+        return step.status === "failed" ? [] : [{ ref: step.ref, status: step.status }];
+      })
+      .filter((step) => after === undefined || step.ref > after)
+      .sort((a, b) => (a.ref < b.ref ? -1 : 1));
+    return ok({ steps: steps.slice(0, page.limit), more: steps.length > page.limit });
   }
 
   async appendLogs(jobId: JobId, entries: readonly JobLogEntry[]): Promise<Result<void, DomainError>> {
@@ -98,4 +126,16 @@ export class InMemoryJobRepository implements JobRepository {
   logsOf(jobId: JobId): readonly JobLogEntry[] {
     return this.#logs.get(jobId) ?? [];
   }
+}
+
+/** Recorded steps for a worker in tests: pages of done steps with these refs, in keyset order. */
+export function recordedStepsOf(refs: Iterable<StepRef>): RecordedStepSource {
+  const sorted = [...new Set(refs)].sort((a, b) => (a < b ? -1 : 1));
+  return {
+    page: async ({ after, limit }) => {
+      const rest = after === undefined ? sorted : sorted.filter((ref) => ref > after);
+      const steps = rest.slice(0, limit).map((ref) => ({ ref, status: "done" as const }));
+      return ok({ steps, more: rest.length > limit });
+    },
+  };
 }

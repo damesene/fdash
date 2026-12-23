@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks a built fdash image (CI job "Docker image", or locally after `docker build`):
-#   1. its size stays under the budget (IMAGE_BUDGET_MB, set from the measured size plus a margin);
+#   1. its size stays under the budget (IMAGE_BUDGET_MB, set from the measured size plus a margin)
+#      and it ships the licence texts (ADR-0030; the staging step checks the full list);
 #   2. it starts healthy with a read-only root filesystem, /tmp as tmpfs, no-new-privileges and
 #      PUID/PGID, the files the server and a job worker write get that owner, and a built-in
 #      plugin works in its own host process (a zip opened as a folder);
@@ -14,8 +15,10 @@
 # Usage: tooling/docker/check-image.sh <image> [summary-file]
 set -euo pipefail
 
-# Measured 2026-12-21: 284 MB (base node:26-slim 254 MB, fdash 30 MB). The margin allows normal
-# growth of dependencies and the web bundle; reinstalling dev or web packages (about +390 MB) fails.
+# Measured 2026-12-21: 284 MB (base node:26-slim 254 MB, fdash 30 MB); fdash is 31 MB as bundles
+# (2026-12-23, with the renditions plugin). The margin allows normal growth; what fdash adds has its
+# own budget in the staging (`release check-stage`). Docker with the containerd image store reports
+# the compressed size here.
 IMAGE_BUDGET_MB=320
 # Seconds from `docker run` to the health status "healthy"; measured about 1.5 s.
 HEALTHY_BUDGET_S=20
@@ -71,6 +74,10 @@ size_mb=$((size_bytes / 1000 / 1000))
 echo "Image $IMAGE: $size_mb MB (budget $IMAGE_BUDGET_MB MB)"
 docker history --format '{{.Size}}\t{{.CreatedBy}}' "$IMAGE" | grep -v '^0B' | cut -c1-110
 [ "$size_mb" -le "$IMAGE_BUDGET_MB" ] || fail "image is $size_mb MB, over the budget of $IMAGE_BUDGET_MB MB"
+for text in /app/LICENSE /app/THIRD-PARTY-NOTICES.md /app/apps/web/dist/THIRD-PARTY-LICENSES.md \
+  /app/plugins/renditions/dist/licenses/wasm-vips/LGPL-3.0.txt; do
+  docker run --rm --entrypoint test "$IMAGE" -s "$text" || fail "the image has no $text"
+done
 
 # ---- 2. hardened start with PUID/PGID ----
 docker volume create "$CONFIG" >/dev/null

@@ -1,5 +1,5 @@
 import * as Popover from "@radix-ui/react-popover";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { useBackEntry } from "./back-entry.tsx";
 import { usePortalContainer } from "./ui-root.tsx";
 
@@ -30,6 +30,11 @@ export interface CornerPanelProps {
  * owner. The anchor's hit areas are clipped to it (they would reach past the window). At most about
  * 60 % of the screen high (less where the space above the anchor is smaller) and as wide as the
  * window allows up to `--fd-panel-width` (40rem), so on a phone the full width less the collision padding.
+ *
+ * Opened from the keyboard (a key such as Alt+J, m6-accessibility item 1) it takes focus: the
+ * element marked `data-autofocus` (the jobs list's roving row), and gives it back where it was
+ * when it closes, or on Escape while pinned. Keys bound to the panel's own commands still work in
+ * it (`KEY_PANEL_MARK`).
  */
 export function CornerPanel({
   label,
@@ -43,6 +48,7 @@ export function CornerPanel({
   const container = usePortalContainer();
   const anchorRef = useRef<HTMLSpanElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const focus = useKeyboardFocus(anchorRef);
   const keep = (event: { readonly target: EventTarget | null; preventDefault: () => void }) => {
     // The anchor (the jobs bar), and any other control of the panel (`aria-controls` naming an
     // element in it), handles its own clicks; a pinned panel ignores the rest.
@@ -67,12 +73,15 @@ export function CornerPanel({
           side="top"
           align="end"
           collisionPadding={8}
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          onCloseAutoFocus={(event) => event.preventDefault()}
+          {...KEY_PANEL_MARK}
+          onOpenAutoFocus={focus.onOpen}
+          onCloseAutoFocus={focus.onClose}
           onPointerDownOutside={keep}
           onFocusOutside={(event) => event.preventDefault()}
           onEscapeKeyDown={(event) => {
-            if (pinned) event.preventDefault();
+            if (!pinned) return;
+            event.preventDefault();
+            focus.giveBack(contentRef.current);
           }}
           className="z-40 flex max-h-[min(60dvh,var(--radix-popover-content-available-height))] w-(--fd-panel-width) flex-col overflow-hidden rounded-t-md border border-b-0 border-border bg-surface text-fg shadow-md outline-none"
         >
@@ -82,6 +91,65 @@ export function CornerPanel({
       </Popover.Portal>
     </Popover.Root>
   );
+}
+
+/**
+ * Marks a non-modal panel whose own commands' keys work while focus is in it (the app's key
+ * listener reads it; other keys are left to the panel's controls, as in a dialog).
+ */
+const KEY_PANEL_MARK = { "data-key-panel": "" } as const;
+
+/** Selects the element `KEY_PANEL_MARK` marks. */
+export const KEY_PANEL_SELECTOR = "[data-key-panel]";
+
+/**
+ * The panel's focus: taken on an open from the keyboard (the last input before it was a key),
+ * never on one from a pointer (the file panels keep the keyboard, owner decision 2026-12-20); given
+ * back to the element that had it when the panel closes or `giveBack` is called.
+ */
+function useKeyboardFocus(anchor: RefObject<HTMLElement | null>) {
+  const lastInput = useRef<"key" | "pointer">("pointer");
+  const previous = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const doc = anchor.current?.ownerDocument;
+    if (doc === undefined) return undefined;
+    const key = () => {
+      lastInput.current = "key";
+    };
+    const pointer = () => {
+      lastInput.current = "pointer";
+    };
+    doc.addEventListener("keydown", key, true);
+    doc.addEventListener("pointerdown", pointer, true);
+    return () => {
+      doc.removeEventListener("keydown", key, true);
+      doc.removeEventListener("pointerdown", pointer, true);
+    };
+  }, [anchor]);
+  const giveBack = (content: HTMLElement | null) => {
+    const element = previous.current;
+    previous.current = null;
+    if (element === null || !element.isConnected) return;
+    const now = element.ownerDocument.activeElement;
+    const inPanel = content !== null && now !== null && content.contains(now);
+    if (now === null || now === element.ownerDocument.body || inPanel) element.focus({ preventScroll: true });
+  };
+  return {
+    onOpen: (event: Event) => {
+      event.preventDefault();
+      const content = event.currentTarget;
+      if (lastInput.current !== "key" || !(content instanceof HTMLElement)) return;
+      const active = content.ownerDocument.activeElement;
+      previous.current =
+        active instanceof HTMLElement && active !== content.ownerDocument.body ? active : null;
+      content.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    },
+    onClose: (event: Event) => {
+      event.preventDefault();
+      giveBack(event.currentTarget instanceof HTMLElement ? event.currentTarget : null);
+    },
+    giveBack,
+  };
 }
 
 /** While the panel is open, Back closes it (the entry goes when the panel closes otherwise). */

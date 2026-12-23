@@ -54,7 +54,7 @@ export function HoldIndicator({ x, y, progress, durationMs }: HoldIndicatorProps
           className={cn(
             "stroke-accent motion-reduce:hidden",
             filling
-              ? "transition-[stroke-dashoffset] duration-(--duration) ease-linear [stroke-dashoffset:0]"
+              ? "transition-[stroke-dashoffset] duration-(--duration) ease-linear motion-reduce:transition-none [stroke-dashoffset:0]"
               : "[stroke-dashoffset:var(--hold-from)]",
           )}
         />

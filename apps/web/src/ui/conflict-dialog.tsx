@@ -1,5 +1,5 @@
 import type { ConflictResolutionDto, JobQuestionDto } from "@fdash-app/contracts";
-import { Button, Checkbox, DetailList, Dialog, FormError } from "@fdash-app/ui-kit";
+import { Button, Checkbox, DetailList, FormError, Modal } from "@fdash-app/ui-kit";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Formatters } from "../features/panel/format.ts";
@@ -31,7 +31,7 @@ export function ConflictDialog(props: ConflictDialogProps) {
       .filter((part) => part !== null)
       .join(", ");
   return (
-    <Dialog
+    <Modal
       title={t("conflict.title")}
       onClose={props.onClose}
       actions={(["skip", "rename", "overwrite"] as const).map((resolution, index) => (
@@ -57,6 +57,6 @@ export function ConflictDialog(props: ConflictDialogProps) {
       />
       <Checkbox label={t("conflict.applyToAll")} checked={applyToAll} onCheckedChange={setApplyToAll} />
       {props.error === null ? null : <FormError>{props.error}</FormError>}
-    </Dialog>
+    </Modal>
   );
 }

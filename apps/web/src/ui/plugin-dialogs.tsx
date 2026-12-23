@@ -1,5 +1,5 @@
 import { formatPathText, formatSegmentDisplay, type PlanDto } from "@fdash-app/contracts";
-import { Button, Checkbox, DataTable, Dialog } from "@fdash-app/ui-kit";
+import { Button, Checkbox, DataTable, Modal } from "@fdash-app/ui-kit";
 import { type Platform, reportCells, reportTsv } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useState } from "react";
@@ -66,7 +66,7 @@ export function PlanPreviewDialog({ plan, onDecide }: PlanPreviewDialogProps) {
       return next;
     });
   return (
-    <Dialog
+    <Modal
       title={t("plugins.planTitle", { title: plan.title })}
       onClose={() => onDecide(false, [])}
       actions={
@@ -107,7 +107,7 @@ export function PlanPreviewDialog({ plan, onDecide }: PlanPreviewDialogProps) {
           {t("plugins.planChosen", { chosen, total })}
         </p>
       ) : null}
-    </Dialog>
+    </Modal>
   );
 }
 
@@ -124,10 +124,10 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
   const { report } = shown;
   const title = t("plugins.reportTitle", { title: report.title ?? shown.label });
   return (
-    <Dialog
+    <Modal
       title={title}
       onClose={onClose}
-      className="w-(--fd-dialog-wide-width)"
+      wide
       actions={
         <>
           <Button
@@ -157,7 +157,7 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
         }))}
         rows={reportCells(report)}
       />
-    </Dialog>
+    </Modal>
   );
 }
 
@@ -166,7 +166,7 @@ export interface PluginDialogsProps {
     ReturnType<typeof useShellContext>,
     "plugins" | "viewers" | "registry" | "context" | "run" | "openFolder" | "runOnFile"
   >;
-  readonly platform: Pick<Platform, "copyText" | "connectFrame">;
+  readonly platform: Pick<Platform, "copyText" | "connectFrame" | "themeTokens">;
   readonly onNotice: PostMessage;
 }
 

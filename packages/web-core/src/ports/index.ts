@@ -1,12 +1,16 @@
 /** Ports the web app implements (core client, platform, history, storage). */
-export type {
-  CallOptions,
-  CallSignal,
-  ClientResult,
-  CoreClient,
-  CoreClientError,
-  CoreSignal,
-  UploadFile,
+export {
+  type CallableRouteName,
+  type CallOptions,
+  type CallSignal,
+  type ClientResult,
+  type CoreClient,
+  type CoreClientError,
+  type CoreSignal,
+  HAND_WRITTEN_ROUTES,
+  type RouteCall,
+  type RouteCalls,
+  type UploadFile,
 } from "./core-client.ts";
 export type { DeviceSettingsStore } from "./device-settings-store.ts";
 export type { NavigationHistory, NavigationHistoryEntry } from "./navigation-history.ts";

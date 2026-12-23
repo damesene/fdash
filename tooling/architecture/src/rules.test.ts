@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cruise, type ICruiseResult } from "dependency-cruiser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { repoPath } from "./repo-path.ts";
 import {
   buildForbiddenRules,
   ENTRY_ONLY,
@@ -36,7 +37,7 @@ interface Case {
 const dirOf = (key: PackageKey): string => (key === "plugins" ? "plugins/alpha" : PACKAGE_RULES[key].dir);
 
 function importFrom(fromFile: string, targetFile: string): string {
-  const specifier = relative(dirname(fromFile), targetFile);
+  const specifier = repoPath(dirname(fromFile), targetFile);
   return `import { marker } from "${specifier.startsWith(".") ? specifier : `./${specifier}`}";\nexport const used = marker;\n`;
 }
 
@@ -201,6 +202,21 @@ function buildCases(): Case[] {
       rule: undefined,
     },
     {
+      file: "apps/desktop/src/main/core.ts",
+      content: importFrom("apps/desktop/src/main/core.ts", "apps/server/src/core-host.ts"),
+      rule: "desktop-main-no-core",
+    },
+    {
+      file: "apps/desktop/src/shared/window.ts",
+      content: importFrom("apps/desktop/src/shared/window.ts", "apps/desktop/src/core/host.ts"),
+      rule: "desktop-main-no-core",
+    },
+    {
+      file: "apps/desktop/src/core/host.ts",
+      content: importFrom("apps/desktop/src/core/host.ts", "apps/server/src/core-host.ts"),
+      rule: undefined,
+    },
+    {
       file: "apps/server/src/persist.ts",
       content: importFrom("apps/server/src/persist.ts", "packages/adapters-node/src/server.ts"),
       rule: undefined,
@@ -274,6 +290,12 @@ function buildCases(): Case[] {
       });
     }
   }
+  // A plugin's Vite config is build tooling: it may read files (positive control).
+  cases.push({
+    file: `${dirOf("plugins")}/vite.config.ts`,
+    content: `import { readFile } from "node:fs/promises";\nexport const used = readFile;\n`,
+    rule: undefined,
+  });
   return cases;
 }
 

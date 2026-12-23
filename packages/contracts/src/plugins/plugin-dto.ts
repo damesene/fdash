@@ -87,6 +87,27 @@ export const PluginFileTypeSchema = z.object({
   mimeTypes: MimeTypeListSchema,
   iconSvg: PluginIconSvgSchema,
   badge: z.string().min(1).max(4).optional(),
+  /**
+   * Content rules (API 5.3.0, ADR-0034): magic bytes (`offset`, lower-case `hex`, all must match)
+   * or the core's text test, each with its priority; absent when the type declares none. The core
+   * evaluates them (`POST /fs/hints`); the client shows them on the File types page.
+   */
+  content: z
+    .array(
+      z.object({
+        priority: z.int().min(0).max(100),
+        magic: z.array(z.object({ offset: z.int().nonnegative(), hex: z.string().min(2) })).optional(),
+        text: z.boolean().optional(),
+      }),
+    )
+    .optional(),
+});
+
+/** The rendition role of a plugin (API 5.3.0, ADR-0034): the files it makes renditions of. */
+export const PluginRenditionSchema = z.object({
+  id: z.string().min(1),
+  fileTypes: z.array(z.string().regex(PLUGIN_ID_PATTERN)),
+  extensions: ExtensionListSchema,
 });
 
 /**
@@ -98,6 +119,17 @@ export const PluginDownloadSchema = z.object({
   label: z.string().min(1),
   extension: z.string().regex(/^(?:\.[a-z0-9]+)+$/),
   mime: z.string().min(3).max(255),
+});
+
+/**
+ * A VFS provider the plugin contributes (API 5.3.0, m6-plan item 17): enough for a client to know
+ * that a file no provider names by extension never opens as a folder on Enter, so it opens the
+ * file without asking `GET /mounts/providers` first. Signatures stay on the server.
+ */
+export const PluginVfsProviderSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  extensions: ExtensionListSchema,
 });
 
 /** A column a plugin computes (`POST /plugins/:id/columns/:columnId`); `date` values are epoch ms. */
@@ -136,6 +168,16 @@ export const PluginSchema = z.object({
   hasSettings: z.boolean().optional(),
   /** Columns of the details list it computes (API 5.1.0); absent when it contributes none. */
   columns: z.array(PluginColumnSchema).optional(),
+  /** VFS providers it contributes (API 5.3.0); absent when it contributes none. */
+  vfsProviders: z.array(PluginVfsProviderSchema).optional(),
+  /** Renditions it makes (API 5.3.0, ADR-0034); absent when it has no rendition role. */
+  renditions: z.array(PluginRenditionSchema).optional(),
+  /**
+   * Capabilities its manifest requires or uses (ADR-0020, API 5.5.0); absent when none. The web
+   * app reads the frame capabilities of its pages here (`frame.renditions`: fdash fetches a
+   * viewer's rendition while the page loads).
+   */
+  capabilities: z.array(z.string().min(1)).optional(),
 });
 
 export const ListPluginsResponseSchema = z.object({
@@ -306,6 +348,7 @@ export type PluginCommandDto = z.infer<typeof PluginCommandSchema>;
 export type PluginCategoryDto = z.infer<typeof PluginCategorySchema>;
 export type PluginViewerDto = z.infer<typeof PluginViewerSchema>;
 export type PluginFileTypeDto = z.infer<typeof PluginFileTypeSchema>;
+export type PluginRenditionDto = z.infer<typeof PluginRenditionSchema>;
 export type PluginDownloadDto = z.infer<typeof PluginDownloadSchema>;
 export type InvokePluginCommandRequestDto = z.infer<typeof InvokePluginCommandRequestSchema>;
 export type PluginCommandResultDto = z.infer<typeof PluginCommandResultSchema>;

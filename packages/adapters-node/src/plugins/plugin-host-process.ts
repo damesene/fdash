@@ -108,6 +108,10 @@ export class PluginHostProcess {
       });
     });
   }
+  /** The operating system's id of the process, `undefined` when it did not start. */
+  get pid(): number | undefined {
+    return this.#child.pid;
+  }
 
   get running(): boolean {
     return !this.#done;
@@ -139,6 +143,25 @@ export class PluginHostProcess {
     timeoutMs: number | undefined,
     streamResult = false,
   ): Promise<Result<unknown, DomainError>> {
+    const answer = await this.callWithStream(method, params, caller, timeoutMs, (value) =>
+      streamResult ? Number(value) : undefined,
+    );
+    if (!answer.ok) return answer;
+    return streamResult ? ok(answer.value.stream) : ok(answer.value.value);
+  }
+
+  /**
+   * A guest call whose answer names a stream the plugin opened for it (`streamOf`; `undefined`
+   * for none): the stream is claimed before the call's unclaimed streams are dropped. Fails with
+   * `protocolError` when a named stream never arrives.
+   */
+  async callWithStream(
+    method: keyof typeof pluginRuntime.GUEST_METHODS,
+    params: (id: number) => Readonly<Record<string, unknown>>,
+    caller: { readonly userId: string; readonly displayName: string } | undefined,
+    timeoutMs: number | undefined,
+    streamOf: (value: unknown) => number | undefined,
+  ): Promise<Result<{ readonly value: unknown; readonly stream?: IncomingBinaryStream }, DomainError>> {
     if (this.#done) return err(failure(this.pluginId, "The plugin host is not running", "stopped"));
     let callId = 0;
     const started = this.#peer.start(
@@ -153,13 +176,17 @@ export class PluginHostProcess {
     const outcome = await started.done;
     this.#callers.delete(callId);
     if (!outcome.ok && outcome.error.code === "timeout") this.#peer.cancel(started.id);
-    const result = outcome.ok ? ok(outcome.value) : err(this.#failure(outcome));
-    const stream = result.ok && streamResult ? await this.#streams.take(Number(result.value)) : undefined;
+    if (!outcome.ok) {
+      this.#streams.callEnded(callId);
+      return err(this.#failure(outcome));
+    }
+    const streamId = streamOf(outcome.value);
+    const stream = streamId === undefined ? undefined : await this.#streams.take(streamId);
     this.#streams.callEnded(callId);
-    if (!streamResult || !result.ok) return result;
+    if (streamId === undefined) return ok({ value: outcome.value });
     return stream === undefined
       ? err(failure(this.pluginId, "The plugin's stream did not arrive", "protocolError"))
-      : ok(stream);
+      : ok({ value: outcome.value, stream });
   }
 
   /**

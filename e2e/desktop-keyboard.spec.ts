@@ -1,5 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join } from "node:path";
+import { SMOKE_ROOT } from "./fixtures/run-folders.ts";
+import { COLON_NAME, RAW_NAME_SHOWN } from "./fixtures/special-names.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
@@ -51,8 +53,8 @@ test("sorts folders first and names naturally, shows escaped and special names",
     "Music",
     "b2.txt",
     "b10.txt",
-    "bad\\xFF.txt",
-    "colon: name.txt",
+    RAW_NAME_SHOWN,
+    COLON_NAME,
     "link to readme",
     "readme.txt",
   ]);
@@ -118,7 +120,7 @@ test("shows a file created meanwhile after Alt+R, and says the folder reloaded",
   await app.press("Enter");
   await app.left.expectFolder("Music");
   await app.left.expectEmptyFolder();
-  const created = resolve(".test-tmp/e2e-root/Music/new song.flac");
+  const created = join(SMOKE_ROOT, "Music", "new song.flac");
   writeFileSync(created, "");
   try {
     await app.press("Alt+r");

@@ -1,4 +1,5 @@
 import { cn } from "./cn.ts";
+import { FOCUS_RING } from "./focus-ring.ts";
 
 export interface ExternalLinkProps {
   /** The address it opens, in a new browser tab (or the system browser in the desktop app). */
@@ -22,7 +23,8 @@ export function ExternalLink({ href, text, label, className }: ExternalLinkProps
       rel="noopener noreferrer"
       {...(label === undefined ? {} : { "aria-label": label })}
       className={cn(
-        "break-all text-link-fg underline underline-offset-2 rounded-sm outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-accent",
+        "break-all text-link-fg underline underline-offset-2 rounded-sm hover:no-underline",
+        FOCUS_RING,
         className,
       )}
     >

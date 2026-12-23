@@ -9,6 +9,7 @@ import { DialogFrame } from "./dialog-frame.ts";
 import { ConflictDialog, FileActionDialog, UploadConflictDialog } from "./file-dialogs.ts";
 import { FilePanel } from "./file-panel.ts";
 import { FolderPicker } from "./folder-picker.ts";
+import { waitFrames } from "./frames.ts";
 import { JobsBar } from "./jobs-bar.ts";
 import { JobsDrawer } from "./jobs-drawer.ts";
 import { CommandMenus, PlacesList } from "./menus.ts";
@@ -20,7 +21,9 @@ import { SettingsDialog } from "./settings-dialog.ts";
 import { ShortcutsDialog } from "./shortcuts-dialog.ts";
 import { SingleLayout } from "./single-layout.ts";
 import { StatusMessages } from "./status-messages.ts";
+import { TabMoves } from "./tab-moves.ts";
 import { TouchDrag } from "./touch-drag.ts";
+import { ViewerTimeline } from "./viewer-timeline.ts";
 import { Viewers } from "./viewers.ts";
 
 /** What `expectColours` reads from the UI root (the e2e code has no DOM types). */
@@ -56,6 +59,8 @@ export class FdashApp {
   readonly clipboard: ClipboardDrafts;
   readonly picker: FolderPicker;
   readonly menus: CommandMenus;
+  /** Dragging and moving tabs, and strips with more tabs than fit. */
+  readonly tabMoves: TabMoves;
   /** The single layout (narrow windows, phones). */
   readonly single: SingleLayout;
   /** Drag and drop with a finger in the single layout, and its drop menu. */
@@ -76,6 +81,8 @@ export class FdashApp {
   readonly plugins: PluginDialogs;
   /** Viewers of plugins and "Open with…". */
   readonly viewers: Viewers;
+  /** How long opening a viewer takes, and the requests it waits for. */
+  readonly viewerTimeline: ViewerTimeline;
   /** The title and actions of a dialog stay in view while its body scrolls. */
   readonly dialogFrame: DialogFrame;
 
@@ -96,6 +103,7 @@ export class FdashApp {
     this.clipboard = new ClipboardDrafts(page, this.jobs);
     this.picker = new FolderPicker(page);
     this.menus = new CommandMenus(page);
+    this.tabMoves = new TabMoves(page);
     this.single = new SingleLayout(page);
     this.touchDrag = new TouchDrag(page, this.single);
     this.fit = new PageFit(page);
@@ -106,20 +114,14 @@ export class FdashApp {
     this.splitter = new PanelSplitter(page);
     this.plugins = new PluginDialogs(page);
     this.viewers = new Viewers(page);
+    this.viewerTimeline = new ViewerTimeline(page);
     this.dialogFrame = new DialogFrame(page);
   }
 
   /**
-   * Lets the test move the page's clock on (`passTime`) instead of waiting; time otherwise runs
-   * as usual. Call before {@link open}.
-   */
-  async controlTime(): Promise<void> {
-    await this.#page.clock.install();
-  }
-
-  /**
-   * Stops the page's clock (after {@link controlTime} and {@link open}): its timers fire only when
-   * {@link passTime} moves it on, so a test can look at the moments between them.
+   * Stops the page's clock (after {@link open}): its timers fire only when {@link passTime} moves
+   * it on, so a test can look at the moments between them. The clock is the test's from the start
+   * (`e2e/fixtures/still-page.ts`); until stopped, it runs as usual.
    */
   async stopTime(): Promise<void> {
     const now = Number(await this.#page.evaluate("Date.now()"));
@@ -132,9 +134,17 @@ export class FdashApp {
     await this.#page.clock.resume();
   }
 
-  /** Moves the page's clock on by `ms` milliseconds, firing the timers due (see `controlTime`). */
+  /** Moves the page's clock on by `ms` milliseconds, firing the timers due. */
   async passTime(ms: number): Promise<void> {
-    await this.#page.clock.fastForward(ms);
+    await this.#page.clock.runFor(ms);
+  }
+
+  /**
+   * Turns animations back on (the suite runs with reduced motion and none,
+   * `e2e/fixtures/still-page.ts`) for a test that checks an animation's course.
+   */
+  async allowMotion(): Promise<void> {
+    await this.#page.emulateMedia({ reducedMotion: "no-preference" });
   }
 
   async open(path = "/"): Promise<void> {
@@ -181,12 +191,16 @@ export class FdashApp {
     await expect(this.shell).toBeVisible();
   }
 
-  /** Records haptic feedback (`navigator.vibrate`) from the next page load on. */
-  /** The text on the system clipboard (needs the `clipboard-read` permission). */
+  /**
+   * The text on the clipboard (needs the `clipboard-read` permission). Chromium on Windows turns its
+   * line ends into CR LF; they come back as LF.
+   */
   async clipboardText(): Promise<string> {
-    return this.#page.evaluate<string>("navigator.clipboard.readText()");
+    const text = await this.#page.evaluate<string>("navigator.clipboard.readText()");
+    return text.replaceAll("\r\n", "\n");
   }
 
+  /** Records haptic feedback (`navigator.vibrate`) from the next page load on. */
   async recordVibrations(): Promise<void> {
     await this.#page.addInitScript(`
       window.__fdashVibrations = 0;
@@ -226,9 +240,7 @@ export class FdashApp {
   async resizeTo(width: number, height = this.#page.viewportSize()?.height ?? 800): Promise<void> {
     await this.#page.setViewportSize({ width, height });
     // The layout follows the shell's size from a resize observer: let it run and render.
-    await this.#page.evaluate(
-      "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))))",
-    );
+    await waitFrames(this.#page, 3);
   }
 
   /** The app never scrolls or overflows as a whole (see {@link PageFit}). */
@@ -272,8 +284,8 @@ export class FdashApp {
   }
 
   /**
-   * The places view (roots and what modules add) opened with its key (Alt+B): a dialog in the dual layout; on a phone the full-screen
-   * first page of the pager, never a dialog (owner decision 2026-12-21).
+   * The places view (roots and what modules add) opened with its key (Alt+B): a dialog in the dual
+   * layout; on a phone the drawer that slides in from the left (owner decision 2026-12-22).
    */
   async openPlaces(): Promise<PlacesList> {
     await this.press("Alt+B");
@@ -287,11 +299,8 @@ export class FdashApp {
       await expect(dialog).toBeVisible();
       return new PlacesList(dialog);
     }
-    await expect(dialog).toBeHidden();
-    const shown = this.single.placesPage;
-    await expect(shown.scope).toBeVisible();
-    await this.single.expectSettled();
-    return new PlacesList(shown.scope, (target) => this.single.touch.tap(target));
+    await this.single.places.expectOpen(true);
+    return this.single.places.list;
   }
 
   /** The application shell, identified by its main heading. */

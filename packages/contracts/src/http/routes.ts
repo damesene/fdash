@@ -4,6 +4,7 @@ import { userDataRoutes } from "../user-data/user-data-routes.ts";
 import { fileRoutes } from "./file-routes.ts";
 import { jobRoutes } from "./job-routes.ts";
 import { pluginRoutes } from "./plugin-routes.ts";
+import { renditionRoutes } from "./rendition-routes.ts";
 import type { RouteContract } from "./route.ts";
 import { userRoutes } from "./user-routes.ts";
 
@@ -27,6 +28,7 @@ export const routes = {
   ...fileRoutes,
   ...jobRoutes,
   ...pluginRoutes,
+  ...renditionRoutes,
 
   getRestartState: { method: "GET", path: "/system/restart", response: RestartStateSchema, mutating: false },
   requestRestart: {
@@ -41,3 +43,11 @@ export const routes = {
 
 export type Routes = typeof routes;
 export type RouteName = keyof Routes;
+
+/** Routes whose body is raw bytes (F-19): transports stream them around the JSON path. */
+export type StreamRouteName = {
+  [N in RouteName]: Routes[N] extends { readonly streaming: "request" | "response" } ? N : never;
+}[RouteName];
+
+/** Routes with JSON (or no) bodies. */
+export type JsonRouteName = Exclude<RouteName, StreamRouteName>;

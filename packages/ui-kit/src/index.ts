@@ -22,7 +22,7 @@ export {
 } from "./button.tsx";
 export { type Choice, type ChoiceAction, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
 export { cn } from "./cn.ts";
-export { CornerPanel, type CornerPanelProps } from "./corner-panel.tsx";
+export { CornerPanel, type CornerPanelProps, KEY_PANEL_SELECTOR } from "./corner-panel.tsx";
 export { type CountBadge, CountBadges } from "./count-badges.tsx";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./data-table.tsx";
 export {
@@ -39,6 +39,8 @@ export { DetailList, type DetailListProps } from "./detail-list.tsx";
 export { Dialog, type DialogProps } from "./dialog.tsx";
 export type { DialogSlots } from "./dialog-frame.tsx";
 export { DragBadge, type DragBadgeMode, type DragBadgeProps } from "./drag-badge.tsx";
+export { type DragCursor, useDragCursor } from "./drag-cursor.ts";
+export { Drawer, type DrawerProps } from "./drawer.tsx";
 export { edgeScrollStep } from "./edge-scroll.ts";
 export {
   EMBEDDED_HOST,
@@ -49,12 +51,19 @@ export { ExternalLink, type ExternalLinkProps } from "./external-link.tsx";
 export {
   FileList,
   type FileListColumn,
+  type FileListEditor,
   type FileListProps,
   type FileListRow,
   type FileListVariant,
   type ListPointerEvent,
 } from "./file-list.tsx";
-export { type ClickPointer, fileListRowAt, fileListViewportIn, type RowClick } from "./file-row.tsx";
+export {
+  type ClickPointer,
+  fileListRowAt,
+  fileListViewportIn,
+  type RowClick,
+  type RowLeading,
+} from "./file-row.tsx";
 export { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
 export {
   Checkbox,
@@ -78,6 +87,7 @@ export { HoldIndicator, type HoldIndicatorProps } from "./hold-indicator.tsx";
 export { IconButton, type IconButtonProps, TipBubble } from "./icon-button.tsx";
 export { ICON_NAMES, Icon, type IconName } from "./icons.tsx";
 export { InfoCard, type InfoCardProps } from "./info-card.tsx";
+export { InlineNameEditor, type InlineNameEditorProps, type NameRange } from "./inline-name-editor.tsx";
 export { type JobCardItem, JobCards, type JobCardsProps } from "./job-cards.tsx";
 export type { JobTileItem } from "./job-tile.tsx";
 export { JobsBar, type JobsBarProps } from "./jobs-bar.tsx";
@@ -87,10 +97,12 @@ export { KeyRecorder, type KeyRecorderProps, type RecordedKey } from "./key-reco
 export { Keycap, type KeycapProps } from "./keycap.tsx";
 export { LeadingIcon } from "./leading-icon.tsx";
 export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } from "./menu.tsx";
+export { MENU_BOUNDARY_MARK } from "./menu-boundary.tsx";
 export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
+export { type RowThumbnailImage, thumbnailLeading } from "./row-thumbnail.tsx";
 export { SearchField, type SearchFieldProps } from "./search-field.tsx";
 export { Sheet, type SheetProps } from "./sheet.tsx";
 export {
@@ -110,6 +122,13 @@ export {
 } from "./status-line.tsx";
 export { StatusMessage, type StatusMessageProps } from "./status-message.tsx";
 export { TabStrip, type TabStripProps, type TabStripTab } from "./tab-strip.tsx";
+export {
+  STRIP_DROP_REGION_MARK,
+  type StripGeometry,
+  stripDropBox,
+  stripGeometry,
+  stripTabAt,
+} from "./tab-strip-geometry.ts";
 export type { TileAction } from "./tile-action.tsx";
 export { TitleBar, type TitleBarProps } from "./title-bar.tsx";
 export {

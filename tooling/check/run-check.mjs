@@ -1,6 +1,6 @@
 // `pnpm check`: runs the gate's steps concurrently where they do not depend on each other, so the
 // whole gate stays under the 2 minutes AGENTS.md sets on a 3-core machine. Each step is a package
-// script; its output is streamed with a `[name]` prefix, and the exit code is the worst one.
+// script; its output is streamed with a `[name]` prefix, and the exit code is 0 only when every step passed.
 //
 // Order: the type build first (ESLint's type-aware rules and the process suite read its output),
 // meanwhile the quick static checks; then ESLint and the main Vitest run side by side; the timing
@@ -9,8 +9,9 @@
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { pnpmCommand } from "./pnpm-command.mjs";
 
-/** At most this many steps run at once; the machine has 3 cores and Vitest runs 3 workers. */
+/** At most this many steps run at once, so a 3-core machine is not overloaded. */
 const CONCURRENCY = 3;
 
 /** `after`: steps that must succeed first. `alone`: waits for every other step and runs by itself. */
@@ -25,9 +26,11 @@ const STEPS = [
 ];
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-// Node caches compiled modules (also the stripped TypeScript of workers and plugin hosts that the
-// process tests start), so later runs start their processes faster. Node checks each entry against
-// the source, so a stale entry is never used.
+const [pnpm, ...pnpmArgs] = pnpmCommand();
+// Node caches compiled modules of the steps' own processes (ESLint, Vitest and its test workers), so
+// later runs start them faster. Node checks each entry against the source, so a stale entry is never
+// used. Workers and plugin hosts that the process tests start do not see it: their launcher passes
+// an explicit environment.
 const compileCache = fileURLToPath(new URL("../../node_modules/.cache/node-compile-cache", import.meta.url));
 mkdirSync(compileCache, { recursive: true });
 const env = { ...process.env, NODE_COMPILE_CACHE: compileCache };
@@ -54,7 +57,11 @@ function run(step) {
   entry.state = "running";
   const begin = Date.now();
   return new Promise((resolve) => {
-    const child = spawn("pnpm", ["run", "--silent", step.script], { cwd: root, env, stdio: "pipe" });
+    const child = spawn(pnpm, [...pnpmArgs, "run", "--silent", step.script], {
+      cwd: root,
+      env,
+      stdio: "pipe",
+    });
     prefixLines(step.name, child.stdout, process.stdout);
     prefixLines(step.name, child.stderr, process.stderr);
     child.on("close", (code, signal) => {
@@ -109,4 +116,5 @@ for (const step of STEPS) {
     `  ${step.name.padEnd(10)} ${state.padEnd(8)} ${state === "skipped" ? "" : seconds(ms)}\n`,
   );
 }
-process.exitCode = Math.max(0, ...[...status.values()].map((entry) => entry.code));
+// Not the worst code: a step that could not start has a negative one on Windows.
+process.exitCode = [...status.values()].every((entry) => entry.state === "passed") ? 0 : 1;

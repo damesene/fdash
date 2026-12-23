@@ -1,7 +1,7 @@
 import type { Clock, OutgoingBinaryStream, RootRegistry } from "@fdash-app/application";
 import type { WorkerJob, WorkerToSupervisor } from "@fdash-app/contracts";
 import { progressToDto } from "@fdash-app/core-api/wire";
-import type { StepRef } from "@fdash-app/domain";
+import type { RecordedOutcome, StepRef } from "@fdash-app/domain";
 import { runCleanupJob } from "./cleanup-job.ts";
 import { runDownloadJob } from "./download-job.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
@@ -12,8 +12,8 @@ import type { TakeStream } from "./write-file-contents.ts";
 /** What running a cleanup, download or plan job needs from its worker. */
 export interface JobExecution {
   readonly roots: RootRegistry;
-  /** Steps done before (a resumed plan job): skipped. */
-  readonly completed: ReadonlySet<StepRef>;
+  /** What earlier attempts recorded (a resumed plan job). */
+  readonly recordedSteps: ReadonlyMap<StepRef, RecordedOutcome>;
   readonly signal: AbortSignal;
   readonly clock: Clock;
   readonly send: (message: WorkerToSupervisor) => void;
@@ -62,7 +62,7 @@ export function executeJob(
     case "plan":
       return runPlanJob(job, {
         roots,
-        completed: execution.completed,
+        recordedSteps: execution.recordedSteps,
         signal,
         reporter: execution.reporter,
         clock,

@@ -1,4 +1,12 @@
-import type { DomainError, EntryKind, EntryName, Result, VfsPath } from "@fdash-app/domain";
+import type {
+  DomainError,
+  EntryKind,
+  EntryName,
+  PixelSize,
+  RenditionFormat,
+  Result,
+  VfsPath,
+} from "@fdash-app/domain";
 import type { MountEntryInfo, MountHandle, MountPage } from "../mounts/mount-calls.ts";
 import type { PluginAction, PluginCommandContext } from "../plugins.ts";
 import type { ByteRange, ByteSource } from "./vfs-provider.ts";
@@ -73,7 +81,31 @@ export type PluginGuestCall =
       readonly method: "columns.compute";
       readonly columnId: string;
       readonly entries: readonly PluginColumnEntry[];
+    }
+  /**
+   * A rendition of a file (ADR-0034). While the call runs, the process serves the plugin's
+   * `source.read` of `source.id` from `source.source`, like a mount's.
+   */
+  | {
+      readonly method: "renditions.render";
+      readonly renditionId: string;
+      readonly source: MountHandle;
+      readonly sourceName: EntryName;
+      readonly sourceSize: number;
+      readonly maxEdge: number;
+      readonly formats: readonly RenditionFormat[];
     };
+
+/** A plugin's rendition: the image's bytes on a stream, and what the plugin says about it. */
+export interface PluginRendition {
+  readonly format: RenditionFormat;
+  readonly width: number;
+  readonly height: number;
+  /** The source image's own size, when the plugin read it. */
+  readonly sourceSize?: PixelSize;
+  readonly placeholder?: { readonly format: string; readonly value: string };
+  readonly bytes: ByteSource;
+}
 
 /** An entry a plugin column is computed for. */
 export interface PluginColumnEntry {
@@ -94,6 +126,7 @@ export interface PluginGuestResults {
   readonly "vfs.close": undefined;
   /** One JSON value per entry; the core checks them against the column's type. */
   readonly "columns.compute": readonly unknown[];
+  readonly "renditions.render": PluginRendition;
 }
 
 export interface PluginHostCall<C extends PluginGuestCall = PluginGuestCall> {
@@ -164,6 +197,12 @@ export interface PluginHostPool {
    * running. Resolves when the plugin is unloaded.
    */
   release(pluginId: string): Promise<void>;
+
+  /**
+   * The resident set size in bytes of the process serving the plugin, read now; `undefined` when
+   * it is not known (no host runs for it, or the platform gives no reading). Never throws.
+   */
+  memoryUsage(pluginId: string): Promise<number | undefined>;
 
   /** Kills the host of a plugin at once (it hung). Resolves when it has exited. */
   kill(pluginId: string): Promise<void>;

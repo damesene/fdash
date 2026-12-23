@@ -1,4 +1,4 @@
-import { AppMenuButton, TitleBar } from "@fdash-app/ui-kit";
+import { AppMenuButton, STRIP_DROP_REGION_MARK, TitleBar } from "@fdash-app/ui-kit";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { APP_ICON_SRC } from "../app-icon.ts";
@@ -27,7 +27,10 @@ export function PhoneHeader({ menuOpen, openMenu, attention, tabs }: PhoneHeader
           {...(attention === undefined ? {} : { attention })}
         />
       </h1>
-      {tabs}
+      {/* The strip's drop region: a dragged tab dropped past the last tab goes to the end. */}
+      <div {...STRIP_DROP_REGION_MARK} className="flex min-w-0 flex-1 self-stretch items-center">
+        {tabs}
+      </div>
     </TitleBar>
   );
 }

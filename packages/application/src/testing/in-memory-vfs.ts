@@ -23,12 +23,15 @@ import {
   type WriteOptions,
 } from "../ports/vfs-provider.ts";
 import {
+  bornOf,
   chunks,
   concatBytes,
   type DirNode,
   entryOf,
   type FileNode,
+  identityOf,
   type Node,
+  reuseIdentity,
   usedBytes,
 } from "./in-memory-vfs-nodes.ts";
 import { decodeUtf8, encodeUtf8 } from "./utf8.ts";
@@ -47,6 +50,16 @@ export interface InMemoryVfsOptions {
    * without it every listing is one complete page, as v1 providers do.
    */
   readonly pageSize?: number;
+  /**
+   * Shows the folder `path` of another in-memory root as this root, like a second mount of the same
+   * disk: the same items under other paths, on the same device, but no rename leads across.
+   */
+  readonly mountOf?: { readonly vfs: InMemoryVfs; readonly path: string };
+  /**
+   * What `stat` says about identities: `own` ones that differ from every other view of the same items
+   * (an overlay or pooled mount and its member folder), or `none` (a filesystem without inodes).
+   */
+  readonly identities?: "own" | "none";
 }
 
 /**
@@ -57,18 +70,23 @@ export interface InMemoryVfsOptions {
 export class InMemoryVfs implements VfsProvider {
   readonly root: VfsPath;
   readonly deviceId: string;
+  /** Whether this root is a second mount of another one (`mountOf`). */
+  readonly isMount: boolean;
   readonly #clock: Clock;
   readonly #capabilities: RootCapabilities;
   readonly #capacity: number | undefined;
   readonly #pageSize: number | undefined;
+  readonly #identities: "own" | "none" | undefined;
   readonly #root: DirNode;
 
   constructor(options: InMemoryVfsOptions) {
     this.root = typeof options.rootId === "string" ? VfsPath.root(options.rootId) : options.rootId.rootPath;
-    this.deviceId = options.deviceId ?? this.root.rootKey;
+    this.isMount = options.mountOf !== undefined;
+    this.deviceId = options.deviceId ?? options.mountOf?.vfs.deviceId ?? this.root.rootKey;
     this.#clock = options.clock;
     this.#capacity = options.capacityBytes;
     this.#pageSize = options.pageSize;
+    this.#identities = options.identities;
     this.#capabilities = {
       writable: true,
       caseSensitive: true,
@@ -76,12 +94,18 @@ export class InMemoryVfs implements VfsProvider {
       supportsPosixPermissions: false,
       ...options.capabilities,
     };
-    this.#root = {
+    this.#root = (options.mountOf === undefined
+      ? undefined
+      : options.mountOf.vfs.#folder(options.mountOf.path)) ?? {
       kind: "directory",
       name: "" as EntryName,
       mtimeMs: this.#clock.now(),
       children: new Map(),
     };
+  }
+
+  #folder(pathText: string): DirNode {
+    return unwrap(this.#resolveDir(this.#parse(pathText)));
   }
 
   // ---- test helpers -------------------------------------------------------------------------
@@ -122,6 +146,13 @@ export class InMemoryVfs implements VfsProvider {
     const bytes = typeof content === "string" ? encodeUtf8(content) : content;
     dir.value.children.set(this.#key(name), { kind: "file", name, content: bytes, mtimeMs });
     return this;
+  }
+
+  /** Gives the item at `pathText` the `identity` of a removed one, as filesystems reuse file numbers. */
+  reuseIdentity(pathText: string, identity: string): void {
+    const node = this.#resolve(this.#parse(pathText));
+    if (!node.ok) throw new Error("reuseIdentity: no such item");
+    reuseIdentity(node.value, identity);
   }
 
   /** Content of a file as text, or `undefined` when it is missing or a directory. */
@@ -167,7 +198,28 @@ export class InMemoryVfs implements VfsProvider {
 
   async stat(path: VfsPath): Promise<Result<Entry, DomainError>> {
     const node = this.#resolve(path);
-    return node.ok ? ok(entryOf(path, node.value)) : node;
+    if (!node.ok) return node;
+    const identity = this.#identityOf(node.value);
+    return ok({
+      ...entryOf(path, node.value),
+      ...(identity === undefined ? {} : { identity, born: bornOf(node.value) }),
+    });
+  }
+
+  #identityOf(node: Node): string | undefined {
+    if (this.#identities === "none") return undefined;
+    return this.#identities === "own" ? `${this.root.rootKey}:${identityOf(node)}` : identityOf(node);
+  }
+
+  async folderLineage(dir: VfsPath): Promise<Result<readonly string[], DomainError>> {
+    const lineage: string[] = [];
+    for (let at: VfsPath | undefined = dir; at !== undefined; at = at.parent()) {
+      const node = this.#resolveDir(at);
+      if (!node.ok) return node;
+      const identity = this.#identityOf(node.value);
+      if (identity !== undefined) lineage.push(identity);
+    }
+    return ok(lineage);
   }
 
   async read(path: VfsPath, range?: ByteRange): Promise<Result<ByteSource, DomainError>> {
@@ -182,6 +234,8 @@ export class InMemoryVfs implements VfsProvider {
     const start = Math.min(range?.start ?? 0, content.byteLength);
     const end = Math.min(range?.end ?? content.byteLength, content.byteLength);
     const slice = content.slice(start, Math.max(start, end));
+    // Like a real provider: a range past the end of the file fails when read (it shrank).
+    if (range?.end !== undefined && range.end > content.byteLength) return ok(shrank(slice));
     return ok(chunks(slice));
   }
 
@@ -310,6 +364,14 @@ export class InMemoryVfs implements VfsProvider {
     target.value.parent.children.set(this.#key(target.value.name), node);
     source.value.parent.mtimeMs = this.#clock.now();
     target.value.parent.mtimeMs = this.#clock.now();
+    return ok();
+  }
+
+  /** Paths given to `sync`, in order (nothing to wait for in memory). */
+  readonly synced: string[] = [];
+
+  async sync(paths: readonly VfsPath[]): Promise<Result<void, DomainError>> {
+    this.synced.push(...paths.map((path) => path.toString()));
     return ok();
   }
 
@@ -451,4 +513,11 @@ export class InMemoryVfs implements VfsProvider {
     const parent = this.#resolveDir(parentPath);
     return parent.ok ? ok({ parent: parent.value, name }) : parent;
   }
+}
+
+async function* shrank(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
+  if (bytes.byteLength > 0) yield bytes;
+  throw new ByteSourceError(
+    domainError("IO_ERROR", "The file shrank while it was read", { reason: "changed" }),
+  );
 }

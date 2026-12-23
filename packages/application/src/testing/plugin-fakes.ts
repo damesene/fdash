@@ -44,6 +44,7 @@ export function testPluginManifest(
       operations: [],
       viewers: [],
       sidePanels: [],
+      renditions: [],
     },
     ...overrides,
   };
@@ -161,6 +162,13 @@ export class FakePluginHostPool implements PluginHostPool {
     }
     // The test answers with the value the call's method returns.
     return outcome as Result<PluginGuestResults[C["method"]], DomainError>;
+  }
+
+  /** What `memoryUsage` reads, per plugin (absent: no reading); only while its host runs. */
+  readonly memory = new Map<string, number>();
+
+  async memoryUsage(pluginId: string): Promise<number | undefined> {
+    return this.#running.has(pluginId) ? this.memory.get(pluginId) : undefined;
   }
 
   async release(pluginId: string): Promise<void> {

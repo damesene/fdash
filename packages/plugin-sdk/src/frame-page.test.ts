@@ -1,7 +1,8 @@
 import type { FrameToHost } from "@fdash-app/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   connect,
+  FRAME_CALL_TIMEOUT_MS,
   FrameCallError,
   type FrameKeyEvent,
   type FrameMessageEvent,
@@ -106,6 +107,62 @@ describe("connect", () => {
     await expect(refused).rejects.toBeInstanceOf(FrameCallError);
   });
 
+  it("answers the first fileUrl of the opened file with the URL init carried, later ones by a call", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    const preloaded = { url: "https://x/cap?token=first", expiresInSeconds: 60 };
+    page.fromParent({ ...INIT, fileUrl: preloaded });
+    const connected = await connecting;
+    // Another file first: it is asked for, and the opened file's URL stays for its first call.
+    void connected.fileUrl({ rootId: "media", segments: ["b.txt"] });
+    expect(page.sent).toHaveLength(2);
+    await expect(connected.fileUrl(PATH)).resolves.toEqual(preloaded);
+    expect(page.sent).toHaveLength(2);
+    void connected.fileUrl(PATH);
+    expect(page.sent.at(-1)).toMatchObject({ type: "rpc.call", method: "file.url", params: { path: PATH } });
+  });
+
+  it("asks again when the URL init carried expired", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const page = fakeWindow();
+      const connecting = connect(page.view);
+      page.fromParent({ ...INIT, fileUrl: { url: "https://x/cap", expiresInSeconds: 60 } });
+      const connected = await connecting;
+      vi.setSystemTime(Date.now() + 61_000);
+      void connected.fileUrl(PATH);
+      expect(page.sent.at(-1)).toMatchObject({ type: "rpc.call", method: "file.url" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails a call fdash does not answer in time, and ignores a late answer (m6-plan item 16)", async () => {
+    const page = fakeWindow();
+    const timers: { readonly run: () => void; readonly ms: number }[] = [];
+    const cleared: unknown[] = [];
+    const view = {
+      ...page.view,
+      setTimeout: (run: () => void, ms: number) => timers.push({ run, ms }),
+      clearTimeout: (timer: unknown) => cleared.push(timer),
+    };
+    const connecting = connect(view);
+    page.fromParent(INIT);
+    const connected = await connecting;
+    const answered = connected.call("stat", { path: PATH });
+    page.fromParent({ type: "rpc.error", id: 0, error: { code: "NOT_FOUND", message: "Gone" } });
+    await expect(answered).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(cleared).toEqual([1]);
+    const lost = connected.call("stat", { path: PATH });
+    expect(timers.map((timer) => timer.ms)).toEqual([FRAME_CALL_TIMEOUT_MS, FRAME_CALL_TIMEOUT_MS]);
+    timers[1]?.run();
+    await expect(lost).rejects.toMatchObject({
+      code: "IO_ERROR",
+      message: "fdash did not answer stat in time",
+    });
+    page.fromParent({ type: "rpc.error", id: 1, error: { code: "NOT_FOUND", message: "Late" } });
+  });
+
   // Both sides validate (brief 8.7, M5-26): a page's invalid call never reaches fdash.
   it("refuses a call with invalid params without sending it", async () => {
     const page = fakeWindow();
@@ -179,6 +236,81 @@ describe("connect", () => {
     const outside = connected.showing({ rootId: "media", segments: ["x", "c.txt"] });
     page.fromParent({ type: "rpc.error", id: 1, error: { code: "PERMISSION_DENIED", message: "No" } });
     await expect(outside).rejects.toBeInstanceOf(FrameCallError);
+  });
+
+  it("asks for renditions only of an fdash offering them, the opened file's first from init", async () => {
+    const older = fakeWindow();
+    const connectingOlder = connect(older.view);
+    older.fromParent(INIT);
+    await expect((await connectingOlder).rendition(PATH, 1000)).resolves.toBeUndefined();
+    expect(older.sent).toHaveLength(1);
+
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    const preloaded = {
+      url: "http://fdash/api/v1/fs/rendition?token=t",
+      edge: 2048,
+      pixelSize: { width: 4000, height: 3000 },
+      placeholder: { format: "thumbhash", value: "AAAA" },
+    };
+    page.fromParent({ ...INIT, capabilities: ["frame.renditions"], rendition: preloaded });
+    const connected = await connecting;
+    // The size fdash chose while the frame loaded covers the ask: answered without a call.
+    await expect(connected.rendition(PATH, 1900)).resolves.toEqual(preloaded);
+    expect(page.sent).toHaveLength(1);
+    // Used once: the next ask is a call, its answer validated.
+    const asked = connected.rendition(PATH, 3000);
+    expect(page.sent.at(-1)).toEqual({
+      type: "rpc.call",
+      token: TOKEN,
+      id: 0,
+      method: "rendition.url",
+      params: { path: PATH, edge: 3000 },
+    });
+    page.fromParent({ type: "rpc.result", id: 0, result: { url: "u", edge: 2048, extra: 1 } });
+    await expect(asked).rejects.toBeInstanceOf(FrameCallError);
+  });
+
+  it("asks again when the preloaded rendition is smaller than the ask", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent({ ...INIT, capabilities: ["frame.renditions"], rendition: { url: "u", edge: 512 } });
+    const connected = await connecting;
+    const asked = connected.rendition(PATH, 1500);
+    expect(page.sent.at(-1)).toMatchObject({ method: "rendition.url", params: { path: PATH, edge: 1500 } });
+    page.fromParent({ type: "rpc.result", id: 0, result: { url: "v", edge: 2048 } });
+    await expect(asked).resolves.toEqual({ url: "v", edge: 2048 });
+  });
+
+  it("reads the plugin's settings only of an fdash offering them", async () => {
+    const older = fakeWindow();
+    const connectingOlder = connect(older.view);
+    older.fromParent(INIT);
+    await expect((await connectingOlder).settings()).resolves.toBeUndefined();
+    expect(older.sent).toHaveLength(1);
+
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent({ ...INIT, capabilities: ["frame.settings"] });
+    const read = (await connecting).settings();
+    expect(page.sent.at(-1)).toEqual({
+      type: "rpc.call",
+      token: TOKEN,
+      id: 0,
+      method: "settings.get",
+      params: {},
+    });
+    page.fromParent({ type: "rpc.result", id: 0, result: { largeScreenSize: "large" } });
+    await expect(read).resolves.toEqual({ largeScreenSize: "large" });
+  });
+
+  it("answers the first ask from a preloaded rendition sized to the source, whatever the ask", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    const fitted = { url: "u", edge: 1024, pixelSize: { width: 4000, height: 3000 } };
+    page.fromParent({ ...INIT, capabilities: ["frame.renditions"], rendition: fitted });
+    await expect((await connecting).rendition(PATH, 1280)).resolves.toEqual(fitted);
+    expect(page.sent).toHaveLength(1);
   });
 
   // Frame protocol 2 (M5-7): the token of the first init, on every call; a later init changes nothing.

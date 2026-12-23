@@ -60,7 +60,7 @@ export async function readDocument<D extends UserDocumentDefinition>(
   client: CoreClient,
   definition: D,
 ): Promise<ClientResult<StoredDocument<UserDataValue<D>>>> {
-  const read = await client.getUserData(definition.key);
+  const read = await client.getUserData({ params: { key: definition.key } });
   return read.ok ? documentOf(definition, read.value) : read;
 }
 
@@ -69,7 +69,7 @@ export async function readItems<D extends UserCollectionDefinition>(
   client: CoreClient,
   definition: D,
 ): Promise<ClientResult<readonly StoredItem<UserDataValue<D>>[]>> {
-  const read = await client.getUserData(definition.key);
+  const read = await client.getUserData({ params: { key: definition.key } });
   return read.ok ? itemsOf(definition, read.value) : read;
 }
 
@@ -86,7 +86,11 @@ export async function changeDocument<D extends UserDocumentDefinition>(
   change: (value: UserDataValue<D>) => UserDataValue<D>,
 ): Promise<ClientResult<StoredDocument<UserDataValue<D>>>> {
   const save = async (current: StoredDocument<UserDataValue<D>>) => {
-    const saved = await client.saveUserDocument(definition.key, change(current.value), current.revision);
+    const saved = await client.saveUserDocument({
+      params: { key: definition.key },
+      body: { value: change(current.value) },
+      revision: current.revision,
+    });
     return saved.ok ? documentOf(definition, saved.value) : saved;
   };
   let current = known;

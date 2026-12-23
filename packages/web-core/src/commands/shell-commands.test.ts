@@ -10,7 +10,7 @@ function setup(settingsAvailable: boolean, layout?: Layout) {
   const context: ShellCommandContext = {
     ...(layout === undefined ? {} : { layout }),
     showPlaces: () => calls.push("places"),
-    showPlacesPage: () => calls.push("places page"),
+    showSurface: (surface) => calls.push(`${surface} drawer`),
     settingsAvailable,
     openSettings: () => calls.push("settings"),
     openAbout: () => calls.push("about"),
@@ -27,13 +27,13 @@ describe("shell commands", () => {
     expect(calls).toEqual(["places", "settings", "about"]);
   });
 
-  it("open the places dialog on the dual layout and the places page on the single one", async () => {
+  it("open the places dialog on the dual layout and the places drawer on the single one", async () => {
     const dual = setup(true, "dual");
     await dual.registry.execute("places.show", dual.context);
     expect(dual.calls).toEqual(["places"]);
     const single = setup(true, "single");
     await single.registry.execute("places.show", single.context);
-    expect(single.calls).toEqual(["places page"]);
+    expect(single.calls).toEqual(["places drawer"]);
   });
 
   it("cannot open the settings while they did not load", async () => {

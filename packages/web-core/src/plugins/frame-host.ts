@@ -1,4 +1,5 @@
 import {
+  defaultFittedEdge,
   type ErrorBody,
   FRAME_CALL_CAPABILITIES,
   FRAME_PROTOCOL_VERSION,
@@ -7,9 +8,11 @@ import {
   FrameToHostSchema,
   formatPathText,
   type HostToFrame,
+  preloadedRenditionFits,
   type VfsPathDto,
 } from "@fdash-app/contracts";
 import { chordOf } from "../keymap/chord.ts";
+import { Prefetched } from "./frame-prefetch.ts";
 
 /** A frame call's answer: its result (validated against `FRAME_RPC` before it is sent) or an error. */
 export type FrameCallResult =
@@ -26,6 +29,13 @@ export interface FrameCalls {
   showMessage(level: "info" | "warning" | "error", text: string): Promise<FrameCallResult>;
   /** A viewer shows another file of its folder now (checked by the host before this is reached). */
   showing(path: VfsPathDto): Promise<FrameCallResult>;
+  /**
+   * A rendition of the file for an image `edge` device pixels long (ADR-0034, viewer use); with
+   * `facts`, the core makes the file's smallest rendition first when it knows no placeholder.
+   */
+  rendition(path: VfsPathDto, edge: number, facts?: boolean): Promise<FrameCallResult>;
+  /** The page's plugin's settings for the user, secrets left out (`settings.get`). */
+  settings(): Promise<FrameCallResult>;
 }
 
 /** The page's start: what `init` tells it. */
@@ -48,6 +58,18 @@ export interface FrameHostDeps {
   readonly token: string;
   /** The plugin's manifest grants `permissions.fs: "read"`: file calls are allowed. */
   readonly readsFiles: boolean;
+  /**
+   * The frame's CSS size and the device pixel ratio, given when the plugin uses
+   * `frame.renditions`: a viewer's host asks for the shown file's rendition fitted to it while the
+   * frame loads (`defaultFittedEdge`, the shared rule).
+   */
+  /** The plugin uses `frame.settings`: its settings are read while the frame loads, for the page's first call. */
+  readonly prefetchSettings?: boolean;
+  readonly renditionFrame?: {
+    readonly width: number;
+    readonly height: number;
+    readonly devicePixelRatio: number;
+  };
   readonly calls: FrameCalls;
   /** Sends a message to the page (the app posts it to the frame's window). */
   readonly post: (message: HostToFrame) => void;
@@ -57,7 +79,12 @@ export interface FrameHostDeps {
   readonly onFocusLeave: () => void;
 }
 
-const FILE_METHODS: ReadonlySet<FrameRpcMethod> = new Set(["listDirectory", "stat", "file.url"]);
+const FILE_METHODS: ReadonlySet<FrameRpcMethod> = new Set([
+  "listDirectory",
+  "stat",
+  "file.url",
+  "rendition.url",
+]);
 /** The page's messages that carry the channel's token (frame protocol 2). */
 const TOKEN_MESSAGES: ReadonlySet<unknown> = new Set(["rpc.call", "key", "focus.leave"]);
 
@@ -82,9 +109,30 @@ export class FrameHost {
   readonly #deps: FrameHostDeps;
   #started = false;
   #closed = false;
+  /** The viewer's content URL, asked for while the frame loads; used once (m6-plan item 17). */
+  readonly #content: Prefetched | undefined;
+  /** The viewer's rendition, asked for while the frame loads; used once (ADR-0034, viewer use). */
+  readonly #rendition: Prefetched | undefined;
+  /** The plugin's settings, read while the frame loads; used once. */
+  #settings: Promise<FrameCallResult> | undefined;
 
+  /**
+   * A viewer whose plugin reads files asks for the shown file's content URL at once, while the
+   * frame loads, and its rendition at the frame's size when the plugin uses `frame.renditions`:
+   * `init` carries them when they are there by `ready`, else they answer the page's first call
+   * for that file. Either way the page fetches without waiting for a round trip of its own
+   * (m6-plan item 17) and shows the placeholder at once.
+   */
   constructor(deps: FrameHostDeps) {
     this.#deps = deps;
+    const { start, readsFiles, calls, renditionFrame } = deps;
+    const file = readsFiles && start.slot === "viewer" ? start.file : undefined;
+    this.#content = file === undefined ? undefined : new Prefetched(file.path, calls.fileUrl(file.path));
+    this.#rendition =
+      file === undefined || renditionFrame === undefined
+        ? undefined
+        : new Prefetched(file.path, fittedRendition(calls, file.path, renditionFrame));
+    this.#settings = deps.prefetchSettings === true ? calls.settings() : undefined;
   }
 
   /** Whether the page said `ready` and got `init`. */
@@ -116,6 +164,9 @@ export class FrameHost {
         }
         this.#started = true;
         const { start } = this.#deps;
+        // Prefetched answers that came in time, valid as their calls answer them; used up here.
+        const fileUrl = valid(FRAME_RPC["file.url"].result.safeParse(this.#content?.takeSettled()));
+        const rendition = valid(FRAME_RPC["rendition.url"].result.safeParse(this.#rendition?.takeSettled()));
         this.#deps.post({
           type: "init",
           protocolVersion: FRAME_PROTOCOL_VERSION,
@@ -126,6 +177,8 @@ export class FrameHost {
           locale: start.locale,
           appKeys: [...start.appKeys],
           ...(start.file === undefined ? {} : { file: start.file }),
+          ...(fileUrl === undefined ? {} : { fileUrl }),
+          ...(rendition === undefined ? {} : { rendition }),
           capabilities: Object.values(FRAME_CALL_CAPABILITIES),
         });
         return;
@@ -149,6 +202,27 @@ export class FrameHost {
         this.#deps.onFocusLeave();
         return;
     }
+  }
+
+  /**
+   * The page's first `file.url` for the shown file while the prefetch is unused: its answer (a
+   * failed prefetch is asked again). Every other call reaches the core.
+   */
+  async #fileUrl(path: VfsPathDto): Promise<FrameCallResult> {
+    const value = await this.#content?.take(path);
+    return value === undefined ? this.#deps.calls.fileUrl(path) : { ok: true, value };
+  }
+
+  /**
+   * The page's first `rendition.url` for the shown file while the prefetch is unused: its answer
+   * when `preloadedRenditionFits` (none at all, one at least as large as asked, or one sized to
+   * the source fitted in the frame); else the core is asked.
+   */
+  async #renditionUrl(path: VfsPathDto, edge: number): Promise<FrameCallResult> {
+    const value = await this.#rendition?.take(path, (answer) =>
+      preloadedRenditionFits(answer as Parameters<typeof preloadedRenditionFits>[0], edge),
+    );
+    return value === undefined ? this.#deps.calls.rendition(path, edge) : { ok: true, value };
   }
 
   /** A frame message after `ready` that lacks this page's token: another document sent it. */
@@ -201,7 +275,7 @@ export class FrameHost {
       case "stat":
         return calls.stat(params.path as VfsPathDto);
       case "file.url":
-        return calls.fileUrl(params.path as VfsPathDto);
+        return this.#fileUrl(params.path as VfsPathDto);
       case "invokeCommand": {
         const commandId = params.commandId as string;
         if (!commandId.startsWith(`${this.#deps.start.pluginId}.`)) {
@@ -222,8 +296,20 @@ export class FrameHost {
         }
         return calls.showing(path);
       }
+      case "rendition.url":
+        return this.#renditionUrl(params.path as VfsPathDto, params.edge as number);
+      case "settings.get": {
+        const read = this.#settings ?? calls.settings();
+        this.#settings = undefined;
+        return read;
+      }
     }
   }
+}
+
+/** A parsed value, or `undefined` when it did not parse (nothing was there, or it was invalid). */
+function valid<T>(parsed: { readonly success: true; readonly data: T } | { readonly success: false }) {
+  return parsed.success ? parsed.data : undefined;
 }
 
 /** Whether `path` names a file in the folder holding `file` (same root, mount and parent). */
@@ -266,3 +352,35 @@ export const FRAME_THEME_TOKENS: readonly string[] = [
   "--fd-control-height",
   "--fd-row-height",
 ];
+
+/**
+ * The opened file's rendition fitted to the frame (ADR-0034, viewer use): asked at the frame's
+ * longer edge, the most a fitted picture covers; when the answer tells the source's pixel size
+ * and the picture fitted by it fits a smaller size, asked again at that size (a hints answer
+ * only, no image bytes), so a 4:3 photo in a 1280 x 720 frame gets 1024, not 2048.
+ */
+async function fittedRendition(
+  calls: FrameCalls,
+  path: VfsPathDto,
+  frame: NonNullable<FrameHostDeps["renditionFrame"]>,
+): Promise<FrameCallResult> {
+  // With facts: the placeholder and the source's size even when no list showed thumbnails.
+  const first = await calls.rendition(
+    path,
+    defaultFittedEdge(frame, frame.devicePixelRatio, undefined),
+    true,
+  );
+  if (!first.ok) return first;
+  const answer = first.value as {
+    readonly edge?: number;
+    readonly pixelSize?: { width: number; height: number };
+  };
+  if (answer.pixelSize === undefined || answer.edge === undefined) return first;
+  const fitted = defaultFittedEdge(frame, frame.devicePixelRatio, answer.pixelSize);
+  // Rendition sizes double (128 to 2048): a smaller one exists only at half the answered size.
+  if (fitted > answer.edge / 2) return first;
+  const smaller = await calls.rendition(path, fitted);
+  if (!smaller.ok) return first;
+  // The size is the same file's; keep it when the second answer has none.
+  return { ok: true, value: { pixelSize: answer.pixelSize, ...(smaller.value as object) } };
+}

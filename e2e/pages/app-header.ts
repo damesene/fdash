@@ -171,7 +171,10 @@ export class AppHeader {
   /** The offset of each panel's tabs from its panel's left edge, left and right, in CSS pixels. */
   async tabOffsets(): Promise<{ readonly left: number; readonly right: number }> {
     const offset = async (side: "Left" | "Right") => {
-      const strip = await this.#page.getByRole("tablist", { name: `${side} panel tabs` }).boundingBox();
+      const strip = await this.#page
+        .getByTestId("tab-strip-scroller")
+        .filter({ has: this.#page.getByRole("tablist", { name: `${side} panel tabs` }) })
+        .boundingBox();
       const panel = await this.#page.getByRole("region", { name: `${side} panel` }).boundingBox();
       if (strip === null || panel === null) throw new Error(`The ${side} panel or its tabs are not shown`);
       // The tabs sit right above their panel.
@@ -218,8 +221,8 @@ export class AppHeader {
       this.logo,
       ...(await this.banner.getByRole("tab").all()),
       ...(await this.banner.getByRole("button").all()),
-      // Each tab list is its strip's scroll area.
-      ...(await this.banner.getByRole("tablist").all()),
+      // The strips' scroll areas.
+      ...(await this.banner.getByTestId("tab-strip-scroller").all()),
     ];
     expect(controls.length).toBeGreaterThan(3);
     for (const control of controls) expect(await control.evaluate(regionOf)).toBe("no-drag");

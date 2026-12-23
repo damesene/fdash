@@ -1,4 +1,4 @@
-import type { DeviceSettings, UploadFile } from "@fdash-app/web-core";
+import type { DeviceSettings, Platform } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { failureText } from "../errors/error-text.ts";
@@ -6,35 +6,42 @@ import type { SettingsDraft } from "../settings/settings-draft.ts";
 import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts";
 import type { PostMessage } from "./use-status-messages.ts";
 
+/** A page the settings dialog gives way to; it comes back with its edits when the page closes. */
+export type SettingsPage = "shortcuts" | "actionBar" | "plugins" | "fileTypes";
+
+/** The pages the settings dialog opens, in its order, with the string key of their buttons. */
+export const SETTINGS_PAGES: readonly { readonly id: SettingsPage; readonly textKey: string }[] = [
+  { id: "shortcuts", textKey: "shortcuts.open" },
+  { id: "actionBar", textKey: "actionBarSettings.open" },
+  { id: "plugins", textKey: "plugins.open" },
+  { id: "fileTypes", textKey: "fileTypes.open" },
+];
+
+/** The shell's own dialogs (m6-change-amplification B2): at most one is open, so one value. */
+export type ShellDialog = "settings" | "about" | SettingsPage;
+
 /**
- * The settings dialog and the keyboard shortcuts, action bar, plugins and file types pages, and About: whether they are
- * open, and what saving them does (device settings stay on the device; user settings go to the core).
+ * The settings dialog, the pages it opens and About: which one is open, and what saving them does
+ * (device settings stay on the device; user settings go to the core).
  */
 export function useShellDialogActions(options: {
   readonly t: TFunction;
   readonly save: ReturnType<typeof useSaveSettings>;
   readonly saveDeviceSettings: (settings: DeviceSettings) => void;
   readonly setNotice: PostMessage;
-  /** Lets the user choose files (`Platform.pickFiles`): the plugins page's package. */
-  readonly pickFiles: () => Promise<readonly UploadFile[]>;
+  /** Choosing files (the plugins page's package) and the desktop app's version (About). */
+  readonly platform: Pick<Platform, "pickFiles" | "desktopVersion">;
 }) {
   const { t, save, setNotice } = options;
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [actionBarOpen, setActionBarOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
-  const [pluginsOpen, setPluginsOpen] = useState(false);
-  const [fileTypesOpen, setFileTypesOpen] = useState(false);
+  const [open, setOpen] = useState<ShellDialog | null>(null);
   // The settings dialog's unsaved edits while a page opened from it is shown (M4-10).
   const [settingsDraft, setSettingsDraft] = useState<SettingsDraft | null>(null);
   const closeSettings = () => {
-    setSettingsOpen(false);
+    setOpen(null);
     setSettingsDraft(null);
   };
   /** A page opened from the settings dialog closed: the dialog comes back with its edits. */
-  const backToSettings = () => {
-    if (settingsDraft !== null) setSettingsOpen(true);
-  };
+  const closePage = () => setOpen(settingsDraft === null ? null : "settings");
   const saveSettings = (patch: SettingsPatch, device: DeviceSettings) => {
     options.saveDeviceSettings(device);
     if (Object.keys(patch).length === 0) {
@@ -52,98 +59,43 @@ export function useShellDialogActions(options: {
   };
 
   /** Stores a page's settings, then closes it with its notice (or says why it could not). */
-  const savePage = (patch: SettingsPatch, close: () => void, saved: string) => {
+  const savePage = (patch: SettingsPatch, saved: string) => {
     save.mutate(patch, {
       onSuccess: ({ outcome }) => {
-        close();
+        closePage();
         setNotice(outcome === "saved" ? saved : t("settings.conflictRetried"));
       },
       onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) }), "error"),
     });
   };
 
-  /** Stores the keyboard shortcuts page's overrides; the keymap follows the saved settings. */
-  const saveShortcuts = (keymap: Record<string, string[]>) =>
-    savePage(
-      { keymap },
-      () => {
-        setShortcutsOpen(false);
-        backToSettings();
-      },
-      t("shortcuts.saved"),
-    );
-
-  /** Stores the action bar page's lists; the bar follows the saved settings. */
-  const saveActionBar = (actionBar: { browsing: string[]; selection: string[] }) =>
-    savePage(
-      { actionBar },
-      () => {
-        setActionBarOpen(false);
-        backToSettings();
-      },
-      t("actionBarSettings.saved"),
-    );
-
   return {
-    settingsOpen,
-    shortcutsOpen,
+    /** The dialog shown, or `null`. */
+    open,
     /** The unsaved edits of the settings dialog, to show again when it comes back. */
     settingsDraft,
-    /** The settings dialog gives way to the keyboard shortcuts page and comes back after it. */
-    openShortcuts: (draft: SettingsDraft) => {
-      setSettingsDraft(draft);
-      setSettingsOpen(false);
-      setShortcutsOpen(true);
-    },
-    closeShortcuts: () => {
-      setShortcutsOpen(false);
-      backToSettings();
-    },
-    saveShortcuts,
-    actionBarOpen,
-    /** The settings dialog gives way to the action bar page and comes back after it. */
-    openActionBar: (draft: SettingsDraft) => {
-      setSettingsDraft(draft);
-      setSettingsOpen(false);
-      setActionBarOpen(true);
-    },
-    closeActionBar: () => {
-      setActionBarOpen(false);
-      backToSettings();
-    },
-    saveActionBar,
-    pluginsOpen,
-    /** The settings dialog gives way to the plugins page and comes back after it. */
-    openPlugins: (draft: SettingsDraft) => {
-      setSettingsDraft(draft);
-      setSettingsOpen(false);
-      setPluginsOpen(true);
-    },
-    closePlugins: () => {
-      setPluginsOpen(false);
-      backToSettings();
-    },
-    fileTypesOpen,
-    /** The settings dialog gives way to the file types page and comes back after it. */
-    openFileTypes: (draft: SettingsDraft) => {
-      setSettingsDraft(draft);
-      setSettingsOpen(false);
-      setFileTypesOpen(true);
-    },
-    closeFileTypes: () => {
-      setFileTypesOpen(false);
-      backToSettings();
-    },
-    pickFiles: options.pickFiles,
-    notify: setNotice,
     openSettings: () => {
       setSettingsDraft(null);
-      setSettingsOpen(true);
+      setOpen("settings");
     },
     closeSettings,
     saveSettings,
-    aboutOpen,
-    openAbout: () => setAboutOpen(true),
-    closeAbout: () => setAboutOpen(false),
+    /** The settings dialog gives way to one of its pages and comes back after it. */
+    openPage: (page: SettingsPage, draft: SettingsDraft) => {
+      setSettingsDraft(draft);
+      setOpen(page);
+    },
+    closePage,
+    /** Stores the keyboard shortcuts page's overrides; the keymap follows the saved settings. */
+    saveShortcuts: (keymap: Record<string, string[]>) => savePage({ keymap }, t("shortcuts.saved")),
+    /** Stores the action bar page's lists; the bar follows the saved settings. */
+    saveActionBar: (actionBar: { browsing: string[]; selection: string[] }) =>
+      savePage({ actionBar }, t("actionBarSettings.saved")),
+    pickFiles: () => options.platform.pickFiles(),
+    notify: setNotice,
+    openAbout: () => setOpen("about"),
+    closeAbout: () => setOpen(null),
+    /** The desktop app's version for About, `undefined` in a browser. */
+    desktopVersion: options.platform.desktopVersion,
   };
 }

@@ -3,10 +3,12 @@ import {
   createPlan,
   createPlanJob,
   domainError,
+  type IntendedStep,
   type JobId,
   type Operation,
   OWNER_IDENTITY,
   type PlanId,
+  stepIntent,
   stepRef,
   type UserIdentity,
   unwrap,
@@ -72,8 +74,16 @@ async function failedJob(operations: readonly Operation[], conflictPolicy: Confl
 }
 
 const copyA: Operation = { type: "copy", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") };
-const moveA: Operation = { type: "move", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") };
-const moveB: Operation = { type: "move", from: p("/media/docs/b.txt"), to: p("/media/backup/b.txt") };
+const moveA = {
+  type: "move",
+  from: p("/media/docs/a.txt"),
+  to: p("/media/backup/a.txt"),
+} satisfies Operation;
+const moveB = {
+  type: "move",
+  from: p("/media/docs/b.txt"),
+  to: p("/media/backup/b.txt"),
+} satisfies Operation;
 
 describe("retrying a failed job", () => {
   it("runs a new job with the plan and marks the failed one, once", async () => {
@@ -112,6 +122,69 @@ describe("retrying a failed job", () => {
       target: p("/media/backup"),
     });
     expect(retried.job.plan?.conflictPolicy).toBe("overwrite");
+  });
+
+  it("leaves out a move the run did without reporting it, but not one whose file is lost", async () => {
+    const { useCases, deps, job, media } = await failedJob([moveA, moveB], "overwrite");
+    const intended = async (operation: typeof moveA, index: number): Promise<IntendedStep> => ({
+      operationIndex: index,
+      ref: stepRef(index, []),
+      source: operation.from,
+      target: operation.to,
+      intent: stepIntent(unwrap(await media.stat(operation.from)), undefined),
+    });
+    unwrap(await deps.jobs.saveIntents(job.id, [await intended(moveA, 0), await intended(moveB, 1)]));
+    unwrap(await media.rename(moveA.from, moveA.to, { overwrite: false }));
+    const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
+    expect(retried.job.plan?.operations).toEqual([moveB]);
+
+    const lost = await failedJob([moveA], "overwrite");
+    const intent = stepIntent(unwrap(await lost.media.stat(moveA.from)), undefined);
+    unwrap(
+      await lost.deps.jobs.saveIntents(lost.job.id, [
+        { operationIndex: 0, ref: stepRef(0, []), source: moveA.from, target: moveA.to, intent },
+      ]),
+    );
+    unwrap(await lost.media.remove(moveA.from, { recursive: false }));
+    lost.media.seedFile("/backup/a.txt", "someone else's");
+    for (const number of [undefined, intent.source.identity]) {
+      // The second time it has the number the lost file had.
+      if (number !== undefined) lost.media.reuseIdentity("/backup/a.txt", number);
+      const refused = await lost.useCases.retryJob.execute(OWNER_IDENTITY, lost.job.id);
+      expect(!refused.ok && refused.error.code).toBe("NOT_FOUND");
+    }
+  });
+
+  it("does not repeat an operation whose source's name was used again by a later one", async () => {
+    const rename = (from: string, newName: string): Operation => ({
+      type: "rename",
+      path: p(`/media/docs/${from}`),
+      newName: newName as never,
+    });
+    const operations = [rename("a.txt", "c.txt"), rename("b.txt", "a.txt"), copyA];
+    for (const reported of [true, false]) {
+      const { useCases, deps, job, media } = await failedJob(operations, "overwrite");
+      const intended: IntendedStep = {
+        operationIndex: 0,
+        ref: stepRef(0, []),
+        source: p("/media/docs/a.txt"),
+        target: p("/media/docs/c.txt"),
+        intent: stepIntent(unwrap(await media.stat(p("/media/docs/a.txt"))), undefined),
+      };
+      unwrap(await deps.jobs.saveIntents(job.id, [intended]));
+      const done = (operationIndex: number) => ({
+        seq: operationIndex + 1,
+        operationIndex,
+        ref: stepRef(operationIndex, []),
+        status: "done" as const,
+        bytes: 1,
+      });
+      unwrap(await deps.jobs.saveSteps(job.id, reported ? [done(0), done(1)] : [done(1)]));
+      unwrap(await media.rename(p("/media/docs/a.txt"), p("/media/docs/c.txt"), { overwrite: false }));
+      unwrap(await media.rename(p("/media/docs/b.txt"), p("/media/docs/a.txt"), { overwrite: false }));
+      const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
+      expect(retried.job.plan?.operations).toEqual([copyA]);
+    }
   });
 
   it("refuses a plan whose sources are gone, with the reason, and keeps the failed job", async () => {

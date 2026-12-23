@@ -12,8 +12,11 @@ import type {
 } from "@fdash-app/application";
 import { pluginHostArgs, type pluginRuntime } from "@fdash-app/contracts";
 import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
+import { processResidentBytes } from "../process/process-resident-bytes.ts";
 import type { PoolTimers } from "../process/worker-pool-options.ts";
 import { PluginHostProcess } from "./plugin-host-process.ts";
+import { pluginPackageDigest } from "./plugin-package-digest.ts";
+import { callRendition } from "./rendition-calls.ts";
 import { fromRuntimeAction } from "./runtime-actions.ts";
 import { toRuntimeColumnEntry, toRuntimeCommandRequest } from "./runtime-mapping.ts";
 import { callVfs, isVfsCall } from "./vfs-calls.ts";
@@ -40,13 +43,36 @@ export interface ForkPluginHostPoolOptions {
   readonly handshakeTimeoutMs: number;
   /** After `deactivate` and closing the link, how long until SIGTERM, and again until SIGKILL. */
   readonly stopGraceMs: number;
+  /**
+   * Built-in plugins whose host may start worker threads (ADR-0034, codec choice: `wasm-vips` is
+   * built with threads): the id and the digest of the package fdash shipped, taken at startup from
+   * the application folder. Only an
+   * exact match gets `--allow-worker` and the capability `wasm.threads`; nothing a manifest says
+   * grants it. Empty by default.
+   */
+  readonly trustedWorkerPlugins?: readonly TrustedWorkerPlugin[];
+  /** Computes a package's digest; `pluginPackageDigest` by default (tests replace it). */
+  readonly digestOf?: (location: string) => Promise<string>;
+  /** Reads a process's resident set in bytes; `processResidentBytes` by default. */
+  readonly memoryOf?: (pid: number) => Promise<number | undefined>;
 }
+
+/** A built-in plugin the core lets start worker threads, by id and package digest. */
+export interface TrustedWorkerPlugin {
+  readonly pluginId: string;
+  /** `pluginPackageDigest` of the package as shipped, lower-case hex. */
+  readonly sha256: string;
+}
+
+/** The capability a host started with `--allow-worker` offers in addition (ADR-0034). */
+const WASM_THREADS = "wasm.threads";
 
 /**
  * One plugin host process per plugin (brief 8.4 default), started through `ProcessLauncher` with
  * the Node permission model (ADR-0003): read access to the host code and the plugin's folder, no
  * writes, no network (whatever the manifest lists: Node's `--allow-net` is not scoped to hosts,
- * and a plugin's HTTP goes through the core, M5-1), no child processes or workers. Process
+ * and a plugin's HTTP goes through the core, M5-1), no child processes, and no workers except for
+ * a trusted built-in plugin whose package digest the core recorded (ADR-0034). Process
  * mechanics only; lifecycle policy is the application's `PluginHostCoordinator`.
  */
 export class ForkPluginHostPool implements PluginHostPool {
@@ -64,6 +90,7 @@ export class ForkPluginHostPool implements PluginHostPool {
 
   async activate(spec: PluginHostSpec): Promise<Result<PluginHelloAnswer, DomainError>> {
     if (this.#hosts.has(spec.pluginId)) await this.kill(spec.pluginId);
+    const threads = await this.#mayStartWorkers(spec);
     let host: PluginHostProcess;
     try {
       const child = this.#options.launcher.spawn({
@@ -75,7 +102,7 @@ export class ForkPluginHostPool implements PluginHostPool {
           fsWrite: [],
           allowNetwork: false,
           allowChildProcess: false,
-          allowWorkers: false,
+          allowWorkers: threads,
         },
       });
       host = new PluginHostProcess(spec.pluginId, child, this.#options.timers, {
@@ -95,7 +122,9 @@ export class ForkPluginHostPool implements PluginHostPool {
       if (this.#hosts.get(spec.pluginId) === host) this.#hosts.delete(spec.pluginId);
       this.#listener({ type: "exited", pluginIds: [spec.pluginId], reason });
     });
-    const answer = await host.handshake(this.#options.hello, this.#options.handshakeTimeoutMs);
+    const { hello } = this.#options;
+    const offered = threads ? { ...hello, capabilities: [...hello.capabilities, WASM_THREADS] } : hello;
+    const answer = await host.handshake(offered, this.#options.handshakeTimeoutMs);
     if (!answer.ok) {
       this.#options.logger.warn("Plugin host handshake failed", {
         pluginId: spec.pluginId,
@@ -134,6 +163,12 @@ export class ForkPluginHostPool implements PluginHostPool {
         DomainError
       >;
     }
+    if (call.method === "renditions.render") {
+      return (await callRendition(host, call, request.caller, request.timeoutMs)) as Result<
+        PluginGuestResults[C["method"]],
+        DomainError
+      >;
+    }
     if (call.method === "columns.compute") {
       const values = await host.call(
         "columns.compute",
@@ -163,6 +198,32 @@ export class ForkPluginHostPool implements PluginHostPool {
       PluginGuestResults[C["method"]],
       DomainError
     >;
+  }
+
+  /** Whether the plugin is a trusted built-in whose package is exactly the one recorded at startup. */
+  async #mayStartWorkers(spec: PluginHostSpec): Promise<boolean> {
+    const trusted = this.#options.trustedWorkerPlugins?.find((entry) => entry.pluginId === spec.pluginId);
+    if (trusted === undefined) return false;
+    let digest: string;
+    try {
+      digest = await (this.#options.digestOf ?? pluginPackageDigest)(spec.location);
+    } catch {
+      digest = "";
+    }
+    if (digest === trusted.sha256) return true;
+    this.#options.logger.warn(
+      "A plugin's package differs from the one shipped with fdash; it gets no worker threads",
+      {
+        pluginId: spec.pluginId,
+      },
+    );
+    return false;
+  }
+
+  async memoryUsage(pluginId: string): Promise<number | undefined> {
+    const pid = this.#hosts.get(pluginId)?.pid;
+    if (pid === undefined) return undefined;
+    return (this.#options.memoryOf ?? processResidentBytes)(pid);
   }
 
   async release(pluginId: string): Promise<void> {

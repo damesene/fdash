@@ -1,10 +1,12 @@
 /**
- * Colour token rules (AGENTS.md "Styling", docs/architecture.md "Styling"): `theme.css` holds two
+ * Colour token rules (AGENTS.md "Styling", docs/architecture/styling.md): `theme.css` holds two
  * tiers of colours. The primitive palette (`--fd-palette-*`) holds the only colour literals and is
  * used by `theme.css` alone; the semantic tokens (`--fd-header-bg`, `--fd-selected-fg`, ...) name a
  * role and are what components use, through utilities named like the token. Pure functions over
  * file contents, so the tests can prove each rule fails on a violation and compute contrast.
  */
+
+import { firstShare, type MixSpace, mixColours } from "./colour-mix.ts";
 
 /** Prefix of the primitive palette. */
 const PALETTE_PREFIX = "--fd-palette-";
@@ -120,10 +122,20 @@ function splitArguments(text: string): string[] {
   return parts;
 }
 
+/** A `color-mix()` argument: a colour and its optional percentage (`var(--fd-accent) 15%`). */
+function mixArgument(text: string): { readonly colour: string; readonly percent: number | undefined } {
+  const trailing = /^([\s\S]*?)\s+(\d+(?:\.\d+)?)%$/.exec(text);
+  if (trailing?.[1] !== undefined) return { colour: trailing[1], percent: Number(trailing[2]) };
+  const leading = /^(\d+(?:\.\d+)?)%\s+([\s\S]*)$/.exec(text);
+  if (leading?.[2] !== undefined) return { colour: leading[2], percent: Number(leading[1]) };
+  return { colour: text, percent: undefined };
+}
+
 /**
- * The hex value of every colour token of `:root` in a scheme, following `var()` and
- * `light-dark()`. Tokens that mix colours with transparency (`color-mix`) have no single value and
- * are left out.
+ * The hex value of every colour token of `:root` in a scheme, following `var()`, `light-dark()`
+ * and `color-mix()` of opaque colours in `srgb`, `oklab` or `oklch` (`colour-mix.ts`). Tokens that
+ * mix with transparency (`transparent`, percentages under 100) have no single value and are left
+ * out.
  */
 export function resolveColours(css: string, scheme: Scheme): Readonly<Record<string, string>> {
   const raw = new Map(colourTokens(css));
@@ -140,6 +152,16 @@ export function resolveColours(css: string, scheme: Scheme): Readonly<Record<str
     if (pair?.[1] !== undefined) {
       const [light = "", dark = ""] = splitArguments(pair[1]);
       return resolve(scheme === "light" ? light : dark, seen);
+    }
+    const mix = /^color-mix\(\s*in\s+(srgb|oklab|oklch)\s*,([\s\S]*)\)$/.exec(value);
+    if (mix?.[1] !== undefined && mix[2] !== undefined) {
+      const parts = splitArguments(mix[2]).map(mixArgument);
+      const [a, b] = parts;
+      if (parts.length !== 2 || a === undefined || b === undefined) return undefined;
+      const [x, y] = [resolve(a.colour, seen), resolve(b.colour, seen)];
+      const share = firstShare(a.percent, b.percent);
+      if (x === undefined || y === undefined || share === null) return undefined;
+      return mixColours(mix[1] as MixSpace, x, y, share);
     }
     return undefined;
   };

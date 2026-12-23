@@ -1,4 +1,15 @@
-import type { DomainError, Job, JobId, JobStatus, JobStep, Result, StepRef, UserId } from "@fdash-app/domain";
+import type {
+  DomainError,
+  IntendedStep,
+  Job,
+  JobId,
+  JobStatus,
+  JobStep,
+  RecordedStep,
+  Result,
+  StepRef,
+  UserId,
+} from "@fdash-app/domain";
 import type { JobReport } from "../plugins.ts";
 
 export interface JobListFilter {
@@ -10,6 +21,21 @@ export interface JobListFilter {
   readonly statuses?: readonly JobStatus[];
   /** Newest first; at most this many. */
   readonly limit?: number;
+}
+
+/** Where a page of recorded steps starts and how long it is (keyset paging, F-07). */
+export interface RecordedStepPageRequest {
+  /** The last ref of the previous page; absent for the first page. */
+  readonly after?: StepRef;
+  /** Most steps in the page (at least 1). */
+  readonly limit: number;
+}
+
+/** One page of recorded steps in the store's order (ascending ref). */
+export interface RecordedStepPage {
+  readonly steps: readonly RecordedStep[];
+  /** Another page follows; ask for it with `after` set to the last ref of this one. */
+  readonly more: boolean;
 }
 
 export interface JobLogEntry {
@@ -36,11 +62,22 @@ export interface JobRepository {
 
   list(filter: JobListFilter): Promise<Result<readonly Job[], DomainError>>;
 
-  /** Records completed steps of a job in one batch. */
+  /** Records ended steps of a job in one batch; each replaces what was recorded of its ref. */
   saveSteps(jobId: JobId, steps: readonly JobStep[]): Promise<Result<void, DomainError>>;
 
-  /** Refs of steps already done or skipped, used to resume an interrupted job. */
-  completedStepRefs(jobId: JobId): Promise<Result<ReadonlySet<StepRef>, DomainError>>;
+  /**
+   * Records steps about to begin, atomic per batch. Durable when it resolves: the job changes
+   * nothing before that.
+   */
+  saveIntents(jobId: JobId, steps: readonly IntendedStep[]): Promise<Result<void, DomainError>>;
+
+  /**
+   * One page of the steps already done or skipped, and of those begun without a recorded end, used
+   * to resume an interrupted job (F-07): ascending by ref, the refs after `page.after`, at most
+   * `page.limit`. A job of millions of steps is read page by page, never as one list. Keyset paging:
+   * steps saved between two calls appear in a later page only when they sort after `after`.
+   */
+  recordedSteps(jobId: JobId, page: RecordedStepPageRequest): Promise<Result<RecordedStepPage, DomainError>>;
 
   /** Appends log lines; the store caps the number kept per job. */
   appendLogs(jobId: JobId, entries: readonly JobLogEntry[]): Promise<Result<void, DomainError>>;

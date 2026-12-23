@@ -21,4 +21,15 @@ describe.each(["fine", "coarse"] as const)("Modal on %s input", (input: InputDen
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(closed).toEqual(["closed"]);
   });
+
+  it("takes the alertdialog role for a question that interrupts", () => {
+    render(
+      <UiRoot input={input} theme="system">
+        <Modal title="Delete?" role="alertdialog" onClose={() => undefined}>
+          <p>2 files</p>
+        </Modal>
+      </UiRoot>,
+    );
+    expect(screen.getByRole("alertdialog", { name: "Delete?" }).textContent).toContain("2 files");
+  });
 });

@@ -24,6 +24,17 @@ const SYNC_MESSAGE =
 
 /** Lines of code per file (blank lines and comments not counted). */
 const MAX_LINES = { max: 300, skipBlankLines: true, skipComments: true };
+/**
+ * The app shell's hubs (m6-change-amplification B5): every shell feature passes through them, so
+ * they stay well under the general limit and are split by meaning before they fill up.
+ */
+const HUB_FILES = [
+  "apps/web/src/ui/app-shell.tsx",
+  "apps/web/src/features/shell/use-shell.ts",
+  "apps/web/src/features/shell/use-shell-context.ts",
+  "apps/web/src/ui/layouts/layout-props.ts",
+];
+const HUB_MAX_LINES = { ...MAX_LINES, max: 220 };
 
 const literalTestIds = [
   {
@@ -34,6 +45,21 @@ const literalTestIds = [
   {
     selector: "CallExpression[callee.property.name='getByTestId']:not([arguments.0.type='Literal'])",
     message: "data-testid values are string literals listed in docs/testing.md.",
+  },
+];
+// The end-to-end suite never waits for real time to pass (owner decision 2026-12-22, docs/testing.md
+// "Time and motion"): holds, minimum durations and delays move the page's clock (`page.clock`),
+// waits are for a state. No sleep by `waitForTimeout`, a timer, or a timer in a script for the page.
+// Proven by tooling/architecture/src/e2e-real-time.test.ts.
+const REAL_TIME_MESSAGE =
+  'e2e code never sleeps: move the page\'s clock (page.clock.runFor) or wait for a state (docs/testing.md "Time and motion").';
+const noRealTime = [
+  { selector: "CallExpression[callee.property.name='waitForTimeout']", message: REAL_TIME_MESSAGE },
+  { selector: "Identifier[name=/^(setTimeout|setInterval)$/]", message: REAL_TIME_MESSAGE },
+  { selector: "Literal[value=/\\b(setTimeout|setInterval|waitForTimeout)\\b/]", message: REAL_TIME_MESSAGE },
+  {
+    selector: "TemplateElement[value.raw=/\\b(setTimeout|setInterval|waitForTimeout)\\b/]",
+    message: REAL_TIME_MESSAGE,
   },
 ];
 const restrictedLocators = ["getByText", "getByTitle", "getByPlaceholder", "getByAltText"].map((type) => ({
@@ -112,6 +138,10 @@ export default tseslint.config(
     rules: { "max-lines": ["error", MAX_LINES] },
   },
   {
+    files: HUB_FILES,
+    rules: { "max-lines": ["error", HUB_MAX_LINES] },
+  },
+  {
     // Random ids come from one abstraction (decisions-log 2026-12-21): the web app's `randomUuid`
     // (`apps/web/src/infrastructure/random-uuid.ts`, reached through `Platform.newId`) and the
     // server's `IdGenerator` port. `crypto.randomUUID` is missing outside a secure context (plain
@@ -145,6 +175,7 @@ export default tseslint.config(
       "apps/server/src/**/*.ts",
       "apps/worker/src/**/*.ts",
       "apps/plugin-host/src/**/*.ts",
+      "apps/desktop/src/**/*.ts",
       "packages/core-api/src/**/*.ts",
       "packages/adapters-node/src/**/*.ts",
       "packages/job-runtime/src/**/*.ts",
@@ -181,9 +212,11 @@ export default tseslint.config(
       "playwright/no-restricted-locators": ["error", restrictedLocators],
       // Page objects assert through `expect...` methods (expectCursor, expectFolder, ...).
       "playwright/expect-expect": ["warn", { assertFunctionPatterns: ["^expect", "\\.expect[A-Z]\\w*$"] }],
+      "playwright/no-wait-for-timeout": "error",
       "no-restricted-syntax": [
         "error",
         ...literalTestIds,
+        ...noRealTime,
         { selector: "Property[key.name=/^has(Not)?Text$/]", message: TEXT_SELECTOR },
       ],
     },
@@ -195,6 +228,7 @@ export default tseslint.config(
       "no-restricted-syntax": [
         "error",
         ...literalTestIds,
+        ...noRealTime,
         { selector: "Property[key.name=/^has(Not)?Text$/]", message: TEXT_SELECTOR },
         {
           selector:

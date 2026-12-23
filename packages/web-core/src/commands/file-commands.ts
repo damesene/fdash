@@ -12,10 +12,11 @@ import { isEntryRow } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { resolveTransferTarget } from "../targets/target-resolver.ts";
 import { writableActiveFolder } from "../targets/writable-location.ts";
-import { activeTab, sameLocation } from "../workspace/workspace-state.ts";
+import { activeTab, folderOf, sameLocation } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
+import { cursorToEdited, type InlineRename, inlineRenameOf } from "./inline-rename.ts";
 
 /** An item an action applies to, with the name shown in dialogs. */
 export interface ActionItem {
@@ -31,7 +32,8 @@ export type FileAction =
       readonly targetDir: VfsPathDto;
     }
   | { readonly kind: "mkdir"; readonly parent: VfsPathDto }
-  | { readonly kind: "rename"; readonly item: ActionItem }
+  /** `inline`: edited in the row's name cell (fine input), else in the rename dialog. */
+  | { readonly kind: "rename"; readonly item: ActionItem; readonly inline?: InlineRename }
   | { readonly kind: "delete"; readonly items: readonly ActionItem[] }
   | { readonly kind: "upload"; readonly dir: VfsPathDto };
 
@@ -62,7 +64,7 @@ type FileCommand = Command<FileContext>;
 
 /** The folder shown in the active panel; `null` in the roots overview. */
 function here(context: FileContext): VfsPathDto | null {
-  return activeTab(context.workspace).location;
+  return folderOf(activeTab(context.workspace));
 }
 
 /**
@@ -121,7 +123,14 @@ export const FILE_COMMANDS: readonly FileCommand[] = [
     isEnabled: (context) => writableHere(context) && actionItems(context).length === 1,
     run: (context) => {
       const [item] = actionItems(context);
-      if (item !== undefined) context.requestAction({ kind: "rename", item });
+      if (item === undefined) return;
+      const inline = inlineRenameOf(context);
+      if (inline === null) {
+        context.requestAction({ kind: "rename", item });
+        return;
+      }
+      cursorToEdited(context, inline);
+      context.requestAction({ kind: "rename", item, inline });
     },
   },
   {

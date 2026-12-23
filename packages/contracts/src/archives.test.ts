@@ -114,7 +114,7 @@ describe("plugin operations on the wire", () => {
             serverEntry: "server.js",
           },
         ],
-        completedSteps: [],
+        recordedSteps: [],
         verifyCrossDeviceMoveWithChecksum: false,
       },
     };

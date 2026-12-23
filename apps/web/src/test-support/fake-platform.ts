@@ -25,15 +25,20 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
     },
     history: new MemoryNavigationHistory(),
     copyText: () => Promise.resolve(true),
+    showFolderInTitle: () => undefined,
     now: () => 0,
     newId: () => {
       nextId += 1;
       return `id-${String(nextId)}`;
     },
+    themeTokens: () => ({}),
+    desktopVersion: undefined,
+    followTheme: () => undefined,
     connectFrame: () => ({
       token: "fake-frame-token-0123456789",
       post: () => undefined,
       theme: () => ({}),
+      frameSize: () => ({ width: 0, height: 0, devicePixelRatio: 1 }),
       close: () => undefined,
     }),
     ...overrides,

@@ -26,6 +26,7 @@ function events(): FileActionEvents & { readonly log: string[] } {
     onAbandoned: (action) => void log.push(`abandoned ${action.kind}`),
     onFailed: (error) => void log.push(`failed ${error.message}`),
     onUploadBusy: () => void log.push("upload busy"),
+    onUploadTooLarge: (name, maxBytes) => void log.push(`upload too large ${name ?? "?"} ${maxBytes}`),
   };
 }
 
@@ -77,7 +78,7 @@ function uploadClient(overrides: Record<string, unknown> = {}) {
   const created: { files: { path: string[] }[]; folders: string[][] }[] = [];
   const sent: string[] = [];
   const client = {
-    createUploadJob: vi.fn(async (body: (typeof created)[number]) => {
+    createUploadJob: vi.fn(async ({ body }: { body: (typeof created)[number] }) => {
       created.push(body);
       return { ok: true, value: { outcome: "started", job: uploadJob } };
     }),

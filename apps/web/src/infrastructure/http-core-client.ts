@@ -1,17 +1,10 @@
-import {
-  API_PREFIX,
-  encodeQuery,
-  type JobAnswerDto,
-  type JobStatusDto,
-  type RestartMode,
-  type RouteBody,
-  routes,
-  type VfsPathDto,
-} from "@fdash-app/contracts";
-import type { CallOptions, CoreClient, CoreSignal, ServerVersions, UploadFile } from "@fdash-app/web-core";
-import { HttpPluginCalls } from "./http-plugin-calls.ts";
+import { API_PREFIX, encodeQuery, routes, type VfsPathDto } from "@fdash-app/contracts";
+import type { CallOptions, CoreClient, CoreSignal, ServerVersions } from "@fdash-app/web-core";
+import { type FetchFunction, HttpRouteTransport } from "./http-route-transport.ts";
 import { randomUuid } from "./random-uuid.ts";
-import { type FetchFunction, RouteCaller } from "./route-caller.ts";
+import { RouteCaller } from "./route-caller.ts";
+import { routeCalls } from "./route-calls.ts";
+import type { RouteTransport } from "./route-transport.ts";
 
 /** Where live events come from; `BrowserEventStream` in the browser. */
 export interface EventStream {
@@ -22,8 +15,11 @@ export interface EventStream {
 }
 
 export interface HttpCoreClientOptions {
+  /** Where the API lives; URLs handed to the UI (content, plugin pages) are made from it. */
   readonly baseUrl?: string;
   readonly fetch?: FetchFunction;
+  /** How JSON routes reach the core; HTTP at `baseUrl` with `fetch` by default (the desktop app: IPC). */
+  readonly transport?: RouteTransport;
   readonly events?: EventStream;
   /** A fresh idempotency key (ADR-0017); {@link randomUuid} by default. */
   readonly newKey?: () => string;
@@ -35,266 +31,78 @@ export interface HttpCoreClientOptions {
 }
 
 /**
- * `CoreClient` over HTTP (and, from M1, a WebSocket). Every request goes through a
- * {@link RouteCaller}, which validates the response against the same contract the server uses.
+ * `CoreClient` over the contracts: HTTP and a WebSocket in the browser; in the desktop app the same
+ * client with an IPC route transport and event stream (`desktop/desktop-core-client.ts`), its URLs
+ * served by the `fdash:` scheme. Every JSON route is a call derived from the `routes` table
+ * (`routeCalls`, B7) through a {@link RouteCaller}, which validates the response against the same
+ * contract the server uses; written here are only what is not a JSON call (URLs, raw uploads,
+ * events) and the hand-written `pluginFileUrl`.
  */
-export class HttpCoreClient extends HttpPluginCalls implements CoreClient {
-  readonly #baseUrl: string;
-  readonly #caller: RouteCaller;
-  readonly #versionListeners: ((versions: ServerVersions) => void)[];
-  readonly #events: EventStream | undefined;
-  readonly #pageUrl: string | undefined;
+export function createHttpCoreClient(options: HttpCoreClientOptions = {}): CoreClient {
+  const versionListeners: ((versions: ServerVersions) => void)[] = [];
+  const onVersions = (versions: ServerVersions) => {
+    for (const listener of versionListeners) listener(versions);
+  };
+  const baseUrl = options.baseUrl ?? "";
+  const pageUrl = options.pageUrl ?? globalThis.location?.href;
+  const caller = new RouteCaller({
+    transport:
+      options.transport ??
+      new HttpRouteTransport({ baseUrl, fetch: options.fetch ?? ((input, init) => fetch(input, init)) }),
+    newKey: options.newKey ?? (() => randomUuid()),
+    onVersions,
+  });
+  const events = options.events;
+  events?.onVersions(onVersions);
+  /** A URL to the API made absolute against the page: a sandboxed page reads it too. */
+  const absolute = (relative: string) => (pageUrl === undefined ? relative : new URL(relative, pageUrl).href);
+  const notABrowserFile = {
+    ok: false as const,
+    error: { kind: "protocol" as const, message: "Not a browser file" },
+  };
 
-  constructor(options: HttpCoreClientOptions = {}) {
-    const versionListeners: ((versions: ServerVersions) => void)[] = [];
-    const onVersions = (versions: ServerVersions) => {
-      for (const listener of versionListeners) listener(versions);
-    };
-    const baseUrl = options.baseUrl ?? "";
-    const caller = new RouteCaller({
-      baseUrl,
-      fetch: options.fetch ?? ((input, init) => fetch(input, init)),
-      newKey: options.newKey ?? (() => randomUuid()),
-      onVersions,
-    });
-    super(caller);
-    this.#versionListeners = versionListeners;
-    this.#pageUrl = options.pageUrl ?? globalThis.location?.href;
-    this.#baseUrl = baseUrl;
-    this.#caller = caller;
-    this.#events = options.events;
-    this.#events?.onVersions(onVersions);
-  }
-
-  onServerVersions(listener: (versions: ServerVersions) => void): void {
-    this.#versionListeners.push(listener);
-  }
-
-  subscribe(listener: (signal: CoreSignal) => void): () => void {
-    return this.#events?.subscribe(listener) ?? (() => undefined);
-  }
-
-  health() {
-    return this.#caller.call(routes.health);
-  }
-
-  me() {
-    return this.#caller.call(routes.me);
-  }
-
-  listRoots() {
-    return this.#caller.call(routes.listRoots);
-  }
-
-  listMountProviders(source: string) {
-    return this.#caller.call(routes.listMountProviders, { query: { source } });
-  }
-
-  openMount(source: VfsPathDto, providerId?: string) {
-    return this.#caller.call(routes.openMount, {
-      body: providerId === undefined ? { source } : { source, providerId },
-    });
-  }
-
-  reportMountsInUse(paths: readonly VfsPathDto[]): void {
-    this.#events?.reportMountsInUse(paths);
-  }
-
-  getRoot(path: string, options: CallOptions = {}) {
-    return this.#caller.call(routes.getRoot, { query: { path }, signal: options.signal });
-  }
-
-  listDirectory(
-    path: string,
-    options: { readonly showHidden?: boolean; readonly cursor?: string; readonly filter?: string } = {},
-  ) {
-    return this.#caller.call(routes.listDirectory, {
-      query: {
-        path,
-        hidden: options.showHidden === true ? "true" : undefined,
-        cursor: options.cursor,
-        filter: options.filter,
-      },
-    });
-  }
-
-  stat(path: string, options: CallOptions = {}) {
-    return this.#caller.call(routes.stat, { query: { path }, signal: options.signal });
-  }
-
-  parsePath(path: string, options: CallOptions = {}) {
-    return this.#caller.call(routes.parsePath, { query: { path }, signal: options.signal });
-  }
-
-  getSettings() {
-    return this.#caller.call(routes.getSettings);
-  }
-
-  updateSettings(patch: RouteBody<typeof routes.updateSettings>, baseRevision: number) {
-    return this.#caller.call(routes.updateSettings, { body: patch, revision: baseRevision });
-  }
-
-  getUserData(key: string) {
-    return this.#caller.call(routes.getUserData, { params: { key } });
-  }
-
-  saveUserDocument(key: string, value: unknown, baseRevision: number) {
-    return this.#caller.call(routes.saveUserDocument, {
-      params: { key },
-      body: { value },
-      revision: baseRevision,
-    });
-  }
-
-  saveUserDataItem(key: string, id: string, value: unknown, baseRevision?: number) {
-    return this.#caller.call(routes.saveUserDataItem, {
-      params: { key, id },
-      body: { value },
-      ...(baseRevision === undefined ? {} : { revision: baseRevision }),
-    });
-  }
-
-  deleteUserDataItem(key: string, id: string, baseRevision: number) {
-    return this.#caller.call(routes.deleteUserDataItem, { params: { key, id }, revision: baseRevision });
-  }
-
-  contentUrl(path: string, disposition: "inline" | "attachment"): string {
-    return `${this.#baseUrl}${API_PREFIX}${routes.content.path}${encodeQuery({ path, disposition })}`;
-  }
-
-  pluginAssetUrl(pluginId: string, version: string, file: string): string {
-    const parts = [pluginId, version].map(encodeURIComponent).join("/");
-    const encodedFile = file.split("/").map(encodeURIComponent).join("/");
-    return `${this.#baseUrl}${API_PREFIX}/plugins/${parts}/assets/${encodedFile}`;
-  }
-
-  async pluginFileUrl(pluginId: string, path: string) {
-    const granted = await this.#caller.call(routes.pluginFileUrl, {
-      params: { id: pluginId },
-      query: { path },
-    });
-    if (!granted.ok) return granted;
-    const relative = `${this.#baseUrl}${API_PREFIX}${routes.capabilityContent.path}${encodeQuery({ token: granted.value.token })}`;
-    const url = this.#pageUrl === undefined ? relative : new URL(relative, this.#pageUrl).href;
-    return { ok: true as const, value: { url, expiresInSeconds: granted.value.expiresInSeconds } };
-  }
-
-  transferPlan(request: RouteBody<typeof routes.transferPlan>, options: CallOptions = {}) {
-    return this.#caller.call(routes.transferPlan, { body: request, signal: options.signal });
-  }
-
-  mkdirPlan(request: RouteBody<typeof routes.mkdirPlan>, options: CallOptions = {}) {
-    return this.#caller.call(routes.mkdirPlan, { body: request, signal: options.signal });
-  }
-
-  foldersPlan(request: RouteBody<typeof routes.foldersPlan>, options: CallOptions = {}) {
-    return this.#caller.call(routes.foldersPlan, { body: request, signal: options.signal });
-  }
-
-  renamePlan(request: RouteBody<typeof routes.renamePlan>, options: CallOptions = {}) {
-    return this.#caller.call(routes.renamePlan, { body: request, signal: options.signal });
-  }
-
-  deletePlan(request: RouteBody<typeof routes.deletePlan>, options: CallOptions = {}) {
-    return this.#caller.call(routes.deletePlan, { body: request, signal: options.signal });
-  }
-
-  discardPlan(id: string) {
-    return this.#caller.call(routes.discardPlan, { params: { id } });
-  }
-
-  getPlan(id: string) {
-    return this.#caller.call(routes.getPlan, { params: { id } });
-  }
-
-  getJobReport(id: string) {
-    return this.#caller.call(routes.getJobReport, { params: { id } });
-  }
-
-  submitJob(request: RouteBody<typeof routes.submitJob>, options: CallOptions = {}) {
-    return this.#caller.call(routes.submitJob, { body: request, signal: options.signal });
-  }
-
-  createDraft(request: RouteBody<typeof routes.createDraft>, options: CallOptions = {}) {
-    return this.#caller.call(routes.createDraft, { body: request, signal: options.signal });
-  }
-
-  addToDraft(id: string, request: RouteBody<typeof routes.addToDraft>, options: CallOptions = {}) {
-    return this.#caller.call(routes.addToDraft, { params: { id }, body: request, signal: options.signal });
-  }
-
-  pasteDraft(id: string, request: RouteBody<typeof routes.pasteDraft>, options: CallOptions = {}) {
-    return this.#caller.call(routes.pasteDraft, { params: { id }, body: request, signal: options.signal });
-  }
-
-  startDraft(id: string, request: RouteBody<typeof routes.startDraft>, options: CallOptions = {}) {
-    return this.#caller.call(routes.startDraft, { params: { id }, body: request, signal: options.signal });
-  }
-
-  listJobs(statuses?: readonly JobStatusDto[]) {
-    return this.#caller.call(routes.listJobs, { query: { status: statuses?.join(",") } });
-  }
-
-  getJob(id: string) {
-    return this.#caller.call(routes.getJob, { params: { id } });
-  }
-
-  cancelJob(id: string) {
-    return this.#caller.call(routes.cancelJob, { params: { id } });
-  }
-
-  answerJob(id: string, answer: JobAnswerDto, options: CallOptions = {}) {
-    return this.#caller.call(routes.answerJob, { params: { id }, body: answer, signal: options.signal });
-  }
-
-  resumeJob(id: string) {
-    return this.#caller.call(routes.resumeJob, { params: { id } });
-  }
-
-  retryJob(id: string) {
-    return this.#caller.call(routes.retryJob, { params: { id } });
-  }
-
-  discardJob(id: string) {
-    return this.#caller.call(routes.discardJob, { params: { id } });
-  }
-
-  clearFinishedJobs() {
-    return this.#caller.call(routes.clearFinishedJobs, {});
-  }
-
-  getRestartState() {
-    return this.#caller.call(routes.getRestartState);
-  }
-
-  requestRestart(mode: RestartMode) {
-    return this.#caller.call(routes.requestRestart, { body: { mode } });
-  }
-
-  cancelRestart() {
-    return this.#caller.call(routes.cancelRestart, {});
-  }
-
-  createUploadJob(request: RouteBody<typeof routes.createUploadJob>, options: CallOptions = {}) {
-    return this.#caller.call(routes.createUploadJob, { body: request, signal: options.signal });
-  }
-
-  createDownloadJob(request: RouteBody<typeof routes.createDownloadJob>, options: CallOptions = {}) {
-    return this.#caller.call(routes.createDownloadJob, { body: request, signal: options.signal });
-  }
-
-  downloadJobUrl(id: string): string {
-    return `${this.#baseUrl}${API_PREFIX}/jobs/${encodeURIComponent(id)}/download`;
-  }
-
-  async sendUploadFile(id: string, index: number, file: UploadFile, options: CallOptions = {}) {
-    if (!(file instanceof Blob)) {
-      return { ok: false as const, error: { kind: "protocol" as const, message: "Not a browser file" } };
-    }
-    return this.#caller.call(routes.sendUploadFile, {
-      params: { id, index: String(index) },
-      raw: file,
-      signal: options.signal,
-    });
-  }
+  return {
+    ...routeCalls(caller),
+    onServerVersions: (listener) => {
+      versionListeners.push(listener);
+    },
+    subscribe: (listener) => events?.subscribe(listener) ?? (() => undefined),
+    reportMountsInUse: (paths) => events?.reportMountsInUse(paths),
+    contentUrl: (path, disposition) =>
+      `${baseUrl}${API_PREFIX}${routes.content.path}${encodeQuery({ path, disposition })}`,
+    // Absolute like `pluginFileUrl`: a viewer page (an opaque origin) reads it too (ADR-0034).
+    renditionUrl: (token) =>
+      absolute(`${baseUrl}${API_PREFIX}${routes.renditionContent.path}${encodeQuery({ token })}`),
+    pluginAssetUrl: (pluginId, version, file) => {
+      const parts = [pluginId, version].map(encodeURIComponent).join("/");
+      const encodedFile = file.split("/").map(encodeURIComponent).join("/");
+      return `${baseUrl}${API_PREFIX}/plugins/${parts}/assets/${encodedFile}`;
+    },
+    pluginFileUrl: async (pluginId, path) => {
+      const granted = await caller.call(routes.pluginFileUrl, { params: { id: pluginId }, query: { path } });
+      if (!granted.ok) return granted;
+      const { token, expiresInSeconds } = granted.value;
+      const url = absolute(
+        `${baseUrl}${API_PREFIX}${routes.capabilityContent.path}${encodeQuery({ token })}`,
+      );
+      return { ok: true as const, value: { url, expiresInSeconds } };
+    },
+    installPlugin: async (file, callOptions: CallOptions = {}) =>
+      file instanceof Blob
+        ? caller.call(routes.installPlugin, {
+            query: { name: file.name },
+            raw: file,
+            signal: callOptions.signal,
+          })
+        : notABrowserFile,
+    downloadJobUrl: (id) => `${baseUrl}${API_PREFIX}/jobs/${encodeURIComponent(id)}/download`,
+    sendUploadFile: async (id, index, file, callOptions: CallOptions = {}) =>
+      file instanceof Blob
+        ? caller.call(routes.sendUploadFile, {
+            params: { id, index: String(index) },
+            raw: file,
+            signal: callOptions.signal,
+          })
+        : notABrowserFile,
+  };
 }

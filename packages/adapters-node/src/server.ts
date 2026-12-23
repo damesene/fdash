@@ -9,3 +9,4 @@ export { SqlitePluginKvStore } from "./persistence/sqlite/sqlite-plugin-kv-store
 export { MemoryPlanStore, type MemoryPlanStoreOptions } from "./plans/memory-plan-store.ts";
 export { JsonPluginSettingsRepository } from "./plugins/json-plugin-settings-repository.ts";
 export { JsonPluginStateRepository } from "./plugins/json-plugin-state-repository.ts";
+export { FsRenditionCache, type FsRenditionCacheOptions } from "./renditions/fs-rendition-cache.ts";

@@ -156,6 +156,43 @@ export class CoreTraffic {
     };
   }
 
+  /**
+   * Fails the reads of file content by capability URL (`/fs/cap`, what viewer pages fetch) as a
+   * dropped connection would, until `restore` (m6-plan item 16).
+   */
+  async dropContentReads(): Promise<{ readonly restore: () => Promise<void> }> {
+    const matches = (url: URL) => url.pathname === "/api/v1/fs/cap";
+    const drop = (route: Route) => route.abort("connectionreset");
+    await this.#page.route(matches, drop);
+    return { restore: () => this.#page.unroute(matches, drop) };
+  }
+
+  /**
+   * The first content read (`/fs/cap`) from now on is answered 403, as the core answers a content
+   * URL that has expired or that a restarted server no longer knows (with CORS, so a viewer page
+   * sees the status); later reads go through. `expired()` says whether it happened.
+   */
+  async expireContentUrlOnce(): Promise<{ readonly expired: () => boolean }> {
+    let expired = false;
+    await this.#page.route(
+      (url) => url.pathname === "/api/v1/fs/cap",
+      async (route) => {
+        if (expired || route.request().method() === "OPTIONS") {
+          await route.continue();
+          return;
+        }
+        expired = true;
+        await route.fulfill({
+          status: 403,
+          headers: { "access-control-allow-origin": "*" },
+          contentType: "application/json",
+          body: JSON.stringify({ code: "PERMISSION_DENIED", message: "This link has expired." }),
+        });
+      },
+    );
+    return { expired: () => expired };
+  }
+
   /** Counts the page's requests to the core API path `path` from now on (call `count()` to read). */
   async countRequests(path: string): Promise<{ readonly count: () => number }> {
     let count = 0;

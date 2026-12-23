@@ -1,6 +1,7 @@
 import type {
   DomainError,
   DownloadRun,
+  IntendedStep,
   Job,
   JobProgress,
   JobResult,
@@ -12,7 +13,7 @@ import type {
 } from "@fdash-app/domain";
 import type { JobAnswer, JobQuestion } from "../jobs.ts";
 import type { PluginTaskOutput } from "../plugins.ts";
-import type { JobLogEntry } from "./job-repository.ts";
+import type { JobLogEntry, RecordedStepPage, RecordedStepPageRequest } from "./job-repository.ts";
 import type { IncomingBinaryStream } from "./message-transport.ts";
 import type { PluginHostSpec } from "./plugin-host-pool.ts";
 
@@ -34,6 +35,11 @@ export type WorkerEvent =
   | { readonly type: "progress"; readonly progress: JobProgress }
   | { readonly type: "stepStarted"; readonly ref: StepRef; readonly current?: VfsPath }
   | { readonly type: "stepsDone"; readonly steps: readonly JobStep[] }
+  /**
+   * Steps the worker is about to begin. It waits for `WorkerHandle.intentsRecorded` with `batch`
+   * before it changes anything.
+   */
+  | { readonly type: "stepsIntended"; readonly batch: number; readonly steps: readonly IntendedStep[] }
   | { readonly type: "question"; readonly question: JobQuestion }
   /** The file of a download job begins; its bytes come on `stream` (ADR-0033). */
   | { readonly type: "download"; readonly stream: IncomingBinaryStream }
@@ -56,14 +62,25 @@ export type WorkerEvent =
 
 export interface WorkerStartRequest {
   readonly job: Job;
-  /** Steps completed in earlier attempts, skipped on resume. Empty for a first run. */
-  readonly completedSteps: ReadonlySet<StepRef>;
+  /**
+   * What earlier attempts recorded about their steps (done, skipped, or begun without a known end),
+   * read page by page as the worker asks (F-07); `NO_RECORDED_STEPS` for a first run.
+   */
+  readonly recordedSteps: RecordedStepSource;
   /** What a `pluginTask` job needs to run its plugin (required for that kind). */
   readonly pluginTask?: PluginTaskLaunch;
   /** The plugins a plan job's mounts and plugin operations need (absent when it needs none). */
   readonly planPlugins?: PlanPluginsLaunch;
   /** What a `download` job runs (required for that kind, ADR-0033). */
   readonly download?: DownloadLaunch;
+}
+
+/**
+ * Where a worker's recorded steps come from: pages in keyset order (F-07), read only when the
+ * worker asks, so a resume after millions of steps never holds them all in the server.
+ */
+export interface RecordedStepSource {
+  page(request: RecordedStepPageRequest): Promise<Result<RecordedStepPage, DomainError>>;
 }
 
 /**
@@ -110,6 +127,16 @@ export interface WorkerHandle {
   /** Forwards an answer to the worker's pending question. */
   answer(answer: JobAnswer): void;
 
+  /** Tells the worker that the steps of a `stepsIntended` event are stored, so it may begin them. */
+  intentsRecorded(batch: number): void;
+
+  /**
+   * Ends the worker for a restart: it is asked to stop, so it reports the steps it finished and
+   * removes its partial file, and is killed when it does not within a short grace period. Resolves
+   * once it has exited; its events arrive before that.
+   */
+  stop(): Promise<void>;
+
   /** Kills the worker's whole process group immediately. Resolves once it has exited. */
   kill(): Promise<void>;
 }
@@ -131,7 +158,9 @@ export interface WorkerHandle {
  *   outputs use `stepStarted` partial files (STATUS C-70).
  * - A `download` job's worker announces its file's stream once (`download`), which is handed on as
  *   the `download` event; a second one, or one of another kind of job, is a protocol error.
- * - Steps completed in earlier attempts reach the worker page by page, as it asks (F-07).
+ * - Steps recorded in earlier attempts reach the worker page by page, as it asks (F-07): the pool
+ *   reads each page from `recordedSteps` only then. A page that cannot be read fails the job
+ *   (`result` with the error, then the worker is killed).
  * - Temporary files announced by `stepStarted` are removed through
  *   the root's `VfsProvider` when the worker is killed or crashes, every one whose step was not
  *   reported done. The pool accepts an announced file only when `isPartialFileFor(path, jobId)`

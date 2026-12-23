@@ -5,6 +5,7 @@
 
 import { isParentName } from "../listing/parent-row-name.ts";
 import { leaveMounts } from "./mounts.ts";
+import { copyTab, moveTab } from "./tab-move.ts";
 import { replaceTabs, restoreTabs } from "./tab-replace.ts";
 import { trailAfter } from "./trail.ts";
 import {
@@ -14,6 +15,7 @@ import {
   type PanelIndex,
   type PanelState,
   panelOf,
+  replacedPanel,
   type SelectMode,
   type SortSpec,
   sameLocation,
@@ -85,7 +87,8 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
       if (panelIndex === undefined) return state;
       return updatePanel(state, panelIndex, (panel) => {
         const index = panel.tabs.findIndex((tab) => tab.id === action.tabId);
-        if (panel.tabs.length <= 1 || panel.tabs[index]?.locked === true) return panel;
+        if (panel.tabs[index]?.locked === true) return panel;
+        if (panel.tabs.length <= 1) return replacedPanel(state, panel, action.replacement) ?? panel;
         const tabs = panel.tabs.filter((tab) => tab.id !== action.tabId);
         if (panel.activeTabId !== action.tabId) return { ...panel, tabs };
         // The neighbour to the right takes over, or the one to the left at the end.
@@ -116,6 +119,10 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
         return { ...panel, tabs, activeTabId: copy.id };
       });
     }
+    case "moveTab":
+      return moveTab(state, action);
+    case "copyTab":
+      return copyTab(state, action);
     case "replaceTabs":
       return replaceTabs(state, action);
     case "restoreTabs":

@@ -7,7 +7,9 @@
   "include": [
     ".",
     "../playwright.config.ts",
+    "../playwright.electron.config.ts",
     "../packages/web-core/src/gestures/gesture-constants.ts",
+    "../packages/web-core/src/status/status-messages.ts",
     "../packages/ui-kit/src/density.ts"
   ]
 }

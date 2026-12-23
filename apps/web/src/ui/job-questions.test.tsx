@@ -198,7 +198,7 @@ describe("JobQuestions with the jobs list", () => {
     let signal: AbortSignal | undefined;
     let settle: (value: unknown) => void = () => undefined;
     const answerJob = vi.fn(
-      (_id: string, _answer: unknown, options: { signal: AbortSignal }) =>
+      (_request: unknown, options: { signal: AbortSignal }) =>
         new Promise((resolve) => {
           signal = options.signal;
           settle = resolve;

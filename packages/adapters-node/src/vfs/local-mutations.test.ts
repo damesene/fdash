@@ -22,6 +22,7 @@ import {
   VfsPath,
 } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { POSIX_NAMES, SYMLINKS } from "../test-support/platform.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { LocalRootRegistry, probeWritableRoot } from "./local-root-registry.ts";
 import { LocalVfsProvider } from "./local-vfs-provider.ts";
@@ -69,23 +70,40 @@ describe("LocalVfsProvider mutations", () => {
     expect(code(await provider.mkdir(VfsPath.root(rootId)))).toBe("VALIDATION_ERROR");
   });
 
-  it("writes a file with its mtime and mode, also under a name that is not UTF-8", async () => {
-    unwrap(
-      await provider.write(path("docs").child(bytesName), chunks("hello ", "world"), {
-        overwrite: false,
-        mtimeMs: 1_600_000_000_000,
-        mode: 0o640,
-      }),
-    );
-    const raw = Buffer.concat([
-      Buffer.from(join(dir, "docs")),
-      Buffer.from("/"),
-      Buffer.from([0x6e, 0xff, 0x2e, 0x74]),
-    ]);
-    expect(readFileSync(raw, "utf8")).toBe("hello world");
-    expect(statSync(raw).mtimeMs).toBe(1_600_000_000_000);
-    expect(statSync(raw).mode & 0o777).toBe(0o640);
-  });
+  it.skipIf(POSIX_NAMES)(
+    "writes a file with its mtime, and refuses a name that is not UTF-8 (Windows)",
+    async () => {
+      const options = { overwrite: false, mtimeMs: 1_600_000_000_000 };
+      unwrap(await provider.write(path("docs", "n.t"), chunks("hello ", "world"), options));
+      expect(readFileSync(join(dir, "docs", "n.t"), "utf8")).toBe("hello world");
+      expect(statSync(join(dir, "docs", "n.t")).mtimeMs).toBe(1_600_000_000_000);
+      expect(code(await provider.write(path("docs").child(bytesName), chunks("x"), options))).toBe(
+        "INVALID_NAME",
+      );
+      expect(readdirSync(join(dir, "docs")).sort()).toEqual(["a.txt", "n.t"]);
+    },
+  );
+
+  it.runIf(POSIX_NAMES)(
+    "writes a file with its mtime and mode, also under a name that is not UTF-8",
+    async () => {
+      unwrap(
+        await provider.write(path("docs").child(bytesName), chunks("hello ", "world"), {
+          overwrite: false,
+          mtimeMs: 1_600_000_000_000,
+          mode: 0o640,
+        }),
+      );
+      const raw = Buffer.concat([
+        Buffer.from(join(dir, "docs")),
+        Buffer.from("/"),
+        Buffer.from([0x6e, 0xff, 0x2e, 0x74]),
+      ]);
+      expect(readFileSync(raw, "utf8")).toBe("hello world");
+      expect(statSync(raw).mtimeMs).toBe(1_600_000_000_000);
+      expect(statSync(raw).mode & 0o777).toBe(0o640);
+    },
+  );
 
   it("replaces a file only with overwrite, never a folder, and leaves nothing behind on failure", async () => {
     expect(code(await provider.write(path("docs", "a.txt"), chunks("b"), { overwrite: false }))).toBe(
@@ -138,7 +156,7 @@ describe("LocalVfsProvider mutations", () => {
     expect(code(await readOnly.remove(path("docs"), { recursive: true }))).toBe("ROOT_READ_ONLY");
   });
 
-  it("never writes through a symlink that leads out of the root", async () => {
+  it.runIf(SYMLINKS)("never writes through a symlink that leads out of the root", async () => {
     symlinkSync(outside, join(dir, "escape"));
     expect(code(await provider.write(path("escape", "x.txt"), chunks("x"), { overwrite: false }))).toBe(
       "OUTSIDE_ROOT",
@@ -152,7 +170,7 @@ describe("LocalVfsProvider mutations", () => {
     expect(readdirSync(outside)).toEqual([]);
   });
 
-  it("keeps confined changes away from symlinks inside the confinement", async () => {
+  it.runIf(SYMLINKS)("keeps confined changes away from symlinks inside the confinement", async () => {
     mkdirSync(join(dir, "out", "real"), { recursive: true });
     symlinkSync(join(dir, "docs"), join(dir, "out", "linked"));
     const confineTo = path("out");
@@ -234,10 +252,14 @@ describe("LocalVfsProvider mutations", () => {
     writeFileSync(join(outside, "keep.txt"), "keep");
     mkdirSync(join(dir, "tree", "deep"), { recursive: true });
     writeFileSync(
-      Buffer.concat([Buffer.from(join(dir, "tree", "deep")), Buffer.from("/"), Buffer.from([0xff])]),
+      Buffer.concat([
+        Buffer.from(join(dir, "tree", "deep")),
+        Buffer.from("/"),
+        Buffer.from([POSIX_NAMES ? 0xff : 0x78]),
+      ]),
       "x",
     );
-    symlinkSync(outside, join(dir, "tree", "to-outside"));
+    if (SYMLINKS) symlinkSync(outside, join(dir, "tree", "to-outside"));
     const notEmpty = await provider.remove(path("tree"), { recursive: false });
     expect(!notEmpty.ok && notEmpty.error.details).toMatchObject({ reason: "notEmpty" });
     unwrap(await provider.remove(path("tree"), { recursive: true }));
@@ -247,7 +269,26 @@ describe("LocalVfsProvider mutations", () => {
     expect(code(await provider.remove(path("docs", "a.txt"), { recursive: false }))).toBe("NOT_FOUND");
   });
 
-  it("creates relative symlinks to targets in the same root only", async () => {
+  it("works below a path longer than the 260 characters Windows programs are limited to", async () => {
+    const names = Array.from({ length: 8 }, (_, index) => `folder ${index} ${"x".repeat(40)}`);
+    for (let depth = 1; depth <= names.length; depth++) {
+      unwrap(await provider.mkdir(path(...names.slice(0, depth))));
+    }
+    expect(join(dir, ...names).length).toBeGreaterThan(260);
+    unwrap(await provider.write(path(...names, "a.txt"), chunks("deep"), { overwrite: false }));
+    unwrap(await provider.rename(path(...names, "a.txt"), path(...names, "b.txt"), { overwrite: false }));
+    const listed = unwrap(await provider.list(path(...names)));
+    expect(listed.entries.map((entry) => entry.name)).toEqual(["b.txt"]);
+    let text = "";
+    for await (const chunk of unwrap(await provider.read(path(...names, "b.txt")))) {
+      text += new TextDecoder().decode(chunk);
+    }
+    expect(text).toBe("deep");
+    unwrap(await provider.remove(path(names[0] ?? ""), { recursive: true }));
+    expect(readdirSync(dir)).toEqual(["docs"]);
+  });
+
+  it.runIf(SYMLINKS)("creates relative symlinks to targets in the same root only", async () => {
     unwrap(await provider.symlink(path("docs", "link"), path("docs", "a.txt")));
     expect(readlinkSync(join(dir, "docs", "link"))).toBe("a.txt");
     unwrap(await provider.symlink(path("docs", "up"), path("other", "x")));
@@ -274,7 +315,8 @@ describe("LocalRootRegistry changes", () => {
 
   it("probes a writable root in a folder it removes again", async () => {
     const probed = await probeWritableRoot(temp.path);
-    expect(probed.supportsSymlinks).toBe(true);
+    // On Windows it depends on the rights of the user.
+    if (SYMLINKS) expect(probed.supportsSymlinks).toBe(true);
     expect(probed.supportsPosixPermissions).toBe(process.getuid?.() !== undefined);
     expect(typeof probed.caseSensitive).toBe("boolean");
     expect(readdirSync(temp.path)).toEqual([]);

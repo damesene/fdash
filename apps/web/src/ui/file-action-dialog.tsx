@@ -1,12 +1,16 @@
 import { type ConflictPolicyDto, formatPathText } from "@fdash-app/contracts";
-import { Button, Dialog, Field, FormError, Input, Select } from "@fdash-app/ui-kit";
+import { Button, Field, FormError, Input, Modal, Select } from "@fdash-app/ui-kit";
 import { editableName, parseEditedName, sameSegment } from "@fdash-app/web-core";
-import type { TFunction } from "i18next";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { errorText } from "../features/errors/error-text.ts";
+import { actionErrorText } from "../features/files/action-error-text.ts";
 import type { DialogAction } from "../features/files/file-actions.ts";
-import type { ActionError, DialogInput, useFileActions } from "../features/files/use-file-actions.ts";
+import {
+  type ActionError,
+  type DialogInput,
+  isInlineRename,
+  type useFileActions,
+} from "../features/files/use-file-actions.ts";
 
 export interface FileActionDialogProps {
   readonly action: DialogAction;
@@ -23,12 +27,6 @@ const LISTED = 8;
 
 /** The list of items a dialog acts on: bulleted, scrolling when long. */
 const ITEMS = "m-0 max-h-48 list-disc overflow-auto pl-5";
-
-function actionErrorText(t: TFunction, error: ActionError): string {
-  if (error.kind === "core") return errorText(t, error.error);
-  if (error.kind === "targetNotFolder") return t("fileActions.targetNotFolder", { path: error.path });
-  return t("fileActions.sameFolder");
-}
 
 /**
  * Asks for what a file command needs: confirmation, a conflict policy, the target folder or a name
@@ -65,7 +63,7 @@ export function FileActionDialog({
   const title = t(`fileActions.${action.kind === "transfer" ? action.mode : action.kind}.title`);
   const confirmLabel = t(`fileActions.${action.kind === "transfer" ? action.mode : action.kind}.confirm`);
   return (
-    <Dialog
+    <Modal
       title={title}
       onClose={onClose}
       {...(action.kind === "delete" ? { role: "alertdialog" as const } : {})}
@@ -151,7 +149,7 @@ export function FileActionDialog({
       ) : null}
       {initialName.escaped ? <p id={hintId}>{t("fileActions.escapedName")}</p> : null}
       {error === null ? null : <FormError>{actionErrorText(t, error)}</FormError>}
-    </Dialog>
+    </Modal>
   );
 }
 
@@ -167,7 +165,7 @@ interface UploadConflictDialogProps {
 function UploadConflictDialog({ names, onChoose }: UploadConflictDialogProps) {
   const { t } = useTranslation();
   return (
-    <Dialog
+    <Modal
       title={t("upload.conflictTitle")}
       onClose={() => onChoose("skip")}
       actions={(["skip", "rename", "overwrite"] as const).map((choice) => (
@@ -183,7 +181,7 @@ function UploadConflictDialog({ names, onChoose }: UploadConflictDialogProps) {
         ))}
         {names.length > LISTED ? <li>{t("fileActions.more", { count: names.length - LISTED })}</li> : null}
       </ul>
-    </Dialog>
+    </Modal>
   );
 }
 
@@ -196,6 +194,8 @@ export function FileDialogs({
   readonly defaultPolicy: ConflictPolicyDto;
 }) {
   const { dialog } = files;
+  // A rename on fine input is edited in its row (`useInlineRename`), not in a dialog.
+  if (isInlineRename(dialog)) return null;
   if (dialog?.kind === "action") {
     return (
       <FileActionDialog

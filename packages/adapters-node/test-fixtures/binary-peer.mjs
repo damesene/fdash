@@ -5,10 +5,23 @@ import { connectToParent } from "../src/process/parent-transport.ts";
 setTimeout(() => process.exit(3), 60_000).unref();
 
 const CHUNK = 1 << 20;
-const patternAt = (offset) => Math.floor(offset / CHUNK) % 251;
+// Content pattern: 64 KiB segment n holds the byte n % 251. Every chunk sent is a view of one
+// buffer made at start (as the bare-pipe baseline sends one buffer), so the timing measures the
+// transport and not the allocation of a fresh MiB per chunk. Same code in stream-transport.perf.test.ts.
+const SEGMENT = 1 << 16;
+const PER_CHUNK = CHUNK / SEGMENT;
+const PATTERN = Buffer.alloc((251 + PER_CHUNK) * SEGMENT);
+for (let segment = 0; segment < 251 + PER_CHUNK; segment += 1) {
+  PATTERN.fill(segment % 251, segment * SEGMENT, (segment + 1) * SEGMENT);
+}
+const patternChunk = (index) => {
+  const start = ((index * PER_CHUNK) % 251) * SEGMENT;
+  return PATTERN.subarray(start, start + CHUNK);
+};
+const patternAt = (offset) => Math.floor(offset / SEGMENT) % 251;
 const transport = connectToParent();
 
-/** Chunk `index` is filled with `index % 251`; receivers check bytes against their offsets. */
+/** Receivers check bytes against their offsets ({@link patternAt}). */
 async function receive(stream) {
   let bytes = 0;
   let intact = true;
@@ -34,7 +47,7 @@ transport.onMessage(async (message) => {
     const stream = transport.openStream();
     transport.send({ type: "sending", id: stream.id });
     for (let index = 0; index * CHUNK < message.bytes; index += 1) {
-      await stream.write(Buffer.alloc(CHUNK, index % 251));
+      await stream.write(patternChunk(index));
     }
     if (message.abort) stream.abort();
     else await stream.end();

@@ -66,6 +66,15 @@ export class ActionBarSettings {
     return this.row(list, item).getByRole("button", { name: `Move ${item}`, exact: true });
   }
 
+  /**
+   * Opens the move menu of `item` with a click on its handle (owner decision 2026-12-23, WCAG 2.5.7):
+   * a menu named like the handle ("Move Sort") with Move up, Move down, Move to top and Move to bottom.
+   */
+  async openMoveMenu(list: ActionBarList, item: string): Promise<void> {
+    await this.handle(list, item).click();
+    await expect(this.#page.getByRole("menu", { name: `Move ${item}`, exact: true })).toBeVisible();
+  }
+
   /** Moves an item to the end of its list with the keyboard. */
   async moveToEnd(list: ActionBarList, item: string): Promise<void> {
     const items = await this.items(list);
@@ -126,7 +135,7 @@ export class ActionBarSettings {
    * the Space that picked the item up (see `BookmarkRows` in `bookmarks-places.ts`).
    */
   async #sensorListening(): Promise<void> {
-    await this.#page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    await this.#page.clock.runFor(0);
   }
 
   /** What a screen reader last heard about a move (the list's live region, a `status`). */

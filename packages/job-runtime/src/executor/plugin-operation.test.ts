@@ -10,7 +10,7 @@ import {
   type Operation,
   ok,
   type PlanId,
-  type StepRef,
+  type RecordedStep,
   unwrap,
 } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
@@ -67,7 +67,7 @@ async function run(
   env: ReturnType<typeof setup>,
   operations: Operation[],
   runner: PluginOperationRunner | undefined,
-  options: { policy?: ConflictPolicy; completed?: StepRef[]; mounts?: Map<string, VfsProvider> } = {},
+  options: { policy?: ConflictPolicy; recorded?: RecordedStep[]; mounts?: Map<string, VfsProvider> } = {},
 ) {
   const steps: JobStep[] = [];
   const partials: string[] = [];
@@ -81,7 +81,7 @@ async function run(
       conflictPolicy: options.policy ?? "overwrite",
     }),
     roots: env.roots,
-    completedSteps: new Set(options.completed ?? []),
+    recordedSteps: new Map((options.recorded ?? []).map((step) => [step.ref, step])),
     signal: { aborted: false, addEventListener: () => undefined, removeEventListener: () => undefined },
     reporter: {
       progress: () => undefined,
@@ -89,6 +89,7 @@ async function run(
         if (partial !== undefined) partials.push(partial.toString());
       },
       stepDone: (step) => steps.push(step),
+      stepsIntended: async () => undefined,
       ask: async () => undefined,
       warn: () => undefined,
     },
@@ -210,6 +211,8 @@ function archiveProvider(vfs: InMemoryVfs, root: ReturnType<typeof p>): VfsProvi
     symlink: (path, target) => vfs.symlink(local(path), target),
     rename: (from, to, options) => vfs.rename(local(from), local(to), options),
     remove: (path, options) => vfs.remove(local(path), options),
+    folderLineage: (path) => vfs.folderLineage(local(path)),
+    sync: (paths) => vfs.sync(paths.map(local)),
     dispose: () => vfs.dispose(),
   };
 }

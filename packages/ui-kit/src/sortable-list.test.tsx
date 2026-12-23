@@ -13,6 +13,13 @@ const strings: SortableListStrings = {
   movedTo: (label, position, count) => `${label} at ${position} of ${count}`,
   dropped: (label, position, count) => `${label} dropped at ${position} of ${count}`,
   cancelled: (label) => `${label} cancelled`,
+  move: {
+    label: (label) => `Move ${label}`,
+    up: "Move up",
+    down: "Move down",
+    top: "Move to top",
+    bottom: "Move to bottom",
+  },
 };
 
 describe("SortableList", () => {
@@ -35,6 +42,50 @@ describe("SortableList", () => {
     expect(described === null ? null : handle.ownerDocument.getElementById(described)?.textContent).toBe(
       "Press Space to pick up.",
     );
+  });
+});
+
+describe("SortableList move menu (m6-accessibility item 10)", () => {
+  const renderList = (onMove: (id: string, to: number) => void) =>
+    render(
+      <SortableList
+        items={["Movies", "Music", "Photos"].map((name) => ({
+          id: name,
+          label: name,
+          content: <span>{name}</span>,
+        }))}
+        onMove={onMove}
+        strings={strings}
+      />,
+    );
+
+  it("opens on a click of the handle, disables moves that change nothing and moves the item", async () => {
+    const onMove = vi.fn<(id: string, to: number) => void>();
+    renderList(onMove);
+    fireEvent.click(screen.getByRole("button", { name: "Move Movies" }), { detail: 1 });
+    const menu = await screen.findByRole("menu", { name: "Move Movies" });
+    const item = (name: string) => within(menu).getByRole("menuitem", { name });
+    expect(
+      [item("Move up"), item("Move down"), item("Move to top"), item("Move to bottom")].map((e) =>
+        e.hasAttribute("disabled"),
+      ),
+    ).toEqual([true, false, true, false]);
+    fireEvent.click(item("Move to bottom"));
+    expect(onMove).toHaveBeenCalledWith("Movies", 2);
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Move Music" }), { detail: 1 });
+    fireEvent.click(
+      within(await screen.findByRole("menu", { name: "Move Music" })).getByRole("menuitem", {
+        name: "Move up",
+      }),
+    );
+    expect(onMove).toHaveBeenLastCalledWith("Music", 0);
+  });
+
+  it("does not open on a keyboard click (Enter and Space pick the item up)", () => {
+    renderList(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Move Photos" }), { detail: 0 });
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });
 

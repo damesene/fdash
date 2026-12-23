@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@fdash-app/ui-kit";
+import { Button, Modal } from "@fdash-app/ui-kit";
 import { useTranslation } from "react-i18next";
 import type { DraftChoiceRequest } from "../features/clipboard/use-clipboard.ts";
 
@@ -12,7 +12,7 @@ export interface DraftChoiceDialogProps {
 export function DraftChoiceDialog({ request, existingTitle, onAnswer }: DraftChoiceDialogProps) {
   const { t } = useTranslation();
   return (
-    <Dialog
+    <Modal
       title={t("clipboard.choiceTitle")}
       onClose={() => onAnswer(null)}
       actions={
@@ -31,6 +31,6 @@ export function DraftChoiceDialog({ request, existingTitle, onAnswer }: DraftCho
           existing: existingTitle,
         })}
       </p>
-    </Dialog>
+    </Modal>
   );
 }

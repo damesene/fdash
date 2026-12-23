@@ -36,9 +36,12 @@ describe("browserDragEnvironment", () => {
     expect(listener.drop).toHaveBeenCalledOnce();
   });
 
-  it("reports Shift and takes Escape during a drag until it stops watching", () => {
-    const listener = { shift: vi.fn(), escape: vi.fn() };
+  it("reports Shift and Ctrl and takes Escape during a drag until it stops watching", () => {
+    const listener = { shift: vi.fn(), ctrl: vi.fn(), escape: vi.fn() };
     const stop = browserDragEnvironment.watchKeys(listener);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Control" }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: "Control" }));
+    expect(listener.ctrl.mock.calls).toEqual([[true], [false]]);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }));
     const escapeKey = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
     window.dispatchEvent(escapeKey);

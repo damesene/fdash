@@ -53,6 +53,41 @@ test("the viewer page gets fdash's theme and follows a theme change made while i
   await app.viewers.close("hello.txt");
 });
 
+// The theme travels in the page's URL and the SDK's head script applies it before the first paint
+// (m6-plan item 17): with the page's own script held back, it never connected, yet it is styled.
+test("the viewer page has fdash's theme from its first paint, before it connects", async ({ page }) => {
+  const app = new FdashApp(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openTexts(app);
+  const scripts = await app.viewers.holdPageScripts();
+  await app.left.cursorTo("hello.txt");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("hello.txt", "Text viewer");
+  await expect(app.viewers.statusOf("hello.txt")).toHaveText("Reading…");
+  const before = await app.viewers.themeToken("hello.txt", "Text viewer", "--fd-surface");
+  expect(before.page).not.toBe("");
+  expect(before.page).toBe(before.app);
+  await scripts.release();
+  await expect(app.viewers.textOf("hello.txt")).toHaveText("Hello from fdash\nčeština, 日本語\n");
+});
+
+// A read that fails (the server restarted, the connection dropped) offers Retry instead of
+// "Reading…" forever (m6-plan item 16).
+test("a failed read offers Retry, which reads the file once the server answers again", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  const offline = await app.traffic.dropContentReads();
+  await app.left.cursorTo("hello.txt");
+  await app.left.list.press("F3");
+  await expect(app.viewers.noteOf("hello.txt")).toHaveText(/^The file could not be read/);
+  await expect(app.viewers.statusOf("hello.txt")).toHaveText("Not read");
+  await offline.restore();
+  await app.viewers.retryOf("hello.txt").click();
+  await expect(app.viewers.textOf("hello.txt")).toHaveText("Hello from fdash\nčeština, 日本語\n");
+  await expect(app.viewers.retryOf("hello.txt")).toBeHidden();
+  await expect(app.viewers.noteOf("hello.txt")).toBeHidden();
+});
+
 test("reads a large file in parts as it scrolls", async ({ page }) => {
   const app = new FdashApp(page);
   await openTexts(app);

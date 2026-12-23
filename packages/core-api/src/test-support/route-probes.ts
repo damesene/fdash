@@ -48,6 +48,22 @@ const capabilityToken = new FakeUrlSigner().sign(
   JSON.stringify({ v: 1, p: fileText, u: OWNER_IDENTITY.id, g: PLUGIN, e: Number.MAX_SAFE_INTEGER }),
 );
 
+/** A rendition token for the seeded file, as the fixture's `FakeUrlSigner` signs it; it never expires. */
+const renditionToken = new FakeUrlSigner().sign(
+  JSON.stringify({
+    v: "r2",
+    p: fileText,
+    u: OWNER_IDENTITY.id,
+    s: 1,
+    m: 0,
+    g: PLUGIN,
+    n: "1.0.0",
+    r: "text",
+    e: 128,
+    x: Number.MAX_SAFE_INTEGER,
+  }),
+);
+
 /** A JSON route with its valid request. */
 const json = (name: Parameters<CoreApi["handle"]>[0], request: ApiRequest = {}) => ({
   request,
@@ -107,7 +123,12 @@ export const PROBES: Record<RouteName, Probe> = {
     request: { query: { dir: "/media/out", name: "u.txt" } },
     run: ({ api }, request) =>
       stream(api.prepare("upload", request, META), async (input) => {
-        const { outcome } = await api.streams.upload(input, bytes("u"), new AbortController().signal);
+        const { outcome } = await api.streams.upload(
+          input,
+          bytes("u"),
+          new AbortController().signal,
+          undefined,
+        );
         return outcome;
       }),
   },
@@ -162,7 +183,7 @@ export const PROBES: Record<RouteName, Probe> = {
     request: { params: { id: UPLOAD_JOB, index: "0" } },
     run: ({ api }, request) =>
       stream(api.prepare("sendUploadFile", request, META), (input) =>
-        api.streams.sendUploadFile(input, bytes("s"), new AbortController().signal),
+        api.streams.sendUploadFile(input, bytes("s"), new AbortController().signal, undefined),
       ),
   },
   createDownloadJob: {
@@ -221,6 +242,16 @@ export const PROBES: Record<RouteName, Probe> = {
     run: ({ api }, request) =>
       stream(api.prepare("capabilityContent", request, META), (input) =>
         api.streams.capabilityContent(input)(whole),
+      ),
+  },
+  fileHints: {
+    ...json("fileHints", { body: { items: [{ path: file, probe: true, rendition: true }], edge: 128 } }),
+  },
+  renditionContent: {
+    request: { query: { token: renditionToken } },
+    run: ({ api }, request) =>
+      stream(api.prepare("renditionContent", request, META), (input) =>
+        api.streams.renditionContent(input, () => true),
       ),
   },
   getRestartState: { ...json("getRestartState") },

@@ -1,6 +1,12 @@
 # Milestone review checklist
 
 Every milestone review (`<milestone>-review.md`) goes through all items and is repeated until clean.
+A clean review closes the milestone: STATUS.md then lists it under "Done milestones" (no tag is made).
+
+A review reads the diff since the commit that closed the previous milestone, and names both commits.
+M0 to M6 are one commit each on `dev`; later milestones start after the commit that lists the
+previous one as done in STATUS.md. Hashes and tags in the reviews of M0 to M6 are from the old
+history (STATUS.md "History before the squash").
 
 1. Acceptance criteria of the milestone (brief 16) are met and verified.
 2. Hard constraints of brief sections 2, 4 and 15 hold.
@@ -14,7 +20,7 @@ Every milestone review (`<milestone>-review.md`) goes through all items and is r
 6. Security items of brief section 12.
 7. No `any`, `@ts-ignore`, or `eslint-disable` / `biome-ignore` without a reason.
 8. UI tests use only roles, accessible names and documented data-testid through page objects.
-9. Documentation is up to date (architecture.md, ADRs, decisions-log, STATUS.md, testing.md).
+9. Documentation is up to date (architecture.md and its topic files in `docs/architecture/`, ADRs, decisions-log, STATUS.md, testing.md).
 10. No process link bypasses `MessageTransport`, and no file content travels in a JSON message.
 11. Every new use case checks `AccessPolicy` and has a deny-all probe; every new mutating route works
     with `Idempotency-Key`.

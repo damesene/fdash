@@ -6,6 +6,7 @@ import type {
   TextareaHTMLAttributes,
 } from "react";
 import { cn } from "./cn.ts";
+import { FOCUS_RING } from "./focus-ring.ts";
 
 /**
  * Form controls of dialogs and settings. Native elements keep their roles (`textbox`, `combobox`,
@@ -14,8 +15,9 @@ import { cn } from "./cn.ts";
  */
 
 const FIELD_CONTROL = cn(
-  "min-h-control w-full min-w-0 max-w-full rounded-sm border border-border bg-surface px-2 text-fg",
-  "font-[inherit] text-[length:inherit] outline-none focus-visible:ring-2 focus-visible:ring-accent",
+  "min-h-control w-full min-w-0 max-w-full rounded-sm border border-control-border bg-surface px-2 text-fg",
+  "font-[inherit] text-[length:inherit]",
+  FOCUS_RING,
   "disabled:opacity-50 read-only:opacity-80 aria-invalid:border-danger coarse:min-h-hit",
 );
 

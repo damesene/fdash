@@ -1,4 +1,4 @@
-import { Button, Dialog, FormError } from "@fdash-app/ui-kit";
+import { Button, FormError, Modal } from "@fdash-app/ui-kit";
 import { useTranslation } from "react-i18next";
 
 export interface ChoiceDialogProps {
@@ -20,7 +20,7 @@ export function ChoiceDialog(props: ChoiceDialogProps) {
   const { t } = useTranslation();
   const focused = props.defaultChoice ?? props.choices[0]?.id;
   return (
-    <Dialog
+    <Modal
       title={props.title}
       onClose={props.onClose}
       actions={props.choices.map((choice) => (
@@ -37,6 +37,6 @@ export function ChoiceDialog(props: ChoiceDialogProps) {
       <p>{t("choice.asks", { job: props.jobLabel })}</p>
       <p className="whitespace-pre-line">{props.message}</p>
       {props.error === null ? null : <FormError>{props.error}</FormError>}
-    </Dialog>
+    </Modal>
   );
 }

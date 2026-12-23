@@ -2,11 +2,15 @@
  * What a key press does (brief 11.4), decided once for the app's one key listener:
  * - dialogs handle their own keys, but a function key the app binds still never reaches the
  *   browser there (F5 would reload the page and lose what the dialog holds);
+ * - a key panel (the jobs panel, m6-accessibility item 1) is a dialog whose own commands' keys
+ *   work in it: Alt+J closes it and a key bound to a job command acts on the focused row;
  * - in a text field only Escape is taken, so `*` and every other character are typed there;
  * - on other controls (buttons, the path bar) plain keys such as Tab, Enter and Space keep their
  *   usual meaning; chords with Ctrl, Alt or Meta, function keys and Escape still work;
  * - in a file list a chord's command runs, else a character binding's (`*` inverts the selection,
- *   from Shift+8 or the numpad); other printable characters are typed text (type to filter).
+ *   from Shift+8 or the numpad); other printable characters are typed text (type to filter);
+ * - Tab switches panels (Total Commander) while that command can run; where it cannot (the single
+ *   layout, one panel) Tab keeps its browser meaning and moves focus on (m6-accessibility item 9).
  */
 import type { KeyEventLike } from "../ports/platform.ts";
 import { characterOf, chordOf, isTypingKey } from "./chord.ts";
@@ -21,13 +25,31 @@ export type KeyPressAction =
 
 const IGNORE: KeyPressAction = { kind: "ignore" };
 
-export function keyPressAction(event: Omit<KeyEventLike, "preventDefault">, keymap: Keymap): KeyPressAction {
+/** Chords that keep their browser meaning while their command cannot run (Tab moves focus on). */
+const PASS_WHEN_DISABLED: ReadonlySet<string> = new Set(["Tab"]);
+
+/** The command namespaces whose keys work while focus is in a key panel (the jobs panel's). */
+const PANEL_COMMAND_NAMESPACES = ["jobs.", "job."] as const;
+
+export function keyPressAction(
+  event: Omit<KeyEventLike, "preventDefault">,
+  keymap: Keymap,
+  isEnabled: (commandId: string) => boolean = () => true,
+): KeyPressAction {
   if (event.defaultPrevented || event.isComposing) return IGNORE;
   const chord = chordOf(event);
   if (chord === null) return IGNORE;
   const functionKey = /^F\d+$/.test(event.code);
-  if (event.focus === "dialog") {
-    return functionKey && keymap.commandFor(chord) !== undefined ? { kind: "block" } : IGNORE;
+  if (event.focus === "dialog" || event.focus === "panel") {
+    const bound = keymap.commandFor(chord);
+    if (
+      event.focus === "panel" &&
+      bound !== undefined &&
+      PANEL_COMMAND_NAMESPACES.some((ns) => bound.startsWith(ns))
+    ) {
+      return { kind: "command", commandId: bound };
+    }
+    return functionKey && bound !== undefined ? { kind: "block" } : IGNORE;
   }
   if (event.focus === "text" && !allowedInTextInput(chord)) return IGNORE;
   const inList = event.focus === "list" || event.focus === "page";
@@ -36,6 +58,9 @@ export function keyPressAction(event: Omit<KeyEventLike, "preventDefault">, keym
   const character = inList ? characterOf(event) : null;
   const commandId =
     keymap.commandFor(chord) ?? (character === null ? undefined : keymap.commandFor(character));
-  if (commandId !== undefined) return { kind: "command", commandId };
+  if (commandId !== undefined) {
+    if (PASS_WHEN_DISABLED.has(chord) && !isEnabled(commandId)) return IGNORE;
+    return { kind: "command", commandId };
+  }
   return inList && isTypingKey(event) ? { kind: "type", text: event.key } : IGNORE;
 }

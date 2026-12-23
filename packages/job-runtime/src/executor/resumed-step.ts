@@ -1,0 +1,63 @@
+import {
+  type DomainError,
+  type Entry,
+  isUnchanged,
+  ok,
+  type RecordedOutcome,
+  type Result,
+  stepLanded,
+  type VfsPath,
+  wasRenamed,
+} from "@fdash-app/domain";
+import type { ExecutionState } from "./execution-state.ts";
+
+export type StartedStep = Extract<RecordedOutcome, { status: "started" }>;
+
+/**
+ * What is left of a step an earlier attempt began and did not report:
+ * - `done`: the item is at the target, nothing is left;
+ * - `removeSource`: a moved file was copied completely, its source is still there;
+ * - `into`: a folder whose target exists; its contents go there;
+ * - `again`: nothing proves that the step happened, so it is decided and done afresh.
+ */
+export type Remaining =
+  | { readonly kind: "done" }
+  | { readonly kind: "removeSource"; readonly replaced: Entry }
+  | { readonly kind: "into"; readonly target: VfsPath }
+  | { readonly kind: "again" };
+
+/**
+ * Compares what the attempt recorded before the step (`StepIntent`) with what is there now. A
+ * source that is gone while the target does not prove the step is a lost file: its lookup error is
+ * the answer, never a success (brief 7.4).
+ */
+export async function remainingOf(
+  state: ExecutionState,
+  mode: "copy" | "move",
+  started: StartedStep,
+  source: Result<Entry, DomainError>,
+): Promise<Result<Remaining, DomainError>> {
+  if (!source.ok && source.error.code !== "NOT_FOUND") return source;
+  const found = await state.stat(started.target);
+  if (!found.ok && found.error.code !== "NOT_FOUND") return found;
+  const target = found.ok ? found.value : undefined;
+  const landed = stepLanded(started.intent, target, source.ok ? source.value : undefined);
+  if (!source.ok) return landed ? ok({ kind: "done" }) : source;
+  // The source's name holds another item by now, which a later step may have put there.
+  if (target !== undefined && wasRenamed(started.intent, target, source.value)) return ok({ kind: "done" });
+  if (source.value.kind === "directory") {
+    if (target?.kind !== "directory") return ok({ kind: "again" });
+    // Still the folder itself, before a rename to another case of its name.
+    const same = await state.conflicts.isOneItem(source.value, target);
+    if (!same.ok) return same;
+    return ok(same.value ? { kind: "again" } : { kind: "into", target: started.target });
+  }
+  if (!landed || target === undefined) return ok({ kind: "again" });
+  if (mode === "copy") return ok({ kind: "done" });
+  // Changed since it was copied: the copy is outdated.
+  return ok(
+    isUnchanged(started.intent.source, source.value)
+      ? { kind: "removeSource", replaced: target }
+      : { kind: "again" },
+  );
+}

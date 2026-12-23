@@ -1,24 +1,5 @@
 import { extname } from "node:path";
-
-/**
- * The policy of plugin page files (brief 8.7): `sandbox allow-scripts` gives a page an opaque origin
- * even when it is opened directly in a tab, so plugin code never runs with the app's origin; the
- * rest allows only the page's own files (no inline scripts), images and media from data and blob
- * URLs and from this server (capability URLs), and framing only by the app.
- */
-const PLUGIN_PAGE_CSP = [
-  "sandbox allow-scripts",
-  "default-src 'none'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "media-src 'self' blob:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "frame-ancestors 'self'",
-  "base-uri 'none'",
-  "form-action 'none'",
-].join("; ");
+import { FILE_CONTENT_CSP, PLUGIN_PAGE_CSP } from "./security-headers.ts";
 
 /**
  * Headers of every plugin page file. A sandboxed page's requests come from an opaque origin, so
@@ -67,8 +48,7 @@ export function pluginAssetType(file: string): string {
  * origin; the range headers are exposed so a page can read a file in parts.
  */
 export const CAPABILITY_CONTENT_HEADERS = {
-  "content-security-policy":
-    "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'",
+  "content-security-policy": FILE_CONTENT_CSP,
   "x-content-type-options": "nosniff",
   "access-control-allow-origin": "*",
   "access-control-expose-headers": "content-range, content-length, accept-ranges, content-type",

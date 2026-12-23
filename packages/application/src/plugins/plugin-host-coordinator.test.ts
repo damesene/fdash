@@ -23,7 +23,7 @@ const PING = {
   context: { selection: [], layout: "dual", pointer: "fine" },
 } as const;
 
-async function setup() {
+async function setup(options: { readonly recycleAboveBytes?: number } = {}) {
   const clock = new FakeClock(0);
   const pool = new FakePluginHostPool();
   const state = new InMemoryPluginStateRepository();
@@ -45,10 +45,16 @@ async function setup() {
     clock,
     logger,
     offer,
-    limits: { callTimeoutMs: 5_000, idleMs: IDLE_MS, crashPolicy: DEFAULT_CRASH_POLICY },
+    limits: {
+      callTimeoutMs: 5_000,
+      renderTimeoutMs: 15_000,
+      idleMs: IDLE_MS,
+      crashPolicy: DEFAULT_CRASH_POLICY,
+      ...options,
+    },
   });
   const call = (pluginId = "echo") => coordinator.call(pluginId, PING, OWNER_IDENTITY);
-  return { clock, pool, state, manager, coordinator, call };
+  return { clock, pool, state, manager, coordinator, call, logger };
 }
 
 /** Lets the coordinator's event handling (which stores state) finish. */
@@ -215,6 +221,40 @@ describe("plugin host coordinator", () => {
     expect((await call()).ok).toBe(true);
   });
 
+  it("recycles a host without counting a failure, so the next call starts a fresh one (ADR-0034)", async () => {
+    const { pool, call, coordinator, manager } = await setup();
+    await call();
+    await coordinator.recycle("echo");
+    expect(pool.killed).toEqual(["echo"]);
+    expect(coordinator.isActive("echo")).toBe(false);
+    expect((await call()).ok).toBe(true);
+    expect(pool.activated).toEqual(["echo", "echo"]);
+    expect(unwrap(await manager.get("echo")).status).toBe("enabled");
+  });
+
+  it("gives a render its own, longer timeout", async () => {
+    const { pool, coordinator, call } = await setup();
+    await call();
+    const source = { id: 0x8000_0000, source: { read: async () => ok(new Uint8Array()) } } as never;
+    await coordinator.call(
+      "echo",
+      {
+        method: "renditions.render",
+        renditionId: "r",
+        source,
+        sourceName: "a.png" as never,
+        sourceSize: 1,
+        maxEdge: 128,
+        formats: ["webp"],
+      },
+      OWNER_IDENTITY,
+    );
+    expect(pool.calls.map((request) => [request.call.method, request.timeoutMs]).slice(-2)).toEqual([
+      ["commands.invoke", 5_000],
+      ["renditions.render", 15_000],
+    ]);
+  });
+
   it("does not count a host it stopped itself as a crash", async () => {
     const { pool, call, coordinator } = await setup();
     await call();
@@ -252,6 +292,81 @@ describe("plugin host coordinator", () => {
     await coordinator.stopAll();
     expect(pool.isRunning("echo") || pool.isRunning("other")).toBe(false);
     expect(coordinator.isActive("echo")).toBe(false);
+  });
+});
+
+describe("memory recycling (ADR-0034 follow-up d)", () => {
+  const MB = 2 ** 20;
+  const messages = (logger: RecordingLogger, level: string) =>
+    logger.records.filter((record) => record.level === level).map((record) => record.message);
+
+  it("starts a host above the limit afresh after its call, without counting a failure", async () => {
+    const { pool, call, coordinator, manager, logger } = await setup({ recycleAboveBytes: 600 * MB });
+    pool.memory.set("echo", 700 * MB);
+    expect((await call()).ok).toBe(true);
+    await settle();
+    expect(pool.released).toEqual(["echo"]);
+    expect(coordinator.isActive("echo")).toBe(false);
+    expect(logger.records).toContainEqual({
+      level: "warn",
+      message: "Plugin host above its memory limit; starting it afresh",
+      fields: { pluginId: "echo", residentMegabytes: 700, limitMegabytes: 600 },
+    });
+    // The next call starts a fresh host at once: no backoff, the plugin stays enabled.
+    expect((await call()).ok).toBe(true);
+    expect(pool.activated).toEqual(["echo", "echo"]);
+    expect(unwrap(await manager.get("echo")).status).toBe("enabled");
+  });
+
+  it("keeps a host below the limit, without a reading or without a limit", async () => {
+    for (const [limit, reading] of [
+      [600 * MB, 500 * MB],
+      [600 * MB, undefined],
+      [undefined, 900 * MB],
+    ] as const) {
+      const { pool, call, coordinator } = await setup(
+        limit === undefined ? {} : { recycleAboveBytes: limit },
+      );
+      if (reading !== undefined) pool.memory.set("echo", reading);
+      await call();
+      await settle();
+      expect(pool.released).toEqual([]);
+      expect(coordinator.isActive("echo")).toBe(true);
+    }
+  });
+
+  it("waits until no work of the host runs any more, never recycling it mid-call", async () => {
+    const { pool, call, coordinator } = await setup({ recycleAboveBytes: 600 * MB });
+    await call();
+    const release = coordinator.lease("echo");
+    pool.memory.set("echo", 700 * MB);
+    await call();
+    await settle();
+    expect(pool.released).toEqual([]);
+    expect(coordinator.isActive("echo")).toBe(true);
+    release();
+    await settle();
+    expect(pool.released).toEqual(["echo"]);
+  });
+
+  it("reports a host that keeps exceeding its limit once per streak", async () => {
+    const { pool, call, clock, logger } = await setup({ recycleAboveBytes: 600 * MB });
+    pool.memory.set("echo", 700 * MB);
+    for (let round = 0; round < 5; round += 1) {
+      await call();
+      await settle();
+      clock.advance(1_000);
+    }
+    expect(pool.released).toHaveLength(5);
+    expect(messages(logger, "error")).toEqual(["Plugin host keeps exceeding its memory limit"]);
+    expect(logger.records.find((record) => record.level === "error")?.fields).toEqual({
+      pluginId: "echo",
+      recycles: 3,
+      limitMegabytes: 600,
+    });
+    await call();
+    await settle();
+    expect(messages(logger, "error")).toHaveLength(2);
   });
 });
 

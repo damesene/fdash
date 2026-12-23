@@ -37,26 +37,30 @@ export interface MenuContribution {
   readonly onlyWhenEnabled?: boolean;
 }
 
+/** The glyph of a job action at the start of a job's tile; `tone` as ui-kit `TileAction`. */
+export interface JobActionLook {
+  readonly icon: CommandIcon;
+  readonly tone: "primary" | "accent" | "danger";
+}
+
 /**
- * A command the module offers on one job (run with the job as `targetJobId`): the glyph at the
- * start of its tile (a jobs bar chip and its jobs list row), a text button on its outcome card.
+ * A command offered on one job (run with the job as `targetJobId`) and how it is drawn: a glyph on
+ * its tile (a jobs bar chip and its jobs list row), a text button on its row or outcome card. The
+ * one model of every job action: the core's (`jobs/job-actions.ts`) and the modules'.
  */
 export interface JobActionContribution {
   readonly commandId: string;
-  /** Key of the button's text ("Retry"). */
-  readonly textKey: string;
+  /** Key of the button's text ("Retry"); needed where it is a text button (a row's, a card's). */
+  readonly textKey?: string;
   /** Key of its accessible name, naming the job with `{{label}}` ("Retry {{label}}"). */
   readonly labelKey: string;
   /**
-   * The glyph at the start of the tile of a job it applies to, where the core puts none (the first
-   * module whose `applies` holds wins); `tone` as ui-kit `TileAction`.
+   * Its glyph when it is the one at the start of a tile. A module's action goes there where the
+   * core puts none and its `applies` holds (the first module's wins); the core places its own
+   * (Start, Answer: `job-tiles.ts`) and declares no `applies`.
    */
-  readonly lead?: {
-    readonly applies: (job: JobDto) => boolean;
-    readonly icon: CommandIcon;
-    readonly tone: "primary" | "accent" | "danger";
-  };
-  /** Also a button on the job's outcome card, before the core's (shown while it is enabled). */
+  readonly lead?: JobActionLook & { readonly applies?: (job: JobDto) => boolean };
+  /** Also a button on the job's outcome card (shown while it is enabled; the modules' first). */
   readonly card?: boolean;
 }
 
@@ -67,13 +71,23 @@ export interface JobActionContribution {
 export type PluginCommandGroups = (plugins: readonly PluginDto[]) => ReadonlyMap<string, CommandGroup>;
 
 /**
- * The page a swipe of the single layout's pager brings in instead of the left neighbour, for the
- * swipe as it begins (`swipeStandIn`); `null`: the neighbour, as usual.
+ * Whether a swipe to the right on the single layout's pager, as it begins on page `current`, pulls
+ * in the places drawer instead of turning to the previous tab (`swipeOpensDrawer`; on the first
+ * tab it always does).
  */
-export type PageSwipeTarget = (swipe: {
-  readonly current: number;
-  readonly fromLeftEdge: boolean;
-}) => number | null;
+export type DrawerSwipe = (swipe: { readonly current: number; readonly fromLeftEdge: boolean }) => boolean;
+
+/**
+ * A setting of this device the module declares (ADR-0031): an on/off choice the settings dialog
+ * shows among the device's settings, under the module's string `labelKey`. Stored in the device
+ * settings as `<module id>.<key>` only once the user changed it.
+ */
+export interface ModuleDeviceSetting {
+  readonly key: string;
+  readonly default: boolean;
+  /** Key of the checkbox's text in the module's strings. */
+  readonly labelKey: string;
+}
 
 /** Top-level members of a web app manifest, as plain JSON. */
 export type WebManifestMembers = Readonly<Record<string, unknown>>;
@@ -87,7 +101,9 @@ export interface CoreModule {
   readonly menus?: readonly MenuContribution[];
   readonly jobActions?: readonly JobActionContribution[];
   readonly pluginCommandGroups?: PluginCommandGroups;
-  readonly swipeTarget?: PageSwipeTarget;
+  readonly drawerSwipe?: DrawerSwipe;
+  /** Settings of this device the module declares (shown in the settings dialog). */
+  readonly deviceSettings?: readonly ModuleDeviceSetting[];
   /**
    * Members the module adds to the web app manifest (`share_target`, for example). The manifest is
    * generated when the app is built (`apps/web/vite.config.ts`), so they reach the browser only

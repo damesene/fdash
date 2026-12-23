@@ -10,8 +10,6 @@ import { iconOf } from "./command-icon.ts";
 export interface GoHomeDeps {
   readonly t: TFunction;
   readonly registry: CommandRegistry<AppContext>;
-  /** The command context now (whether `navigate.home` can run: a home folder is set). */
-  readonly context: AppContext;
   readonly store: WorkspaceStore;
   readonly run: (commandId: string) => void;
 }
@@ -26,7 +24,6 @@ export function pathRowEndWithHome(
   deps: GoHomeDeps,
   modules: (panel: PanelIndex, tabId: string) => ReactNode,
 ): (panel: PanelIndex, tabId: string) => ReactNode {
-  const enabled = deps.registry.isEnabled(COMMAND, deps.context);
   const icon = iconOf(deps.registry.get(COMMAND));
   const goHome = (panel: PanelIndex) => {
     deps.store.dispatch({ type: "focusPanel", panel });
@@ -35,14 +32,10 @@ export function pathRowEndWithHome(
   return (panel, tabId) => (
     <>
       <IconButton
-        label={enabled ? deps.t("pathBar.goHome") : deps.t("pathBar.noHome")}
+        label={deps.t("pathBar.goHome")}
         variant="ghost"
         tabIndex={-1}
-        // Not `disabled`: the button keeps its tooltip and its touch target while no home is set.
-        aria-disabled={enabled ? undefined : true}
-        onClick={() => {
-          if (enabled) goHome(panel);
-        }}
+        onClick={() => goHome(panel)}
       >
         <Glyph source={icon} />
       </IconButton>

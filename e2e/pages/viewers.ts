@@ -1,4 +1,4 @@
-import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import { expect, type FrameLocator, type Locator, type Page, type Route } from "@playwright/test";
 
 /** An element whose computed custom properties are read (the e2e code has no DOM types). */
 interface ThemedElement {
@@ -136,6 +136,31 @@ export class Viewers {
     return this.page(fileName, "Text viewer").getByRole("note");
   }
 
+  /** The text viewer's Retry, offered after a read failed (m6-plan item 16). */
+  retryOf(fileName: string): Locator {
+    return this.page(fileName, "Text viewer").getByRole("button", { name: "Retry", exact: true });
+  }
+
+  /**
+   * Holds the scripts of viewer pages (their bundles, not the SDK's head script), so a page is
+   * drawn but never connects to fdash until `release`: what it shows then comes from its URL alone.
+   */
+  async holdPageScripts(): Promise<{ readonly release: () => Promise<void> }> {
+    const held: Route[] = [];
+    const matches = (url: URL) =>
+      /\/plugins\/[^/]+\/[^/]+\/assets\/dist\/ui\/assets\/[^/]+\.js$/.test(url.pathname);
+    const hold = (route: Route) => {
+      held.push(route);
+    };
+    await this.#page.route(matches, hold);
+    return {
+      release: async () => {
+        await this.#page.unroute(matches, hold);
+        for (const route of held.splice(0)) await route.continue().catch(() => undefined);
+      },
+    };
+  }
+
   /** Scrolls the text viewer to its end, again and again until `text` shows (parts load on the way). */
   async scrollUntilShown(fileName: string, text: string): Promise<void> {
     const region = this.textOf(fileName);
@@ -152,6 +177,14 @@ export class Viewers {
   async pressInPage(fileName: string, viewerTitle: string, key: string): Promise<void> {
     await expect(this.frameElement(fileName, viewerTitle)).toBeFocused();
     await this.#page.keyboard.press(key);
+  }
+
+  /** The viewer's page was loaded from `origin` (the desktop app serves pages through `fdash:`). */
+  async expectPageFrom(fileName: string, viewerTitle: string, origin: string): Promise<void> {
+    const source = await this.frameElement(fileName, viewerTitle).evaluate(
+      (element) => (element as { src: string }).src,
+    );
+    expect(source.startsWith(origin), source).toBe(true);
   }
 
   async close(fileName: string): Promise<void> {

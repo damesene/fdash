@@ -52,6 +52,18 @@ function setup(jobs: readonly JobDto[]) {
 }
 
 describe("job commands", () => {
+  it("act from the keyboard on the focused jobs list row, a given target first (m6-accessibility item 1)", async () => {
+    const { registry, calls, context } = setup([job("j1", "running"), job("j2", "running")]);
+    expect(registry.isEnabled("job.cancel", context())).toBe(false);
+    expect(await registry.execute("job.cancel", { ...context(), focusedJobId: "j1" })).toEqual({
+      status: "ran",
+    });
+    expect(await registry.execute("job.cancel", { ...context("j2"), focusedJobId: "j1" })).toEqual({
+      status: "ran",
+    });
+    expect(calls).toEqual(["cancel j1", "cancel j2"]);
+  });
+
   it("toggles the drawer without a target", async () => {
     const { registry, calls, context } = setup([]);
     expect(await registry.execute("jobs.toggle", context())).toEqual({ status: "ran" });

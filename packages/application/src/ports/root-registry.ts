@@ -20,6 +20,14 @@ export interface RootRegistry {
   sameDevice(a: VfsPath, b: VfsPath): Promise<boolean>;
 
   /**
+   * True when both paths name one directory entry: the same item in the same folder, reached
+   * through other roots, links, mounts or another case of its name. Two hard links of one file are
+   * different entries. `NOT_FOUND` when either is missing. Cheap to avoid: only items with equal
+   * `Entry.identity` can be the same entry.
+   */
+  sameEntry(a: VfsPath, b: VfsPath): Promise<Result<boolean, DomainError>>;
+
+  /**
    * Moves an item from one root to another with a single rename. Only valid when `sameDevice` is
    * true; otherwise fails with `UNSUPPORTED` and the job runtime falls back to copy, verify, delete.
    * Same error contract as `VfsProvider.rename`.

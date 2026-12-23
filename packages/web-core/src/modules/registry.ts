@@ -12,10 +12,11 @@ import { COMMAND_CATEGORIES_MODULE } from "./command-categories/index.ts";
 import type {
   ActionBarContribution,
   CoreModule,
+  DrawerSwipe,
   JobActionContribution,
   MenuContribution,
+  ModuleDeviceSetting,
   ModuleEntry,
-  PageSwipeTarget,
   PluginCommandGroups,
   WebManifestMembers,
 } from "./core-module.ts";
@@ -27,6 +28,7 @@ import { PULL_TO_REFRESH_MODULE } from "./pull-to-refresh/index.ts";
 import { RETRY_MODULE } from "./retry/index.ts";
 import { SHARE_TARGET_MODULE } from "./share-target/index.ts";
 import { TAB_SETS_MODULE } from "./tab-sets/index.ts";
+import { THUMBNAILS_MODULE } from "./thumbnails/index.ts";
 
 export const MODULE_REGISTRY: Readonly<Record<string, ModuleEntry>> = {
   filter: { module: FILTER_MODULE, enabled: true },
@@ -40,6 +42,7 @@ export const MODULE_REGISTRY: Readonly<Record<string, ModuleEntry>> = {
   "edge-swipe": { module: EDGE_SWIPE_MODULE, enabled: true },
   "folder-download": { module: FOLDER_DOWNLOAD_MODULE, enabled: true },
   "share-target": { module: SHARE_TARGET_MODULE, enabled: true },
+  thumbnails: { module: THUMBNAILS_MODULE, enabled: true },
 };
 
 /** What the enabled modules of a registry contribute together. */
@@ -51,7 +54,9 @@ export interface ComposedModules {
   readonly menus: readonly MenuContribution[];
   readonly jobActions: readonly JobActionContribution[];
   readonly pluginCommandGroups: readonly PluginCommandGroups[];
-  readonly swipeTargets: readonly PageSwipeTarget[];
+  readonly drawerSwipes: readonly DrawerSwipe[];
+  /** The device settings the modules declare, with the module's id, in module order. */
+  readonly deviceSettings: readonly (ModuleDeviceSetting & { readonly moduleId: string })[];
   /** The members the modules add to the web app manifest, merged in module order. */
   readonly webManifest: WebManifestMembers;
 }
@@ -69,7 +74,10 @@ export function composeModules(registry: Readonly<Record<string, ModuleEntry>>):
     pluginCommandGroups: enabled.flatMap((module) =>
       module.pluginCommandGroups === undefined ? [] : [module.pluginCommandGroups],
     ),
-    swipeTargets: enabled.flatMap((module) => (module.swipeTarget === undefined ? [] : [module.swipeTarget])),
+    drawerSwipes: enabled.flatMap((module) => (module.drawerSwipe === undefined ? [] : [module.drawerSwipe])),
+    deviceSettings: enabled.flatMap((module) =>
+      (module.deviceSettings ?? []).map((setting) => ({ ...setting, moduleId: module.id })),
+    ),
     webManifest: mergedManifest(enabled),
   };
 }

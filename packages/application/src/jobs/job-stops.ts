@@ -6,6 +6,8 @@ import {
   ok,
   type Result,
 } from "@fdash-app/domain";
+import type { JobRepository } from "../ports/job-repository.ts";
+import type { Logger } from "../ports/logger.ts";
 import type { JobSaver } from "./job-saver.ts";
 import type { RunningJob } from "./running-job.ts";
 
@@ -47,17 +49,32 @@ export async function cancelInMemory(
 }
 
 /**
- * Kills every running job's worker for a restart (brief 8.4) and settles the jobs: `interrupted`,
+ * Stops every running job's worker for a restart (brief 8.4) and settles the jobs: `interrupted`,
  * to be resumed after it, except downloads, which fail (their browser request ends with this
- * process, ADR-0033). Answers the jobs that ended.
+ * process, ADR-0033). A worker is asked to stop first, so the steps it finished are saved and need
+ * not be found again by a resume. Answers the jobs that ended.
  */
-export async function interruptAll(jobs: JobsInMemory, saver: JobSaver): Promise<readonly Job[]> {
+export async function interruptAll(
+  jobs: JobsInMemory,
+  saver: JobSaver,
+  deps: { readonly jobs: JobRepository; readonly logger: Logger },
+): Promise<readonly Job[]> {
   const running = [...jobs.running.values()];
-  // Removed first, so the exit each kill causes is not taken for a crash.
+  await Promise.all(
+    running.map(async (entry) => {
+      entry.lastSteps = [];
+      await entry.handle?.stop();
+    }),
+  );
+  // Now removed, so an exit reported late is not taken for a crash.
   jobs.running.clear();
-  await Promise.all(running.flatMap((entry) => (entry.handle === undefined ? [] : [entry.handle.kill()])));
   const ended: Job[] = [];
   for (const entry of running) {
+    if (entry.lastSteps !== undefined && entry.lastSteps.length > 0) {
+      const { id: jobId } = entry.job;
+      const saved = await deps.jobs.saveSteps(jobId, entry.lastSteps);
+      if (!saved.ok) deps.logger.error("Cannot record job steps", { jobId, error: saved.error });
+    }
     const settled =
       entry.job.kind === "download"
         ? await saver.settleAndRemember(entry.job, "failed", downloadInterrupted("serverRestarted"))

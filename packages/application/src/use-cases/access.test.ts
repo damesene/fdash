@@ -15,6 +15,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { RootResolver } from "../mounts/root-resolver.ts";
 import { PluginManager } from "../plugins/plugin-manager.ts";
+import { signRenditionToken } from "../renditions/rendition-token.ts";
 import { FakeClock } from "../testing/fake-clock.ts";
 import { FixedAccessPolicy } from "../testing/fixed-access-policy.ts";
 import { InMemoryRootRegistry } from "../testing/in-memory-root-registry.ts";
@@ -239,6 +240,35 @@ const PROBES: Record<keyof UseCases, Probe> = {
         0,
       ),
     ),
+  getFileHints: async (useCases) =>
+    denied(
+      await useCases.getFileHints.execute(
+        OWNER_IDENTITY,
+        [{ path: file, probe: true, rendition: true }],
+        128,
+      ),
+    ),
+  // A token signed as the hints answer would sign it, without calling `getFileHints` first: the
+  // deny-all run then proves that `readRendition` itself asks the policy (M6-8).
+  readRendition: async (useCases) =>
+    denied(
+      await useCases.readRendition.execute(
+        signRenditionToken(
+          new FakeUrlSigner(),
+          {
+            p: file.toString(),
+            u: OWNER_IDENTITY.id,
+            s: 1,
+            m: new FakeClock().now(),
+            g: PLUGIN,
+            n: "1.0.0",
+            r: "text",
+            e: 128,
+          },
+          new FakeClock().now(),
+        ),
+      ),
+    ),
   readContentByCapability: async (useCases) =>
     denied(
       await useCases.readContentByCapability.execute(
@@ -349,6 +379,7 @@ async function build(decision: "allow" | "deny") {
             ],
             settings: { type: "object", properties: { greeting: { type: "string" } } },
             columns: [{ id: "checksum.size", title: "Size", type: "number" }],
+            renditions: [{ id: "text", fileTypes: [], extensions: [".txt"] }],
             viewers: [
               {
                 id: `${PLUGIN}.view`,
@@ -362,7 +393,7 @@ async function build(decision: "allow" | "deny") {
             ],
           },
           permissions: { fs: "read", network: [] },
-          capabilities: { requires: [], uses: ["operation.download"] },
+          capabilities: { requires: [], uses: ["operation.download", "renditions"] },
         }),
       ),
     ]),
@@ -410,7 +441,16 @@ async function build(decision: "allow" | "deny") {
                 }
               : call.method === "columns.compute"
                 ? call.entries.map(() => 1)
-                : { type: "none" },
+                : call.method === "renditions.render"
+                  ? {
+                      format: "webp",
+                      width: 1,
+                      height: 1,
+                      bytes: (async function* () {
+                        yield new Uint8Array([1]);
+                      })(),
+                    }
+                  : { type: "none" },
           ) as never,
       },
       pluginAssets: new InMemoryPluginAssetReader().seed(`/plugins/${PLUGIN}`, "ui/index.html", "<p>"),

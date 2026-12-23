@@ -99,10 +99,11 @@ export class BookmarkRows {
    * Lets the page run its zero-delay timers. The list starts listening for arrow keys in one,
    * queued by the Space that picked the item up (dnd-kit's keyboard sensor), and Chrome handles
    * input before timers, so an arrow key sent as soon as "Picked up" is heard could arrive first
-   * and be lost (CI, 2026-12-22: 11 ms after Space). A timer queued now runs after that one.
+   * and be lost (CI, 2026-12-22: 11 ms after Space). Running the page clock's timers due now
+   * runs that one.
    */
   async #sensorListening(): Promise<void> {
-    await this.places.scope.page().evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    await this.places.scope.page().clock.runFor(0);
   }
 
   /** What a screen reader last heard about a move (the list's live region, a `status`). */
@@ -131,7 +132,7 @@ async function shownHotlist(page: Page, app: FdashApp): Promise<BookmarkHotlist>
 
 /**
  * "Manage bookmarks…" of the shown path row's hotlist: the places view, a dialog in the dual layout,
- * on a phone the full-screen first page of the pager, never a dialog (owner decision 2026-12-21).
+ * on a phone the places drawer (owner decision 2026-12-22).
  */
 export async function manageBookmarks(page: Page, app: FdashApp): Promise<BookmarkRows> {
   const hotlist = await shownHotlist(page, app);

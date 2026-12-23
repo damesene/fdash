@@ -45,6 +45,10 @@ const CORE_KEYMAP: KeymapBindings = {
   "tab.close": ["Alt+W"],
   "tab.previous": ["Alt+Comma"],
   "tab.next": ["Alt+Period"],
+  // With Shift the tab itself goes the way Alt+, and Alt+. walk (decisions-log 2026-12-22).
+  "tab.moveLeft": ["Alt+Shift+Comma"],
+  "tab.moveRight": ["Alt+Shift+Period"],
+  "tab.moveToOther": ["Alt+Shift+M"],
   ...Object.fromEntries(
     Array.from({ length: 9 }, (_, index) => [`tab.goto${index + 1}`, [`Alt+${index + 1}`]]),
   ),

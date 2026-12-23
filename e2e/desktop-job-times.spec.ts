@@ -1,5 +1,5 @@
-import { chmodSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -29,12 +29,12 @@ test("a done row and a failed row say when their jobs ran", async ({ page }) => 
   await expect(app.right.row("a.txt")).toBeVisible();
   // Where nothing can be written, the next copy fails.
   const target = join(WORK_ROOT, "dst");
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await copy(app, "b.txt");
     await expect(app.jobsBar.details('Copy "b.txt" to /work/dst')).toHaveAccessibleName(/: Failed/);
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
   await app.jobs.open();
   await expectRanToday(app.jobs, 'Copy "a.txt" to /work/dst', "Done");

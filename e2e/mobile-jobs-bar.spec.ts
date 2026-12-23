@@ -1,5 +1,6 @@
-import { chmodSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FINGER } from "./pages/embedded-targets.ts";
@@ -98,12 +99,12 @@ test("a failed job's chip stays until its X removes it", async ({ page }) => {
   const label = 'Copy "a.txt" to /work/dst';
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await app.single.touch.tap(app.jobsBar.button("Copy · a.txt", "Start"));
     await expect(app.jobsBar.details(label)).toHaveAccessibleName(/: Failed/);
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
   // Start used the draft up: the failed copy is that job, nothing waits.
   await app.jobsBar.expectChips([label]);
@@ -125,7 +126,6 @@ test("a finished job's chip lingers 3 s, then the job waits in the jobs panel's 
   page,
 }) => {
   const app = new FdashApp(page);
-  await app.controlTime();
   await openSrc(app);
   await copyDraft(app, "a.txt", false);
   await copyDraft(app, "b.txt", true);
@@ -134,12 +134,12 @@ test("a finished job's chip lingers 3 s, then the job waits in the jobs panel's 
   const done = 'Copy "b.txt" to /work/dst';
   await app.single.goTo("/work/dst");
   await app.single.expectFolder("dst");
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await app.single.touch.tap(app.jobsBar.button("Copy · a.txt", "Start"));
     await expect(app.jobsBar.details(failed)).toHaveAccessibleName(/: Failed/);
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
 
   // The page's clock stands still: the done chip leaves only when the test moves it on.

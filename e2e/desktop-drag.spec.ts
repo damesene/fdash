@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { COMPUTER } from "./fixtures/run-folders.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -167,7 +168,7 @@ test("uploads files dropped from the computer on the list, a folder row and the 
 
 test("uploads a folder dropped from the computer with its subfolders, an empty one too", async ({ page }) => {
   // A folder outside the roots, as on the user's computer.
-  const computer = resolve(".test-tmp/e2e-dropped");
+  const computer = join(COMPUTER, "dropped");
   rmSync(computer, { recursive: true, force: true });
   mkdirSync(join(computer, "album", "2026"), { recursive: true });
   mkdirSync(join(computer, "album", "empty"));

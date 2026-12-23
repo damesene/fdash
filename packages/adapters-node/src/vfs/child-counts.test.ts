@@ -1,8 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Clock } from "@fdash-app/application";
 import { type Entry, parseEntryName, parseRootId, unwrap, VfsPath } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { windowsSystemTool } from "../process/windows-system-tool.ts";
+import { SYMLINKS } from "../test-support/platform.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { type ChildCountLimits, countDirectChildren, DEFAULT_CHILD_COUNT_LIMITS } from "./child-counts.ts";
 import { LocalVfsProvider } from "./local-vfs-provider.ts";
@@ -17,6 +20,17 @@ const capabilities = {
 const fixedClock: Clock = { now: () => 1_000 };
 /** Root ignores permission bits, so an unreadable folder cannot be simulated. */
 const runsAsRoot = process.getuid?.() === 0;
+
+/** Takes the right to list `folder` from everyone, or gives it back (Windows has no mode bits). */
+function setReadable(folder: string, readable: boolean): void {
+  if (process.platform !== "win32") chmodSync(folder, readable ? 0o755 : 0o000);
+  // S-1-1-0 is Everyone, whose name depends on the language of Windows.
+  else
+    execFileSync(windowsSystemTool("icacls.exe"), [
+      folder,
+      ...(readable ? ["/remove:d", "*S-1-1-0"] : ["/deny", "*S-1-1-0:(RD)"]),
+    ]);
+}
 
 describe("direct child counts of listed folders", () => {
   let temp: TempDir;
@@ -60,7 +74,7 @@ describe("direct child counts of listed folders", () => {
     expect(nested.entries.find((entry) => entry.name === "Inner")?.childCount).toBe(1);
   });
 
-  it("never follows a symlink to a folder for counting", async () => {
+  it.runIf(SYMLINKS)("never follows a symlink to a folder for counting", async () => {
     symlinkSync(join(dir, "Nested"), join(dir, "link"));
     const entries = await listed();
     expect(entries.get("link")?.kind).toBe("symlink");
@@ -70,14 +84,14 @@ describe("direct child counts of listed folders", () => {
   it.skipIf(runsAsRoot)("leaves the count out for a folder it cannot read, and still lists", async () => {
     mkdirSync(join(dir, "Locked"));
     writeFileSync(join(dir, "Locked", "x"), "");
-    chmodSync(join(dir, "Locked"), 0o000);
+    setReadable(join(dir, "Locked"), false);
     try {
       const entries = await listed();
       expect(entries.get("Locked")?.kind).toBe("directory");
       expect(entries.get("Locked")?.childCount).toBeUndefined();
       expect(entries.get("Nested")?.childCount).toBe(3);
     } finally {
-      chmodSync(join(dir, "Locked"), 0o755);
+      setReadable(join(dir, "Locked"), true);
     }
   });
 

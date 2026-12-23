@@ -8,10 +8,11 @@ export * from "./command-categories/index.ts";
 export type {
   ActionBarContribution,
   CoreModule,
+  DrawerSwipe,
   JobActionContribution,
   MenuContribution,
+  ModuleDeviceSetting,
   ModuleEntry,
-  PageSwipeTarget,
   PluginCommandGroups,
   WebManifestMembers,
 } from "./core-module.ts";
@@ -19,6 +20,7 @@ export * from "./edge-swipe/index.ts";
 export * from "./filter/index.ts";
 export * from "./folder-download/index.ts";
 export * from "./job-times/index.ts";
+export { moduleSetting, moduleSettingName, withModuleSetting } from "./module-settings.ts";
 export * from "./pull-to-refresh/index.ts";
 export {
   type ComposedModules,
@@ -31,3 +33,4 @@ export {
 export * from "./retry/index.ts";
 export * from "./share-target/index.ts";
 export * from "./tab-sets/index.ts";
+export * from "./thumbnails/index.ts";

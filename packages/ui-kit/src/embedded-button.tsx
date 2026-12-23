@@ -1,6 +1,7 @@
 import type { MouseEvent } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
+import { FOCUS_RING_INSET } from "./focus-ring.ts";
 import { Icon, type IconName } from "./icons.tsx";
 
 /*
@@ -58,6 +59,12 @@ export interface EmbeddedButtonProps {
   readonly filled?: boolean;
   /** Shown but not usable now; a press does nothing (and never reaches the host). */
   readonly disabled?: boolean;
+  /**
+   * A tab stop (a jobs list row that has the list's roving stop: its actions are reached with Tab,
+   * m6-accessibility item 1). Off by default: a tab's X and a chip's glyphs are reached otherwise
+   * (the tab's menu, the jobs list).
+   */
+  readonly focusable?: boolean;
 }
 
 const TONE = {
@@ -78,13 +85,14 @@ export function EmbeddedButton({
   tone = "muted",
   filled = false,
   disabled = false,
+  focusable = false,
 }: EmbeddedButtonProps) {
   return (
     <Button
       variant="ghost"
       aria-label={label}
       title={label}
-      tabIndex={-1}
+      tabIndex={focusable ? 0 : -1}
       aria-disabled={disabled ? true : undefined}
       onClick={(event: MouseEvent) => {
         event.stopPropagation();
@@ -92,7 +100,8 @@ export function EmbeddedButton({
       }}
       className={cn(
         FOOTPRINT,
-        "z-1 h-auto min-w-0 rounded-none border-0 px-0 hover:bg-transparent focus-visible:ring-inset",
+        "z-1 h-auto min-w-0 rounded-none border-0 px-0 hover:bg-transparent",
+        FOCUS_RING_INSET,
         // The target, centred on the button and clipped by the host.
         "after:h-[max(100%,var(--fd-embedded-hit))] after:w-[calc(2*var(--fd-embedded-hit)-var(--fd-embedded-size))]",
         TONE[tone],

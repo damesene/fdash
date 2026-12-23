@@ -102,8 +102,8 @@ export function vfsExport(
   };
 }
 
-/** `source.read` collected into one buffer (the caller asks for bounded ranges). */
-async function readSource(
+/** `source.read` collected into one buffer (the caller asks for bounded ranges); also renditions. */
+export async function readSource(
   host: Host,
   call: number,
   mount: number,

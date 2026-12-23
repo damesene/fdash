@@ -47,6 +47,36 @@ export function entryOf(path: VfsPath, node: Node): Entry {
   }
 }
 
+const identities = new WeakMap<Node, string>();
+let lastIdentity = 0;
+
+/** `Entry.identity` of a node: it keeps it when it is renamed or moved. */
+export function identityOf(node: Node): string {
+  const known = identities.get(node);
+  if (known !== undefined) return known;
+  lastIdentity += 1;
+  const identity = `memory:${lastIdentity}`;
+  identities.set(node, identity);
+  return identity;
+}
+
+const births = new WeakMap<Node, string>();
+let lastBirth = 0;
+
+/** `Entry.born` of a node: its own, whatever identity it has. */
+export function bornOf(node: Node): string {
+  const known = births.get(node);
+  if (known !== undefined) return known;
+  lastBirth += 1;
+  births.set(node, String(lastBirth));
+  return String(lastBirth);
+}
+
+/** Gives `node` the number another one had, as a filesystem does with the number of a deleted file. */
+export function reuseIdentity(node: Node, identity: string): void {
+  identities.set(node, identity);
+}
+
 /** Bytes of file content in the tree below `node`. */
 export function usedBytes(node: Node): number {
   if (node.kind === "file") {

@@ -24,7 +24,10 @@ export class FilePanel extends FileRows {
     super();
     this.#page = page;
     this.region = page.getByRole("region", { name: `${side} panel` });
-    this.tabStrip = page.getByRole("tablist", { name: `${side} panel tabs`, exact: true });
+    // The strip's scroll area: the tab list and, after it, New tab (m6-accessibility item 13).
+    this.tabStrip = page
+      .getByTestId("tab-strip-scroller")
+      .filter({ has: page.getByRole("tablist", { name: `${side} panel tabs`, exact: true }) });
     this.status = page.getByRole("status", { name: `${side} panel status`, exact: true });
     this.tabLooks = new TabLooks(this.tabStrip);
   }
@@ -32,6 +35,10 @@ export class FilePanel extends FileRows {
   /** The file list (or the roots overview) of the active tab. */
   get list(): Locator {
     return this.region.getByRole("listbox");
+  }
+
+  get listArea(): Locator {
+    return this.region;
   }
 
   get tabs(): Locator {
@@ -171,6 +178,11 @@ export class FilePanel extends FileRows {
     return box.height;
   }
 
+  /** Puts the focus on a crumb of the path bar (keyboard tests of its menu). */
+  async focusCrumb(name: string): Promise<void> {
+    await this.crumbs.getByRole("button", { name, exact: true }).focus();
+  }
+
   /** Opens a folder of the breadcrumb trail by clicking its crumb. */
   async clickCrumb(name: string): Promise<void> {
     await this.crumbs.getByRole("button", { name, exact: true }).click();
@@ -220,17 +232,6 @@ export class FilePanel extends FileRows {
     const names: string[] = [];
     for (const row of await this.rows.all()) names.push((await row.getAttribute("aria-label")) ?? "");
     return names;
-  }
-
-  /** Name of the row under the cursor (the listbox's active descendant). */
-  async cursor(): Promise<string> {
-    const id = await this.list.getAttribute("aria-activedescendant");
-    if (id === null) return "";
-    return (await this.#page.locator(`[id="${id}"]`).getAttribute("aria-label")) ?? "";
-  }
-
-  async expectCursor(name: string): Promise<void> {
-    await expect.poll(() => this.cursor()).toBe(name);
   }
 
   /**

@@ -1,5 +1,5 @@
-import { chmodSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -37,7 +37,7 @@ test("an info runs from the left panel's edge up to All jobs over both counts, w
   // The counts stay in the page for screen readers while covered.
   await expect(app.left.status).toHaveText(/items?$/);
 
-  await app.messages.expectNone();
+  await app.messages.expectInfoGoes();
   await app.messages.expectCountsUncovered(counts);
 });
 
@@ -47,7 +47,7 @@ test("an error keeps its X at the band's end; in narrow windows nothing overflow
   const app = new FdashApp(page);
   await openWork(app);
   const target = join(WORK_ROOT, "dst");
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await app.left.click("a.txt");
     await app.press("F5");
@@ -55,7 +55,7 @@ test("an error keeps its X at the band's end; in narrow windows nothing overflow
     await app.fileDialog.expectClosed("Copy");
     await expect(app.messages.error).toHaveText(/^Failed: Copy "a.txt" to \/work\/dst/);
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
   await app.messages.expectBandSpan();
   await app.messages.expectDismissAtBandEnd();

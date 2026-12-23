@@ -4,6 +4,7 @@ import {
   type JobId,
   OWNER_IDENTITY,
   type PlanId,
+  type StepRef,
   stepRef,
   type UserId,
   unwrap,
@@ -46,7 +47,7 @@ describe("InMemoryPlanStore", () => {
 });
 
 describe("InMemoryJobRepository", () => {
-  it("filters by owner and status, newest first, and resumes by completed refs", async () => {
+  it("filters by owner and status, newest first, and resumes by recorded steps", async () => {
     const repo = new InMemoryJobRepository();
     const a = createPlanJob({ id: "j1" as JobId, ownerId: alice, plan, now: 1 });
     const b = createPlanJob({ id: "j2" as JobId, ownerId: bob, plan, now: 2 });
@@ -58,7 +59,26 @@ describe("InMemoryJobRepository", () => {
       { seq: 1, operationIndex: 0, ref: stepRef(0, []), status: "done", bytes: 1 },
       { seq: 2, operationIndex: 1, ref: stepRef(1, []), status: "failed", bytes: 0, errorCode: "IO_ERROR" },
     ]);
-    expect([...unwrap(await repo.completedStepRefs(a.id))]).toEqual(["0:"]);
+    expect(unwrap(await repo.recordedSteps(a.id, { limit: 5 }))).toEqual({
+      steps: [{ ref: "0:", status: "done" }],
+      more: false,
+    });
+    await repo.saveSteps(a.id, [
+      { seq: 3, operationIndex: 2, ref: stepRef(2, []), status: "skipped", bytes: 0 },
+      { seq: 4, operationIndex: 3, ref: stepRef(3, []), status: "done", bytes: 0 },
+    ]);
+    const first = unwrap(await repo.recordedSteps(a.id, { limit: 2 }));
+    expect(first).toEqual({
+      steps: [
+        { ref: "0:", status: "done" },
+        { ref: "2:", status: "skipped" },
+      ],
+      more: true,
+    });
+    expect(unwrap(await repo.recordedSteps(a.id, { after: "2:" as StepRef, limit: 2 }))).toEqual({
+      steps: [{ ref: "3:", status: "done" }],
+      more: false,
+    });
   });
 
   it("prunes old finished jobs only, never drafts", async () => {

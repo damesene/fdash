@@ -5,4 +5,9 @@
 export { withModuleStrings } from "./module-strings.ts";
 export { enabledWebModules } from "./registry.ts";
 export { type Modules, useModuleShell, useModules } from "./use-modules.ts";
-export type { FolderGroup, ListGestureListener, ListOverlayProps, PlacesSectionProps } from "./web-module.ts";
+export type {
+  FolderGroup,
+  ListGestureListener,
+  ListOverlayProps,
+  PlacesSectionProps,
+} from "./web-module.ts";

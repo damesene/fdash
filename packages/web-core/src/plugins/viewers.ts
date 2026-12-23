@@ -1,6 +1,7 @@
-import type { PluginDto } from "@fdash-app/contracts";
+import { FRAME_CALL_CAPABILITIES, type PluginDto } from "@fdash-app/contracts";
+import { type InputMode, needsTouchLayout } from "../layout/layout-policy.ts";
 import { lastExtension, MATCH_RANK, matchedExtension, mimeRank, mimeTypeOf } from "./file-match.ts";
-import { type FileTypeTable, resolveFileType } from "./file-types.ts";
+import { decideFileType, type FileTypeTable, resolveFileType } from "./file-types.ts";
 
 /** A viewer that opens a file (brief 8.7), as the viewer host needs it. */
 export interface ViewerOption {
@@ -13,6 +14,13 @@ export interface ViewerOption {
   readonly page: string;
   /** Its plugin may read files (`permissions.fs: "read"`): the frame's file calls are allowed. */
   readonly readsFiles: boolean;
+  /**
+   * Its plugin uses `frame.renditions` (ADR-0034, viewer use): fdash asks for the shown file's
+   * rendition while the page loads.
+   */
+  readonly renditions: boolean;
+  /** Its plugin uses `frame.settings`: fdash reads the plugin's settings for the page while it loads. */
+  readonly settings: boolean;
 }
 
 /** The viewers that open a file, the default first, and the extension "Always use" applies to. */
@@ -28,10 +36,19 @@ export interface ViewerQuery {
   /** The file's display name. */
   readonly name: string;
   /** `coarse` leaves out pages that do not support touch layouts (`mobile: false`). */
-  readonly input: "fine" | "coarse";
+  readonly input: InputMode;
   readonly fileTypes: FileTypeTable;
   /** The user's choices: extension (`.log`) to viewer id (user setting `defaultViewers`). */
   readonly choices: Readonly<Record<string, string>>;
+  /**
+   * The file's type by its content, once the probe answered (ADR-0034); it replaces the type by
+   * extension, and a viewer declaring file types without it no longer matches by extension (a
+   * `.ts` that is a video leaves the text viewer), nor does any viewer without it when the content
+   * contradicts the name (a PNG named `.log` leaves the log viewer; MIME types, taken from the
+   * name, then do not count either). A viewer declaring no types opens the content's type when
+   * one of its extensions belongs to that type alone. Absent: by extension.
+   */
+  readonly contentType?: string;
 }
 
 /**
@@ -44,18 +61,49 @@ export interface ViewerQuery {
 export function viewersFor(plugins: readonly PluginDto[], query: ViewerQuery): ViewerMatches {
   const { name } = query;
   const mimeType = mimeTypeOf(name);
-  const typeId = resolveFileType(name, query.fileTypes)?.id;
+  const { contentType } = query;
+  const decided = decideFileType(name, query.fileTypes, {
+    probed: contentType === undefined ? undefined : { state: "known", id: contentType },
+  });
+  const typeId = decided.pending ? undefined : decided.fileType?.id;
+  const byName = resolveFileType(name, query.fileTypes)?.id;
+  /**
+   * The types a viewer that declares none opens when the content decided the type: those its
+   * extensions belong to alone (the image viewer's `.png` is only an image), so a picture with a
+   * wrong extension still opens in it.
+   */
+  const impliedTypes = (extensions: readonly string[]): ReadonlySet<string> =>
+    new Set(
+      extensions.flatMap((extension) => {
+        const ids = new Set(
+          query.fileTypes.types.filter((type) => type.extensions.includes(extension)).map((type) => type.id),
+        );
+        return ids.size === 1 ? [...ids] : [];
+      }),
+    );
   const ranked = plugins
     .filter((plugin) => plugin.status === "enabled")
     .flatMap((plugin) =>
       (plugin.viewers ?? []).flatMap((viewer, order) => {
-        if (query.input === "coarse" && !viewer.mobile) return [];
+        if (needsTouchLayout(query.input) && !viewer.mobile) return [];
+        // Content of another type rules out an extension match: of a viewer that declares types
+        // without it, and of any viewer when the content contradicts the name (a wrong extension).
+        const otherType =
+          contentType !== undefined &&
+          !viewer.fileTypes.includes(contentType) &&
+          (viewer.fileTypes.length > 0 || contentType !== byName);
+        const opensType =
+          typeId !== undefined &&
+          (viewer.fileTypes.includes(typeId) ||
+            (contentType !== undefined &&
+              viewer.fileTypes.length === 0 &&
+              impliedTypes(viewer.extensions).has(typeId)));
         const rank =
-          matchedExtension(name, viewer.extensions) !== undefined
+          !otherType && matchedExtension(name, viewer.extensions) !== undefined
             ? MATCH_RANK.extension
             : Math.max(
-                mimeRank(mimeType, viewer.mimeTypes),
-                typeId !== undefined && viewer.fileTypes.includes(typeId) ? MATCH_RANK.fileType : 0,
+                otherType ? 0 : mimeRank(mimeType, viewer.mimeTypes),
+                opensType ? MATCH_RANK.fileType : 0,
               );
         if (rank === 0) return [];
         const option: ViewerOption = {
@@ -65,6 +113,8 @@ export function viewersFor(plugins: readonly PluginDto[], query: ViewerQuery): V
           pluginVersion: plugin.version,
           page: viewer.page,
           readsFiles: plugin.permissions.fs === "read",
+          renditions: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["rendition.url"]),
+          settings: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["settings.get"]),
         };
         return [{ option, rank, builtin: plugin.source === "builtin", order }];
       }),

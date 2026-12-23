@@ -1,6 +1,13 @@
-import { readdir, readFile } from "node:fs/promises";
 import type { RootRegistry } from "@fdash-app/application";
-import { isPartialFileFor, type Job, type JobId, type VfsPath } from "@fdash-app/domain";
+import {
+  isPartialFileFor,
+  type Job,
+  type JobId,
+  numberedName,
+  safeName,
+  type VfsPath,
+} from "@fdash-app/domain";
+import { processCommandLines } from "./process-command-lines.ts";
 
 /** Entries looked at per job while searching for partial files; a bound for huge target trees. */
 const MAX_VISITED = 100_000;
@@ -17,6 +24,8 @@ export interface PartialFilePlace {
  */
 export function partialFilePlaces(job: Job): PartialFilePlace[] {
   const places: PartialFilePlace[] = [];
+  // Thousands of files usually go into one folder: it is searched once, not once per file.
+  const parents = new Set<string>();
   for (const operation of job.plan?.operations ?? []) {
     const target =
       operation.type === "copy" || operation.type === "move"
@@ -26,7 +35,10 @@ export function partialFilePlaces(job: Job): PartialFilePlace[] {
           : undefined;
     if (target === undefined || target.mount !== undefined) continue;
     const parent = target.parent();
-    if (parent !== undefined) places.push({ dir: parent, deep: false });
+    if (parent !== undefined && !parents.has(parent.toString())) {
+      parents.add(parent.toString());
+      places.push({ dir: parent, deep: false });
+    }
     if (operation.type !== "writeFile") places.push({ dir: target, deep: true });
   }
   return places;
@@ -53,7 +65,8 @@ export async function removePartialFiles(
     for (const entry of listing.value.entries) {
       visited += 1;
       if (visited > MAX_VISITED) return;
-      if (entry.kind === "file" && isPartialFileFor(entry.path, jobId)) {
+      // A copied link is made under a partial name too; removing it never touches what it points to.
+      if (entry.kind !== "directory" && isPartialFileFor(entry.path, jobId)) {
         const result = await provider.value.remove(entry.path, { recursive: false });
         if (result.ok) removed += 1;
       } else if (deep && entry.kind === "directory") {
@@ -61,14 +74,34 @@ export async function removePartialFiles(
       }
     }
   };
-  for (const place of places) await visit(place.dir, place.deep);
+  for (const { dir, deep } of places) {
+    if (!deep) await visit(dir, false);
+    else for await (const given of givenNames(roots, dir)) await visit(given, true);
+  }
   return removed;
 }
 
+/** A target folder under every name it may have got: the asked one, a storable one, a numbered one. */
+async function* givenNames(roots: RootRegistry, asked: VfsPath): AsyncGenerator<VfsPath> {
+  yield asked;
+  const { name } = asked;
+  const parent = asked.parent();
+  const provider = roots.provider(asked.rootId);
+  if (name === undefined || parent === undefined || asked.mount !== undefined || !provider.ok) return;
+  const { nameRules } = provider.value.capabilities();
+  const stored = nameRules === undefined ? name : safeName(name, nameRules);
+  if (stored !== name) yield parent.child(stored);
+  for (let n = 2; ; n += 1) {
+    const numbered = parent.child(numberedName(stored, n));
+    if (!(await provider.value.stat(numbered)).ok) return;
+    yield numbered;
+  }
+}
+
 /**
- * Processes whose command line is a worker of one of `jobIds` (Linux, through `/proc/<pid>/cmdline`;
- * elsewhere none). A worker is recognised by its entry path and its job marker together, never by
- * PID alone, so an unrelated process that reused a PID is never killed.
+ * Processes whose command line is a worker of one of `jobIds` (Linux and Windows; elsewhere none).
+ * A worker is recognised by its entry path and its job marker together, never by PID alone, so an
+ * unrelated process that reused a PID is never killed.
  */
 export async function findWorkerOrphans(
   workerEntry: string,
@@ -76,35 +109,26 @@ export async function findWorkerOrphans(
   jobIds: ReadonlySet<string>,
   platform: NodeJS.Platform = process.platform,
 ): Promise<number[]> {
-  if (platform !== "linux") return [];
-  let names: string[];
-  try {
-    names = await readdir("/proc");
-  } catch {
-    return [];
-  }
-  const found: number[] = [];
-  for (const name of names) {
-    if (!/^[0-9]+$/.test(name) || Number(name) === process.pid) continue;
-    let cmdline: string;
-    try {
-      cmdline = await readFile(`/proc/${name}/cmdline`, "utf8");
-    } catch {
-      continue;
-    }
-    const args = cmdline.split("\0");
-    const marker = args.find((arg) => arg.startsWith(jobArg));
-    if (args.includes(workerEntry) && marker !== undefined && jobIds.has(marker.slice(jobArg.length))) {
-      found.push(Number(name));
-    }
-  }
-  return found;
+  return (await processCommandLines(platform))
+    .filter(({ args }) => {
+      const marker = args.find((arg) => arg.startsWith(jobArg));
+      return args.includes(workerEntry) && marker !== undefined && jobIds.has(marker.slice(jobArg.length));
+    })
+    .map(({ pid }) => pid);
 }
 
-/** Kills a worker's whole process group (it was started as a group leader). */
-export function killProcessGroup(pid: number): void {
+/**
+ * Kills a worker's whole process group (it was started as a group leader). Windows has no process
+ * groups (a negative pid names no process there), so the worker alone is ended; its plugin
+ * sandboxes end when their link to it disconnects.
+ */
+export function killProcessGroup(
+  pid: number,
+  platform: NodeJS.Platform = process.platform,
+  kill: (pid: number, signal: NodeJS.Signals) => void = (target, signal) => process.kill(target, signal),
+): void {
   try {
-    process.kill(-pid, "SIGKILL");
+    kill(platform === "win32" ? pid : -pid, "SIGKILL");
   } catch {
     // Already gone.
   }

@@ -11,7 +11,8 @@ import { PluginsPage } from "./pages/plugins-page.ts";
  * files no plugin names keep the core's generic icons, and so does every file while the plugin is
  * disabled. The read-only "File types" page of the settings shows what the plugins declare (OQ-11).
  */
-const OWN = ["a-red.png", "c-shape.svg", "guide.pdf", "song.mp3", "backup.tar.gz"];
+// Pictures a rendition plugin covers may show thumbnails in place of their icons; the SVG has none.
+const OWN = ["c-shape.svg", "guide.pdf", "song.mp3", "backup.tar.gz"];
 const GENERIC = ["album.jpg", "data.bin"];
 
 test("draws the File types plugin's icons, and the generic ones while it is disabled", async ({ page }) => {
@@ -44,11 +45,17 @@ test("the File types page lists each type with its viewers and follows Always us
       "Image viewer (default for .jpg, .jpeg, .png, .gif, .webp, .bmp, .svg, .avif, .ico); Text viewer",
   });
   await fileTypes.expectFacts("Text", {
-    Extensions: ".txt, .md, .log, .nfo, .srt, .csv",
+    Extensions: ".txt, .md, .log, .nfo, .srt, .csv, .ts",
     "MIME types": "None",
-    Viewers: "Text viewer (default for .txt, .md, .nfo, .srt, .csv); Log viewer (default for .log)",
+    Content: "Text (priority 10)",
+    Viewers: "Text viewer (default for .txt, .md, .nfo, .srt, .csv, .ts); Log viewer (default for .log)",
   });
   await fileTypes.expectFacts("Archive", { Viewers: "None" });
+  // Content rules (ADR-0034): bytes at offsets with their priority, highest first.
+  await fileTypes.expectFacts("Video", {
+    Content:
+      "Bytes 47 at 0, 47 at 188, 47 at 376 (priority 60); Bytes 1A 45 DF A3 at 0 (priority 50); Bytes 66 74 79 70 at 4 (priority 50)",
+  });
   // Closing it brings the settings back.
   await fileTypes.close();
   await app.settings.cancel();

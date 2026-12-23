@@ -34,12 +34,21 @@ import {
   type PluginWiringOptions,
   pluginTaskOptions,
 } from "../plugins/plugin-dependencies.ts";
+import { assertChildrenBuilt } from "./built-entries.ts";
 
-/** The real worker entry, run from TypeScript source like the server under test. */
-export const WORKER_ENTRY = fileURLToPath(new URL("../../../worker/src/main.ts", import.meta.url));
-/** The real plugin host entry, run from TypeScript source. */
-export const PLUGIN_HOST_ENTRY = fileURLToPath(new URL("../../../plugin-host/src/main.ts", import.meta.url));
-/** The repository, which a host run from sources reads (its code and dependencies). */
+assertChildrenBuilt();
+/** The real worker entry, built (`tsc -b`) as production runs it ({@link assertChildrenBuilt}). */
+export const WORKER_ENTRY = fileURLToPath(new URL("../../../worker/dist/main.js", import.meta.url));
+/** The real plugin host entry (also the entry of plugin sandboxes), built. */
+export const PLUGIN_HOST_ENTRY = fileURLToPath(new URL("../../../plugin-host/dist/main.js", import.meta.url));
+/**
+ * Node options of the processes the tests start (workers, plugin hosts and sandboxes). WebAssembly
+ * plugins stay on V8's baseline compiler: a process here lives for seconds, and optimising jco's
+ * bindings generator in the background cost about a third of a WebAssembly test's CPU time
+ * without making it faster (docs/progress/m6-performance.md). Production keeps the default tiers.
+ */
+export const CHILD_RUNTIME_ARGS: readonly string[] = ["--liftoff-only"];
+/** The repository, which a host reads (its code and dependencies). */
 const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
 
 export interface IsolationCore {
@@ -65,15 +74,31 @@ export async function createIsolationCore(
     readonly pluginCrashPolicy?: CrashPolicy;
     /** Extra roots (`<dir>/<id>`), for tests of what a plugin task may read. */
     readonly extraRoots?: readonly string[];
+    /** Where a root really is instead of `<dir>/<id>`, for roots that show the same files. */
+    readonly rootPaths?: Readonly<Record<string, string>>;
+    /** Extra roots declared as following Windows name rules (`windowsNames`, G45). */
+    readonly windowsNamesRoots?: readonly string[];
     readonly access?: AccessPolicy;
     /** Heap limit of plugin processes; the configuration's default when absent. */
     readonly pluginMaxHeapMegabytes?: number;
+    /** Resident memory above which a plugin host restarts between calls; never by default. */
+    readonly pluginRecycleAboveMegabytes?: number;
+    /** Rendition wiring (ADR-0034): trusted worker plugins, the cache and the render timeout. */
+    readonly renditions?: Pick<
+      PluginWiringOptions,
+      "trustedWorkerPlugins" | "renditionCache" | "renderTimeoutMs"
+    >;
   } = {},
 ): Promise<IsolationCore> {
   const logger = new RecordingLogger();
   const roots = await LocalRootRegistry.open([
-    { id: "media", path: join(dir, "media"), writable: true },
-    ...(options.extraRoots ?? []).map((id) => ({ id, path: join(dir, id), writable: true })),
+    { id: "media", path: options.rootPaths?.media ?? join(dir, "media"), writable: true },
+    ...(options.extraRoots ?? []).map((id) => ({
+      id,
+      path: options.rootPaths?.[id] ?? join(dir, id),
+      writable: true,
+      ...(options.windowsNamesRoots?.includes(id) === true ? { windowsNames: true } : {}),
+    })),
   ]);
   const database = SqliteDatabase.open(join(dir, "fdash.db"));
   const clock = new SystemClock();
@@ -82,7 +107,7 @@ export async function createIsolationCore(
     configDir: dir,
     builtinDir: options.builtinPluginsDir ?? join(dir, "builtin-plugins"),
     hostEntry: PLUGIN_HOST_ENTRY,
-    runtimeArgs: ["--conditions=@fdash-app/source"],
+    runtimeArgs: [...CHILD_RUNTIME_ARGS],
     hostReadPaths: [REPOSITORY],
     version: "test",
     logger,
@@ -91,8 +116,12 @@ export async function createIsolationCore(
     ...(options.pluginMaxHeapMegabytes === undefined
       ? {}
       : { maxHeapMegabytes: options.pluginMaxHeapMegabytes }),
+    ...(options.pluginRecycleAboveMegabytes === undefined
+      ? {}
+      : { recycleAboveMegabytes: options.pluginRecycleAboveMegabytes }),
     store: new PluginStore({ kv: new SqlitePluginKvStore(database), settings: pluginSettings }),
     settings: pluginSettings,
+    ...options.renditions,
   };
   const core = createCore({
     roots,
@@ -108,7 +137,7 @@ export async function createIsolationCore(
     pool: new ForkWorkerPool({
       launcher: new ForkProcessLauncher(),
       workerEntry: WORKER_ENTRY,
-      runtimeArgs: ["--conditions=@fdash-app/source"],
+      runtimeArgs: [...CHILD_RUNTIME_ARGS],
       describeRoot: (rootId) => roots.describeForWorker(rootId),
       roots,
       logger,

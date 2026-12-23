@@ -5,6 +5,7 @@ import type { BrowseContext } from "../../commands/browse-context.ts";
 import { CommandRegistry } from "../../commands/command-registry.ts";
 import { entryRows, nameCollator, viewEntries, withParentRow } from "../../listing/listing-view.ts";
 import { narrowingChange, narrowView } from "../../listing/narrowing.ts";
+import { fakeBrowseContext } from "../../testing/index.ts";
 import { workspaceReducer } from "../../workspace/workspace.ts";
 import {
   activeTab,
@@ -67,19 +68,8 @@ function setup() {
   };
   const registry = new CommandRegistry<BrowseContext>();
   for (const command of BROWSE_COMMANDS) registry.register(command);
-  const context = (): BrowseContext => ({
-    workspace,
-    dispatch,
-    newTabId: () => "new",
-    tabDefaults: DEFAULT_TAB_DEFAULTS,
-    rowsOf: () => shown(),
-    pageSize: 3,
-    mountFile: async () => false,
-    downloadFile: () => undefined,
-    refresh: async () => true,
-    editPath: () => undefined,
-    showInfo: () => undefined,
-  });
+  const context = (): BrowseContext =>
+    fakeBrowseContext({ workspace, dispatch, newTabId: () => "new", rowsOf: () => shown(), pageSize: 3 });
   return {
     run: (id: string) => registry.execute(id, context()),
     filter: (query: string) => {

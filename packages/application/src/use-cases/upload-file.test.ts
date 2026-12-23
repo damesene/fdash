@@ -21,9 +21,12 @@ async function* bytes(...parts: string[]): ByteSource {
   for (const part of parts) yield encodeUtf8(part);
 }
 
-function setup(access: AccessPolicy = new FixedAccessPolicy("allow")) {
+function setup(
+  access: AccessPolicy = new FixedAccessPolicy("allow"),
+  capabilities: ConstructorParameters<typeof InMemoryVfs>[0]["capabilities"] = {},
+) {
   const clock = new FakeClock();
-  const media = new InMemoryVfs({ rootId: "media" as never, clock })
+  const media = new InMemoryVfs({ rootId: "media" as never, clock, capabilities })
     .seedFile("/up/a.txt", "old")
     .seedDir("/up/dir");
   const roots = new InMemoryRootRegistry([media]);
@@ -53,6 +56,23 @@ const names = async (vfs: InMemoryVfs) =>
     .sort();
 
 describe("UploadFile", () => {
+  it("refuses a name the root cannot store before writing anything (G45), as upload jobs do", async () => {
+    const { media, upload } = setup(new FixedAccessPolicy("allow"), {
+      nameRules: { charset: "windows", requiresUtf8: true, maxLength: 255 },
+    });
+    const refused = await upload.execute(OWNER_IDENTITY, {
+      dir: p("/media/up"),
+      name: name("COM0.txt"),
+      data: bytes("x"),
+      conflict: "fail",
+    });
+    expect(!refused.ok && refused.error).toMatchObject({
+      code: "INVALID_NAME",
+      details: { path: "/media/up/COM0.txt", problem: "reservedName", suggestedName: "_COM0.txt" },
+    });
+    expect(await names(media)).toEqual(["a.txt", "dir"]);
+  });
+
   it("writes a new file and answers its entry", async () => {
     const { media, upload } = setup();
     const entry = unwrap(
@@ -98,6 +118,53 @@ describe("UploadFile", () => {
       details: { reason: "tooLarge" },
     });
     expect(await names(media)).toEqual(["a.txt", "dir"]);
+  });
+
+  it("refuses an announced size over the limit before reading a byte", async () => {
+    const { media, upload } = setup();
+    let read = false;
+    async function* watched(): ByteSource {
+      read = true;
+      yield encodeUtf8("x");
+    }
+    const result = await upload.execute(OWNER_IDENTITY, {
+      dir: p("/media/up"),
+      name: name("big.bin"),
+      data: watched(),
+      conflict: "fail",
+      expectedBytes: 11,
+    });
+    expect(!result.ok && result.error).toMatchObject({ details: { reason: "tooLarge", maxBytes: 10 } });
+    expect(read).toBe(false);
+    expect(await names(media)).toEqual(["a.txt", "dir"]);
+  });
+
+  it("refuses bytes that run past or end short of the announced size, leaving nothing behind", async () => {
+    const { media, upload } = setup();
+    for (const parts of [["1234", "56"], ["12"]]) {
+      const result = await upload.execute(OWNER_IDENTITY, {
+        dir: p("/media/up"),
+        name: name("f.bin"),
+        data: bytes(...parts),
+        conflict: "fail",
+        expectedBytes: 4,
+      });
+      expect(!result.ok && result.error, parts.join()).toMatchObject({
+        code: "VALIDATION_ERROR",
+        details: { reason: "sizeMismatch", expectedBytes: 4 },
+      });
+    }
+    expect(await names(media)).toEqual(["a.txt", "dir"]);
+    unwrap(
+      await upload.execute(OWNER_IDENTITY, {
+        dir: p("/media/up"),
+        name: name("f.bin"),
+        data: bytes("12", "34"),
+        conflict: "fail",
+        expectedBytes: 4,
+      }),
+    );
+    expect(await text(media, "/media/up/f.bin")).toBe("1234");
   });
 
   it("checks write access for the final name, also a renamed one", async () => {

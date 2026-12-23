@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { ErrorBodySchema, VfsPathSchema } from "../common.ts";
 import { DirectoryListingSchema, EntrySchema } from "../entries.ts";
+import { PixelSizeSchema, PlaceholderSchema } from "../http/rendition-routes.ts";
 import { KeyChordSchema } from "./manifest.ts";
+import { FormValuesSchema } from "./plugin-settings-dto.ts";
 
 /**
  * DRAFT for M5: messages between fdash and a plugin page shown in a sandboxed iframe (viewer, side
@@ -30,8 +32,28 @@ export const FRAME_PROTOCOL_VERSION = 2;
 /** The per-page secret of a frame channel (protocol 2): random, at least 128 bits, as text. */
 export const FrameTokenSchema = z.string().min(22).max(128);
 
+const FRAME_THEME_NAME = /^--fd-[a-z0-9-]+$/;
+const FRAME_THEME_VALUE_MAX = 200;
+
 /** Theme as CSS custom properties (`--fd-color-bg: #fff`), applied by the SDK to the page root. */
-export const FrameThemeSchema = z.record(z.string().regex(/^--fd-[a-z0-9-]+$/), z.string().max(200));
+export const FrameThemeSchema = z.record(
+  z.string().regex(FRAME_THEME_NAME),
+  z.string().max(FRAME_THEME_VALUE_MAX),
+);
+
+/**
+ * The theme in the fragment of a plugin page's URL (m6-plan item 17), so the page is styled from
+ * its first paint: `#--fd-fg=...&--fd-surface=...`, names and values URI-encoded, read by the SDK's
+ * head script (`@fdash-app/plugin-sdk/page/fdash-theme.js`) as URL search parameters. A fragment
+ * never reaches a server, and the page URL stays the cached one. Tokens `FrameThemeSchema` refuses
+ * are left out; "" when none is left. Only the theme travels here: the channel's token never does.
+ */
+export function frameThemeFragment(theme: Readonly<Record<string, string>>): string {
+  const pairs = Object.entries(theme)
+    .filter(([name, value]) => FRAME_THEME_NAME.test(name) && value.length <= FRAME_THEME_VALUE_MAX)
+    .map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`);
+  return pairs.length === 0 ? "" : `#${pairs.join("&")}`;
+}
 
 export const FrameFileSchema = z.object({
   path: VfsPathSchema,
@@ -39,6 +61,23 @@ export const FrameFileSchema = z.object({
   displayName: z.string().min(1),
   size: z.int().nonnegative().optional(),
   mimeType: z.string().optional(),
+});
+
+/**
+ * A rendition of a file for a viewer page (capability `frame.renditions`, ADR-0034 viewer use):
+ * a smaller image the page shows instead of the original until zoom needs more pixels. `url` is a
+ * capability URL of the rendition (immutable bytes, readable without cookies, changes with the
+ * file); absent when no rendition plugin covers the file or it could not make one: the page
+ * shows the original. `edge` is the longest edge of the size fdash chose for the asked one (its
+ * size buckets), with `url`; the image may be smaller, never enlarged. `pixelSize` is the source
+ * image's own size and `placeholder` an image to show at once (`thumbhash`, base64), when fdash
+ * holds them.
+ */
+export const FrameRenditionSchema = z.strictObject({
+  url: z.string().min(1).optional(),
+  edge: z.int().positive().optional(),
+  pixelSize: PixelSizeSchema.optional(),
+  placeholder: PlaceholderSchema.optional(),
 });
 
 /** Core calls a plugin page may make: params and result of each, validated on both sides. */
@@ -76,6 +115,23 @@ export const FRAME_RPC = {
    * panel's cursor on it; any other path is refused (`PERMISSION_DENIED`).
    */
   "viewer.showing": { params: z.strictObject({ path: VfsPathSchema }), result: z.null() },
+  /**
+   * A rendition of a file the page may read, for an image shown `edge` device pixels long (its
+   * CSS size times `devicePixelRatio`); fdash picks the nearest size it makes (capability
+   * `frame.renditions`, ADR-0034 viewer use). Needs `permissions.fs: "read"`. Never makes the
+   * rendition itself: reading `url` does.
+   */
+  "rendition.url": {
+    params: z.strictObject({ path: VfsPathSchema, edge: z.int().min(1).max(16_384) }),
+    result: FrameRenditionSchema,
+  },
+  /**
+   * The page's own plugin's settings for the user (capability `frame.settings`): the values of
+   * the fields that are not secret, as the plugins page shows them (a field never saved has its
+   * default); secrets never reach a page. A page reads them when it starts; a change takes effect
+   * the next time the page opens.
+   */
+  "settings.get": { params: z.strictObject({}), result: FormValuesSchema },
 } as const;
 
 export type FrameRpcMethod = keyof typeof FRAME_RPC;
@@ -88,6 +144,8 @@ export const FRAME_RPC_METHODS = Object.keys(FRAME_RPC) as [FrameRpcMethod, ...F
  */
 export const FRAME_CALL_CAPABILITIES = {
   "viewer.showing": "frame.viewer.showing",
+  "rendition.url": "frame.renditions",
+  "settings.get": "frame.settings",
 } as const satisfies Partial<Record<FrameRpcMethod, string>>;
 
 export const HostToFrameSchema = z.discriminatedUnion("type", [
@@ -103,6 +161,20 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     /** Shortcuts owned by fdash (Escape, F3, tab switching); the SDK forwards them as `key`. */
     appKeys: z.array(KeyChordSchema),
     file: FrameFileSchema.optional(),
+    /**
+     * A capability URL of `file`, as `file.url` answers it, when fdash had it by `ready` (m6-plan
+     * item 17): fdash asks for it while the frame loads, so a viewer fetches at once. Absent when
+     * the plugin may not read files or the URL came later; `file.url` is then answered from the
+     * same request. The SDK hands it to the page's first `fileUrl` call for that file.
+     */
+    fileUrl: FRAME_RPC["file.url"].result.optional(),
+    /**
+     * The rendition of `file` fdash asked for while the frame loaded, sized to the frame (its longer
+     * edge times the device pixel ratio), when it had the answer by `ready` and the plugin uses
+     * `frame.renditions`: its placeholder shows at once, its `pixelSize` sizes the picture before
+     * any image arrived. Otherwise the page's first `rendition.url` for `file` gets the same answer.
+     */
+    rendition: FrameRenditionSchema.optional(),
     /**
      * Capabilities of the frame calls this host answers beyond protocol 1's first set
      * (`FRAME_CALL_CAPABILITIES`); absent from hosts before SDK 0.4. Plain strings, so a page

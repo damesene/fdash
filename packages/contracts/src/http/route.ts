@@ -55,6 +55,35 @@ export const CSRF_HEADER_VALUE = "1";
 /** The request body a client sends (the schema's input). */
 export type RouteBody<C extends RouteContract> = C["body"] extends z.ZodType ? z.input<C["body"]> : never;
 
+type Input<S> = S extends z.ZodType ? z.input<S> : undefined;
+
+/**
+ * One part of a request a client sends: required when the route's schema needs a value, optional
+ * when all its fields are optional, absent when the route has no such schema.
+ */
+type RequestPart<K extends string, V> = [V] extends [undefined]
+  ? { readonly [P in K]?: never }
+  : Record<string, never> extends V
+    ? { readonly [P in K]?: V }
+    : { readonly [P in K]: V };
+
+/** The revision a change is based on (`If-Match`), as the route's `revision` asks for it. */
+type RevisionPart<C extends RouteContract> = C["revision"] extends "required"
+  ? { readonly revision: number }
+  : C["revision"] extends "optional"
+    ? { readonly revision?: number }
+    : { readonly revision?: never };
+
+/**
+ * What a client sends to call a route, typed from its contract (B7): path parameters, query and
+ * body as their schemas' inputs, and the revision. A client derives its calls from the `routes`
+ * table with this, so a new route needs no hand-written client method.
+ */
+export type RouteRequest<C extends RouteContract> = RequestPart<"params", Input<C["params"]>> &
+  RequestPart<"query", Input<C["query"]>> &
+  RequestPart<"body", Input<C["body"]>> &
+  RevisionPart<C>;
+
 /** Body type of a successful response of a route, as the client receives it after validation. */
 export type RouteResponse<C extends RouteContract> = C["response"] extends z.ZodType
   ? z.output<C["response"]>

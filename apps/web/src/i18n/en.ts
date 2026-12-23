@@ -12,6 +12,13 @@ export const EN = {
     messages: "Messages",
     dismissMessage: "Dismiss the message",
   },
+  /** The menu a click on a sortable list's handle opens (m6-accessibility item 10). */
+  sortMenu: {
+    up: "Move up",
+    down: "Move down",
+    top: "Move to top",
+    bottom: "Move to bottom",
+  },
   panel: {
     left: "Left panel",
     right: "Right panel",
@@ -22,6 +29,9 @@ export const EN = {
     editPath: "Edit path",
     pathInput: "Path",
     newTab: "New tab",
+    allTabs: "All tabs",
+    /** The All tabs button of a desktop panel's strip. */
+    allTabsOf: "All {{panel}} tabs",
     closeTab: "Close {{title}}",
     locked: "locked",
     roots: "Roots",
@@ -32,6 +42,10 @@ export const EN = {
     noRoots: "No roots are configured.",
     readOnly: "read-only",
     parentRow: "Parent folder",
+    /** A folder row's accessible description, before its date (m6-accessibility item 11). */
+    rowFolder: "Folder",
+    rowFolderItems_one: "Folder, {{formatted}} item",
+    rowFolderItems_other: "Folder, {{formatted}} items",
     notFound: "Nothing matches “{{query}}”",
     selection_one: "{{selected}} of {{total}} selected, {{size}}",
     selection_other: "{{selected}} of {{total}} selected, {{size}}",
@@ -78,7 +92,13 @@ export const EN = {
     abandoned: "Closed before fdash answered; if the action started anyway, it is listed under Jobs.",
     escapedName: "Bytes that are not text are shown as %XX; type %25 for a percent sign.",
     mkdir: { title: "New folder", confirm: "Create" },
-    rename: { title: "Rename", confirm: "Rename" },
+    rename: {
+      title: "Rename",
+      confirm: "Rename",
+      field: "New name of {{name}}",
+      invalid: "This cannot be a name: it is empty, . or .., or holds a /.",
+      exists: "An item named “{{name}}” exists already.",
+    },
     delete: {
       title: "Delete",
       question_one: "Delete {{count}} item? This cannot be undone.",
@@ -169,6 +189,12 @@ export const EN = {
     lock: "Lock tab",
     unlock: "Unlock tab",
     homeSet: "Home folder set.",
+    /** Where a tab went (owner decision 2026-12-22), in the status line. */
+    moved: "Tab moved to position {{position}} of {{count}} in the {{panel}}",
+    copied: "Tab copied to position {{position}} of {{count}} in the {{panel}}",
+    full: "The {{panel}} already has {{max}} tabs",
+    leftPanel: "left panel",
+    rightPanel: "right panel",
   },
   pathMenu: {
     copied: "Path copied.",
@@ -188,19 +214,21 @@ export const EN = {
   actionBar: {
     label: "Actions",
     done: "Done",
-    selected_one: "{{formatted}} selected, {{size}}: selection options",
-    selected_other: "{{formatted}} selected, {{size}}: selection options",
+    /** Starts with what the button shows, the count and the size (WCAG 2.5.3 label in name). */
+    selected_one: "{{formatted}}, {{size}} selected: selection options",
+    selected_other: "{{formatted}}, {{size}} selected: selection options",
   },
   pathBar: {
     menu: "Path actions",
     goHome: "Go home",
-    noHome: "Go home: no home folder set (Set as home in the tab menu sets one)",
   },
   about: {
     title: "About fdash",
     tagline: "A self-hosted file manager for the browser, on the desktop and on the phone.",
     author: "Author",
     core: "Version",
+    desktop: "Desktop app",
+    embeddedCore: "Core",
     web: "Web app",
     api: "API",
     license: "Licence",
@@ -220,6 +248,10 @@ export const EN = {
     folderItems_other: "{{formatted}} items",
     contents: "{{files}} files, {{folders}} folders",
     close: "Close",
+    /** A file's type and what told it (ADR-0034): its content (the probe) or its name. */
+    typeByContent: "{{type}} (by its content)",
+    typeByName: "{{type}} (by its name)",
+    typeDetecting: "Detecting…",
     types: {
       root: "Root",
       folder: "Folder",
@@ -230,7 +262,7 @@ export const EN = {
   },
   single: {
     tabs: "Tabs",
-    placesPage: "Bookmarks",
+    placesDrawer: "Bookmarks",
   },
   drag: {
     copy_one: "Copy {{count}} item",
@@ -255,6 +287,8 @@ export const EN = {
     unreadable_one: "{{name}} could not be read and was not uploaded.",
     unreadable_other: "{{count}} dropped items could not be read and were not uploaded, {{name}} among them.",
     busy: "An upload is already running; the dropped files were not uploaded.",
+    tooLarge: "{{name}} is larger than the upload limit of {{limit}}; nothing was uploaded.",
+    tooLargeAny: "A file is larger than the upload limit of {{limit}}; nothing was uploaded.",
   },
   choice: {
     asks: "{{job}} asks:",
@@ -270,6 +304,8 @@ export const EN = {
     noViewer: "No viewer opens this file.",
     download: "Download",
     fileUrlFailed: "The viewer could not read the file: {{message}}",
+    pageFailed: "The viewer did not load: the server may have restarted or the connection dropped.",
+    retry: "Retry",
   },
   plugins: {
     taskStarted: "Started: {{label}}",
@@ -385,6 +421,23 @@ export const EN = {
     skip: "Skip",
     rename: "Keep both",
     overwrite: "Overwrite",
+  },
+  invalidName: {
+    title: "Name not allowed",
+    question: "{{job}}: the target cannot store {{target}} ({{reason}}). Nothing has been written yet.",
+    problem: {
+      notUtf8: "the name is not valid UTF-8",
+      reservedCharacter: "the name contains a character the target does not allow",
+      reservedName: "the name is reserved on the target",
+      trailingDotOrSpace: "the name ends with a dot or a space",
+      tooLong: "the name is too long",
+    },
+    suggested: "Suggested name",
+    from: "From",
+    applyToAll: "Do this for all such names of this job",
+    skip: "Skip",
+    rename: "Use suggested name",
+    cancelJob: "Cancel job",
   },
   jobs: {
     title: "Jobs",
@@ -513,6 +566,12 @@ export const EN = {
     viewers: "Viewers",
     viewerDefault: "{{viewer}} (default)",
     viewerDefaultFor: "{{viewer}} (default for {{extensions}})",
+    content: "Content",
+    contentHelp:
+      "A file's content decides its type when its name has no extension or one several types claim, and when a file is opened or shown in Properties: fdash reads its first 8 KiB and compares them with each type's content rules. The rule with the higher priority wins, then the longer match; without a match the extension decides.",
+    contentText: "Text (priority {{priority}})",
+    contentBytes: "Bytes {{bytes}} (priority {{priority}})",
+    contentAt: "{{hex}} at {{offset}}",
     none: "None",
     close: "Close",
   },
@@ -546,6 +605,9 @@ export const EN = {
     title: "Keyboard shortcuts",
     open: "Keyboard shortcuts…",
     search: "Search commands or keys",
+    /** How focus leaves the file lists (m6-accessibility item 9). */
+    tabHelp:
+      "In the file lists Tab switches between the two panels, as in Total Commander. To reach other controls, use their shortcuts (Alt+L for the path, Alt+J for the jobs), click them, or press Tab in a dialog. With one panel shown, Tab moves to the next control.",
     add: "Add shortcut",
     recording: "Press keys…",
     keys: "Keys",
@@ -681,6 +743,9 @@ export const EN = {
       closeOthers: "Close other tabs",
       closeAll: "Close all tabs",
       copyToOther: "Copy tab to other panel",
+      moveLeft: "Move tab left",
+      moveRight: "Move tab right",
+      moveToOther: "Move tab to other panel",
       duplicate: "Duplicate tab",
       setHome: "Set as home",
     },

@@ -1,11 +1,16 @@
 import { type DomainError, domainError } from "@fdash-app/domain";
 
+/** The Node error code (`ENOENT`, ...), or empty for anything else. */
+export function errorCode(error: unknown): string {
+  return typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+}
+
 /**
  * Maps a Node filesystem error to a `DomainError`. Never includes file contents; the OS path is
  * left out too (it reveals the host layout), only the `VfsPath` text the caller passes.
  */
 export function fsError(error: unknown, path: string): DomainError {
-  const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+  const code = errorCode(error);
   switch (code) {
     case "ENOENT":
       return domainError("NOT_FOUND", "No such file or directory", { path });
@@ -40,8 +45,7 @@ export function fsError(error: unknown, path: string): DomainError {
  * `:` or a trailing dot (G45), so it becomes `INVALID_NAME` instead of a generic `IO_ERROR`.
  */
 export function createError(error: unknown, path: string): DomainError {
-  const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
-  return code === "EINVAL"
+  return errorCode(error) === "EINVAL"
     ? domainError("INVALID_NAME", "The filesystem cannot store this name", { path })
     : fsError(error, path);
 }

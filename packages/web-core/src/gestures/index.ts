@@ -1,6 +1,13 @@
 /** Touch gesture thresholds, the gesture tracker and paging. */
 
 export {
+  type DrawerDrag,
+  drawerOpenAfterSwipe,
+  drawerShown,
+  type PagerSwipeStart,
+  swipeOpensDrawer,
+} from "./drawer-swipe.ts";
+export {
   DIRECTION_LOCK_DISTANCE_PX,
   EDGE_EXCLUSION_PX,
   HOLD_INDICATOR_DELAY_MS,
@@ -33,4 +40,3 @@ export {
 } from "./gesture-tracker.ts";
 export { type PageSettle, pageSettleOffset, planPageSettle } from "./page-settle.ts";
 export { pageAfterSwipe, type SwipeEnd } from "./page-turn.ts";
-export { pageAtRest, type StandIn, swipeStandIn } from "./swipe-stand-in.ts";

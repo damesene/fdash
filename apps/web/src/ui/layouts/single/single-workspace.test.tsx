@@ -2,7 +2,6 @@
 import {
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
-  INITIAL_PAGER_VIEW,
   PULL_TO_REFRESH_PX,
   type WorkspaceState,
   workspaceReducer,
@@ -36,7 +35,6 @@ function props(
 ): SingleWorkspaceProps {
   return {
     workspace: workspace(shown),
-    pagerView: INITIAL_PAGER_VIEW,
     view: { status: "ready", error: undefined, rows: [], total: 0, fetching: false, narrowed: null },
     roots: [],
     formats: { dateFormat: "iso", sizeFormat: "binary" },
@@ -68,8 +66,7 @@ function props(
     },
     listOverlay: () => null,
     canSwipe: () => true,
-    onOpenFolder: ignore,
-    placesSections: null,
+    drawer: { move: ignore, end: ignore },
     viewportWidth: () => 400,
     ...overrides,
   };

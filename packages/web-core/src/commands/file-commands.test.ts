@@ -1,13 +1,9 @@
 import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
+import { fakeBrowseContext } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
-import {
-  createWorkspace,
-  DEFAULT_TAB_DEFAULTS,
-  type TabLocation,
-  type WorkspaceState,
-} from "../workspace/workspace-state.ts";
+import { createWorkspace, type TabLocation, type WorkspaceState } from "../workspace/workspace-state.ts";
 import { CommandRegistry } from "./command-registry.ts";
 import { FILE_COMMANDS, type FileAction, type FileContext, type TargetRequest } from "./file-commands.ts";
 
@@ -39,26 +35,20 @@ function setup(left: TabLocation, right: TabLocation) {
   dispatch({ type: "focusPanel", panel: 0 });
   const requested: FileAction[] = [];
   const context = (): FileContext => ({
-    workspace,
-    dispatch,
-    newTabId: () => "t",
-    tabDefaults: DEFAULT_TAB_DEFAULTS,
-    rowsOf: (panel) => {
-      const location = workspace.panels[panel].tabs[0]?.location ?? null;
-      if (location === null) return rootRows([]);
-      const view = viewEntries(entryRows(["a.txt", "b.txt", "c.txt"].map(entry)), {
-        sort: { key: "name", dir: "asc" },
-        showHidden: false,
-        collator: nameCollator("en"),
-      });
-      return withParentRow(view, location);
-    },
-    pageSize: 10,
-    mountFile: async () => false,
-    downloadFile: () => undefined,
-    refresh: async () => true,
-    editPath: () => undefined,
-    showInfo: () => undefined,
+    ...fakeBrowseContext({
+      workspace,
+      dispatch,
+      rowsOf: (panel) => {
+        const location = workspace.panels[panel].tabs[0]?.location ?? null;
+        if (location === null) return rootRows([]);
+        const view = viewEntries(entryRows(["a.txt", "b.txt", "c.txt"].map(entry)), {
+          sort: { key: "name", dir: "asc" },
+          showHidden: false,
+          collator: nameCollator("en"),
+        });
+        return withParentRow(view, location);
+      },
+    }),
     isWritable: (path) => path.rootId === "media" && path.mount === undefined,
     requestAction: (action) => void requested.push(action),
   });
@@ -202,5 +192,24 @@ describe("file commands", () => {
     const asked: TargetRequest[] = [];
     await registry.execute("entry.copy", { ...context(), askTarget: (r) => void asked.push(r) });
     expect(asked).toEqual([{ mode: "copy", items: [item("a.txt")] }]);
+  });
+
+  it("edits a rename inline on fine input, on the one target, and moves the cursor to it", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "select", names: ["c.txt"], mode: "replace" });
+    dispatch({ type: "setCursor", name: "a.txt" });
+    const tabId = context().workspace.panels[0].tabs[0]?.id ?? "";
+    await registry.execute("entry.rename", { ...context(), input: "fine" });
+    expect(requested).toEqual([
+      { kind: "rename", item: item("c.txt"), inline: { panel: 0, tabId, name: "c.txt", folder: false } },
+    ]);
+    expect(context().workspace.panels[0].tabs[0]?.cursor).toBe("c.txt");
+  });
+
+  it("edits a rename in the dialog on coarse input", async () => {
+    const { registry, context, dispatch, requested } = setup(docs, out);
+    dispatch({ type: "setCursor", name: "b.txt" });
+    await registry.execute("entry.rename", { ...context(), input: "coarse" });
+    expect(requested).toEqual([{ kind: "rename", item: item("b.txt") }]);
   });
 });

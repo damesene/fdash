@@ -7,13 +7,20 @@
 import type { Layout } from "../layout/layout-policy.ts";
 import type { Command } from "./command-registry.ts";
 
+/**
+ * A view a layout draws over its own parts when the shell asks (m6-change-amplification B5): the
+ * single layout's places drawer. The shell keeps which one is shown and hands it to every layout
+ * generically (`LayoutProps.surface`); a layout draws those it has. A new one is a member here.
+ */
+export type LayoutSurface = "places";
+
 export interface ShellCommandContext {
   /** The layout shown; `dual` when not given. */
   readonly layout?: Layout;
   /** Opens the places view in a dialog. */
   readonly showPlaces: () => void;
-  /** Turns the single layout's pager to its places page (the same page a swipe reveals). */
-  readonly showPlacesPage: () => void;
+  /** Shows a layout's own view (the single layout's places drawer, the same a swipe pulls in). */
+  readonly showSurface: (surface: LayoutSurface) => void;
   /** Whether the settings loaded (they cannot be edited otherwise). */
   readonly settingsAvailable: boolean;
   readonly openSettings: () => void;
@@ -32,7 +39,7 @@ export const SHELL_COMMANDS: readonly Command<ShellCommandContext>[] = [
     titleKey: "commands.places.show",
     icon: "bookmarks",
     // Owner decision 2026-12-21: the phone shows the full-screen page, never a second dialog.
-    run: (context) => (context.layout === "single" ? context.showPlacesPage() : context.showPlaces()),
+    run: (context) => (context.layout === "single" ? context.showSurface("places") : context.showPlaces()),
   },
   {
     id: "settings.open",

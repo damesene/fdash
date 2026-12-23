@@ -386,3 +386,38 @@ export const OperationRequestSchema = z.object({
   outputs: z.array(VfsPathSchema),
   outputKind: OutputKindSchema,
 });
+
+/** JSON form of {@link RasterFormat}. */
+export const RasterFormatSchema = z.enum(["webp", "jpeg", "png"]);
+
+/** JSON form of {@link RenditionRequest}. */
+export const RenditionRequestSchema = z.object({
+  renditionId: z.string(),
+  source: MountIdSchema,
+  sourceName: PathSegmentSchema,
+  sourceSize: z.int().min(0),
+  maxEdge: z.int().min(0).max(4294967295),
+  formats: z.array(RasterFormatSchema),
+});
+
+/** JSON form of {@link Placeholder}. */
+export const PlaceholderSchema = z.object({
+  format: z.string(),
+  value: z.string(),
+});
+
+/** JSON form of {@link PixelSize}. */
+export const PixelSizeSchema = z.object({
+  width: z.int().min(0).max(4294967295),
+  height: z.int().min(0).max(4294967295),
+});
+
+/** JSON form of {@link Rendition}. */
+export const RenditionSchema = z.object({
+  format: RasterFormatSchema,
+  width: z.int().min(0).max(4294967295),
+  height: z.int().min(0).max(4294967295),
+  sourceSize: PixelSizeSchema.optional(),
+  placeholder: PlaceholderSchema.optional(),
+  bytes: StreamIdSchema,
+});

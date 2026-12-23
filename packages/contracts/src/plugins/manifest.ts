@@ -45,7 +45,7 @@ const CapabilityNameSchema = z.string().regex(/^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]
 const ActivationEventSchema = z
   .string()
   .regex(
-    /^on(?:Command|Column|VfsProvider):[a-z0-9][a-z0-9.-]{0,127}$/,
+    /^on(?:Command|Column|VfsProvider|Rendition):[a-z0-9][a-z0-9.-]{0,127}$/,
     "Expected an event such as 'onCommand:<id>'",
   );
 

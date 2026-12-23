@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { posix, win32 } from "node:path";
 import type { InstanceConfig } from "@fdash-app/application";
 import { CONFIG_VERSION, type FdashConfig, FdashConfigSchema } from "@fdash-app/contracts";
 import { parse as parseYaml } from "yaml";
@@ -15,6 +16,8 @@ export interface ConfigSource {
   /** Path of `fdash.yaml`. A missing file is allowed when the environment provides the roots. */
   readonly file: string;
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** Whose path rules decide whether a root's path is absolute (tests use another OS's). */
+  readonly platform?: NodeJS.Platform;
 }
 
 /**
@@ -53,6 +56,18 @@ export async function loadConfig(source: ConfigSource): Promise<ConfigResult> {
       ok: false,
       error: {
         message: `Invalid configuration (${source.file}):\n  - roots: Duplicate root id '${duplicate.id}'`,
+      },
+    };
+  }
+  // A relative root would depend on the folder the process was started from (the desktop app's
+  // is wherever the OS starts it); `C:\data`, `\\server\share` and `/data` are absolute.
+  const isAbsolute = (source.platform ?? process.platform) === "win32" ? win32.isAbsolute : posix.isAbsolute;
+  const relative = parsed.data.roots.find((root) => !isAbsolute(root.path));
+  if (relative !== undefined) {
+    return {
+      ok: false,
+      error: {
+        message: `Invalid configuration (${source.file} and FDASH_* variables):\n  - roots: The path '${relative.path}' of root '${relative.id}' must be absolute`,
       },
     };
   }
@@ -132,9 +147,22 @@ function applyEnvOverrides(
   return { ok: true, value: result };
 }
 
-/** `media=/data/media:rw,backup=/data/backup:ro`; the mode suffix is optional (default `rw`). */
-export function parseCompactRoots(text: string): Step<{ id: string; path: string; writable: boolean }[]> {
-  const roots: { id: string; path: string; writable: boolean }[] = [];
+interface CompactRoot {
+  id: string;
+  path: string;
+  writable: boolean;
+  windowsNames?: true;
+}
+
+/**
+ * `media=/data/media:rw,backup=/data/backup:ro,nas=/data/nas:rw:windows`; the mode suffix is
+ * optional (default `rw`), a final `:windows` declares Windows name rules (`windowsNames`, G45).
+ * Suffixes are taken from the end only, so a Windows path keeps its drive colon
+ * (`media=D:\Media:ro`); a path that itself ends in `:ro`, `:rw` or `:windows` needs a trailing
+ * `:rw` or `:ro` of its own.
+ */
+export function parseCompactRoots(text: string): Step<CompactRoot[]> {
+  const roots: CompactRoot[] = [];
   for (const item of text
     .split(",")
     .map((part) => part.trim())
@@ -143,18 +171,20 @@ export function parseCompactRoots(text: string): Step<{ id: string; path: string
     if (equals <= 0) {
       return {
         ok: false,
-        error: { message: `FDASH_ROOTS entry '${item}' must look like id=/path[:rw|:ro]` },
+        error: { message: `FDASH_ROOTS entry '${item}' must look like id=/path[:rw|:ro][:windows]` },
       };
     }
     const id = item.slice(0, equals);
     let path = item.slice(equals + 1);
     let writable = true;
+    const windowsNames = path.endsWith(":windows");
+    if (windowsNames) path = path.slice(0, -":windows".length);
     const mode = /:(rw|ro)$/.exec(path);
     if (mode !== null) {
       writable = mode[1] === "rw";
       path = path.slice(0, -3);
     }
-    roots.push({ id, path, writable });
+    roots.push({ id, path, writable, ...(windowsNames ? { windowsNames } : {}) });
   }
   return { ok: true, value: roots };
 }

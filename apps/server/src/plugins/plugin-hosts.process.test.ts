@@ -8,13 +8,13 @@ import {
 } from "@fdash-app/application/testing";
 import { parseEntryName, type RootId, unwrap, VfsPath } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { PLUGIN_HOST_ENTRY } from "../test-support/isolation-core.ts";
+import { CHILD_RUNTIME_ARGS, PLUGIN_HOST_ENTRY } from "../test-support/isolation-core.ts";
 import { writeTestPlugin } from "../test-support/plugin-fixtures.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { nodePluginDependencies } from "./plugin-dependencies.ts";
 
 /**
- * Real plugin host processes (`apps/plugin-host` from sources) started by `ForkPluginHostPool`
+ * Real plugin host processes (the built `apps/plugin-host`) started by `ForkPluginHostPool`
  * under the Node permission model: handshake, calls, crashes, hangs and kills (invalid messages: `fork-plugin-host-pool.process.test.ts`).
  */
 const REPOSITORY = join(PLUGIN_HOST_ENTRY, "..", "..", "..", "..");
@@ -64,7 +64,7 @@ describe("plugin host processes", () => {
       configDir: dir.path,
       builtinDir: dir.path,
       hostEntry: PLUGIN_HOST_ENTRY,
-      runtimeArgs: ["--conditions=@fdash-app/source"],
+      runtimeArgs: [...CHILD_RUNTIME_ARGS],
       hostReadPaths: [REPOSITORY],
       version: "test",
       logger: new RecordingLogger(),

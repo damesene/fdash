@@ -25,3 +25,9 @@ export {
   planToDto,
   type WriteFileContents,
 } from "./plan-dto.ts";
+export {
+  intendedStepFromDto,
+  intendedStepToDto,
+  recordedStepFromDto,
+  recordedStepToDto,
+} from "./step-record-dto.ts";

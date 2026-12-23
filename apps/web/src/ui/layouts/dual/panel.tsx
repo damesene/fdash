@@ -1,5 +1,5 @@
 import type { RootDto } from "@fdash-app/contracts";
-import { cn, type MenuAnchor } from "@fdash-app/ui-kit";
+import { cn, MENU_BOUNDARY_MARK, type MenuAnchor } from "@fdash-app/ui-kit";
 import type { PanelIndex, PanelState, TabLocation } from "@fdash-app/web-core";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -40,6 +40,8 @@ export interface PanelProps extends ListEvents {
  * row with the other panel's (`DualLayout`).
  * The panel and its rows are drop zones of a drag (`DropZones`); the drag layer
  * says which one is the target now, and it is drawn here. Its list is where a drag starts.
+ * Menus anchored in it stay inside it when they fit (`MENU_BOUNDARY_MARK`, owner decision
+ * 2026-12-22).
  */
 export function Panel(props: PanelProps) {
   const { t } = useTranslation();
@@ -55,6 +57,7 @@ export function Panel(props: PanelProps) {
 
   return (
     <section
+      {...MENU_BOUNDARY_MARK}
       id={panelElementId(props.index)}
       ref={(element) => zones.panel(props.index, element)}
       className={cn(

@@ -22,7 +22,7 @@ export function usePluginSettings(plugin: PluginDto, t: TFunction, notify: PostM
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: settingsKey(plugin.id),
-    queryFn: () => callValue(client.getPluginSettings(plugin.id)),
+    queryFn: () => callValue(client.getPluginSettings({ params: { id: plugin.id } })),
   });
   const loaded = query.data;
   const initial = useMemo(() => (loaded === undefined ? {} : startDraft(loaded)), [loaded]);
@@ -39,7 +39,11 @@ export function usePluginSettings(plugin: PluginDto, t: TFunction, notify: PostM
     setError(null);
     if (Object.keys(answer.problems).length > 0) return;
     setSaving(true);
-    const saved = await client.updatePluginSettings(plugin.id, { values: answer.values }, loaded.revision);
+    const saved = await client.updatePluginSettings({
+      params: { id: plugin.id },
+      body: { values: answer.values },
+      revision: loaded.revision,
+    });
     setSaving(false);
     if (saved.ok) {
       queryClient.setQueryData(settingsKey(plugin.id), saved.value);

@@ -42,7 +42,15 @@ function viewerPlugin(id: string, fs: "none" | "read"): PluginManifestInfo {
         },
       ],
       fileTypes: [
-        { id: "text", title: "Text", extensions: [".txt"], mimeTypes: [], icon: "t.svg", iconSvg: "<svg/>" },
+        {
+          id: "text",
+          title: "Text",
+          extensions: [".txt"],
+          mimeTypes: [],
+          icon: "t.svg",
+          iconSvg: "<svg/>",
+          content: [],
+        },
       ],
     },
   };

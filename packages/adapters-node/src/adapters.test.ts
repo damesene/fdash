@@ -75,6 +75,7 @@ describe("LocalRootRegistry", () => {
           caseSensitive: true,
           supportsSymlinks: true,
           supportsPosixPermissions: true,
+          nameRules: { charset: "posix", requiresUtf8: false, maxLength: 255 },
         },
       },
       {
@@ -86,6 +87,7 @@ describe("LocalRootRegistry", () => {
           caseSensitive: true,
           supportsSymlinks: true,
           supportsPosixPermissions: true,
+          nameRules: { charset: "posix", requiresUtf8: false, maxLength: 255 },
         },
       },
     ]);
@@ -102,7 +104,41 @@ describe("LocalRootRegistry", () => {
 
   it("derives capabilities from the platform", () => {
     const windows = new LocalRootRegistry([{ id: "c", path: "C:\\data", writable: true }], "win32");
-    expect(windows.list()[0]?.capabilities).toMatchObject({ caseSensitive: false, supportsSymlinks: false });
+    expect(windows.list()[0]?.capabilities).toMatchObject({
+      caseSensitive: false,
+      supportsSymlinks: false,
+      nameRules: { charset: "windows", requiresUtf8: true, maxLength: 255 },
+    });
+    const mac = new LocalRootRegistry([{ id: "m", path: "/Volumes/m", writable: true }], "darwin");
+    expect(mac.list()[0]?.capabilities.nameRules).toEqual({
+      charset: "posix",
+      requiresUtf8: true,
+      maxLength: 255,
+    });
+  });
+
+  it("takes probed name rules over the platform's, for an SMB share served from Linux (G45)", () => {
+    const share = new LocalRootRegistry(
+      [{ id: "nas", path: "/mnt/nas", writable: true }],
+      "linux",
+      new Map([["nas", { nameRules: { charset: "windows", requiresUtf8: true } }]]),
+    );
+    expect(share.list()[0]?.capabilities.nameRules).toEqual({
+      charset: "windows",
+      requiresUtf8: true,
+      maxLength: 255,
+    });
+    expect(share.describeForWorker("nas")?.capabilities.nameRules?.charset).toBe("windows");
+    const declared = new LocalRootRegistry(
+      [{ id: "ro", path: "/mnt/ro", writable: false, windowsNames: true }],
+      "linux",
+    );
+    // The declaration sets the character rules only; Linux does not require UTF-8.
+    expect(declared.list()[0]?.capabilities.nameRules).toEqual({
+      charset: "windows",
+      requiresUtf8: false,
+      maxLength: 255,
+    });
   });
 });
 

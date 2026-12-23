@@ -20,7 +20,8 @@ describe("the type-to-filter module", () => {
       menus: [],
       jobActions: [],
       pluginCommandGroups: [],
-      swipeTargets: [],
+      drawerSwipes: [],
+      deviceSettings: [],
       webManifest: {},
     });
   });

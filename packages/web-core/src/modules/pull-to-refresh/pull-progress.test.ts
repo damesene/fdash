@@ -56,9 +56,9 @@ describe("pullProgress", () => {
 describe("pullIndicator", () => {
   it("is hidden without a pull, follows a pull, and rests spinning while a refresh runs", () => {
     expect(pullIndicator(null, false)).toEqual({ phase: "idle", offset: 0, rotation: 0 });
-    expect(pullIndicator(pullProgressAt(32), false)).toEqual({
+    expect(pullIndicator(pullProgressAt(PULL_TO_REFRESH_PX / 2), false)).toEqual({
       phase: "pulling",
-      offset: 32,
+      offset: PULL_TO_REFRESH_PX / 2,
       rotation: PULL_ROTATION_DEG / 2,
     });
     expect(pullIndicator(pullProgressAt(PULL_TO_REFRESH_PX + 3), false).phase).toBe("armed");

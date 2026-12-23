@@ -10,17 +10,33 @@ export interface ModalProps extends DialogSlots {
   /** Escape, or a click or tap outside: the owner closes it by unmounting it. */
   readonly onClose: () => void;
   readonly children: ReactNode;
+  /** "alertdialog" for a question that interrupts (a conflict, a confirmation). */
+  readonly role?: "dialog" | "alertdialog";
+  /** A wider dialog on fine input, for a table (a sheet is as wide as the screen anyway). */
+  readonly wide?: boolean;
 }
 
 /**
  * A modal view that suits the input: a bottom `Sheet` on coarse input (a finger), a centred
  * `Dialog` on fine input. Apps use it instead of choosing between the two themselves.
  */
-export function Modal({ title, onClose, children, ...slots }: ModalProps) {
-  const Container = useInputDensity() === "coarse" ? Sheet : Dialog;
+export function Modal({ title, onClose, children, role = "dialog", wide = false, ...slots }: ModalProps) {
+  if (useInputDensity() === "coarse") {
+    return (
+      <Sheet title={title} onClose={onClose} role={role} {...slots}>
+        {children}
+      </Sheet>
+    );
+  }
   return (
-    <Container title={title} onClose={onClose} {...slots}>
+    <Dialog
+      title={title}
+      onClose={onClose}
+      role={role}
+      {...(wide ? { className: "w-(--fd-dialog-wide-width)" } : {})}
+      {...slots}
+    >
       {children}
-    </Container>
+    </Dialog>
   );
 }

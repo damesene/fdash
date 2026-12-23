@@ -7,12 +7,13 @@
 import type { ListingNarrowing } from "../../listing/narrowing.ts";
 import {
   allTabs,
+  folderOf,
   sameLocation,
   type TabLocation,
   type TabState,
   type WorkspaceState,
 } from "../../workspace/workspace-state.ts";
-import { matchesNameFilter } from "./name-match.ts";
+import { nameFilter } from "./name-match.ts";
 
 export interface TabFilter {
   /** What the user typed; empty while the input is open without a query. */
@@ -31,7 +32,7 @@ export function setFilter(state: FilterState, tab: TabState, query?: string): Fi
   const current = state[tab.id];
   const next = query ?? current?.query ?? "";
   if (current !== undefined && current.query === next) return state;
-  return { ...state, [tab.id]: { query: next, location: tab.location } };
+  return { ...state, [tab.id]: { query: next, location: folderOf(tab) } };
 }
 
 /** Adds typed text to the filter of `tab`, opening it. */
@@ -54,7 +55,7 @@ export function reconcileFilters(state: FilterState, workspace: WorkspaceState):
   const tabs = new Map(allTabs(workspace).map((tab) => [tab.id, tab]));
   const stale = Object.entries(state).filter(([tabId, filter]) => {
     const tab = tabs.get(tabId);
-    return tab === undefined || !sameLocation(tab.location, filter.location);
+    return tab === undefined || !sameLocation(folderOf(tab), filter.location);
   });
   return stale.reduce((next, [tabId]) => closeFilter(next, tabId), state);
 }
@@ -63,5 +64,7 @@ export function reconcileFilters(state: FilterState, workspace: WorkspaceState):
 export function filterNarrowing(filter: TabFilter | undefined): ListingNarrowing | null {
   if (filter === undefined || filter.query.trim() === "") return null;
   const { query } = filter;
-  return { keeps: (row) => matchesNameFilter(row.displayName, query), serverFilter: query };
+  // Prepared once per query: a keystroke tests every row of the listing.
+  const matches = nameFilter(query) ?? (() => true);
+  return { keeps: (row) => matches(row.displayName), serverFilter: query };
 }

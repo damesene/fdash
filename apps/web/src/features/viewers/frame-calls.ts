@@ -1,10 +1,11 @@
 import { type ErrorBody, formatPathText, type VfsPathDto } from "@fdash-app/contracts";
-import type {
-  ClientResult,
-  CoreClient,
-  CoreClientError,
-  FrameCallResult,
-  FrameCalls,
+import {
+  type ClientResult,
+  type CoreClient,
+  type CoreClientError,
+  type FrameCallResult,
+  type FrameCalls,
+  frameRendition,
 } from "@fdash-app/web-core";
 
 /** Runs a plugin command on one file, like the file menu does (the shell adds what it knows). */
@@ -42,8 +43,12 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
   const { client, pluginId } = deps;
   return {
     listDirectory: async (path, cursor) =>
-      answer(await client.listDirectory(formatPathText(path), cursor === undefined ? {} : { cursor })),
-    stat: async (path) => answer(await client.stat(formatPathText(path))),
+      answer(
+        await client.listDirectory({
+          query: { path: formatPathText(path), ...(cursor === undefined ? {} : { cursor }) },
+        }),
+      ),
+    stat: async (path) => answer(await client.stat({ query: { path: formatPathText(path) } })),
     fileUrl: async (path) => answer(await client.pluginFileUrl(pluginId, formatPathText(path))),
     invokeCommand: async (commandId) => {
       deps.runOnFile(pluginId, commandId, deps.file());
@@ -60,6 +65,19 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
     showing: async (path) => {
       deps.showing(path);
       return { ok: true, value: null };
+    },
+    // The rendition's state, placeholder and source size from the batch hints route (ADR-0034); the
+    // core checks the read access and signs the URL for the user.
+    // The plugins page's values: secrets never leave the core, so a page cannot get one.
+    settings: async () => {
+      const read = await client.getPluginSettings({ params: { id: pluginId } });
+      return read.ok ? { ok: true, value: read.value.values } : answer(read);
+    },
+    rendition: async (path, edge, facts) => {
+      const item = { path, rendition: true, ...(facts === true ? { facts } : {}) };
+      const hints = await client.fileHints({ body: { items: [item], edge } });
+      if (!hints.ok) return answer(hints);
+      return { ok: true, value: frameRendition(hints.value.items[0], (token) => client.renditionUrl(token)) };
     },
   };
 }

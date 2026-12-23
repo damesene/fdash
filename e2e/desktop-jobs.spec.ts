@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
 import { patchSettings, rawNames, WORK_ROOT, writeRawName } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { InlineRenameEditor } from "./pages/inline-rename.ts";
 
 /**
  * The M3 acceptance flows (brief 16): file commands run as background jobs in worker processes,
@@ -25,6 +26,8 @@ test("after a delete the cursor goes to the row below; marked rows elsewhere lea
 }) => {
   // Owner decision 2026-12-21: the cursor takes the place of its deleted row, the row below it
   // (above at the end); deleting only marked rows away from the cursor does not move it.
+  // Each delete waits for its dialog to close first: while it is open the panels are hidden from
+  // the accessibility tree, so a hidden row would prove nothing yet.
   for (const name of ["d.txt", "e.txt"]) writeFileSync(join(WORK_ROOT, "src", name), name);
   const app = new FdashApp(page);
   await openWork(app);
@@ -32,6 +35,7 @@ test("after a delete the cursor goes to the row below; marked rows elsewhere lea
   await app.left.click("b.txt");
   await app.press("F8");
   await app.fileDialog.confirm("Delete");
+  await app.fileDialog.expectClosed("Delete");
   await expect(app.left.row("b.txt")).toBeHidden();
   await app.left.expectCursor("c.txt");
 
@@ -40,12 +44,14 @@ test("after a delete the cursor goes to the row below; marked rows elsewhere lea
   await app.left.cursorTo("a.txt");
   await app.press("F8");
   await app.fileDialog.confirm("Delete");
+  await app.fileDialog.expectClosed("Delete");
   await expect(app.left.row("e.txt")).toBeHidden();
   await app.left.expectCursor("a.txt");
 
   await app.left.click("c.txt");
   await app.press("F8");
   await app.fileDialog.confirm("Delete");
+  await app.fileDialog.expectClosed("Delete");
   await expect(app.left.row("c.txt")).toBeHidden();
   await app.left.expectCursor("a.txt");
 });
@@ -97,10 +103,12 @@ test("creates a folder with F7 and renames with Shift+F6", async ({ page }) => {
   await app.fileDialog.confirm("New folder");
   await expect(app.left.row("Reports")).toBeVisible();
 
+  // On a desktop the name is edited in its row (owner decision 2026-12-22).
   await app.left.click("a.txt");
   await app.press("Shift+F6");
-  await app.fileDialog.fillName("Rename", "z.txt");
-  await app.fileDialog.confirm("Rename");
+  const editor = new InlineRenameEditor(app.left);
+  await editor.fill("a.txt", "z.txt");
+  await app.press("Enter");
   await expect(app.left.row("z.txt")).toBeVisible();
   await expect(app.left.row("a.txt")).toBeHidden();
   expect(read("src/z.txt")).toBe("A");
@@ -165,7 +173,10 @@ test("shows the right job state after the browser is closed and opened again", a
 });
 
 test("renames a name that is not UTF-8 and keeps its bytes", async ({ page }) => {
-  // `bad<0xFF>.txt`: shown as `bad\xFF.txt`, edited as `bad%FF.txt` (ADR-0004).
+  // eslint-disable-next-line playwright/no-skipped-test -- the file the test needs cannot exist on Windows; Linux and CI run it.
+  test.skip(process.platform === "win32", "Windows cannot store such a name (windows-support.md, T2)");
+  // `bad<0xFF>.txt`: shown as `bad\xFF.txt`, edited as `bad%FF.txt` (ADR-0004). Such a name is
+  // edited in the dialog on a desktop too, which explains the %XX form (decisions-log 2026-12-22).
   writeRawName("src", [0x62, 0x61, 0x64, 0xff, 0x2e, 0x74, 0x78, 0x74], "bytes");
   const app = new FdashApp(page);
   await openWork(app);

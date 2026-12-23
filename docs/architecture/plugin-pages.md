@@ -1,0 +1,149 @@
+# Plugin pages and viewers (M5, layer 5)
+
+Part of the [architecture overview](../architecture.md).
+
+Server side (brief 8.7, 14.1 item 6):
+
+- Page files. `GET /plugins/:id/:version/assets/*` (`ReadPluginAsset`) serves a file of an
+  enabled plugin, of its current version only, and only below the folder of one of its declared
+  pages or `assets/` (`PluginManager.pages`), so server code and the manifest are never served; a
+  page must lie in a folder of its own (`checkManifest`) and exist (`FsPluginDiscovery`). Files go
+  through the `PluginAssetReader` port (`FsPluginAssetReader`: links are followed only inside the
+  plugin folder). Every answer, errors included, carries `Content-Security-Policy: sandbox
+  allow-scripts; default-src 'none'; script-src 'self'; ... frame-ancestors 'self'` (no inline
+  scripts; a page opened directly in a tab still has an opaque origin), `nosniff`,
+  `Access-Control-Allow-Origin: *` and `Cross-Origin-Resource-Policy: cross-origin` (the page's
+  requests come from an opaque origin) and `Cache-Control: public, max-age=31536000, immutable`
+  (the version is in the URL). Clients never build this URL: `CoreClient.pluginAssetUrl`.
+- Capability URLs (C-33). `GET /plugins/:id/file-url?path=` (`CreateFileUrl`) answers a token for
+  one file the caller may read, only for an enabled plugin whose manifest grants
+  `permissions.fs: "read"`. The token is `<payload>.<HMAC-SHA256>` in base64url (`UrlSigner`
+  port, `RotatingUrlSigner`: HMAC-SHA256 with a random in-memory key per day, the previous day's
+  key still verifying): it names the path, the user, the
+  plugin and the expiry (3600 s), so nothing is stored. `GET /fs/cap?token=`
+  (`ReadContentByCapability`, no identity, cookies ignored) checks the signature, the expiry and
+  that the plugin is still enabled and may read files, then reads as the token's user (access
+  checked again). Answers support `Range` (shared with `GET /fs/content` in
+  `content-response.ts`), carry the file content CSP, `nosniff`, `Access-Control-Allow-Origin: *`,
+  exposed range headers and `Cross-Origin-Resource-Policy: cross-origin`; `OPTIONS` answers a
+  preflight for `Range`. A restart ends every token. The token is in the query because it carries
+  the path and may be longer than a path parameter.
+- `GET /plugins` lists each plugin's `viewers` and `fileTypes` (icons sanitised by the discovery
+  with the command icon sanitiser, ADR-0026). The host offers capabilities `frame.v2` and
+  `frame.viewer.showing` (SDK 0.4, OQ-12); `frame.v1` (frame protocol 1) is withdrawn (M5-7).
+
+Web side:
+
+- Which viewers open a file is pure web-core (`plugins/viewers.ts`, `viewersFor`): the user's
+  choice per extension (settings `defaultViewers`), else extension, MIME type (guessed from the
+  extension, `file-match.ts`) and file type, a third-party plugin before a built-in one on a tie
+  (decisions-log). File types resolve the same way (`resolveFileType`).
+- Commands `entry.view` (F3), `entry.openWith`, `viewer.switch` and `viewer.close` reach the app
+  through `ViewerControls` in the command context (`useViewers` in `features/viewers`); they act on
+  exactly one file. The file menu lists View and Open with; the phone has them in More.
+- Opening a file (`entry.open`: Enter, a double-click, a tap; owner decision 2026-12-22) is
+  web-core `commands/open-file.ts`: a file a VFS provider opens on Enter is mounted
+  (`BrowseContext.mountFile`), any other opens in its default viewer, and a file no viewer opens
+  gets "Open with…", which always offers Download after the viewers. Tap or Enter never downloads.
+  `GET /plugins` lists each plugin's VFS providers with their extensions (API 5.3.0), and the
+  app's `mountFile` asks `GET /mounts/providers` only for a name one of an enabled plugin's
+  providers matches (web-core `mayOpenAsFolder`, from the plugin list the query cache keeps and
+  `plugins.changed` refreshes); every other file opens without that request (m6-plan item 17).
+- A viewer is the ui-kit `ViewerFrame`: a full-window dialog with the page in
+  `<iframe sandbox="allow-scripts">`, its URL from `CoreClient.pluginAssetUrl` plus the theme in
+  the fragment (contracts `frameThemeFragment`, the `FRAME_THEME_TOKENS` read on the UI root
+  through `Platform.themeTokens` when the viewer opens; the URL stays the same afterwards). The
+  SDK's head script (`@fdash-app/plugin-sdk/page/fdash-theme.js`, a classic script the page
+  references first in its head and ships among its own files, so the page CSP allows it) applies
+  them to the page's root before its first paint; the page is shown at once (m6-plan item 17, no
+  hiding until `init`). The fragment carries only the theme, never the channel's token. The page talks to
+  fdash only through `postMessage`: `Platform.connectFrame` (browser: `infrastructure/frame-channel.ts`)
+  delivers only messages whose `event.source` is that frame's window, and web-core `FrameHost`
+  validates each message (`FrameToHostSchema`), the params and results of each call (`FRAME_RPC`),
+  allows file calls only to plugins with `permissions.fs: "read"` and `invokeCommand` (fire and
+  forget, `null`, no arguments: M5-8) only for the page's own plugin. A frame's window object
+  survives a navigation, so the channel serves only the first document: `FrameHost` takes nothing
+  before `ready` and closes on a second `ready`, and `connectFrame` closes on the frame's second
+  `load` (M5-7). A navigated document can post before that `load`, so frame protocol 2 binds the
+  channel to the first page with a token: `connectFrame` draws 128 random bits per connection
+  (`frame-token.ts`, Web Crypto only), `init` carries it, the SDK sends it with every later
+  message (`rpc.call`, `key`, `focus.leave`), and `FrameHost` closes on a frame message without
+  it. Posts go to target `"*"` (the frame's origin is opaque), so the answer to a call the first
+  page made just before navigating can still reach the next document until the second `load`.
+  The SDK validates a call's params before posting it (M5-26). `init` carries the theme
+  (`FRAME_THEME_TOKENS`), the locale, the file and the keys the app keeps (Escape and F3 close a
+  viewer); file content comes from `file.url`
+  (`CoreClient.pluginFileUrl`, an absolute capability URL). A viewer's `FrameHost` asks for the
+  opened file's URL when it is made, while the frame loads: `init.fileUrl` carries it when it came
+  by `ready`, else it answers the page's first `file.url` for that file; either way it is used
+  once and later calls reach the core (m6-plan item 17).
+- A viewer never waits forever (m6-plan item 16): `useFrameHost` reports a page that has not said
+  `ready` within 15 s (`PAGE_START_LIMIT_MS`: its files did not load) and `ViewerFrame` shows a
+  banner with Retry, which loads the page again in a new frame element; the SDK fails a frame
+  call fdash has not answered within 20 s (`FRAME_CALL_TIMEOUT_MS`, `IO_ERROR`); and the built-in
+  viewers show a failed content read with Retry (a new URL, the read again).
+- `@fdash-app/plugin-sdk/web` `connect(window)` is the page's side: it says `ready`, accepts messages
+  from the parent window only, keeps the token of the first `init`, validates them, applies the
+  theme to the root element, forwards the announced keys and offers `call`, `fileUrl` (its first
+  call for the opened file answers with `init.fileUrl` without a message), `onFile`, `onFocus`,
+  `giveBackFocus`, `showing`, `rendition` (capability `frame.renditions`; its first call for
+  the opened file answers with `init.rendition` by `preloadedRenditionFits`) and `settings`
+  (capability `frame.settings`, frame call `settings.get`: the plugin's settings without secrets,
+  read by the host while the page loads).
+- The page shell is the SDK's (m6 item 18, A1): every page links `page/fdash-page.css` after the
+  theme script and builds with `pageViteConfig` (`@fdash-app/plugin-sdk/vite`); the viewers use
+  `viewerChrome` (status, note, Retry), `openViewer` (connect, locale, the reading region's name
+  and focus) and `fileAccess`, the one rule for content URLs: kept until 30 s before they end, a
+  new one asked once on 403 or 410 or a network error past the end, forgotten on any other network
+  error, and for elements (`<img>`) asked again once on any failure. The PDF viewer reads through
+  it with a pdf.js range transport (`pdf-input.ts`), so an expired URL is renewed mid-document
+  and a failed range is asked again on Retry. `tooling/architecture/src/plugin-pages.test.ts`
+  checks the pages, their builds and that a plugin's version is in its manifest only.
+- The rendition a viewer asks (ADR-0034 amendment 2026-12-23): contracts `rendition-fit.ts`
+  (`fittedEdge`, `defaultFittedEdge`, `preloadedRenditionFits`), shared by `FrameHost` (its first
+  ask, from `FrameConnection.frameSize()`, with the hints item's `facts` so the core makes the
+  smallest rendition when no placeholder is cached, whether or not the `thumbnails` module runs;
+  again at the fitted size once the pixel size is known)
+  and the image viewer (its settings `auto`, and the zoom steps 1024, 2048, original).
+- A viewer page that steps through its folder (the image viewer's Next and Previous) reports the
+  file it shows with the frame call `viewer.showing` (OQ-12): `init.capabilities` tells the page
+  whether the host answers it (`FRAME_CALL_CAPABILITIES`; the SDK's `showing` resolves `false`
+  without a call on an older fdash), `FrameHost` takes it only from a viewer and only for a file of
+  the folder the viewer was opened in, `useViewers` renames the viewer dialog after that file while
+  its page stays loaded (`OpenViewer.showing`), and web-core `followShownFile` puts the active
+  tab's cursor on it when the tab lists it, so closing the viewer leaves the cursor there.
+- `plugins/text-viewer` is the first built-in viewer, a page only (no server entry): see
+  decisions-log for its reading and decoding rules.
+- `plugins/image-viewer` is a page too: each image is a `Picture` (`src/picture.ts`) drawn in one
+  layout box: the ThumbHash placeholder (`src/placeholder.ts`), a rendition sized to the stage,
+  the original from a capability URL when zoom needs it or at once when it is not larger
+  (`src/sources.ts`); fit and zoom (`src/zoom.ts`), pointer gestures (`src/gestures.ts`: swipe,
+  drag, pinch; the picture area has `touch-action: none`), and Next and Previous among the
+  folder's images, which it lists itself through `listDirectory` (`src/siblings.ts`), with their
+  renditions fetched ahead (`src/rendition-store.ts`, at most three held). fdash's dialog keeps
+  the opened file's title (OQ-12).
+- `plugins/pdf-viewer` shows PDF documents with pdf.js (`pdfjs-dist`, bundled by Vite). The browser's
+  own PDF viewer cannot run there: the page CSP has `default-src 'none'` (no `object-src` or
+  `frame-src`) and the page is sandboxed. A sandboxed page cannot start a worker either (its origin
+  is opaque), so pdf.js runs its worker code in the page (`globalThis.pdfjsWorker`, a chunk of its
+  own), reads the document through the capability URL in ranges, and uses its JavaScript image
+  decoders (`useWasm: false`: the CSP compiles no WebAssembly). Its data files (character maps,
+  Foxit standard fonts, the decoders) are copied by the build to `dist/ui/pdfjs/` under the names
+  pdf.js asks for (`src/pdf-data.ts`, `vite.config.ts`). Each page is a canvas drawn when it scrolls
+  into view (`aria-busy` until drawn); no text layer, links or forms yet.
+
+File types and icons (OQ-7):
+
+- The core knows only kinds: root, folder, link, file and other items (`web-core/listing/file-type.ts`
+  `entryIcon`, ui-kit `FileIconType`). Formats are file types that plugins declare in the manifest
+  (extensions, MIME types, an SVG icon file); the discovery sanitises the icon and `GET /plugins`
+  carries it as `iconSvg`. No plugin code runs per row.
+- web-core `rowIcon(row, table)` gives a row its kind and, for a file, the type `resolveFileType`
+  picks (the user's choice, then the most specific match, a third-party plugin before a built-in
+  one); a disabled or failed plugin's types are not in the table, so its files fall back to the
+  generic file icon. apps/web reads the table from the shared plugins query (`useFileTypes`) for
+  the list and the Info sheet's type title.
+- ui-kit `FileTypeIcon` draws a type's icon through `MaskIcon` (also used by `Glyph` for plugin
+  command icons): a CSS mask of the SVG as a data URL in the colour of files, never inline markup.
+- The built-in `plugins/file-types` is declarative only (manifest and SVG files, no code, no build):
+  audio, image, video, text, document and archive, with the icons the list drew before.

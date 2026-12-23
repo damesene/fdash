@@ -56,8 +56,17 @@ export interface PullIndicatorState {
  * The indicator for the finger's pull (`null`: none) and a refresh that may be running. A running
  * refresh wins: the spinner rests and spins until it ends, then slides away (idle).
  */
-export function pullIndicator(pull: PullProgress | null, refreshing: boolean): PullIndicatorState {
-  if (refreshing) return { phase: "refreshing", offset: PULL_REFRESHING_OFFSET_PX, rotation: 0 };
-  if (pull === null) return { phase: "idle", offset: 0, rotation: 0 };
+export function pullIndicator(
+  pull: PullProgress | null,
+  refreshing: boolean,
+  /**
+   * The turn when the finger let go: the refresh spin goes on from it, and a pull let go below the
+   * threshold slides back keeping it, so nothing jumps (owner 2026-12-22).
+   */
+  releasedRotation = 0,
+): PullIndicatorState {
+  if (refreshing)
+    return { phase: "refreshing", offset: PULL_REFRESHING_OFFSET_PX, rotation: releasedRotation };
+  if (pull === null) return { phase: "idle", offset: 0, rotation: releasedRotation };
   return { phase: pull.armed ? "armed" : "pulling", offset: pull.offset, rotation: pull.rotation };
 }

@@ -27,14 +27,17 @@
   --color-fg: var(--fd-fg);
   --color-muted-fg: var(--fd-muted-fg);
   --color-border: var(--fd-border);
+  --color-control-border: var(--fd-control-border);
   --color-surface: var(--fd-surface);
   --color-hover-bg: var(--fd-hover-bg);
   --color-accent: var(--fd-accent);
   --color-accent-fg: var(--fd-accent-fg);
   --color-link-fg: var(--fd-link-fg);
+  --color-focus-ring: var(--fd-focus-ring);
   --color-danger: var(--fd-danger);
   --color-danger-fg: var(--fd-danger-fg);
   --color-backdrop: var(--fd-backdrop);
+  --color-drawer-scrim: var(--fd-drawer-scrim);
   --color-notice-bg: var(--fd-notice-bg);
   --color-folder-icon-fill: var(--fd-folder-icon-fill);
   --color-header-bg: var(--fd-header-bg);
@@ -44,6 +47,7 @@
   --color-tab-border: var(--fd-tab-border);
   --color-tab-separator: var(--fd-tab-separator);
   --color-tab-accent: var(--fd-tab-accent);
+  --color-tab-insert: var(--fd-tab-insert);
   --color-pathbar-bg: var(--fd-pathbar-bg);
   --color-pathbar-active-bg: var(--fd-pathbar-active-bg);
   --color-columns-bg: var(--fd-columns-bg);
@@ -52,6 +56,9 @@
   --color-list-bg: var(--fd-list-bg);
   --color-statusbar-bg: var(--fd-statusbar-bg);
   --color-selected-fg: var(--fd-selected-fg);
+  --color-selected-mark: var(--fd-selected-mark);
+  --color-hidden-fg: var(--fd-hidden-fg);
+  --color-hidden-muted-fg: var(--fd-hidden-muted-fg);
   --color-selected-bg: var(--fd-selected-bg);
   --color-cursor-bg: var(--fd-cursor-bg);
   --color-cursor-outline: var(--fd-cursor-outline);
@@ -121,6 +128,7 @@
     --fd-palette-gray-200: #d9dee5;
     --fd-palette-gray-300: #c3cad3;
     --fd-palette-gray-400: #9ba4b0;
+    --fd-palette-gray-500: #737c88;
     --fd-palette-gray-600: #535b67;
     --fd-palette-gray-700: #3a414c;
     --fd-palette-gray-750: #2c323b;
@@ -130,12 +138,8 @@
     --fd-palette-gray-925: #181b20;
     --fd-palette-gray-950: #121418;
     --fd-palette-blue-50: #e8f0fc;
-    --fd-palette-blue-100: #dbe7fb;
-    --fd-palette-blue-200: #c9dcf8;
     --fd-palette-blue-400: #6aa8ff;
     --fd-palette-blue-700: #1a52c4;
-    --fd-palette-blue-800: #24395a;
-    --fd-palette-blue-900: #1d2c44;
     --fd-palette-blue-950: #1a2638;
     --fd-palette-red-50: #fdecec;
     --fd-palette-red-200: #f2b8b5;
@@ -155,21 +159,47 @@
     --fd-fg: light-dark(var(--fd-palette-gray-900), var(--fd-palette-gray-150));
     --fd-muted-fg: light-dark(var(--fd-palette-gray-600), var(--fd-palette-gray-400));
     --fd-border: light-dark(var(--fd-palette-gray-300), var(--fd-palette-gray-700));
+    /*
+     * The border of a form field (ui-kit `Input`, `TextArea`, `Select`): what shows where the
+     * field is, so 3:1 on the areas fields sit on (WCAG 1.4.11; `--fd-border` is a divider only).
+     */
+    --fd-control-border: var(--fd-palette-gray-500);
     --fd-accent: light-dark(var(--fd-palette-blue-700), var(--fd-palette-blue-400));
     /* A link to a page outside fdash (ui-kit `ExternalLink`). */
     --fd-link-fg: var(--fd-accent);
+    /*
+     * The keyboard focus ring of every control (ui-kit `FOCUS_RING`): 3:1 on every area a control
+     * sits on (`theme-tokens.test.ts`), set off the control by a gap in the surface colour.
+     */
+    --fd-focus-ring: var(--fd-accent);
     --fd-accent-fg: light-dark(var(--fd-palette-white), var(--fd-palette-gray-950));
     --fd-danger: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-200));
     --fd-danger-fg: light-dark(var(--fd-palette-white), var(--fd-palette-red-950));
     --fd-backdrop: color-mix(in srgb, var(--fd-palette-black) 35%, transparent);
+    /* What shows of the content under a drawer (ui-kit `Drawer`), at full strength once it is open. */
+    --fd-drawer-scrim: var(--fd-backdrop);
     /* Controls, dialogs, menus and sheets. */
     --fd-surface: light-dark(var(--fd-palette-white), var(--fd-palette-gray-900));
     /* Hovered buttons and menu items: a veil over whatever surface they sit on. */
     --fd-hover-bg: color-mix(in srgb, var(--fd-fg) 9%, transparent);
     /* Pressed buttons and menu items (`press-feedback.ts`): a stronger veil, over any background. */
     --fd-pressed-bg: color-mix(in srgb, var(--fd-fg) 18%, transparent);
-    --fd-notice-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
-    --fd-folder-icon-fill: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    /*
+     * Accent tints (owner decision 2026-12-22): the accent mixed in oklch towards the light theme's
+     * surface (white) or, in the dark theme, towards black (a mix with the dark surface's grey
+     * loses the tints' colour). Every tint below comes from these two, so changing `--fd-accent`
+     * alone recolours them all; a theme may still set any of them on its own.
+     */
+    --fd-accent-tint: light-dark(
+      color-mix(in oklch, var(--fd-accent) 15%, var(--fd-palette-white)),
+      color-mix(in oklch, var(--fd-accent) 40%, var(--fd-palette-black))
+    );
+    --fd-accent-tint-strong: light-dark(
+      color-mix(in oklch, var(--fd-accent) 21%, var(--fd-palette-white)),
+      color-mix(in oklch, var(--fd-accent) 47%, var(--fd-palette-black))
+    );
+    --fd-notice-bg: var(--fd-accent-tint);
+    --fd-folder-icon-fill: var(--fd-accent-tint);
 
     /*
      * Areas of the screen, top to bottom, each a step apart (Total Commander style): the app
@@ -194,8 +224,10 @@
     --fd-tab-separator: var(--fd-border);
     --fd-tab-accent: var(--fd-accent);
     --fd-tab-accent-line: inset 0 var(--fd-tab-accent-width) 0 var(--fd-tab-accent);
+    /* Where a dragged tab will go (owner decision 2026-12-22): a bar at the edge of a tab. */
+    --fd-tab-insert: var(--fd-accent);
     --fd-pathbar-bg: light-dark(var(--fd-palette-gray-100), var(--fd-palette-gray-850));
-    --fd-pathbar-active-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    --fd-pathbar-active-bg: var(--fd-accent-tint);
     --fd-columns-bg: light-dark(var(--fd-palette-gray-50), var(--fd-palette-gray-900));
     --fd-columns-hover-bg: light-dark(var(--fd-palette-gray-150), var(--fd-palette-gray-750));
     --fd-columns-sort-fg: var(--fd-accent);
@@ -211,8 +243,16 @@
      * a token here, so a theme changes them without touching components.
      */
     --fd-selected-fg: light-dark(var(--fd-palette-red-700), var(--fd-palette-red-400));
-    --fd-selected-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
-    --fd-cursor-bg: light-dark(var(--fd-palette-blue-100), var(--fd-palette-blue-900));
+    --fd-selected-bg: var(--fd-accent-tint-strong);
+    /* The check mark a selected row shows in place of its type icon (3:1 on every row state). */
+    --fd-selected-mark: var(--fd-accent);
+    /*
+     * A hidden file's name and its second line (dotfiles): dimmer than other rows, still 4.5:1 on
+     * the list and on the row states (an opacity would lower the contrast below AA).
+     */
+    --fd-hidden-fg: var(--fd-muted-fg);
+    --fd-hidden-muted-fg: var(--fd-muted-fg);
+    --fd-cursor-bg: var(--fd-accent-tint);
     --fd-cursor-outline: var(--fd-accent);
     --fd-cursor-outline-style: solid;
     --fd-cursor-inactive-bg: transparent;
@@ -223,7 +263,7 @@
      * Dragging: the folder row a drop goes into is tinted inside a drop outline; the drag image's
      * document icon carries a plus in the copy colour, or a minus in the move colour (Shift).
      */
-    --fd-drop-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
+    --fd-drop-bg: var(--fd-accent-tint-strong);
     --fd-drag-copy: var(--fd-accent);
     --fd-drag-move: light-dark(var(--fd-palette-red-800), var(--fd-palette-red-400));
     /* The puzzle badge on a plugin command's icon (ADR-0026): a small accent disc. */
@@ -237,7 +277,7 @@
     --fd-job-chip-bg: var(--fd-surface);
     --fd-job-chip-border: var(--fd-border);
     --fd-job-waiting-bg: light-dark(var(--fd-palette-amber-100), var(--fd-palette-amber-900));
-    --fd-job-progress-bg: light-dark(var(--fd-palette-blue-200), var(--fd-palette-blue-800));
+    --fd-job-progress-bg: var(--fd-accent-tint-strong);
     --fd-job-failed-bg: light-dark(var(--fd-palette-red-50), var(--fd-palette-red-900));
     --fd-job-failed-border: var(--fd-danger);
   }
@@ -271,6 +311,15 @@
     /* The path row (breadcrumbs): only as tall as its controls on fine input. */
     --fd-pathbar-height: auto;
     --fd-hit-area: 0px;
+    /*
+     * The status line's buttons (owner decision 2026-12-23, WCAG 2.5.8): on fine input as small as
+     * the line; on coarse input at least `--fd-line-target` square, inside the line, which is that
+     * tall plus its top border (`--fd-line-min-height`).
+     */
+    --fd-line-target: 0px;
+    --fd-line-min-height: 0px;
+    /* The smallest target of a control on any input (WCAG 2.5.8), e.g. the inline rename field. */
+    --fd-target-min: 24px;
     /* How far right of the pointer the drag image sits; a finger covers more (owner 2026-12-21). */
     --fd-drag-offset-x: 0.75rem;
     --fd-control-gap: 0.25rem;
@@ -288,6 +337,8 @@
     --fd-dialog-wide-width: min(56rem, calc(100vw - var(--fd-screen-inset)));
     --fd-dialog-max-height: calc(100dvh - var(--fd-screen-inset));
     --fd-panel-width: min(40rem, calc(100vw - var(--fd-screen-inset)));
+    /* A drawer sliding in from the left (the phone's places drawer): most of the screen, never wider than a phone's. */
+    --fd-drawer-width: min(85vw, 26rem);
     --fd-job-card-width: min(24rem, calc(100vw - var(--fd-screen-inset)));
     /* The smallest height of a text field of several lines (a plugin form's list of texts). */
     --fd-text-area-height: 4.5rem;
@@ -331,6 +382,13 @@
     --fd-tab-max-width: 190px;
     --fd-tab-accent-width: 2px;
     /*
+     * A dragged tab's insertion marker is this wide; where a strip hides tabs past an end, a fade
+     * this wide covers that end (a tab scrolled into view stays clear of it; read in px by
+     * `tab-strip-scroll.ts`).
+     */
+    --fd-tab-insert-width: 3px;
+    --fd-tab-fade-width: 24px;
+    /*
      * An icon button embedded in a tab or a job tile (`EmbeddedButton`): its visible footprint
      * (the icon and a small gap) and its target, a square centred on it that its host clips.
      */
@@ -372,6 +430,9 @@
      */
     --fd-pathbar-height: 36px;
     --fd-hit-area: 44px;
+    /* The status line stays low; its buttons are 24 px targets inside it (owner decision 2026-12-23). */
+    --fd-line-target: 24px;
+    --fd-line-min-height: calc(var(--fd-line-target) + 1px);
     /* Pills: a finger wide at least. */
     --fd-tab-min-width: var(--fd-hit-area);
     --fd-tab-max-width: 11rem;

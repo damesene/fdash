@@ -1,6 +1,15 @@
 export type { Brand } from "./brand.ts";
 export { CONFLICT_POLICIES, type ConflictPolicy, type ConflictResolution, numberedName } from "./conflict.ts";
 export {
+  CONTENT_PROBE_BYTES,
+  type ContentCandidate,
+  type ContentRule,
+  hexBytes,
+  looksLikeText,
+  type MagicBytes,
+  probeContent,
+} from "./content-probe.ts";
+export {
   createDownloadJob,
   type DownloadInterruption,
   type DownloadRun,
@@ -90,7 +99,14 @@ export {
 } from "./job-state-machine.ts";
 export { type JobStep, type JobStepStatus, type StepRef, stepRef } from "./job-step.ts";
 export { mountChain, pathLineage } from "./mount.ts";
-export { matchesNameFilter } from "./name-filter.ts";
+export { matchesNameFilter, nameFilter } from "./name-filter.ts";
+export {
+  isWindowsDeviceName,
+  type NameProblem,
+  type NameRules,
+  nameProblem,
+  safeName,
+} from "./name-rules.ts";
 export {
   type JsonValue,
   type Operation,
@@ -146,6 +162,17 @@ export {
   formDefaults,
   secretFields,
 } from "./plugin-form.ts";
+export {
+  DEFAULT_RENDITION_LIMITS,
+  isRenditionBucket,
+  type PixelSize,
+  RENDITION_BUCKETS,
+  RENDITION_FORMATS,
+  type RenditionBucket,
+  type RenditionFormat,
+  type RenditionLimits,
+  renditionBucketFor,
+} from "./rendition-size-policy.ts";
 export { andThen, type Err, err, mapResult, type Ok, ok, type Result, unwrap } from "./result.ts";
 export type { Root, RootCapabilities } from "./root.ts";
 export {
@@ -155,6 +182,18 @@ export {
   type SemanticVersion,
   satisfiesRange,
 } from "./semver.ts";
+export {
+  type IntendedStep,
+  type ItemMark,
+  isUnchanged,
+  itemMark,
+  type RecordedOutcome,
+  type RecordedStep,
+  type StepIntent,
+  stepIntent,
+  stepLanded,
+  wasRenamed,
+} from "./step-intent.ts";
 export {
   createUploadJob,
   MAX_UPLOAD_ITEMS,

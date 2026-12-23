@@ -1,10 +1,16 @@
+// First, before any schema is made: no code generation outside Node (schema-mode.ts).
+import "./schema-mode.ts";
+
 export * from "./common.ts";
 export * from "./config.ts";
 export * from "./entries.ts";
 export * as pluginRuntime from "./generated/plugin-runtime.ts";
 export * from "./http/query-string.ts";
+export * from "./http/rendition-routes.ts";
 export * from "./http/route.ts";
 export * from "./http/routes.ts";
+export * from "./ipc/desktop-channel.ts";
+export * from "./ipc/framing.ts";
 export * from "./ipc/worker-protocol.ts";
 export * from "./job-label.ts";
 export * from "./jobs.ts";
@@ -20,6 +26,7 @@ export * from "./plugins/plugin-dto.ts";
 export type * from "./plugins/plugin-module.ts";
 export * from "./plugins/plugin-process.ts";
 export * from "./plugins/plugin-settings-dto.ts";
+export * from "./plugins/rendition-fit.ts";
 export * from "./plugins/runtime-envelope.ts";
 export * from "./plugins/runtime-paths.ts";
 export * from "./settings.ts";

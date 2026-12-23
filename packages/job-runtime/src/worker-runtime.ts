@@ -15,24 +15,18 @@ import {
   WORKER_PROTOCOL_VERSION,
   type WorkerJob,
   type WorkerRoot,
-  type WorkerStep,
   type WorkerToSupervisor,
 } from "@fdash-app/contracts";
-import {
-  errorToDto,
-  progressToDto,
-  questionToDto,
-  resultToDto,
-  stepToDto,
-  toPathDto,
-} from "@fdash-app/core-api/wire";
-import { domainError, type JobResult, type StepRef } from "@fdash-app/domain";
+import { errorToDto, progressToDto, questionToDto, resultToDto, toPathDto } from "@fdash-app/core-api/wire";
+import { domainError, type JobResult, type RecordedOutcome, type StepRef } from "@fdash-app/domain";
 import { executeJob } from "./execute-job.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
 import { type NewQuestion, PendingQuestions } from "./pending-questions.ts";
 import type { SandboxEnvironment } from "./plugin-sandbox/plan-sandboxes.ts";
 import { pluginTaskResult } from "./plugin-task/plugin-task-result.ts";
 import { StoreRequests } from "./plugin-task/store-requests.ts";
+import { addRecorded } from "./recorded-steps.ts";
+import { StepReports } from "./step-reports.ts";
 
 /** How the worker process ends; the entry point maps this to the process exit. */
 export type WorkerExit = (code: number) => void;
@@ -60,8 +54,6 @@ export interface WorkerRuntimeOptions {
   readonly http?: HttpClient;
 }
 
-/** Completed steps are sent in batches: when this many are waiting, or every flush interval. */
-const STEP_BATCH_SIZE = 64;
 const STEP_FLUSH_INTERVAL_MS = 500;
 
 /**
@@ -78,11 +70,11 @@ export class WorkerRuntime {
     this.#send({ type: "question", question: questionToDto(question) }),
   );
   readonly #store = new StoreRequests((message) => this.#send(message));
-  #steps: WorkerStep[] = [];
+  readonly #steps = new StepReports((message) => this.#send(message));
   #timers: unknown[] = [];
   #started = false;
-  /** A plan job waiting for further pages of completed step refs before it runs (F-07). */
-  #awaitingSteps: { readonly job: WorkerJob; readonly refs: Set<StepRef> } | undefined;
+  /** A plan job waiting for further pages of recorded steps before it runs (F-07). */
+  #awaitingSteps: { readonly job: WorkerJob; readonly steps: Map<StepRef, RecordedOutcome> } | undefined;
   #finished = false;
   /** Binary streams of the supervisor, claimed by id: a plan's `writeFile` contents (P-13). */
   #streams: IncomingStreams | undefined;
@@ -100,6 +92,7 @@ export class WorkerRuntime {
     this.#options.channel.onDisconnect(() => {
       this.#streams?.close();
       this.#abort.abort();
+      this.#steps.cancel();
       this.#finish(WORKER_EXIT_CODES.supervisorGone);
     });
     this.#options.channel.onMessage((raw) => this.#handle(raw));
@@ -145,39 +138,41 @@ export class WorkerRuntime {
         this.#every(message.heartbeatIntervalMs, () =>
           this.#send({ type: "heartbeat", ts: this.#options.timers.now() }),
         );
-        this.#every(STEP_FLUSH_INTERVAL_MS, () => this.#flushSteps());
-        if (message.job.kind === "plan" && message.job.moreCompletedSteps === true) {
-          this.#awaitingSteps = { job: message.job, refs: new Set(message.job.completedSteps as StepRef[]) };
-          this.#send({ type: "nextCompletedSteps" });
-          return;
-        }
-        void this.#run(message.job, completedOf(message.job));
+        this.#every(STEP_FLUSH_INTERVAL_MS, () => this.#steps.flush());
+        this.#begin(message.job);
         return;
-      case "completedSteps": {
+      case "recordedSteps": {
         const awaiting = this.#awaitingSteps;
         if (awaiting === undefined) {
-          this.#send({ type: "log", level: "error", message: "Completed steps that were not asked for" });
+          this.#send({ type: "log", level: "error", message: "Recorded steps that were not asked for" });
           this.#finish(WORKER_EXIT_CODES.protocolError);
           return;
         }
-        for (const ref of message.refs) awaiting.refs.add(ref as StepRef);
+        if (!addRecorded(awaiting.steps, message.steps)) {
+          this.#invalidSteps();
+          return;
+        }
         if (message.more) {
-          this.#send({ type: "nextCompletedSteps" });
+          this.#send({ type: "nextRecordedSteps" });
           return;
         }
         this.#awaitingSteps = undefined;
-        void this.#run(awaiting.job, awaiting.refs);
+        void this.#run(awaiting.job, awaiting.steps);
         return;
       }
       case "cancel":
         this.#abort.abort();
+        this.#steps.cancel();
         this.#questions.cancelAll();
         if (!this.#started || this.#awaitingSteps !== undefined) {
-          // Not executing yet (no job, or still receiving completed steps): nothing to undo.
+          // Not executing yet (no job, or still receiving recorded steps): nothing to undo.
           this.#awaitingSteps = undefined;
           this.#send({ type: "result", status: "cancelled" });
           this.#finish(WORKER_EXIT_CODES.completed);
         }
+        return;
+      case "intentsRecorded":
+        this.#steps.recorded(message.batch);
         return;
       case "answer":
         this.#questions.answered({
@@ -195,21 +190,41 @@ export class WorkerRuntime {
     }
   }
 
+  /** Runs the job, or first asks for the rest of its recorded steps. */
+  #begin(job: WorkerJob): void {
+    const steps = new Map<StepRef, RecordedOutcome>();
+    if (job.kind === "plan" && !addRecorded(steps, job.recordedSteps)) {
+      this.#invalidSteps();
+      return;
+    }
+    if (job.kind === "plan" && job.moreRecordedSteps === true) {
+      this.#awaitingSteps = { job, steps };
+      this.#send({ type: "nextRecordedSteps" });
+      return;
+    }
+    void this.#run(job, steps);
+  }
+
+  #invalidSteps(): void {
+    this.#send({ type: "log", level: "error", message: "Recorded steps that cannot be read" });
+    this.#finish(WORKER_EXIT_CODES.protocolError);
+  }
+
   /** Sends a question and waits for its answer; `undefined` when the job is cancelled. */
   #ask(question: NewQuestion): Promise<JobAnswer | undefined> {
     if (this.#abort.signal.aborted) return Promise.resolve(undefined);
     // Steps done so far are saved before the job waits for the user.
-    this.#flushSteps();
+    this.#steps.flush();
     return this.#questions.ask(question);
   }
 
-  async #run(job: WorkerJob, completed: ReadonlySet<StepRef>): Promise<void> {
+  async #run(job: WorkerJob, recorded: ReadonlyMap<StepRef, RecordedOutcome>): Promise<void> {
     if (job.kind === "pluginTask") {
       await this.#runPluginTask(job);
       return;
     }
-    const outcome = await this.#execute(job, completed);
-    this.#flushSteps();
+    const outcome = await this.#execute(job, recorded);
+    this.#steps.flush();
     this.#send({
       type: "result",
       status: outcome.status,
@@ -219,11 +234,11 @@ export class WorkerRuntime {
     this.#finish(WORKER_EXIT_CODES.completed);
   }
 
-  #execute(job: WorkerJob, completed: ReadonlySet<StepRef>): Promise<ExecutionOutcome> {
+  #execute(job: WorkerJob, recordedSteps: ReadonlyMap<StepRef, RecordedOutcome>): Promise<ExecutionOutcome> {
     if (job.kind === "pluginTask") throw new Error("plugin tasks run in #runPluginTask");
     return executeJob(job, {
       roots: this.#options.roots(job.roots),
-      completed,
+      recordedSteps,
       signal: this.#abort.signal,
       clock: { now: () => this.#options.timers.now() },
       send: (message) => this.#send(message),
@@ -282,10 +297,8 @@ export class WorkerRuntime {
           ...(current === undefined ? {} : { current: toPathDto(current) }),
           ...(partial === undefined ? {} : { partial: toPathDto(partial) }),
         }),
-      stepDone: (step) => {
-        this.#steps.push(stepToDto(step));
-        if (this.#steps.length >= STEP_BATCH_SIZE) this.#flushSteps();
-      },
+      stepDone: (step) => this.#steps.ended(step),
+      stepsIntended: (steps) => this.#steps.intended(steps),
       ask: async (question) => {
         const answer = await this.#ask(question);
         return answer !== undefined && "resolution" in answer ? answer : undefined;
@@ -298,13 +311,6 @@ export class WorkerRuntime {
           ...(fields === undefined ? {} : { fields: { ...fields } }),
         }),
     };
-  }
-
-  #flushSteps(): void {
-    if (this.#steps.length === 0) return;
-    const [first, ...rest] = this.#steps;
-    this.#steps = [];
-    if (first !== undefined) this.#send({ type: "stepsDone", steps: [first, ...rest] });
   }
 
   #every(ms: number, callback: () => void): void {
@@ -321,10 +327,6 @@ export class WorkerRuntime {
     for (const handle of this.#timers) this.#options.timers.clearInterval(handle);
     this.#options.exit(code);
   }
-}
-
-function completedOf(job: WorkerJob): ReadonlySet<StepRef> {
-  return new Set(job.kind === "plan" ? (job.completedSteps as StepRef[]) : []);
 }
 
 /** The summary for the `result` message; nothing when there is nothing to say. */

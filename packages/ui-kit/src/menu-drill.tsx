@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useBackEntry } from "./back-entry.tsx";
 import { cn } from "./cn.ts";
+import { FOCUS_RING } from "./focus-ring.ts";
 import { HIT_AREA } from "./hit-area.ts";
 import { Icon } from "./icons.tsx";
 import type { MenuItem } from "./menu-item.ts";
@@ -54,8 +55,9 @@ export function DrillMenu({ label, items, onSelect, onAction, backLabel }: Drill
             onClick={up}
             className={cn(
               "flex min-h-control w-full cursor-default items-center rounded-sm border-0 bg-transparent px-2",
-              "text-left font-[inherit] text-[length:inherit] font-semibold text-fg outline-none",
-              "hover:bg-hover-bg focus-visible:bg-hover-bg focus-visible:ring-2 focus-visible:ring-accent",
+              "text-left font-[inherit] text-[length:inherit] font-semibold text-fg",
+              "hover:bg-hover-bg focus-visible:bg-hover-bg",
+              FOCUS_RING,
               HIT_AREA,
               PRESS_FEEDBACK,
             )}

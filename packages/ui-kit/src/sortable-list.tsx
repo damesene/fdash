@@ -18,8 +18,11 @@ import {
 } from "@dnd-kit/sortable";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "./cn.ts";
+import { FOCUS_RING } from "./focus-ring.ts";
 import { HIT_AREA } from "./hit-area.ts";
 import { Icon } from "./icons.tsx";
+import type { MenuAnchor } from "./menu.tsx";
+import { SortableMoveMenu, type SortableMoveStrings } from "./sortable-move-menu.tsx";
 
 export interface SortableListItem {
   readonly id: string;
@@ -40,6 +43,8 @@ export interface SortableListStrings {
   readonly movedTo: (label: string, position: number, count: number) => string;
   readonly dropped: (label: string, position: number, count: number) => string;
   readonly cancelled: (label: string, position: number, count: number) => string;
+  /** The menu a click on a handle opens (`SortableMoveMenu`). */
+  readonly move: SortableMoveStrings;
 }
 
 export interface SortableListProps {
@@ -65,7 +70,8 @@ const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
  * pen or a finger drags the row by its handle only, so a swipe elsewhere still scrolls the list.
  * The keyboard works on the focused handle: Space or Enter picks the item up, the arrow keys move
  * it, Space or Enter drops it and Escape cancels; a screen reader hears each step
- * (`strings`). Each row is named after its item. An optional marker line splits the list in two
+ * (`strings`). A click or tap on the handle without dragging opens a menu that moves the item up,
+ * down, to the top or to the bottom (owner decision 2026-12-23, WCAG 2.5.7). Each row is named after its item. An optional marker line splits the list in two
  * named parts (the action bar settings: icons and More). Props in, `onMove` out: the list draws
  * `items` in the order given.
  */
@@ -142,7 +148,14 @@ export function SortableList({ label, items, onMove, strings, divider }: Sortabl
           {items.map((item, index) => (
             <Fragment key={item.id}>
               {divider?.index === index ? <Divider {...divider} /> : null}
-              <SortableRow item={item} handleLabel={strings.handle(item.label)} />
+              <SortableRow
+                item={item}
+                handleLabel={strings.handle(item.label)}
+                index={index}
+                count={count}
+                move={strings.move}
+                onMove={(toIndex) => onMove(item.id, toIndex)}
+              />
             </Fragment>
           ))}
           {divider?.index === items.length ? <Divider {...divider} /> : null}
@@ -168,13 +181,22 @@ function Divider({ above, below }: { readonly above: string; readonly below: str
 function SortableRow({
   item,
   handleLabel,
+  index,
+  count,
+  move,
+  onMove,
 }: {
   readonly item: SortableListItem;
   readonly handleLabel: string;
+  readonly index: number;
+  readonly count: number;
+  readonly move: SortableMoveStrings;
+  readonly onMove: (toIndex: number) => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging } = useSortable({
     id: item.id,
   });
+  const [menuAt, setMenuAt] = useState<MenuAnchor | null>(null);
   return (
     <li
       ref={setNodeRef}
@@ -182,7 +204,9 @@ function SortableRow({
       style={{ "--sort-y": `${transform?.y ?? 0}px` }}
       className={cn(
         "flex min-w-0 translate-y-(--sort-y) items-center gap-1 coarse:gap-(--fd-control-gap)",
-        isDragging ? "relative z-10 rounded-sm bg-surface shadow-md" : "transition-transform",
+        isDragging
+          ? "relative z-10 rounded-sm bg-surface shadow-md"
+          : "transition-transform motion-reduce:transition-none",
       )}
     >
       <button
@@ -191,13 +215,30 @@ function SortableRow({
         {...attributes}
         {...listeners}
         aria-label={handleLabel}
+        aria-haspopup="menu"
+        onClick={(event) => {
+          // A pointer's click (`detail` counts its clicks); Enter and Space pick the item up instead.
+          if (event.detail > 0) setMenuAt(event.currentTarget);
+        }}
         className={cn(
           HIT_AREA,
-          "flex size-control shrink-0 cursor-grab touch-none items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted-fg outline-none focus-visible:ring-2 focus-visible:ring-accent active:cursor-grabbing [&_svg]:size-(--fd-icon-size)",
+          FOCUS_RING,
+          "flex size-control shrink-0 cursor-grab touch-none items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted-fg active:cursor-grabbing [&_svg]:size-(--fd-icon-size)",
         )}
       >
         <Icon name="grip" />
       </button>
+      {menuAt === null ? null : (
+        <SortableMoveMenu
+          itemLabel={item.label}
+          index={index}
+          count={count}
+          strings={move}
+          anchor={menuAt}
+          onMove={onMove}
+          onClose={() => setMenuAt(null)}
+        />
+      )}
       {item.content}
     </li>
   );

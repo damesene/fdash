@@ -54,7 +54,9 @@ export function buildCatalog(
           viewers: [],
           fileTypes: [],
           downloads: [],
+          vfsProviders: [],
           columns: [],
+          renditions: [],
         },
       });
       continue;
@@ -114,6 +116,11 @@ export function buildCatalog(
           title: column.title,
           type: column.type as PluginColumnDeclaration["type"],
         })),
+        vfsProviders: manifest.contributes.vfsProviders.map((provider) => ({
+          id: `${manifest.id}.${provider.id}`,
+          label: provider.label,
+          extensions: provider.extensions,
+        })),
         downloads: manifest.contributes.operations.flatMap((operation) =>
           operation.download === undefined ? [] : [{ operationId: operation.id, ...operation.download }],
         ),
@@ -129,9 +136,15 @@ export function buildCatalog(
                   mimeTypes: type.mimeTypes,
                   iconSvg: type.iconSvg,
                   ...(type.badge === undefined ? {} : { badge: type.badge }),
+                  content: type.content,
                 },
               ],
         ),
+        renditions: manifest.contributes.renditions.map((rendition) => ({
+          id: rendition.id,
+          fileTypes: rendition.fileTypes,
+          extensions: rendition.extensions,
+        })),
       },
     });
   }

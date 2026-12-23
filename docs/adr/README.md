@@ -43,6 +43,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0034](0034-file-renditions-and-placeholders.md)         | File renditions (thumbnails) and ThumbHash placeholders from plugins          | Accepted (owner 2026-12-22, amended: content probe, comparison refinements) |
 | [0035](0035-plugin-sdk-publishing-and-plugin-builds.md)  | Publishing the plugin SDK, and how plugins are built and packaged             | Accepted (decided under owner delegation, 2026-12-22)                       |
 | [0037](0037-wasm-component-loader.md)                    | The WebAssembly component loader in the plugin process                        | Accepted (decided under owner delegation, 2026-12-22)                       |
+| [0038](0038-tab-kinds-frame-layer-and-windows.md)        | Tab kinds, a frame layer and detachable windows                               | Proposed (owner to review, 2026-12-22)                                      |
 
 ADRs required in milestone M0 (brief section 15.5):
 

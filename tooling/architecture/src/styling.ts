@@ -1,19 +1,25 @@
 import ts from "typescript";
 
 /**
- * Styling rules (AGENTS.md "Styling", docs/architecture.md "Styling"): styles live in the
+ * Styling rules (AGENTS.md "Styling", docs/architecture/styling.md): styles live in the
  * components as Tailwind classes; the only style file is the Tailwind entry of ui-kit, which holds
  * tokens and the page base but no class selectors; inline styles only set CSS custom properties;
  * colours and pixel sizes come from tokens. Pure checks over file names and contents, so the tests
  * can prove each one fails on a violation.
  */
 
-/** The one allowed style file. */
+/** The one allowed style file of the app. */
 export const THEME_CSS = "packages/ui-kit/src/theme.css";
 
-/** `.css` files other than the theme (paths relative to the repo). */
+/**
+ * The base styles of plugin pages, which are not the app: plain pages in sandboxed frames without
+ * Tailwind, built by plugins (external ones too) with the SDK's files (m6 item 18, A1).
+ */
+const PLUGIN_PAGE_CSS = "packages/plugin-sdk/page/fdash-page.css";
+
+/** `.css` files other than the theme and the plugin page base (paths relative to the repo). */
 export function strayCssFiles(files: readonly string[]): string[] {
-  return files.filter((file) => file.endsWith(".css") && file !== THEME_CSS);
+  return files.filter((file) => file.endsWith(".css") && file !== THEME_CSS && file !== PLUGIN_PAGE_CSS);
 }
 
 /** At-rules the theme may use, with the preludes they may carry when they open a block. */
@@ -184,5 +190,193 @@ export function hardCodedStyleViolations(fileName: string, source: string): stri
       if (HARD_CODED.test(match[0])) violations.push(`${location(file, node)}: ${match[0]} (use a token)`);
     }
   });
+  return violations;
+}
+
+/** The file defining the focus ring classes (`FOCUS_RING`, `FOCUS_RING_INSET`). */
+export const FOCUS_RING_FILE = "packages/ui-kit/src/focus-ring.ts";
+
+/**
+ * ui-kit files that hide the browser's outline on an element without `FOCUS_RING`, with the
+ * reason the element needs no ring of its own (docs/progress/m6-accessibility.md item 2).
+ */
+const OUTLINE_NONE_ALLOW_LIST: Readonly<Record<string, string>> = {
+  "packages/ui-kit/src/dialog.tsx":
+    "the dialog's content takes focus only on open; its controls draw the ring",
+  "packages/ui-kit/src/sheet.tsx": "the sheet's content takes focus only on open; its controls draw the ring",
+  "packages/ui-kit/src/menu.tsx": "the popup takes focus only on open; its items draw the ring",
+  "packages/ui-kit/src/menu-submenu.tsx":
+    "the submenu popup takes focus only on open; its items draw the ring",
+  "packages/ui-kit/src/busy-overlay.tsx":
+    "the restart overlay holds focus while the app cannot be used; it has no controls",
+  "packages/ui-kit/src/drawer.tsx": "the drawer takes focus only on open; its controls draw the ring",
+  "packages/ui-kit/src/corner-panel.tsx": "the jobs panel takes focus only on open; its rows draw the ring",
+  "packages/ui-kit/src/viewer-frame.tsx":
+    "the viewer overlay takes focus only on open; its controls draw the ring",
+  "packages/ui-kit/src/file-list.tsx":
+    "the listbox shows focus as the cursor row while it has :focus-visible (item 4)",
+  "packages/ui-kit/src/inline-name-editor.tsx":
+    "the rename field is focused all the time it is shown; its accent border marks it, also in forced colours",
+};
+
+const CLASS_LITERAL = /(?:^|\s)(outline-none|(?:[\w-]+:)*focus-visible:ring-[\w-]+)(?=\s|$)/g;
+
+/**
+ * Focus ring violations in a ui-kit source file: `outline-none` without `FOCUS_RING` (outside the
+ * allow-listed containers) and a `focus-visible:ring-*` class written outside `focus-ring.ts`, so
+ * every control shows the one ring, also in forced colours.
+ */
+export function focusRingViolations(
+  fileName: string,
+  source: string,
+  allowList: Readonly<Record<string, string>> = OUTLINE_NONE_ALLOW_LIST,
+): string[] {
+  if (fileName === FOCUS_RING_FILE) return [];
+  const file = parse(fileName, source);
+  const violations: string[] = [];
+  visit(file, (node) => {
+    if (
+      !ts.isStringLiteral(node) &&
+      !ts.isNoSubstitutionTemplateLiteral(node) &&
+      !ts.isTemplateHead(node) &&
+      !ts.isTemplateMiddle(node) &&
+      !ts.isTemplateTail(node)
+    ) {
+      return;
+    }
+    for (const match of node.text.matchAll(CLASS_LITERAL)) {
+      const name = match[1] ?? "";
+      if (name === "outline-none") {
+        if (allowList[fileName] === undefined) {
+          violations.push(`${location(file, node)}: outline-none without FOCUS_RING`);
+        }
+      } else {
+        violations.push(`${location(file, node)}: ${name} (use FOCUS_RING)`);
+      }
+    }
+  });
+  return violations;
+}
+
+/**
+ * ui-kit files allowed a partial `opacity-*` on an element without text, with the reason
+ * (docs/progress/m6-accessibility.md item 5: an opacity on text lowers its contrast below AA).
+ */
+const OPACITY_ALLOW_LIST: Readonly<Record<string, string>> = {
+  "packages/ui-kit/src/pull-indicator.tsx":
+    "the pull spinner is an icon without text, fading in as the finger pulls",
+  "packages/ui-kit/src/tab-strip-tab.tsx":
+    "the dragged tab's place while it moves; its name is read from the drag image",
+};
+
+/** Variants under which a dimmed control is allowed: it cannot be used, so contrast does not apply (WCAG 1.4.3). */
+const OPACITY_VARIANTS = /^(?:(?:disabled|aria-disabled|read-only|group-disabled):)+$/;
+const OPACITY_CLASS = /(?:^|\s)((?:[\w-]+:|\[[^\]\s]*\]:)*)opacity-([\w./-]+)(?=\s|$)/g;
+
+/**
+ * Partial opacities in a ui-kit source file outside disabled and read-only controls: `opacity-0`
+ * and `opacity-100` (showing and hiding) are allowed, any other value dims text below its tested
+ * contrast; dim with a colour token instead (`--fd-hidden-fg`).
+ */
+export function opacityViolations(
+  fileName: string,
+  source: string,
+  allowList: Readonly<Record<string, string>> = OPACITY_ALLOW_LIST,
+): string[] {
+  if (allowList[fileName] !== undefined) return [];
+  const file = parse(fileName, source);
+  const violations: string[] = [];
+  visit(file, (node) => {
+    if (
+      !ts.isStringLiteral(node) &&
+      !ts.isNoSubstitutionTemplateLiteral(node) &&
+      !ts.isTemplateHead(node) &&
+      !ts.isTemplateMiddle(node) &&
+      !ts.isTemplateTail(node)
+    ) {
+      return;
+    }
+    for (const match of node.text.matchAll(OPACITY_CLASS)) {
+      const [, variants = "", value = ""] = match;
+      if (value === "0" || value === "100") continue;
+      if (variants !== "" && OPACITY_VARIANTS.test(variants)) continue;
+      violations.push(`${location(file, node)}: ${variants}opacity-${value} (use a colour token)`);
+    }
+  });
+  return violations;
+}
+
+/** Class tokens of the string literals in a source file, with their line. */
+function classTokens(
+  fileName: string,
+  source: string,
+): Array<{ readonly token: string; readonly at: string }> {
+  const file = parse(fileName, source);
+  const tokens: Array<{ token: string; at: string }> = [];
+  visit(file, (node) => {
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node)
+    ) {
+      for (const token of node.text.split(/\s+/))
+        if (token !== "") tokens.push({ token, at: location(file, node) });
+    }
+  });
+  return tokens;
+}
+
+/** Splits a class into its variants and its utility at the top-level colons (`[&_svg]:x` keeps its brackets). */
+function splitVariants(token: string): { readonly variants: readonly string[]; readonly utility: string } {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const char of token) {
+    if (char === "[" || char === "(") depth += 1;
+    if (char === "]" || char === ")") depth -= 1;
+    if (char === ":" && depth === 0) {
+      parts.push(current);
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  return { variants: parts, utility: current };
+}
+
+const MOTION = /^(transition|animate)(?:$|-)/;
+
+/**
+ * Animations and transitions in a ui-kit source file without a reduced motion partner
+ * (docs/progress/m6-accessibility.md item 15): each `transition*` or `animate-*` class needs a
+ * `motion-reduce:transition-none` or `motion-reduce:animate-none` in the same file under the same
+ * other variants (`fine:transition-shadow` needs `fine:motion-reduce:transition-none`). Classes
+ * already under `motion-safe:` or `motion-reduce:` need none.
+ */
+export function reducedMotionViolations(fileName: string, source: string): string[] {
+  const tokens = classTokens(fileName, source).map((entry) => ({ ...entry, ...splitVariants(entry.token) }));
+  const key = (variants: readonly string[]) => [...variants].sort().join(":");
+  const partners = new Set(
+    tokens
+      .filter(
+        (entry) =>
+          entry.variants.includes("motion-reduce") && /^(transition|animate)-none$/.test(entry.utility),
+      )
+      .map(
+        (entry) => `${entry.utility}|${key(entry.variants.filter((variant) => variant !== "motion-reduce"))}`,
+      ),
+  );
+  const violations: string[] = [];
+  for (const entry of tokens) {
+    const kind = MOTION.exec(entry.utility)?.[1];
+    if (kind === undefined || entry.utility.endsWith("-none")) continue;
+    if (entry.variants.some((variant) => variant === "motion-safe" || variant === "motion-reduce")) continue;
+    if (!partners.has(`${kind}-none|${key(entry.variants)}`)) {
+      const partner = [...entry.variants, "motion-reduce", `${kind}-none`].join(":");
+      violations.push(`${entry.at}: ${entry.token} without ${partner}`);
+    }
+  }
   return violations;
 }

@@ -1,11 +1,13 @@
 import ts from "typescript";
 
 /**
- * One place decides the layout (AGENTS.md "Layout and input", docs/architecture.md "Layouts"):
+ * One place decides the layout (AGENTS.md "Layout and input", docs/architecture/layouts.md):
  * the app shell picks a screen composition from `LAYOUTS`, and every composition is a complete
  * screen of its own. No other component branches on the layout, or on the input type, to render
- * differently; density and input look come from tokens (`fine:`/`coarse:` variants). Pure checks
- * over file contents, so the tests can prove each one fails on a violation.
+ * differently; density and input look come from tokens (`fine:`/`coarse:` variants). The input is
+ * decided once (web-core `decideInput`, typed `InputMode`); what depends on it is decided in one
+ * web-core function (`renameUi`, `needsTouchLayout`) or one ui-kit primitive (`Modal`, `Menu`,
+ * `FileList`). Pure checks over file contents, so the tests can prove each one fails on a violation.
  */
 
 /** A file allowed to do what a rule forbids, and why. */
@@ -13,19 +15,26 @@ export type AllowList = Readonly<Record<string, string>>;
 
 /** Files that may know which layout is shown. Layout compositions are not listed: they need not. */
 export const LAYOUT_ALLOW_LIST: AllowList = {
-  "apps/web/src/ui/app-shell.tsx":
-    "the selection point: shows the composition `LAYOUTS` maps the layout to, and hands the layout to the command context and to back handling (web-core decides what it changes)",
+  "apps/web/src/ui/app-shell.tsx": "the selection point: shows the composition `LAYOUTS` maps the layout to",
+  "apps/web/src/features/shell/use-shell.ts":
+    "runs the layout policy (`useLayout`) and hands the layout to the command context and to back handling (web-core decides what it changes)",
   "apps/web/src/ui/layouts/layouts.ts": "the map from layout to composition",
   "apps/web/src/features/layout/use-layout.ts":
     "runs the layout policy (`decideLayout`) and holds its result",
   "apps/web/src/features/shell/use-shell-context.ts":
     "puts the layout into the command context; web-core commands decide what it changes (tab walking, transfer targets)",
-  "apps/web/src/ui/settings-dialog.tsx":
-    "edits the device's layout override setting (auto, single, dual), not the layout shown",
 };
 
-/** Files that may read the input type in JavaScript. */
+/**
+ * Files that may read the input type in JavaScript, compare with an input name or spell one out
+ * (`"fine" | "coarse"` instead of `InputMode`).
+ */
 export const INPUT_ALLOW_LIST: AllowList = {
+  "packages/web-core/src/layout/layout-policy.ts":
+    "decides the input (`decideInput`, `InputMode`, `DEFAULT_INPUT`) and what follows from it alone (`needsTouchLayout`)",
+  "packages/web-core/src/commands/inline-rename.ts":
+    "decides where a rename is edited on each input (`renameUi`): inline or in the dialog",
+  "packages/web-core/src/ports/platform.ts": "declares `Platform.coarsePointer`, the policy's input",
   "packages/ui-kit/src/ui-root.tsx":
     "defines the input context (`data-input` for the tokens, `useInputDensity`)",
   "packages/ui-kit/src/modal.tsx":
@@ -46,6 +55,15 @@ const INPUT_NAMES = new Set(["fine", "coarse"]);
 const LAYOUT_IDENTIFIERS = new Set(["layout", "useLayout", "LAYOUTS", "decideLayout"]);
 /** Identifiers that read or decide the input type. */
 const INPUT_IDENTIFIERS = new Set(["useInputDensity", "coarsePointer", "decideInput", "matchMedia"]);
+
+/**
+ * apps/web files that may use the ui-kit `Dialog` or `Sheet` directly instead of `Modal`, which
+ * picks one by the input (owner decision 2026-12-23). None so far; an entry needs its reason.
+ */
+export const DIALOG_ALLOW_LIST: AllowList = {};
+/** The ui-kit containers `Modal` chooses between. */
+const MODAL_CONTAINERS = new Set(["Dialog", "Sheet"]);
+const UI_KIT = "@fdash-app/ui-kit";
 const EQUALITY = new Set([
   ts.SyntaxKind.EqualsEqualsEqualsToken,
   ts.SyntaxKind.ExclamationEqualsEqualsToken,
@@ -68,6 +86,8 @@ function readsOf(
   source: string,
   identifiers: ReadonlySet<string>,
   names: ReadonlySet<string>,
+  /** Also report a name spelled out anywhere else (a type `"fine" | "coarse"`, a default value). */
+  literals = false,
 ): string[] {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const found: string[] = [];
@@ -79,9 +99,15 @@ function readsOf(
     const value = stringValue(node);
     return value !== undefined && names.has(value);
   };
+  const compared = (node: ts.Node) =>
+    ts.isCaseClause(node.parent) ||
+    (ts.isBinaryExpression(node.parent) && EQUALITY.has(node.parent.operatorToken.kind));
   visit(file, (node) => {
     if ((ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) && identifiers.has(node.text)) {
-      at(node, `reads "${node.text}"`);
+      // A re-export (`export { decideInput } from`) passes the name on without reading it.
+      if (!ts.isExportSpecifier(node.parent)) at(node, `reads "${node.text}"`);
+    } else if (literals && isName(node) && !compared(node)) {
+      at(node, `names "${stringValue(node)}"`);
     } else if (ts.isBinaryExpression(node) && EQUALITY.has(node.operatorToken.kind)) {
       const literal = [node.left, node.right].find(isName);
       if (literal !== undefined) at(node, `compares with "${stringValue(literal)}"`);
@@ -107,7 +133,34 @@ export function inputReadViolations(
   source: string,
   allowList = INPUT_ALLOW_LIST,
 ): string[] {
-  return fileName in allowList ? [] : readsOf(fileName, source, INPUT_IDENTIFIERS, INPUT_NAMES);
+  return fileName in allowList ? [] : readsOf(fileName, source, INPUT_IDENTIFIERS, INPUT_NAMES, true);
+}
+
+/**
+ * Imports of the ui-kit `Dialog` or `Sheet` in an apps/web file outside `allowList`: apps show a
+ * modal view with `Modal`, which is a sheet on touch and a dialog with a mouse.
+ */
+export function directDialogViolations(
+  fileName: string,
+  source: string,
+  allowList = DIALOG_ALLOW_LIST,
+): string[] {
+  if (fileName in allowList) return [];
+  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: string[] = [];
+  for (const statement of file.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    if (statement.moduleSpecifier.text !== UI_KIT) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings === undefined || !ts.isNamedImports(bindings)) continue;
+    for (const element of bindings.elements) {
+      const imported = (element.propertyName ?? element.name).text;
+      if (!MODAL_CONTAINERS.has(imported)) continue;
+      const { line } = file.getLineAndCharacterOfPosition(element.getStart(file));
+      found.push(`${fileName}:${line + 1}: imports ${imported} from ${UI_KIT}; use Modal`);
+    }
+  }
+  return found;
 }
 
 /** The folder of the layout compositions, one subfolder per layout. */

@@ -1,5 +1,6 @@
-import { chmodSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { setWritable } from "./fixtures/folder-access.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -21,7 +22,7 @@ test("a failed job's Retry runs its plan again as a new job once the cause is fi
   await app.left.expectFolder("src");
   const target = join(WORK_ROOT, "dst");
   const label = 'Copy "a.txt" to /work/dst';
-  chmodSync(target, 0o555);
+  setWritable(target, false);
   try {
     await app.left.click("a.txt");
     await app.press("F5");
@@ -35,7 +36,7 @@ test("a failed job's Retry runs its plan again as a new job once the cause is fi
     await expect(app.jobs.action(label, "Remove")).toBeVisible();
     await app.jobs.close();
   } finally {
-    chmodSync(target, 0o755);
+    setWritable(target, true);
   }
   await retryOnChip(app.jobsBar, label).click();
   // The failed chip leaves at once, possibly before the new job has written the file.

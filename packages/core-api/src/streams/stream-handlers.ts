@@ -6,6 +6,7 @@ import type {
   FileContent,
   IdempotencyCache,
   PluginAsset,
+  RenditionContent,
 } from "@fdash-app/application";
 import { type EntryDto, type JobDto, type Routes, routes, type StagedPluginDto } from "@fdash-app/contracts";
 import { type DomainError, decodeSegment, type Entry, type JobId, ok, type Result } from "@fdash-app/domain";
@@ -29,6 +30,11 @@ export interface StreamHandlers {
     input: RouteInput<Routes["content"]>,
   ): Result<{ readonly open: ContentOpener; readonly disposition: "inline" | "attachment" }, DomainError>;
   capabilityContent(input: RouteInput<Routes["capabilityContent"]>): ContentOpener;
+  /** `wanted()` turns false when the client went away: a render not yet started is dropped. */
+  renditionContent(
+    input: RouteInput<Routes["renditionContent"]>,
+    wanted: () => boolean,
+  ): Promise<Result<RenditionContent, DomainError>>;
   pluginAsset(
     input: RouteInput<Routes["pluginAsset"]>,
   ): Promise<Result<PluginAsset & { readonly file: string }, DomainError>>;
@@ -37,11 +43,13 @@ export interface StreamHandlers {
     input: RouteInput<Routes["upload"]>,
     data: ByteSource | undefined,
     signal: CancellationSignal,
+    sizeBytes: number | undefined,
   ): Promise<{ readonly result: Result<EntryDto, DomainError>; readonly replayed: boolean }>;
   sendUploadFile(
     input: RouteInput<Routes["sendUploadFile"]>,
     data: ByteSource | undefined,
     signal: CancellationSignal,
+    sizeBytes: number | undefined,
   ): Promise<Result<{ job: JobDto }, DomainError>>;
   installPlugin(
     input: RouteInput<Routes["installPlugin"]>,
@@ -74,6 +82,8 @@ export function createStreamHandlers(
       (pick) =>
         useCases.readContentByCapability.execute(query.token, pick),
 
+    renditionContent: ({ query }, wanted) => useCases.readRendition.execute(query.token, wanted),
+
     pluginAsset: async ({ identity, params }) => {
       const file = params["*"];
       const asset = await useCases.readPluginAsset.execute(identity, params.id, params.version, file);
@@ -82,7 +92,7 @@ export function createStreamHandlers(
 
     downloadJob: ({ identity, params }) => useCases.openDownload.execute(identity, params.id as JobId),
 
-    upload: async ({ identity, query, idempotencyKey }, data, signal) => {
+    upload: async ({ identity, query, idempotencyKey }, data, signal, sizeBytes) => {
       const dir = pathFromQuery(query.dir);
       if (!dir.ok) return { result: dir, replayed: false };
       const name = decodeSegment(query.name);
@@ -94,6 +104,7 @@ export function createStreamHandlers(
           data: data ?? emptySource(),
           conflict: query.conflict ?? "fail",
           signal,
+          ...(sizeBytes === undefined ? {} : { expectedBytes: sizeBytes }),
         });
       const key = readIdempotencyKey(idempotencyKey);
       if (!key.ok) return { result: key, replayed: false };
@@ -113,13 +124,14 @@ export function createStreamHandlers(
       return { result: toEntry(remembered.result), replayed: !remembered.ran };
     },
 
-    sendUploadFile: async ({ identity, params }, data, signal) => {
+    sendUploadFile: async ({ identity, params }, data, signal, sizeBytes) => {
       const result = await useCases.sendUploadFile.execute(
         identity,
         params.id as JobId,
         Number(params.index),
         data ?? emptySource(),
         signal,
+        sizeBytes,
       );
       return result.ok ? ok({ job: toJobDto({ job: result.value }) }) : result;
     },

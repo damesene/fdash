@@ -96,9 +96,9 @@ test("tabs: no folder icon, the path's start and end where names repeat, the sho
   await app.menus.choose("Tab dst", "Lock tab");
   await looks.expectOneIcon("dst, locked");
   await expect(looks.closeButton("dst")).toHaveCount(0);
-  // The other panel's only tab cannot be closed either.
+  // The other panel's only tab has one too: closing it leaves a new tab on the roots.
   await app.single.expectTabsStayWhenTapping("Roots");
-  await expect(looks.closeButton("Roots")).toHaveCount(0);
+  await expect(looks.closeButton("Roots")).toBeVisible();
 });
 
 test("a close button's target stops at its tab through any wrappers, and at a clipping wrapper", async ({

@@ -14,12 +14,14 @@ export {
   type MaintenanceReport,
   UPLOAD_IDLE_MS,
 } from "./jobs/maintenance.ts";
+export { NO_RECORDED_STEPS } from "./jobs/recorded-steps.ts";
 export {
   answerFits,
   type ChoiceAnswer,
   type ChoiceQuestion,
   type ConflictAnswer,
   type ConflictQuestion,
+  type InvalidNameQuestion,
   type JobAnswer,
   type JobQuestion,
 } from "./jobs.ts";
@@ -100,6 +102,7 @@ export type {
 } from "./plugins.ts";
 export type * from "./ports/index.ts";
 export { ByteSourceError } from "./ports/vfs-provider.ts";
+export { RENDITION_TOKEN_LIFE_MS, RENDITION_TOKEN_STEP_MS } from "./renditions/rendition-token.ts";
 export {
   cancelRestart,
   holdsNewJobs,
@@ -129,6 +132,12 @@ export {
 export type { CreateUploadOutcome } from "./use-cases/create-upload-job.ts";
 export type { DownloadRequest } from "./use-cases/download-jobs.ts";
 export type { DraftMode } from "./use-cases/drafts.ts";
+export {
+  type FileHint,
+  type FileHintRequest,
+  MAX_FILE_HINTS,
+  type RenditionHint,
+} from "./use-cases/file-hints.ts";
 export type { JobView } from "./use-cases/job-deps.ts";
 export { ListRoots } from "./use-cases/list-roots.ts";
 export type { MountProviderChoice, MountProviderChoices } from "./use-cases/mounts.ts";
@@ -140,6 +149,7 @@ export type { PluginSettingsPatch, PluginSettingsView } from "./use-cases/plugin
 export type { PluginAdmin, PluginList } from "./use-cases/plugins.ts";
 export type { PlanRequest } from "./use-cases/prepare-plan.ts";
 export type { ContentRange, FileContent } from "./use-cases/read-content.ts";
+export type { RenditionContent } from "./use-cases/read-rendition.ts";
 export type { UploadRequest } from "./use-cases/upload-file.ts";
 export { createUseCases, type UseCaseDeps, type UseCases } from "./use-cases/use-cases.ts";
 export type { UserDataContent } from "./use-cases/user-data-store.ts";

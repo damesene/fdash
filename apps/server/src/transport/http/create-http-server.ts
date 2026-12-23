@@ -20,8 +20,10 @@ import { registerDownloadJobRoutes } from "./routes/download-job-routes.ts";
 import { registerFileRoutes } from "./routes/file-routes.ts";
 import { registerPluginPackageRoutes } from "./routes/plugin-package-routes.ts";
 import { registerPluginPageRoutes } from "./routes/plugin-page-routes.ts";
+import { registerRenditionRoutes } from "./routes/rendition-routes.ts";
 import { registerUploadJobRoutes } from "./routes/upload-job-routes.ts";
 import { registerUploadRoute } from "./routes/upload-route.ts";
+import { APP_HEADERS, DEFAULT_CSP } from "./security-headers.ts";
 import { staticCacheControl } from "./static-cache.ts";
 
 export interface HttpServerOptions {
@@ -66,10 +68,12 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   });
   const context: HttpContext = { api, publicUrl: options.publicUrl };
 
-  // Every response names the API and build version, so any client notices a skew (C3).
+  // Every response names the API and build version, so any client notices a skew (C3). One that
+  // set no Content-Security-Policy of its own (JSON, errors) gets the one that allows nothing.
   app.addHook("onSend", async (_request, reply, payload) => {
     reply.header(API_VERSION_HEADER, API_VERSION);
     reply.header(BUILD_VERSION_HEADER, options.version);
+    if (!reply.hasHeader("content-security-policy")) reply.header("content-security-policy", DEFAULT_CSP);
     return payload;
   });
 
@@ -108,6 +112,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
   registerDownloadJobRoutes(app, context);
   registerPluginPackageRoutes(app, context);
   registerPluginPageRoutes(app, context);
+  registerRenditionRoutes(app, context);
   if (options.eventSocket !== undefined) {
     await registerEventSocket(app, context, { ...options.eventSocket, build: options.version });
   }
@@ -126,6 +131,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
       root: staticDir,
       wildcard: false,
       setHeaders: (reply, path) => {
+        reply.headers(APP_HEADERS);
         reply.header("cache-control", staticCacheControl(relative(staticDir, path).split(sep).join("/")));
       },
     });
@@ -135,6 +141,7 @@ export async function createHttpServer(core: Core, options: HttpServerOptions): 
     if (!isApi && request.method === "GET" && isNavigation(request.headers, request.url) && servesWeb) {
       return reply
         .type("text/html")
+        .headers(APP_HEADERS)
         .header("cache-control", staticCacheControl("index.html"))
         .sendFile("index.html");
     }

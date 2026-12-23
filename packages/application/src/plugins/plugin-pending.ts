@@ -36,7 +36,9 @@ export function withPendingChanges(
       viewers: [],
       fileTypes: [],
       downloads: [],
+      vfsProviders: [],
       columns: [],
+      renditions: [],
     };
     result.push({ location: "", staged: true, view: withChange(view, change, errors) });
   }

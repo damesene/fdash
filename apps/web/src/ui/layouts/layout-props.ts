@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 import type { Formatters } from "../../features/panel/format.ts";
 import type { PanelView } from "../../features/panel/use-panel-view.ts";
 import type { ActionBarState } from "../../features/shell/use-action-bar.ts";
-import type { PagerViewState } from "../../features/shell/use-pager-view.ts";
+import type { LayoutSurfaceState } from "../../features/shell/use-layout-surface.ts";
 import type { PanelHandlers } from "../../features/shell/use-panel-handlers.ts";
 import type { usePanelSignals } from "../../features/shell/use-panel-signals.ts";
 import type { RunExtra } from "../../features/shell/use-shell-context.ts";
@@ -81,6 +81,8 @@ export interface JobsModel {
   readonly panelId: string;
   /** The job the list shows in view (a chip's details). */
   readonly focusJobId?: string;
+  /** The list's row that has keyboard focus changed (`null`: focus left the list). */
+  readonly onFocusRow: (jobId: string | null) => void;
   /** The jobs row; `null` while it has no chips (nothing pending, nothing just finished). */
   readonly bar: JobsBarModel | null;
   /** The jobs button at the end of the status line, always there. */
@@ -125,8 +127,6 @@ interface WorkspaceModel {
   /** What feature modules draw over the shown list of a phone's pages (the pull spinner). */
   readonly listOverlay: (props: ListOverlayProps) => ReactNode;
   readonly signals: ReturnType<typeof usePanelSignals>;
-  /** Which page the single layout's pager shows besides the tabs (the places page). */
-  readonly pager: PagerViewState;
   readonly listEvents: (panel: PanelIndex) => ListEvents;
   readonly onLongPress: () => void;
   readonly handlers: (panel: PanelIndex) => PanelHandlers;
@@ -149,4 +149,6 @@ export interface LayoutProps {
   readonly bar: BarModel;
   readonly status: StatusModel;
   readonly jobs: JobsModel;
+  /** Which of its own views (drawers) a layout shows: one generic slot, never a field per view. */
+  readonly surface: LayoutSurfaceState;
 }

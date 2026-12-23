@@ -45,10 +45,12 @@ export async function startUpload(
 ): Promise<ClientResult<UploadStart>> {
   const created = await client.createUploadJob(
     {
-      targetDir: items.dir,
-      files: items.files.map(({ path, file }) => ({ path: [...path], size: file.size })),
-      folders: items.folders.map((folder) => [...folder]),
-      conflictPolicy,
+      body: {
+        targetDir: items.dir,
+        files: items.files.map(({ path, file }) => ({ path: [...path], size: file.size })),
+        folders: items.folders.map((folder) => [...folder]),
+        conflictPolicy,
+      },
     },
     options,
   );

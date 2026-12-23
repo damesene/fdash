@@ -10,7 +10,11 @@ export { type EventListener, InProcessEventBus } from "./events/in-process-event
 export { FetchHttpClient } from "./http/fetch-http-client.ts";
 export { AllowAllAccessPolicy } from "./identity/allow-all-access-policy.ts";
 export { SingleUserIdentityProvider } from "./identity/single-user-identity-provider.ts";
-export { ForkPluginHostPool, type ForkPluginHostPoolOptions } from "./plugins/fork-plugin-host-pool.ts";
+export {
+  ForkPluginHostPool,
+  type ForkPluginHostPoolOptions,
+  type TrustedWorkerPlugin,
+} from "./plugins/fork-plugin-host-pool.ts";
 export { FsPluginAssetReader } from "./plugins/fs-plugin-asset-reader.ts";
 export { FsPluginDiscovery, type FsPluginDiscoveryOptions } from "./plugins/fs-plugin-discovery.ts";
 export { HmacUrlSigner } from "./plugins/hmac-url-signer.ts";
@@ -26,6 +30,8 @@ export {
   PluginHostProcess,
   storeRequestOf,
 } from "./plugins/plugin-host-process.ts";
+export { pluginPackageDigest } from "./plugins/plugin-package-digest.ts";
+export { RotatingUrlSigner, URL_KEY_ROTATION_MS } from "./plugins/rotating-url-signer.ts";
 export {
   fromRuntimeError,
   fromRuntimePath,
@@ -59,6 +65,7 @@ export {
   removePartialFiles,
 } from "./process/orphan-cleanup.ts";
 export { connectToParent } from "./process/parent-transport.ts";
+export { type ProcessCommandLine, processCommandLines } from "./process/process-command-lines.ts";
 export { SYSTEM_POOL_TIMERS } from "./process/system-pool-timers.ts";
 export type {
   ForkWorkerPoolOptions,

@@ -8,7 +8,13 @@ export type { FileWatcher, Unsubscribe } from "./file-watcher.ts";
 export type { HttpClient, HttpRequest, HttpResponse } from "./http-client.ts";
 export type { IdGenerator } from "./id-generator.ts";
 export type { IdentityProvider, RequestMeta } from "./identity-provider.ts";
-export type { JobListFilter, JobLogEntry, JobRepository } from "./job-repository.ts";
+export type {
+  JobListFilter,
+  JobLogEntry,
+  JobRepository,
+  RecordedStepPage,
+  RecordedStepPageRequest,
+} from "./job-repository.ts";
 export type { JobScheduler, LiveJob } from "./job-scheduler.ts";
 export type { LogFields, Logger } from "./logger.ts";
 export type {
@@ -30,6 +36,7 @@ export type {
   PluginHostExitReason,
   PluginHostPool,
   PluginHostSpec,
+  PluginRendition,
 } from "./plugin-host-pool.ts";
 export type { PluginKvScope, PluginKvStore } from "./plugin-kv-store.ts";
 export type {
@@ -55,6 +62,7 @@ export type {
   ProcessPermissions,
   ProcessSpec,
 } from "./process-launcher.ts";
+export type { CachedRendition, RenditionCache, RenditionInfo } from "./rendition-cache.ts";
 export type { RootRegistry } from "./root-registry.ts";
 export type { UploadFileOutcome, UploadFileTicket, UploadScheduler } from "./upload-scheduler.ts";
 export type { UrlSigner } from "./url-signer.ts";
@@ -78,6 +86,7 @@ export type {
   PlanPlugin,
   PlanPluginsLaunch,
   PluginTaskLaunch,
+  RecordedStepSource,
   WorkerEvent,
   WorkerExitReason,
   WorkerHandle,

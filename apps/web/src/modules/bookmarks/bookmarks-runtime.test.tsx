@@ -19,10 +19,12 @@ function setup() {
   });
   const client = {
     getUserData: vi.fn(async () => document()),
-    saveUserDocument: vi.fn(async (_key: string, value: unknown, revision: number) => {
-      stored = { revision: revision + 1, value };
-      return document();
-    }),
+    saveUserDocument: vi.fn(
+      async ({ body: { value }, revision }: { body: { value: unknown }; revision: number }) => {
+        stored = { revision: revision + 1, value };
+        return document();
+      },
+    ),
   };
   const store = new WorkspaceStore();
   store.dispatch({ type: "navigate", location: movies });

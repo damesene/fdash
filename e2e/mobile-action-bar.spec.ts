@@ -91,7 +91,7 @@ test("a finger drags an item by its handle to another place", async ({ page }) =
   await app.single.longPressRow("a.txt");
   await app.single.expectActions([
     "Done",
-    /^1 selected/,
+    /^1, .* selected: selection options$/,
     "Copy to clipboard",
     "Cut to clipboard",
     "Delete",

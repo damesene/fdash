@@ -1,3 +1,4 @@
+import type { ShortcutGroup } from "../keymap/shortcut-groups.ts";
 import type { CommandGroup } from "./command-group.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import { type CommandVariant, commandLook, lookTitle } from "./command-look.ts";
@@ -31,6 +32,11 @@ export interface Command<Context> {
    * lists of every command show "Group › Title".
    */
   readonly group?: CommandGroup;
+  /**
+   * Its group on the keyboard shortcuts page; absent: the group of its id's namespace
+   * (`shortcutGroup`). A feature module's command declares it, the core has no module namespaces.
+   */
+  readonly shortcutGroup?: ShortcutGroup;
   /** Whether the command can run in this context (disabled menu items, ignored shortcuts). */
   readonly isEnabled?: (context: Context) => boolean;
   /**

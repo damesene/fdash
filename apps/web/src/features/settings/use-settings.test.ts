@@ -21,7 +21,7 @@ function fakeCore(start: number) {
   const sent: number[] = [];
   const client = {
     getSettings: async () => ({ ok: true, value: { revision, settings } }),
-    updateSettings: async (_patch: unknown, base: number) => {
+    updateSettings: async ({ revision: base }: { revision: number }) => {
       sent.push(base);
       if (base !== revision) {
         return {

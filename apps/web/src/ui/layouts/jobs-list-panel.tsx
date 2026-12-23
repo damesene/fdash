@@ -40,6 +40,7 @@ export function JobsListPanel({ jobs, anchor, pinned, controls, closeOnBack = fa
         sections={jobs.sections}
         onAction={(jobId, actionId) => jobs.run(actionId, { targetJobId: jobId })}
         {...(jobs.focusJobId === undefined ? {} : { focusId: jobs.focusJobId })}
+        onFocusRow={jobs.onFocusRow}
         headerAction={
           <>
             {jobs.restartScheduled === true ? (

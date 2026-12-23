@@ -1,10 +1,11 @@
 import type { TFunction } from "i18next";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type { ClipboardEvents } from "../clipboard/use-clipboard.ts";
 import { errorText, failureText } from "../errors/error-text.ts";
 import type { FileActionEvents } from "../files/use-file-actions.ts";
 import { jobName } from "../jobs/job-label-text.ts";
 import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts";
+import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import { useStatusMessages } from "./use-status-messages.ts";
 
 /**
@@ -14,11 +15,18 @@ import { useStatusMessages } from "./use-status-messages.ts";
  */
 export function useShellNotices(options: {
   readonly t: TFunction;
-  readonly clearSelection: () => void;
+  /** The workspace: a finished transfer or delete clears the selection it acted on. */
+  readonly store: WorkspaceStore;
   readonly save: ReturnType<typeof useSaveSettings>;
   readonly now: () => number;
+  /** A size in the user's format (the upload limit). */
+  readonly size: (bytes: number) => string;
 }) {
-  const { t, clearSelection, save } = options;
+  const { t, store, save, size } = options;
+  const clearSelection = useCallback(
+    () => store.dispatch({ type: "select", names: [], mode: "replace" }),
+    [store],
+  );
   const status = useStatusMessages(options.now);
   const setNotice = status.post;
 
@@ -29,6 +37,13 @@ export function useShellNotices(options: {
       onUnreadable: (paths) =>
         setNotice(t("upload.unreadable", { count: paths.length, name: paths[0] ?? "" }), "error"),
       onUploadFailed: (error) => setNotice(t("upload.failed", { message: errorText(t, error) }), "error"),
+      onUploadTooLarge: (name, maxBytes) =>
+        setNotice(
+          name === undefined
+            ? t("upload.tooLargeAny", { limit: size(maxBytes) })
+            : t("upload.tooLarge", { name, limit: size(maxBytes) }),
+          "error",
+        ),
       onUploadBusy: () => setNotice(t("upload.busy")),
       onSubmitted: (action) => {
         if (action.kind === "transfer" || action.kind === "delete") clearSelection();
@@ -36,7 +51,7 @@ export function useShellNotices(options: {
       onAbandoned: () => setNotice(t("fileActions.abandoned")),
       onFailed: (error) => setNotice(t("drag.failed", { message: errorText(t, error) }), "error"),
     }),
-    [t, clearSelection, setNotice],
+    [t, clearSelection, setNotice, size],
   );
 
   const clipboardEvents: ClipboardEvents = {

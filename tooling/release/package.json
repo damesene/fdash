@@ -1,0 +1,11 @@
+{
+  "name": "@fdash-app/release",
+  "license": "AGPL-3.0-or-later",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Release tooling: checks a release tag against the version and writes the draft release notes (docs/releasing.md).",
+  "type": "module",
+  "devDependencies": {
+    "@fdash-app/contracts": "workspace:*"
+  }
+}

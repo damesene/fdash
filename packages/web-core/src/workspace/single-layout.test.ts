@@ -3,10 +3,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   currentPageIndex,
-  INITIAL_PAGER_VIEW,
   type NewTabOptions,
-  type PagerView,
-  PLACES_PAGER_VIEW,
   pages,
   pagesToRender,
   shownTabId,
@@ -60,12 +57,11 @@ function options(start: NewTabOptions["newTabStart"] = "currentFolder"): NewTabO
 }
 
 function snap(state: WorkspaceState, index: number, start?: NewTabOptions["newTabStart"]) {
-  const { actions, view } = snapToPage(state, index, options(start));
-  return { state: actions.reduce(workspaceReducer, state), view };
+  return snapToPage(state, index, options(start)).reduce(workspaceReducer, state);
 }
 
-const ids = (state: WorkspaceState, view: PagerView = INITIAL_PAGER_VIEW) =>
-  pagesToRender(state, view).map(({ page }) => (page.kind === "tab" ? page.tabId : page.kind));
+const ids = (state: WorkspaceState) =>
+  pagesToRender(state).map(({ page }) => (page.kind === "tab" ? page.tabId : page.kind));
 
 describe("single tab strip", () => {
   it("shows the first panel's tabs, a separator, then the second panel's", () => {
@@ -92,9 +88,8 @@ describe("single tab strip", () => {
 });
 
 describe("paging", () => {
-  it("frames the tabs with the places and New tab phantom pages", () => {
+  it("follows the tabs with the New tab phantom page; the places view is no page", () => {
     expect(pages(workspace()).map((page) => (page.kind === "tab" ? page.tabId : page.kind))).toEqual([
-      "places",
       "l1",
       "l2",
       "r1",
@@ -123,49 +118,29 @@ describe("paging", () => {
   it("renders only the page in view and its direct neighbours", () => {
     expect(ids(workspace())).toEqual(["l1", "l2", "r1"]);
     const first = workspaceReducer(workspace(), { type: "activateTab", tabId: "l1" });
-    expect(ids(first)).toEqual(["places", "l1", "l2"]);
-    expect(ids(first, { placesShown: true })).toEqual(["places", "l1"]);
+    expect(ids(first)).toEqual(["l1", "l2"]);
     const last = workspaceReducer(workspace(), { type: "activateTab", tabId: "r2" });
     expect(ids(last)).toEqual(["r1", "r2", "newTab"]);
   });
 
   it("snapping to a tab shows it", () => {
-    const { state, view } = snap(workspace(), 3);
+    const state = snap(workspace(), 2);
     expect(shownTabId(state)).toBe("r1");
-    expect(view).toEqual({ placesShown: false });
-  });
-
-  it("snapping to the places page shows it without changing tabs", () => {
-    const before = workspace();
-    const { state, view } = snap(before, 0);
-    expect(state).toBe(before);
-    expect(view).toEqual({ placesShown: true });
-    expect(currentPageIndex(state, view)).toBe(0);
-    // Back from the places page to the first tab.
-    expect(snap(state, 1).view).toEqual({ placesShown: false });
-  });
-
-  it("the places page opened from any tab has that tab as its only neighbour, so leaving goes straight back", () => {
-    const state = workspaceReducer(workspace(), { type: "activateTab", tabId: "r1" });
-    expect(ids(state, PLACES_PAGER_VIEW)).toEqual(["places", "r1"]);
-    const { actions, view } = snapToPage(state, 1, options(), PLACES_PAGER_VIEW);
-    expect(view).toEqual(INITIAL_PAGER_VIEW);
-    expect(actions.reduce(workspaceReducer, state).activePanel).toBe(state.activePanel);
-    expect(shownTabId(actions.reduce(workspaceReducer, state))).toBe("r1");
+    expect(currentPageIndex(state)).toBe(2);
   });
 
   it("snapping to New tab opens a copy of the current folder or the home root in the active panel", () => {
     const last = workspaceReducer(workspace(), { type: "navigate", location: docs });
-    const atEnd = snap(snap(last, 4).state, 5);
-    expect(activeTab(atEnd.state)).toMatchObject({ id: "n1", location: null });
-    const fromDocs = workspaceReducer(snap(last, 4).state, { type: "navigate", location: docs });
-    const copy = snap(fromDocs, 5);
-    expect(copy.state.activePanel).toBe(1);
-    expect(activeTab(copy.state)).toMatchObject({ id: "n1", location: docs, selection: [] });
-    expect(pages(copy.state).at(-2)).toEqual({ kind: "tab", tabId: "n1", panel: 1 });
-    expect(currentPageIndex(copy.state, copy.view)).toBe(5);
-    const homeTab = snap(fromDocs, 5, "homeRoot");
-    expect(activeTab(homeTab.state).location).toEqual(home);
+    const atEnd = snap(snap(last, 3), 4);
+    expect(activeTab(atEnd)).toMatchObject({ id: "n1", location: null });
+    const fromDocs = workspaceReducer(snap(last, 3), { type: "navigate", location: docs });
+    const copy = snap(fromDocs, 4);
+    expect(copy.activePanel).toBe(1);
+    expect(activeTab(copy)).toMatchObject({ id: "n1", location: docs, selection: [] });
+    expect(pages(copy).at(-2)).toEqual({ kind: "tab", tabId: "n1", panel: 1 });
+    expect(currentPageIndex(copy)).toBe(4);
+    const homeTab = snap(fromDocs, 4, "homeRoot");
+    expect(activeTab(homeTab).location).toEqual(home);
   });
 
   it("never drops tabs or selections while paging, and always renders the page in view", async () => {
@@ -180,19 +155,16 @@ describe("paging", () => {
           },
         };
         let state = workspace();
-        let view = INITIAL_PAGER_VIEW;
         for (const target of snaps) {
           const before = state;
           const count = pages(state).length;
-          const snapped = snapToPage(state, target % count, unique);
-          state = snapped.actions.reduce(workspaceReducer, state);
-          view = snapped.view;
+          state = snapToPage(state, target % count, unique).reduce(workspaceReducer, state);
           const tabsBefore = before.panels.flatMap((panel) => panel.tabs.map((tab) => tab.id));
           const tabsAfter = state.panels.flatMap((panel) => panel.tabs.map((tab) => tab.id));
           expect(tabsBefore.every((id) => tabsAfter.includes(id))).toBe(true);
           expect(tabsAfter.length - tabsBefore.length).toBe(target % count === count - 1 ? 1 : 0);
-          const rendered = pagesToRender(state, view).map(({ index }) => index);
-          const current = currentPageIndex(state, view);
+          const rendered = pagesToRender(state).map(({ index }) => index);
+          const current = currentPageIndex(state);
           expect(rendered).toContain(current);
           expect(rendered.every((index) => Math.abs(index - current) <= 1)).toBe(true);
         }

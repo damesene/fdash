@@ -31,7 +31,7 @@ const BROWSING = [
 function selecting(count: number, size: string): string[] {
   return [
     "Done",
-    `${count} selected, ${size}: selection options`,
+    `${count}, ${size} selected: selection options`,
     "Delete",
     "Copy to clipboard",
     "Cut to clipboard",

@@ -4,6 +4,7 @@ import type {
   DownloadFile,
   FileContent,
   PluginAsset,
+  RenditionContent,
 } from "@fdash-app/application";
 import { type EntryDto, type JobDto, type Routes, routes, type StagedPluginDto } from "@fdash-app/contracts";
 import { ok } from "@fdash-app/domain";
@@ -27,6 +28,14 @@ export interface StreamApi {
   ): ApiOutcome<{ readonly read: ContentReader; readonly disposition: "inline" | "attachment" }>;
   /** `GET /fs/cap`: content a plugin page reads with a capability token (brief 8.7). */
   capabilityContent(input: RouteInput<Routes["capabilityContent"]>): ContentReader;
+  /**
+   * `GET /fs/rendition`: a rendition by its token (ADR-0034), from the cache or made now;
+   * `wanted()` turns false when the client went away.
+   */
+  renditionContent(
+    input: RouteInput<Routes["renditionContent"]>,
+    wanted: () => boolean,
+  ): Promise<ApiOutcome<RenditionContent>>;
   /** `GET /plugins/:id/:version/assets/*`: a file of a plugin page, with its name. */
   pluginAsset(
     input: RouteInput<Routes["pluginAsset"]>,
@@ -44,12 +53,17 @@ export interface StreamApi {
     input: RouteInput<Routes["upload"]>,
     data: ByteSource | undefined,
     signal: CancellationSignal,
+    sizeBytes: number | undefined,
   ): Promise<{ readonly outcome: ApiOutcome<EntryDto>; readonly replayed: boolean }>;
-  /** `PUT /jobs/:id/files/:index`: one file of an upload job (ADR-0029). */
+  /**
+   * `PUT /jobs/:id/files/:index`: one file of an upload job (ADR-0029). `sizeBytes` is the
+   * request's `Content-Length`, when it has one: it must be the file's announced size.
+   */
   sendUploadFile(
     input: RouteInput<Routes["sendUploadFile"]>,
     data: ByteSource | undefined,
     signal: CancellationSignal,
+    sizeBytes: number | undefined,
   ): Promise<ApiOutcome<{ job: JobDto }>>;
   /** `POST /plugins`: stages a package and answers what it asks for (OQ-4). */
   installPlugin(
@@ -76,17 +90,18 @@ export function createStreamApi(handlers: StreamHandlers, errors: ApiErrors): St
       const open = handlers.capabilityContent(input);
       return async (pick) => errors.outcome(await open(pick));
     },
+    renditionContent: async (input, wanted) => errors.outcome(await handlers.renditionContent(input, wanted)),
     pluginAsset: async (input) => errors.outcome(await handlers.pluginAsset(input)),
     downloadJob: async (input) => errors.outcome(await handlers.downloadJob(input)),
-    upload: async (input, data, signal) => {
-      const { result, replayed } = await handlers.upload(input, data, signal);
+    upload: async (input, data, signal, sizeBytes) => {
+      const { result, replayed } = await handlers.upload(input, data, signal, sizeBytes);
       return {
         outcome: result.ok ? checked(routes.upload, result.value) : errors.outcome(result),
         replayed,
       };
     },
-    sendUploadFile: async (input, data, signal) => {
-      const result = await handlers.sendUploadFile(input, data, signal);
+    sendUploadFile: async (input, data, signal, sizeBytes) => {
+      const result = await handlers.sendUploadFile(input, data, signal, sizeBytes);
       return result.ok ? checked(routes.sendUploadFile, result.value) : errors.outcome(result);
     },
     installPlugin: async (input, data, sizeBytes) => {

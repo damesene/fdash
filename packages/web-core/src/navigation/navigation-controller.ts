@@ -10,6 +10,7 @@ import { navigateIn } from "../commands/navigation.ts";
 import type { NavigationHistory, NavigationHistoryEntry } from "../ports/navigation-history.ts";
 import {
   activeTab,
+  folderOf,
   sameLocation,
   type TabLocation,
   type WorkspaceAction,
@@ -157,7 +158,7 @@ export class NavigationController implements BackEntries {
     this.#replay(() => {
       const workspace = this.#workspace;
       const state = workspace.getState();
-      if (sameLocation(activeTab(state).location, location)) return;
+      if (sameLocation(folderOf(activeTab(state)), location)) return;
       navigateIn(
         { workspace: state, dispatch: (action) => workspace.dispatch(action), newTabId: workspace.newTabId },
         state.activePanel,
@@ -175,7 +176,7 @@ export class NavigationController implements BackEntries {
     if (this.#replaying) return;
     for (const navigation of folderChanges(before, next, this.#history.loadId)) {
       this.#moved = true;
-      this.#step(recordNavigation(this.#state(), navigation, activeTab(next).location));
+      this.#step(recordNavigation(this.#state(), navigation, folderOf(activeTab(next))));
     }
     this.#showActiveFolder();
   };
@@ -187,7 +188,7 @@ export class NavigationController implements BackEntries {
 
   #showActiveFolder(): void {
     if (this.#resolving) return;
-    this.#step(showFolder(this.#state(), activeTab(this.#workspace.getState()).location));
+    this.#step(showFolder(this.#state(), folderOf(activeTab(this.#workspace.getState()))));
   }
 
   #step(step: TimelineStep): void {
