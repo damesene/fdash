@@ -62,6 +62,17 @@ export interface Platform {
    * from its first paint (m6-plan item 17). Empty without an element.
    */
   themeTokens(element: object | null, names: readonly string[]): Record<string, string>;
+  /**
+   * The version of the desktop app the UI runs in (About names it next to the core's, m6-plan
+   * item 15); `undefined` in a browser.
+   */
+  readonly desktopVersion: string | undefined;
+  /**
+   * Follow the theme shown on `element` (the UI root, `null` when it is gone): the desktop app
+   * recolours the window buttons it draws over the header (ADR-0028) whenever the theme changes;
+   * a browser does nothing.
+   */
+  followTheme(element: object | null): void;
 }
 
 /** The app's end of a plugin page's message channel. */

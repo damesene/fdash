@@ -1,18 +1,6 @@
-import {
-  API_PREFIX,
-  API_VERSION_HEADER,
-  ApiErrorSchema,
-  BUILD_VERSION_HEADER,
-  CSRF_HEADER,
-  CSRF_HEADER_VALUE,
-  encodeQuery,
-  IDEMPOTENCY_KEY_HEADER,
-  type RouteContract,
-  revisionTag,
-} from "@fdash-app/contracts";
+import { ApiErrorSchema, type RouteContract } from "@fdash-app/contracts";
 import type { CallSignal, ClientResult, ServerVersions } from "@fdash-app/web-core";
-
-export type FetchFunction = (input: string, init: RequestInit) => Promise<Response>;
+import type { RouteTransport } from "./route-transport.ts";
 
 export interface CallRequest {
   readonly params?: Readonly<Record<string, string>>;
@@ -27,8 +15,7 @@ export interface CallRequest {
 }
 
 export interface RouteCallerOptions {
-  readonly baseUrl: string;
-  readonly fetch: FetchFunction;
+  readonly transport: RouteTransport;
   /** A fresh idempotency key (ADR-0017). */
   readonly newKey: () => string;
   /** Told the versions a response reports (API and build). */
@@ -36,9 +23,9 @@ export interface RouteCallerOptions {
 }
 
 /**
- * Calls one HTTP route by its contract: builds the URL and headers (CSRF, idempotency key,
- * `If-Match`), and validates the answer against the same contract the server uses; the browser
- * never trusts an unvalidated body.
+ * Calls one route by its contract over a {@link RouteTransport} (HTTP in the browser, IPC in the
+ * desktop app) and validates the answer against the same contract the core uses; the UI never
+ * trusts an unvalidated body.
  */
 export class RouteCaller {
   readonly #options: RouteCallerOptions;
@@ -82,50 +69,34 @@ export class RouteCaller {
     const reached = (result: ClientResult<ResponseOf<C>>) => ({ reached: true, result });
     const failed = (kind: "network" | "protocol", message: string) =>
       reached({ ok: false, error: { kind, message } });
-    const body = request.body;
-    const headers: Record<string, string> = { accept: "application/json" };
-    if (contract.mutating) headers[CSRF_HEADER] = CSRF_HEADER_VALUE;
-    if (key !== undefined) headers[IDEMPOTENCY_KEY_HEADER] = key;
-    if (body !== undefined) headers["content-type"] = "application/json";
-    if (request.raw !== undefined) headers["content-type"] = "application/octet-stream";
-    if (request.revision !== undefined) headers["if-match"] = revisionTag(request.revision);
-    let response: Response;
-    try {
-      const query = request.query === undefined ? "" : encodeQuery(request.query);
-      const path = contract.path.replace(/:(\w+)/g, (_match, name: string) =>
-        encodeURIComponent(request.params?.[name] ?? ""),
-      );
-      response = await this.#options.fetch(`${this.#options.baseUrl}${API_PREFIX}${path}${query}`, {
-        method: contract.method,
-        headers,
-        credentials: "same-origin",
-        signal,
-        ...(request.raw === undefined
-          ? body === undefined
-            ? {}
-            : { body: JSON.stringify(body) }
-          : { body: request.raw }),
-      });
-    } catch (error) {
-      return { reached: false, result: { ok: false, error: { kind: "network", message: String(error) } } };
+    const reply = await this.#options.transport.send(
+      {
+        contract,
+        params: request.params,
+        query: request.query,
+        body: request.body,
+        revision: request.revision,
+        raw: request.raw,
+        key,
+      },
+      signal,
+    );
+    if (!reply.reached) {
+      return { reached: false, result: { ok: false, error: { kind: "network", message: reply.message } } };
     }
-    const apiVersion = response.headers.get(API_VERSION_HEADER);
-    const build = response.headers.get(BUILD_VERSION_HEADER);
-    if (apiVersion !== null && build !== null) {
-      this.#options.onVersions({ apiVersion, build });
-    }
-    if (response.ok && contract.response === null) {
+    if (reply.versions !== undefined) this.#options.onVersions(reply.versions);
+    if (reply.ok && contract.response === null) {
       return reached({ ok: true, value: null as ResponseOf<C> });
     }
     let json: unknown;
     try {
-      json = await response.json();
+      json = await reply.json();
     } catch {
-      return failed(response.ok ? "protocol" : "network", `Unreadable response (HTTP ${response.status})`);
+      return failed(reply.ok ? "protocol" : "network", `Unreadable response (HTTP ${reply.status})`);
     }
-    if (!response.ok) {
+    if (!reply.ok) {
       const parsed = ApiErrorSchema.safeParse(json);
-      if (!parsed.success) return failed("network", `HTTP ${response.status} without an fdash error body`);
+      if (!parsed.success) return failed("network", `HTTP ${reply.status} without an fdash error body`);
       const { code, message, details } = parsed.data.error;
       return reached({
         ok: false,

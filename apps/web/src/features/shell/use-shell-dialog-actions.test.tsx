@@ -43,7 +43,7 @@ function setup() {
     } as unknown as Options["save"],
     saveDeviceSettings: () => undefined,
     setNotice: () => undefined,
-    pickFiles: async () => [],
+    platform: { pickFiles: async () => [], desktopVersion: undefined },
   } satisfies Options;
   return renderHook(() => useShellDialogActions(options));
 }

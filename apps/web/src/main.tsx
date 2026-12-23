@@ -2,16 +2,13 @@ import { StrictMode, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/app.tsx";
 import { createI18n } from "./i18n/i18n.ts";
+import { appEnvironment } from "./infrastructure/app-environment.ts";
 import { browserDragEnvironment } from "./infrastructure/browser-drag-environment.ts";
-import { browserPlatform } from "./infrastructure/browser-platform.ts";
 import { reloadOnMissingChunks } from "./infrastructure/chunk-reload.ts";
-import { HttpCoreClient } from "./infrastructure/http-core-client.ts";
 import { localDeviceSettings } from "./infrastructure/local-device-settings.ts";
 import { localWorkspaceLayout } from "./infrastructure/local-workspace-layout.ts";
-import { registerServiceWorker } from "./infrastructure/service-worker-registration.ts";
 import { sessionStore } from "./infrastructure/session-storage.ts";
 import { watchServerVersions } from "./infrastructure/version-watcher.ts";
-import { BrowserEventStream, eventsUrl } from "./infrastructure/ws-event-stream.ts";
 import "@fdash-app/ui-kit/theme.css";
 
 // Transitional: removed when every component is migrated to ui-kit primitives (docs/progress/m4-plan.md item 10).
@@ -28,12 +25,9 @@ const reload = () => window.location.reload();
 
 const storage = sessionStore();
 reloadOnMissingChunks(storage);
-registerServiceWorker();
 
-/** Where the core's API lives: the page's own origin (HTTP and WebSocket alike). */
-const baseUrl = "";
-const events = new BrowserEventStream({ url: eventsUrl(window.location.href, baseUrl) });
-const client = new HttpCoreClient({ baseUrl, events });
+// The browser or the desktop app: chosen once, here (`appEnvironment`).
+const { client, platform } = appEnvironment();
 watchServerVersions(client, {
   reload,
   storage,
@@ -54,7 +48,7 @@ function Root() {
   return (
     <App
       client={client}
-      platform={browserPlatform}
+      platform={platform}
       dragEnvironment={browserDragEnvironment}
       deviceSettings={deviceSettings}
       workspaceLayout={workspaceLayout}

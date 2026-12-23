@@ -73,6 +73,11 @@ export const browserPlatform: Platform = {
 
   themeTokens,
 
+  desktopVersion: undefined,
+
+  // The browser draws its own window buttons (also over a PWA's window controls overlay).
+  followTheme: () => undefined,
+
   async copyText(text) {
     try {
       await navigator.clipboard.writeText(text);

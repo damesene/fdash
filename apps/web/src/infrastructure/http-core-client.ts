@@ -10,8 +10,10 @@ import {
 } from "@fdash-app/contracts";
 import type { CallOptions, CoreClient, CoreSignal, ServerVersions, UploadFile } from "@fdash-app/web-core";
 import { HttpPluginCalls } from "./http-plugin-calls.ts";
+import { type FetchFunction, HttpRouteTransport } from "./http-route-transport.ts";
 import { randomUuid } from "./random-uuid.ts";
-import { type FetchFunction, RouteCaller } from "./route-caller.ts";
+import { RouteCaller } from "./route-caller.ts";
+import type { RouteTransport } from "./route-transport.ts";
 
 /** Where live events come from; `BrowserEventStream` in the browser. */
 export interface EventStream {
@@ -22,8 +24,11 @@ export interface EventStream {
 }
 
 export interface HttpCoreClientOptions {
+  /** Where the API lives; URLs handed to the UI (content, plugin pages) are made from it. */
   readonly baseUrl?: string;
   readonly fetch?: FetchFunction;
+  /** How JSON routes reach the core; HTTP at `baseUrl` with `fetch` by default (the desktop app: IPC). */
+  readonly transport?: RouteTransport;
   readonly events?: EventStream;
   /** A fresh idempotency key (ADR-0017); {@link randomUuid} by default. */
   readonly newKey?: () => string;
@@ -35,8 +40,10 @@ export interface HttpCoreClientOptions {
 }
 
 /**
- * `CoreClient` over HTTP (and, from M1, a WebSocket). Every request goes through a
- * {@link RouteCaller}, which validates the response against the same contract the server uses.
+ * `CoreClient` over the contracts: HTTP and a WebSocket in the browser; in the desktop app the same
+ * client with an IPC route transport and event stream (`desktop/desktop-core-client.ts`), its URLs
+ * served by the `fdash:` scheme. Every request goes through a {@link RouteCaller}, which validates
+ * the response against the same contract the server uses.
  */
 export class HttpCoreClient extends HttpPluginCalls implements CoreClient {
   readonly #baseUrl: string;
@@ -52,8 +59,9 @@ export class HttpCoreClient extends HttpPluginCalls implements CoreClient {
     };
     const baseUrl = options.baseUrl ?? "";
     const caller = new RouteCaller({
-      baseUrl,
-      fetch: options.fetch ?? ((input, init) => fetch(input, init)),
+      transport:
+        options.transport ??
+        new HttpRouteTransport({ baseUrl, fetch: options.fetch ?? ((input, init) => fetch(input, init)) }),
       newKey: options.newKey ?? (() => randomUuid()),
       onVersions,
     });

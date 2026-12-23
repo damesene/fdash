@@ -1,0 +1,66 @@
+import {
+  API_PREFIX,
+  API_VERSION_HEADER,
+  BUILD_VERSION_HEADER,
+  CSRF_HEADER,
+  CSRF_HEADER_VALUE,
+  encodeQuery,
+  IDEMPOTENCY_KEY_HEADER,
+  revisionTag,
+} from "@fdash-app/contracts";
+import type { RouteExchange, RouteTransport, TransportReply } from "./route-transport.ts";
+
+export type FetchFunction = (input: string, init: RequestInit) => Promise<Response>;
+
+/**
+ * Routes over HTTP: builds the URL and headers (CSRF, idempotency key, `If-Match`) from the
+ * contract and reads the versions from the response headers.
+ */
+export class HttpRouteTransport implements RouteTransport {
+  readonly #baseUrl: string;
+  readonly #fetch: FetchFunction;
+
+  constructor(options: { readonly baseUrl: string; readonly fetch: FetchFunction }) {
+    this.#baseUrl = options.baseUrl;
+    this.#fetch = options.fetch;
+  }
+
+  async send(exchange: RouteExchange, signal: AbortSignal): Promise<TransportReply> {
+    const { contract, body } = exchange;
+    const headers: Record<string, string> = { accept: "application/json" };
+    if (contract.mutating) headers[CSRF_HEADER] = CSRF_HEADER_VALUE;
+    if (exchange.key !== undefined) headers[IDEMPOTENCY_KEY_HEADER] = exchange.key;
+    if (body !== undefined) headers["content-type"] = "application/json";
+    if (exchange.raw !== undefined) headers["content-type"] = "application/octet-stream";
+    if (exchange.revision !== undefined) headers["if-match"] = revisionTag(exchange.revision);
+    let response: Response;
+    try {
+      const query = exchange.query === undefined ? "" : encodeQuery(exchange.query);
+      const path = contract.path.replace(/:(\w+)/g, (_match, name: string) =>
+        encodeURIComponent(exchange.params?.[name] ?? ""),
+      );
+      response = await this.#fetch(`${this.#baseUrl}${API_PREFIX}${path}${query}`, {
+        method: contract.method,
+        headers,
+        credentials: "same-origin",
+        signal,
+        ...(exchange.raw === undefined
+          ? body === undefined
+            ? {}
+            : { body: JSON.stringify(body) }
+          : { body: exchange.raw }),
+      });
+    } catch (error) {
+      return { reached: false, message: String(error) };
+    }
+    const apiVersion = response.headers.get(API_VERSION_HEADER);
+    const build = response.headers.get(BUILD_VERSION_HEADER);
+    return {
+      reached: true,
+      ok: response.ok,
+      status: response.status,
+      versions: apiVersion !== null && build !== null ? { apiVersion, build } : undefined,
+      json: () => response.json() as Promise<unknown>,
+    };
+  }
+}

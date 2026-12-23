@@ -1,4 +1,4 @@
-import type { DeviceSettings, UploadFile } from "@fdash-app/web-core";
+import type { DeviceSettings, Platform } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { failureText } from "../errors/error-text.ts";
@@ -15,8 +15,8 @@ export function useShellDialogActions(options: {
   readonly save: ReturnType<typeof useSaveSettings>;
   readonly saveDeviceSettings: (settings: DeviceSettings) => void;
   readonly setNotice: PostMessage;
-  /** Lets the user choose files (`Platform.pickFiles`): the plugins page's package. */
-  readonly pickFiles: () => Promise<readonly UploadFile[]>;
+  /** Choosing files (the plugins page's package) and the desktop app's version (About). */
+  readonly platform: Pick<Platform, "pickFiles" | "desktopVersion">;
 }) {
   const { t, save, setNotice } = options;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -134,7 +134,7 @@ export function useShellDialogActions(options: {
       setFileTypesOpen(false);
       backToSettings();
     },
-    pickFiles: options.pickFiles,
+    pickFiles: () => options.platform.pickFiles(),
     notify: setNotice,
     openSettings: () => {
       setSettingsDraft(null);
@@ -145,5 +145,7 @@ export function useShellDialogActions(options: {
     aboutOpen,
     openAbout: () => setAboutOpen(true),
     closeAbout: () => setAboutOpen(false),
+    /** The desktop app's version for About, `undefined` in a browser. */
+    desktopVersion: options.platform.desktopVersion,
   };
 }

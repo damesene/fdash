@@ -197,7 +197,9 @@ export function ShellDialogs(props: ShellDialogsProps) {
           onSave={dialogs.saveActionBar}
         />
       ) : null}
-      {dialogs.aboutOpen ? <AboutDialog onClose={dialogs.closeAbout} /> : null}
+      {dialogs.aboutOpen ? (
+        <AboutDialog onClose={dialogs.closeAbout} desktopVersion={dialogs.desktopVersion} />
+      ) : null}
       {dialogs.pluginsOpen ? (
         <PluginsDialog onClose={dialogs.closePlugins} pickFiles={dialogs.pickFiles} notify={dialogs.notify} />
       ) : null}
