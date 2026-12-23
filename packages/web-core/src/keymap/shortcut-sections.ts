@@ -8,10 +8,11 @@ import { buildKeymap } from "./keymap.ts";
 import { editedChords, isChanged, type ShortcutEditor } from "./shortcut-editor.ts";
 import { SHORTCUT_GROUPS, type ShortcutGroup, shortcutGroup } from "./shortcut-groups.ts";
 
-/** A command as the page shows it: its id and translated title. */
+/** A command as the page shows it: its id, translated title and the group it declares, if any. */
 export interface ShortcutCommand {
   readonly id: string;
   readonly title: string;
+  readonly group?: ShortcutGroup;
 }
 
 export interface ShortcutRow {
@@ -44,6 +45,7 @@ export function shortcutSections(
 ): readonly ShortcutSection[] {
   const conflicts = buildKeymap(editor.bindings).conflicts;
   const matches = matcher(query);
+  const declared = new Map(commands.map((command) => [command.id, command.group]));
   const rows = commands
     .map((command): ShortcutRow => {
       const chords = editedChords(editor, command.id);
@@ -62,7 +64,7 @@ export function shortcutSections(
     .sort((a, b) => compare(a.title, b.title));
   return SHORTCUT_GROUPS.map((group) => ({
     group,
-    rows: rows.filter((row) => shortcutGroup(row.commandId) === group),
+    rows: rows.filter((row) => shortcutGroup(row.commandId, declared.get(row.commandId)) === group),
   })).filter((section) => section.rows.length > 0);
 }
 

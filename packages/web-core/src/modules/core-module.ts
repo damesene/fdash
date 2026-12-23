@@ -37,26 +37,30 @@ export interface MenuContribution {
   readonly onlyWhenEnabled?: boolean;
 }
 
+/** The glyph of a job action at the start of a job's tile; `tone` as ui-kit `TileAction`. */
+export interface JobActionLook {
+  readonly icon: CommandIcon;
+  readonly tone: "primary" | "accent" | "danger";
+}
+
 /**
- * A command the module offers on one job (run with the job as `targetJobId`): the glyph at the
- * start of its tile (a jobs bar chip and its jobs list row), a text button on its outcome card.
+ * A command offered on one job (run with the job as `targetJobId`) and how it is drawn: a glyph on
+ * its tile (a jobs bar chip and its jobs list row), a text button on its row or outcome card. The
+ * one model of every job action: the core's (`jobs/job-actions.ts`) and the modules'.
  */
 export interface JobActionContribution {
   readonly commandId: string;
-  /** Key of the button's text ("Retry"). */
-  readonly textKey: string;
+  /** Key of the button's text ("Retry"); needed where it is a text button (a row's, a card's). */
+  readonly textKey?: string;
   /** Key of its accessible name, naming the job with `{{label}}` ("Retry {{label}}"). */
   readonly labelKey: string;
   /**
-   * The glyph at the start of the tile of a job it applies to, where the core puts none (the first
-   * module whose `applies` holds wins); `tone` as ui-kit `TileAction`.
+   * Its glyph when it is the one at the start of a tile. A module's action goes there where the
+   * core puts none and its `applies` holds (the first module's wins); the core places its own
+   * (Start, Answer: `job-tiles.ts`) and declares no `applies`.
    */
-  readonly lead?: {
-    readonly applies: (job: JobDto) => boolean;
-    readonly icon: CommandIcon;
-    readonly tone: "primary" | "accent" | "danger";
-  };
-  /** Also a button on the job's outcome card, before the core's (shown while it is enabled). */
+  readonly lead?: JobActionLook & { readonly applies?: (job: JobDto) => boolean };
+  /** Also a button on the job's outcome card (shown while it is enabled; the modules' first). */
   readonly card?: boolean;
 }
 

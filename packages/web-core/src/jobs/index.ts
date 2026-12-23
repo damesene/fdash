@@ -1,4 +1,6 @@
 /** The job list, job cards, the jobs bar and list, questions and job commands. */
+
+export { jobAction, jobActionLook, jobActionTextKey } from "./job-actions.ts";
 export {
   dismissJobCard,
   INITIAL_JOB_CARD_STATE,

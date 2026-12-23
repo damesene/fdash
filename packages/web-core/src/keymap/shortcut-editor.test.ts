@@ -149,6 +149,8 @@ describe("the shortcut page sections", () => {
     { id: "entry.rename", title: "Rename" },
     { id: "cursor.up", title: "Up" },
     { id: "jobs.toggle", title: "Show jobs" },
+    // A command that declares its group (a feature module's) is listed there, whatever its id.
+    { id: "feature.keep", title: "Keep tabs", group: "tabs" as const },
   ];
 
   it("group commands in the page's order and sort them by title", () => {
@@ -157,10 +159,13 @@ describe("the shortcut page sections", () => {
       ["navigation", ["Up"]],
       ["files", ["Copy", "Rename"]],
       ["clipboard", ["Copy to clipboard"]],
+      ["tabs", ["Keep tabs"]],
       ["other", ["Show jobs"]],
     ]);
     expect(shortcutGroup("entry.open")).toBe("navigation");
-    expect(shortcutGroup("tabSet.save")).toBe("tabs");
+    expect(shortcutGroup("feature.keep")).toBe("other");
+    expect(shortcutGroup("feature.keep", "tabs")).toBe("tabs");
+    expect(shortcutGroup("tab.new", "other")).toBe("other");
     expect(shortcutGroup("panel.swap")).toBe("panels");
     expect(shortcutGroup("plugin.zip.pack")).toBe("other");
   });

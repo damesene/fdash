@@ -565,6 +565,9 @@ importers:
       '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@fdash-app/web-core':
+        specifier: workspace:*
+        version: link:../../packages/web-core
       zod:
         specifier: 4.6.7
         version: 4.6.7

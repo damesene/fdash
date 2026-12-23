@@ -53,12 +53,12 @@ describe("status line messages", () => {
   });
 
   it("carries a message's action and shows it STATUS_ACTION_MS", () => {
-    const undo = { label: "Undo", commandId: "tabSet.undo" };
-    const posted = postStatusMessage(null, "info", "Tab set “Work” opened.", 0, undo);
+    const undo = { label: "Undo", commandId: "feature.undo" };
+    const posted = postStatusMessage(null, "info", "Layout “Work” opened.", 0, undo);
     expect(STATUS_ACTION_MS).toBeGreaterThan(STATUS_INFO_MS);
     expect(statusLineMessage(posted, [], STATUS_INFO_MS)).toEqual({
       kind: "info",
-      text: "Tab set “Work” opened.",
+      text: "Layout “Work” opened.",
       dismissible: false,
       action: undo,
     });

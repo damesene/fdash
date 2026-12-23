@@ -17,7 +17,7 @@ const plugin = (title: string): JobLabelDto => ({ kind: "plugin", pluginId: "p",
 
 /** The glyph an enabled module's job action puts at the start of the job's tile, if any (Retry). */
 function moduleLead(target: JobDto, label: string) {
-  const action = ENABLED_MODULES.jobActions.find((candidate) => candidate.lead?.applies(target) === true);
+  const action = ENABLED_MODULES.jobActions.find((candidate) => candidate.lead?.applies?.(target) === true);
   if (action?.lead === undefined) return {};
   const { icon, tone } = action.lead;
   return { lead: { id: action.commandId, label: t(action.labelKey, { label }), icon, tone } };

@@ -172,9 +172,11 @@ export function ShellDialogs(props: ShellDialogsProps) {
       ) : null}
       {dialogs.shortcutsOpen ? (
         <ShortcutsDialog
-          commands={props.registry
-            .all()
-            .map((command) => ({ id: command.id, title: groupedTitle(t, command, command.id) }))}
+          commands={props.registry.all().map((command) => ({
+            id: command.id,
+            title: groupedTitle(t, command, command.id),
+            ...(command.shortcutGroup === undefined ? {} : { group: command.shortcutGroup }),
+          }))}
           keymap={props.settings.keymap}
           saving={props.saving}
           onClose={dialogs.closeShortcuts}

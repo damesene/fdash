@@ -45,6 +45,7 @@ export function tabSetCommands(controls: TabSetControls): readonly BrowseCommand
     {
       id: "tabSet.save",
       titleKey: "commands.tabSet.save",
+      shortcutGroup: "tabs",
       icon: "saveTabSet",
       isEnabled: ({ workspace }) =>
         workspace.panels.some((panel) => panel.tabs.some((tab) => tab.location !== null)),
@@ -53,6 +54,7 @@ export function tabSetCommands(controls: TabSetControls): readonly BrowseCommand
     {
       id: "tabSet.choose",
       titleKey: "commands.tabSet.choose",
+      shortcutGroup: "tabs",
       icon: "openTabSet",
       isEnabled: () => controls.sets().length > 0,
       run: () => controls.openMenu(),
@@ -60,6 +62,7 @@ export function tabSetCommands(controls: TabSetControls): readonly BrowseCommand
     {
       id: "tabSet.open",
       titleKey: "commands.tabSet.open",
+      shortcutGroup: "tabs",
       icon: "openTabSet",
       isEnabled: (context) => target(context.targetItem) !== undefined,
       run: (context) => {
@@ -74,6 +77,7 @@ export function tabSetCommands(controls: TabSetControls): readonly BrowseCommand
     {
       id: "tabSet.add",
       titleKey: "commands.tabSet.add",
+      shortcutGroup: "tabs",
       icon: "newTab",
       isEnabled: (context) => target(context.targetItem) !== undefined,
       run: (context) => {
@@ -87,6 +91,7 @@ export function tabSetCommands(controls: TabSetControls): readonly BrowseCommand
     {
       id: "tabSet.undo",
       titleKey: "commands.tabSet.undo",
+      shortcutGroup: "tabs",
       icon: "back",
       isEnabled: () => before !== null,
       run: ({ dispatch }) => {
