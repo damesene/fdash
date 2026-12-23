@@ -1,0 +1,34 @@
+/* The header is the title bar, as in the PWA's window-controls-overlay mode (ADR-0028). */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font: 14px sans-serif;
+}
+#titlebar {
+  position: fixed;
+  left: env(titlebar-area-x, 0);
+  top: env(titlebar-area-y, 0);
+  width: env(titlebar-area-width, 100%);
+  height: env(titlebar-area-height, 36px);
+  background: #20242c;
+  color: #fff;
+  app-region: drag;
+  display: flex;
+  align-items: end;
+}
+#strip {
+  display: flex;
+  gap: 4px;
+  padding-left: 8px;
+  app-region: no-drag;
+  touch-action: none;
+}
+[role="tab"] {
+  padding: 6px 14px;
+  background: #343a46;
+  user-select: none;
+}
+[role="tab"][aria-selected="true"] {
+  background: #4a5262;
+}
