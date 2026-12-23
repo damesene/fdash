@@ -7,9 +7,10 @@ name: Release
 # Desktop line: a pushed `desktop-v<version>` tag builds the Electron app on Linux (AppImage, deb),
 # macOS (dmg) and Windows (NSIS, experimental: its failure does not stop the release), unsigned,
 # then creates a DRAFT pre-release with the files and generated notes naming the embedded core.
-# A manual run (workflow_dispatch) is a dry run of the desktop builds on all three systems from the
-# chosen branch: it uploads the files as workflow artifacts and creates no release, so packaging
-# problems on macOS and Windows show before a tag is pushed.
+# A push to dev that touches the desktop app or its packaging, and a manual run (workflow_dispatch,
+# offered by GitHub only once this file is on the default branch), are dry runs of the desktop
+# builds on all three systems: the files become workflow artifacts and no release is created, so
+# packaging problems on macOS and Windows show before a tag is pushed.
 #
 # Third-party actions are pinned by commit SHA (version in the comment). No job runs on
 # pull_request, so no secret is ever exposed to code from a fork.
@@ -17,6 +18,11 @@ name: Release
 on:
   push:
     tags: ["v[0-9]*", "desktop-v[0-9]*"]
+    branches: [dev]
+    paths:
+      - apps/desktop/**
+      - tooling/desktop/**
+      - .github/workflows/release.yml
   release:
     types: [published]
   workflow_dispatch:
@@ -174,7 +180,7 @@ jobs:
     name: Build the desktop app (${{ matrix.os }})
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && startsWith(github.ref_name, 'desktop-v'))
+      (github.event_name == 'push' && (github.ref_name == 'dev' || startsWith(github.ref_name, 'desktop-v')))
     strategy:
       fail-fast: false
       matrix:
@@ -208,7 +214,7 @@ jobs:
         with:
           node-version: 26
       - name: The tag names the version in apps/desktop/package.json
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         run: node tooling/release/src/cli.ts check-tag "$GITHUB_REF_NAME"
       - name: Install and build
         run: |
@@ -246,7 +252,7 @@ jobs:
     needs: desktop-build
     # Linux and macOS must succeed; the Windows build may fail (experimental, `continue-on-error`
     # keeps the matrix result a success) and is then left out of the draft.
-    if: github.event_name == 'push' && needs.desktop-build.result == 'success'
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.desktop-build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
