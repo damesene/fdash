@@ -84,3 +84,14 @@ docs/architecture.md "Binary stream framing" summarises it.
 
 Worker protocol 9 (G45): `start` roots carry `capabilities.nameRules`, and a worker may ask the
 `invalidName` question. Protocol 8 to 9 is otherwise unchanged.
+
+## Amendment 2026-12-23: the desktop app's Electron links
+
+The desktop app (ADR-0006) links its main process, the core's utility process and its windows
+through Electron message ports behind `ChannelPort` (`contracts/src/ipc/desktop-channel.ts`), not
+through `MessageTransport`. Electron offers no pipes between these processes, and a port transfers
+straight to each window without the main process as a hop. The rules of this ADR still hold on
+those links: messages carry JSON text (never large structured clones), and bytes go as credit-paced
+frames of at most 256 KiB on a byte channel, never inside a JSON message. The core's own children
+(workers, plugin hosts, sandboxes) keep `MessageTransport` unchanged. Principle 15 in AGENTS.md
+names this exception.

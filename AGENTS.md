@@ -80,6 +80,8 @@ brief disagree, the brief wins and this file must be fixed.
 15. **Process links only through `MessageTransport`** (ADR-0014). JSON messages carry plain JSON;
     binary data over about 1 MiB (file content) never goes into a message but through a binary
     stream. Plugin code in a job runs in a plugin sandbox process, never in the worker (ADR-0013).
+    Exception: the desktop app's Electron links (main process, core, windows) use message ports
+    behind `ChannelPort` with the same rules (ADR-0014 amendment 2026-12-23).
 16. **Structured paths** (ADR-0004). `VfsPath { rootId, mount?, segments[] }` on the wire and in
     storage; the escaped text form only for display and URLs. Never join names into path strings,
     never normalise names, keep names with invalid UTF-8 reversible.
