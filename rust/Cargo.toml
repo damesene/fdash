@@ -1,0 +1,99 @@
+# The Rust core (docs/progress/rust-plan.md). Every version stands here once; a crate names what it
+# uses with `workspace = true`. Which crate may use what: tooling/architecture/src/rust-workspace.ts.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/fdash-app/fdash"
+publish = false
+
+[workspace.dependencies]
+fdash-adapters = { path = "crates/adapters" }
+fdash-application = { path = "crates/application" }
+fdash-contracts = { path = "crates/contracts" }
+fdash-core-api = { path = "crates/core-api" }
+fdash-domain = { path = "crates/domain" }
+fdash-job-runtime = { path = "crates/job-runtime" }
+fdash-os = { path = "crates/os" }
+
+async-trait = "0.1.92"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "ws"] }
+base64 = "0.23.1"
+bytes = "1.12.2"
+flate2 = "1.1.11"
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+hmac = "0.13.0"
+http-body-util = "0.1.5"
+httpdate = "1.0.4"
+libc = "0.2.192"
+percent-encoding = "2.3.2"
+regress = { version = "0.12.0", features = ["utf16"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+rustix = { version = "1.1.7", features = ["event", "fs", "net", "pipe", "process", "time"] }
+# `ring` instead of ureq's own choice (aws-lc-rs), which needs a C toolchain and CMake on Windows.
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+ryu-js = "1.0.4"
+semver = "1.0.28"
+serde = { version = "1.0.230", features = ["derive"] }
+serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
+serde_json = { version = "1.0.157", features = ["preserve_order", "raw_value"] }
+sha2 = "0.11.3"
+thiserror = "2.0.24"
+tokio = { version = "1.55.0", default-features = false }
+unicode-normalization = "0.1.26"
+ureq = { version = "3.6.0", default-features = false, features = ["brotli", "gzip", "rustls-no-provider", "rustls-webpki-roots"] }
+uuid = { version = "1.30.0", features = ["v7"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Threading"] }
+
+insta = "1.49.0"
+proptest = "1.12.0"
+tempfile = "3.27.0"
+
+# Every crate takes these lints. `fdash-os` cannot (a forbidden lint is not overridden), so it repeats
+# the table with its own `unsafe_code`; the architecture test compares the two.
+[workspace.lints.rust]
+missing_debug_implementations = "deny"
+unreachable_pub = "deny"
+unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.cargo]
+# The foundation declares every planned dependency before the code that needs it exists, so that parallel
+# work does not collide in Cargo.lock. The integration step (rust-plan.md, I) turns this into "deny".
+unused_dependencies = "allow"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+print_stderr = "deny"
+print_stdout = "deny"
+string_slice = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+unwrap_used = "deny"
+# The error type and its codes document a failure; a sentence on each function would repeat them.
+missing_errors_doc = "allow"
+# `#[must_use]` stands where a lost value is a bug, not on every getter.
+must_use_candidate = "allow"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+# A panic must unwind, so that one failed request does not end the server.
+panic = "unwind"
+strip = "symbols"

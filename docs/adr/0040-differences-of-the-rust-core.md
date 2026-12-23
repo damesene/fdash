@@ -36,7 +36,8 @@ that is not in this list is a bug.
    processes) behind a safe interface.
 7. **Responses are not validated at runtime in release builds.** Node checks each response against its
    schema. In Rust the response types are generated from the same schemas; debug builds and tests
-   validate, and `FDASH_VALIDATE_RESPONSES=1` turns it on so that its cost can be measured.
+   validate, and `FDASH_VALIDATE_RESPONSES=1` turns it on. The comparison reports both, and compares
+   the figure with validation on with Node first.
 
 ## Alternatives considered
 

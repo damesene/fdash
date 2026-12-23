@@ -4,3 +4,5 @@
 *.ico binary
 *.woff2 binary
 *.zip binary
+rust/crates/contracts/src/generated/** linguist-generated
+rust/vectors/** linguist-generated

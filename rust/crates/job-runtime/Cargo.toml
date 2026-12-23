@@ -1,0 +1,24 @@
+[package]
+name = "fdash-job-runtime"
+description = "What runs inside a job worker process of fdash."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+fdash-adapters.workspace = true
+fdash-application.workspace = true
+fdash-contracts.workspace = true
+fdash-core-api.workspace = true
+fdash-domain.workspace = true
+fdash-os.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

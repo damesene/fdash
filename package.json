@@ -10,6 +10,7 @@
   },
   "scripts": {
     "check": "node tooling/check/run-check.mjs",
+    "check:rust": "node tooling/rust/check.mjs",
     "check:module-removal": "node tooling/check/module-removal.mjs",
     "typecheck": "tsc -b",
     "lint": "pnpm run lint:biome && pnpm run lint:eslint",

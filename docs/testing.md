@@ -76,6 +76,18 @@ The number of Vitest workers follows the machine (`tooling/architecture/src/test
 quarters of its hardware threads, at least 3 and at most 8. Set `FDASH_TEST_WORKERS` to run fewer
 while another heavy run shares the machine. Timing tests always run one file at a time.
 
+## Rust workspace
+
+`pnpm check:rust` (`tooling/rust/check.mjs`, the step `rust` of `pnpm check`) runs `cargo fmt --check`,
+clippy with every warning as an error, `cargo test`, and `fdash-application` alone (without tokio's
+runtime). After a pass it stores a hash of its inputs and answers at once until one changes; without
+cargo it says that it checked nothing. CI runs it on Linux, Windows and macOS with `--always`. The rules
+that need no compiler are in `tooling/architecture/src/rust-workspace.ts` and run in the unit suite.
+
+Unit tests stand in the file they test, in `#[cfg(test)] mod tests`. What both cores must agree on is
+in `rust/vectors/*.json`: TypeScript writes inputs and results with `pnpm gen:rust-contracts`, a test
+fails when they are stale, and a Rust test replays them. Never edit a vector by hand.
+
 ## End-to-end tests in parallel
 
 The specs of one run share a server and its folders, so a run has one worker. `pnpm test:e2e:parallel`

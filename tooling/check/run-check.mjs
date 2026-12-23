@@ -22,6 +22,8 @@ const STEPS = [
   { name: "knip", script: "knip", after: [] },
   { name: "eslint", script: "lint:eslint", after: ["typecheck"] },
   { name: "vitest", script: "test:suites", after: ["typecheck"] },
+  // Answers at once while no Rust input changed since its last pass (tooling/rust/check.mjs).
+  { name: "rust", script: "check:rust", after: [] },
   { name: "perf", script: "test:perf", after: ["vitest"], alone: true },
 ];
 

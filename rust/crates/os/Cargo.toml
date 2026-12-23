@@ -1,0 +1,55 @@
+[package]
+name = "fdash-os"
+description = "System calls and process starts of fdash behind a safe interface; the only crate with unsafe code."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+rustix.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+# The workspace's lints with `unsafe_code` allowed (see ../../Cargo.toml).
+[lints.rust]
+missing_debug_implementations = "deny"
+unreachable_pub = "deny"
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.cargo]
+# The foundation declares every planned dependency before the code that needs it exists, so that parallel
+# work does not collide in Cargo.lock. The integration step (rust-plan.md, I) turns this into "deny".
+unused_dependencies = "allow"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+print_stderr = "deny"
+print_stdout = "deny"
+string_slice = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+unwrap_used = "deny"
+# The error type and its codes document a failure; a sentence on each function would repeat them.
+missing_errors_doc = "allow"
+# `#[must_use]` stands where a lost value is a bug, not on every getter.
+must_use_candidate = "allow"

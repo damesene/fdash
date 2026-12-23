@@ -50,3 +50,6 @@ Thumbs.db
 # Desktop app packaging (tooling/desktop/stage-desktop.mjs, electron-builder)
 apps/desktop/stage/
 apps/desktop/release/
+
+# Rust build output
+/rust/target/

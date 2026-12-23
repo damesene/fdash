@@ -10,7 +10,8 @@ in a Linux container on it. Facts marked **(unverified)** were not.
 
 ## 1. Before the start
 
-`rust-core` was made from `dev` at 4045f603. The foundation starts when:
+`rust-core` was made from `dev` at 4045f603. Steps 1 to 3 of the foundation (section 9) do not depend on
+the points below and started on 2026-12-24. Its step 4 starts when:
 
 1. `perf/fs-calls` is in `dev` with green CI (section 10), and `dev` is merged into `rust-core`;
 2. a new Node baseline of the shipped bundle exists for Linux and Windows. The code can start without
@@ -23,18 +24,18 @@ arrives this way is ported by the owner of the package it touches.
 
 Everything is in `rust/`, so TypeScript tools ignore one folder.
 
-| Crate               | Node counterpart             | May depend on (workspace)                                       | Third party                                                                                                |
-| ------------------- | ---------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `fdash-domain`      | `domain`                     | nothing                                                         | `thiserror`, `unicode-normalization`                                                                       |
-| `fdash-contracts`   | `contracts`                  | nothing                                                         | `serde`, `serde_json`, `regress`, `ryu-js`                                                                 |
-| `fdash-application` | `application`                | domain                                                          | `async-trait`, `futures-util`, `tokio` with the feature `sync` only                                        |
-| `fdash-core-api`    | `core-api`                   | domain, application, contracts                                  | `serde_json`, `futures-util`                                                                               |
-| `fdash-os`          | none (ADR-0040, 6)           | nothing                                                         | `rustix`, `windows-sys`, `libc`                                                                            |
-| `fdash-adapters`    | `adapters-node`              | domain, application, contracts, core-api (`wire`), os           | `tokio`, `rusqlite`, `serde-saphyr`, `ureq`, `sha2`, `hmac`, `base64`, `uuid`, `flate2`, `semver`, `bytes` |
-| `fdash-job-runtime` | `job-runtime`                | domain, application, contracts, core-api (`wire`), adapters, os | `sha2`                                                                                                     |
-| `fdash-server`      | `apps/server`, `apps/worker` | all                                                             | `axum`, `tokio`, `http-body-util`, `percent-encoding`, `httpdate`                                          |
+| Crate               | Node counterpart             | May depend on (workspace)                                       | Third party                                                                                                          |
+| ------------------- | ---------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `fdash-domain`      | `domain`                     | nothing                                                         | `thiserror`, `unicode-normalization`                                                                                 |
+| `fdash-contracts`   | `contracts`                  | nothing                                                         | `serde`, `serde_json`, `regress`, `ryu-js`                                                                           |
+| `fdash-application` | `application`                | domain                                                          | `async-trait`, `futures-util`, `tokio` with the feature `sync` only                                                  |
+| `fdash-core-api`    | `core-api`                   | domain, application, contracts                                  | `serde_json`, `futures-util`                                                                                         |
+| `fdash-os`          | none (ADR-0040, 6)           | nothing                                                         | `rustix`, `windows-sys`, `libc`                                                                                      |
+| `fdash-adapters`    | `adapters-node`              | domain, application, contracts, core-api (`wire`), os           | `tokio`, `rusqlite`, `serde-saphyr`, `ureq`, `rustls`, `sha2`, `hmac`, `base64`, `uuid`, `flate2`, `semver`, `bytes` |
+| `fdash-job-runtime` | `job-runtime`                | domain, application, contracts, core-api (`wire`), adapters, os | `sha2`                                                                                                               |
+| `fdash-server`      | `apps/server`, `apps/worker` | all                                                             | `axum`, `tokio`, `http-body-util`, `percent-encoding`, `httpdate`                                                    |
 
-Development only: `proptest`, `tempfile`, `insta`. The in-memory fakes of the ports are in
+Development only: `proptest`, `tempfile`, `insta`, and `serde_json` in `fdash-domain`, to read the vectors. The in-memory fakes of the ports are in
 `fdash-application` behind the feature `testing`.
 
 - `fdash_adapters::server` holds the persistence adapters. `fdash-job-runtime` must not name it (one
@@ -43,7 +44,8 @@ Development only: `proptest`, `tempfile`, `insta`. The in-memory fakes of the po
   builds it with its own features only, so a use of `tokio::spawn` or `tokio::fs` fails there. A port
   `TaskSpawner` starts background work.
 - All versions stand in `[workspace.dependencies]`, and the foundation declares every one of them, so
-  that parallel packages do not collide in `Cargo.lock`. A new dependency is a separate commit.
+  that parallel packages do not collide in `Cargo.lock`. Until the integration cargo's own lint
+  `unused_dependencies` is therefore off; step I turns it on. A new dependency is a separate commit.
 - `edition = "2024"`, `rust-version = "1.100"`. CI pins 1.100.1. There is no `rust-toolchain.toml`,
   because rustup would install another toolchain on every machine that enters the folder.
 
@@ -54,11 +56,12 @@ Development only: `proptest`, `tempfile`, `insta`. The in-memory fakes of the po
 - `pnpm check` has one more step, `rust`, that calls it. The step stores a hash of its inputs
   (`rust/**`, the generated files, the vectors) after a pass and answers at once while they are the
   same, so work on TypeScript does not wait for Rust. Without `cargo` it prints that it did not run and
-  passes; CI always runs it.
+  passes; CI always runs it (`--always`).
 - The rules of section 7 that need no compiler are TypeScript tests in `tooling/architecture`, and so
   is the check that generated files are fresh. They run in today's Vitest without Rust.
-- CI: a job `rust` on Linux and Windows (check, `cargo-deny`), one on macOS (build and tests), and a
-  job that runs the conformance suite (section 8) against both cores. `rust-core` is added to the
+- CI: a job `rust` on Linux, Windows and macOS (the whole check; `cargo-deny` on Linux, for the targets
+  named in `rust/deny.toml`), and with step 7 a job that runs the conformance suite (section 8) against
+  both cores. `rust-core` is added to the
   branches that start CI. The required job `ci` waits for them.
 - Release profile: `lto = "thin"`, `codegen-units = 1`, `panic = "unwind"`, symbols stripped. A panic
   must unwind so that one failed request does not end the server.
@@ -106,23 +109,23 @@ Versions, licences and dates are from crates.io on 2026-12-24. The licences are 
 Apache-2.0, ISC and the like), so AGPL-3.0 allows them (ADR-0030); the last column names those that
 are neither MIT nor Apache-2.0. For CDLA-Permissive-2.0, a licence for data, this is **(unverified)**.
 
-| Purpose         | Crate (last release)                                                  | Reason                                                                                                                                                                 | Licence note                          |
-| --------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Async runtime   | `tokio` 1.55.0 (2026-12-20)                                           | What axum and hyper need; server only, never started in a worker                                                                                                       |                                       |
-| HTTP, WebSocket | `axum` 0.8.9 (2026-04-14) on `hyper` 1.13.1 (2026-12-07)              | Routing and upgrades without owning them. Its WebSocket is `tokio-tungstenite`. `fastwebsockets` has had no release since 2025-01                                      |                                       |
-| SQLite          | `rusqlite` 0.44.0 (2026-12-10), `bundled`                             | Synchronous like `node:sqlite`; the bundled library is the same on every platform. `sqlx` adds an async layer over one writer                                          |                                       |
-| JSON            | `serde` 1.0.230, `serde_json` 1.0.157                                 | Standard. `simd-json` and `sonic-rs` only if a profile shows JSON                                                                                                      |                                       |
-| Patterns        | `regress` 0.12.0 (2026-08-23)                                         | ECMAScript semantics with lookahead, which `regex` lacks                                                                                                               |                                       |
-| Numbers         | `ryu-js` 1.0.4 (2026-11-22)                                           | Writes numbers as JavaScript does                                                                                                                                      |                                       |
-| Errors          | `thiserror` 2.0.24                                                    | Typed errors. No `anyhow`: expected failures are domain errors                                                                                                         |                                       |
-| Configuration   | `serde-saphyr` 3.1.0 (2026-12-13)                                     | `serde_yaml` is deprecated. With `strict_booleans`, because by default `yes` and `on` are true **(probe)**. It also reads `1_000` as a number, Node as text: refuse it |                                       |
-| Unix calls      | `rustix` 1.1.7 (2026-12-22)                                           | Safe `openat2`, `statx`, `renameat2`, signals. `cap-std` hides the calls we count, and by its design an absolute link is an escape even into the root **(unverified)** |                                       |
-| Windows calls   | `windows-sys` 0.101.0 (2026-11-30)                                    | Raw bindings by Microsoft                                                                                                                                              |                                       |
-| HTTP client     | `ureq` 3.6.0 with `rustls` 0.23.49 (`ring`) and `webpki-roots` 1.0.12 | Blocking, for `http.fetch` in the worker. Mozilla's roots, as Node has them. Redirects off; decompression as in Node                                                   | `webpki-roots` is CDLA-Permissive-2.0 |
-| Hashes, tokens  | `sha2` 0.11.3, `hmac` 0.13.0, `base64` 0.23.1, `uuid` 1.30.0          | Pure Rust. Whether `sha2` is as fast as Node's OpenSSL is **(unverified)**                                                                                             |                                       |
-| Plugin packages | `flate2` 1.1.11 and an own zip reader                                 | Today's reader (`zip-extract.ts`) is strict on purpose; `zip` 9.10.1 accepts more                                                                                      |                                       |
-| Name filter     | `unicode-normalization` 0.1.26                                        | NFD as in `name-filter.ts`                                                                                                                                             | also Unicode-3.0                      |
-| Tests           | `proptest` 1.12.0, `insta` 1.49.0, `tempfile` 3.27.0                  |                                                                                                                                                                        |                                       |
+| Purpose         | Crate (last release)                                                  | Reason                                                                                                                                                                                                                              | Licence note                          |
+| --------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Async runtime   | `tokio` 1.55.0 (2026-12-20)                                           | What axum and hyper need; server only, never started in a worker                                                                                                                                                                    |                                       |
+| HTTP, WebSocket | `axum` 0.8.9 (2026-04-14) on `hyper` 1.13.1 (2026-12-07)              | Routing and upgrades without owning them. Its WebSocket is `tokio-tungstenite`. `fastwebsockets` has had no release since 2025-01                                                                                                   |                                       |
+| SQLite          | `rusqlite` 0.44.0 (2026-12-10), `bundled`                             | Synchronous like `node:sqlite`; the bundled library is the same on every platform. `sqlx` adds an async layer over one writer                                                                                                       |                                       |
+| JSON            | `serde` 1.0.230, `serde_json` 1.0.157                                 | Standard. `simd-json` and `sonic-rs` only if a profile shows JSON                                                                                                                                                                   |                                       |
+| Patterns        | `regress` 0.12.0 (2026-08-23)                                         | ECMAScript semantics with lookahead, which `regex` lacks                                                                                                                                                                            |                                       |
+| Numbers         | `ryu-js` 1.0.4 (2026-11-22)                                           | Writes numbers as JavaScript does                                                                                                                                                                                                   |                                       |
+| Errors          | `thiserror` 2.0.24                                                    | Typed errors. No `anyhow`: expected failures are domain errors                                                                                                                                                                      |                                       |
+| Configuration   | `serde-saphyr` 3.1.0 (2026-12-13)                                     | `serde_yaml` is deprecated. With `strict_booleans`, because by default `yes` and `on` are true **(probe)**. It also reads `1_000` as a number, Node as text: refuse it                                                              |                                       |
+| Unix calls      | `rustix` 1.1.7 (2026-12-22)                                           | Safe `openat2`, `statx`, `renameat2`, signals. `cap-std` hides the calls we count, and by its design an absolute link is an escape even into the root **(unverified)**                                                              |                                       |
+| Windows calls   | `windows-sys` 0.101.0 (2026-11-30)                                    | Raw bindings by Microsoft                                                                                                                                                                                                           |                                       |
+| HTTP client     | `ureq` 3.6.0 with `rustls` 0.23.49 (`ring`) and `webpki-roots` 1.0.12 | Blocking, for `http.fetch` in the worker. `rustls` is named directly, because ureq 3.6 brings `aws-lc-rs` otherwise, which needs CMake and a C compiler. Mozilla's roots, as Node has them. Redirects off; decompression as in Node | `webpki-roots` is CDLA-Permissive-2.0 |
+| Hashes, tokens  | `sha2` 0.11.3, `hmac` 0.13.0, `base64` 0.23.1, `uuid` 1.30.0          | Pure Rust. Whether `sha2` is as fast as Node's OpenSSL is **(unverified)**                                                                                                                                                          |                                       |
+| Plugin packages | `flate2` 1.1.11 and an own zip reader                                 | Today's reader (`zip-extract.ts`) is strict on purpose; `zip` 9.10.1 accepts more                                                                                                                                                   |                                       |
+| Name filter     | `unicode-normalization` 0.1.26                                        | NFD as in `name-filter.ts`                                                                                                                                                                                                          | also Unicode-3.0                      |
+| Tests           | `proptest` 1.12.0, `insta` 1.49.0, `tempfile` 3.27.0                  |                                                                                                                                                                                                                                     |                                       |
 
 Not needed:
 
@@ -132,8 +135,9 @@ Not needed:
 - **`tracing`:** the `Logger` port is implemented directly and writes the JSON lines of today's log;
 - **another allocator:** the system's. Trying `mimalloc` is a measurement of its own.
 
-The exact feature sets, and `cargo-deny`'s view of the whole tree, are **(unverified)** until the
-foundation declares them.
+The feature sets stand in `rust/Cargo.toml`. `cargo-deny` 0.22.3 passes for the whole tree
+(2026-12-24: advisories, licences, sources, no second version of a large crate); that AGPL-3.0 allows
+`webpki-roots`' licence for data remains our reading, not legal advice.
 
 ## 5. Processes
 
@@ -334,7 +338,13 @@ Order between them:
 4. A review by an agent that did not write the code, against ADR-0040, file-jobs.md and the review
    checklist.
 5. The comparison as in ADR-0021, with a profile of each scenario in which Rust is not faster. The
-   results go to the owner.
+   results go to the owner. It reports, side by side:
+   - the Rust core **with response validation on and off**. The figure with validation on does the same
+     work as Node and is the one compared with Node first; the figure without it follows as what the
+     release build does (ADR-0040, 7);
+   - **the start of the executable on its own line**: from the process start to the worker's first
+     message, and to the server's health answer. Every job pays for it, so it must not hide in the
+     time of `many-jobs`.
 
 ## 10. Dependence on `perf/fs-calls`
 
@@ -369,7 +379,7 @@ What would make the comparison unfair:
 | Comparing with the old baseline (`tsc` output, before `perf/fs-calls`)                                            | A debug build, or a Rust build without the release profile                                                              |
 | Paging in the listing scenarios, while Node returns the whole folder. Not done                                    | The plugin host in the memory figures: the same Node process in both. Report with and without                           |
 | Faster system calls that Node could use too (`copy_file_range`, reflink). A later step, measured apart            | `checksum-big-file` measures plugin code in Node under both cores. Marked as such                                       |
-| No response validation (ADR-0040, 7). Measure once with it turned on                                              | Stronger path checks and job objects, which Node does not have. Named, not subtracted                                   |
+| No response validation (ADR-0040, 7). Both are reported; the figure with it turned on is compared first           | Stronger path checks and job objects, which Node does not have. Named, not subtracted                                   |
 | Fewer syncs, or a larger group. The same numbers are used                                                         | SQLite and OpenSSL builds differ (`rusqlite` bundles its own, `sha2` is pure Rust). Versions are recorded               |
 | Memory shared between server and worker of one executable. Real, but only visible as PSS, so the measure is named | Linux in WSL makes hand-offs between threads dear, which hurts Node; native Linux is needed for a statement about Linux |
 
@@ -377,11 +387,11 @@ What would make the comparison unfair:
 
 Work goes on with the defaults.
 
-| Question                                                                          | Default                                                                                     |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| What must the comparison show for Rust to replace the Node core?                  | No threshold; the owner decides from the results                                            |
-| How long may both cores live side by side?                                        | Until that decision; then one of them is removed                                            |
-| Does the desktop app get the Rust core?                                           | Not now; it would be a child process of the app, planned only if Rust replaces Node         |
-| Is macOS a supported platform of the Rust core?                                   | Built and tested in CI, not claimed as supported                                            |
-| May `rust-core` be pushed, so that CI runs on Linux, Windows and macOS?           | No; until then the Windows machine and a Linux container are used, and macOS stays untested |
-| May the Rust core later use faster copies than Node (reflink, `copy_file_range`)? | Only after the comparison, measured apart                                                   |
+| Question                                                                          | Default                                                                                    |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| What must the comparison show for Rust to replace the Node core?                  | No threshold; the owner decides from the results                                           |
+| How long may both cores live side by side?                                        | Until that decision; then one of them is removed                                           |
+| Does the desktop app get the Rust core?                                           | Not now; it would be a child process of the app, planned only if Rust replaces Node        |
+| Is macOS a supported platform of the Rust core?                                   | Built and tested in CI, not claimed as supported                                           |
+| May `rust-core` be pushed, so that CI runs on Linux, Windows and macOS?           | The main session pushes it after reviewing the foundation; until then macOS stays untested |
+| May the Rust core later use faster copies than Node (reflink, `copy_file_range`)? | Only after the comparison, measured apart                                                  |

@@ -115,7 +115,11 @@ writes, access checks in every use case, one process per job, kill and resume ar
    `perf/fs-calls`. The baseline of 2026-12-23 measured the `tsc` output and is not used.
 3. Memory of the whole process tree with and without a running plugin host, because the plugin host
    is the same Node process in both.
-4. The size of the image, the lines of code and the build and check times of both.
+4. The Rust core with response validation on and off, side by side (ADR-0040, 7). The figure with
+   validation on is the one compared with Node first.
+5. The start time of the executable on its own line, as a worker and as a server, because every job
+   pays for it.
+6. The size of the image, the lines of code and the build and check times of both.
 
 The results go to the owner, who decides whether the Rust core replaces the Node core, stays beside
 it or is dropped. No threshold decides it automatically.

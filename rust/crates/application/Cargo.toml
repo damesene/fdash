@@ -1,0 +1,22 @@
+[package]
+name = "fdash-application"
+description = "Use cases, ports and the job coordinator of fdash."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# In-memory fakes of the ports, for tests of this crate and of the crates that use it.
+testing = []
+
+[dependencies]
+async-trait.workspace = true
+fdash-domain.workspace = true
+futures-util.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+[lints]
+workspace = true

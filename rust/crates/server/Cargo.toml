@@ -1,0 +1,29 @@
+[package]
+name = "fdash-server"
+description = "The fdash server and its job worker, one executable."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+fdash-adapters.workspace = true
+fdash-application.workspace = true
+fdash-contracts.workspace = true
+fdash-core-api.workspace = true
+fdash-domain.workspace = true
+fdash-job-runtime.workspace = true
+fdash-os.workspace = true
+http-body-util.workspace = true
+httpdate.workspace = true
+percent-encoding.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

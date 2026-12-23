@@ -177,7 +177,8 @@ touch input over CDP.
 
 ## Build and delivery
 
-- `pnpm check`: `tsc -b`, Biome, ESLint (type-aware rules), dependency-cruiser, Knip, Vitest
+- `pnpm check`: `tsc -b`, Biome, ESLint (type-aware rules), dependency-cruiser, Knip, Vitest, and
+  the Rust workspace `rust/` when it changed (branch `rust-core`, [plan](progress/rust-plan.md))
   (budget 2 minutes; 58 s on the workstation, 89 s in a Linux container there, 2026-12-23).
 - `pnpm test:e2e`: Playwright, Chromium desktop and Pixel 7 profiles, against the server started from
   source serving the built SPA.
