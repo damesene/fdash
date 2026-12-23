@@ -1,6 +1,6 @@
 # Status
 
-**Current:** M5 is done (tag `m5-done`, 2026-12-22, [m5-review.md](m5-review.md)); next are renditions phase 1 (ADR-0034) and M6 ([m6-plan.md](m6-plan.md)). Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
+**Current:** M5 is done (tag `m5-done`, 2026-12-22, [m5-review.md](m5-review.md)); M6 is in review ([m6-plan.md](m6-plan.md), [m6-review.md](m6-review.md)): renditions phase 1, the release workflow and the desktop app are built. Preview: `tooling/preview/run-preview.sh` on 10.102.0.10:8090 with
 generated dummy data only.
 **Styling:** the M2 decision for one plain CSS file (decisions-log 2026-12-20, "M2: plain CSS") is
 replaced by the brief's stack: shadcn/ui-style Radix primitives and Tailwind CSS in `ui-kit`, styles
@@ -231,7 +231,7 @@ The owner approved finishing M5 and M6 autonomously, in this order:
    `ghcr.io/fdash-app/fdash` follow. npm publishing of `@fdash-app/contracts` and
    `@fdash-app/plugin-sdk` is his step too (ADR-0035).
    Workflow prepared 2026-12-23 (m6-plan item 14, `docs/releasing.md`): server drafts and image
-   publishing; the desktop job waits for the Electron app. The owner's steps (secrets, repository
+   publishing; the desktop jobs build `desktop-v*` tags since 2026-12-23. The owner's steps (secrets, repository
    move, npm, the first tag and publish) are listed in `docs/releasing.md`.
 10. Movie organizer plugin, not built in, on its own branch (brief 8.11 plus the owner's Fix Match
     design).

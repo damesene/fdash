@@ -3,7 +3,7 @@
 Living overview of fdash, kept in sync with the code. Update it in the same change that alters the
 architecture. The target design is `brief.md`; this file describes what exists.
 
-## Current state (M5: plugins)
+## Current state (M6: hardening and release)
 
 All packages of brief section 4 exist with a public API. Working end to end: configuration, the roots
 overview through every layer (web UI, `CoreClient`, HTTP, `ListRoots`, `RootRegistry`), the worker
@@ -29,7 +29,8 @@ in worker processes, with progress and questions over the WebSocket. M4 adds the
 clipboard, the PWA and addresses in the browser history. M5 adds plugins: the manifest, plugin
 hosts and sandboxes, the runtime interface in WIT, tasks, mounted roots and plugin operations,
 install with a controlled restart, plugin pages and viewers in sandboxed frames, settings, forms,
-columns and WebAssembly plugins (the sections below). M6 (hardening and release) is next.
+columns and WebAssembly plugins (the sections below). M6 (hardening and release) adds the
+release workflow, renditions phase 1 and the desktop app ("Desktop app" below).
 
 ## Features are modules
 
@@ -559,7 +560,7 @@ into `<id>-<version>.fdash-plugin` (a zip with one folder `<id>/`: `manifest.jso
 installed through the staging of the plugins page; built-in plugins ship as folders in the image.
 
 - **Published packages.** `@fdash-app/plugin-sdk` and `@fdash-app/contracts` are publishable at one
-  version (the SDK's, 0.4.0): `files` holds `dist` and `src` without tests, `publishConfig`
+  version (the SDK's, 0.5.0): `files` holds `dist` and `src` without tests, `publishConfig`
   drops the `@fdash-app/source` condition from `exports`, `prepack` runs `tsc -b`. Nothing in the
   build publishes.
 - **Test harness.** `@fdash-app/plugin-sdk/testing` `createPluginHarness(plugin, options)` calls a
@@ -951,7 +952,7 @@ the job (`result` with the error, then the worker is killed). `RetryJob` walks t
 worker keeps them as a set while it runs.
 
 **Names a target root cannot store** (G45): `RootCapabilities.nameRules` (domain `NameRules`:
-`charset` `posix` or `windows`, `requiresUtf8`, `maxLength`; API 5.5 `RootDto`, worker protocol 9)
+`charset` `posix` or `windows`, `requiresUtf8`, `maxLength`; API 5.6 `RootDto`, worker protocol 9)
 says which names a root takes. `LocalRootRegistry` starts from the platform (`defaultNameRules`:
 Linux POSIX without a UTF-8 requirement, macOS POSIX with it, Windows rules on win32), probes
 writable roots in their probe folder (`probeNameRules`: a name with `<` and `?`, one that is not
@@ -1634,7 +1635,8 @@ renderer (apps/web build, sandboxed, context isolation)
 ## Build and delivery
 
 - `pnpm check`: `tsc -b`, Biome, ESLint (type-aware rules), dependency-cruiser, Knip, Vitest
-  (about 15 s locally).
+  (133 s on the shared development machine, above its 2 minute budget;
+  docs/progress/m6-performance.md section 3).
 - `pnpm test:e2e`: Playwright, Chromium desktop and Pixel 7 profiles, against the server started from
   source serving the built SPA.
 - `pnpm build`: `tsc -b` then Vite for the web app.
@@ -1675,4 +1677,4 @@ renderer (apps/web build, sandboxed, context isolation)
   previous tag of the line, the API version, the image names). Publishing the draft builds amd64
   and arm64 and pushes Docker Hub `damson/fdash` and GHCR `ghcr.io/damesene/fdash`. The root
   `package.json` `version` is the server line's release version; the image gets it as
-  `FDASH_VERSION`. The desktop line (`desktop-v*`) has no job until the Electron app exists.
+  `FDASH_VERSION`. A pushed `desktop-v<version>` tag builds the desktop app (docs/releasing.md "Desktop line").
