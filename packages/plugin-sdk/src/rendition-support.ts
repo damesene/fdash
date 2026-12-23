@@ -27,6 +27,11 @@ export interface RenditionImage {
   readonly format: pluginRuntime.RasterFormat;
   readonly width: number;
   readonly height: number;
+  /**
+   * The source image's own size in pixels, when the plugin read it (SDK 0.5, ADR-0034 viewer use):
+   * fdash hands it to viewers, which zoom by it and load the original only when it is larger.
+   */
+  readonly sourceSize?: pluginRuntime.PixelSize;
   /** A ThumbHash (`format: "thumbhash"`, base64) of the image, shown while it loads. */
   readonly placeholder?: pluginRuntime.Placeholder;
   readonly bytes: Uint8Array;
@@ -70,6 +75,9 @@ export function renditionsExport(
         format: image.format,
         width: image.width,
         height: image.height,
+        ...(image.sourceSize === undefined
+          ? {}
+          : { sourceSize: { width: image.sourceSize.width, height: image.sourceSize.height } }),
         ...(image.placeholder === undefined ? {} : { placeholder: image.placeholder }),
         bytes: stream,
       };

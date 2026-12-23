@@ -38,6 +38,7 @@ export function renderImage(codecFor: (ctx: CallContext) => Promise<ImageCodec>)
           orientation: header.orientation,
           embedded: true,
         }),
+        header,
       );
     }
     if (header.width * header.height > MAX_PIXELS) {
@@ -46,16 +47,25 @@ export function renderImage(codecFor: (ctx: CallContext) => Promise<ImageCodec>)
     const input = await readAll(source, head);
     return finish(
       await codec.render(input, { maxEdge: ask.maxEdge, orientation: header.orientation, embedded: false }),
+      header,
     );
   };
 }
 
-function finish(rendered: Awaited<ReturnType<ImageCodec["render"]>>): RenditionImage {
+/** EXIF orientations 5 to 8 turn the image a quarter: its upright width is its stored height. */
+const QUARTER_TURNS: ReadonlySet<number> = new Set([5, 6, 7, 8]);
+
+function finish(rendered: Awaited<ReturnType<ImageCodec["render"]>>, header: ImageHeader): RenditionImage {
   const { small } = rendered;
+  const turned = QUARTER_TURNS.has(header.orientation);
   return {
     format: "webp",
     width: rendered.width,
     height: rendered.height,
+    // The upright size of the photo itself, as the rendition is drawn upright.
+    sourceSize: turned
+      ? { width: header.height, height: header.width }
+      : { width: header.width, height: header.height },
     placeholder: {
       format: "thumbhash",
       value: base64(rgbaToThumbHash(small.width, small.height, small.data)),

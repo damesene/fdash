@@ -505,6 +505,9 @@ importers:
       '@fdash-app/plugin-sdk':
         specifier: workspace:*
         version: link:../../packages/plugin-sdk
+      thumbhash:
+        specifier: 0.1.1
+        version: 0.1.1
 
   plugins/pdf-viewer:
     dependencies:

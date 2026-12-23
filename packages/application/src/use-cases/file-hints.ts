@@ -5,7 +5,9 @@ import {
   type Entry,
   err,
   ok,
+  type PixelSize,
   probeContent,
+  RENDITION_BUCKETS,
   type Result,
   renditionBucketFor,
   type UserIdentity,
@@ -15,6 +17,7 @@ import type { PluginView } from "../plugins.ts";
 import type { RenditionCache } from "../ports/rendition-cache.ts";
 import type { UrlSigner } from "../ports/url-signer.ts";
 import type { VfsProvider } from "../ports/vfs-provider.ts";
+import { cachedFacts } from "../renditions/cached-facts.ts";
 import {
   contentCandidates,
   fileTypesOf,
@@ -37,14 +40,15 @@ export interface FileHintRequest {
   readonly rendition?: boolean;
 }
 
+/**
+ * A rendition's state at the asked size. `ready` and `available` carry what the cache knows of the
+ * file at any size: a placeholder and the source image's pixel size (ADR-0034, viewer use).
+ */
 export type RenditionHint =
-  | {
-      readonly state: "ready";
-      readonly token: string;
-      readonly edge: number;
+  | ({ readonly state: "ready" | "available"; readonly token: string; readonly edge: number } & {
       readonly placeholder?: { readonly format: string; readonly value: string };
-    }
-  | { readonly state: "available"; readonly token: string; readonly edge: number }
+      readonly pixelSize?: PixelSize;
+    })
   | { readonly state: "failed"; readonly edge: number }
   | { readonly state: "none" };
 
@@ -92,7 +96,12 @@ export class GetFileHints {
     const fingerprint = pluginsFingerprint(plugins.value);
     const bucket = renditionBucketFor(edge);
     const hints: FileHint[] = [];
-    const pending: { readonly index: number; readonly key: string; readonly token: string }[] = [];
+    const pending: {
+      readonly index: number;
+      readonly token: string;
+      /** The file's cache keys by bucket, the asked bucket first. */
+      readonly keys: readonly { readonly edge: number; readonly key: string }[];
+    }[] = [];
     for (const item of items) {
       const provider = await readableProvider(this.#deps, identity, item.path);
       if (!provider.ok && provider.error.code === "PERMISSION_DENIED") return provider;
@@ -117,7 +126,8 @@ export class GetFileHints {
           hint.rendition = { state: "none" };
         } else {
           const source = { path: item.path, name: file.name, size: file.size ?? 0, mtimeMs: file.mtimeMs };
-          const key = renditionKey({ source, provider: chosen, edge: bucket });
+          const edges = [bucket, ...RENDITION_BUCKETS.filter((edge) => edge !== bucket)];
+          const keys = edges.map((edge) => ({ edge, key: renditionKey({ source, provider: chosen, edge }) }));
           const token = signRenditionToken(this.#deps.urlSigner, {
             p: item.path.toString(),
             u: identity.id,
@@ -129,27 +139,26 @@ export class GetFileHints {
             e: bucket,
           });
           hint.rendition = { state: "available", token, edge: bucket };
-          pending.push({ index: hints.length, key, token });
+          pending.push({ index: hints.length, keys, token });
         }
       }
       hints.push(hint);
     }
-    const cached = await this.#deps.renditionCache.lookup(pending.map((item) => item.key));
-    for (const { index, key, token } of pending) {
-      const entry = cached.get(key);
+    const cached = await this.#deps.renditionCache.lookup(
+      pending.flatMap((item) => item.keys.map(({ key }) => key)),
+    );
+    for (const { index, keys, token } of pending) {
       const hint = hints[index];
-      if (entry === undefined || hint === undefined) continue;
+      const asked = keys[0] === undefined ? undefined : cached.get(keys[0].key);
+      if (hint === undefined) continue;
+      if (asked?.kind === "failed") {
+        hints[index] = { ...hint, rendition: { state: "failed", edge: bucket } };
+        continue;
+      }
+      const facts = cachedFacts(keys.map(({ edge, key }) => ({ edge, entry: cached.get(key) })));
       hints[index] = {
         ...hint,
-        rendition:
-          entry.kind === "failed"
-            ? { state: "failed", edge: bucket }
-            : {
-                state: "ready",
-                token,
-                edge: bucket,
-                ...(entry.placeholder === undefined ? {} : { placeholder: entry.placeholder }),
-              },
+        rendition: { state: asked === undefined ? "available" : "ready", token, edge: bucket, ...facts },
       };
     }
     return ok(hints);

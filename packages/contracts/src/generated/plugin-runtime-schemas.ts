@@ -406,11 +406,18 @@ export const PlaceholderSchema = z.object({
   value: z.string(),
 });
 
+/** JSON form of {@link PixelSize}. */
+export const PixelSizeSchema = z.object({
+  width: z.int().min(0).max(4294967295),
+  height: z.int().min(0).max(4294967295),
+});
+
 /** JSON form of {@link Rendition}. */
 export const RenditionSchema = z.object({
   format: RasterFormatSchema,
   width: z.int().min(0).max(4294967295),
   height: z.int().min(0).max(4294967295),
+  sourceSize: PixelSizeSchema.optional(),
   placeholder: PlaceholderSchema.optional(),
   bytes: StreamIdSchema,
 });

@@ -25,6 +25,7 @@ export {
   type FrameHostDeps,
   type FrameStart,
 } from "./frame-host.ts";
+export { type FrameRenditionAnswer, frameRendition } from "./frame-rendition.ts";
 export { mayOpenAsFolder } from "./mount-match.ts";
 export {
   newlyAutoDisabled,

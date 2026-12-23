@@ -10,6 +10,7 @@ import {
   type VfsPathDto,
 } from "@fdash-app/contracts";
 import { chordOf } from "../keymap/chord.ts";
+import { Prefetched } from "./frame-prefetch.ts";
 
 /** A frame call's answer: its result (validated against `FRAME_RPC` before it is sent) or an error. */
 export type FrameCallResult =
@@ -26,6 +27,8 @@ export interface FrameCalls {
   showMessage(level: "info" | "warning" | "error", text: string): Promise<FrameCallResult>;
   /** A viewer shows another file of its folder now (checked by the host before this is reached). */
   showing(path: VfsPathDto): Promise<FrameCallResult>;
+  /** A rendition of the file for an image `edge` device pixels long (ADR-0034, viewer use). */
+  rendition(path: VfsPathDto, edge: number): Promise<FrameCallResult>;
 }
 
 /** The page's start: what `init` tells it. */
@@ -48,6 +51,11 @@ export interface FrameHostDeps {
   readonly token: string;
   /** The plugin's manifest grants `permissions.fs: "read"`: file calls are allowed. */
   readonly readsFiles: boolean;
+  /**
+   * The frame's longer edge in device pixels, given when the plugin uses `frame.renditions`: a
+   * viewer's host asks for the shown file's rendition at this size while the frame loads.
+   */
+  readonly renditionEdge?: number;
   readonly calls: FrameCalls;
   /** Sends a message to the page (the app posts it to the frame's window). */
   readonly post: (message: HostToFrame) => void;
@@ -57,7 +65,12 @@ export interface FrameHostDeps {
   readonly onFocusLeave: () => void;
 }
 
-const FILE_METHODS: ReadonlySet<FrameRpcMethod> = new Set(["listDirectory", "stat", "file.url"]);
+const FILE_METHODS: ReadonlySet<FrameRpcMethod> = new Set([
+  "listDirectory",
+  "stat",
+  "file.url",
+  "rendition.url",
+]);
 /** The page's messages that carry the channel's token (frame protocol 2). */
 const TOKEN_MESSAGES: ReadonlySet<unknown> = new Set(["rpc.call", "key", "focus.leave"]);
 
@@ -83,27 +96,26 @@ export class FrameHost {
   #started = false;
   #closed = false;
   /** The viewer's content URL, asked for while the frame loads; used once (m6-plan item 17). */
-  #content: Prefetch | undefined;
+  readonly #content: Prefetched | undefined;
+  /** The viewer's rendition, asked for while the frame loads; used once (ADR-0034, viewer use). */
+  readonly #rendition: Prefetched | undefined;
 
   /**
    * A viewer whose plugin reads files asks for the shown file's content URL at once, while the
-   * frame loads: `init` carries it when it is there by `ready`, else it answers the page's first
-   * `file.url` call for that file. Either way the page fetches without waiting for a round trip
-   * of its own (m6-plan item 17).
+   * frame loads, and its rendition at the frame's size when the plugin uses `frame.renditions`:
+   * `init` carries them when they are there by `ready`, else they answer the page's first call
+   * for that file. Either way the page fetches without waiting for a round trip of its own
+   * (m6-plan item 17) and shows the placeholder at once.
    */
   constructor(deps: FrameHostDeps) {
     this.#deps = deps;
-    const { start, readsFiles, calls } = deps;
-    if (readsFiles && start.slot === "viewer" && start.file !== undefined) {
-      const prefetch: Prefetch = {
-        path: formatPathText(start.file.path),
-        answer: calls.fileUrl(start.file.path),
-      };
-      void prefetch.answer.then((answer) => {
-        prefetch.settled = answer;
-      });
-      this.#content = prefetch;
-    }
+    const { start, readsFiles, calls, renditionEdge } = deps;
+    const file = readsFiles && start.slot === "viewer" ? start.file : undefined;
+    this.#content = file === undefined ? undefined : new Prefetched(file.path, calls.fileUrl(file.path));
+    this.#rendition =
+      file === undefined || renditionEdge === undefined
+        ? undefined
+        : new Prefetched(file.path, calls.rendition(file.path, renditionEdge));
   }
 
   /** Whether the page said `ready` and got `init`. */
@@ -135,7 +147,9 @@ export class FrameHost {
         }
         this.#started = true;
         const { start } = this.#deps;
-        const fileUrl = this.#preloadedUrl();
+        // Prefetched answers that came in time, valid as their calls answer them; used up here.
+        const fileUrl = valid(FRAME_RPC["file.url"].result.safeParse(this.#content?.takeSettled()));
+        const rendition = valid(FRAME_RPC["rendition.url"].result.safeParse(this.#rendition?.takeSettled()));
         this.#deps.post({
           type: "init",
           protocolVersion: FRAME_PROTOCOL_VERSION,
@@ -147,6 +161,7 @@ export class FrameHost {
           appKeys: [...start.appKeys],
           ...(start.file === undefined ? {} : { file: start.file }),
           ...(fileUrl === undefined ? {} : { fileUrl }),
+          ...(rendition === undefined ? {} : { rendition }),
           capabilities: Object.values(FRAME_CALL_CAPABILITIES),
         });
         return;
@@ -172,27 +187,25 @@ export class FrameHost {
     }
   }
 
-  /** The prefetched content URL when it arrived in time and is valid; then it is used up. */
-  #preloadedUrl(): FrameFileUrl | undefined {
-    const settled = this.#content?.settled;
-    if (settled === undefined || !settled.ok) return undefined;
-    this.#content = undefined;
-    const checked = FRAME_RPC["file.url"].result.safeParse(settled.value);
-    return checked.success ? checked.data : undefined;
-  }
-
   /**
    * The page's first `file.url` for the shown file while the prefetch is unused: its answer (a
    * failed prefetch is asked again). Every other call reaches the core.
    */
   async #fileUrl(path: VfsPathDto): Promise<FrameCallResult> {
-    const prefetch = this.#content;
-    if (prefetch !== undefined && prefetch.path === formatPathText(path)) {
-      this.#content = undefined;
-      const answer = await prefetch.answer;
-      if (answer.ok) return answer;
-    }
-    return this.#deps.calls.fileUrl(path);
+    const value = await this.#content?.take(path);
+    return value === undefined ? this.#deps.calls.fileUrl(path) : { ok: true, value };
+  }
+
+  /**
+   * The page's first `rendition.url` for the shown file while the prefetch is unused: its answer
+   * when it has no rendition at all or one at least as large as asked; else the core is asked.
+   */
+  async #renditionUrl(path: VfsPathDto, edge: number): Promise<FrameCallResult> {
+    const value = await this.#rendition?.take(path, (answer) => {
+      const made = answer as { readonly url?: string; readonly edge?: number };
+      return made.url === undefined || (made.edge ?? 0) >= edge;
+    });
+    return value === undefined ? this.#deps.calls.rendition(path, edge) : { ok: true, value };
   }
 
   /** A frame message after `ready` that lacks this page's token: another document sent it. */
@@ -266,18 +279,15 @@ export class FrameHost {
         }
         return calls.showing(path);
       }
+      case "rendition.url":
+        return this.#renditionUrl(params.path as VfsPathDto, params.edge as number);
     }
   }
 }
 
-type FrameFileUrl = Extract<HostToFrame, { type: "init" }>["fileUrl"] & object;
-
-/** A content URL asked for before the page asked (m6-plan item 17), and its answer once it came. */
-interface Prefetch {
-  /** The file's path, as text. */
-  readonly path: string;
-  readonly answer: Promise<FrameCallResult>;
-  settled?: FrameCallResult;
+/** A parsed value, or `undefined` when it did not parse (nothing was there, or it was invalid). */
+function valid<T>(parsed: { readonly success: true; readonly data: T } | { readonly success: false }) {
+  return parsed.success ? parsed.data : undefined;
 }
 
 /** Whether `path` names a file in the folder holding `file` (same root, mount and parent). */

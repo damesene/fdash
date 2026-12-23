@@ -1,4 +1,4 @@
-import { writeMediaFiles } from "./fixtures/media-files.ts";
+import { PHOTO_SIZE, writeMediaFiles, writePhotoFiles } from "./fixtures/media-files.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { ImageViewerPage } from "./pages/image-viewer.ts";
@@ -83,4 +83,45 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await app.viewers.expectClosed("b-wide.png");
   await app.left.expectCursor("b-wide.png");
   await expect(app.left.list).toBeFocused();
+});
+
+// ADR-0034, viewer use: the placeholder at once, a screen-sized rendition, the original only for zoom.
+test("shows a large image's placeholder, then its rendition, and the original only past its resolution", async ({
+  page,
+}) => {
+  writePhotoFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/photos");
+  // The list's thumbnails bring the placeholders and the photos' own sizes.
+  await app.left.expectThumbnails(["p1.png", "p2.png", "p3.png"], []);
+  const viewer = new ImageViewerPage(page);
+  const reads = viewer.recordReads();
+  const renditions = await app.traffic.holdRequests("/fs/rendition");
+  await app.left.cursorTo("p1.png");
+  await app.left.list.press("F3");
+  await renditions.expectHeld();
+  await viewer.expectPlaceholder("p1.png");
+  await renditions.release();
+  // The rendition: 2048 pixels long, the size fdash makes nearest above the fitted picture.
+  await viewer.expectDrawn("p1.png", 2048, 788);
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+  // The next image's rendition is fetched ahead; no original is read while the rendition is enough.
+  await expect.poll(() => reads.renditions()).toEqual(["p1.png", "p2.png"]);
+  await viewer.button("Zoom in").click();
+  await expect(viewer.zoom).toHaveText("50 %");
+  expect(reads.originals()).toBe(0);
+
+  // Actual size draws more pixels than the rendition has: the original replaces it in the same box.
+  await viewer.button("Actual size").click();
+  await expect(viewer.zoom).toHaveText("100 %");
+  expect(await viewer.drawnWidth("p1.png")).toBe(PHOTO_SIZE.width);
+  await viewer.expectDrawn("p1.png", PHOTO_SIZE.width, PHOTO_SIZE.height);
+  expect(await viewer.drawnWidth("p1.png")).toBe(PHOTO_SIZE.width);
+  expect(reads.originals()).toBeGreaterThan(0);
+
+  // The next image comes from what was fetched ahead; the one after it is fetched now.
+  await viewer.button("Next image").click();
+  await viewer.expectDrawn("p2.png", 2048, 788);
+  await expect.poll(() => reads.renditions()).toEqual(["p1.png", "p2.png", "p3.png"]);
 });

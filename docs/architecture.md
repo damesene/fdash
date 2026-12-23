@@ -609,16 +609,19 @@ capability `operation.download`); `GET /plugins` lists the enabled roles as `Plu
   priority, then the longer match); for renditions it picks the provider by role (a third-party
   plugin before a built-in one; extension or file type), the bucket from the client's `edge`
   (domain `renditionBucketFor`, 128 to 2048) and signs a token (`rendition-token.ts`, HMAC, no
-  expiry). States: `ready` (cached, with its placeholder), `available`, `failed`, `none`.
+  expiry). States: `ready` (cached), `available`, `failed`, `none`; `ready` and `available` carry
+  what the cache knows of the file at any bucket (`cachedFacts`): a placeholder and the source
+  image's pixel size (`pixelSize`, API 5.5.0), so a viewer's large bucket gets the placeholder
+  the list's thumbnail brought.
 - **Rendering.** `GET /fs/rendition?token=` (`ReadRendition`, identity from the token) serves the
   cached bytes or asks `RenditionRenderer`: one render at a time per plugin, duplicate requests
   joined, requests whose caller left dropped, a call timeout (`renderTimeoutMs`), and the host
   recycled after a failed call. The plugin reads the file through the host's source stream
   (`renditions.render`, capability `renditions`) and answers WebP bytes plus a placeholder
-  (ThumbHash). Immutable caching headers, `Access-Control-Allow-Origin: *`, CSP sandbox, `nosniff`.
+  (ThumbHash) and the source's upright pixel size (`source-size`, optional). Immutable caching headers, `Access-Control-Allow-Origin: *`, CSP sandbox, `nosniff`.
 - **Cache.** `FsRenditionCache` (adapters-node, port `RenditionCache`): files under
-  `<config>/cache/renditions/<xx>/<hash>.<format>`, an SQLite index (`index.db`) with key, size,
-  placeholder and last use, LRU eviction above `renditions.cacheMegabytes` (default 1024) and
+  `<config>/cache/renditions/<xx>/<hash>.<format>`, an SQLite index (`index.db`, version 2) with
+  key, size, source size, placeholder and last use, LRU eviction above `renditions.cacheMegabytes` (default 1024) and
   remembered failures (at most 100,000). The key holds the path, size, mtime, plugin id and
   version, bucket and format. Only the server writes it.
 - **Worker threads for one plugin.** `ForkPluginHostPool` starts a host with `--allow-worker` and
@@ -635,6 +638,16 @@ capability `operation.download`); `GET /plugins` lists the enabled roles as `Plu
   (rendition URL from `CoreClient.renditionUrl`, ThumbHash decoded to a tiny PNG by
   `placeholderImage`). ui-kit `RowThumbnail` draws the placeholder, then the picture, and falls back
   to the type icon. `ListThumbnailsProvider` gives lists the device setting.
+- **Viewers** (ADR-0034 amendment "viewer use, as built"). A page whose plugin uses
+  `frame.renditions` asks with the frame call `rendition.url` (`{ path, edge }`, edge in device
+  pixels) and gets `{ url?, edge?, pixelSize?, placeholder? }` (contracts `FrameRenditionSchema`;
+  apps/web `frameCalls.rendition` asks `POST /fs/hints` for one file, web-core `frameRendition`
+  maps the hint, `CoreClient.renditionUrl` is absolute). A viewer's `FrameHost` asks for the opened
+  file's rendition at the frame's size (`FrameConnection.edgeInDevicePixels`) while the frame
+  loads, like its content URL (`Prefetched`), and `init.rendition` carries it when it came by
+  `ready`. The image viewer draws the placeholder at once, then the rendition, the original only
+  when zoom needs more pixels (`plugins/image-viewer/src/sources.ts`), and fetches the next and
+  previous images' renditions ahead into a bounded `RenditionStore`.
 
 ## Plugin pages and viewers (M5, layer 5)
 
@@ -721,7 +734,8 @@ Web side:
   from the parent window only, keeps the token of the first `init`, validates them, applies the
   theme to the root element, forwards the announced keys and offers `call`, `fileUrl` (its first
   call for the opened file answers with `init.fileUrl` without a message), `onFile`, `onFocus`,
-  `giveBackFocus` and `showing`.
+  `giveBackFocus`, `showing` and `rendition` (capability `frame.renditions`; its first call for
+  the opened file answers with `init.rendition` when that size covers the ask).
 - A viewer page that steps through its folder (the image viewer's Next and Previous) reports the
   file it shows with the frame call `viewer.showing` (OQ-12): `init.capabilities` tells the page
   whether the host answers it (`FRAME_CALL_CAPABILITIES`; the SDK's `showing` resolves `false`
@@ -731,10 +745,14 @@ Web side:
   tab's cursor on it when the tab lists it, so closing the viewer leaves the cursor there.
 - `plugins/text-viewer` is the first built-in viewer, a page only (no server entry): see
   decisions-log for its reading and decoding rules.
-- `plugins/image-viewer` is a page too: `<img>` from a capability URL, fit and zoom
-  (`src/zoom.ts`), pointer gestures (`src/gestures.ts`: swipe, drag, pinch; the picture area has
-  `touch-action: none`), and Next and Previous among the folder's images, which it lists itself
-  through `listDirectory` (`src/siblings.ts`). fdash's dialog keeps the opened file's title (OQ-12).
+- `plugins/image-viewer` is a page too: each image is a `Picture` (`src/picture.ts`) drawn in one
+  layout box: the ThumbHash placeholder (`src/placeholder.ts`), a rendition sized to the stage,
+  the original from a capability URL when zoom needs it or at once when it is not larger
+  (`src/sources.ts`); fit and zoom (`src/zoom.ts`), pointer gestures (`src/gestures.ts`: swipe,
+  drag, pinch; the picture area has `touch-action: none`), and Next and Previous among the
+  folder's images, which it lists itself through `listDirectory` (`src/siblings.ts`), with their
+  renditions fetched ahead (`src/rendition-store.ts`, at most three held). fdash's dialog keeps
+  the opened file's title (OQ-12).
 - `plugins/pdf-viewer` shows PDF documents with pdf.js (`pdfjs-dist`, bundled by Vite). The browser's
   own PDF viewer cannot run there: the page CSP has `default-src 'none'` (no `object-src` or
   `frame-src`) and the page is sandboxed. A sandboxed page cannot start a worker either (its origin

@@ -1,4 +1,12 @@
-import type { DomainError, EntryKind, EntryName, RenditionFormat, Result, VfsPath } from "@fdash-app/domain";
+import type {
+  DomainError,
+  EntryKind,
+  EntryName,
+  PixelSize,
+  RenditionFormat,
+  Result,
+  VfsPath,
+} from "@fdash-app/domain";
 import type { MountEntryInfo, MountHandle, MountPage } from "../mounts/mount-calls.ts";
 import type { PluginAction, PluginCommandContext } from "../plugins.ts";
 import type { ByteRange, ByteSource } from "./vfs-provider.ts";
@@ -93,6 +101,8 @@ export interface PluginRendition {
   readonly format: RenditionFormat;
   readonly width: number;
   readonly height: number;
+  /** The source image's own size, when the plugin read it. */
+  readonly sourceSize?: PixelSize;
   readonly placeholder?: { readonly format: string; readonly value: string };
   readonly bytes: ByteSource;
 }

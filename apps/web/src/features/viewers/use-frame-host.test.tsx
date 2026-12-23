@@ -43,6 +43,7 @@ function setup() {
           token: "test-token-0123456789abcdef",
           post: (message) => posted.push(message),
           theme: () => ({}),
+          edgeInDevicePixels: () => 1000,
           close: () => undefined,
         };
       },

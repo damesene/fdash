@@ -86,6 +86,7 @@ function ViewerPage({
       file: { path: shown.path, displayName: shown.name },
     },
     readsFiles: viewer.readsFiles,
+    renditions: viewer.renditions,
     calls: frameCalls({
       client,
       pluginId: viewer.pluginId,

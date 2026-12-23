@@ -138,6 +138,7 @@ export function pluginToDto(plugin: PluginView, osPaths: readonly string[]): Plu
             extensions: [...rendition.extensions],
           })),
         }),
+    ...(plugin.capabilities.length === 0 ? {} : { capabilities: [...plugin.capabilities] }),
     ...(plugin.pending === undefined ? {} : { pending: plugin.pending }),
     ...(plugin.pendingError === undefined
       ? {}

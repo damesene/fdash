@@ -158,6 +158,7 @@ export {
 export {
   DEFAULT_RENDITION_LIMITS,
   isRenditionBucket,
+  type PixelSize,
   RENDITION_BUCKETS,
   RENDITION_FORMATS,
   type RenditionBucket,

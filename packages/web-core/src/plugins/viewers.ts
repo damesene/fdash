@@ -1,4 +1,4 @@
-import type { PluginDto } from "@fdash-app/contracts";
+import { FRAME_CALL_CAPABILITIES, type PluginDto } from "@fdash-app/contracts";
 import { lastExtension, MATCH_RANK, matchedExtension, mimeRank, mimeTypeOf } from "./file-match.ts";
 import { type FileTypeTable, resolveFileType } from "./file-types.ts";
 
@@ -13,6 +13,11 @@ export interface ViewerOption {
   readonly page: string;
   /** Its plugin may read files (`permissions.fs: "read"`): the frame's file calls are allowed. */
   readonly readsFiles: boolean;
+  /**
+   * Its plugin uses `frame.renditions` (ADR-0034, viewer use): fdash asks for the shown file's
+   * rendition while the page loads.
+   */
+  readonly renditions: boolean;
 }
 
 /** The viewers that open a file, the default first, and the extension "Always use" applies to. */
@@ -74,6 +79,7 @@ export function viewersFor(plugins: readonly PluginDto[], query: ViewerQuery): V
           pluginVersion: plugin.version,
           page: viewer.page,
           readsFiles: plugin.permissions.fs === "read",
+          renditions: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["rendition.url"]),
         };
         return [{ option, rank, builtin: plugin.source === "builtin", order }];
       }),

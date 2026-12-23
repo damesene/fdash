@@ -13,6 +13,8 @@ export interface ListedEntry<P> {
   readonly displayName: string;
   readonly kind: string;
   readonly isHidden: boolean;
+  /** Bytes, when the listing knows them. */
+  readonly size?: number | undefined;
 }
 
 export function isImageName(name: string): boolean {

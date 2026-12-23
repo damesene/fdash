@@ -1,10 +1,11 @@
 import { type ErrorBody, formatPathText, type VfsPathDto } from "@fdash-app/contracts";
-import type {
-  ClientResult,
-  CoreClient,
-  CoreClientError,
-  FrameCallResult,
-  FrameCalls,
+import {
+  type ClientResult,
+  type CoreClient,
+  type CoreClientError,
+  type FrameCallResult,
+  type FrameCalls,
+  frameRendition,
 } from "@fdash-app/web-core";
 
 /** Runs a plugin command on one file, like the file menu does (the shell adds what it knows). */
@@ -60,6 +61,13 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
     showing: async (path) => {
       deps.showing(path);
       return { ok: true, value: null };
+    },
+    // The rendition's state, placeholder and source size from the batch hints route (ADR-0034); the
+    // core checks the read access and signs the URL for the user.
+    rendition: async (path, edge) => {
+      const hints = await client.fileHints({ items: [{ path, rendition: true }], edge });
+      if (!hints.ok) return answer(hints);
+      return { ok: true, value: frameRendition(hints.value.items[0], (token) => client.renditionUrl(token)) };
     },
   };
 }

@@ -55,7 +55,13 @@ describe("the image rendition", () => {
     const { h, seen } = harness(["renditions"]);
     await h.hello();
     const made = await h.render("image", png(800, 600), { maxEdge: 256 });
-    expect(made).toMatchObject({ format: "webp", width: 4, height: 3, bytes: Uint8Array.from([1, 2, 3]) });
+    expect(made).toMatchObject({
+      format: "webp",
+      width: 4,
+      height: 3,
+      sourceSize: { width: 800, height: 600 },
+      bytes: Uint8Array.from([1, 2, 3]),
+    });
     expect(made.placeholder?.format).toBe("thumbhash");
     expect(made.placeholder?.value).toMatch(/^[A-Za-z0-9+/]+=*$/);
     expect(seen).toEqual([
@@ -73,7 +79,9 @@ describe("the image rendition", () => {
       file.set(head);
       return file;
     };
-    await h.render("image", photo(jpeg(160, 120)), { maxEdge: 128 });
+    const fromThumbnail = await h.render("image", photo(jpeg(160, 120)), { maxEdge: 128 });
+    // Orientation 6 turns the photo a quarter: upright it is 3000 wide.
+    expect(fromThumbnail.sourceSize).toEqual({ width: 3000, height: 4000 });
     await h.render("image", photo(jpeg(160, 120)), { maxEdge: 256 });
     await h.render("image", photo(jpeg(160, 90)), { maxEdge: 128 });
     expect(seen.map(({ codec: _codec, ...rest }) => rest)).toEqual([
