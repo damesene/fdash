@@ -52,6 +52,12 @@ const FileHintRequestItemSchema = z.object({
   path: VfsPathSchema,
   /** Probe the content (a missing or ambiguous extension): the answer's `contentType`. */
   probe: z.boolean().optional(),
+  /**
+   * With `probe` (API 5.5.0): when no file type declaring the extension matches the content, also
+   * try the other types' magic rules, so a wrong extension is found (opening a file, Info). The
+   * list leaves it out: it probes only missing or ambiguous extensions.
+   */
+  anyType: z.boolean().optional(),
   /** Look up a rendition (thumbnails are on): the answer's `rendition`. */
   rendition: z.boolean().optional(),
 });

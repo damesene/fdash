@@ -1,6 +1,7 @@
 import { formatPathText, type VfsPathDto } from "@fdash-app/contracts";
 import type { BrowseContext } from "../commands/browse-context.ts";
 import type { Command } from "../commands/command-registry.ts";
+import { viewedFile } from "../commands/viewer-controls.ts";
 import type { Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { activeTab } from "../workspace/workspace-state.ts";
@@ -32,7 +33,7 @@ export const VIEWER_COMMANDS: readonly Command<ViewerCommandContext>[] = [
     isEnabled: (context) => viewable(context) !== undefined,
     run: (context) => {
       const row = viewable(context);
-      if (row !== undefined) context.viewers?.view(row.path, row.displayName);
+      if (row !== undefined) context.viewers?.view(viewedFile(row));
     },
   },
   {
@@ -42,7 +43,7 @@ export const VIEWER_COMMANDS: readonly Command<ViewerCommandContext>[] = [
     isEnabled: (context) => viewable(context) !== undefined,
     run: (context) => {
       const row = viewable(context);
-      if (row !== undefined) context.viewers?.chooseViewer(row.path, row.displayName);
+      if (row !== undefined) context.viewers?.chooseViewer(viewedFile(row));
     },
   },
   {
@@ -53,7 +54,7 @@ export const VIEWER_COMMANDS: readonly Command<ViewerCommandContext>[] = [
     isEnabled: (context) => (context.viewers?.shown()?.count ?? 0) > 1,
     run: (context) => {
       const shown = context.viewers?.shown();
-      if (shown != null) context.viewers?.chooseViewer(shown.path, shown.name);
+      if (shown != null) context.viewers?.chooseViewer(shown);
     },
   },
   {

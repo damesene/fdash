@@ -108,6 +108,10 @@ export class PluginHostProcess {
       });
     });
   }
+  /** The operating system's id of the process, `undefined` when it did not start. */
+  get pid(): number | undefined {
+    return this.#child.pid;
+  }
 
   get running(): boolean {
     return !this.#done;

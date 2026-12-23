@@ -1,8 +1,8 @@
 import type { PluginDto, PluginFileTypeDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { Row } from "../listing/listing-view.ts";
-import { hintItems, mayHaveRendition, needsProbe, probedType } from "./file-hints.ts";
-import { fileTypeTable, rowIcon } from "./file-types.ts";
+import { needsProbe, probedFiles, probedType } from "./file-hints.ts";
+import { decideFileType, fileTypeTable, rowIcon } from "./file-types.ts";
 import { viewersFor } from "./viewers.ts";
 
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24z"/></svg>';
@@ -65,7 +65,7 @@ function row(name: string, kind: Row["kind"] = "file"): Row {
   } as Row;
 }
 
-describe("file hints (ADR-0034)", () => {
+describe("content probe in the list (ADR-0034)", () => {
   it("probes files without an extension and extensions several types claim, nothing else", () => {
     expect(needsProbe("README", table)).toBe(true);
     expect(needsProbe("clip.ts", table)).toBe(true);
@@ -78,44 +78,49 @@ describe("file hints (ADR-0034)", () => {
     );
   });
 
-  it("asks for renditions only of files a rendition plugin may cover, and only with thumbnails on", () => {
-    expect(mayHaveRendition("a.JPG", plugins, table)).toBe(true);
-    expect(mayHaveRendition("a.txt", plugins, table)).toBe(false);
-    const rows = [row(".."), row("a.jpg"), row("b.txt"), row("README"), row("photos", "directory")];
-    rows[0] = { ...row(".."), kind: "parent" };
-    expect(
-      hintItems(rows, plugins, table, true).map((item) => [
-        item.path.segments[0],
-        item.probe,
-        item.rendition,
-      ]),
-    ).toEqual([
-      ["a.jpg", false, true],
-      ["README", true, true],
+  it("lists the files of rows that wait for the probe, with their revision", () => {
+    const rows = [
+      { ...row(".."), kind: "parent" } as Row,
+      row("a.jpg"),
+      row("README"),
+      row("x.ts", "directory"),
+    ];
+    expect(probedFiles(rows, table)).toEqual([
+      { path: { rootId: "work", segments: ["README"] }, size: 1, mtimeMs: 0 },
     ]);
-    expect(hintItems(rows, plugins, table, false).map((item) => item.path.segments[0])).toEqual(["README"]);
   });
 
   it("shows a neutral icon until the probe answers, then the probed type", () => {
     expect(rowIcon(row("clip.ts"), table, { probed: probedType(true, undefined) })).toEqual({ icon: "file" });
-    expect(
-      rowIcon(row("clip.ts"), table, { probed: probedType(true, { contentType: "text" }) }),
-    ).toMatchObject({
+    expect(rowIcon(row("clip.ts"), table, { probed: probedType(true, "text") })).toMatchObject({
       fileType: { id: "text" },
     });
-    expect(
-      rowIcon(row("clip.ts"), table, { probed: probedType(true, { contentType: "video" }) }),
-    ).toMatchObject({
+    expect(rowIcon(row("clip.ts"), table, { probed: probedType(true, "video") })).toMatchObject({
       fileType: { id: "video" },
     });
     // No rule matched or the file could not be read: the type by extension.
-    expect(rowIcon(row("clip.ts"), table, { probed: probedType(true, { contentType: null }) })).toMatchObject(
-      {
-        fileType: { id: "video" },
-      },
-    );
-    expect(probedType(true, { error: "NOT_FOUND" })).toEqual({ state: "known", id: null });
+    expect(rowIcon(row("clip.ts"), table, { probed: probedType(true, null) })).toMatchObject({
+      fileType: { id: "video" },
+    });
     expect(probedType(false, undefined)).toBeUndefined();
+  });
+
+  it("decides a type once, and says whether the content or the name did", () => {
+    expect(decideFileType("photo.txt", table, { probed: { state: "known", id: "image" } })).toMatchObject({
+      pending: false,
+      source: "content",
+      fileType: { id: "image" },
+    });
+    expect(decideFileType("photo.txt", table, { probed: { state: "known", id: null } })).toMatchObject({
+      source: "name",
+      fileType: { id: "text" },
+    });
+    // A probed type no enabled plugin declares: the name decides.
+    expect(decideFileType("photo.txt", table, { probed: { state: "known", id: "gone" } })).toMatchObject({
+      source: "name",
+    });
+    expect(decideFileType("data.bin", table)).toEqual({ pending: false });
+    expect(decideFileType("clip.ts", table, { probed: { state: "pending" } })).toEqual({ pending: true });
   });
 
   it("keeps .ts with the text viewer until the probe says it is a video", () => {
@@ -125,5 +130,31 @@ describe("file hints (ADR-0034)", () => {
       ["text"],
     );
     expect(viewersFor(plugins, { ...query, contentType: "video" }).viewers).toEqual([]);
+    // A file with a wrong extension opens by its content's type: a viewer declaring no types opens
+    // the types its extensions belong to alone (here: .jpg, only an image).
+    const images = plugin("images", {
+      viewers: [
+        {
+          id: "img",
+          title: "Img",
+          page: "i.html",
+          fileTypes: [],
+          extensions: [".jpg", ".ts"],
+          mimeTypes: [],
+          mobile: true,
+        },
+      ],
+    });
+    expect(
+      viewersFor([...plugins, images], { ...query, name: "photo.txt", contentType: "image" }).viewers.map(
+        (v) => v.id,
+      ),
+    ).toEqual(["img"]);
+    expect(
+      viewersFor([...plugins, images], { ...query, name: "a.mkv", contentType: "video" }).viewers,
+    ).toEqual([]);
+    expect(
+      viewersFor(plugins, { ...query, name: "notes.jpg", contentType: "text" }).viewers.map((v) => v.id),
+    ).toEqual(["text"]);
   });
 });

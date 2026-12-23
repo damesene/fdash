@@ -85,6 +85,41 @@ function resolved(type: FileTypeTable["types"][number]): ResolvedFileType {
 export type ProbedType =
   { readonly state: "pending" } | { readonly state: "known"; readonly id: string | null };
 
+/**
+ * A file's type as fdash decides it, and from what: `content` when the content probe named a type
+ * (ADR-0034, it outranks the name), `name` when the extension (or the user's choice for it) did,
+ * absent `fileType` for none. `pending` while the probe the file waits for is open: no guess is
+ * shown meanwhile.
+ */
+export type FileTypeDecision =
+  | { readonly pending: true }
+  | {
+      readonly pending: false;
+      readonly fileType?: ResolvedFileType;
+      readonly source?: "content" | "name";
+    };
+
+/**
+ * The one place a file's type is decided (row icons, the viewer choice, Info, thumbnails): a type
+ * the content probe named (`probed`), else the type by name (`resolveFileType`), else none. A
+ * probed id that no enabled plugin declares any more falls back to the name.
+ */
+export function decideFileType(
+  name: string,
+  table: FileTypeTable,
+  options: {
+    readonly userTypes?: Readonly<Record<string, string>>;
+    readonly probed?: ProbedType | undefined;
+  } = {},
+): FileTypeDecision {
+  const { probed } = options;
+  if (probed?.state === "pending") return { pending: true };
+  const byContent = probed?.id == null ? undefined : fileTypeById(probed.id, table);
+  if (byContent !== undefined) return { pending: false, fileType: byContent, source: "content" };
+  const byName = resolveFileType(name, table, options.userTypes);
+  return byName === undefined ? { pending: false } : { pending: false, fileType: byName, source: "name" };
+}
+
 /** How a row's icon is drawn (OQ-7): the core's generic icon, and a file's type when one applies. */
 export interface RowIcon {
   readonly icon: EntryIcon;
@@ -94,8 +129,8 @@ export interface RowIcon {
 
 /**
  * A row's icon: folders, links, roots and other items by their kind (the core knows them), a file
- * by its type (`resolveFileType`), else the generic file icon (no plugin names it, or the plugin
- * that did is disabled or failed). A file whose type waits for the content probe (`probed`
+ * by its type ({@link decideFileType}), else the generic file icon (no plugin names it, or the
+ * plugin that did is disabled or failed). A file whose type waits for the content probe (`probed`
  * pending, ADR-0034) shows the generic icon, never a guess; once the probe names a type, it wins.
  */
 export function rowIcon(
@@ -108,11 +143,8 @@ export function rowIcon(
 ): RowIcon {
   const icon = entryIcon(row);
   if (row.kind !== "file") return { icon };
-  const { probed } = options;
-  if (probed?.state === "pending") return { icon };
-  const byContent = probed?.id == null ? undefined : fileTypeById(probed.id, table);
-  const fileType = byContent ?? resolveFileType(row.displayName, table, options.userTypes);
-  return fileType === undefined ? { icon } : { icon, fileType };
+  const decided = decideFileType(row.displayName, table, options);
+  return decided.pending || decided.fileType === undefined ? { icon } : { icon, fileType: decided.fileType };
 }
 
 /** The type with an id, a third-party plugin's before a built-in one (it overrides it). */

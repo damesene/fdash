@@ -198,6 +198,12 @@ export interface PluginHostPool {
    */
   release(pluginId: string): Promise<void>;
 
+  /**
+   * The resident set size in bytes of the process serving the plugin, read now; `undefined` when
+   * it is not known (no host runs for it, or the platform gives no reading). Never throws.
+   */
+  memoryUsage(pluginId: string): Promise<number | undefined>;
+
   /** Kills the host of a plugin at once (it hung). Resolves when it has exited. */
   kill(pluginId: string): Promise<void>;
 

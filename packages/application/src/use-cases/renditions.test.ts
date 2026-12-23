@@ -86,6 +86,8 @@ async function setup(
     .seedFile("/code.ts", "export const a = 1;\n")
     .seedFile("/README", "Read me.\n")
     .seedFile("/photo", latin1(`${PNG}xx`))
+    .seedFile("/photo.txt", latin1(`${PNG}\u0000\u0000pixels`))
+    .seedFile("/drawing.png", "<svg/>\n")
     .seedFile("/big.png", "x".repeat(40))
     .seedDir("/d");
   const manager = new PluginManager({
@@ -172,6 +174,24 @@ describe("GetFileHints", () => {
     );
     expect(answer.map((hint) => hint.contentType)).toEqual(["video", "text", "text", "image"]);
     expect(calls).toEqual([]);
+  });
+
+  it("finds a wrong extension only when asked for any type, by magic rules alone", async () => {
+    const { hints } = await setup();
+    const ask = (anyType: boolean) =>
+      hints.execute(
+        OWNER_IDENTITY,
+        ["/media/photo.txt", "/media/drawing.png", "/media/code.ts"].map((text) => ({
+          path: p(text),
+          probe: true,
+          anyType,
+        })),
+        128,
+      );
+    // The list's look: only the types of the extension; nothing matches, the extension decides.
+    expect(unwrap(await ask(false)).map((hint) => hint.contentType)).toEqual([null, null, "text"]);
+    // Opening and Info: a PNG named .txt is an image; text named .png keeps its type (no text rule).
+    expect(unwrap(await ask(true)).map((hint) => hint.contentType)).toEqual(["image", null, "text"]);
   });
 
   it("offers a rendition with a token, then its placeholder once it is cached, at the policy's bucket", async () => {

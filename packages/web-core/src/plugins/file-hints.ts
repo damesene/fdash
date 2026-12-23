@@ -1,28 +1,13 @@
-import type { FileHintDto, PluginDto, VfsPathDto } from "@fdash-app/contracts";
 import type { Row } from "../listing/listing-view.ts";
+import type { ProbedFile } from "./content-types.ts";
 import { matchedExtension } from "./file-match.ts";
-import { type FileTypeTable, type ProbedType, resolveFileType } from "./file-types.ts";
+import type { FileTypeTable, ProbedType } from "./file-types.ts";
 
 /**
- * The longest edge asked for list thumbnails, in device pixels: the largest row icon (32 CSS px)
- * at a pixel ratio of 4. The core picks its smallest bucket (128) for it, so every list shares one
- * rendition per file whatever the density or screen.
- */
-export const LIST_THUMBNAIL_EDGE = 128;
-
-/** One item of a hints request for a row, and why it is asked. */
-export interface HintItem {
-  readonly path: VfsPathDto;
-  /** The row's content decides its type: its extension is missing or claimed by several types. */
-  readonly probe: boolean;
-  /** A rendition plugin may cover it and thumbnails are on. */
-  readonly rendition: boolean;
-}
-
-/**
- * Whether a file's type waits for the content probe (ADR-0034 amendment): it has no extension and
- * some type declares content rules, or its extension is claimed by several types of which one
- * declares them (`.ts`: video or TypeScript). Other files keep their type by extension at once.
+ * Whether a file's type waits for the content probe in the list (ADR-0034 amendment): it has no
+ * extension and some type declares content rules, or its extension is claimed by several types of
+ * which one declares them (`.ts`: video or TypeScript). Other rows keep their type by extension at
+ * once; opening a file and Info probe every file (`ProbeLook` `open`).
  */
 export function needsProbe(name: string, table: FileTypeTable): boolean {
   const withRules = table.types.filter((type) => (type.content?.length ?? 0) > 0);
@@ -34,55 +19,31 @@ export function needsProbe(name: string, table: FileTypeTable): boolean {
   );
 }
 
+/** Whether any enabled plugin declares content rules (else probing a file can tell nothing). */
+export function hasContentRules(table: FileTypeTable): boolean {
+  return table.types.some((type) => (type.content?.length ?? 0) > 0);
+}
+
 /** No dot after the first character: `README`, `.bashrc`, `Makefile`. */
 function lacksExtension(name: string): boolean {
   return name.lastIndexOf(".") <= 0;
 }
 
-/** Whether an enabled rendition plugin names the file, by extension or by its type. */
-export function mayHaveRendition(
-  name: string,
-  plugins: readonly PluginDto[],
-  table: FileTypeTable,
-  contentType?: string | null,
-): boolean {
-  const typeId = contentType ?? resolveFileType(name, table)?.id;
-  return plugins.some(
-    (plugin) =>
-      plugin.status === "enabled" &&
-      (plugin.renditions ?? []).some(
-        (role) =>
-          matchedExtension(name, role.extensions) !== undefined ||
-          (typeId !== undefined && role.fileTypes.includes(typeId)),
-      ),
+/** The files among rows whose type waits for the probe (files only: not `..`, roots or folders). */
+export function probedFiles(rows: readonly Row[], table: FileTypeTable): readonly ProbedFile[] {
+  return rows.flatMap((row) =>
+    row.kind === "file" && needsProbe(row.displayName, table)
+      ? [{ path: row.path, size: row.size, mtimeMs: row.mtimeMs }]
+      : [],
   );
 }
 
 /**
- * The hints to ask for the rows of a block: files only (not `..`, roots or folders), each probed
- * when its type waits for the content and asked for a rendition when thumbnails are on and a
- * rendition plugin may cover it. Rows needing neither are left out.
+ * What the probe says of a row's type: absent when the row is not probed, pending until the
+ * answer, then the type id or `null` (the extension decides).
  */
-export function hintItems(
-  rows: readonly Row[],
-  plugins: readonly PluginDto[],
-  table: FileTypeTable,
-  thumbnails: boolean,
-): readonly HintItem[] {
-  return rows.flatMap((row) => {
-    if (row.kind !== "file") return [];
-    const probe = needsProbe(row.displayName, table);
-    // A probed file may turn out to be of a covered type: ask, the core answers `none` otherwise.
-    const rendition = thumbnails && (probe || mayHaveRendition(row.displayName, plugins, table));
-    return probe || rendition ? [{ path: row.path, probe, rendition }] : [];
-  });
-}
-
-/** What a hint says of the row's type: known once the probe answered, pending while it has not. */
-export function probedType(asked: boolean, hint: FileHintDto | undefined): ProbedType | undefined {
+export function probedType(asked: boolean, answer: string | null | undefined): ProbedType | undefined {
   if (!asked) return undefined;
-  if (hint === undefined) return { state: "pending" };
-  // An unreadable file keeps its type by extension.
-  if (hint.error !== undefined || hint.contentType === undefined) return { state: "known", id: null };
-  return { state: "known", id: hint.contentType };
+  if (answer === undefined) return { state: "pending" };
+  return { state: "known", id: answer };
 }

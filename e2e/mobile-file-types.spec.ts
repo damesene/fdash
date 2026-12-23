@@ -8,12 +8,9 @@ test("draws the File types plugin's icons in the two-line rows", async ({ page }
   writeMediaFiles();
   const app = new FdashApp(page);
   await app.openSingle();
-  // Pictures would show thumbnails in place of their icons (ADR-0034).
-  await app.openSettings();
-  await app.settings.setThumbnails(false);
-  await app.settings.save();
   await app.single.goTo("/work/media");
-  await app.single.expectTypeIcons(["a-red.png", "guide.pdf", "song.mp3"], ["album.jpg", "data.bin"]);
+  // The SVG: pictures a rendition plugin covers may show thumbnails in place of their icons.
+  await app.single.expectTypeIcons(["c-shape.svg", "guide.pdf", "song.mp3"], ["album.jpg", "data.bin"]);
 });
 
 /**

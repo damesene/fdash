@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FileList, type FileListRow } from "./file-list.tsx";
+import { thumbnailLeading } from "./row-thumbnail.tsx";
 import { UiRoot } from "./ui-root.tsx";
 
 afterEach(cleanup);
@@ -50,7 +51,11 @@ describe("row thumbnails (ADR-0034)", () => {
     "%s: show the placeholder until the picture loads, then only the picture",
     (variant) => {
       list(
-        [row("a.jpg", { thumbnail: { src: "/r/a", placeholder: "data:image/png;base64,AA==" } })],
+        [
+          row("a.jpg", {
+            leading: thumbnailLeading({ src: "/r/a", placeholder: "data:image/png;base64,AA==" }),
+          }),
+        ],
         variant,
       );
       const thumbnail = screen.getByTestId("row-thumbnail");
@@ -68,7 +73,7 @@ describe("row thumbnails (ADR-0034)", () => {
   );
 
   it("falls back to the type icon when the picture cannot be loaded, and rows without one keep it", () => {
-    list([row("a.jpg", { thumbnail: { src: "/r/a" } }), row("b.txt")], "details");
+    list([row("a.jpg", { leading: thumbnailLeading({ src: "/r/a" }) }), row("b.txt")], "details");
     expect(screen.getAllByTestId("file-type-icon")).toHaveLength(1);
     fireEvent.error(pictures(screen.getByTestId("row-thumbnail"))[0] as HTMLElement);
     expect(screen.queryByTestId("row-thumbnail")).toBeNull();

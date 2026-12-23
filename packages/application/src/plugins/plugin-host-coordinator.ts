@@ -10,6 +10,7 @@ import type {
 } from "../ports/plugin-host-pool.ts";
 import type { PluginHostOffer } from "./check-manifest.ts";
 import { type CrashPolicy, recordFailure } from "./crash-policy.ts";
+import { exceedsLimit, recordRecycle } from "./memory-recycling.ts";
 import { incompatibility } from "./plugin-compatibility.ts";
 
 /** What the coordinator needs from the plugin manager. */
@@ -35,6 +36,11 @@ export interface PluginHostLimits {
   /** A host without calls for this long is stopped (brief 8.4: default 5 minutes). */
   readonly idleMs: number;
   readonly crashPolicy: CrashPolicy;
+  /**
+   * A host whose resident set is above this many bytes after its calls is started afresh before
+   * the next one (`plugins.recycleAboveMegabytes`); never recycled for memory when absent.
+   */
+  readonly recycleAboveBytes?: number;
 }
 
 export interface PluginHostCoordinatorDeps {
@@ -52,7 +58,7 @@ export interface PluginHostCoordinatorDeps {
  */
 type Slot =
   | { readonly phase: "activating"; ready: Promise<Result<void, DomainError>> }
-  | { readonly phase: "active"; lastUsed: number; inFlight: number };
+  | { readonly phase: "active"; lastUsed: number; inFlight: number; checking: boolean };
 
 interface Health {
   history: readonly number[];
@@ -73,6 +79,8 @@ export class PluginHostCoordinator {
   readonly #health = new Map<string, Health>();
   /** Plugins the coordinator is stopping: their exit is not a crash. */
   readonly #stopping = new Set<string>();
+  /** Times each plugin's host was recycled for its memory, within the crash policy's window. */
+  readonly #recycles = new Map<string, readonly number[]>();
 
   constructor(deps: PluginHostCoordinatorDeps) {
     this.#deps = deps;
@@ -108,6 +116,8 @@ export class PluginHostCoordinator {
       this.#deps.logger.warn("Plugin call timed out; stopping its host", { pluginId, method: call.method });
       await this.#stop(pluginId, "kill");
       await this.#failure(pluginId, "timed out");
+    } else {
+      this.#afterCalls(pluginId, slot);
     }
     return result;
   }
@@ -126,6 +136,7 @@ export class PluginHostCoordinator {
       released = true;
       slot.inFlight -= 1;
       slot.lastUsed = this.#deps.clock.now();
+      this.#afterCalls(pluginId, slot);
     };
   }
 
@@ -146,6 +157,49 @@ export class PluginHostCoordinator {
     return limits.callTimeoutMs;
   }
 
+  /** Once no call of the host runs any more: checks its memory (in the background). */
+  #afterCalls(pluginId: string, slot: Extract<Slot, { phase: "active" }>): void {
+    if (slot.inFlight > 0 || slot.checking || this.#deps.limits.recycleAboveBytes === undefined) return;
+    void this.#checkMemory(pluginId, slot);
+  }
+
+  /**
+   * Recycles a host above the memory limit, between calls only: a call that started while the
+   * reading was taken keeps its host (its own end checks again). Not a failure; a host that keeps
+   * exceeding is reported (`memory-recycling.ts`).
+   */
+  async #checkMemory(pluginId: string, slot: Extract<Slot, { phase: "active" }>): Promise<void> {
+    const limit = this.#deps.limits.recycleAboveBytes;
+    slot.checking = true;
+    try {
+      const bytes = await this.#deps.pool.memoryUsage(pluginId);
+      if (!exceedsLimit(bytes, limit) || slot.inFlight > 0 || this.#slots.get(pluginId) !== slot) return;
+      const megabytes = (value: number | undefined) => Math.round((value ?? 0) / 2 ** 20);
+      this.#deps.logger.warn("Plugin host above its memory limit; starting it afresh", {
+        pluginId,
+        residentMegabytes: megabytes(bytes),
+        limitMegabytes: megabytes(limit),
+      });
+      const now = this.#deps.clock.now();
+      const verdict = recordRecycle(
+        this.#recycles.get(pluginId) ?? [],
+        now,
+        this.#deps.limits.crashPolicy.windowMs,
+      );
+      this.#recycles.set(pluginId, verdict.history);
+      if (verdict.reportCount > 0) {
+        this.#deps.logger.error("Plugin host keeps exceeding its memory limit", {
+          pluginId,
+          recycles: verdict.reportCount,
+          limitMegabytes: megabytes(limit),
+        });
+      }
+      await this.#stop(pluginId, "release");
+    } finally {
+      slot.checking = false;
+    }
+  }
+
   /** Whether the plugin's host is running (activated). */
   isActive(pluginId: string): boolean {
     return this.#slots.get(pluginId)?.phase === "active";
@@ -154,6 +208,7 @@ export class PluginHostCoordinator {
   /** Stops a plugin's host (disable, removal); forgets its failures. */
   async stop(pluginId: string): Promise<void> {
     this.#health.delete(pluginId);
+    this.#recycles.delete(pluginId);
     await this.#stop(pluginId, "release");
   }
 
@@ -251,7 +306,12 @@ export class PluginHostCoordinator {
       await this.#failure(pluginId, activated.error.message);
       return activated;
     }
-    this.#slots.set(pluginId, { phase: "active", lastUsed: this.#deps.clock.now(), inFlight: 0 });
+    this.#slots.set(pluginId, {
+      phase: "active",
+      lastUsed: this.#deps.clock.now(),
+      inFlight: 0,
+      checking: false,
+    });
     return ok();
   }
 
