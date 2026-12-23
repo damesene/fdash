@@ -1,0 +1,81 @@
+/*
+ * Plugin SDK, page base styles (m6 item 18, A1): the look every fdash plugin page shares, in fdash's
+ * theme (`--fd-*` tokens from `fdash-theme.js` and `connect`, each with a fallback so the page also
+ * works alone). Link it in the page's head after the theme script:
+ *
+ *   <link rel="stylesheet" vite-ignore href="fdash-page.css" />
+ *
+ * The page is a column: a `header` (status, note, Retry and the page's controls; `.group` keeps
+ * controls together) above a `main` that fills the rest, scrolls and takes the focus without an
+ * outline around the whole page (owner 2026-12-22). A page adds its own rules in its own style
+ * element and never restyles these selectors (`plugin-pages.test.ts`).
+ */
+:root {
+  color-scheme: light dark;
+  font-family: var(--fd-font-sans, system-ui, sans-serif);
+  font-size: var(--fd-font-size, 14px);
+  color: var(--fd-fg, CanvasText);
+  background: var(--fd-list-bg, Canvas);
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+body {
+  display: flex;
+  flex-direction: column;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--fd-border, GrayText);
+  background: var(--fd-surface, Canvas);
+  color: var(--fd-muted-fg, GrayText);
+  font-size: 0.85em;
+}
+header p {
+  margin: 0;
+  min-width: 0;
+}
+#notice {
+  color: var(--fd-fg, CanvasText);
+}
+.group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+button {
+  min-width: var(--fd-control-height, 2rem);
+  min-height: var(--fd-control-height, 2rem);
+  padding: 0 0.5rem;
+  border: 1px solid var(--fd-border, GrayText);
+  border-radius: var(--fd-radius-sm, 0.25rem);
+  background: var(--fd-surface, Canvas);
+  color: var(--fd-fg, CanvasText);
+  font: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  color: var(--fd-muted-fg, GrayText);
+  cursor: default;
+}
+button:focus-visible {
+  outline: 2px solid var(--fd-accent, Highlight);
+  outline-offset: -2px;
+}
+button:hover:not(:disabled) {
+  background: var(--fd-hover-bg, Canvas);
+}
+main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+main:focus {
+  outline: none;
+}

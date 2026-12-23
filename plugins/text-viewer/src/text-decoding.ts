@@ -81,9 +81,3 @@ export class TextDecoding {
     return { text: showControls(text), reset: switched, encoding: "windows-1252", binary };
   }
 }
-
-/** The total size from a `Content-Range` header (`bytes 0-99/1234`); `undefined` when unknown. */
-export function totalOf(contentRange: string | null): number | undefined {
-  const match = /^bytes (?:\d+-\d+|\*)\/(\d+)$/.exec(contentRange ?? "");
-  return match?.[1] === undefined ? undefined : Number(match[1]);
-}

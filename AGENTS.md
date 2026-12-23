@@ -218,6 +218,8 @@ Additional rules:
 - Styles live in the components: Tailwind utility classes in JSX (`cn()`, `cva` variants). No
   per-component or global style files; the only `.css` file is `packages/ui-kit/src/theme.css`,
   holding the Tailwind imports, `@theme` tokens and the html/body/#root base, never class selectors.
+  Plugin pages are not the app: they link the SDK's `packages/plugin-sdk/page/fdash-page.css`
+  (their shared base) and add their own rules in the page, never restyling its selectors.
 - Design tokens are CSS variables named `--fd-*` (colours, fonts, spacing, radius, density). Use
   them through Tailwind utilities; never hard-code colours or sizes (`[13px]`, `[0.3rem]`,
   `[1em]`, `#fff`, `rgb(...)`) in class names: a width or padding is a token (`--fd-dialog-width`,

@@ -39,7 +39,12 @@ export function formItems(
       ...(field.description === undefined ? {} : { description: field.description }),
       ...(field.options === undefined
         ? {}
-        : { options: field.options.map((option) => ({ id: option, label: option })) }),
+        : {
+            options: field.options.map((option, index) => ({
+              id: option,
+              label: field.optionLabels?.[index] ?? option,
+            })),
+          }),
       ...(field.secretSet === undefined
         ? {}
         : { note: field.secretSet ? t("pluginForms.secretSet") : t("pluginForms.secretNotSet") }),

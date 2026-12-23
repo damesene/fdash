@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { looksBinary, showControls, TextDecoding, totalOf } from "./text-decoding.ts";
+import { looksBinary, showControls, TextDecoding } from "./text-decoding.ts";
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 const utf8 = (text: string) => new TextEncoder().encode(text);
@@ -38,12 +38,5 @@ describe("helpers", () => {
     expect(looksBinary(utf8("plain text\n"))).toBe(false);
     expect(looksBinary(bytes(0x41, 0x00))).toBe(true);
     expect(looksBinary(new Uint8Array())).toBe(false);
-  });
-
-  it("read the total size from Content-Range", () => {
-    expect(totalOf("bytes 0-9/1234")).toBe(1234);
-    expect(totalOf("bytes */1234")).toBe(1234);
-    expect(totalOf("bytes 0-9/*")).toBeUndefined();
-    expect(totalOf(null)).toBeUndefined();
   });
 });

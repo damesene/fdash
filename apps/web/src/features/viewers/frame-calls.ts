@@ -64,8 +64,14 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
     },
     // The rendition's state, placeholder and source size from the batch hints route (ADR-0034); the
     // core checks the read access and signs the URL for the user.
-    rendition: async (path, edge) => {
-      const hints = await client.fileHints({ items: [{ path, rendition: true }], edge });
+    // The plugins page's values: secrets never leave the core, so a page cannot get one.
+    settings: async () => {
+      const read = await client.getPluginSettings(pluginId);
+      return read.ok ? { ok: true, value: read.value.values } : answer(read);
+    },
+    rendition: async (path, edge, facts) => {
+      const item = { path, rendition: true, ...(facts === true ? { facts } : {}) };
+      const hints = await client.fileHints({ items: [item], edge });
       if (!hints.ok) return answer(hints);
       return { ok: true, value: frameRendition(hints.value.items[0], (token) => client.renditionUrl(token)) };
     },

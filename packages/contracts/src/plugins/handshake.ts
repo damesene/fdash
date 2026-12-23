@@ -48,6 +48,8 @@ export const PLUGIN_CAPABILITIES = [
   // ADR-0034 viewer use (API 5.5.0): a viewer page asks for renditions of the files it shows
   // (frame call `rendition.url`); fdash asks for the shown file's one while the page loads.
   "frame.renditions",
+  // A page reads its plugin's settings (frame call `settings.get`, m6 item 18 follow-up).
+  "frame.settings",
 ] as const;
 
 /**

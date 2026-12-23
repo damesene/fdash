@@ -282,6 +282,37 @@ describe("connect", () => {
     await expect(asked).resolves.toEqual({ url: "v", edge: 2048 });
   });
 
+  it("reads the plugin's settings only of an fdash offering them", async () => {
+    const older = fakeWindow();
+    const connectingOlder = connect(older.view);
+    older.fromParent(INIT);
+    await expect((await connectingOlder).settings()).resolves.toBeUndefined();
+    expect(older.sent).toHaveLength(1);
+
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent({ ...INIT, capabilities: ["frame.settings"] });
+    const read = (await connecting).settings();
+    expect(page.sent.at(-1)).toEqual({
+      type: "rpc.call",
+      token: TOKEN,
+      id: 0,
+      method: "settings.get",
+      params: {},
+    });
+    page.fromParent({ type: "rpc.result", id: 0, result: { largeScreenSize: "large" } });
+    await expect(read).resolves.toEqual({ largeScreenSize: "large" });
+  });
+
+  it("answers the first ask from a preloaded rendition sized to the source, whatever the ask", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    const fitted = { url: "u", edge: 1024, pixelSize: { width: 4000, height: 3000 } };
+    page.fromParent({ ...INIT, capabilities: ["frame.renditions"], rendition: fitted });
+    await expect((await connecting).rendition(PATH, 1280)).resolves.toEqual(fitted);
+    expect(page.sent).toHaveLength(1);
+  });
+
   // Frame protocol 2 (M5-7): the token of the first init, on every call; a later init changes nothing.
   it("sends the token of the first init with every message after ready", async () => {
     const page = fakeWindow();

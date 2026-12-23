@@ -94,6 +94,22 @@ export class PluginsPage {
     await this.settingsOf(name).getByLabel(label, { exact: true }).fill(value);
   }
 
+  /** Chooses the option shown as `option` in a choice field of the open settings page. */
+  async chooseSetting(name: string, label: string, option: string): Promise<void> {
+    await this.#choice(name, label).selectOption({ label: option });
+  }
+
+  /** A choice field of the open settings page has the option shown as `option` chosen. */
+  async expectChoice(name: string, label: string, option: string): Promise<void> {
+    await expect(
+      this.#choice(name, label).getByRole("option", { name: option, exact: true }),
+    ).toHaveJSProperty("selected", true);
+  }
+
+  #choice(name: string, label: string): Locator {
+    return this.settingsOf(name).getByRole("combobox", { name: label, exact: true });
+  }
+
   /** A field of the open settings page shows `value` and, under it, `note` (a secret: set or not). */
   async expectSetting(name: string, label: string, value: string, note?: string): Promise<void> {
     const field = this.settingsOf(name).getByLabel(label, { exact: true });

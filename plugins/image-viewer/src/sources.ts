@@ -1,4 +1,5 @@
-import { fitScale, type Size } from "./zoom.ts";
+import { defaultFittedEdge, isSmallStage, renditionPixelRatio } from "@fdash-app/plugin-sdk/web";
+import type { Size } from "./zoom.ts";
 
 /**
  * Which image the viewer draws (pure, so it is tested without a page; ADR-0034, viewer use): a
@@ -23,17 +24,58 @@ export function browserShows(name: string): boolean {
 }
 
 /**
- * The longest edge, in device pixels, the picture is drawn at when fitted: the fitted size of the
- * source when its size is known, else the stage's longer edge (the most a fitted picture covers).
- * fdash rounds it up to the rendition sizes it makes.
+ * A level of the settings "Image size on small screens" and "on large screens", stored by name
+ * so the sizes behind it can change without changing anyone's setting.
  */
-export function fittedEdge(stage: Size, devicePixelRatio: number, source: Size | undefined): number {
-  const ratio = devicePixelRatio > 0 ? devicePixelRatio : 1;
-  const css =
-    source === undefined
-      ? Math.max(stage.width, stage.height)
-      : Math.max(source.width, source.height) * fitScale(source, stage);
-  return Math.max(1, Math.ceil(css * ratio));
+export type SizeLevel = "small" | "medium" | "large" | "auto";
+
+/**
+ * The one table from levels to rendition sizes (device pixels, fdash's buckets); `auto` is fdash's
+ * own rule (`defaultFittedEdge`: the fitted picture, the pixel ratio at most 2, at most 1024 on a
+ * phone-sized stage), the same fdash asks while the page loads.
+ */
+export const LEVEL_EDGES: Readonly<Record<Exclude<SizeLevel, "auto">, number>> = {
+  small: 512,
+  medium: 1024,
+  large: 2048,
+};
+
+/** The viewer's size settings (manifest `contributes.settings`), defaults filled in. */
+export interface SizeSettings {
+  readonly small: SizeLevel;
+  readonly large: SizeLevel;
+}
+
+/** The defaults: `auto` on every stage (owner 2026-12-23); the others are overrides. */
+export const DEFAULT_SIZES: SizeSettings = { small: "auto", large: "auto" };
+
+const isLevel = (value: unknown): value is SizeLevel =>
+  value === "auto" || (typeof value === "string" && Object.hasOwn(LEVEL_EDGES, value));
+
+/** The settings from the values fdash passes the page (absent or unknown values: the defaults). */
+export function sizeSettings(values: Readonly<Record<string, unknown>> | undefined): SizeSettings {
+  const small = values?.smallScreenSize;
+  const large = values?.largeScreenSize;
+  return {
+    small: isLevel(small) ? small : DEFAULT_SIZES.small,
+    large: isLevel(large) ? large : DEFAULT_SIZES.large,
+  };
+}
+
+/**
+ * The rendition size, in device pixels, of the fitted picture: the level set for the stage's kind
+ * (small: its longer edge at most 1000 CSS pixels) through {@link LEVEL_EDGES}, or `auto`
+ * (`defaultFittedEdge`; the stage's longer edge while the image's size is unknown). fdash rounds
+ * it up to the rendition sizes it makes.
+ */
+export function fittedSize(
+  settings: SizeSettings,
+  stage: Size,
+  devicePixelRatio: number,
+  source: Size | undefined,
+): number {
+  const level = isSmallStage(stage) ? settings.small : settings.large;
+  return level === "auto" ? defaultFittedEdge(stage, devicePixelRatio, source) : LEVEL_EDGES[level];
 }
 
 /**
@@ -72,23 +114,63 @@ export function firstSource(facts: ImageFacts): "rendition" | "original" {
 }
 
 /**
- * Whether the picture drawn at `scale` (of the source's size) needs more pixels than the rendition
- * has: its drawn long edge in device pixels exceeds the rendition's. With the source's size
- * unknown, any zoom past fitting does (the rendition is smaller than the source by all we know).
+ * Whether the rendition answered before the source's size was known is the wrong bucket for the
+ * `wanted` size: twice as large or more (sizes double, so a smaller one exists), or smaller than
+ * wanted while the source is larger than it.
  */
-export function needsOriginal(options: {
+export function askAgain(
+  wanted: number,
+  offer: {
+    readonly url?: string | undefined;
+    readonly edge?: number | undefined;
+    readonly pixelSize?: Size | undefined;
+  },
+): boolean {
+  if (offer.url === undefined || offer.edge === undefined) return false;
+  if (wanted <= offer.edge / 2) return true;
+  const source =
+    offer.pixelSize === undefined ? Infinity : Math.max(offer.pixelSize.width, offer.pixelSize.height);
+  return wanted > offer.edge && source > offer.edge;
+}
+
+/** The most a rendition may be asked at (the frame protocol's limit of `edge`). */
+const MAX_ASKED_EDGE = 16_384;
+
+/**
+ * The rendition size, in device pixels, the picture needs as drawn now (ADR-0034, viewer use):
+ * fitted, `fitted` (the settings' size, {@link fittedSize}); zoomed, its drawn long edge at the
+ * rendition pixel ratio (at most 2). With the source's size unknown, a zoom past fitting needs the
+ * largest there is.
+ */
+export function neededEdge(options: {
   readonly scale: number;
-  readonly fitted: boolean;
+  readonly fitted: number | undefined;
   readonly devicePixelRatio: number;
   readonly source: Size | undefined;
+}): number {
+  const { source } = options;
+  if (options.fitted !== undefined) return options.fitted;
+  if (source === undefined) return MAX_ASKED_EDGE;
+  const drawn =
+    Math.max(source.width, source.height) * options.scale * renditionPixelRatio(options.devicePixelRatio);
+  return Math.min(MAX_ASKED_EDGE, Math.max(1, Math.ceil(drawn)));
+}
+
+/**
+ * What a picture drawn from a rendition loads as the zoom changes: Actual size (100 %) the
+ * original at once; else, when the rendition has fewer pixels than {@link neededEdge}, a larger
+ * rendition first (1024, then 2048: the caller asks fdash at the needed size and loads the
+ * original only when fdash has none larger than the one shown); else nothing.
+ */
+export function upgradeFor(options: {
+  readonly needed: number;
   readonly rendition: Size;
-}): boolean {
-  const { source, rendition } = options;
-  if (source === undefined) return !options.fitted;
-  const ratio = options.devicePixelRatio > 0 ? options.devicePixelRatio : 1;
-  const drawn = Math.max(source.width, source.height) * options.scale * ratio;
-  // Half a pixel of slack: rounding in the rendition's size never loads the original.
-  return drawn > Math.max(rendition.width, rendition.height) + 0.5;
+  readonly actual: boolean;
+}): "keep" | "larger" | "original" {
+  if (options.actual) return "original";
+  // Half a pixel of slack: rounding in the rendition's size never loads another.
+  const shown = Math.max(options.rendition.width, options.rendition.height);
+  return options.needed > shown + 0.5 ? "larger" : "keep";
 }
 
 /**
