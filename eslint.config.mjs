@@ -160,6 +160,7 @@ export default tseslint.config(
       "apps/server/src/**/*.ts",
       "apps/worker/src/**/*.ts",
       "apps/plugin-host/src/**/*.ts",
+      "apps/desktop/src/**/*.ts",
       "packages/core-api/src/**/*.ts",
       "packages/adapters-node/src/**/*.ts",
       "packages/job-runtime/src/**/*.ts",
