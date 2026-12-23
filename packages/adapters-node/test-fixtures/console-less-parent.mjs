@@ -5,6 +5,7 @@ import { ForkProcessLauncher } from "../src/process/fork-process-launcher.ts";
 
 const child = new ForkProcessLauncher().spawn({
   entry: fileURLToPath(new URL("./console-probe.mjs", import.meta.url)),
+  runtimeArgs: ["--disable-warning=ExperimentalWarning"],
 });
 child.onMessage((report) => process.stdout.write(JSON.stringify(report)));
 child.onExit((code) => process.exit(code ?? 1));

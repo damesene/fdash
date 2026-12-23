@@ -5,6 +5,7 @@ import { cruise, type ICruiseResult } from "dependency-cruiser";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { repoPath } from "./repo-path.ts";
 import {
+  BUILT_IN_MODULES,
   buildForbiddenRules,
   ENTRY_ONLY,
   entryOnlyRuleName,
@@ -197,6 +198,16 @@ function buildCases(): Case[] {
       rule: "single-writer-sqlite",
     },
     {
+      file: "packages/adapters-node/src/native.ts",
+      content: `import { dlopen } from "node:ffi";\nexport const used = dlopen;\n`,
+      rule: "ffi-only-in-test-fixtures",
+    },
+    {
+      file: "packages/adapters-node/test-fixtures/native.mjs",
+      content: `import { dlopen } from "node:ffi";\nexport const used = dlopen;\n`,
+      rule: undefined,
+    },
+    {
       file: "packages/adapters-node/src/sqlite.ts",
       content: `import { DatabaseSync } from "node:sqlite";\nexport const used = DatabaseSync;\n`,
       rule: undefined,
@@ -351,6 +362,8 @@ describe("dependency rules (brief 4.1)", () => {
         ruleSet: { forbidden: buildForbiddenRules() },
         tsPreCompilationDeps: true,
         doNotFollow: { path: "node_modules" },
+        // Its types ask for `override` too, which would replace Node's list instead of adding to it.
+        builtInModules: BUILT_IN_MODULES as { add: string[]; override: string[] },
       },
       RESOLVE_OPTIONS,
     );

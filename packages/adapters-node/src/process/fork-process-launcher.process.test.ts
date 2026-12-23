@@ -157,14 +157,21 @@ describe("ForkProcessLauncher (probe)", () => {
         // `detached` starts it without a console.
         const parent = spawnProcess(process.execPath, [join(fixtures, "console-less-parent.mjs")], {
           detached: true,
-          stdio: ["ignore", "pipe", "inherit"],
+          stdio: ["ignore", "pipe", "pipe"],
         });
         let stdout = "";
+        let stderr = "";
         parent.stdout.on("data", (chunk: Buffer) => {
           stdout += chunk.toString("utf8");
         });
+        parent.stderr.on("data", (chunk: Buffer) => {
+          stderr += chunk.toString("utf8");
+        });
         parent.once("error", reject);
-        parent.once("close", () => resolve(stdout));
+        parent.once("close", (code) => {
+          if (code === 0 && stdout !== "") resolve(stdout);
+          else reject(new Error(`the console probe ended with code ${code} and no report:\n${stderr}`));
+        });
       });
       expect(JSON.parse(report)).toEqual({ kind: "ConsoleWindowClass", visible: false });
     },
