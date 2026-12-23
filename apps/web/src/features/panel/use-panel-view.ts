@@ -75,7 +75,8 @@ export async function fetchListing(
         ...(filter === undefined ? {} : { filter }),
       }),
     );
-    entries.push(...page.entries);
+    // One push per entry: spreading a page as arguments overflows the stack above about 120,000.
+    for (const entry of page.entries) entries.push(entry);
     if (page.complete || page.cursor === undefined) return entries;
     cursor = page.cursor;
   }

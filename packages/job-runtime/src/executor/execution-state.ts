@@ -74,7 +74,8 @@ export class ExecutionState {
         ...(cursor === undefined ? {} : { cursor }),
       });
       if (!page.ok) return page;
-      entries.push(...page.value.entries);
+      // One push per entry: spreading a page as arguments overflows the stack above about 120,000.
+      for (const entry of page.value.entries) entries.push(entry);
       cursor = page.value.complete ? undefined : page.value.cursor;
     } while (cursor !== undefined);
     return ok(entries);

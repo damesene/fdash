@@ -20,11 +20,21 @@
 type CharClass = "upper" | "lower" | "digit" | "other";
 
 const MARK = /\p{M}/u;
+/** Names of printable ASCII only take the fast path, which gives the same result without Unicode work. */
+const ASCII = /^[\x20-\x7e]*$/;
 
 function classOf(char: string): CharClass {
   if (/\p{Lu}/u.test(char)) return "upper";
   if (/\p{L}/u.test(char)) return "lower";
   if (/\p{N}/u.test(char)) return "digit";
+  return "other";
+}
+
+/** {@link classOf} of an ASCII character code: the Unicode classes restricted to ASCII. */
+function asciiClassOf(code: number): CharClass {
+  if (code >= 65 && code <= 90) return "upper";
+  if (code >= 97 && code <= 122) return "lower";
+  if (code >= 48 && code <= 57) return "digit";
   return "other";
 }
 
@@ -34,7 +44,7 @@ function foldChar(char: string): string {
 }
 
 function foldText(text: string): string {
-  return [...text].map(foldChar).join("");
+  return ASCII.test(text) ? text.toLowerCase() : [...text].map(foldChar).join("");
 }
 
 function startsWord(previous: CharClass, current: CharClass, next: CharClass): boolean {
@@ -47,6 +57,7 @@ function startsWord(previous: CharClass, current: CharClass, next: CharClass): b
 
 /** The folded name and the offsets in it where words start, ascending. */
 function foldName(name: string): { readonly text: string; readonly starts: readonly number[] } {
+  if (ASCII.test(name)) return foldAsciiName(name);
   const chars = [...name];
   // Classes of the characters that are not combining marks: a mark belongs to its base letter.
   const bases = chars.map((char, index) => ({ char, index })).filter(({ char }) => !MARK.test(char));
@@ -65,20 +76,48 @@ function foldName(name: string): { readonly text: string; readonly starts: reado
   return { text, starts };
 }
 
-/** Whether a display name matches a filter query; an empty or blank query matches every name. */
-export function matchesNameFilter(name: string, query: string): boolean {
+/** {@link foldName} of an ASCII name: one character per code unit, no marks, folding is lower case. */
+function foldAsciiName(name: string): { readonly text: string; readonly starts: readonly number[] } {
+  const starts: number[] = [];
+  let previous: CharClass = "other";
+  let current = name.length > 0 ? asciiClassOf(name.charCodeAt(0)) : "other";
+  for (let index = 0; index < name.length; index += 1) {
+    const next = index + 1 < name.length ? asciiClassOf(name.charCodeAt(index + 1)) : "other";
+    if (startsWord(previous, current, next)) starts.push(index);
+    previous = current;
+    current = next;
+  }
+  return { text: name.toLowerCase(), starts };
+}
+
+/**
+ * The filter for a query, prepared once for many names: `undefined` when the query is empty or
+ * blank (every name matches).
+ */
+export function nameFilter(query: string): ((name: string) => boolean) | undefined {
   const terms = query
     .split(/\s+/u)
     .filter((term) => term !== "")
     .map(foldText);
-  if (terms.length === 0) return true;
-  const folded = foldName(name);
-  if (!/\s/u.test(query)) return folded.text.includes(terms.join(""));
-  let from = 0;
-  for (const term of terms) {
-    const start = folded.starts.find((offset) => offset >= from && folded.text.startsWith(term, offset));
-    if (start === undefined) return false;
-    from = start + term.length;
+  if (terms.length === 0) return undefined;
+  if (!/\s/u.test(query)) {
+    const needle = terms.join("");
+    // A substring needs the folded text only, which for an ASCII name is its lower case.
+    return (name) => (ASCII.test(name) ? name.toLowerCase() : foldName(name).text).includes(needle);
   }
-  return true;
+  return (name) => {
+    const folded = foldName(name);
+    let from = 0;
+    for (const term of terms) {
+      const start = folded.starts.find((offset) => offset >= from && folded.text.startsWith(term, offset));
+      if (start === undefined) return false;
+      from = start + term.length;
+    }
+    return true;
+  };
+}
+
+/** Whether a display name matches a filter query; an empty or blank query matches every name. */
+export function matchesNameFilter(name: string, query: string): boolean {
+  return nameFilter(query)?.(name) ?? true;
 }

@@ -12,7 +12,7 @@ import {
   type TabState,
   type WorkspaceState,
 } from "../../workspace/workspace-state.ts";
-import { matchesNameFilter } from "./name-match.ts";
+import { nameFilter } from "./name-match.ts";
 
 export interface TabFilter {
   /** What the user typed; empty while the input is open without a query. */
@@ -63,5 +63,7 @@ export function reconcileFilters(state: FilterState, workspace: WorkspaceState):
 export function filterNarrowing(filter: TabFilter | undefined): ListingNarrowing | null {
   if (filter === undefined || filter.query.trim() === "") return null;
   const { query } = filter;
-  return { keeps: (row) => matchesNameFilter(row.displayName, query), serverFilter: query };
+  // Prepared once per query: a keystroke tests every row of the listing.
+  const matches = nameFilter(query) ?? (() => true);
+  return { keeps: (row) => matches(row.displayName), serverFilter: query };
 }

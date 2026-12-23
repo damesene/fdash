@@ -3,7 +3,7 @@ import {
   type DomainError,
   displayName,
   type Entry,
-  matchesNameFilter,
+  nameFilter,
   type Result,
   type UserIdentity,
   type VfsPath,
@@ -41,9 +41,9 @@ export class ListDirectory {
     const provider = await readableProvider(this.#deps, identity, dir);
     if (!provider.ok) return provider;
     const { filter } = options;
+    const matches = filter === undefined ? undefined : nameFilter(filter);
     const keep = (entry: Entry) =>
-      (options.showHidden || !entry.isHidden) &&
-      (filter === undefined || matchesNameFilter(displayName(entry.name), filter));
+      (options.showHidden || !entry.isHidden) && (matches === undefined || matches(displayName(entry.name)));
     if (filter === undefined) {
       const listing = await listPage(provider.value, dir, options, options.cursor);
       if (!listing.ok || options.showHidden) return listing;
@@ -86,7 +86,8 @@ async function filteredPage(
       cursor,
     );
     if (!page.ok) return page;
-    entries.push(...page.value.entries.filter(keep));
+    // One push per entry: spreading a page as arguments overflows the stack above about 120,000.
+    for (const entry of page.value.entries) if (keep(entry)) entries.push(entry);
     const enough = options.limit !== undefined && entries.length >= options.limit;
     if (page.value.complete || page.value.cursor === undefined || enough) {
       return { ok: true, value: { ...page.value, entries } };
