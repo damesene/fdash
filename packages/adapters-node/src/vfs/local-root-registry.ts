@@ -77,10 +77,12 @@ export class LocalRootRegistry implements RootRegistry {
             probed.get(root.id)?.caseSensitive ?? (platform !== "win32" && platform !== "darwin"),
           supportsSymlinks: probed.get(root.id)?.supportsSymlinks ?? posix,
           supportsPosixPermissions: probed.get(root.id)?.supportsPosixPermissions ?? posix,
-          nameRules:
-            root.windowsNames === true
-              ? defaultNameRules("win32")
-              : { ...defaultNameRules(platform), ...probed.get(root.id)?.nameRules },
+          nameRules: {
+            ...defaultNameRules(platform),
+            ...probed.get(root.id)?.nameRules,
+            // A declaration sets only the character rules; UTF-8 and length stay as probed.
+            ...(root.windowsNames === true ? { charset: "windows" as const } : {}),
+          },
         },
       };
     });

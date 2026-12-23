@@ -868,8 +868,9 @@ worker keeps them as a set while it runs.
 says which names a root takes. `LocalRootRegistry` starts from the platform (`defaultNameRules`:
 Linux POSIX without a UTF-8 requirement, macOS POSIX with it, Windows rules on win32), probes
 writable roots in their probe folder (`probeNameRules`: a name with `<` and `?`, one that is not
-UTF-8), and a root configured with `windowsNames: true` follows Windows rules whatever the probe
-found (a read-only root, a share that maps characters; in `FDASH_ROOTS` the suffix `:rw:windows`).
+UTF-8), and a root configured with `windowsNames: true` gets the Windows character rules whatever
+the probe found (a read-only root, a share that maps characters; in `FDASH_ROOTS` the suffix
+`:rw:windows`), its UTF-8 requirement and length staying as the platform and probe say.
 Mounts have no rules. In the worker,
 `TargetNames` (job-runtime) checks every name a copy or move would write during the scan phase,
 before any byte is written: a refused name becomes the question `invalidName` (source, target,

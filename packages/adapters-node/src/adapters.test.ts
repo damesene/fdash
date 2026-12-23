@@ -129,12 +129,14 @@ describe("LocalRootRegistry", () => {
       maxLength: 255,
     });
     expect(share.describeForWorker("nas")?.capabilities.nameRules?.charset).toBe("windows");
-    const declared = new LocalRootRegistry([
-      { id: "ro", path: "/mnt/ro", writable: false, windowsNames: true },
-    ]);
+    const declared = new LocalRootRegistry(
+      [{ id: "ro", path: "/mnt/ro", writable: false, windowsNames: true }],
+      "linux",
+    );
+    // The declaration sets the character rules only; Linux does not require UTF-8.
     expect(declared.list()[0]?.capabilities.nameRules).toEqual({
       charset: "windows",
-      requiresUtf8: true,
+      requiresUtf8: false,
       maxLength: 255,
     });
   });

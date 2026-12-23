@@ -65,7 +65,10 @@ describe("names the target cannot store, in a real worker", () => {
     const first = await untilStatus(core, id, ["waitingInput", "failed", "succeeded"]);
     expect(first.question?.kind).toBe("invalidName");
     // Asked in the scan phase: nothing is in the target yet.
-    expect(readdirSync(join(dir.path, "share"))).toEqual([]);
+    // (The root's startup probe may still have its own folder there.)
+    expect(readdirSync(join(dir.path, "share")).filter((name) => !name.startsWith(".fdash-probe-"))).toEqual(
+      [],
+    );
     const answered = new Set<string>();
     for (let view = first; view.job.status === "waitingInput"; ) {
       const question = view.question;
@@ -103,6 +106,9 @@ describe("names the target cannot store, in a real worker", () => {
     expect(!answered.ok && answered.error.code).toBe("VALIDATION_ERROR");
     unwrap(await core.useCases.cancelJob.execute(OWNER_IDENTITY, id));
     expect((await untilStatus(core, id, ["cancelled", "failed"])).job.status).toBe("cancelled");
-    expect(readdirSync(join(dir.path, "share"))).toEqual([]);
+    // (The root's startup probe may still have its own folder there.)
+    expect(readdirSync(join(dir.path, "share")).filter((name) => !name.startsWith(".fdash-probe-"))).toEqual(
+      [],
+    );
   }, 30_000);
 });

@@ -15,10 +15,11 @@ export const RootConfigSchema = z.strictObject({
   writable: z.boolean().default(true),
   label: z.string().min(1).optional(),
   /**
-   * The root follows Windows name rules (an SMB or NTFS volume): names with `< > : " \\ | ? *`,
-   * device names, a trailing dot or space and names that are not UTF-8 are found before a copy
-   * writes anything (G45). Writable roots are probed at startup; this declares it where the probe
-   * cannot tell (a read-only root, a share that maps such characters).
+   * The root follows the Windows character rules (an SMB or NTFS volume): names with
+   * `< > : " \\ | ? *`, device names and a trailing dot or space are found before a copy writes
+   * anything (G45). Writable roots are probed at startup; this declares it where the probe cannot
+   * tell (a read-only root, a share that maps such characters). Whether names must be UTF-8 stays
+   * as the platform and the probe say.
    */
   windowsNames: z.boolean().optional(),
 });
