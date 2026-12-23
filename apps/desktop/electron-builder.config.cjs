@@ -12,7 +12,7 @@ const electronVersion = JSON.parse(readFileSync(join(__dirname, "package.json"),
 
 /** @type {import("electron-builder").Configuration} */
 module.exports = {
-  appId: "io.github.damesene.fdash",
+  appId: "io.github.fdash-app.fdash",
   productName: "fdash",
   electronVersion,
   directories: { app: "stage/app", output: "release" },

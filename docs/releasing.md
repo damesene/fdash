@@ -120,7 +120,7 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
    a failed Windows build is left out of the draft). Each build installs the workspace and runs
    `tooling/desktop/package-desktop.mjs`: it builds, stages the bundled runtime
    (`tooling/desktop/stage-desktop.mjs`, as the Docker image does) and runs electron-builder (`apps/desktop/electron-builder.config.cjs`,
-   app id `io.github.damesene.fdash`).
+   app id `io.github.fdash-app.fdash`).
 4. `desktop-draft` creates a **draft pre-release** "fdash desktop <version> (preview)" with the
    files and generated notes that name the embedded core version
    (`node tooling/release/src/cli.ts notes desktop-v<version> --to HEAD` previews them).
@@ -170,7 +170,7 @@ auto-update, and builds for a second architecture per OS.
 1. **Repository in the organisation `fdash-app`**: transferred on 2026-12-24 (decisions-log), and
    every address in the repository names `fdash-app/fdash`; the Docker Hub image `damson/fdash`
    stays. GitHub redirects the old URLs. `tooling/architecture/src/repository-address.test.ts`
-   fails when a living file names the old address (history and the brief are its exceptions).
+   fails when a living file names the old address (history is its only exception).
    Still to do:
    - Check that the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` exist in the moved
      repository (the CLA workflow needs none but `GITHUB_TOKEN`).
@@ -186,11 +186,15 @@ auto-update, and builds for a second architecture per OS.
      git checkout -B dev origin/dev
      ```
 
-   The app id `io.github.damesene.fdash` of the desktop app
-   (`apps/desktop/electron-builder.config.cjs`) is an owner decision of its own: changing it later
-   makes a new app for the operating system (a new bundle id on macOS, a new AppUserModelID on
-   Windows, so pins and notification settings start afresh);
-   whether it follows the move is still open.
+   The desktop app id is `io.github.fdash-app.fdash` (owner, 2026-12-24;
+   `apps/desktop/electron-builder.config.cjs`). Keep it from the first release on: another id is a
+   new app for the operating system (the bundle id on macOS; on Windows the AppUserModelID and the
+   installer's registration, so pins and notification settings start afresh and an update no longer
+   replaces the installed app). The data folder does not depend on it (`<appData>/fdash`,
+   docs/architecture/desktop.md "Data").
+   A test build installed on Windows with the earlier id `io.github.damesene.fdash` is not replaced
+   by a build with the new one, although both install into the same folder by default: uninstall it
+   first (Settings, Apps). The uninstaller keeps the data folder, so settings and jobs stay.
 2. **Publish the npm packages** `@fdash-app/contracts` and then `@fdash-app/plugin-sdk`, same
    version, from a clean checkout (`pnpm publish` in each package, ADR-0035). The release
    workflow does not publish to npm.

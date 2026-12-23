@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 /**
  * The repository and its GHCR image are `fdash-app/fdash` since the transfer of 2026-12-24
  * (decisions-log). GitHub redirects the old address, so a leftover would go unnoticed; this test
- * finds it. The maintainer's account name alone (CLA.md, the desktop app id) is not an address.
+ * finds it. The maintainer's account name alone (CLA.md) is not an address.
  */
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 /** Written in two parts so that this file does not match itself. */
@@ -14,7 +14,6 @@ const OLD_ADDRESS = ["damesene", "fdash"].join("/");
 
 /** Files that may name the old address, each with its reason. */
 const EXCEPTIONS: Readonly<Record<string, string>> = {
-  "docs/brief.md": "changes only with the owner's approval",
   "docs/decisions-log.md": "history: entries are not rewritten",
   "docs/progress/m*-*.md": "history: milestone plans and reviews",
 };
