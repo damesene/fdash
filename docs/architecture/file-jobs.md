@@ -37,6 +37,11 @@ two items are the same.
   - Folders: a marker file in the target folder (or, before that exists, its parent) is looked up in
     every folder of the scan, before anything is made, and again in every folder walked while the
     contents go there. When an earlier operation makes the parent, the operation scans when it runs.
+  - A target folder that cannot be written (`PERMISSION_DENIED`, `ROOT_READ_ONLY`) gets no marker and
+    no new items. The merge goes on, and the first folders below it that source and target both have
+    and that accept a marker get one, so every folder written into is covered (`FolderMarkers`). If
+    none accepts one, nothing can be written; a merge that skips everything succeeds, and a move then
+    removes no source folder but fails with the refusal, because nothing shows that it is another one.
   - A resumed move probes the same way before it removes the source of a copy made earlier.
   - While the job waits for an answer no marker stands in the target; it comes back under a new name.
   - Markers are named and announced as partial files, so a killed worker's are cleaned up like them.
@@ -54,7 +59,7 @@ two items are the same.
 
 A step has one of three recorded states (`job_steps`, schema version 7): `started`, `done`, `skipped`.
 Before it changes anything, the worker sends the step's target and an intent (domain `StepIntent`:
-kind, size, time and identity of the source, and `lookalike` when the target already held an item
+kind, size, time, identity and creation time of the source, and `lookalike` when the target already held an item
 like it) as `stepsIntended`, and waits for `intentsRecorded`, sent when SQLite has it. Steps that ended
 go out before new intents, on the same ordered channel, so what a step did is stored before a later
 one uses its names again (`one` renamed to `three`, then `two` to `one`). A delete after another kind
@@ -75,11 +80,16 @@ A resumed job reads the recorded steps first (`remainingOf`):
 | `started` | anything else                                               | decided and done afresh                                   |
 | nothing   | source gone                                                 | `NOT_FOUND`                                               |
 
-The target proves a step when it has the source's identity while the source is gone (a rename), or
-its kind, size and time (within 2 s, for FAT) unless `lookalike` was recorded. For the lookalikes of a
+The target proves a step when it is the source itself while the source is gone (a rename), or has its
+kind, size and time (within 2 s, for FAT) unless `lookalike` was recorded. An equal identity alone does
+not make it the source, because ext4 and others give the number of a deleted file to the next new one:
+the creation time (`Entry.born`) must be equal too, which also proves a file renamed and edited later.
+Where one of the two is not known, kind, size and time must be equal instead. A creation time is known
+only when it is neither 0 nor the change time, which Node reports where a filesystem keeps none. For the lookalikes of a
 group a second record, `copied`, is made after the sync and before the sources go; with it the copy
 counts again. A rename over a lookalike on a filesystem without identities stays unproven. When nothing can be
-proved the job fails or repeats the step; it never reports success by a guess. A retry
+proved the job fails or repeats the step; it never reports success by a guess (a renamed and
+then edited file without a known creation time is such a failure). A retry
 (`RetryJob`) leaves an operation out by the same evidence, and one recorded as `done` also when its
 source's path holds an item again.
 
