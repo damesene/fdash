@@ -14,6 +14,8 @@ COPY plugins ./plugins
 COPY tooling ./tooling
 COPY templates/plugin/package.json ./templates/plugin/package.json
 COPY tsconfig.json turbo.json ./
+# Shipped with the runtime (ADR-0030; the staging's check-stage refuses a tree without them).
+COPY LICENSE THIRD-PARTY-NOTICES.md ./
 # The pnpm store lives in a build cache, never in a layer; the second install reuses it offline.
 RUN --mount=type=cache,id=fdash-pnpm-store,target=/pnpm-store \
     pnpm install --frozen-lockfile --store-dir /pnpm-store
