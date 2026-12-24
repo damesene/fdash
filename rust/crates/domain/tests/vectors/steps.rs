@@ -1,6 +1,9 @@
 //! Steps and what a resumed job decides from its records.
 
-use fdash_domain::{Entry, EntryKind, IntendedStep, ItemMark, StepIntent, StepRef};
+use fdash_domain::{
+    Entry, EntryKind, IntendedStep, ItemMark, JobStep, JobStepStatus, RecordedOutcome, StepIntent,
+    StepRef, Symlink, ended_outcome, is_same_item, looks_copied,
+};
 use fdash_json::Json;
 
 use crate::calls::replay;
@@ -21,6 +24,28 @@ fn answer(function: &str, input: &Json) -> Json {
             let [operation, relative] = arguments(input);
             StepRef::new(index(operation), &names(relative)).json()
         }
+        "parseStepRef" => {
+            let parts = StepRef::from_recorded(text(input)).parts();
+            let parts = parts.map(|(operation_index, relative)| {
+                object([
+                    ("operationIndex", some(&operation_index)),
+                    ("relative", some(&relative)),
+                ])
+            });
+            parts.unwrap_or(Json::Null)
+        }
+        "endedOutcome" => {
+            let [ended, begun] = arguments(input);
+            ended_outcome(&step(ended), nullable(begun, intent).as_ref()).json()
+        }
+        "likeness" => {
+            let [before, now] = arguments(input);
+            let (before, now) = (entry(before), entry(now));
+            object([
+                ("copied", some(&looks_copied(&before, &now))),
+                ("same", some(&is_same_item(&before, &now))),
+            ])
+        }
         "stepIntent" => {
             let [source, replaced] = arguments(input);
             StepIntent::new(&entry(source), nullable(replaced, entry).as_ref()).json()
@@ -32,10 +57,14 @@ fn answer(function: &str, input: &Json) -> Json {
             let (target, source) = (target.as_ref(), source.as_ref());
             let renamed = target.is_some_and(|target| recorded.was_renamed(target, source));
             let unchanged = target.is_some_and(|target| recorded.source.is_unchanged(target));
+            let marked = target.is_some_and(|target| recorded.source.is_marked_item(target));
+            let other = target.is_some_and(|target| recorded.source.may_be_other_item(target));
             object([
                 ("landed", some(&recorded.has_landed(target, source))),
                 ("renamed", some(&renamed)),
                 ("unchanged", some(&unchanged)),
+                ("marked", some(&marked)),
+                ("other", some(&other)),
             ])
         }
         _ => panic!("unknown function {function}"),
@@ -51,11 +80,26 @@ fn entry(json: &Json) -> Entry {
         mtime_ms: mark.mtime_ms,
         mode: None,
         is_hidden: flag(field(json, "isHidden")),
-        symlink: None,
+        symlink: option(json, "symlink").map(|link| Symlink {
+            target: option(link, "target").map(path),
+        }),
         child_count: None,
         identity: mark.identity,
         born: mark.born,
         born_uncertain: mark.born_uncertain,
+    }
+}
+
+fn step(json: &Json) -> JobStep {
+    JobStep {
+        seq: count(field(json, "seq")),
+        operation_index: index(field(json, "operationIndex")),
+        step_ref: StepRef::from_recorded(text(field(json, "ref"))),
+        source: option(json, "source").map(path),
+        target: option(json, "target").map(path),
+        status: value(JobStepStatus::from_text, field(json, "status")),
+        bytes: count(field(json, "bytes")),
+        error_code: None,
     }
 }
 
@@ -87,6 +131,21 @@ impl ToJson for IntendedStep {
             ("source", some(&self.source)),
             ("target", some(&self.target)),
             ("intent", some(&self.intent)),
+        ])
+    }
+}
+
+impl ToJson for RecordedOutcome {
+    fn json(&self) -> Json {
+        let (status, target, intent) = match self {
+            Self::Done { target, intent } => ("done", target.as_ref(), intent.as_ref()),
+            Self::Skipped => ("skipped", None, None),
+            Self::Started { target, intent } => ("started", Some(target), Some(intent)),
+        };
+        object([
+            ("status", Some(status.into())),
+            ("target", optional(target)),
+            ("intent", optional(intent)),
         ])
     }
 }
