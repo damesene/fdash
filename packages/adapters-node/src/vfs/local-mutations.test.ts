@@ -22,6 +22,7 @@ import {
   VfsPath,
 } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FILE_CALLS } from "../test-support/file-calls.ts";
 import { POSIX_NAMES, SYMLINKS } from "../test-support/platform.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { LocalRootRegistry, probeWritableRoot } from "./local-root-registry.ts";
@@ -44,7 +45,7 @@ async function* chunks(...parts: string[]): ByteSource {
 
 const code = (result: { ok: boolean; error?: { code: string } }) => (result.ok ? "ok" : result.error?.code);
 
-describe("LocalVfsProvider mutations", () => {
+describe.each(FILE_CALLS)("LocalVfsProvider mutations ($calls calls)", ({ fs }) => {
   let temp: TempDir;
   let dir: string;
   let outside: string;
@@ -57,7 +58,7 @@ describe("LocalVfsProvider mutations", () => {
     mkdirSync(join(dir, "docs"), { recursive: true });
     mkdirSync(outside);
     writeFileSync(join(dir, "docs", "a.txt"), "a");
-    provider = new LocalVfsProvider({ root: VfsPath.root(rootId), osPath: dir, capabilities });
+    provider = new LocalVfsProvider({ root: VfsPath.root(rootId), osPath: dir, capabilities, fs: fs() });
   });
 
   afterEach(() => temp.remove());

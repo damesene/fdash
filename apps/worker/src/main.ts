@@ -3,6 +3,7 @@ import {
   FetchHttpClient,
   ForkProcessLauncher,
   LocalRootRegistry,
+  synchronousFsFor,
 } from "@fdash-app/adapters-node";
 import { WorkerRuntime } from "@fdash-app/job-runtime";
 
@@ -44,7 +45,7 @@ new WorkerRuntime({
   // Plugin tasks' `http.fetch` (brief 8.8): the worker makes the request, the sandbox has no network.
   http: new FetchHttpClient(),
   // Capabilities were probed by the server; the worker uses them as they are.
-  roots: (roots) =>
+  roots: (roots, files) =>
     new LocalRootRegistry(
       roots.map((root) => ({
         id: root.id,
@@ -53,5 +54,6 @@ new WorkerRuntime({
       })),
       process.platform,
       new Map(roots.map((root) => [root.id, root.capabilities])),
+      files.synchronous ? synchronousFsFor(files.onSlow) : undefined,
     ),
 }).start();

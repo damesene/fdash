@@ -155,5 +155,6 @@ pub(super) fn start_message(job: WorkerJob, options: &WorkerPoolOptions) -> Supe
     SupervisorToWorker::Start(SupervisorToWorkerStart {
         job,
         heartbeat_interval_ms: options.limits.heartbeat_interval_ms(),
+        synchronous_file_calls: options.synchronous_file_calls,
     })
 }

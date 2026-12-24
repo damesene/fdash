@@ -227,6 +227,7 @@ pub(crate) fn options(
         clock: Arc::new(FakeClock::new(1)),
         limits: WorkerLimits::default(),
         verify_cross_device_move_with_checksum: false,
+        synchronous_file_calls: true,
         orphans: Some(Arc::new(OneOrphan)),
         plugins: None,
     }

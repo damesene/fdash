@@ -11,7 +11,10 @@ use crate::conflict::ConflictPolicy;
 use crate::errors::{DomainError, DomainErrorCode};
 use crate::ids::{JobId, PlanId};
 use crate::job::{Job, JobKind, JobStatus};
+use crate::job_step::StepRef;
+use crate::operation::Operation;
 use crate::plan::Plan;
+use crate::step_intent::{BegunStep, IntendedStep};
 
 /// The plan of a job that can be retried now: a failed plan job.
 pub fn check_retryable(job: &Job) -> Result<&Arc<Plan>, DomainError> {
@@ -63,6 +66,39 @@ pub fn build_retry_plan(
         id,
         conflict_policy: retry_conflict_policy(failed.conflict_policy),
         ..left
+    })
+}
+
+/// What the retry gets from the failed run's records: the steps it began, under the numbers their
+/// operations have in the retry's plan ([`build_retry_plan`] with the same `done`). So the retry
+/// judges them as a resumed job does: a move that copied a file completely ends by removing the
+/// source, and nothing without that proof is removed. A plugin operation runs again from its start.
+pub fn carried_steps(
+    failed: &Plan,
+    done: &BTreeSet<usize>,
+    begun: &[BegunStep],
+) -> Vec<IntendedStep> {
+    begun
+        .iter()
+        .filter_map(|step| carried_step(failed, done, step))
+        .collect()
+}
+
+fn carried_step(failed: &Plan, done: &BTreeSet<usize>, step: &BegunStep) -> Option<IntendedStep> {
+    // A ref this version cannot read proves nothing.
+    let (index, relative) = step.step_ref.parts()?;
+    let operation = failed.operations.get(index)?;
+    if done.contains(&index) || matches!(operation, Operation::Plugin(_)) {
+        return None;
+    }
+    let operation_index = index - done.range(..index).count();
+    let from = operation.sources().first().unwrap_or(&step.target);
+    Some(IntendedStep {
+        operation_index,
+        step_ref: StepRef::new(operation_index, &relative),
+        source: from.descendant(&relative),
+        target: step.target.clone(),
+        intent: step.intent.clone(),
     })
 }
 

@@ -83,7 +83,9 @@ export {
   planLabel,
 } from "./job-label.ts";
 export {
+  type BegunStep,
   buildRetryPlan,
+  carriedSteps,
   checkRetryable,
   markRetried,
   removesSource,

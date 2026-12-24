@@ -3,6 +3,7 @@ import {
   type DomainError,
   domainError,
   err,
+  type IntendedStep,
   type Job,
   type JobId,
   markRetried,
@@ -97,9 +98,14 @@ export class JobDrafts {
 
   /**
    * A failed job's retry (`JobScheduler.retry`): marks the failed job `retriedAs`, then saves and
-   * queues the new job; when the new job cannot be saved the mark is taken back.
+   * queues the new job with the steps it carries over; when the new job cannot be saved the mark is
+   * taken back.
    */
-  async retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>> {
+  async retry(
+    failedId: JobId,
+    retry: Job,
+    carried: readonly IntendedStep[],
+  ): Promise<Result<Job, DomainError>> {
     const current = this.#host.current(failedId);
     const failed = current === undefined ? await this.#saver.load(failedId) : ok(current);
     if (!failed.ok) return failed;
@@ -117,6 +123,13 @@ export class JobDrafts {
     if (!saved.ok) {
       await this.#saver.save(failed.value);
       return saved;
+    }
+    const kept = carried.length === 0 ? ok() : await this.#deps.jobs.saveIntents(retry.id, carried);
+    if (!kept.ok) {
+      await this.#deps.jobs.delete(retry.id);
+      this.#deps.events.publish({ type: "job.removed", jobId: retry.id, ownerId: retry.ownerId });
+      await this.#saver.save(failed.value);
+      return kept;
     }
     await this.#host.enqueue(retry);
     return ok(this.#host.current(retry.id) ?? retry);

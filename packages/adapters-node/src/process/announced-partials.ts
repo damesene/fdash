@@ -12,6 +12,12 @@ import {
   type Result,
   type VfsPath,
 } from "@fdash-app/domain";
+import type { PoolTimers } from "./worker-pool-options.ts";
+
+/** How long the end of a job waits for the removal; a working disk needs a fraction of it. */
+const REMOVAL_LIMIT_MS = 10_000;
+
+type Timers = Pick<PoolTimers, "setTimeout" | "clearTimeout">;
 
 /**
  * Partial files a job's worker announced by `stepStarted` whose step has not been reported done,
@@ -62,9 +68,27 @@ export class AnnouncedPartials {
   /**
    * Removes every partial file still recorded (the running step's, and those of steps finished but
    * still waiting in the worker's batch, already renamed: `NOT_FOUND`) after the worker ended.
+   * A disk that hangs, often why the worker was killed, does not answer this either: after a while
+   * the job ends without it, so the user can retry it. Answers the files that may still be there: the
+   * removal goes on when the disk is back, but this process may be gone by then.
    */
-  async removeAll(roots: RootRegistry, logger: Logger): Promise<void> {
-    for (const partial of this.#partials.values()) {
+  async removeAll(roots: RootRegistry, logger: Logger, timers: Timers): Promise<readonly VfsPath[]> {
+    let timer: unknown;
+    const late = new Promise<"late">((resolve) => {
+      timer = timers.setTimeout(() => resolve("late"), REMOVAL_LIMIT_MS);
+    });
+    const ended = await Promise.race([this.#removeAll(roots, logger), late]);
+    timers.clearTimeout(timer);
+    if (ended === "late") {
+      logger.warn("The disk does not answer; partial files of a killed worker may stay for now", {
+        jobId: this.#job.id,
+      });
+    }
+    return [...this.#partials.values()];
+  }
+
+  async #removeAll(roots: RootRegistry, logger: Logger): Promise<void> {
+    for (const [ref, partial] of [...this.#partials]) {
       const provider = roots.provider(partial.rootId);
       const removed = provider.ok ? await provider.value.remove(partial, { recursive: false }) : provider;
       if (!removed.ok && removed.error.code !== "NOT_FOUND") {
@@ -72,8 +96,9 @@ export class AnnouncedPartials {
           jobId: this.#job.id,
           code: removed.error.code,
         });
+        continue;
       }
+      this.#partials.delete(ref);
     }
-    this.#partials.clear();
   }
 }

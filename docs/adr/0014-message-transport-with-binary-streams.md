@@ -91,6 +91,8 @@ Worker protocol 10 (2026-12-23): steps are recorded before they begin. The worke
 each step's state (`done`, `skipped`, or `started` with its target and intent) instead of a ref.
 docs/architecture/file-jobs.md describes the rules.
 
+Worker protocol 11 (2026-12-23): `start` carries `synchronousFileCalls` (ADR-0039).
+
 ## Amendment 2026-12-23: the desktop app's Electron links
 
 The desktop app (ADR-0006) links its main process, the core's utility process and its windows

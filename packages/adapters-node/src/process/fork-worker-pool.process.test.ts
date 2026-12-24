@@ -171,6 +171,7 @@ function setup(
     logger,
     timers,
     heartbeatIntervalMs: 2_000,
+    synchronousFileCalls: true,
     heartbeatTimeoutMs: 15_000,
     cancelGraceMs: 5_000,
     killGraceMs: 3_000,
@@ -223,6 +224,7 @@ describe("ForkWorkerPool", () => {
     expect(received[0]).toMatchObject({
       type: "start",
       heartbeatIntervalMs: 2_000,
+      synchronousFileCalls: true,
       job: {
         kind: "plan",
         id: "job-1",
@@ -593,6 +595,31 @@ describe("ForkWorkerPool", () => {
     await pool.cleanupDone();
   });
 
+  it.each(["succeeded", "failed"] as const)(
+    "removes files left by ended jobs in a cleanup worker no job waits for: %s",
+    async (status) => {
+      const { pool, job, specs, events } = setup();
+      const file = p("/media/out/.fdash-partial-job-1-7");
+      const removed = pool.removeLeftFiles([{ jobId: job.id, files: [file] }]);
+      const cleaner = cleanupProcess(specs);
+      const received: unknown[] = [];
+      cleaner.worker.onMessage((message) => received.push(message));
+      cleaner.worker.send({ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION });
+      await settle();
+      const places = [{ dir: toPathDto(p("/media/out")), deep: false }];
+      expect(received[0]).toMatchObject({ job: { kind: "cleanup", jobs: [{ jobId: "job-1", places }] } });
+      const handle = unwrap(
+        pool.start({ job, recordedSteps: NO_RECORDED_STEPS }, (event) => events.push(event)),
+      );
+      expect(specs).toHaveLength(2);
+      cleaner.worker.send({ type: "result", status });
+      await settle();
+      cleaner.exit(0);
+      expect(await removed).toBe(status === "succeeded");
+      await handle.kill();
+    },
+  );
+
   it("ends a job cancelled while it waits for the cleanup worker without starting it", async () => {
     const { pool, job, specs, events } = setup();
     await pool.cleanupOrphans([job]);
@@ -699,6 +726,7 @@ describe("ForkWorkerPool with a real process", () => {
       logger: new RecordingLogger(),
       timers: SYSTEM_POOL_TIMERS,
       heartbeatIntervalMs: 2_000,
+      synchronousFileCalls: true,
       heartbeatTimeoutMs: 20_000,
       cancelGraceMs: 5_000,
       killGraceMs: 3_000,
@@ -765,8 +793,20 @@ describe("removePartialFiles", () => {
       .seedFile("/out/shown/.fdash-partial-job-1-3", "not searched");
     const places = ["a%3Ab", "show"].map((name) => ({ dir: p(`/media/out/${name}`), deep: true }));
     const roots = new InMemoryRootRegistry([media]);
-    expect(await removePartialFiles(roots, "job-1" as JobId, places)).toBe(2);
+    expect(await removePartialFiles(roots, "job-1" as JobId, places)).toEqual({ removed: 2, complete: true });
     expect(media.exists("/out/shown/.fdash-partial-job-1-3")).toBe(true);
+  });
+
+  it("says when a folder does not answer, and not when it is gone", async () => {
+    const media = new InMemoryVfs({ rootId: "media" as never, clock: new FakeClock(1) }).seedDir("/out");
+    const roots = new InMemoryRootRegistry([media]);
+    const gone = { dir: p("/media/gone"), deep: false };
+    expect(await removePartialFiles(roots, "job-1" as JobId, [gone])).toEqual({ removed: 0, complete: true });
+    const unknown = { dir: p("/usb/out"), deep: false };
+    expect(await removePartialFiles(roots, "job-1" as JobId, [unknown])).toMatchObject({ complete: false });
+    media.list = async () => err(domainError("IO_ERROR", "Simulated"));
+    const out = { dir: p("/media/out"), deep: false };
+    expect(await removePartialFiles(roots, "job-1" as JobId, [out])).toMatchObject({ complete: false });
   });
 
   it("removes only partial files of the job, next to targets and below copied folders", async () => {
@@ -788,7 +828,7 @@ describe("removePartialFiles", () => {
       { dir: p("/media/out"), deep: false },
       { dir: p("/media/out/tree"), deep: true },
     ]);
-    expect(removed).toBe(3);
+    expect(removed).toEqual({ removed: 3, complete: true });
     const names = unwrap(await media.list(p("/media/out")))
       .entries.map((entry) => entry.name)
       .sort();

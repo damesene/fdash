@@ -1,6 +1,6 @@
-import type { Stats } from "node:fs";
-import { lstat, readlink } from "node:fs/promises";
+import type { BigIntStats } from "node:fs";
 import { dirname } from "node:path";
+import type { FsCalls } from "./fs-calls.ts";
 import { isInside, joinOs, SEPARATOR, splitOs } from "./os-path.ts";
 
 /** Links followed by {@link leadsOutside} before it gives up and answers "outside" (the safe side). */
@@ -15,8 +15,8 @@ const DOT_DOT = Buffer.from("..");
  * lies outside. Used to answer `OUTSIDE_ROOT` instead of `NOT_FOUND` or `PERMISSION_DENIED`, which
  * would tell what exists outside the root (M1-05).
  */
-export function leadsOutside(realRoot: Buffer, names: readonly Buffer[]): Promise<boolean> {
-  return walk(realRoot, realRoot, names, MAX_LINK_HOPS);
+export function leadsOutside(fs: FsCalls, realRoot: Buffer, names: readonly Buffer[]): Promise<boolean> {
+  return walk(fs, realRoot, realRoot, names, MAX_LINK_HOPS);
 }
 
 /**
@@ -25,6 +25,7 @@ export function leadsOutside(realRoot: Buffer, names: readonly Buffer[]): Promis
  * `realRoot` before it ends at something missing. Too many links count as outside.
  */
 async function walk(
+  fs: FsCalls,
   realRoot: Buffer,
   start: Buffer,
   names: readonly Buffer[],
@@ -38,9 +39,9 @@ async function walk(
       ? Buffer.from(dirname(current.toString("latin1")), "latin1")
       : joinOs(current, name);
     if (!isInside(next, realRoot)) return true;
-    let stats: Stats;
+    let stats: BigIntStats;
     try {
-      stats = await lstat(next);
+      stats = await fs.lstat(next);
     } catch {
       return false; // Missing inside the root: an ordinary NOT_FOUND.
     }
@@ -49,16 +50,16 @@ async function walk(
       continue;
     }
     if (hops <= 0) return true;
-    const target = await readlink(next, { encoding: "buffer" }).catch(() => undefined);
+    const target = await fs.readlink(next).catch(() => undefined);
     if (target === undefined) return true;
     const remaining = names.slice(index + 1);
     if (target.at(0) !== SEPARATOR[0]) {
-      return walk(realRoot, current, [...splitOs(target), ...remaining], hops - 1);
+      return walk(fs, realRoot, current, [...splitOs(target), ...remaining], hops - 1);
     }
     // An absolute target: outside unless it names the root's real path or something below it.
     if (!isInside(target, realRoot)) return true;
     const below = splitOs(target.subarray(realRoot.length));
-    return walk(realRoot, realRoot, [...below, ...remaining], hops - 1);
+    return walk(fs, realRoot, realRoot, [...below, ...remaining], hops - 1);
   }
   return false;
 }

@@ -4,6 +4,7 @@ import { failure, job, jobIds, template } from "./job-maker.ts";
 import type { DomainMaker } from "./maker.ts";
 import { domainCalls, type Many } from "./plain.ts";
 import { plan } from "./plan-maker.ts";
+import { recordedStep } from "./step-calls.ts";
 
 const isCaseSensitive = (key: domain.RootKey) => key !== "backup";
 
@@ -71,6 +72,16 @@ function transition(maker: DomainMaker): readonly [domain.Job, domain.JobStatus,
   return [value, maker.random.pick(allowed ? next : domain.JOB_STATUSES), maker.random.chance(0.8)];
 }
 
+type Carried = readonly [domain.Plan, readonly number[], readonly domain.RecordedStep[]];
+
+function carried(maker: DomainMaker): Carried {
+  const failed = plan(maker);
+  const steps = maker.list(4, () => recordedStep(maker, failed.operations.length));
+  return [failed, maker.list(2, () => maker.random.below(3)), steps];
+}
+
+const isBegun = (step: domain.RecordedStep): step is domain.BegunStep => step.status === "started";
+
 function retryCalls(many: Many): Calls[] {
   return [
     domainCalls(
@@ -82,6 +93,9 @@ function retryCalls(many: Many): Calls[] {
       "buildRetryPlan",
       many("retries", (maker) => [plan(maker), maker.list(3, () => maker.random.below(3))] as const),
       ([value, done]) => domain.buildRetryPlan(value, "plan-4" as domain.PlanId, new Set(done)),
+    ),
+    domainCalls("carriedSteps", many("carried", carried, 4), ([value, done, steps]) =>
+      domain.carriedSteps(value, new Set(done), steps.filter(isBegun)),
     ),
     domainCalls(
       "markRetried",

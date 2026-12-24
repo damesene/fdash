@@ -49,6 +49,7 @@ async fn the_worker_gets_its_job_marker_and_its_job_after_ready() {
         r#""osPath":"/data/media""#,
         r#""recordedSteps":[]"#,
         r#""heartbeatIntervalMs":2000"#,
+        r#""synchronousFileCalls":true"#,
     ] {
         assert!(start.contains(part), "{part} in {start}");
     }

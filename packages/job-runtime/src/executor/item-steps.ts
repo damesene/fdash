@@ -10,7 +10,8 @@ import {
 import type { ExecutionState } from "./execution-state.ts";
 import { copyFile, putInPlace } from "./file-copy.ts";
 import type { PlacedTarget } from "./folder-views.ts";
-import type { StepEnd } from "./step-window.ts";
+import type { AmendIntent, StepEnd } from "./step-window.ts";
+import { makeTemporary } from "./temporary-file.ts";
 
 /**
  * Renames an item, in its root or to another one on the same device. `UNSUPPORTED` when no rename
@@ -33,6 +34,7 @@ export async function takeItem(
   target: PlacedTarget,
   partial: VfsPath | undefined,
   rename: boolean,
+  amend: AmendIntent,
 ): Promise<Result<StepEnd, DomainError>> {
   if (rename) {
     const renamed = await renameTo(state, entry.path, target);
@@ -52,7 +54,7 @@ export async function takeItem(
   if (partial === undefined) return err(invalidTarget(target.to));
   const copied =
     entry.kind === "file"
-      ? await copyFile(state, entry, partial, target)
+      ? await copyFile(state, entry, partial, target, amend)
       : await copyLink(state, entry, partial, target);
   return copied.ok ? ok("copied") : copied;
 }
@@ -82,8 +84,9 @@ async function copyLink(
   if (!provider.ok) return provider;
   const linkTarget = entry.symlink?.target;
   if (linkTarget === undefined) return err(domainError("NOT_FOUND", "The link leads nowhere"));
-  await provider.value.remove(partial, { recursive: false });
-  const linked = await provider.value.symlink(partial, linkTarget);
+  const linked = await makeTemporary(provider.value, partial, () =>
+    provider.value.symlink(partial, linkTarget),
+  );
   return linked.ok ? putInPlace(state, entry.path, partial, target) : linked;
 }
 

@@ -9,6 +9,7 @@ import type {
   Result,
   StepRef,
   UserId,
+  VfsPath,
 } from "@fdash-app/domain";
 import type { JobReport } from "../plugins.ts";
 
@@ -45,6 +46,12 @@ export interface JobLogEntry {
   readonly message: string;
 }
 
+/** Temporary files of a job that has ended which could not be removed yet. */
+export interface LeftFiles {
+  readonly jobId: JobId;
+  readonly files: readonly VfsPath[];
+}
+
 /**
  * Durable storage of jobs, their completed steps and logs. Only the server process holds an
  * implementation (single writer).
@@ -72,8 +79,8 @@ export interface JobRepository {
   saveIntents(jobId: JobId, steps: readonly IntendedStep[]): Promise<Result<void, DomainError>>;
 
   /**
-   * One page of the steps already done or skipped, and of those begun without a recorded end, used
-   * to resume an interrupted job (F-07): ascending by ref, the refs after `page.after`, at most
+   * One page of the steps already done or skipped, and of those begun without a recorded end or
+   * failed after their intent was saved (both `started`), used to resume or retry a job (F-07): ascending by ref, the refs after `page.after`, at most
    * `page.limit`. A job of millions of steps is read page by page, never as one list. Keyset paging:
    * steps saved between two calls appear in a later page only when they sort after `after`.
    */
@@ -82,7 +89,6 @@ export interface JobRepository {
   /** Appends log lines; the store caps the number kept per job. */
   appendLogs(jobId: JobId, entries: readonly JobLogEntry[]): Promise<Result<void, DomainError>>;
 
-  /** Removes a job with its steps and logs. Missing job: `NOT_FOUND`. */
   /**
    * Stores the report a plugin task produced, once, before the job is saved as finished. It is
    * removed with the job.
@@ -92,6 +98,17 @@ export interface JobRepository {
   /** The report of a job; `NOT_FOUND` when it has none. */
   report(jobId: JobId): Promise<Result<JobReport, DomainError>>;
 
+  /**
+   * Remembers temporary files of a job that has ended, for the next start. They are kept when the job
+   * is deleted, until `forgetLeftFiles`.
+   */
+  saveLeftFiles(left: LeftFiles): Promise<Result<void, DomainError>>;
+
+  leftFiles(): Promise<Result<readonly LeftFiles[], DomainError>>;
+
+  forgetLeftFiles(jobIds: readonly JobId[]): Promise<Result<void, DomainError>>;
+
+  /** Removes a job with its steps and logs. Missing job: `NOT_FOUND`. */
   delete(id: JobId): Promise<Result<void, DomainError>>;
 
   /**

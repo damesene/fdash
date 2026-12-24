@@ -5,9 +5,9 @@ use std::sync::Arc;
 use fdash_adapters::process::{
     PartialFilePlace, RemovedPartials, partial_file_places, remove_partial_files,
 };
-use fdash_application::ports::BlockingVfs as _;
+use fdash_application::ports::{BlockingRoots, BlockingVfs, RenameOptions};
 use fdash_application::testing::{FakeClock, InMemoryRootRegistry, InMemoryVfs, test_path};
-use fdash_domain::{JobId, NameCharset, NameRules, Operation};
+use fdash_domain::{DomainError, JobId, NameCharset, NameRules, Operation, RootId, VfsPath};
 
 use super::harness::plan_job;
 
@@ -102,4 +102,47 @@ fn a_folder_that_is_gone_is_clean_and_one_out_of_reach_is_not() {
     media.seed_dir("/out");
     assert_eq!(remove(&media, &[place("/media/gone", false)]), removed(0));
     assert!(!remove(&media, &[place("/usb/out", false)]).complete);
+}
+
+/// One folder tree for every root id, which refuses the paths of other roots: a disk that is there and
+/// cannot be read.
+#[derive(Debug)]
+struct Unreadable(InMemoryRootRegistry);
+
+impl BlockingRoots for Unreadable {
+    fn provider(&self, _: &RootId) -> Result<Arc<dyn BlockingVfs>, DomainError> {
+        self.0.provider(test_path("/media").root_id())
+    }
+
+    fn same_device(&self, a: &VfsPath, b: &VfsPath) -> bool {
+        self.0.same_device(a, b)
+    }
+
+    fn same_entry(&self, a: &VfsPath, b: &VfsPath) -> Result<bool, DomainError> {
+        self.0.same_entry(a, b)
+    }
+
+    fn rename_across_roots(
+        &self,
+        from: &VfsPath,
+        to: &VfsPath,
+        options: &RenameOptions,
+    ) -> Result<(), DomainError> {
+        self.0.rename_across_roots(from, to, options)
+    }
+}
+
+#[test]
+fn a_folder_that_cannot_be_read_and_a_file_that_cannot_be_removed_are_told() {
+    let roots = Unreadable(InMemoryRootRegistry::new([Arc::new(memory())]));
+    let job = JobId::parse("job-1").expect("an id");
+    let left = remove_partial_files(&roots, &job, &[place("/usb/out", false)]);
+    let complete = false;
+    let removed = 0;
+    assert_eq!(left, RemovedPartials { removed, complete });
+
+    let media = Arc::new(memory().with_capabilities(|capabilities| capabilities.writable = false));
+    media.seed_file("/out/.fdash-partial-job-1-1", "x");
+    let left = remove(&media, &[place("/media/out", false)]);
+    assert_eq!(left, RemovedPartials { removed, complete });
 }

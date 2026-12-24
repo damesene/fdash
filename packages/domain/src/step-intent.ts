@@ -85,6 +85,9 @@ export function stepIntent(source: Entry, replaced: Entry | undefined): StepInte
  * put there. `source` is what the source's path holds now. The source itself at the target proves a
  * rename once it has left its path; while it is still there, the target is another hard link of the
  * same file.
+ *
+ * Kind, size and time alone are a likeness, which a file of the user's can have too: while the source
+ * is there, compare the contents before removing it or leaving the step out.
  */
 export function stepLanded(
   intent: StepIntent,

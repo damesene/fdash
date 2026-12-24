@@ -17,6 +17,7 @@ describe("FdashConfigSchema", () => {
         cancelGraceSeconds: 5,
         heartbeatTimeoutSeconds: 15,
         verifyCrossDeviceMoveWithChecksum: false,
+        synchronousFileCalls: true,
       },
       plans: { ttlMinutes: 30, maxPerUser: 50, maxTotalMegabytes: 50, maxWriteFileKilobytes: 1024 },
       uploads: { maxFileMegabytes: 4096 },

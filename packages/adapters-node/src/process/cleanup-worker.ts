@@ -12,6 +12,7 @@ export interface CleanupWorkerOptions {
     clearTimeout(handle: unknown): void;
   };
   readonly heartbeatIntervalMs: number;
+  readonly synchronousFileCalls: boolean;
   readonly heartbeatTimeoutMs: number;
   /**
    * The longest the cleanup may take (R-B1). A walk stuck in a blocked file system call keeps
@@ -28,14 +29,14 @@ export interface CleanupWorkerOptions {
  * server restart are searched and removed there, not in the server (principle 3), and the server
  * listens meanwhile (brief 14 item 9). Supervised like a job worker: every message validated, the
  * heartbeat timeout enforced, killed on a protocol error. Resolves when the process has ended,
- * whatever happened, or when the overall time limit has passed (the worker is then killed without
+ * with whether it removed everything it was asked to, or when the overall time limit has passed (the worker is then killed without
  * waiting for its exit: a process stuck in the kernel may take long to go); failures are logged,
  * never thrown.
  */
 export function runCleanupWorker(
   options: CleanupWorkerOptions,
   job: Extract<WorkerJob, { kind: "cleanup" }>,
-): Promise<void> {
+): Promise<boolean> {
   return new Promise((resolve) => {
     const fields = { cleanupJobId: job.id };
     let child: ReturnType<ProcessLauncher["spawn"]>;
@@ -48,11 +49,12 @@ export function runCleanupWorker(
       });
     } catch (error) {
       options.logger.warn("The cleanup worker could not be started", { ...fields, reason: String(error) });
-      resolve();
+      resolve(false);
       return;
     }
     let heartbeat: unknown;
     let ended = false;
+    let succeeded = false;
     const kill = (message: string, extra: Readonly<Record<string, unknown>> = {}) => {
       options.logger.warn(message, { ...fields, ...extra });
       child.kill("SIGKILL");
@@ -62,7 +64,7 @@ export function runCleanupWorker(
       ended = true;
       if (heartbeat !== undefined) options.timers.clearTimeout(heartbeat);
       options.timers.clearTimeout(limit);
-      resolve();
+      resolve(succeeded);
     };
     const limit = options.timers.setTimeout(() => {
       if (ended) return;
@@ -93,6 +95,7 @@ export function runCleanupWorker(
             protocolVersion: WORKER_PROTOCOL_VERSION,
             job,
             heartbeatIntervalMs: options.heartbeatIntervalMs,
+            synchronousFileCalls: options.synchronousFileCalls,
           });
           return;
         case "heartbeat":
@@ -101,7 +104,8 @@ export function runCleanupWorker(
           options.logger[message.level](message.message, { ...(message.fields ?? {}), ...fields });
           return;
         case "result":
-          if (message.status !== "succeeded") {
+          succeeded = message.status === "succeeded";
+          if (!succeeded) {
             options.logger.warn("The cleanup of interrupted jobs did not finish", {
               ...fields,
               status: message.status,

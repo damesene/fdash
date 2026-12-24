@@ -25,6 +25,9 @@ pub struct WorkerPoolOptions {
     pub clock: Arc<dyn Clock>,
     pub limits: WorkerLimits,
     pub verify_cross_device_move_with_checksum: bool,
+    /// `jobs.synchronousFileCalls`: a Node worker calls local filesystems synchronously (ADR-0039), a
+    /// Rust worker watches its calls for a disk that hangs (ADR-0040, 2).
+    pub synchronous_file_calls: bool,
     /// Finds and kills leftover workers of a previous server run.
     pub orphans: Option<Arc<dyn OrphanWorkers>>,
     /// How plugin code runs in jobs (ADR-0013, ADR-0024); without it such jobs fail as unsupported.

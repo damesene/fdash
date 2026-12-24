@@ -49,6 +49,7 @@ async fn leftover_workers_are_killed_at_once_and_their_files_removed_by_a_worker
     let [start] = cleaner.messages().try_into().expect("one message");
     for part in [
         r#""kind":"cleanup""#,
+        r#""synchronousFileCalls":true"#,
         r#""roots":[{"id":"media""#,
         r#""jobs":[{"jobId":"job-1","places":["#,
         r#"{"dir":{"rootId":"media","segments":["out"]},"deep":false}"#,

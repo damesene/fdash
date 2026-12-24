@@ -88,6 +88,7 @@ describe("plugin operations on the wire", () => {
       type: "start",
       protocolVersion: WORKER_PROTOCOL_VERSION,
       heartbeatIntervalMs: 2000,
+      synchronousFileCalls: true,
       job: {
         kind: "plan",
         id: "job-1",

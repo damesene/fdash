@@ -57,7 +57,7 @@ two items are the same.
 
 ## Steps are recorded before they begin
 
-A step has one of three recorded states (`job_steps`, schema version 7): `started`, `done`, `skipped`.
+A step has one of three recorded states (`job_steps`, schema version 8): `started`, `done`, `skipped`.
 Before it changes anything, the worker sends the step's target and an intent (domain `StepIntent`:
 kind, size, time, identity and creation time of the source, and `lookalike` when the target already held an item
 like it) as `stepsIntended`, and waits for `intentsRecorded`, sent when SQLite has it. Steps that ended
@@ -73,7 +73,7 @@ A resumed job reads the recorded steps first (`remainingOf`):
 | `skipped` | not looked at                                               | skipped again and counted; the folder around it stays     |
 | `started` | source gone, target proves the step                         | done                                                      |
 | `started` | source gone, target proves nothing                          | `NOT_FOUND`: the file was lost for another reason         |
-| `started` | copy at the target, source unchanged                        | a copy is done; a move verifies and removes the source    |
+| `started` | source unchanged, the same contents at the target           | a copy is done; a move removes the source                 |
 | `started` | folder at the target                                        | its contents go into it, also when it has a numbered name |
 | `started` | another item at the source, the source itself at the target | done; a later step may have put the other one there       |
 | `started` | the folder itself at the target (another case of its name)  | renamed afresh                                            |
@@ -89,9 +89,36 @@ only when it is neither 0 nor the change time, which Node reports where a filesy
 group a second record, `copied`, is made after the sync and before the sources go; with it the copy
 counts again. A rename over a lookalike on a filesystem without identities stays unproven. When nothing can be
 proved the job fails or repeats the step; it never reports success by a guess (a renamed and
-then edited file without a known creation time is such a failure). A retry
-(`RetryJob`) leaves an operation out by the same evidence, and one recorded as `done` also when its
-source's path holds an item again.
+then edited file without a known creation time is such a failure).
+
+**While the source is still there, kind, size and time are never enough.** A file the user put at the
+target meanwhile can have them too. So the contents are compared first, by checksum whatever
+`verifyCrossDeviceMoveWithChecksum` says, and links by their target (`sameContents`). Equal: the step
+is ended without copying again. Different: the item is not the job's copy but an existing one, the
+source stays and the conflict policy decides afresh. A target that changes after the comparison is
+compared again right before the source goes (`verifyFailed`). A `writeFile` step compares the target
+with the plan's content. This reads at most the files of the group that was cut off, and an
+undisturbed run never does it. Two cases have nothing to compare with and still count by kind, size
+and time: a source that is gone, and the output of a plugin operation. Neither removes or overwrites
+anything itself.
+
+Every `mtimeMs` of a local file comes from bigint stats through one function (`mtimeMsOf`), rounded
+down, and is written with its counterpart (`utimesTime`). A listing, a lookup and an open file must
+agree on it: Node's floating point stats round a time just below a millisecond up. On Windows, Node
+reads times before 1970 as times after 2038; they are wrong there, but the same each time.
+
+A retry (`RetryJob`) is a new job that judges by the same records:
+
+- It leaves an operation out by the evidence above, and one recorded as `done` also when its source's
+  path holds an item again.
+- What the failed job began and did not end well becomes the new job's own records before its worker
+  starts (domain `carriedSteps`, `JobScheduler.retry`), under the numbers the operations have in the
+  new plan. So a move between devices that was killed between a copy and the removal of its source
+  compares the contents and removes the source, and without proof nothing is removed. A step that failed
+  keeps its intent for this (schema version 8): a source that could not be removed is removed then.
+- `ask` and `rename` become `skip` (stored-state.md), so a file that cannot be proven stays at both
+  places and is counted in the job's `result.itemsSkipped`.
+- A plugin operation starts from its beginning and gets no records.
 
 Moves that a version before schema 7 left half finished have no such records: resumed, they still fail
 with `NOT_FOUND` when a file was moved but not reported. The file is at its target; start the rest again.
@@ -121,11 +148,63 @@ Copies are not synced: their source stays. A sync the filesystem does not offer 
 A link that replaces something is made under the partial name and renamed over it, like a file. A
 write whose storage reports an error only when the file is closed fails.
 
+## Calls to the filesystem
+
+A small file costs 28 calls on paths when it is copied and 8 when it is deleted (`fewer-calls.test.ts`
+keeps it so). What is left out, and why nothing depends on it:
+
+- The scan and a delete take files and links from the listing they just made. Folders are looked up
+  again: a listing has no identity, and a folder may have become a link that must not be followed. A
+  copy or move looks up every item again, because its intent needs `Entry.identity` and `Entry.born`.
+- A temporary file is created exclusively without a look first. One of the same name can only be left
+  from a killed attempt: it is then removed and the create repeated (`makeTemporary`).
+- A copy reads a file of less than 256 KiB through the handle it was checked with (`read` with `now`),
+  and asks for one byte more than the file should have, so one that grew shows. Such a file, or one
+  that shrank, is read to its end as a larger one is.
+- A copy gets the time and mode of the file it opened (`OpenedContent.opened`). When that is no longer
+  the file the intent describes, the intent is recorded again before anything reaches the target. A move
+  then keeps the source (`sourceChanged`).
+- A rename inside one folder resolves that folder once.
+- A job lists without child counts.
+- A file from the listing that became a folder before its delete fails with `notEmpty` when the folder
+  holds something, and its contents stay.
+
+All path checks stay: every call resolves its path inside the root again, before and after a change.
+
+### Synchronous in the worker
+
+The job worker, and only it, makes these calls synchronously (ADR-0039): handing each to a thread took
+longer than the calls. `LocalVfsProvider` calls the disk through `FsCalls`, and `SynchronousFs` alone
+decides per call:
+
+- The event loop gets a turn when the calls since the last one took 10 ms, so heartbeats, progress and
+  a cancel go on.
+- Data beyond the first 256 KiB of a file, and every `fsync`, stay asynchronous.
+- A root whose calls are repeatedly slow is called asynchronously for the rest of the job (`SlowCalls`).
+- `jobs.synchronousFileCalls: false` turns it off.
+- A call that may have to wake a sleeping disk goes to a thread (`AwakeDisk`): the first of its kind in
+  a folder (for a change: on the root), and again after 5 seconds without one. No other call on the
+  root begins meanwhile. The job waits with heartbeats, longer than `jobs.heartbeatTimeoutSeconds` if the disk needs it.
+- A call that never returns stops the heartbeat; the supervisor kills the worker and the job can be
+  retried. The server waits at most 10 seconds for the removal of its partial files. A worker that
+  the kernel keeps until its call returns ends, and its job fails, only when the disk answers.
+- Partial files that could not be removed by then are recorded (`job_left_files`, also when the job is
+  removed from the history). The next start removes them in a cleanup worker of its own, which no job
+  waits for, and forgets them only when that succeeded.
+
+None of the guarantees above depends on the mode.
+
 ## Tests
 
 `packages/job-runtime/src/executor/`: `overlapping-roots`, `folder-views`, `meeting-names`,
-`resumed-plan`, `step-order`, and `killed-plan`, which kills the worker before and after every single
+`resumed-plan`, `replaced-copy` (the user's file at the target of a killed step), `step-order`, `fewer-calls`, and `killed-plan`, which kills the worker before and after every single
 change of 13 plans, resumes (also after a second kill) and expects the files of an undisturbed run;
+the same with a retry in place of the resume; `killed-plan-local`, both on real folders with
+asynchronous and with synchronous calls;
 `packages/adapters-node/src/vfs/overlapping-roots.test.ts`; with real workers
 `apps/server/src/jobs/`: `overlapping-roots.process`, `job-resume.process`, and
-`apps/server/src/composition/start-core.process.test.ts`.
+`apps/server/src/composition/start-core.process.test.ts`; synchronous calls:
+`synchronous-fs` and `slow-calls` in `packages/adapters-node/src/vfs/`, `apps/worker/src/file-calls.process`
+(heartbeats, cancel, off switch, slow disk), `apps/server/src/jobs/job-hung-disk.process` and
+`job-sleeping-disk.process`; times: `file-time` and `file-time.process` in
+`packages/adapters-node/src/vfs/`.

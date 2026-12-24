@@ -3,6 +3,7 @@ import {
   createPlan,
   createPlanJob,
   domainError,
+  err,
   type IntendedStep,
   type JobId,
   type Operation,
@@ -153,6 +154,54 @@ describe("retrying a failed job", () => {
       const refused = await lost.useCases.retryJob.execute(OWNER_IDENTITY, lost.job.id);
       expect(!refused.ok && refused.error.code).toBe("NOT_FOUND");
     }
+  });
+
+  it("gives the retry what the run began, before its worker starts", async () => {
+    const { useCases, deps, pool, job, media } = await failedJob([moveA, moveB]);
+    const intended: IntendedStep = {
+      operationIndex: 1,
+      ref: stepRef(1, []),
+      source: moveB.from,
+      target: moveB.to,
+      intent: stepIntent(unwrap(await media.stat(moveB.from)), undefined),
+    };
+    unwrap(await deps.jobs.saveIntents(job.id, [intended]));
+    const step = { seq: 1, bytes: 0 } as const;
+    // The copy was made, but its source could not be removed.
+    unwrap(
+      await deps.jobs.saveSteps(job.id, [
+        { ...step, operationIndex: 0, ref: stepRef(0, []), status: "done" },
+        { ...step, operationIndex: 1, ref: stepRef(1, []), status: "failed", errorCode: "PERMISSION_DENIED" },
+      ]),
+    );
+    const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
+    expect(retried.job.plan?.operations).toEqual([moveB]);
+    expect(pool.workers).toHaveLength(1);
+    const given = await pool.workers[0]?.request.recordedSteps.page({ limit: 10 });
+    expect(given).toEqual({
+      ok: true,
+      value: {
+        steps: [{ ref: "0:", status: "started", target: moveB.to, intent: intended.intent }],
+        more: false,
+      },
+    });
+  });
+
+  it("keeps the failed job and no other when the carried steps cannot be stored", async () => {
+    const { useCases, deps, pool, job, media } = await failedJob([moveA]);
+    const intent = stepIntent(unwrap(await media.stat(moveA.from)), undefined);
+    const ref = stepRef(0, []);
+    unwrap(
+      await deps.jobs.saveIntents(job.id, [
+        { operationIndex: 0, ref, source: moveA.from, target: moveA.to, intent },
+      ]),
+    );
+    deps.jobs.saveIntents = async () => err(domainError("IO_ERROR", "The disk is full"));
+    const refused = await useCases.retryJob.execute(OWNER_IDENTITY, job.id);
+    expect(!refused.ok && refused.error.code).toBe("IO_ERROR");
+    expect(unwrap(await deps.jobs.list({ owner: "all" })).map(({ id }) => id)).toEqual([job.id]);
+    expect(unwrap(await deps.jobs.get(job.id)).retriedAs).toBeUndefined();
+    expect(pool.workers).toHaveLength(0);
   });
 
   it("does not repeat an operation whose source's name was used again by a later one", async () => {

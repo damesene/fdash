@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
-import { type FileHandle, open, unlink } from "node:fs/promises";
 import { type ByteSource, ByteSourceError, type WriteOptions } from "@fdash-app/application";
 import { type DomainError, domainError, err, ok, type Result, type VfsPath } from "@fdash-app/domain";
+import type { FsCalls, OpenFile } from "./fs-calls.ts";
 import { createError, fsError } from "./fs-error.ts";
 
 const CREATE_EXCLUSIVE =
@@ -10,20 +10,19 @@ const CREATE_EXCLUSIVE =
 /**
  * Streams `data` into a new file at `into` (created exclusively, never through a link), then
  * applies the mode (when `applyMode`) and mtime of `options`. On a failure (also one reported by closing
- * the file) or a cancellation the partial file is removed. `path` is only used in errors, `openFile` is
- * replaced only by tests.
+ * the file) or a cancellation the partial file is removed. `path` is only used in errors.
  */
 export async function writeNewFile(
+  fs: FsCalls,
   path: VfsPath,
   into: Buffer,
   data: ByteSource,
   options: WriteOptions,
   applyMode: boolean,
-  openFile: typeof open = open,
 ): Promise<Result<void, DomainError>> {
-  let handle: FileHandle;
+  let handle: OpenFile;
   try {
-    handle = await openFile(into, CREATE_EXCLUSIVE, 0o666);
+    handle = await fs.open(into, CREATE_EXCLUSIVE, 0o666);
   } catch (error) {
     return err(createError(error, path.toString()));
   }
@@ -39,8 +38,7 @@ export async function writeNewFile(
     if (failure === undefined && applyMode && options.mode !== undefined)
       await handle.chmod(options.mode & 0o7777);
     if (failure === undefined && options.mtimeMs !== undefined) {
-      const seconds = options.mtimeMs / 1000;
-      await handle.utimes(Date.now() / 1000, seconds);
+      await handle.utimes(Date.now(), options.mtimeMs);
     }
   } catch (error) {
     failure = error instanceof ByteSourceError ? error.error : fsError(error, path.toString());
@@ -52,13 +50,13 @@ export async function writeNewFile(
     failure ??= fsError(error, path.toString());
   }
   if (failure !== undefined) {
-    await unlink(into).catch(() => undefined);
+    await fs.unlink(into).catch(() => undefined);
     return err(failure);
   }
   return ok();
 }
 
-async function writeAll(handle: FileHandle, chunk: Uint8Array): Promise<void> {
+async function writeAll(handle: OpenFile, chunk: Uint8Array): Promise<void> {
   let offset = 0;
   while (offset < chunk.byteLength) {
     const { bytesWritten } = await handle.write(chunk, offset, chunk.byteLength - offset);
