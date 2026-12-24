@@ -3,13 +3,24 @@
 mod child_environment;
 mod incoming_streams;
 mod node_program;
+mod orphan_workers;
 mod outgoing_stream;
 mod parent_transport;
+mod partial_files;
 mod process_launcher;
 mod signal_name;
 mod stream_transport;
+mod worker_pool;
 
 pub use child_environment::child_environment;
 pub use node_program::permission_args;
+pub use orphan_workers::{OrphanWorkers, RunningOrphans};
 pub use parent_transport::{ParentTransport, connect_to_parent};
+pub use partial_files::{
+    PartialFilePlace, RemovedPartials, partial_file_places, remove_partial_files,
+};
 pub use process_launcher::ChildProcessLauncher;
+pub use worker_pool::{
+    ProcessWorkerPool, SandboxHello, WORKER_JOB_ARG, WorkerLimits, WorkerPluginOptions,
+    WorkerPoolOptions, WorkerRoots, heartbeat_interval_for,
+};
