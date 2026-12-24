@@ -1134,6 +1134,8 @@ describe("findWorkerOrphans", () => {
       expect(otherJob).toEqual([]);
       expect(otherEntry).toEqual([]);
     },
+    // Each search starts a PowerShell on Windows: three at once took over 5 s on a busy CI machine.
+    20_000,
   );
 
   it("finds nothing on platforms it cannot list processes on", async () => {
