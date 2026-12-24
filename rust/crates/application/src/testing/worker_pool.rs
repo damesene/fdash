@@ -14,7 +14,7 @@ use super::recording::lock;
 use super::tasks::others_first;
 use crate::JobAnswer;
 use crate::ports::{
-    ExitStatus, LeftFiles, OrphanCleanup, StartedWorker, WorkerEvent, WorkerExitReason,
+    ExitStatus, JobSearch, LeftFiles, OrphanCleanup, StartedWorker, WorkerEvent, WorkerExitReason,
     WorkerHandle, WorkerPool, WorkerStartRequest,
 };
 
@@ -192,14 +192,24 @@ impl WorkerPool for FakeWorkerPool {
         OrphanCleanup { searched }
     }
 
-    fn search_again(&self, jobs: &[Job]) -> BoxFuture<'static, Vec<JobId>> {
+    /// A search of its own for each job.
+    fn search_again(&self, jobs: &[Job]) -> Vec<JobSearch> {
         self.second_searches.push(jobs.to_vec());
-        let searched = lock(&self.searches_end).end();
+        let end = *lock(&self.searches_end);
         let unreachable = self.unreachable.all();
-        let mut ids: Vec<_> = jobs.iter().map(|job| job.id.clone()).collect();
-        ids.retain(|id| !unreachable.contains(id));
-        let answer = searched.map(|searched| if searched { ids } else { Vec::new() });
-        answer.boxed()
+        let search = |job: &Job| {
+            let is_unreachable = unreachable.contains(&job.id);
+            JobSearch {
+                job_ids: vec![job.id.clone()],
+                searched: if is_unreachable {
+                    FakeSearch::Endless
+                } else {
+                    end
+                }
+                .end(),
+            }
+        };
+        jobs.iter().map(search).collect()
     }
 
     fn remove_left_files(&self, left: &[LeftFiles]) -> BoxFuture<'static, bool> {

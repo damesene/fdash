@@ -81,6 +81,8 @@ export default tseslint.config(
       "**/coverage/**",
       ".test-tmp/**",
       ".preview-data/**",
+      // Cargo makes and removes folders here while the check runs.
+      "rust/target/**",
       // Agent worktrees are full copies of the repository.
       ".claude/**",
       // Throwaway spikes (docs/progress/m5-spike-*.md) are outside the TypeScript project; Biome

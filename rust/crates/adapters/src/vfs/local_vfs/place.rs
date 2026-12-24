@@ -49,8 +49,10 @@ impl Located {
     }
 
     pub(super) fn rename(&self, disk: &WatchedRoot, to: &Self, replace: bool) -> io::Result<()> {
-        self.call(disk, DiskUse::Change, |folder, name| {
-            folder.rename(name, &to.place.folder, &to.name, replace)
+        disk.rename([&self.name, &to.name], || {
+            self.call(disk, DiskUse::Change, |folder, name| {
+                folder.rename(name, &to.place.folder, &to.name, replace)
+            })
         })
     }
 

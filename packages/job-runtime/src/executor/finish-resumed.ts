@@ -1,4 +1,13 @@
-import { type DomainError, type Entry, err, ok, type Result, type VfsPath } from "@fdash-app/domain";
+import {
+  type DomainError,
+  type Entry,
+  err,
+  mayBeOtherItem,
+  ok,
+  type Result,
+  type StepRef,
+  type VfsPath,
+} from "@fdash-app/domain";
 import { single } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
 import { removeCopiedSource } from "./file-copy.ts";
@@ -12,7 +21,7 @@ import type { Item, Transfer } from "./transfer-item.ts";
 /**
  * Ends a step that an earlier attempt did (almost); `undefined` when the item still has to go. An
  * item at the target that only looks like the copy is compared with the source first: when it holds
- * something else it is somebody's own, and the conflict policy decides about it.
+ * something else, or cannot be read, it is somebody's own, and the conflict policy decides about it.
  */
 export async function finishResumed(
   { state, index, mode }: Transfer,
@@ -22,12 +31,23 @@ export async function finishResumed(
   remaining: Remaining,
 ): Promise<Result<void, DomainError> | undefined> {
   const { target } = started;
+  // A copy takes what is at the source now.
+  if (remaining.kind === "done" && remaining.other === true && mode === "copy") return undefined;
+  let other = remaining.kind === "done" && remaining.other === true;
   if (remaining.kind === "compare") {
     const same = await sameContents(state, remaining.source, remaining.copy);
     if (!same.ok) return same;
-    if (!same.value) return undefined;
+    if (!same.value.same) {
+      // A new item of the same size and time under the old name does not replace what was taken.
+      if (mode === "copy" || !mayBeOtherItem(started.intent.source, remaining.source)) return undefined;
+      other = true;
+    }
   }
-  if (remaining.kind === "done" || (remaining.kind === "compare" && mode === "copy")) {
+  if (other) {
+    item.tally.partly = true;
+    leaveOther(state, item.ref, item.from);
+  }
+  if (other || remaining.kind === "done" || (remaining.kind === "compare" && mode === "copy")) {
     const { seq } = state.startStep(item.ref, item.from);
     const bytes = started.intent.source.size ?? 0;
     if (source.ok) state.progress.addBytes(bytes);
@@ -56,8 +76,14 @@ export async function finishResumed(
       state.progress.addBytes(entry.size ?? 0);
       return ok("copied");
     },
-    finish: () => removeCopiedSource(state, entry, target, copy),
+    finish: () => removeCopiedSource(state, entry, target, { source: entry, copy }),
   });
+}
+
+/** Another item has the name of the one the job began to take: it stays, and no later operation deletes it. */
+export function leaveOther(state: ExecutionState, ref: StepRef, path: VfsPath): void {
+  state.kept.keep(ref);
+  state.warn("Left alone, because it may not be the item the job began to move", path);
 }
 
 /** Before the source of a copy made by an earlier attempt goes: the copy must not be the source. */

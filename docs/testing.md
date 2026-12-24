@@ -98,7 +98,7 @@ output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the t
 `FDASH_TEST_WORKER_ENTRY` names another job worker for the process tests of `apps/server`: the executable
 `fdash-server` of the Rust core, so that they run unchanged with the Node server and the Rust worker.
 
-Tests with a disk that hangs, sleeps or is another device (`workerDisk` of `createIsolationCore`) load
+Tests with a disk that hangs, sleeps, is another device or holds the worker at a rename (`workerDisk` of `createIsolationCore`) load
 `apps/worker/src/test-support/disk-fixture.ts` into the Node worker. The Rust worker does the same itself, in
 `adapters/src/vfs/disk_faults.rs`, when it has the cargo feature `disk-faults` and gets the parameters in
 `FDASH_TEST_DISK`; without the feature it refuses them and the test fails. Build that worker into a folder of its
@@ -142,6 +142,13 @@ builds once and runs the suite as Playwright shards side by side, each with its 
 folders under `.test-tmp/e2e/<port>` (`e2e/fixtures/run-folders.ts`); `FDASH_E2E_PARTS` sets how many
 (by default half the hardware threads, at most 6). It passes only when every part passed. New specs
 take their folders from `run-folders.ts`, never a fixed path in `.test-tmp`.
+
+`FDASH_E2E_CORE=rust` runs either command against the Rust server with the Rust worker, which it builds with
+cargo first (`e2e/fixtures/server-core.ts`). The specs and page objects are the same for both cores: a spec
+that fails only with Rust shows a fault of the Rust core, or a race in the web app that the slower Node core
+hides (delay the reply with `page.route` under Node to tell). On Linux run the suite as a normal user: root may
+write to the folders the specs make read-only, so the jobs that should fail succeed. CI runs every
+shard against both cores; the Rust ones take what the job "Rust" built from its cache.
 
 ## Type-aware lint
 

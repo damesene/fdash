@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -44,6 +45,31 @@ describe("extractZip", () => {
       { name, content: "x" },
     ]);
     expect(result.ok ? undefined : result.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  // On every system: a plugin must be portable.
+  it.each([
+    "demo/a.",
+    "demo/a ",
+    "demo./a",
+    "NUL",
+    "demo/nul.txt",
+    "demo/Com1/",
+    "demo/a?.js",
+    "x".repeat(256),
+  ])("refuses the name %s, which Windows cannot store", async (name) => {
+    const { result, target } = await extract([
+      { name: "first.txt", content: "a" },
+      { name, content: "x" },
+    ]);
+    expect(result.ok ? undefined : result.error.code).toBe("VALIDATION_ERROR");
+    expect(result.ok ? undefined : result.error.message).toMatch(/cannot be stored on Windows/);
+    expect(existsSync(target)).toBe(false);
+  });
+
+  it("takes names that only look like reserved ones", async () => {
+    const { result } = await extract([{ name: ".a/null.txt" }, { name: "console" }]);
+    expect(result.ok).toBe(true);
   });
 
   it("refuses links, duplicate names and archives over the limits", async () => {

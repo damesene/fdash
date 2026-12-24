@@ -91,9 +91,9 @@ export class SupervisedWorker implements WorkerHandle {
     if (!this.#ended) this.#stop.cancel(reason);
   }
 
-  async stop(): Promise<void> {
-    if (!this.#ended) this.#stop.restart();
-    await this.#exited;
+  stop(): Promise<boolean> {
+    const left = this.#ended ? [] : [this.#stop.restart()];
+    return Promise.race([this.#exited.then(() => true), ...left]);
   }
 
   intentsRecorded(batch: number): void {
@@ -172,8 +172,9 @@ export class SupervisedWorker implements WorkerHandle {
       case "stepsDone": {
         const steps = finishedSteps(message);
         if (!steps.ok) return steps;
-        // A finished step leaves no partial file behind; steps not in this batch may still write.
-        for (const step of steps.value) this.#partials.done(step.ref);
+        // A finished step leaves no partial file behind; steps not in this batch may still write, and
+        // one that failed may have been unable to remove its own.
+        for (const step of steps.value) if (step.status !== "failed") this.#partials.done(step.ref);
         this.#listener({ type: "stepsDone", steps: steps.value });
         return ok();
       }
@@ -206,8 +207,6 @@ export class SupervisedWorker implements WorkerHandle {
         });
       case "result":
         this.#result = true;
-        // The worker reports its result after every step ended and removed its own partial file.
-        this.#partials.clear();
         this.#listener(resultEvent(this.#request.job, message));
         return ok();
       case "download":

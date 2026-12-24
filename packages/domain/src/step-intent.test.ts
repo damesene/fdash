@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "./entry.ts";
 import { unwrap } from "./result.ts";
-import { isUnchanged, itemMark, stepIntent, stepLanded, wasRenamed } from "./step-intent.ts";
+import {
+  isMarkedItem,
+  isUnchanged,
+  itemMark,
+  mayBeOtherItem,
+  stepIntent,
+  stepLanded,
+  wasRenamed,
+} from "./step-intent.ts";
 import { VfsPath } from "./vfs-path.ts";
 
 const file = (over: Partial<Entry> = {}): Entry => {
@@ -92,5 +100,36 @@ describe("evidence that a step was done", () => {
       expect(isUnchanged(mark, file(change))).toBe(false);
     // Some network filesystems give an unchanged file a new number.
     expect(isUnchanged(mark, file({ identity: "1:11" }))).toBe(true);
+  });
+
+  describe("whether an item is the recorded one or another with its number", () => {
+    const sure = file({ born: "7" });
+    const unsure = file({ born: "7", bornUncertain: true });
+    const laterSure = file({ born: "8" });
+    const laterUnsure = file({ born: "8", bornUncertain: true });
+    const { born: _born, ...none } = file();
+
+    it.each([
+      ["both certain, equal", sure, sure, true, false],
+      ["written at once, untouched", unsure, unsure, true, false],
+      ["written at once, changed since", unsure, sure, true, false],
+      ["both certain, different", sure, laterSure, false, true],
+      ["the new one written at once", sure, laterUnsure, false, true],
+      ["the recorded one written at once", unsure, laterSure, false, true],
+      ["both written at once", unsure, laterUnsure, false, true],
+      ["no creation time now", sure, none, false, false],
+      ["no creation time recorded", none, sure, false, false],
+      ["another number", sure, file({ identity: "1:11" }), false, true],
+    ])("%s", (_name, recorded, now, marked, other) => {
+      expect(isMarkedItem(itemMark(recorded), now)).toBe(marked);
+      expect(mayBeOtherItem(itemMark(recorded), now)).toBe(other);
+    });
+
+    it("finds a rename whose change time stands for the creation time by size and time", () => {
+      const intent = stepIntent(unsure, undefined);
+      expect(wasRenamed(intent, laterUnsure, undefined)).toBe(true);
+      expect(wasRenamed(intent, { ...laterUnsure, size: 9 }, undefined)).toBe(false);
+      expect(wasRenamed(intent, laterSure, undefined)).toBe(false);
+    });
   });
 });

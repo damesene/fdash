@@ -25,10 +25,17 @@ use fdash_application::ports::{JobRepository as _, RecordedStepPageRequest};
 use fdash_application::testing::RecordingLogger;
 use fdash_domain::{JobId, JobStatus};
 use fdash_json::Json;
+use tempfile::TempDir;
 use tokio::net::TcpStream;
 use tokio::time::sleep;
 
 const FILES: usize = 3000;
+/// More than the buffers of a connection hold, so a download nobody reads does not end.
+const LARGE_FILE: u64 = 256 * 1024 * 1024;
+/// How long the server waits for running requests at its end (`TRANSPORT_GRACE`).
+const REQUEST_LIMIT: Duration = Duration::from_secs(5);
+/// What the server logs, in the folder of the test.
+const LOG: &str = "server.log";
 /// The exit code that asks the supervisor for another start (brief 8.4).
 const RESTART: i32 = 75;
 
@@ -57,7 +64,8 @@ impl Server {
             .env("FDASH_APP_DIR", folder)
             .env("FDASH_HOST", address.ip().to_string())
             .env("FDASH_PORT", address.port().to_string())
-            .env("FDASH_LOG_LEVEL", "error")
+            .env("FDASH_LOG_LEVEL", "info")
+            .stdout(fs::File::create(folder.join(LOG)).unwrap())
             .spawn()
             .unwrap();
         let mut server = Self { process, address };
@@ -78,6 +86,23 @@ impl Server {
         let answer = connection.send(&request).await;
         assert_eq!(answer.status, 200, "{}", answer.text());
         answer
+    }
+
+    /// Asks for the end of the server as a restart does.
+    async fn restart(&self) {
+        let restart = r#"{"mode":"now"}"#;
+        self.post("/api/v1/system/restart", restart).await;
+    }
+
+    /// Begins a download and reads only the head of its answer.
+    async fn begin_download(&self) -> Connection {
+        let mut connection = Connection::open(self.address).await;
+        let target = "/api/v1/fs/content?path=%2Fmedia%2Flarge";
+        connection
+            .write(request("GET", target, &[], "").as_bytes())
+            .await;
+        assert_eq!(connection.head().await.status, 200);
+        connection
     }
 
     async fn exit_code(&mut self) -> Option<i32> {
@@ -103,6 +128,25 @@ fn count(folder: &Path) -> usize {
     fs::read_dir(folder).unwrap().count()
 }
 
+/// Makes `media` the one root.
+fn configure(folder: &Path) {
+    let root = folder.join("media");
+    let root = root.display();
+    let roots = format!("roots:\n  - id: media\n    path: '{root}'\n    writable: true\n");
+    fs::write(folder.join("fdash.yaml"), roots).unwrap();
+}
+
+/// A configured folder whose root holds the file `large`.
+fn folder_with_large_file() -> TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    let media = folder.path().join("media");
+    fs::create_dir(&media).unwrap();
+    let file = fs::File::create(media.join("large")).unwrap();
+    file.set_len(LARGE_FILE).unwrap();
+    configure(folder.path());
+    folder
+}
+
 #[tokio::test]
 async fn a_running_job_is_stopped_and_all_its_finished_steps_are_saved() {
     let folder = tempfile::tempdir().unwrap();
@@ -113,9 +157,7 @@ async fn a_running_job_is_stopped_and_all_its_finished_steps_are_saved() {
     for file in 0..FILES {
         fs::write(from.join(file.to_string()), "x").unwrap();
     }
-    let root = media.display();
-    let roots = format!("roots:\n  - id: media\n    path: '{root}'\n    writable: true\n");
-    fs::write(folder.path().join("fdash.yaml"), roots).unwrap();
+    configure(folder.path());
     let mut server = Server::start(folder.path()).await;
 
     let sources: Vec<_> = (0..FILES)
@@ -133,8 +175,7 @@ async fn a_running_job_is_stopped_and_all_its_finished_steps_are_saved() {
         assert!(start.elapsed() < PATIENCE, "the job does not run");
         sleep(Duration::from_millis(5)).await;
     }
-    let restart = r#"{"mode":"now"}"#;
-    server.post("/api/v1/system/restart", restart).await;
+    server.restart().await;
     assert_eq!(server.exit_code().await, Some(RESTART));
 
     let moved = count(&to);
@@ -152,4 +193,46 @@ async fn a_running_job_is_stopped_and_all_its_finished_steps_are_saved() {
     // The rest had only been announced.
     let done = recorded.iter().filter(|step| step.outcome.is_done());
     assert_eq!(done.count(), moved);
+}
+
+#[tokio::test]
+async fn a_request_that_does_not_end_is_cut_off_after_its_limit() {
+    let folder = folder_with_large_file();
+    let mut server = Server::start(folder.path()).await;
+    let download = server.begin_download().await;
+    let start = Instant::now();
+    server.restart().await;
+    assert_eq!(server.exit_code().await, Some(RESTART));
+    assert!(start.elapsed() >= REQUEST_LIMIT, "{:?}", start.elapsed());
+    let log = fs::read_to_string(folder.path().join(LOG)).unwrap();
+    assert!(
+        log.contains("Requests were cut off by the shutdown"),
+        "{log}"
+    );
+    drop(download);
+}
+
+/// Windows has no signal another process can send to one without a console.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_second_signal_ends_the_server_at_once() {
+    let folder = folder_with_large_file();
+    let mut server = Server::start(folder.path()).await;
+    let download = server.begin_download().await;
+    let terminate = || {
+        let command = format!("kill -TERM {}", server.process.id());
+        let sent = Command::new("sh").args(["-c", &command]).status().unwrap();
+        assert!(sent.success());
+    };
+    let start = Instant::now();
+    terminate();
+    let log = || fs::read_to_string(folder.path().join(LOG)).unwrap();
+    while !log().contains("Shutting down") {
+        assert!(start.elapsed() < PATIENCE, "{}", log());
+        sleep(Duration::from_millis(5)).await;
+    }
+    terminate();
+    assert_eq!(server.exit_code().await, Some(1));
+    assert!(start.elapsed() < REQUEST_LIMIT, "{:?}", start.elapsed());
+    drop(download);
 }

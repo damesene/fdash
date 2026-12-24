@@ -172,7 +172,7 @@ fn a_search_that_was_cut_off_is_made_again_after_the_job_has_ended_until_it_ends
 }
 
 #[test]
-fn a_job_whose_folder_does_not_answer_keeps_only_its_own_mark() {
+fn the_marks_of_a_search_end_with_it_also_while_another_one_hangs() {
     let test = TestJobs::new(LIMITS);
     let jobs = ["j1", "j2"].map(|id| in_status(copying(id), JobStatus::Succeeded));
     test.seed(&[&jobs[0], &jobs[1]]);

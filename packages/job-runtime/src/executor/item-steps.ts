@@ -27,6 +27,29 @@ export async function renameTo(
   return provider.ok ? provider.value.rename(from, to, { overwrite }) : provider;
 }
 
+/**
+ * Whether the item can be a folder on the way to other items: a link may lead to one. The names of
+ * the waiting steps do not tell, because the folder may have another path for them. So such an item
+ * goes only after them, and what follows is decided only after it went.
+ */
+export function mayHoldItems({ kind }: Pick<Entry, "kind">): boolean {
+  return kind === "directory" || kind === "symlink";
+}
+
+/**
+ * The item a whole operation is about to take, once the waiting steps ran if it may hold their files:
+ * they change the time of a folder, by which a resumed job may have to know it, so it is looked up
+ * again. An error of a waiting step is the outer one.
+ */
+export async function afterItsItems(
+  state: ExecutionState,
+  source: Result<Entry, DomainError>,
+): Promise<Result<Result<Entry, DomainError>, DomainError>> {
+  if (!source.ok || !mayHoldItems(source.value) || !state.window.waiting) return ok(source);
+  const ran = await state.window.run();
+  return ran.ok ? ok(await state.stat(source.value.path)) : ran;
+}
+
 /** Takes one file, link or other item to its target: by a rename when `rename`, else by a copy. */
 export async function takeItem(
   state: ExecutionState,
@@ -49,7 +72,7 @@ export async function takeItem(
         : "Skipped an item that is not a file, folder or link",
       entry.path,
     );
-    return ok("skipped");
+    return ok("kept");
   }
   if (partial === undefined) return err(invalidTarget(target.to));
   const copied =

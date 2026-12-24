@@ -39,6 +39,7 @@ export async function runPlanJob(
       plan: plan.value,
       roots: env.roots,
       recordedSteps: env.recordedSteps,
+      continues: job.attempt > 1,
       signal: env.signal,
       reporter: env.reporter,
       clock: env.clock,

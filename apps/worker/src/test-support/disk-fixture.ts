@@ -7,6 +7,9 @@ import { promisify } from "node:util";
  * on paths below the folder behave like on another disk. Asynchronous calls stay as they are,
  * except for `asleep`.
  * `apart=<folder>`, a root of the test, says it is on another device, so nothing is renamed there.
+ * `stopAt=<name>&stopped=<file>` holds the worker before the rename from or to a file of that name
+ * (`stopAfter`: after it), so a test can end it at a known step: it writes its pid to the file and goes
+ * on when that is gone. A worker that starts while the file is there is never held.
  *
  * - `forbidden`: they throw, so a job that succeeds made none;
  * - `slow`: each takes 3 ms;
@@ -125,5 +128,39 @@ if (apart !== null) {
   const { stat } = fs.promises;
   Object.assign(fs, { statSync: (path: string) => other(path, statSync(path)) });
   Object.assign(fs.promises, { stat: async (path: string) => other(path, await stat(path)) });
+}
+const stopAt = parameters.get("stopAt") ?? parameters.get("stopAfter");
+const stopped = parameters.get("stopped") ?? "";
+if (stopAt !== null && !existsSync(stopped)) {
+  const after = parameters.has("stopAfter");
+  const { renameSync, writeFileSync } = fs;
+  const { rename } = fs.promises;
+  let held = false;
+  const begin = (paths: readonly unknown[]): boolean => {
+    if (held || !paths.some((path) => /[^\\/]*$/.exec(String(path))?.[0] === stopAt)) return false;
+    held = true;
+    writeFileSync(stopped, String(process.pid));
+    return true;
+  };
+  const hold = (...paths: unknown[]) => {
+    if (begin(paths)) while (existsSync(stopped)) Atomics.wait(sleeper, 0, 0, 10);
+  };
+  const holdLater = async (...paths: unknown[]) => {
+    if (begin(paths)) while (existsSync(stopped)) await new Promise((resolve) => setTimeout(resolve, 10));
+  };
+  Object.assign(fs, {
+    renameSync: (from: fs.PathLike, to: fs.PathLike) => {
+      if (!after) hold(from, to);
+      renameSync(from, to);
+      if (after) hold(from, to);
+    },
+  });
+  Object.assign(fs.promises, {
+    rename: async (from: fs.PathLike, to: fs.PathLike) => {
+      if (!after) await holdLater(from, to);
+      await rename(from, to);
+      if (after) await holdLater(from, to);
+    },
+  });
 }
 syncBuiltinESMExports();

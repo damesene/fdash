@@ -26,6 +26,8 @@ export interface JobListFilter {
 
 /** Where a page of recorded steps starts and how long it is (keyset paging, F-07). */
 export interface RecordedStepPageRequest {
+  /** Only the steps of whole operations (`<index>:`), not those of the items in them. */
+  readonly wholeOperations?: true;
   /** The last ref of the previous page; absent for the first page. */
   readonly after?: StepRef;
   /** Most steps in the page (at least 1). */
@@ -86,6 +88,13 @@ export interface JobRepository {
    */
   recordedSteps(jobId: JobId, page: RecordedStepPageRequest): Promise<Result<RecordedStepPage, DomainError>>;
 
+  /**
+   * Records every step `recordedSteps` answers for `from` as one of `to` too (a retry goes on after
+   * them). In parts, so a job of millions of steps holds nobody up: until it resolves, or after an
+   * error, `to` may have some of them only and must not run.
+   */
+  copyRecordedSteps(from: JobId, to: JobId): Promise<Result<void, DomainError>>;
+
   /** Appends log lines; the store caps the number kept per job. */
   appendLogs(jobId: JobId, entries: readonly JobLogEntry[]): Promise<Result<void, DomainError>>;
 
@@ -107,6 +116,17 @@ export interface JobRepository {
   leftFiles(): Promise<Result<readonly LeftFiles[], DomainError>>;
 
   forgetLeftFiles(jobIds: readonly JobId[]): Promise<Result<void, DomainError>>;
+
+  /**
+   * Marks stored jobs whose folders are about to be searched for temporary files. The mark goes with
+   * the job, or with `clearUnsearched` once the search has ended.
+   */
+  markUnsearched(jobIds: readonly JobId[]): Promise<Result<void, DomainError>>;
+
+  /** The marked jobs, in no particular order. */
+  unsearchedJobs(): Promise<Result<readonly JobId[], DomainError>>;
+
+  clearUnsearched(jobIds: readonly JobId[]): Promise<Result<void, DomainError>>;
 
   /** Removes a job with its steps and logs. Missing job: `NOT_FOUND`. */
   delete(id: JobId): Promise<Result<void, DomainError>>;

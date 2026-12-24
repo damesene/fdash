@@ -7,6 +7,12 @@ import type { ForkWorkerPoolOptions } from "./worker-pool-options.ts";
  */
 const RESTART_GRACE_MS = 2_000;
 
+/**
+ * How long a killed worker may take to be gone before the restart goes on without it. A process that
+ * waits in the kernel, for a disk that does not answer, ends only when that wait does.
+ */
+const KILLED_GRACE_MS = 3_000;
+
 type StopOptions = Pick<ForkWorkerPoolOptions, "timers" | "cancelGraceMs" | "killGraceMs">;
 
 /**
@@ -37,11 +43,19 @@ export class WorkerStop {
     });
   }
 
-  /** The server restarts: SIGKILL when the worker does not end soon, whatever ran before. */
-  restart(): void {
+  /**
+   * The server restarts: SIGKILL when the worker does not end soon, whatever ran before. Resolves
+   * (with `false`: not ended) only when it is still there some time after that.
+   */
+  restart(): Promise<false> {
     this.#child.send({ type: "cancel", reason: "restart" });
     this.#clear();
-    this.#after(RESTART_GRACE_MS, () => this.#child.kill("SIGKILL"));
+    return new Promise((resolve) => {
+      this.#after(RESTART_GRACE_MS, () => {
+        this.#child.kill("SIGKILL");
+        this.#after(KILLED_GRACE_MS, () => resolve(false));
+      });
+    });
   }
 
   /** The worker has exited. */

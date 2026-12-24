@@ -63,13 +63,36 @@ export function identityOf(node: Node): string {
 const births = new WeakMap<Node, string>();
 let lastBirth = 0;
 
-/** `Entry.born` of a node: its own, whatever identity it has. */
-export function bornOf(node: Node): string {
-  const known = births.get(node);
-  if (known !== undefined) return known;
+/** When a node was changed after it was made, on the scale of `births`. */
+const changes = new WeakMap<Node, string>();
+
+/** The node was edited, renamed or got another time, as a filesystem's change time tells. */
+export function markChanged(node: Node): void {
+  bornOf(node);
   lastBirth += 1;
-  births.set(node, String(lastBirth));
-  return String(lastBirth);
+  changes.set(node, String(lastBirth));
+}
+
+/**
+ * How a filesystem tells creation times: always for certain; `untilChanged`, equal to the change time
+ * and so uncertain for an item written at once (ext4, NTFS); `none`, the change time in their place.
+ */
+export type CreationTimes = "certain" | "untilChanged" | "none";
+
+/** `Entry.born` of a node: its own, whatever identity it has. */
+export function bornOf(
+  node: Node,
+  times: CreationTimes = "certain",
+): Required<Pick<Entry, "born">> & Pick<Entry, "bornUncertain"> {
+  let born = births.get(node);
+  if (born === undefined) {
+    lastBirth += 1;
+    born = String(lastBirth);
+    births.set(node, born);
+  }
+  const changed = changes.get(node);
+  if (times === "none") return { born: changed ?? born, bornUncertain: true };
+  return times === "untilChanged" && changed === undefined ? { born, bornUncertain: true } : { born };
 }
 
 /** Gives `node` the number another one had, as a filesystem does with the number of a deleted file. */
