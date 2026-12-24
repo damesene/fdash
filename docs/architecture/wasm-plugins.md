@@ -11,9 +11,9 @@ sandbox launchers do not distinguish it: the same `apps/plugin-host` entry runs 
 `@bytecodealliance/jco-transpile`, pinned, with own WASI stubs because jco's shims need worker
 threads) on the component's bytes; `wasm-plugin.ts` checks the world (only `fdash:plugin` imports,
 this package version, `lifecycle` exported), compiles the core modules, imports the glue as a
-`data:` module and returns the same `PluginModule` a JavaScript entry exports. Host requests are
-JSPI async imports, so a component calls them synchronously while the glue waits; jco runs one export
-at a time. `component-values.ts` converts values with the generated tables `COMPONENT_TYPES`,
+`data:` module and returns the same `PluginModule` a JavaScript entry exports. The functions of the WIT
+are `async func` (ADR-0023, amendment 2026-12-24), so the calls of a component run side by side
+wherever they wait for the core. `component-values.ts` converts values with the generated tables `COMPONENT_TYPES`,
 `COMPONENT_IMPORTS` and `COMPONENT_EXPORTS` (`plugin-runtime-component*.ts`, from
 `tooling/wit-codegen`): `bigint` for 64-bit integers, kebab-case enum values and tags, JSON text
 for `json`, `undefined` for absent options. A trap ends the plugin process like a JavaScript

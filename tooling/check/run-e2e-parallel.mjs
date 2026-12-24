@@ -3,6 +3,7 @@
 // because the specs of one run share a server and must not overlap. Everything is built once first.
 // `FDASH_E2E_PARTS` sets the number of parts; otherwise half the hardware threads, 1 to 6 (at 8 a
 // job's processes started too slowly now and then on 16 threads).
+// `FDASH_E2E_CORE=node` runs it against the Node core instead of the Rust one.
 // Exit code 0 only when every part passed; each part's full output is in `.test-tmp/e2e/<port>.log`.
 import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, mkdirSync } from "node:fs";
@@ -10,6 +11,7 @@ import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
+import { SERVER_CORE } from "../../e2e/fixtures/server-core.ts";
 import { pnpmCommand } from "./pnpm-command.mjs";
 
 const FIRST_PORT = 18101;
@@ -24,6 +26,10 @@ if (!Number.isInteger(parts) || parts < 1)
 const started = Date.now();
 const built = spawnSync(pnpm, [...pnpmArgs, "run", "--silent", "build:e2e"], { cwd: root, stdio: "inherit" });
 if (built.status !== 0) process.exit(1);
+if (SERVER_CORE.build !== undefined) {
+  const { status } = spawnSync(SERVER_CORE.build, { cwd: root, stdio: "inherit", shell: true });
+  if (status !== 0) process.exit(1);
+}
 const logs = join(root, ".test-tmp", "e2e");
 mkdirSync(logs, { recursive: true });
 

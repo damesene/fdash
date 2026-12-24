@@ -40,24 +40,20 @@ the image yourself, see [Building the image yourself](#building-the-image-yourse
 ## Desktop app (preview)
 
 **fdash desktop 0.1.0** runs the same core on your own computer, without Docker, a port or a
-proxy: download it from the GitHub release `desktop-v0.1.0` (Linux AppImage and deb, macOS dmg for
-Apple Silicon, Windows installer marked experimental). It keeps its data in the OS's application
+proxy: download it from the GitHub release `desktop-v0.1.0` (Linux AppImage and deb,
+Windows installer marked experimental; on macOS use the web app). The Linux files need glibc 2.34 or
+newer (Ubuntu 22.04, Debian 12). It keeps its data in the OS's application
 data folder (`fdash`) and starts with your home folder as its only root; more roots go into
 `core/fdash.yaml` there, in the format described under [Configuration](#configuration). It runs
 on an Electron beta (46) and has no auto-update yet.
 
-The builds are not signed with a certificate:
-
-- **macOS:** the app is ad-hoc signed, so Gatekeeper reports it as coming from an unidentified
-  developer. Open it once with right-click (or Control-click) **Open**, or on macOS 15 and later
-  try to open it, then choose **Open Anyway** in System Settings, Privacy & Security. Or remove the
-  quarantine flag: `xattr -dr com.apple.quarantine /Applications/fdash.app`.
-- **Windows:** SmartScreen warns about an unknown publisher; choose **More info**, **Run anyway**.
+The builds are not signed with a certificate: on Windows, SmartScreen warns about an unknown publisher;
+choose **More info**, **Run anyway**.
 
 Its log is `logs/fdash.log` in the same data folder (on Windows `%APPDATA%\fdash\logs\fdash.log`);
 when the app cannot start, its error dialog shows the latest errors and opens that folder.
-**Windows status:** the core has not yet been seen running on Windows; a Windows CI job is being
-brought to green, and the known differences and fixes are listed in
+**Windows status:** the core and the app run on Windows: CI runs the test suites and starts the app there for every
+push to `dev` and `main`. The Windows build stays experimental; the known differences and fixes are listed in
 [`docs/progress/windows-support.md`](docs/progress/windows-support.md).
 
 ## Security model: read this first
@@ -156,7 +152,8 @@ docker build --build-arg FDASH_VERSION=0.9.0 -t fdash:0.9.0 .
 ```
 
 `FDASH_VERSION` is the version the server and the web app report (About, `/api/v1/health`); a
-build without it reports `dev`. Use the tag you built as `image:` in `compose.yml`.
+build without it reports `dev`. The first build compiles the core, which is written in Rust, and
+takes several minutes. Use the tag you built as `image:` in `compose.yml`.
 
 ## Configuration
 
@@ -331,7 +328,10 @@ entrypoint gives them to `PUID:PGID`.
 
 ## Development
 
-- `pnpm install`, then `pnpm check` (types, lint, architecture rules, tests) and `pnpm dev`.
+- Needs Node (`engines.node` in `package.json`), pnpm and, for the core, [Rust](https://rustup.rs)
+  (`rust-version` in `rust/Cargo.toml` or newer).
+- `pnpm install`, then `pnpm check` (types, lint, architecture rules, tests) and `pnpm dev`: the core, built
+  again on every change, and the web app's dev server.
 - Desktop app: `pnpm build`, then `pnpm --filter @fdash-app/desktop start` (Electron from
   `apps/desktop`); `xvfb-run -a pnpm test:e2e:desktop` runs its end-to-end test. Packaging:
   [`docs/releasing.md`](docs/releasing.md) "Desktop line".

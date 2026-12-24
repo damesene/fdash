@@ -6,7 +6,7 @@ An archive opened as a folder is a mounted root: a path inside it carries `mount
 providerId }` (text `/media/a.zip//acme-zip.zip:/dir`, ADR-0004), so paths in tabs and jobs recreate
 it after a restart. Enter mounts a file only when its extension matches a provider (confirmed by a
 declared signature); signature-only matches are offered under "Open as" (`detectVfsProviders`).
-Watching inside a mount watches the outermost source file; a change closes the mount. `RootResolver` (application) reaches configured roots through `RootRegistry` and opens
+Every listing in a mount looks at the outermost source file; a change closes the mount. `RootResolver` (application) reaches configured roots through `RootRegistry` and opens
 mounts through the `PluginVfsProviderFactory` port; the pure mount table keeps them open while a
 client, a job or a nested mount holds them. A `pluginOperation` plan step lets plugin code write
 only its declared outputs (declared `file` or `directory` in the manifest) through core streams into

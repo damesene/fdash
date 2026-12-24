@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isRunning, type TestedCore, useTestedCore } from "../harness/core.ts";
+import { type TestedCore, useTestedCore } from "../harness/core.ts";
 import { runCommand, sendCommand } from "../harness/plugins.ts";
+import { isRunning } from "../harness/processes.ts";
 import { getJob } from "../harness/requests.ts";
 
 /** What plugin code in an endless loop does when nobody is left who could stop it (it hears nothing itself). */

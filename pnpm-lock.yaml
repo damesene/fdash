@@ -201,6 +201,9 @@ importers:
       '@biomejs/biome':
         specifier: 2.6.11
         version: 2.6.11
+      '@electron/fuses':
+        specifier: 1.8.0
+        version: 1.8.0
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1
@@ -617,6 +620,9 @@ importers:
       '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@fdash-app/dev':
+        specifier: workspace:*
+        version: link:../dev
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -629,9 +635,24 @@ importers:
       '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@fdash-app/dev':
+        specifier: workspace:*
+        version: link:../dev
+
+  tooling/dev:
+    dependencies:
+      vite:
+        specifier: 8.4.4
+        version: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
 
   tooling/release:
     devDependencies:
+      '@fdash-app/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
+  tooling/rust-codegen:
+    dependencies:
       '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

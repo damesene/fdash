@@ -26,7 +26,7 @@ describe("a job whose worker is killed at any point", () => {
     const { name, operations, caseSensitive, ...options } = killed;
     const setupAll = () => setup(caseSensitive);
 
-    it(`loses nothing in a retry: ${name}`, async () => {
+    it(`ends the same after a retry: ${name}`, async () => {
       const plain = setupAll();
       const whole = new KillableJob(plain, operations, options);
       await whole.run();
@@ -69,12 +69,14 @@ describe("a job whose worker is killed at any point", () => {
     ["source", "/one", "media"],
     ["copy", "/one", "backup"],
   ] as const)(
-    "keeps both files and reports a skip when the %s was changed before a retry",
+    "asks again and keeps both files when the %s was changed before a retry",
     async (_, path, id) => {
       const env = setup();
-      const job = new KillableJob(env, [
-        { type: "move", from: testPath("/media/one"), to: testPath("/backup/one") },
-      ]);
+      const job = new KillableJob(
+        env,
+        [{ type: "move", from: testPath("/media/one"), to: testPath("/backup/one") }],
+        { answer: "skip" },
+      );
       // The third change removes the source; the copy was written and renamed into place.
       await job.run({ at: 3, when: "before" });
       expect(await treeOf(env.all)).toMatchObject({

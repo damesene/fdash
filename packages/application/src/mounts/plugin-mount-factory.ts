@@ -49,8 +49,8 @@ export interface PluginMountFactoryDeps {
  * (brief 8.6, ADR-0003). The core numbers the mounts and serves the plugin's `source.read` from
  * the provider of the root holding the source file, so archives nest. A host restarted meanwhile
  * (idle shutdown, a crash) has forgotten the mount: it is opened again and the call repeated.
- * Watching works through the outermost source (brief 9): every listing compares its size and
- * modification time with those seen at the open; a change closes the mount.
+ * Every listing compares the size and modification time of the outermost source (brief 9) with those
+ * seen at the open; a change closes the mount.
  */
 export class PluginMountFactory implements PluginVfsProviderFactory {
   readonly #deps: PluginMountFactoryDeps;

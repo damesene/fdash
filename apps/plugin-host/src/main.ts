@@ -3,8 +3,10 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { connectToParent } from "@fdash-app/adapters-node";
 import { parsePluginHostArgs } from "@fdash-app/contracts";
+import { nodeTooOld } from "./node-version.ts";
 import { PluginProcess } from "./plugin-process.ts";
 import { loadWasmPlugin } from "./wasm/wasm-plugin.ts";
+import { withhold } from "./withheld.ts";
 
 /**
  * Entry point of a plugin process (brief 8.1, ADR-0003, ADR-0013): a plugin host started by the
@@ -14,15 +16,16 @@ import { loadWasmPlugin } from "./wasm/wasm-plugin.ts";
  * a plugin process never outlives its parent.
  */
 
+const killThisProcess = withhold();
+
 /**
- * Ends the process at once. A normal `process.exit` can hang here: the binary pipe from the parent
- * is read through a file stream (the only kind the permission model allows without network access),
- * and exiting waits for its pending blocking read. So the process, and plugin code calling
+ * Ends the process at once. Under the Node core a normal `process.exit` can hang: its binary pipe is
+ * read in the thread pool, and exiting waits for that blocking read. So the process, and plugin code calling
  * `process.exit` or throwing past its handlers, ends with SIGKILL; the parent sees an exit by
  * signal and tells a requested stop from a crash itself.
  */
 function endNow(): never {
-  process.kill(process.pid, "SIGKILL");
+  killThisProcess();
   throw new Error("unreachable: the plugin process was killed");
 }
 
@@ -42,7 +45,7 @@ process.on("unhandledRejection", (reason) => {
 
 const transport = connectToParent();
 if (transport === undefined) {
-  console.error("fdash plugin process must be started by fdash (no IPC channel)");
+  console.error("fdash plugin process must be started by fdash (no link)");
   endNow();
 }
 const args = parsePluginHostArgs(process.argv.slice(2));
@@ -56,6 +59,8 @@ new PluginProcess({
   link: transport,
   pluginId: args.pluginId,
   load: async () => {
+    const tooOld = nodeTooOld(process.versions.node);
+    if (tooOld !== undefined) throw new Error(tooOld);
     const file = join(args.location, ...args.entry.split("/"));
     // The core accepts a `.wasm` entry only with `runtime: "wasm"` (checkManifest), so the
     // extension tells the runtimes apart.

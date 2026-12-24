@@ -27,6 +27,9 @@ describe("classifyRole", () => {
     expect(classifyRole(false, ["node", "/app/apps/plugin-host/dist/main.js"], "worker")).toBe(
       "plugin-sandbox",
     );
+    expect(classifyRole(false, ["/opt/fdash/wasm-host", "--fdash-plugin=checksum"], "server")).toBe(
+      "plugin-host",
+    );
     expect(classifyRole(false, ["/opt/fdash/bin/fdash-worker", "--job"], "server")).toBe("fdash-worker");
     expect(classifyRole(false, [], "server")).toBe("starting-or-exiting");
   });
@@ -63,24 +66,31 @@ describe("windowsSnapshot", () => {
 });
 
 describe("parseCommand", () => {
-  it("measures the shipped bundle by default and the tsc output on request", () => {
+  it("measures the Rust core by default, and the Node core as it ships or its tsc output on request", () => {
     const options = (...argv: string[]) => {
       const command = parseCommand(argv, "/repo");
       if (command.kind !== "run") throw new Error("expected a run command");
       return command.options;
     };
-    const bundle = options("--work-dir", "/work");
+    const rust = options("--work-dir", "/work");
+    expect(rust).toMatchObject({ runtime: "rust-release", label: "rust", buildsRust: true });
+    // The executable of cargo's folder runs with the plugins and their host as they ship.
+    const staged = join(resolve("/work"), "runtime");
+    expect(rust.target).toMatchObject({ kind: "start", cwd: staged, extraEnv: { FDASH_APP_DIR: staged } });
+    const bundle = options("--core", "node", "--work-dir", "/work");
+    expect(bundle).toMatchObject({ label: "node", buildsRust: false });
     expect(bundle.runtime).toBe("bundle");
     expect(bundle.target).toMatchObject({ kind: "start", cwd: join(resolve("/work"), "runtime") });
-    const tsc = options("--runtime", "tsc");
+    const tsc = options("--core", "node", "--runtime", "tsc");
     expect(tsc.runtime).toBe("tsc");
     expect(tsc.target).toMatchObject({ kind: "start", cwd: "/repo" });
     expect(options("--command", "target/fdash-server").runtime).toBe("command");
-    expect(() => options("--runtime", "dist")).toThrow(/bundle or tsc/);
+    expect(() => options("--core", "node", "--runtime", "dist")).toThrow(/bundle or tsc/);
     expect(() => options("--runtime", "tsc", "--command", "x")).toThrow(/cannot be combined/);
+    expect(() => options("--runtime", "tsc")).toThrow(/belongs to --core node/);
   });
 
-  it("starts the built Node server by default and attaches with --url and two roots", () => {
+  it("starts a core by default and attaches with --url and two roots", () => {
     const run = parseCommand(["--smoke"], "/repo");
     expect(run.kind === "run" && run.options.target).toMatchObject({
       kind: "start",

@@ -56,10 +56,10 @@ export class DesktopLog {
     this.#entry("fdash-desktop", "error", message, fields);
   }
 
-  /** One line the core process printed on `stream`. */
+  /** One line the core process printed on `stream`. A native core logs on stderr: its stdout is the link. */
   coreLine(stream: "stdout" | "stderr", line: string): void {
     const text = line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)}…` : line;
-    const structured = stream === "stdout" ? parseEntry(text) : undefined;
+    const structured = parseEntry(text);
     if (structured !== undefined) {
       this.#sink.write(text);
       if (structured.level >= LEVELS.error) this.#coreErrors.add(structured.summary);

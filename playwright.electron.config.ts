@@ -1,5 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
+// A packaged app to test instead of the repository's build (`e2e/fixtures/desktop-app.ts`).
+const desktopExecutable = process.env.FDASH_DESKTOP_EXECUTABLE ?? "";
+
 /**
  * The desktop app's end-to-end test (`e2e/electron`, docs/testing.md "Desktop app"): Playwright
  * drives Electron itself, so there is no web server and no browser project. Needs `pnpm build`
@@ -7,11 +10,13 @@ import { defineConfig } from "@playwright/test";
  */
 export default defineConfig({
   testDir: "e2e/electron",
+  // Only a packaged app has a Node of its own.
+  testIgnore: desktopExecutable !== "" ? [] : ["**/desktop-package.spec.ts"],
+  globalSetup: "./e2e/electron/build-core.ts",
   outputDir: ".test-tmp/playwright-electron",
   workers: 1,
   reporter: "list",
   timeout: 120_000,
   use: { trace: "retain-on-failure" },
-  // A packaged app to test instead of the repository's build (`e2e/fixtures/desktop-app.ts`).
-  metadata: { desktopExecutable: process.env.FDASH_DESKTOP_EXECUTABLE ?? "" },
+  metadata: { desktopExecutable },
 });

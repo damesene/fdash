@@ -81,6 +81,18 @@ describe("ForkProcessLauncher (probe)", () => {
     expect(child.send({ late: true })).toBe(false);
   });
 
+  it("starts an entry that is no module as a program on the same link", async () => {
+    const child = launcher.spawn({ entry: process.execPath, args: [join(fixtures, "echo-child.mjs")] });
+    started.push(child);
+    await nextMessage(child, "ready");
+    const echo = nextMessage(child, "echo");
+    child.send({ hello: "program" });
+    expect((await echo).message).toEqual({ hello: "program" });
+    const exit = exited(child);
+    child.close();
+    expect(await exit).toEqual({ code: 0, signal: null });
+  });
+
   it("a child that closes its transport ends by itself, binary pipes included", async () => {
     const child = spawn("closing-peer.mjs");
     await nextMessage(child, "ready");
@@ -90,6 +102,18 @@ describe("ForkProcessLauncher (probe)", () => {
     await last;
     // The child's pending read on its binary input pipe ends only when the parent's end closes.
     expect(await exit).toEqual({ code: 0, signal: null });
+  });
+
+  it("tells the end of a child only after its last messages", async () => {
+    const child = spawn("last-words.mjs");
+    const words: unknown[] = [];
+    child.onMessage((message) => words.push(message));
+    const exit = exited(child);
+    // Both the messages and the end are there when this process looks again.
+    const until = Date.now() + 1_000;
+    while (Date.now() < until);
+    expect(await exit).toEqual({ code: 0, signal: null });
+    expect(words).toHaveLength(50);
   });
 
   // The parent reads nothing above 8 MiB that is unread, which must not cost the end of a stream whose
@@ -288,7 +312,14 @@ describe("Node permission model (probe, ADR-0003)", () => {
         allowChildProcess: false,
         allowWorkers: false,
       }),
-    ).toEqual(["--permission", "--allow-fs-read=/a", "--allow-fs-write=/b", "--allow-net"]);
+    ).toEqual([
+      "--permission",
+      "--no-experimental-sqlite",
+      "--freeze-flags-after-init",
+      "--allow-fs-read=/a",
+      "--allow-fs-write=/b",
+      "--allow-net",
+    ]);
     expect(permissionArgs(undefined)).toEqual([]);
   });
 });

@@ -224,7 +224,7 @@ describe("plan, job and upload routes", () => {
     expect(first.statusCode).toBe(200);
     const retry = JobSchema.parse(first.json());
     expect(retry.id).not.toBe(job.id);
-    expect(retry).toMatchObject({ kind: "plan", status: "running", plan: { conflictPolicy: "skip" } });
+    expect(retry).toMatchObject({ kind: "plan", status: "running", plan: { conflictPolicy: "ask" } });
     expect((await send()).json()).toEqual(first.json());
     // Without a key a repeat still answers the same retry.
     expect(JobSchema.parse((await post(`/jobs/${job.id}/retry`)).json()).id).toBe(retry.id);

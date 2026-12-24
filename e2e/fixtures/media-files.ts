@@ -9,8 +9,7 @@ import { WORK_ROOT } from "./work-root.ts";
  * sizes, an SVG), a two-page PDF, an audio name, an archive, a file of no known type and a folder
  * named like an image.
  */
-export function writeMediaFiles(): void {
-  const folder = join(WORK_ROOT, "media");
+export function writeMediaFiles(folder: string = join(WORK_ROOT, "media")): void {
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(join(folder, "album.jpg"), { recursive: true });
   writeFileSync(join(folder, "a-red.png"), png(320, 200, [220, 40, 40]));
@@ -58,6 +57,12 @@ export function writePhotoFiles(): void {
   for (const [index, name] of ["p1.png", "p2.png", "p3.png"].entries()) {
     writeFileSync(join(folder, name), noisyPng(PHOTO_SIZE.width, PHOTO_SIZE.height, index + 1));
   }
+}
+
+/** `count` different photos of 1200 by 800 pixels in `folder` (`tooling/startup/compare-desktop.mjs`). */
+export function writePhotos(folder: string, count: number): void {
+  mkdirSync(folder, { recursive: true });
+  for (let n = 1; n <= count; n += 1) writeFileSync(join(folder, `photo-${n}.png`), noisyPng(1200, 800, n));
 }
 
 /**

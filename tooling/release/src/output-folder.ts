@@ -5,7 +5,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
  * The only folders of the repository the staging and packaging scripts may empty, relative to its
  * root. Everything else in it is a source, an installed dependency or somebody's file.
  */
-const OUTPUT_FOLDERS = ["apps/desktop/stage", "apps/desktop/release", ".test-tmp"];
+const OUTPUT_FOLDERS = ["apps/desktop/stage", "apps/desktop/release", "apps/web/dist", ".test-tmp"];
 
 /** The real path of `path`, whose last parts may not exist yet. */
 async function realPathOf(path: string): Promise<string> {

@@ -1,6 +1,12 @@
 import type { RouteBody, routes, UserSettingsDto, VfsPathDto } from "@fdash-app/contracts";
 import type { CoreClient } from "@fdash-app/web-core";
-import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback } from "react";
 import { CoreCallError, callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
@@ -67,6 +73,14 @@ export function useSettings() {
 /** How a save ended: stored as asked, or stored on top of a change made elsewhere meanwhile. */
 type SaveOutcome = "saved" | "mergedAfterConflict";
 
+/** What a save does when it ends; each save has its own. */
+interface SaveCallbacks {
+  readonly onSuccess?: (result: { readonly outcome: SaveOutcome }) => void;
+  readonly onError?: (error: Error) => void;
+}
+
+export type SaveSettings = (patch: SettingsPatch, callbacks?: SaveCallbacks) => void;
+
 /**
  * Saves a settings change based on the revision last read (ADR-0019). When another device changed
  * the settings meanwhile (`CONFLICT`), the current settings are read again and the same change is
@@ -81,14 +95,22 @@ export async function saveSettings(client: CoreClient, patch: SettingsPatch, bas
   return { outcome: "mergedAfterConflict" as SaveOutcome, stored: second };
 }
 
+/** Whether a settings change is still being saved. */
+export function useSavingSettings(): boolean {
+  return useIsMutating({ mutationKey: saveSettingsKey }) > 0;
+}
+
 /**
  * Saves settings changes one after another, so each is based on the revision the one before it left
  * and the last one made is the one kept. {@link useSettings} shows them meanwhile.
+ *
+ * Every save tells its own end. The callbacks of TanStack Query's `mutate` would not: it calls only
+ * those of the last one, so a save followed at once by another could fail without a word.
  */
-export function useSaveSettings() {
+export function useSaveSettings(): SaveSettings {
   const client = useCoreClient();
   const queryClient = useQueryClient();
-  return useMutation({
+  const { mutateAsync } = useMutation({
     mutationKey: saveSettingsKey,
     scope: { id: "settings" },
     mutationFn: async (patch: SettingsPatch) => {
@@ -98,4 +120,10 @@ export function useSaveSettings() {
     },
     onSuccess: ({ stored }) => queryClient.setQueryData(settingsQueryKey, stored),
   });
+  return useCallback(
+    (patch, { onSuccess, onError } = {}) => {
+      mutateAsync(patch).then(onSuccess, (error: Error) => onError?.(error));
+    },
+    [mutateAsync],
+  );
 }

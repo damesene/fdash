@@ -33,6 +33,8 @@ browser ──HTTP /api/v1──▶ server (apps/server)        one process, the
   (`ipc-boundary.test.ts`) forbids direct `process.send` and similar elsewhere, and Electron IPC
   (`ipcMain`, `ipcRenderer`, `parentPort`, `utilityProcess`, `MessageChannelMain`) outside the
   desktop files that implement `ChannelPort`.
+- The Rust core has the same port over the stdin and stdout of its children, in the frames of
+  `ipc/link-frames.ts` ([Rust processes](architecture/rust-processes.md)); this section describes the Node core.
 - Children are started by `ForkProcessLauncher`: own process group on POSIX, killed with
   `kill(-pid)`, explicit environment. `ManagedProcess` is a `MessageTransport` plus `pid`, `onExit`
   and `kill`. A worker exits when its link disconnects (ADR-0002).
@@ -177,40 +179,41 @@ touch input over CDP.
 
 ## Build and delivery
 
-- `pnpm check`: `tsc -b`, Biome, ESLint (type-aware rules), dependency-cruiser, Knip, Vitest
+- `pnpm check`: `tsc -b`, Biome, ESLint (type-aware rules), dependency-cruiser, Knip, Vitest, and
+  the Rust workspace `rust/` when it changed (branch `rust-core`, [plan](progress/rust-plan.md))
   (budget 2 minutes; 58 s on the workstation, 89 s in a Linux container there, 2026-12-23).
 - `pnpm test:e2e`: Playwright, Chromium desktop and Pixel 7 profiles, against the server started from
   source serving the built SPA.
 - `pnpm build`: `tsc -b` then Vite for the web app.
-- `Dockerfile`: multi-stage on `node:26-slim` (Debian, glibc). The build stage installs everything,
-  compiles the runtime apps (`tsc -b apps/server apps/worker apps/plugin-host`), builds the web
-  bundle and the built-in plugins, then stages the runtime files with
+- `Dockerfile`: multi-stage on `node:26-slim` (Debian, glibc). One stage builds the core in Rust
+  with the licence texts of its crates; the next installs the workspace, compiles the plugin host
+  (`tsc -b apps/plugin-host`), builds the web bundle and the built-in plugins, then stages the runtime files with
   `tooling/docker/stage-runtime.mjs` ("Runtime bundles" below). The staging copies the root `LICENSE` and `THIRD-PARTY-NOTICES.md`, the web bundle's
   `THIRD-PARTY-LICENSES.md` (Vite `build.license`), every plugin page's licence file and the
   renditions plugin's `dist/licenses` (wasm-vips with LGPL-3.0 and GPL-3.0 texts,
   wasm-feature-detect, thumbhash), writes the licences of the bundled npm packages into
   `THIRD-PARTY-LICENSES.md` and ends with `node tooling/release/src/cli.ts check-stage`
   (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`): it fails when the tree has 500 files
-  or more, is over its size budget, holds a link or a `node_modules` folder, lacks the worker or
-  plugin host entry or a licence text, or when the web build's id (`apps/web/dist/build.json`, from `VITE_FDASH_BUILD`) differs from the core version
+  or more, is over its size budget, holds a link or a `node_modules` folder, lacks the core, the
+  plugin host or a licence text, holds a part of the Node core (which stays in the repository for now), or when the web build's id (`apps/web/dist/build.json`, from `VITE_FDASH_BUILD`) differs from the core version
   (`--core-version`, the image's `FDASH_VERSION`, the desktop's root version), so a packaged
   app never suggests a reload against its own core. The runtime stage copies only that folder
-  (31 MB on the `node:26-slim` base), listens on `0.0.0.0:8080`, sets `NODE_ENV=production` and has a health check on
+  (44 MB on the `node:26-slim` base), listens on `0.0.0.0:8080`, sets `NODE_ENV=production` and has a health check on
   `/api/v1/health` with node's `fetch` (start period 30 s, start interval 1 s; a start takes about
   1.5 s).
-- **Runtime bundles** (ADR-0009 amendment). What ships, in the image and in the desktop app, is one
-  ES module per process instead of a `node_modules` tree: `tooling/docker/bundle-runtime.mjs`
-  bundles the `tsc` output of each entry (server or desktop main and core, worker, plugin host)
+- **Runtime bundles** (ADR-0009 amendment). What ships beside the core's executable, in the image and in the desktop app, is one
+  ES module per process of Node instead of a `node_modules` tree: `tooling/docker/bundle-runtime.mjs`
+  bundles the `tsc` output of each entry (the plugin host, the desktop app's main process)
   with its workspace and npm packages (Rolldown, the bundler inside Vite), not minified. Every entry
-  stays its own file at the path `tsc` gives it, because the core forks the worker and the plugin
-  host by path, recognises an orphaned worker by it (`findWorkerOrphans`) and grants plugin
+  stays its own file at the path `tsc` gives it, because the core starts the plugin
+  host by path and grants plugin
   processes read access to the application folder (`hostReadPaths`). Files stay files where code
   reads them at run time: the web build, the built-in plugins and their WebAssembly modules, the
   Electron preload and jco's bindings generator, copied next to the plugin host's bundle
   (`dist/vendor/jco-transpile`), where a bundle finds it through its own version of
   `apps/plugin-host/src/wasm/jco-vendor.ts`. Development, tests and `pnpm dev` run the unbundled
-  code; `plugin-bundled-host.process.test.ts` runs a JavaScript and a WebAssembly plugin in the
-  bundled host with nothing else readable, `check-image.sh` covers the bundled server and worker,
+  code (`pnpm dev`: the core from cargo's debug build, `tooling/dev`); `plugin-bundled-host.process.test.ts` runs a JavaScript and a WebAssembly plugin in the
+  bundled host with nothing else readable, `check-image.sh` covers the core and the bundled host in the image,
   and the desktop end-to-end test runs against a packaged app. A forked process ships only the npm
   packages it uses: every import of its entry is in its bundle and loaded at each start, so
   `runtime-bundles.process.test.ts` lists what each one may hold. Sizes, startup and memory:
@@ -234,7 +237,7 @@ touch input over CDP.
   and `tooling/docker/check-image.sh` (size budget, the licence texts in the image, hardened start with PUID/PGID and with `--user`,
   owner of written files, clean `docker stop`).
 - Core benchmark (`tooling/bench`, `pnpm bench:core`, docs/benchmarks.md): drives a core only
-  through the contracts (HTTP, WebSocket), by default the runtime bundle that ships, and samples the
+  through the contracts (HTTP, WebSocket), by default the Rust core's release build, and samples the
   memory and CPU of every process of its tree (Linux `/proc`, Windows a job object), so a different core implementation (ADR-0021) is measured unchanged; not a CI
   job, its smoke mode runs in the process suite.
 - Releases (`.github/workflows/release.yml`, `docs/releasing.md`): a pushed `v<version>` tag builds
@@ -268,3 +271,7 @@ touch input over CDP.
 - [Accessibility (M6 item 11)](architecture/accessibility.md): WCAG 2.2 AA: the focus indicator, names, roles, live regions, contrast and forced colours (brief 11.10).
 - [Desktop app (desktop-v0.1.0, ADR-0006)](architecture/desktop.md): The Electron app: the same core and web build over a message port transport and the `fdash:` scheme, its windows, permissions, logs and packaging (ADR-0006).
 - [Packages: what each contains](architecture/packages.md): the detailed contents of every package.
+- [Transport of the Rust core](architecture/rust-transport.md): What of the HTTP and WebSocket API is where in the Rust core, requests that are given up, and the time limits of connections (ADR-0040).
+- [Processes of the Rust core](architecture/rust-processes.md): The link to workers and plugin processes over stdin and stdout, what a broken link does, and which part is where (ADR-0014).
+- [Start and end of the Rust core](architecture/rust-composition.md): How the Rust core is wired and started, its timers, the order in which it ends, and its child processes (ADR-0040).
+- [Files and job workers of the Rust core](architecture/rust-file-jobs.md): Where the rules of file jobs are in the Rust core, open folders instead of paths, how a hanging disk is noticed, and the limits (ADR-0040).

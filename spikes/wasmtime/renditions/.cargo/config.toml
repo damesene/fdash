@@ -1,0 +1,7 @@
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]
+
+# For libwebp: its SSE2 code runs as WebAssembly SIMD through the headers of Emscripten (libc/*mmintrin.h).
+[env]
+CPATH = { value = "libc", relative = true }
+CFLAGS_wasm32_unknown_unknown = "--no-default-config -O3 -msimd128 -w -D__SSE__ -D__SSE2__ -DEMSCRIPTEN"

@@ -182,7 +182,6 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
     data,
     settingsQuery,
     settings,
-    save,
     roots,
     jobs,
     collator,

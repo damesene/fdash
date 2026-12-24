@@ -1,0 +1,8 @@
+["errorCodes",null,["NOT_FOUND","ALREADY_EXISTS","PERMISSION_DENIED","OUTSIDE_ROOT","NOT_A_DIRECTORY","ROOT_READ_ONLY","INVALID_NAME","CYCLE","NO_SPACE","IO_ERROR","CANCELLED","CONFLICT","INVALID_TRANSITION","PLUGIN_ERROR","VALIDATION_ERROR","UNSUPPORTED","WORKER_CRASHED","WORKER_UNRESPONSIVE","PROTOCOL_ERROR","PLAN_EXPIRED","UPLOAD_INTERRUPTED","DOWNLOAD_INTERRUPTED"]]
+["conflictPolicies",null,["ask","overwrite","skip","rename","overwriteIfNewer"]]
+["conflictResolutions",null,["overwrite","skip","rename"]]
+["jobStatuses",null,["draft","queued","running","waitingInput","cancelling","succeeded","failed","cancelled","interrupted"]]
+["pluginStatuses",null,["enabled","disabled","autoDisabled","failed"]]
+["renditionFormats",null,["webp","jpeg","png"]]
+["maxLabelNames",null,2]
+["maxPlanSources",null,50000]

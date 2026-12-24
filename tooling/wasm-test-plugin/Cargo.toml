@@ -10,7 +10,7 @@ description = "The WebAssembly test plugin of the plugin process tests (ADR-0037
 crate-type = ["cdylib"]
 
 [dependencies]
-wit-bindgen = "0.49"
+wit-bindgen = "0.64.1"
 serde_json = "1"
 
 [profile.release]

@@ -149,4 +149,16 @@ describe("a window's channel to the core", () => {
     const [, closed] = await window.next(2);
     expect(closed).toEqual({ type: "events.closed", id: "e1", reason: "Invalid message" });
   });
+
+  it("opens the name of an ended event connection again, also before the page hears of the end", async () => {
+    const window = windowOnCore();
+    const hello = JSON.stringify({ type: "hello", apiVersion: API_VERSION });
+    window.send({ type: "events.open", id: "e1" });
+    window.send({ type: "events.send", id: "e1", text: "not json" });
+    window.send({ type: "events.open", id: "e1" });
+    window.send({ type: "events.send", id: "e1", text: hello });
+    const [closed, welcome] = await window.next(2);
+    expect(closed).toEqual({ type: "events.closed", id: "e1", reason: "Invalid message" });
+    expect(welcome).toMatchObject({ type: "events.message", id: "e1" });
+  });
 });

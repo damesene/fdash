@@ -186,7 +186,7 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("file.show"), file: FrameFileSchema }),
   z.object({
     type: z.literal("event"),
-    name: z.enum(["fs.changed", "selection.changed"]),
+    name: z.enum(["selection.changed"]),
     payload: z.json(),
   }),
   /** `result` is validated against `FRAME_RPC[method].result` of the call with this `id`. */

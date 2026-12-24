@@ -3,6 +3,7 @@ import { formatPathText, formatSegmentText, UploadFileResponseSchema } from "@fd
 import { expectContent, fileDigest, patternDigest } from "../disk-checks.ts";
 import { removePath, writeBigFile } from "../fixtures.ts";
 import { streamDownload, streamUpload } from "../http-stream.ts";
+import { missingPlugin } from "../plugin-calls.ts";
 import { type BenchContext, diskPath, FIXTURES, type Scenario, vfsPath } from "../scenario.ts";
 import { mibPerSecond } from "../stats.ts";
 
@@ -32,12 +33,12 @@ export const byteScenarios: readonly Scenario[] = [
     units: { ms: "ms", mibPerSecond: "MiB/s" },
     parameters: (sizes) => ({ bytes: sizes.bigReadBytes, plugin: CHECKSUM_PLUGIN }),
     async unsupported(context) {
+      const missing = await missingPlugin(context, CHECKSUM_PLUGIN);
+      if (missing !== undefined) return missing;
       const { plugins } = await context.api.call("listPlugins");
       const plugin = plugins.find((candidate) => candidate.id === CHECKSUM_PLUGIN);
-      if (plugin === undefined)
-        return `the core has no '${CHECKSUM_PLUGIN}' plugin (build plugins/checksum first)`;
-      if (plugin.status !== "enabled") return `the '${CHECKSUM_PLUGIN}' plugin is ${plugin.status}`;
-      return plugin.commands.some((command) => command.id === CHECKSUM_COMMAND)
+      // One that is built but does not work has no commands either: running it shows why.
+      return plugin?.status !== "enabled" || plugin.commands.some(({ id }) => id === CHECKSUM_COMMAND)
         ? undefined
         : `the '${CHECKSUM_PLUGIN}' plugin has no command ${CHECKSUM_COMMAND}`;
     },

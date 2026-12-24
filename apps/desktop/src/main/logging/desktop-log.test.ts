@@ -19,21 +19,24 @@ describe("DesktopLog", () => {
     ]);
   });
 
-  it("keeps the core's own entries as they are and remembers its errors", () => {
-    const { log, lines } = recordingLog();
-    const info = JSON.stringify({ level: 30, time: 1, name: "fdash", msg: "started" });
-    const failure = JSON.stringify({
-      level: 50,
-      time: 2,
-      name: "fdash",
-      msg: "Shutdown failed",
-      error: "EBUSY",
-    });
-    log.coreLine("stdout", info);
-    log.coreLine("stdout", failure);
-    expect(lines).toEqual([info, failure]);
-    expect(log.coreErrors()).toEqual(["Shutdown failed: EBUSY"]);
-  });
+  it.each(["stdout", "stderr"] as const)(
+    "keeps the core's own entries on %s and remembers its errors",
+    (stream) => {
+      const { log, lines } = recordingLog();
+      const info = JSON.stringify({ level: 30, time: 1, name: "fdash", msg: "started" });
+      const failure = JSON.stringify({
+        level: 50,
+        time: 2,
+        name: "fdash",
+        msg: "Shutdown failed",
+        error: "EBUSY",
+      });
+      log.coreLine(stream, info);
+      log.coreLine(stream, failure);
+      expect(lines).toEqual([info, failure]);
+      expect(log.coreErrors()).toEqual(["Shutdown failed: EBUSY"]);
+    },
+  );
 
   it("wraps the core's other output in entries; stderr counts as errors", () => {
     const { log, lines } = recordingLog();

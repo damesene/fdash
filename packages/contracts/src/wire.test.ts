@@ -186,13 +186,14 @@ describe("HTTP route table", () => {
 });
 
 describe("WebSocket messages", () => {
-  it("accepts watch requests and caps their size", () => {
-    expect(WsClientMessageSchema.safeParse({ type: "watch", paths: [pathDto("/media/a")] }).success).toBe(
-      true,
-    );
-    expect(
-      WsClientMessageSchema.safeParse({ type: "watch", paths: Array(201).fill(pathDto("/media/a")) }).success,
-    ).toBe(false);
+  it("accepts the mounts in use and caps their number", () => {
+    const inUse = (count: number) =>
+      WsClientMessageSchema.safeParse({
+        type: "mounts.inUse",
+        paths: Array(count).fill(pathDto("/media/a")),
+      });
+    expect(inUse(200).success).toBe(true);
+    expect(inUse(201).success).toBe(false);
     expect(WsClientMessageSchema.safeParse({ type: "subscribeAll" }).success).toBe(false);
   });
 

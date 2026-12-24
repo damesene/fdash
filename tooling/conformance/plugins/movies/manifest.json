@@ -1,0 +1,21 @@
+{
+  "id": "movies",
+  "name": "Movie organizer",
+  "version": "1.0.0",
+  "sdk": "^0.1.0",
+  "entry": { "server": "server.js" },
+  "permissions": { "fs": "read", "network": [] },
+  "contributes": {
+    "commands": [
+      { "id": "movies.organize", "title": "Organize movies", "placements": ["palette"] },
+      { "id": "movies.year", "title": "Year", "placements": ["palette"] }
+    ],
+    "settings": {
+      "type": "object",
+      "properties": {
+        "database": { "type": "string" },
+        "folderTemplate": { "type": "string", "default": "{title} ({year})" }
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { renderReleaseNotes } from "./release-notes.ts";
 import { parseReleaseTag, previousTag, releaseTagProblem, VERSION_FILES } from "./release-tag.ts";
 import { listCommits, listTags, readApiVersion, readPackageVersion } from "./repository.ts";
-import { megabytes, missingEntries, shapeProblems, stagedShape } from "./staged-shape.ts";
+import { entryProblems, megabytes, shapeProblems, stagedShape } from "./staged-shape.ts";
 import { stagedTreeProblems } from "./staged-tree.ts";
 
 /**
@@ -16,8 +16,9 @@ import { stagedTreeProblems } from "./staged-tree.ts";
  * - `notes <tag> --image <name> ... [--to <revision>]`: prints the draft release notes for `<tag>`
  *   to stdout; `--to HEAD` previews them before the tag exists;
  * - `check-stage <folder> --core-version <version>`: fails unless a staged runtime tree holds the
- *   licence texts, a web bundle built as `<version>` (`staged-tree.ts`) and the worker and plugin
- *   host entries, in a few hundred plain files without links or `node_modules` (`staged-shape.ts`).
+ *   licence texts, a web bundle built as `<version>` (`staged-tree.ts`), the core's executable and the
+ *   plugin host, but nothing of the Node core, in a few hundred plain files without links or `node_modules`
+ *   (`staged-shape.ts`).
  */
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -46,7 +47,7 @@ if (command === "check-stage") {
   const shape = await stagedShape(tag);
   const problems = [
     ...(await stagedTreeProblems(read, coreVersion)),
-    ...(await missingEntries(tag)),
+    ...(await entryProblems(tag, process.platform)),
     ...shapeProblems(shape),
   ];
   if (problems.length > 0) {

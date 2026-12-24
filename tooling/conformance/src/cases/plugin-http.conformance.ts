@@ -1,11 +1,11 @@
-import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
-import { type AddressInfo, createServer } from "node:net";
+import { createServer } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
+import { listenLocally } from "../harness/listen-locally.ts";
 import { reportOf, runCommand } from "../harness/plugins.ts";
-import { inMedia, jobIn } from "../harness/requests.ts";
+import { inMedia, jobIn, succeeded } from "../harness/requests.ts";
 
 /** The requests that arrived, byte by byte: whatever a server would make of them is not asked. */
 const arrived: string[] = [];
@@ -21,9 +21,7 @@ const server = createServer((connection) => {
     connection.end("HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok");
   });
 });
-server.listen(0, "127.0.0.1");
-await once(server, "listening");
-const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+const host = `127.0.0.1:${await listenLocally(server)}`;
 
 type Headers = readonly (readonly [name: string, value: string])[];
 
@@ -45,7 +43,7 @@ describe("a plugin's HTTP request", { timeout: 60_000 }, () => {
     await writeFile(join(core().media, "requests.json"), JSON.stringify(requests));
     const { job } = await runCommand(core(), "task", "tasks.start-fetch", [inMedia("requests.json")]);
     const done = await jobIn(core(), job.id, "succeeded", "failed");
-    expect(done.status, JSON.stringify(done.error)).toBe("succeeded");
+    succeeded(done);
     return (await reportOf(core(), job.id)).rows.map(({ answer }) => answer);
   };
   /** The values of a header in a request that arrived. */

@@ -1,7 +1,8 @@
+import { MAX_STREAM_ID } from "./link-frames.ts";
+
 /**
- * Binary stream framing of every process link (ADR-0014, G16): the one definition of the byte
- * format that server, job workers, plugin sandboxes and plugin hosts speak on their byte pipes, so
- * a peer in another language (a Rust worker over stdio) implements exactly this.
+ * The byte pipes beside Node's IPC channel (ADR-0014, G16), by which the Node core and its Node children are
+ * linked. It goes with the Node core: every other link has the frames of `link-frames.ts`.
  *
  * Wire format. Each direction of a link has its own byte pipe carrying frames:
  *
@@ -15,7 +16,7 @@
  * - Any other length, or stream id 0, is a protocol error: the receiver closes the link.
  *
  * Stream ids. Each direction has its own id space: the sender picks ids from 1 to
- * {@link MAX_STREAM_ID} in order and wraps to 1 ({@link nextStreamId}); 0 is reserved and
+ * {@link MAX_STREAM_ID} in order and wraps to 1 (`nextStreamId`); 0 is reserved and
  * {@link FRAME_ABORT} is never an id. The first frame with a new id opens that stream at the
  * receiver; an id is used again only after its stream ended (the wrap comes after four billion
  * streams).
@@ -54,16 +55,8 @@ export const FRAME_ABORT = 0xffff_ffff;
 /** Most payload bytes in one frame (1 MiB); larger writes are split. */
 export const MAX_FRAME_PAYLOAD = 1 << 20;
 
-/** The highest stream id; after it a sender wraps to 1. */
-export const MAX_STREAM_ID = 0xffff_fffe;
-
 /** Bytes a receiver buffers across all streams of a direction before it pauses reading (8 MiB). */
 export const MAX_BUFFERED_BYTES = 8 << 20;
-
-/** The id a sender uses after `id`: ids run from 1 to {@link MAX_STREAM_ID} and wrap to 1. */
-export function nextStreamId(id: number): number {
-  return id >= MAX_STREAM_ID ? 1 : id + 1;
-}
 
 /**
  * The header of a frame of stream `streamId` with `length` payload bytes ({@link FRAME_END} or

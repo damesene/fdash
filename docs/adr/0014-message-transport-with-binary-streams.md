@@ -115,3 +115,43 @@ those links: messages carry JSON text (never large structured clones), and bytes
 frames of at most 256 KiB on a byte channel, never inside a JSON message. The core's own children
 (workers, plugin hosts, sandboxes) keep `MessageTransport` unchanged. Principle 15 in AGENTS.md
 names this exception.
+
+## Amendment 2026-12-24: the Rust core's links are stdin and stdout
+
+The Rust core and its children (job workers, plugin hosts, sandboxes, and the core of the desktop app as a
+child itself) no longer imitate Node's IPC channel. The parent writes to the child's stdin and reads its
+stdout; stderr is the log and no part of the link. Messages and byte streams share the two pipes in frames
+with a 12-byte header, integers big endian:
+
+```
+[u8 0xFD][u8 kind][u16 sequence][u32 stream][u32 length][payload]
+```
+
+The kinds are message (JSON in UTF-8, at most 64 MiB), data (at most 256 KiB), end, abort, credit and close.
+The one definition with all rules is `@fdash-app/contracts` `ipc/link-frames.ts`; Rust is checked against it by
+vectors. The port `MessageTransport` and the messages do not change.
+
+- **Why one pipe each way after all.** Extra descriptors reach a Node child on Windows only through the C
+  runtime's undocumented table of handles, which is what had to go. The objection above (messages wait behind
+  large frames) is answered by the format: small frames, a message is written before every stream frame that waits, and
+  the receiver never stops reading. Each stream has 2 MiB of credit instead of 8 MiB shared by all, so a stream
+  nobody reads stops itself only.
+- **What a plugin prints cannot corrupt the link silently.** `connectToParent` takes descriptors 0 and 1 and
+  points `process.stdout` and `console.log` at stderr. Code that writes to descriptor 1 itself is found: 0xFD is in no
+  UTF-8 text, so printed text is refused at its first byte; the sequence number exposes a whole frame
+  that somebody else wrote, at the latest with the process's own next frame. The parent then ends that one process
+  (`protocolError`) and logs why. A plugin that forges messages with the right number gains
+  nothing: its process could always say anything a plugin host may say.
+- **The close frame** ends a link besides the end of the pipe, because Node on Windows does not close its
+  descriptors 0 to 2 when asked to.
+- **No thread of Node's pool.** The child uses both descriptors as sockets of its event loop. Reads and writes in the pool,
+  as on descriptors 4 and 5, waited behind the plugin's own work there (compression, hashes, files). A larger pool only moves that
+  limit, and synchronous writes would leave the waiting read in it. A socket on an inherited descriptor needs no
+  `--allow-net`.
+- **Memory of the receiver.** Credit limits the bytes of one stream. The Rust core also limits what all streams of a
+  link cost it (256 MiB, with a fixed cost for each part and stream), and reads at most 100 streams of a plugin's
+  answers at a time, so that only a hostile process reaches that limit.
+- **Consequence:** a finished sender that ends while nobody reads its stream can leave at most 2 MiB behind; for
+  more it waits for its reader.
+- The Node core keeps the link described above for its Node children until it leaves the repository, and
+  uses the new one for the Rust worker. `connectToParent` serves both.

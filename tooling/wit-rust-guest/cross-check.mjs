@@ -32,13 +32,16 @@ function ownType(ref) {
   }
 }
 
+/** `func.kind` is "freestanding" or "async-freestanding". */
+const asynchronous = (func) => (func.kind === "async-freestanding" ? "async " : "");
+
 const lines = { reference: [], own: [] };
 for (const iface of reference.interfaces) {
   for (const func of Object.values(iface.functions)) {
     const params = func.params.map((p) => `${p.name}: ${referenceType(p.type)}`).join(", ");
     const result =
       func.result === null || func.result === undefined ? "" : ` -> ${referenceType(func.result)}`;
-    lines.reference.push(`${iface.name}.${func.name}(${params})${result}`);
+    lines.reference.push(`${asynchronous(func)}${iface.name}.${func.name}(${params})${result}`);
   }
 }
 for (const type of reference.types) {
@@ -54,12 +57,14 @@ for (const type of reference.types) {
 }
 for (const iface of model.interfaces) {
   for (const func of iface.funcs) {
+    // wit-codegen refuses a WIT where it is otherwise.
+    const waits = iface.role === "export" || func.result !== null;
     const params = func.params.map((p) => `${p.name}: ${ownType(p.type)}`).join(", ");
     const result =
       func.result === null
         ? ""
         : ` -> result<${func.result.ok === null ? "_" : ownType(func.result.ok)}, plugin-error>`;
-    lines.own.push(`${iface.name}.${func.name}(${params})${result}`);
+    lines.own.push(`${waits ? "async " : ""}${iface.name}.${func.name}(${params})${result}`);
   }
 }
 for (const type of model.types) {

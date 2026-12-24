@@ -1,0 +1,61 @@
+# Licences, advisories, sources and duplicates of every crate that can end up in the executable
+# (`cargo deny check` in CI; ADR-0030 for the licences).
+[graph]
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+  "x86_64-pc-windows-msvc",
+]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+# Permissive licences that AGPL-3.0-or-later allows.
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-3-Clause",
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Zlib",
+]
+exceptions = [
+  # Our own crates.
+  { crate = "fdash-adapters", allow = ["AGPL-3.0-or-later"] },
+  { crate = "fdash-application", allow = ["AGPL-3.0-or-later"] },
+  { crate = "fdash-core-api", allow = ["AGPL-3.0-or-later"] },
+  { crate = "fdash-domain", allow = ["AGPL-3.0-or-later"] },
+  { crate = "fdash-job-runtime", allow = ["AGPL-3.0-or-later"] },
+  { crate = "fdash-os", allow = ["AGPL-3.0-or-later"] },
+  { crate = "fdash-server", allow = ["AGPL-3.0-or-later"] },
+  # Mozilla's root certificates: data under a licence for data, without conditions on code.
+  { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
+]
+
+[bans]
+wildcards = "deny"
+# Our crates name each other by path only.
+allow-wildcard-paths = true
+# Small helper crates come twice while the ecosystem moves (`digest` 0.10 and 0.11), large ones must not.
+multiple-versions = "allow"
+deny = [
+  { crate = "hyper", deny-multiple-versions = true },
+  { crate = "libsqlite3-sys", deny-multiple-versions = true },
+  { crate = "regress", deny-multiple-versions = true },
+  { crate = "ring", deny-multiple-versions = true },
+  { crate = "rustls", deny-multiple-versions = true },
+  { crate = "serde_json", deny-multiple-versions = true },
+  { crate = "tokio", deny-multiple-versions = true },
+  { crate = "aws-lc-sys", reason = "TLS is rustls with ring" },
+  { crate = "openssl-sys", reason = "TLS is rustls with ring" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

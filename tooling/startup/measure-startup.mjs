@@ -1,8 +1,10 @@
 // Startup measurement (brief 14 item 9: "Measure startup in CI from M6 onwards (time to first
 // listing) so regressions are visible"; docs/testing.md "Startup measurement").
 //
-// Starts the built server (`apps/server/dist/main.js`, so run `tsc -b` first) with the built web app
-// (`pnpm --filter @fdash-app/web build`) several times, each time with a fresh configuration folder as on a first start, and measures:
+// Starts the core several times, each time with a fresh configuration folder as on a first start: the
+// release build of the Rust core, which it makes first, or with `--core node` the built Node server
+// (`apps/server/dist/main.js`). Both need `tsc -b` and the built web app
+// (`pnpm --filter @fdash-app/web build`). It measures:
 //   - health: from spawning the process to the first `GET /api/v1/health` answering 200;
 //   - first listing: from spawning to the first complete listing of a 10,000-entry folder;
 //   - web first listing: from loading the app's address in Chromium to the frame that draws the
@@ -15,11 +17,14 @@
 // the GitHub job summary when GITHUB_STEP_SUMMARY is set, and fails when a median exceeds its
 // budget.
 //
-// Usage: node tooling/startup/measure-startup.mjs [runs]
+// Usage: pnpm measure:startup [--core rust|node] [runs]
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { coreKind, repositoryServer } from "../dev/src/repository-core.ts";
+import { buildRelease } from "../rust/build-release.mjs";
 import { openWebMeter } from "./measure-web.mjs";
 
 /**
@@ -37,21 +42,29 @@ const TIMEOUT_MS = 30_000;
 const STOPS_ON_SIGTERM = process.platform !== "win32";
 
 const repo = resolve(".");
-const runs = Number(process.argv[2] ?? 5);
-const serverEntry = join(repo, "apps/server/dist/main.js");
+const { values, positionals } = parseArgs({ options: { core: { type: "string" } }, allowPositionals: true });
+const core = coreKind("--core", values.core);
+const runs = Number(positionals[0] ?? 5);
+// The entry a start needs from `tsc -b`: the plugin host of either core, or the Node server itself.
+const builtEntry = join(repo, core === "rust" ? "apps/plugin-host/dist/main.js" : "apps/server/dist/main.js");
 const workDir = join(repo, ".test-tmp/startup");
 const mediaDir = join(workDir, "media");
 const folderName = `listing-${ENTRIES}`;
 const webDir = join(repo, "apps/web/dist");
 
-if (!existsSync(serverEntry)) {
-  console.error(`${serverEntry} is missing: build first (pnpm run typecheck or pnpm build).`);
+if (!existsSync(builtEntry)) {
+  console.error(`${builtEntry} is missing: build first (pnpm run typecheck or pnpm build).`);
   process.exit(2);
 }
 if (!existsSync(join(webDir, "index.html"))) {
   console.error(`${webDir} has no web build: run pnpm --filter @fdash-app/web build first.`);
   process.exit(2);
 }
+
+const { command, env } =
+  core === "rust"
+    ? repositoryServer("rust", repo, await buildRelease(repo))
+    : { command: [process.execPath, builtEntry], env: {} };
 
 /** The 10,000 empty files, built once and reused by later runs (like the timing tests' fixtures). */
 function prepareFolder() {
@@ -83,11 +96,12 @@ async function measureOnce(run, web) {
   const origin = `http://127.0.0.1:${port}`;
   const base = `${origin}/api/v1`;
   const started = performance.now();
-  const server = spawn(process.execPath, [serverEntry], {
+  const server = spawn(command[0], command.slice(1), {
     cwd: repo,
     stdio: ["ignore", "ignore", "pipe"],
     env: {
       ...process.env,
+      ...env,
       NODE_ENV: "production",
       FDASH_CONFIG: join(configDir, "fdash.yaml"),
       FDASH_ROOTS: `media=${mediaDir}:ro`,
@@ -158,7 +172,7 @@ const rows = [
 });
 
 const table = [
-  `### Startup (median of ${runs} runs)`,
+  `### Startup of the ${core === "rust" ? "Rust" : "Node"} core (median of ${runs} runs)`,
   "",
   "| Measure | Median | Budget | Runs |",
   "| --- | --- | --- | --- |",

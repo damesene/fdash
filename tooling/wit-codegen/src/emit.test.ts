@@ -20,12 +20,12 @@ interface types {
 }
 interface host-store {
   use types.{plugin-error, item, json};
-  get: func(key: string, limit: option<u32>) -> result<option<item>, plugin-error>;
+  get: async func(key: string, limit: option<u32>) -> result<option<item>, plugin-error>;
   note: func(text: string);
 }
 interface handler {
   use types.{plugin-error, level};
-  run: func(level: level) -> result<_, plugin-error>;
+  run: async func(level: level) -> result<_, plugin-error>;
 }
 world base { import host-store; export handler; }
 world plugin { include base; }

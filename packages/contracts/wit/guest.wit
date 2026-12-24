@@ -1,7 +1,8 @@
 package fdash:plugin@0.5.0;
 
 // Interfaces a plugin implements (exports of the plugin). Only `lifecycle` is required; a plugin
-// exports the others it contributes in its manifest (ADR-0020 capabilities).
+// exports the others it contributes in its manifest (ADR-0020 capabilities). Every one is
+// asynchronous: while a call waits for the host, the host may make others.
 
 /// Handshake and activation (ADR-0020). `hello` is the first call in every plugin process.
 interface lifecycle {
@@ -42,11 +43,11 @@ interface lifecycle {
     event: string,
   }
 
-  hello: func(hello: host-hello) -> result<hello-reply, plugin-error>;
+  hello: async func(hello: host-hello) -> result<hello-reply, plugin-error>;
   /// Plugin host only, once after `hello`, before any other call.
-  activate: func(activation: activation) -> result<_, plugin-error>;
+  activate: async func(activation: activation) -> result<_, plugin-error>;
   /// Before the host stops (idle shutdown, disable, restart); short.
-  deactivate: func() -> result<_, plugin-error>;
+  deactivate: async func() -> result<_, plugin-error>;
 }
 
 /// Events the host sends to an active plugin.
@@ -60,7 +61,7 @@ interface events {
   }
 
   /// One-way.
-  deliver: func(event: host-event);
+  deliver: async func(event: host-event);
 }
 
 /// Command handlers (manifest `contributes.commands`): short, they return an action.
@@ -121,7 +122,7 @@ interface commands {
     create-draft(plan-template),
   }
 
-  invoke: func(call: call-info, request: command-request) -> result<action, plugin-error>;
+  invoke: async func(call: call-info, request: command-request) -> result<action, plugin-error>;
 }
 
 /// Column values (manifest `contributes.columns`), computed in batches and cached by the core.
@@ -136,7 +137,7 @@ interface columns {
   }
 
   /// One value per entry, in order; JSON `null` for none.
-  compute: func(call: call-info, column-id: string, entries: list<column-entry>) -> result<list<json>, plugin-error>;
+  compute: async func(call: call-info, column-id: string, entries: list<column-entry>) -> result<list<json>, plugin-error>;
 }
 
 /// Checks settings before the core saves them.
@@ -149,7 +150,7 @@ interface settings-validation {
   }
 
   /// An empty list accepts the settings.
-  validate: func(call: call-info, settings: json) -> result<list<setting-problem>, plugin-error>;
+  validate: async func(call: call-info, settings: json) -> result<list<setting-problem>, plugin-error>;
 }
 
 /// Long work in a job worker (manifest tasks): scanning, network lookups, analysis.
@@ -167,7 +168,7 @@ interface tasks {
     report: option<report>,
   }
 
-  run: func(call: call-info, request: task-request) -> result<task-result, plugin-error>;
+  run: async func(call: call-info, request: task-request) -> result<task-result, plugin-error>;
 }
 
 /// VFS providers (manifest `contributes.vfsProviders`): a file opened as a read-only folder. Runs
@@ -190,14 +191,14 @@ interface vfs {
     root: option<listing>,
   }
 
-  open: func(call: call-info, request: mount-request) -> result<mount-info, plugin-error>;
+  open: async func(call: call-info, request: mount-request) -> result<mount-info, plugin-error>;
   /// `path` is relative to the mount's root; empty for the root itself.
-  stat: func(call: call-info, mount: mount-id, path: list<path-segment>) -> result<entry, plugin-error>;
-  list-dir: func(call: call-info, mount: mount-id, path: list<path-segment>, cursor: option<string>) -> result<listing, plugin-error>;
+  stat: async func(call: call-info, mount: mount-id, path: list<path-segment>) -> result<entry, plugin-error>;
+  list-dir: async func(call: call-info, mount: mount-id, path: list<path-segment>, cursor: option<string>) -> result<listing, plugin-error>;
   /// The bytes of a file, from `offset`, at most `length`, on a stream the plugin opened with
   /// `bytes.open` for this call (announced at once, so the host reads while the plugin writes).
-  read: func(call: call-info, mount: mount-id, path: list<path-segment>, offset: option<u64>, length: option<u64>) -> result<stream-id, plugin-error>;
-  close: func(call: call-info, mount: mount-id) -> result<_, plugin-error>;
+  read: async func(call: call-info, mount: mount-id, path: list<path-segment>, offset: option<u64>, length: option<u64>) -> result<stream-id, plugin-error>;
+  close: async func(call: call-info, mount: mount-id) -> result<_, plugin-error>;
 }
 
 /// Plugin operations (manifest `contributes.operations`): a `plugin-operation` plan step in a
@@ -224,7 +225,7 @@ interface operations {
     output-kind: output-kind,
   }
 
-  run: func(call: call-info, request: operation-request) -> result<_, plugin-error>;
+  run: async func(call: call-info, request: operation-request) -> result<_, plugin-error>;
 }
 
 /// Renditions (manifest `contributes.renditions`, capability `renditions`, ADR-0034): a smaller
@@ -279,5 +280,5 @@ interface renditions {
     bytes: stream-id,
   }
 
-  render: func(call: call-info, request: rendition-request) -> result<rendition, plugin-error>;
+  render: async func(call: call-info, request: rendition-request) -> result<rendition, plugin-error>;
 }

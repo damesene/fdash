@@ -3,7 +3,7 @@ import { generatePluginRuntime, loadModel } from "./generate.ts";
 import { WitError } from "./wit-lexer.ts";
 
 /** A package with the error type, a host interface `h` and a guest interface `g`. */
-function wit(host: string, guest = "f: func() -> result<_, plugin-error>;", types = ""): string {
+function wit(host: string, guest = "f: async func() -> result<_, plugin-error>;", types = ""): string {
   return `package t:p@0.1.0;
 interface types {
   record plugin-error { message: string }
@@ -38,7 +38,9 @@ function rejection(source: string): string {
 
 describe("WIT conventions (ADR-0023)", () => {
   it("accepts the minimal package and reads roles, version and docs", () => {
-    const model = load(wit("/// Gets it.\nget: func(key: string) -> result<option<string>, plugin-error>;"));
+    const model = load(
+      wit("/// Gets it.\nget: async func(key: string) -> result<option<string>, plugin-error>;"),
+    );
     expect(model.packageName).toBe("t:p");
     expect(model.version).toBe("0.1.0");
     const host = model.interfaces.find((iface) => iface.name === "h");
@@ -69,20 +71,34 @@ describe("WIT conventions (ADR-0023)", () => {
     ],
     ["an unknown type", "f: func(a: thing);", "unknown type thing"],
     ["a keyword as a name", "list: func();", "keyword list used as a name; write %list"],
-    ["async functions", "f: async func();", "async functions are outside the conventions"],
+    [
+      "a host function that answers without async",
+      "f: func() -> result<_, plugin-error>;",
+      "h.f: a host function with a result is async func",
+    ],
+    [
+      "an async function without a result",
+      "f: async func();",
+      "h.f: without a result nobody waits; write func",
+    ],
     ["feature gates", "@since(version = 0.1.0)\nf: func();", "feature gates are outside the conventions"],
     ["block comments", "/* no */ f: func();", "block comments are not supported"],
   ])("rejects %s", (_, item, message) => {
     expect(rejection(wit(item))).toContain(message);
   });
 
+  it("wants every function of a plugin async, one-way ones too: its body may wait for the host", () => {
+    expect(rejection(wit("f: func();", "f: func();"))).toContain("g.f: a plugin's functions are async func");
+    expect(load(wit("f: func();", "f: async func();")).interfaces).toHaveLength(3);
+  });
+
   it("allows bytes in an @local interface, which then has no wire methods", () => {
-    const source = wit("f: func() -> result<_, plugin-error>;").replace(
+    const source = wit("f: async func() -> result<_, plugin-error>;").replace(
       "interface h {",
       "/// @local\ninterface h {",
     );
     const local = load(
-      source.replace("f: func() -> result<_, plugin-error>;\n}", "f: func(a: list<u8>);\n}"),
+      source.replace("f: async func() -> result<_, plugin-error>;\n}", "f: func(a: list<u8>);\n}"),
     );
     expect(local.interfaces.find((iface) => iface.name === "h")?.local).toBe(true);
     const methods = generatePluginRuntime([{ name: "a.wit", source }])

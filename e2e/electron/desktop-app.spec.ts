@@ -12,12 +12,12 @@ import {
 import { FdashApp } from "../pages/fdash-app.ts";
 
 /**
- * The desktop app (Electron, ADR-0006) end to end: the core in its utility process, the page over
- * the IPC channel and the `fdash:` scheme. Run by `pnpm test:e2e:desktop` (needs `pnpm build` and
+ * The desktop app (Electron, ADR-0006) end to end: the core in a process of its own, the page over
+ * the IPC channel and the `fdash:` scheme. It runs the Rust core, with `FDASH_DESKTOP_CORE=node` the Node core. Run by `pnpm test:e2e:desktop` (needs `pnpm build` and
  * a display, `xvfb-run` on a server; docs/testing.md "Desktop app"); `FDASH_DESKTOP_EXECUTABLE`
  * runs it against a packaged app.
  */
-test("starts, lists 10,000 entries, opens a viewer through fdash: and copies a file as a job", async () => {
+test("starts, lists 10,000 entries and copies a file as a job", async () => {
   const { dataDir } = prepareDesktopTree();
   const { app: electron, page } = await launchDesktopApp(
     dataDir,
@@ -36,12 +36,6 @@ test("starts, lists 10,000 entries, opens a viewer through fdash: and copies a f
     await app.left.goTo("/work/docs");
     await app.left.expectFolder("docs");
     await app.left.click("readme.txt");
-    await app.press("F3");
-    await app.viewers.expectOpen("readme.txt", "Text viewer");
-    await app.viewers.expectPageFrom("readme.txt", "Text viewer", "fdash://");
-    await app.viewers.close("readme.txt");
-
-    await app.left.click("readme.txt");
     await app.press("F5");
     await app.fileDialog.expectOpen("Copy");
     await app.fileDialog.confirm("Copy");
@@ -58,4 +52,25 @@ test("starts, lists 10,000 entries, opens a viewer through fdash: and copies a f
   expect(log).toContain('"msg":"fdash desktop starting"');
   expect(log).toContain('"msg":"fdash desktop core started"');
   expect(log).toContain('"msg":"The fdash core stopped"');
+});
+
+test("opens a viewer whose page and file come through fdash:", async () => {
+  const { dataDir } = prepareDesktopTree();
+  const { app: electron, page } = await launchDesktopApp(
+    dataDir,
+    desktopExecutable(test.info().config.metadata),
+  );
+  try {
+    const app = new FdashApp(page);
+    await expect(app.left.row("big")).toBeVisible({ timeout: 30_000 });
+    await app.left.goTo("/work/docs");
+    await app.left.click("readme.txt");
+    await app.press("F3");
+    await app.viewers.expectOpen("readme.txt", "Text viewer");
+    await app.viewers.expectPageFrom("readme.txt", "Text viewer", "fdash://");
+    await expect(app.viewers.textOf("readme.txt")).toHaveText("hello from the desktop app\n");
+    await app.viewers.close("readme.txt");
+  } finally {
+    await electron.close();
+  }
 });

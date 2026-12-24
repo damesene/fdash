@@ -1,0 +1,12 @@
+{
+  "id": "plans",
+  "name": "Plans",
+  "version": "1.0.0",
+  "sdk": "^0.3.0",
+  "entry": { "server": "server.js" },
+  "capabilities": { "uses": ["forms"] },
+  "permissions": { "fs": "none", "network": [] },
+  "contributes": {
+    "commands": [{ "id": "plans.propose", "title": "Propose a plan", "placements": ["palette"] }]
+  }
+}

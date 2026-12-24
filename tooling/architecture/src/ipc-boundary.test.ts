@@ -15,14 +15,14 @@ import { repoPath } from "./repo-path.ts";
  */
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
-const ALLOWED = new Set(["packages/adapters-node/src/process/parent-transport.ts"]);
+const ALLOWED = new Set(["packages/adapters-node/src/process/fork-parent-transport.ts"]);
 const DIRECT_IPC =
   /process\.(?:send\b|connected\b|disconnect\b|on\(\s*["'](?:message|disconnect)["']|once\(\s*["'](?:message|disconnect)["'])/;
 /** The desktop app's files that open its process links, each with what it does. */
 const ELECTRON_ALLOWED = new Set([
   // The main process: starts the core utility process and passes it the windows' ports.
-  "apps/desktop/src/main/core-process.ts",
-  // The main process: a window asks for its channel; the window buttons' colours.
+  "apps/desktop/src/main/core/utility-core.ts",
+  // The main process: a window asks for its channel and gets it; the window buttons' colours.
   "apps/desktop/src/main/main.ts",
   // The preload: the page's end of its channel and the four calls of the bridge.
   "apps/desktop/src/preload/preload.cts",

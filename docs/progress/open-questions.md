@@ -363,3 +363,54 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   cannot be proven would get a numbered name or a question, never a loss.
 - **Default without an answer:** B (the brief as it is).
 - **Cost of change later:** low (one domain function, its tests and one brief sentence).
+
+- **Decided (owner 2026-12-24): A.** A retry keeps the policy; brief 5.4 reworded. Three cases in which an item
+  finished on disk is numbered or asked about again are known limits
+  ([file-jobs.md](../architecture/file-jobs.md)).
+
+## OQ-17: Folder watching, which nothing implements
+
+- **What and why:** brief 9 specifies `watch`, `unwatch` and `fs.changed`, so that open tabs follow changes made
+  outside fdash. Neither core implements the `FileWatcher` port: both accept `watch` and `unwatch` and do nothing,
+  neither publishes `fs.changed`, and the web app neither sends nor reads any of them. Listings are reloaded
+  when a job ends and after a `resync`. The `event` message to plugin pages (`fs.changed`,
+  `selection.changed`) is never sent either.
+- **Options:**
+  - A. Remove the messages, the core event, the port and its fakes from contracts, both cores and the
+    conformance suite, and take them out of the brief until watching is built.
+  - B. Keep the reserved contract; build watching after the release, in the Rust core only.
+  - C. Build it before the release.
+- **Recommendation:** A, confidence medium: unused protocol misleads, as in OQ-15, and the shape of a watcher
+  for large folders is open (review G32). A client that meets an unknown event skips it, so adding it later is easy.
+- **Default without an answer:** B (nothing changes).
+- **Cost of change later:** low for A now or later; medium for building it.
+- **Decided 2026-12-24: A.** The messages, the core event, the port and its fakes are gone (API 6.0.0). Listings are
+  reloaded after jobs, on reconnect and when the window gets focus. Real watching can come back later as
+  a feature of its own. The frame message `event` keeps `selection.changed`, which is not about watching.
+
+## OQ-18: Overwrites that Windows refuses at random
+
+- **What and why:** on Windows the rename that puts a new file over the old one is rarely refused with error 5
+  (access denied). The step fails with `PERMISSION_DENIED`; the old file stays as it was. Measured on
+  2026-12-24 on NTFS (Windows 11) by overwriting one small file again and again:
+  - 6 refusals in about 11 minutes, roughly one in tens of thousands of overwrites.
+  - Two of them still lasted after 20 seconds of tries with pauses, when the measurement stopped.
+  - Windows named only `System` (process 4) as a user of the old file. The file was not read-only and
+    could be opened to be deleted.
+  - In the one case where it was tried, all five forms of a replacing rename were refused, but moving the old
+    file aside and the new one into the free name worked at once.
+  - The cause is not proven. It is not a program that holds the file without sharing it: that gives error 32,
+    which is tried again (ADR-0040, 20). The Node core has no answer to it either.
+- **Options:**
+  - A. Report the error, as now. Replacing stays one step; the user can retry the job.
+  - B. After error 5 on a file that is not read-only, move the old file aside, put the new one in its place and
+    remove the old one. A crash in between leaves the name empty and the old content under a temporary
+    name, and the old file cannot go back when another program takes the name meanwhile. No cleanup may
+    remove that temporary file.
+- **Recommendation:** of the agent that measured: B with those safeguards, because the gap opens only where the
+  overwrite would fail otherwise. The coordinating agent prefers A: the failure is rare and honest, and B gives up
+  the promise that a file is replaced in one step. Confidence low: nothing shows how often it happens
+  outside this measurement.
+- **Default without an answer:** A.
+- **Cost of change later:** low to medium: one place (`Located::rename`), plus the cleanup of partial files and tests
+  that end a worker between the renames.

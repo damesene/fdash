@@ -4,7 +4,13 @@ import type { CoreClient } from "@fdash-app/web-core";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
-import { type SettingsPatch, saveSettings, useSaveSettings, useSettings } from "./use-settings.ts";
+import {
+  type SettingsPatch,
+  saveSettings,
+  useSaveSettings,
+  useSavingSettings,
+  useSettings,
+} from "./use-settings.ts";
 
 afterEach(cleanup);
 
@@ -91,14 +97,26 @@ const movies = { rootId: "media", segments: ["Movies"] };
 const music = { rootId: "media", segments: ["Music"] };
 
 async function shownSettings(client: CoreClient) {
-  const { result } = renderHookWithApp(() => ({ query: useSettings(), save: useSaveSettings() }), client);
+  const ends: string[] = [];
+  const { result } = renderHookWithApp(
+    () => ({ query: useSettings(), save: useSaveSettings(), saving: useSavingSettings() }),
+    client,
+  );
   await waitFor(() => expect(result.current.query.data).toBeDefined());
   return {
     showsHome: (home?: VfsPathDto) =>
       waitFor(() => expect(result.current.query.data?.settings.homeFolder).toEqual(home)),
     revision: () => result.current.query.data?.revision,
-    save: (patch: SettingsPatch) => act(async () => result.current.save.mutate(patch)),
-    failed: () => result.current.save.isError,
+    save: (patch: SettingsPatch, name = "save") =>
+      act(async () =>
+        result.current.save(patch, {
+          onSuccess: ({ outcome }) => void ends.push(`${name}: ${outcome}`),
+          onError: () => void ends.push(`${name}: failed`),
+        }),
+      ),
+    saving: () => result.current.saving,
+    /** How the saves ended, in that order. */
+    ends,
   };
 }
 
@@ -122,7 +140,7 @@ describe("useSaveSettings", () => {
     await shown.save({ homeFolder: music });
     await shown.showsHome(music);
     await answer(false);
-    await waitFor(() => expect(shown.failed()).toBe(true));
+    await waitFor(() => expect(shown.ends).toEqual(["save: saved", "save: failed"]));
     await shown.showsHome(movies);
   });
 
@@ -150,4 +168,23 @@ describe("useSaveSettings", () => {
     expect(sent.map((call) => call.revision)).toEqual([1, 2]);
     await shown.showsHome(music);
   });
+
+  it.each([
+    [true, "first: saved"],
+    [false, "first: failed"],
+  ])(
+    "tells the end of each of two saves in quick succession (the first accepted: %s)",
+    async (accepted, end) => {
+      const { client, answer } = slowCore();
+      const shown = await shownSettings(client);
+      await shown.save({ homeFolder: movies }, "first");
+      await shown.save({ showHidden: true }, "second");
+      await answer(accepted);
+      await waitFor(() => expect(shown.ends).toEqual([end]));
+      expect(shown.saving()).toBe(true);
+      await answer(true);
+      await waitFor(() => expect(shown.ends).toEqual([end, "second: saved"]));
+      await waitFor(() => expect(shown.saving()).toBe(false));
+    },
+  );
 });

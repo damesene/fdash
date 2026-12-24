@@ -1,0 +1,54 @@
+//! Counterpart of `packages/domain/src/plan.ts`.
+
+use std::collections::BTreeSet;
+
+use fdash_json::WireText;
+
+use crate::conflict::ConflictPolicy;
+use crate::ids::PlanId;
+use crate::operation::Operation;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PlanOrigin {
+    Core,
+    Plugin { plugin_id: String },
+}
+
+/// A list of operations with a conflict policy, executed as a job.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Plan {
+    pub id: PlanId,
+    pub title: WireText,
+    pub origin: PlanOrigin,
+    pub operations: Vec<Operation>,
+    pub conflict_policy: ConflictPolicy,
+}
+
+impl Plan {
+    /// True for every plugin plan and every plan containing a delete. Derived, so it always fits the
+    /// operations.
+    pub fn requires_confirmation(&self) -> bool {
+        matches!(self.origin, PlanOrigin::Plugin { .. })
+            || self
+                .operations
+                .iter()
+                .any(|operation| matches!(operation, Operation::Delete { .. }))
+    }
+
+    /// A copy of the plan without the operations at the given indexes (the user deselected them in
+    /// the preview). Indexes out of range are refused by the caller's validation, not here.
+    #[must_use]
+    pub fn without(&self, excluded: &BTreeSet<usize>) -> Self {
+        let kept = self.operations.iter().enumerate();
+        Self {
+            id: self.id.clone(),
+            title: self.title.clone(),
+            origin: self.origin.clone(),
+            operations: kept
+                .filter(|(index, _)| !excluded.contains(index))
+                .map(|(_, operation)| operation.clone())
+                .collect(),
+            conflict_policy: self.conflict_policy,
+        }
+    }
+}

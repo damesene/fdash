@@ -46,7 +46,7 @@ Windows"; never to hide a failure.
 | `node`      | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite |
 | `process`   | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first    |
 | `perf`      | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first    |
-| startup     | `pnpm measure:startup`: cold starts of the built server (see below)    | builds, Chromium  |
+| startup     | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium  |
 | conformance | `pnpm test:conformance`: the same cases against each core (see below)  | `tsc -b` first    |
 | bench       | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first    |
 | image       | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image  |
@@ -77,26 +77,118 @@ The number of Vitest workers follows the machine (`tooling/architecture/src/test
 quarters of its hardware threads, at least 3 and at most 8. Set `FDASH_TEST_WORKERS` to run fewer
 while another heavy run shares the machine. Timing tests always run one file at a time.
 
+## Rust workspace
+
+`pnpm check:rust` (`tooling/rust/check.mjs`, the step `rust` of `pnpm check`) runs `cargo fmt --check`,
+clippy with every warning as an error, `cargo test`, and `fdash-application` alone (without tokio's
+runtime). After a pass it stores a hash of its inputs and answers at once until one changes. Without
+cargo it fails and says how to get it. CI runs it on Linux and Windows with `--always`. The rules
+that need no compiler are in `tooling/architecture/src/rust-workspace.ts` and run in the unit suite.
+
+Unit tests stand in the file they test, in `#[cfg(test)] mod tests`. What the
+TypeScript code answered is in `rust/vectors/`, one JSON list per line, and Rust tests replay it. The vectors of the
+contracts are generated (`pnpm gen:rust-contracts`), and a test fails when they are stale; for a thorough run,
+`pnpm gen:rust-contracts 2000` makes many more values per schema, to be generated again without the number before
+committing. The vectors of the domain, the name filter's list and `node_state.snap` are fixed: they say what the Node core
+answered, and `fixed-files.test.ts` holds their checksums. `rust/vectors/README.md` says where they came from and what to do
+when a rule changes on purpose. Never edit a vector by hand.
+
+A vector says that something differs, not which rule broke. The rules of the domain therefore stand as
+examples in `rust/crates/domain/tests/examples/`, one file per `packages/domain/src/*.test.ts` and with the same
+names; properties are in `tests/properties/`, limits of very many items in `tests/limits.rs`. A new rule gets
+an example, not only a vector.
+
+The tests of the process link (`rust/crates/adapters/tests/link/`) run real children: the fixtures of
+`packages/adapters-node`, today's plugin host and a Rust peer. They need `node` in the path and the
+output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the type build.
+
+`FDASH_TEST_WORKER_ENTRY` names another job worker for the process tests of `apps/server`: the executable
+`fdash-server` of the Rust core, so that they run unchanged with the Node server and the Rust worker.
+
+Tests with a disk that hangs, sleeps, is another device or holds the worker at a rename (`workerDisk` of `createIsolationCore`) load
+`apps/worker/src/test-support/disk-fixture.ts` into the Node worker. The Rust worker does the same itself, in
+`adapters/src/vfs/disk_faults.rs`, when it has the cargo feature `disk-faults` and gets the parameters in
+`FDASH_TEST_DISK`; without the feature it refuses them and the test fails. Build that worker into a folder of its
+own, so no release or other test finds it (`rust-disk-faults.test.ts` guards the feature):
+
+```
+cd rust && cargo build -p fdash-server --features disk-faults --target-dir target/disk-faults
+FDASH_TEST_WORKER_ENTRY=<repository>/rust/target/disk-faults/debug/fdash-server
+```
+
+Only for Node are the disks `forbidden` and `slow` (`apps/worker/src/file-calls.process.test.ts`): they test that
+the worker makes synchronous calls on a fast disk and asynchronous ones on a slow one, and the Rust worker has
+only one kind of call. There the option `synchronousFileCalls` decides only whether the heartbeat watches the
+file calls.
+
 ## Conformance suite
 
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
 HTTP and WebSocket, so the same case proves the Node core and the Rust core alike:
 
-- `--core node` (the default): the built server (`tsc -b` first);
-- `--core node --worker rust`: the same server with the Rust worker;
-- `--core rust`: `fdash-server`, which it builds with cargo first;
+- `--core rust` (the default): `fdash-server`, which it builds with cargo first;
 - `--core rust --worker node`: the same executable with the worker of the Node core, which tells a fault of
-  the server from one of its worker.
+  the server from one of its worker;
+- `--core node`: the built server (`tsc -b` first);
+- `--core node --worker rust`: the same server with the Rust worker.
+
+`--node <executable>` runs the plugins, and the Node core, on another Node than the suite: for a new version of
+Node, the oldest one allowed, or with `--core node --node electron` the Electron on which the desktop app with the Node core
+runs plugins (without the case that needs no limits). CI runs the Rust core also with the oldest one.
+
+`--packaged <resources folder>` takes `fdash-server` and the Node of a packaged desktop app
+(`apps/desktop/release/linux-unpacked/resources`), with the plugins of the suite. The dry runs of the release workflow run the
+intruder that way.
 
 Files or, after `--`, Vitest options may follow. A case file is named `*.conformance.ts`, so no other suite runs
 it, and calls `useTestedCore()` (`harness/core.ts`): one fresh core for the file, with a writable root `media`
 and, when the case asks for them, more variables, settings of `fdash.yaml`, a small web app or the plugins of the
 suite: `tooling/conformance/plugins/` holds small plugins without a build step (mounts and operations, commands
-and tasks, a download format, renditions) that can also crash, hang or grow. `harness/requests.ts` sends requests as
+and tasks, a download format, renditions, worker threads, a movie organizer) that can also crash, hang or grow.
+`shipped` runs the core from an application folder with only its bundles, as in a release, so a plugin's process may
+read no more than there; `prepare` changes a copy of the plugins or adds files before the core starts. `harness/requests.ts` sends requests as
 the web app does, or exactly as given where `fetch` would change them; `harness/events.ts` is a client of the
 event stream that checks every message against the contract; `harness/plugins.ts` runs plugin commands.
+`harness/operations.ts` starts a job with any operations: the plugin `plans` asks for a plan in a form and
+proposes it, because the routes of the core make only one kind of plan each.
+
+What the cases prove about real plugin processes:
+
+| Cases                | What they prove                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `intruder`           | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox |
+| `plugin-isolation`   | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)               |
+| `builtin-renditions` | The shipped renditions plugin; worker threads for it alone, and only while its package is unchanged     |
+| `plugin-package`     | The template with the packed SDK, built as an author does, installed over the API, run and removed      |
+| `bundled-host`       | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                          |
+| `movie-organizer`    | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job |
+| `plugin-pages`       | A page's files, reading one file with a token, refused tokens; the columns a plugin computes            |
+
+A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe
+without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.
+
 A case never imports the code of a core. One that only one core passes is a bug in one of them or a line in
 ADR-0040; never skip it for a core.
+
+### Killed jobs and bad disks
+
+`pnpm test:conformance --core rust --faults` runs the cases of `src/fault-cases/` instead: job workers whose disk
+hangs, sleeps or is slow in one call, and servers and workers that are really killed in the middle of a file job, which then is
+resumed or retried. They take longer, so CI runs them in a job of their own, for Rust also on Windows.
+
+- `useTestedCore({ workerDisk: true })` runs the workers from a folder of the test, where each reads at its start
+  what its disk does (`core().disk`, `harness/worker-disk.ts`). The server is the usual one and knows nothing of
+  it. The Node worker loads `disk-fixture.ts`; the Rust worker is an executable of its own with the cargo feature
+  `disk-faults`, which the command builds into `rust/target/disk-faults` (`src/rust-executables.ts`, the only place
+  that may).
+- `disk.holdAt(point)` holds the worker before or after the rename of a file, or at its nth file call. The test then
+  kills it, or its server and it, so a kill comes at a known step and never after a time.
+- `killed-retries.conformance.ts` kills the worker of copies and moves before and after chosen files and expects that a
+  retry with `ask` or `rename` ends like an undisturbed run: no second number, no second question.
+- `random-kills.conformance.ts` draws jobs (copy or move, policy, devices, files that are there already) and kills
+  them up to three times at random file calls. Whatever happened, no original is lost or overwritten against
+  the policy and no partial file stays. The name of each case has the seed: `FDASH_TEST_SEED=<seed>` repeats a run,
+  with `-- -t "round 7"` one round alone. The number of rounds is fixed, and with it the time.
 
 ## End-to-end tests in parallel
 
@@ -105,6 +197,13 @@ builds once and runs the suite as Playwright shards side by side, each with its 
 folders under `.test-tmp/e2e/<port>` (`e2e/fixtures/run-folders.ts`); `FDASH_E2E_PARTS` sets how many
 (by default half the hardware threads, at most 6). It passes only when every part passed. New specs
 take their folders from `run-folders.ts`, never a fixed path in `.test-tmp`.
+
+Both commands run the Rust server with the Rust worker, which they build with cargo first, or with
+`FDASH_E2E_CORE=node` the Node core (`e2e/fixtures/server-core.ts`). The specs and page objects are the same for both cores: a spec
+that fails only with Rust shows a fault of the Rust core, or a race in the web app that the slower Node core
+hides (delay the reply with `page.route` under Node to tell). On Linux run the suite as a normal user: root may
+write to the folders the specs make read-only, so the jobs that should fail succeed. CI runs every
+shard against both cores; the Rust ones take what the job "Rust" built from its cache.
 
 ## Type-aware lint
 
@@ -143,7 +242,7 @@ are and Windows gets its own:
 
 ## One folder mounted twice
 
-`overlapping-roots.process.test.ts` runs jobs on two roots that show the same files. One root inside
+`overlapping-roots.process.test.ts` and `overlapping-roots.conformance.ts` run jobs on two roots that show the same files. One root inside
 the other works everywhere. Two separate mounts, where the kernel refuses to rename across, need
 root to make, so that variant runs only with `FDASH_TEST_MOUNTED_ROOTS=<folder>:<folder>`, in a
 container started with `--cap-add SYS_ADMIN`:
@@ -152,6 +251,7 @@ container started with `--cap-add SYS_ADMIN`:
 mkdir -p .test-tmp/mounted /mnt/one /mnt/two   # as root
 mount --bind .test-tmp/mounted /mnt/one && mount --bind .test-tmp/mounted /mnt/two
 FDASH_TEST_MOUNTED_ROOTS=/mnt/one:/mnt/two pnpm test:process overlapping-roots   # as the test user
+FDASH_TEST_MOUNTED_ROOTS=/mnt/one:/mnt/two pnpm test:conformance --core rust overlapping-roots
 ```
 
 The same cases run over an overlay mount and its upper folder, which show one file with two numbers,
@@ -209,7 +309,8 @@ runs do not write thousands of files each time; delete the folder to rebuild the
 
 Brief 14 item 9 asks for startup to be measured from M6 onwards so regressions are visible.
 `pnpm measure:startup` (`tooling/startup/measure-startup.mjs`, CI job "Startup time") starts the
-built server 5 times (or as many as its argument says), each with a fresh configuration folder as on
+release build of the Rust core, which it makes first, or with `--core node` the built Node server, 5 times
+(or as many as its argument says), each with a fresh configuration folder as on
 a first start, and takes the median of:
 
 | Measure                                                                      | Budget  | Measured                                                                |
@@ -219,7 +320,7 @@ a first start, and takes the median of:
 | Web: loading the folder's address to the frame that draws its first file     | 2500 ms | 685 ms in a Linux container, 315 ms on Windows (2026-12-23, 16 threads) |
 | SIGTERM to exit (exit code 0 required; not on Windows, which has no SIGTERM) | 1000 ms | 13 ms (2026-12-21, 3-core dev machine)                                  |
 
-It needs the built server and web app and Chromium: `pnpm run typecheck`,
+The figures are those of the Node core. It needs the output of `tsc -b`, the web app and Chromium: `pnpm run typecheck`,
 `pnpm --filter @fdash-app/web build`, `pnpm exec playwright install chromium`.
 
 The web measure (`tooling/startup/measure-web.mjs`) opens `/?path=/media/listing-10000` in a fresh
@@ -250,9 +351,11 @@ measured the same way ([benchmarks.md](benchmarks.md)). Its smoke mode runs in t
 (`tooling/bench/src/bench.process.test.ts`, on a port the OS picks, so two process suites never
 collide).
 
-`tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its size
-against a budget (320 MB), that the licence texts are in the image (`LICENSE`,
-`THIRD-PARTY-NOTICES.md`, the web bundle's licence file, the renditions plugin's LGPL-3.0 text),
+`tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its unpacked
+size against the budget of its platform (measured with `docker export`, because `docker image inspect` tells the
+compressed size on some Docker versions), that the licence texts are in the image (`LICENSE`,
+`THIRD-PARTY-NOTICES.md`, the texts of the crates, the web bundle's licence file, the renditions plugin's LGPL-3.0 text) and
+nothing of the Node core,
 a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
 worker creates; a zip opened by the built-in archive plugin in its host process), a healthy start with `--user` and no capabilities, the refusal of `PUID=0`, and a
@@ -263,19 +366,19 @@ Authelia images and is run by hand, not in CI.
 Both the image and the desktop app are staged by `tooling/docker/stage-runtime.mjs`, which ends
 with `node tooling/release/src/cli.ts check-stage <folder> --core-version <version>`: it fails when
 a licence text is missing, the web build's id (`apps/web/dist/build.json`) is not the core's
-version, or the tree is not a few hundred plain files (500 files or more, over 45 MB, any link,
-any `node_modules` folder, no worker or plugin host entry). Its rules
+version, or the tree is not a few hundred plain files (500 files or more, over 50 MB, any link,
+any `node_modules` folder, no core or plugin host, a part of the Node core). Its rules
 (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the LGPL
 source link names the bundled wasm-vips version.
 
 The staging and packaging scripts empty only their own output folders (`apps/desktop/stage`,
-`apps/desktop/release`, `.test-tmp`), never one that a link leads elsewhere, and refuse a target
+`apps/desktop/release`, `apps/web/dist`, `.test-tmp`), never one that a link leads elsewhere, and refuse a target
 outside the repository that is not empty (`tooling/release/src/output-folder.ts`).
 
 The tests run the unbundled `tsc` output; what ships is bundled (docs/architecture.md "Runtime
 bundles"). `apps/server/src/plugins/plugin-bundled-host.process.test.ts` bundles the plugin host and
 runs a JavaScript and a WebAssembly plugin in it, able to read only the bundle and the plugin;
-`check-image.sh` covers the bundled server, worker and plugin host, and `pnpm test:e2e:desktop` with
+`check-image.sh` covers the core and the bundled plugin host, and `pnpm test:e2e:desktop` with
 `FDASH_DESKTOP_EXECUTABLE` the packaged desktop app.
 
 ## Desktop app
@@ -284,24 +387,38 @@ runs a JavaScript and a WebAssembly plugin in it, able to read only the bundle a
 Electron app with Playwright: it starts the repository's build (`pnpm build` first) or the packaged
 executable in `FDASH_DESKTOP_EXECUTABLE`, with a fresh data folder under `.test-tmp/e2e-desktop`
 (`--fdash-data-dir`) whose `fdash.yaml` names a 10,000-file root and a work root
-(`e2e/fixtures/desktop-app.ts`). The test lists the large folder, opens the text viewer (its page
-must come from `fdash://`), copies a file as a job, checks that the app does not suggest a
+(`e2e/fixtures/desktop-app.ts`). One test opens the text viewer (its page
+must come from `fdash://` and show the file). The other lists the large folder, copies a file as a job, checks that the app does not suggest a
 reload (the web build matches the core; meaningful against a packaged app), and finds the main
 process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
 `xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the
 Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
-locally after changing apps/desktop, the fetch transport or the desktop adapters.
+locally after changing apps/desktop, the fetch transport or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
+command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
+`desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
+the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: plugins run on the Node it brings, and its own executable does not act as Node when asked to.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
+From the repository the app runs the Rust core, which the command builds with cargo first; `FDASH_DESKTOP_CORE=node` runs
+the same tests with the Node core. A packaged app has the Rust core only.
 
 `xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the
 Electron spike did: medians of spawn to the first window, to the roots list and to the first rows
 of the 10,000-entry folder, and PSS and RSS of all its processes (Linux); results in
 docs/progress/m6-performance.md "Desktop".
 
+`node tooling/startup/compare-desktop.mjs <folder for data> <runs> <name>=<executable> <name>=<executable>`
+compares two packaged apps in alternating runs with fresh data: start, large listings, thumbnails,
+a copy, and memory split into core and Electron (Windows and Linux); results in docs/progress/rust-desktop.md
+"Measurement".
+
 The desktop app's core side has ordinary tests: both ends of the `fdash:` scheme and the window
 server over Node message ports (node suite) and the core process under plain Node
 (`core-main.process.test.ts`, with `apps/desktop/test-fixtures/node-core.mjs` standing in for
-Electron's `parentPort`).
+Electron's `parentPort`). For the Rust core, the relay runs against a fake core
+(`link-relay.test.ts`, `test-support/fake-core.ts`), and `rust/crates/server/tests/desktop.rs` lets the app's own
+`CoreProcess` start the real executable from plain Node (`tests/fixtures/desktop-app.mjs`): a listing, events, a
+restart with exit code 75, a crash and the end; `desktop-requests.mjs` asks over the scheme for content, a plugin's page,
+capabilities and uploads, and stops reading as many answers as may be open. Both need `tsc -b`.
 
 ## Page objects
 

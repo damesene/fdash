@@ -9,7 +9,7 @@ const COMPONENT = join(import.meta.dirname, "../../../../tooling/wasm-test-plugi
 
 type Message = Record<string, unknown> & { id?: number; method?: string; params?: Record<string, unknown> };
 
-/** The core's end of the link, played by the test; it answers host requests with `answer`. */
+/** The core's end of the link, played by the test; it answers host requests with `answer`, undefined for never. */
 function link(answer: (message: Message) => unknown) {
   const sent: Message[] = [];
   let deliver: (message: unknown) => void = () => undefined;
@@ -19,6 +19,7 @@ function link(answer: (message: Message) => unknown) {
       sent.push(copy);
       if (copy.method !== undefined && copy.id !== undefined) {
         const result = answer(copy);
+        if (result === undefined) return true;
         queueMicrotask(() =>
           deliver(
             result instanceof Error
@@ -85,6 +86,7 @@ function start() {
       return null;
     }
     if (message.method === "files.stat") return new Error("No such root");
+    if (message.method === "job.ask") return undefined;
     return null;
   });
   let exits = 0;
@@ -146,7 +148,7 @@ describe("WebAssembly plugins (ADR-0037)", { timeout: 20_000 }, () => {
       answer(
         request(id, "tasks.run", { call: { id, caller }, request: { taskId, input: { selection: [] } } }),
       );
-    // Two calls at once: jco runs one at a time, each waits on the core's kv.
+    // Two calls at once: each waits on the core's kv.
     const [first, second] = await Promise.all([run(2, "kv"), run(3, "kv")]);
     const rows = [first, second].map((done) => (done.result as { report: { rows: unknown } }).report.rows);
     expect(rows).toEqual([[{ runs: 1 }], [{ runs: 2 }]]);
@@ -154,6 +156,16 @@ describe("WebAssembly plugins (ADR-0037)", { timeout: 20_000 }, () => {
     expect((await run(4, "escape")).error).toMatchObject({
       data: { code: "notFound", message: "No such root" },
     });
+  });
+
+  it("serve other calls while one waits for its answer", async () => {
+    const { peer, answer } = start();
+    await answer(request(1, "lifecycle.hello", { hello }));
+    const call = { id: 2, caller };
+    peer.deliver(request(2, "tasks.run", { call, request: { taskId: "ask", input: { selection: [] } } }));
+    await expect.poll(() => peer.sent.some((message) => message.method === "job.ask")).toBe(true);
+    expect((await answer(invoke(3, "echo"))).result).toMatchObject({ tag: "showMessage" });
+    expect(peer.sent.some((message) => message.id === 2 && message.method === undefined)).toBe(false);
   });
 
   it("answer their errors as plugin errors and unknown interfaces as unsupported", async () => {

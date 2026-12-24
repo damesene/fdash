@@ -1,0 +1,168 @@
+//! Counterpart of `packages/adapters-node/src/vfs/local-vfs-provider.ts`.
+
+mod child_counts;
+mod listing;
+mod place;
+mod reading;
+mod relation;
+mod renaming;
+mod syncing;
+mod writing;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use fdash_application::ports::{
+    BlockingVfs, ByteReader, Clock, FileWriter, ListOptions, OpenedContent, ReadOptions,
+    RenameOptions, WriteOptions,
+};
+use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, VfsPath};
+use fdash_os::fs::{Folder, Stats};
+
+use super::FileCallWatch;
+use super::awake_disk::DiskUse;
+use super::fs_error::fs_error;
+use super::item_identity::identity_of;
+use super::watched_root::WatchedRoot;
+
+pub(super) use relation::{EntryRelation, equal_but_for_case, relate_entries};
+pub(super) use renaming::{into_itself, rename_located};
+
+/// A configured root on the local filesystem (brief 5, 12).
+///
+/// Every call opens the root and follows the path from there to the folder it needs; a link that leaves
+/// the root, also one swapped in later, is never followed out. From then on it works in the opened
+/// folder, item by item, so nothing that happens to the path meanwhile leads it to another place: the
+/// checks that Node has to repeat after a change (ADR-0004) are not needed.
+///
+/// Names are the bytes on the disk, so those that are not valid UTF-8 survive.
+#[derive(Debug)]
+pub struct LocalVfs {
+    root: VfsPath,
+    os_path: PathBuf,
+    capabilities: RootCapabilities,
+    clock: Arc<dyn Clock>,
+    disk: Arc<WatchedRoot>,
+}
+
+/// What [`LocalVfs::new`] needs.
+#[derive(Debug)]
+pub struct LocalVfsOptions {
+    pub root: VfsPath,
+    pub os_path: PathBuf,
+    pub capabilities: RootCapabilities,
+    /// Measures how slow the disk is, and the time for counting.
+    pub clock: Arc<dyn Clock>,
+    /// Watches the calls of a job; nobody looks at that of the server.
+    pub calls: Arc<FileCallWatch>,
+}
+
+impl LocalVfs {
+    pub fn new(options: LocalVfsOptions) -> Self {
+        Self {
+            root: options.root,
+            os_path: options.os_path,
+            capabilities: options.capabilities,
+            clock: options.clock,
+            disk: Arc::new(WatchedRoot::new(options.calls)),
+        }
+    }
+
+    pub(super) fn disk(&self) -> &WatchedRoot {
+        &self.disk
+    }
+
+    /// About the root's own folder.
+    pub(super) fn stats_of_root(&self) -> Result<Stats, DomainError> {
+        let folder = self.open_folder(&self.root)?;
+        self.look(&folder.folder, Path::new(".."))
+            .map_err(|error| fs_error(&error, &self.root))
+    }
+
+    fn look(&self, folder: &Folder, key: &Path) -> std::io::Result<Stats> {
+        self.disk.call(DiskUse::Metadata, key, || folder.stats())
+    }
+}
+
+impl BlockingVfs for LocalVfs {
+    fn root(&self) -> &VfsPath {
+        &self.root
+    }
+
+    fn capabilities(&self) -> &RootCapabilities {
+        &self.capabilities
+    }
+
+    fn list(&self, dir: &VfsPath, options: &ListOptions) -> Result<DirectoryListing, DomainError> {
+        self.list_folder(dir, options)
+    }
+
+    fn stat(&self, path: &VfsPath) -> Result<Entry, DomainError> {
+        self.look_up(path)
+    }
+
+    fn folder_lineage(&self, dir: &VfsPath) -> Result<Vec<String>, DomainError> {
+        let place = self.open_folder(dir)?;
+        let read = || place.folder.lineage();
+        let lineage = self.disk.call(DiskUse::Metadata, &place.key, read);
+        let lineage = lineage.map_err(|error| fs_error(&error, dir))?;
+        Ok(lineage.iter().filter_map(identity_of).collect())
+    }
+
+    fn read(
+        &self,
+        path: &VfsPath,
+        options: ReadOptions,
+    ) -> Result<OpenedContent<Box<dyn ByteReader>>, DomainError> {
+        self.read_file(path, options)
+    }
+
+    fn free_space(&self) -> Result<Option<u64>, DomainError> {
+        let place = self.open_folder(&self.root)?;
+        let ask = || place.folder.free_space();
+        let free = self.disk.call(DiskUse::Metadata, Path::new(".."), ask);
+        free.map(Some).map_err(|error| fs_error(&error, &self.root))
+    }
+
+    fn mkdir(&self, path: &VfsPath, confine_to: Option<&VfsPath>) -> Result<(), DomainError> {
+        self.make_folder(path, confine_to)
+    }
+
+    fn write(
+        &self,
+        path: &VfsPath,
+        data: &mut dyn ByteReader,
+        options: &WriteOptions,
+    ) -> Result<(), DomainError> {
+        self.write_file(path, data, options)
+    }
+
+    fn create(
+        self: Arc<Self>,
+        path: &VfsPath,
+        options: &WriteOptions,
+    ) -> Result<Box<dyn FileWriter>, DomainError> {
+        Ok(Box::new(self.new_file(path, options)?))
+    }
+
+    fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {
+        self.make_link(path, target)
+    }
+
+    fn rename(
+        &self,
+        from: &VfsPath,
+        to: &VfsPath,
+        options: &RenameOptions,
+    ) -> Result<(), DomainError> {
+        self.rename_item(from, to, options)
+    }
+
+    fn sync(&self, paths: &[VfsPath]) -> Result<(), DomainError> {
+        self.sync_items(paths)
+    }
+
+    fn remove(&self, path: &VfsPath, recursive: bool) -> Result<(), DomainError> {
+        self.remove_item(path, recursive)
+    }
+}

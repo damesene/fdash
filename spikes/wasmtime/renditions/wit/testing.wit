@@ -1,0 +1,67 @@
+/// The parts of the plugin for the tests of its JavaScript twin (../../tests/renditions-parts.ts).
+package fdash:renditions-testing;
+
+interface types {
+  record image-header {
+    format: string,
+    width: u32,
+    height: u32,
+    orientation: u16,
+    thumbnail: option<tuple<u32, u32>>,
+  }
+  record pixels {
+    width: u32,
+    height: u32,
+    data: list<u8>,
+  }
+}
+
+/// What a test gives the plugin.
+interface host {
+  use types.{pixels};
+
+  record decode {
+    input: list<u8>,
+    max-edge: u32,
+    orientation: u16,
+    embedded: bool,
+  }
+  record rendered {
+    bytes: list<u8>,
+    width: u32,
+    height: u32,
+    small: pixels,
+  }
+  /// The number of a failure of the test's file.
+  read: async func(image: u32, offset: u64, length: u64) -> result<list<u8>, u32>;
+  codec: async func(image: u32, decode: decode) -> result<rendered, string>;
+}
+
+interface parts {
+  use types.{image-header, pixels};
+
+  record made {
+    bytes: list<u8>,
+    width: u32,
+    height: u32,
+    source-width: u32,
+    source-height: u32,
+    hash: string,
+  }
+  variant failure {
+    unsupported(string),
+    invalid-input(string),
+    source(u32),
+  }
+  render: async func(image: u32, size: u64, max-edge: u32, webp: bool) -> result<made, failure>;
+  sniff: func(head: list<u8>) -> option<string>;
+  read-header: func(head: list<u8>) -> option<image-header>;
+  orient: func(pixels: pixels, orientation: u16) -> pixels;
+  fit: func(width: u32, height: u32, edge: u32) -> tuple<u32, u32>;
+  base64: func(data: list<u8>) -> string;
+}
+
+world testing {
+  import host;
+  export parts;
+}

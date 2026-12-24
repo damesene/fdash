@@ -79,9 +79,9 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   apps/web `modules/filter/` holds `FilterRuntime` (the state, the input's focus requests) and
   `FilterFooter` (ui-kit `SearchField`). The server's half is not a module: the optional `filter`
   of `GET /fs/list` (API 2.3.0), applied by `listDirectory` with domain `matchesNameFilter` before
-  paging. The two matchers share no code; their specification is one vectors file
-  (`name-filter.vectors.ts`) that both sides' tests run, kept identical by
-  `tooling/architecture/src/name-filter-vectors.test.ts`. The client filters what it holds and asks
+  paging. The two matchers share no code; their specification is one list,
+  `rust/vectors/name-filter.json`, that both sides' tests run; web-core has it as
+  `name-filter.vectors.ts`, kept equal by `tooling/architecture/src/name-filter-vectors.test.ts`. The client filters what it holds and asks
   the core (a separate query key under the listing's, so live events refresh it) only while a
   tab's whole listing has not arrived.
 - Bookmarks (`bookmarks`): contracts `modules/bookmarks/` declares the list (`BOOKMARKS_DATA`, a

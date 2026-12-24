@@ -12,9 +12,7 @@ export type OutgoingEvent = Omit<WsServerMessage, "seq">;
  * see it (G23): job, settings, tab set and per-user data events go only to their owner.
  *
  * `mounts.closed` goes to a connection only with the closed mounts its tabs show (`mountsInUse`,
- * root keys from `mounts.inUse`); `plugins.changed` and `system.restart` go to everyone. Not
- * forwarded yet: `fs.changed` (needs the per-connection `watch` set with a read check); sending it
- * to everyone would reveal paths in roots a user cannot read.
+ * root keys from `mounts.inUse`); `plugins.changed` and `system.restart` go to everyone.
  */
 export function routeEvent(
   event: CoreEvent,
@@ -85,7 +83,5 @@ export function routeEvent(
     }
     case "system.restart":
       return { type: "system.restart", version: 1, payload: { state: restartToDto(event.state) } };
-    case "fs.changed":
-      return undefined;
   }
 }

@@ -21,11 +21,26 @@ renderer (apps/web build, sandboxed, context isolation)
   Fastify, the desktop core process (`core-main.ts`) adds the IPC servers. The desktop app imports
   only `@fdash-app/server/core-host` (dependency-cruiser `ENTRY_ONLY`); its main process, preload
   and shared code never import the core (`desktop-main-no-core`).
-- **Core process.** A `utilityProcess`, never the main process: a crash or a memory blow-up of
+- **Which core.** `CoreProcess` (`main/core/core-process.ts`) supervises a core of either kind: it starts
+  it, restarts it, gives windows new channels and writes its log, and reaches it only through
+  `RunningCore`. `chooseCore` is the one place that chooses: the Node core below (`utility-core.ts`) or the Rust core
+  (`native-core.ts`, ADR-0041). A packaged app holds the Rust core only; it
+  refuses to start when `FDASH_DESKTOP_CORE` asks for the other. In development the core is the Rust one, `rust/target/debug/fdash-server`
+  or the path in `FDASH_DESKTOP_CORE_EXECUTABLE`, which a packaged app ignores; `FDASH_DESKTOP_CORE=node` chooses the Node core. The log names the core at start.
+- **Rust core.** A child process on the framed pipe link (`CoreLink`), with an environment of a few named
+  variables. Plugin processes run on the app's own Node (`pluginNode`: `resources/node` in a packaged app, in development
+  `FDASH_NODE` or the Node that runs pnpm), which the app names in the link's `start` message; Electron's executable is no Node in a package
+  (fuses off, `electron-builder.config.cjs`). On Linux `LD_LIBRARY_PATH` names the folder of the `libatomic` it needs, and the
+  core and its workers hand it on. On Linux the core first closes
+  what Electron left open in it (`close_inherited_files`): `spawn` passes on every descriptor without `CLOEXEC`. `LinkRelay` passes the windows' texts and the scheme's requests between Electron and the link; it knows
+  neither Electron nor the process, so it can move out of the main process. When the core is gone it closes the windows'
+  channels, which fails their pending calls. At most 64 requests of the scheme are open at once
+  (`MAX_OPEN_SCHEME_REQUESTS`), more wait: each may hold 1 MiB while its page does not read. A start that another program's hold on a pipe
+  prevented (`EBUSY`, Windows) is tried up to 5 times.
+- **Core process.** The Node core, for development only, is a `utilityProcess`, never the main process: a crash or a memory blow-up of
   the core cannot close the windows. The main process restarts it after exit code 75 (plugin
   restart) or a crash (at most 3 quick crashes a minute, then an error box) and hands every window
-  a new channel. Workers and plugin hosts are forked from it in Node mode exactly as in the server
-  (the `RunAsNode` fuse stays on).
+  a new channel. Workers and plugin hosts are forked from it in Node mode exactly as in the server.
 - **Logs.** The core's stdout and stderr are piped (a packaged app on Windows has no console)
   into `<userData>/logs/fdash.log` (`app.setAppLogsPath`), together with the main process's own
   entries and its uncaught errors, one JSON object per line in pino's shape like the server's
@@ -75,15 +90,14 @@ renderer (apps/web build, sandboxed, context isolation)
   runtime bundles of [Build and delivery](../architecture.md#build-and-delivery) (staged by `tooling/desktop/stage-desktop.mjs` with
   `stage-runtime.mjs --desktop`: about 300 plain files, copied the same way on every system;
   `tooling/desktop/package-desktop.mjs` runs the whole build for CI and `package:local`),
-  because the permission model grants real paths. electron-builder keeps Electron's
-  `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html` next to the executable
-  (Contents/Resources on macOS). macOS builds are signed ad hoc (`identity: "-"`, no hardened
-  runtime), so Gatekeeper offers Open instead of "damaged" (docs/releasing.md). Release flow in
+  because the permission model grants real paths. `resources/node` holds the official Node for plugins and its
+  licence (`stage-node.mjs`, version in `.node-version`). electron-builder keeps Electron's
+  `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html` next to the executable. Release flow in
   docs/releasing.md "Desktop line".
 - **Tests.** Unit tests of both scheme ends and the window server over Node message ports, a
   process test of the core process under plain Node (`test-fixtures/node-core.mjs` stands in for
   Electron's `parentPort`), and an end-to-end test driving Electron (`e2e/electron`,
   `pnpm test:e2e:desktop`, docs/testing.md "Desktop app"). Measurements:
   `tooling/startup/measure-desktop.mjs`, results in docs/progress/m6-performance.md "Desktop".
-- **Not yet.** Detached windows (ADR-0038), auto-update, signing with a developer identity and
+- **Not yet.** Detached windows (ADR-0038), auto-update, signing with a developer identity and the other
   Electron fuses (M6-28).

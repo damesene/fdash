@@ -4,7 +4,7 @@ import type { ClipboardEvents } from "../clipboard/use-clipboard.ts";
 import { errorText, failureText } from "../errors/error-text.ts";
 import type { FileActionEvents } from "../files/use-file-actions.ts";
 import { jobName } from "../jobs/job-label-text.ts";
-import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts";
+import type { SaveSettings, SettingsPatch } from "../settings/use-settings.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import { useStatusMessages } from "./use-status-messages.ts";
 
@@ -17,7 +17,7 @@ export function useShellNotices(options: {
   readonly t: TFunction;
   /** The workspace: a finished transfer or delete clears the selection it acted on. */
   readonly store: WorkspaceStore;
-  readonly save: ReturnType<typeof useSaveSettings>;
+  readonly save: SaveSettings;
   readonly now: () => number;
   /** A size in the user's format (the upload limit). */
   readonly size: (bytes: number) => string;
@@ -65,7 +65,7 @@ export function useShellNotices(options: {
 
   /** Saves a settings change and says so (or why not). */
   const saveSettingsPatch = (patch: SettingsPatch, done: string) =>
-    save.mutate(patch, {
+    save(patch, {
       onSuccess: () => setNotice(done),
       onError: (error) => setNotice(t("settings.failed", { message: failureText(t, error) }), "error"),
     });

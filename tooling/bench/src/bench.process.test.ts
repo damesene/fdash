@@ -24,6 +24,9 @@ describe("core benchmark smoke run", () => {
     const command = parseCommand(
       [
         "--smoke",
+        // Cargo is not needed for this suite, and the scenarios are the same.
+        "--core",
+        "node",
         "--port",
         // The bench restarts its core on one fixed port, so it cannot take 0; a fixed number would
         // collide with another run.
@@ -47,11 +50,12 @@ describe("core benchmark smoke run", () => {
       .map((scenario) => `${scenario.id}: ${scenario.reason ?? ""}`);
     expect(problems).toEqual([]);
     // Only the sort (no server-side sort in the API) and, where plugins are not built (CI's process
-    // job), the checksum plugin may be missing.
+    // job), what they do may be missing.
+    const ofPlugins = /^(checksum-|thumbnails$|zip-|plugin-start-|plugins-at-rest$)/;
     const unsupported = result.scenarios
       .filter((scenario) => scenario.status === "unsupported")
       .map((s) => s.id);
-    expect(unsupported.filter((id) => id !== "checksum-big-file")).toEqual(["list-large-sorted"]);
+    expect(unsupported.filter((id) => !ofPlugins.test(id))).toEqual(["list-large-sorted"]);
     expect(byId.get("worker-start")?.metrics.firstMessageMs?.samples).toHaveLength(1);
     expect(byId.get("list-large")?.metrics.bytes?.median).toBeGreaterThan(0);
     expect(byId.get("cold-start")?.metrics.firstListingMs?.samples).toHaveLength(1);

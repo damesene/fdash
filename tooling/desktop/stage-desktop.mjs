@@ -4,15 +4,21 @@
 // - `<out>/core`: the desktop runtime (`tooling/docker/stage-runtime.mjs --desktop`), shipped outside
 //   app.asar as `resources/core`;
 // - `<out>/app`: what goes into app.asar, the bootstrap entry and a package.json without
-//   dependencies (electron-builder collects none).
+//   dependencies (electron-builder collects none);
+// - `<out>/node`: the Node that runs plugins (stage-node.mjs), shipped as `resources/node`.
+//
+// It makes the release build of the core first (tooling/rust/stage-core.mjs).
 //
 // Usage: node tooling/desktop/stage-desktop.mjs <out folder>
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { emptyOutputFolder } from "../release/src/output-folder.ts";
+import { stageRustCore } from "../rust/stage-core.mjs";
+import { stageNode } from "./stage-node.mjs";
 
-if (process.argv[2] === undefined) {
+const [target, ...others] = process.argv.slice(2);
+if (target === undefined || target.startsWith("-") || others.length > 0) {
   console.error("Usage: node tooling/desktop/stage-desktop.mjs <out folder>");
   process.exit(2);
 }
@@ -21,12 +27,23 @@ const desktop = JSON.parse(readFileSync("apps/desktop/package.json", "utf8"));
 // the web bundle must have been built as it (`VITE_FDASH_BUILD`); the staging check fails otherwise.
 const coreVersion = JSON.parse(readFileSync("package.json", "utf8")).version;
 
-const out = await emptyOutputFolder(process.argv[2], resolve("."));
+const rustCore = await stageRustCore(resolve("."));
+const out = await emptyOutputFolder(target, resolve("."));
 execFileSync(
   process.execPath,
-  ["tooling/docker/stage-runtime.mjs", join(out, "core"), "--desktop", "--core-version", coreVersion],
+  [
+    "tooling/docker/stage-runtime.mjs",
+    join(out, "core"),
+    "--desktop",
+    "--without-source-maps",
+    "--core-version",
+    coreVersion,
+    "--rust-core",
+    rustCore,
+  ],
   { stdio: "inherit" },
 );
+await stageNode(resolve("."), join(out, "node"));
 mkdirSync(join(out, "app"), { recursive: true });
 copyFileSync("apps/desktop/packaging/bootstrap.cjs", join(out, "app", "bootstrap.cjs"));
 writeFileSync(

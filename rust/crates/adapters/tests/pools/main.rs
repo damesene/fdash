@@ -1,0 +1,12 @@
+//! The pools of job workers and of plugin hosts, with processes that the test plays and with real ones.
+
+#![expect(
+    clippy::disallowed_methods,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test starts processes and fails with a panic"
+)]
+
+mod fake_process;
+mod plugin_hosts;
+mod workers;
