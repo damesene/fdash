@@ -34,7 +34,7 @@ impl BlockingVfs for InMemoryVfs {
         let children = node.as_directory().map(|directory| {
             let directory = lock(directory);
             let mut children: Vec<_> = directory.children.values().cloned().collect();
-            children.sort_by(|a, b| a.name.as_bytes().cmp(b.name.as_bytes()));
+            children.sort_by(|a, b| a.name.cmp(&b.name));
             children
         });
         let mut entries: Vec<Entry> = children

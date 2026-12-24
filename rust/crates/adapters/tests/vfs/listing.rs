@@ -52,6 +52,17 @@ fn lists_a_folder_with_kinds_sizes_and_hidden_flags_in_a_stable_order() {
     assert!(movie.identity.is_some());
 }
 
+/// As Node does: a character above U+FFFF comes before U+E000 to U+FFFF, by bytes it would not.
+#[test]
+fn lists_names_in_the_order_of_their_utf_16_units() {
+    let folder = TestFolder::new();
+    for name in ["\u{ff5e}", "\u{1f600}", "b", "\u{e9}", "C"] {
+        folder.file(&format!("root/names/{name}"), "");
+    }
+    let names = names_of(&list(&folder.root(), "/media/names"));
+    assert_eq!(names, ["C", "b", "\u{e9}", "\u{1f600}", "\u{ff5e}"]);
+}
+
 #[test]
 fn lists_a_large_folder_completely_also_on_a_slow_disk() {
     let folder = TestFolder::new();
