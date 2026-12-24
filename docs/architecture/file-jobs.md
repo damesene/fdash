@@ -183,7 +183,8 @@ Known limits, in which a resumed job ends otherwise than an undisturbed one, wit
 - Rename `a` to `z`, copy `z`, delete `z`: killed before the first change, a retry is refused, because
   its plan is checked against the files and `z` does not exist yet. A resume works.
 - A file moved to another device whose old name holds a folder by then: when its copy is at the target,
-  the resume fails with `ALREADY_EXISTS`. The copy and the folder stay as they are.
+  the resume treats the folder as the source and the conflict policy decides. `overwrite` fails with
+  `ALREADY_EXISTS`, `rename` moves the folder under a numbered name, `skip` skips it, `ask` asks.
 - A file moved to another device with the policy `overwriteIfNewer`, over one of the same size and time:
   killed before the copy is recorded as made, the resumed job can end with the file at both places,
   because the copy is not proven and not older than its source.
@@ -296,7 +297,8 @@ decides per call:
   the limit on entries, at every start until that ends well. `WorkerPool.searchAgain` answers a group of
   jobs for each set of roots. Each group has a worker of its own and its marks are cleared as soon as
   its search has ended well, so a mount that does not answer keeps only its own jobs marked. At most two
-  of these workers run at a time, the other groups wait. The places come from the job's plan, so a job removed from the
+  of these workers run at a time, never two that share a root (`Turns`), so a dead mount takes up one of
+  the two at most; the other groups wait. The places come from the job's plan, so a job removed from the
   history (`jobs.retentionDays`) is not searched any more. Known limits: a tree that takes more than 5
   minutes to search is never finished, so its search begins anew at every start; a root that is no
   longer configured counts as searched, so partial files in it stay.

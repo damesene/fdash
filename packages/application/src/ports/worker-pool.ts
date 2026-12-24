@@ -204,7 +204,7 @@ export interface WorkerPool {
   /**
    * Searches again for temporary files of jobs whose search did not end, now without a limit on the
    * entries it looks at. The answer names every job once, in groups that end each by itself, so a root
-   * that does not answer only holds up the jobs that use it. Few groups are searched at a time.
+   * that does not answer only holds up the jobs that use it. Few groups are searched at a time, never two with a common root.
    */
   searchAgain(jobs: readonly Job[]): readonly JobSearch[];
 

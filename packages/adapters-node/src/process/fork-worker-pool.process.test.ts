@@ -809,7 +809,7 @@ describe("ForkWorkerPool", () => {
     expect(await searches[1]?.searched).toBe(false);
   });
 
-  it("runs two second searches at a time; the next begins when one has ended", async () => {
+  it("runs two second searches at a time, never two on the same root", async () => {
     const { pool, job, specs } = setup();
     const between = (id: string, from: string, to: string): Job => {
       if (job.plan === undefined) throw new Error("No plan");
@@ -833,6 +833,11 @@ describe("ForkWorkerPool", () => {
     const processes = () => specs.map((spec) => spawned.get(spec));
     processes()[1]?.exit(null, "SIGKILL");
     expect(await searches[1]?.searched).toBe(false);
+    await settle();
+    // The other one still uses a root the last one needs.
+    expect(specs).toHaveLength(2);
+    processes()[0]?.exit(null, "SIGKILL");
+    expect(await searches[0]?.searched).toBe(false);
     await settle();
     expect(specs).toHaveLength(3);
     expect(specs[2]?.args?.[0]).toContain("cleanup-again-2");

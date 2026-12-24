@@ -170,18 +170,19 @@ export class ForkWorkerPool implements WorkerPool {
 
   /** One worker for all jobs that use the same roots, so a disk that hangs stops no other search for good. */
   searchAgain(jobs: readonly Job[]): readonly JobSearch[] {
-    const groups = new Map<string, CleanupWork[]>();
+    const groups = new Map<string, { readonly roots: readonly string[]; readonly work: CleanupWork[] }>();
     for (const job of jobs) {
       const configured = ({ dir }: PartialFilePlace) => this.#options.describeRoot(dir.rootId) !== undefined;
       const places = partialFilePlaces(job).filter(configured);
-      const roots = [...new Set(places.map(({ dir }) => dir.rootId))].sort().join("/");
+      const roots = [...new Set(places.map(({ dir }) => dir.rootId))].sort();
       const work: CleanupWork = { jobId: job.id, places, files: [], unbounded: true };
-      groups.set(roots, [...(groups.get(roots) ?? []), work]);
+      const key = roots.join("/");
+      groups.set(key, { roots, work: [...(groups.get(key)?.work ?? []), work] });
     }
-    return [...groups].map(([roots, work], index) => {
+    return [...groups.values()].map(({ roots, work }, index) => {
       const search = async () => (await this.#removePartials(`cleanup-again-${index}`, work)) ?? true;
       // Without a root there is nothing to look at, so nothing to wait for.
-      const searched = roots === "" ? Promise.resolve(true) : this.#searches.run(search);
+      const searched = roots.length === 0 ? Promise.resolve(true) : this.#searches.run(roots, search);
       const jobIds = work.map(({ jobId }) => jobId);
       for (const jobId of jobIds) this.#hold(jobId, searched);
       return { jobIds, searched };
