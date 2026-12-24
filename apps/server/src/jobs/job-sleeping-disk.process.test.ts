@@ -68,13 +68,14 @@ describe.concurrent("a job on a disk that sleeps", () => {
           }),
           now: Date.now(),
         });
-        const began = Date.now();
+        // Not the wall clock, which the system may set back meanwhile.
+        const began = performance.now();
         unwrap(await core.coordinator.submit(job));
         const ended = await untilStatus(core, job.id, ["succeeded", "failed", "waitingInput"], 40_000);
         expect(ended.job.error).toBeUndefined();
         expect(ended.job.status).toBe("succeeded");
         // It did meet the sleeping disk.
-        expect(Date.now() - began).toBeGreaterThan(WAKE_MS);
+        expect(performance.now() - began).toBeGreaterThan(WAKE_MS);
         if (operation.type !== "delete") expect(readdirSync(join(other, "out"))).toHaveLength(FILES);
         expect(readdirSync(media).includes("in")).toBe(operation.type === "copy");
       } finally {
