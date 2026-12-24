@@ -1,4 +1,5 @@
 import type {
+  LeftFiles,
   ManagedProcess,
   WorkerEvent,
   WorkerHandle,
@@ -12,6 +13,7 @@ import {
   domainError,
   err,
   type Job,
+  type JobId,
   ok,
   operationSources,
   operationWrites,
@@ -19,7 +21,7 @@ import {
 } from "@fdash-app/domain";
 import { runCleanupWorker } from "./cleanup-worker.ts";
 import { GatedWorker } from "./gated-worker.ts";
-import { partialFilePlaces } from "./orphan-cleanup.ts";
+import { type PartialFilePlace, partialFilePlaces } from "./orphan-cleanup.ts";
 import { SupervisedWorker } from "./supervised-worker.ts";
 import type { ForkWorkerPoolOptions } from "./worker-pool-options.ts";
 
@@ -56,7 +58,7 @@ export const WORKER_JOB_ARG = "--fdash-job=";
 export class ForkWorkerPool implements WorkerPool {
   readonly #options: ForkWorkerPoolOptions;
   /** The running startup cleanup worker and the jobs it cleans (P-8). */
-  #cleanup: { readonly jobIds: ReadonlySet<string>; readonly done: Promise<void> } | undefined;
+  #cleanup: { readonly jobIds: ReadonlySet<string>; readonly done: Promise<unknown> } | undefined;
 
   constructor(options: ForkWorkerPoolOptions) {
     this.#options = options;
@@ -149,11 +151,37 @@ export class ForkWorkerPool implements WorkerPool {
     const work = jobs
       .map((job) => ({ jobId: job.id, places: partialFilePlaces(job) }))
       .filter((entry) => entry.places.length > 0);
+    const done = this.#removePartials("cleanup", work);
+    if (done === undefined) return;
+    const cleanup = { jobIds: new Set<string>(work.map((entry) => entry.jobId)), done };
+    this.#cleanup = cleanup;
+    void done.then(() => {
+      if (this.#cleanup === cleanup) this.#cleanup = undefined;
+    });
+  }
+
+  /** In a worker of its own, so a disk that still hangs holds up no resumed job. */
+  async removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean> {
+    const work = left.map(({ jobId, files }) => ({
+      jobId,
+      places: files.flatMap((file) => {
+        const dir = file.parent();
+        return dir === undefined ? [] : [{ dir, deep: false }];
+      }),
+    }));
+    return (await this.#removePartials("cleanup-left", work)) ?? false;
+  }
+
+  /** Removes partial files in a cleanup worker; `undefined` when there is nothing it could reach. */
+  #removePartials(
+    name: string,
+    work: readonly { readonly jobId: JobId; readonly places: readonly PartialFilePlace[] }[],
+  ): Promise<boolean> | undefined {
     const roots = [...new Set(work.flatMap((entry) => entry.places.map((place) => place.dir.rootId)))]
       .map((rootId) => this.#options.describeRoot(rootId))
       .filter((root) => root !== undefined);
-    if (work.length === 0 || roots.length === 0) return;
-    const done = runCleanupWorker(
+    if (roots.length === 0) return undefined;
+    return runCleanupWorker(
       {
         ...this.#options,
         jobArg: WORKER_JOB_ARG,
@@ -161,7 +189,7 @@ export class ForkWorkerPool implements WorkerPool {
       },
       {
         kind: "cleanup",
-        id: `cleanup-${this.#options.timers.now()}`,
+        id: `${name}-${this.#options.timers.now()}`,
         attempt: 1,
         roots,
         jobs: work.map((entry) => ({
@@ -170,11 +198,6 @@ export class ForkWorkerPool implements WorkerPool {
         })),
       },
     );
-    const cleanup = { jobIds: new Set<string>(work.map((entry) => entry.jobId)), done };
-    this.#cleanup = cleanup;
-    void done.then(() => {
-      if (this.#cleanup === cleanup) this.#cleanup = undefined;
-    });
   }
 
   /** Resolves when the startup cleanup worker has ended (for tests and orderly shutdown). */

@@ -3,6 +3,7 @@ import type {
   JobLogEntry,
   JobReport,
   JobRepository,
+  LeftFiles,
   RecordedStepPage,
   RecordedStepPageRequest,
 } from "@fdash-app/application";
@@ -29,7 +30,8 @@ import {
   recordedStepFromRow,
   stepFromRow,
 } from "./job-row.ts";
-import { migrate } from "./migrations.ts";
+import { forgetLeftFiles, readLeftFiles, saveLeftFiles } from "./left-files.ts";
+import { migrate, RECORDED_STEP_SQL } from "./migrations.ts";
 import type { SqliteDatabase } from "./sqlite-database.ts";
 import { intentToColumn } from "./step-intent-codec.ts";
 
@@ -141,7 +143,8 @@ export class SqliteJobRepository implements JobRepository {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (job_id, ref) DO UPDATE SET seq = excluded.seq, source = excluded.source,
            target = excluded.target, status = excluded.status, bytes = excluded.bytes,
-           error_code = excluded.error_code, intent_json = NULL`,
+           error_code = excluded.error_code,
+           intent_json = CASE excluded.status WHEN 'failed' THEN intent_json ELSE NULL END`,
       );
       this.#db.transaction(() => {
         for (const step of steps) {
@@ -199,7 +202,7 @@ export class SqliteJobRepository implements JobRepository {
       this.#db.connection
         .prepare(
           `SELECT ref, status, target, intent_json FROM job_steps
-           WHERE job_id = ? AND status IN ('started', 'done', 'skipped') AND ref > ?
+           WHERE job_id = ? AND ${RECORDED_STEP_SQL} AND ref > ?
            ORDER BY ref LIMIT ?`,
         )
         .all(jobId, page.after ?? "", limit + 1),
@@ -279,6 +282,18 @@ export class SqliteJobRepository implements JobRepository {
       return err(domainError("IO_ERROR", "The job's report cannot be read", { reason: decoded.error }));
     const { title, columns, rows } = decoded.value;
     return ok(title === undefined ? { columns, rows } : { title, columns, rows });
+  }
+
+  async saveLeftFiles(left: LeftFiles): Promise<Result<void, DomainError>> {
+    return this.#run(() => saveLeftFiles(this.#db, left));
+  }
+
+  async leftFiles(): Promise<Result<readonly LeftFiles[], DomainError>> {
+    return this.#query(() => readLeftFiles(this.#db));
+  }
+
+  async forgetLeftFiles(jobIds: readonly JobId[]): Promise<Result<void, DomainError>> {
+    return this.#run(() => forgetLeftFiles(this.#db, jobIds));
   }
 
   async delete(id: JobId): Promise<Result<void, DomainError>> {

@@ -3,6 +3,7 @@ import {
   type DomainError,
   domainError,
   err,
+  type IntendedStep,
   type Job,
   type JobId,
   markRetried,
@@ -13,7 +14,7 @@ import {
 } from "@fdash-app/domain";
 import type { JobAnswer } from "../jobs.ts";
 import type { FileWatcher, Unsubscribe } from "../ports/file-watcher.ts";
-import type { JobRepository } from "../ports/job-repository.ts";
+import type { JobRepository, LeftFiles } from "../ports/job-repository.ts";
 import type { JobScheduler, LiveJob } from "../ports/job-scheduler.ts";
 import type { WorkerEvent, WorkerHandle, WorkerPool, WorkerStartRequest } from "../ports/worker-pool.ts";
 
@@ -80,12 +81,17 @@ export class FakeJobScheduler implements JobScheduler {
     return this.#jobs.get(id);
   }
 
-  async retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>> {
+  async retry(
+    failedId: JobId,
+    retry: Job,
+    carried: readonly IntendedStep[],
+  ): Promise<Result<Job, DomainError>> {
     const failed = await this.#jobs.get(failedId);
     if (!failed.ok) return failed;
     const marked = markRetried(failed.value, retry.id);
     if (!marked.ok) return marked;
     await this.#jobs.save(marked.value);
+    await this.#jobs.saveIntents(retry.id, carried);
     return this.submit(retry);
   }
 
@@ -168,6 +174,9 @@ export class FakeWorker implements WorkerHandle {
 export class FakeWorkerPool implements WorkerPool {
   readonly workers: FakeWorker[] = [];
   readonly orphanCleanups: (readonly Job[])[] = [];
+  readonly leftCleanups: (readonly LeftFiles[])[] = [];
+  /** Whether `removeLeftFiles` succeeds; not when the disk still hangs. */
+  removesLeftFiles = true;
   failNextStart = false;
 
   start(
@@ -185,6 +194,11 @@ export class FakeWorkerPool implements WorkerPool {
 
   async cleanupOrphans(jobs: readonly Job[]): Promise<void> {
     this.orphanCleanups.push(jobs);
+  }
+
+  async removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean> {
+    this.leftCleanups.push(left);
+    return this.removesLeftFiles;
   }
 
   workerFor(jobId: JobId): FakeWorker | undefined {

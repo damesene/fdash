@@ -11,12 +11,14 @@ import {
   type RecordedStep,
   type Result,
   type StepRef,
+  type VfsPath,
 } from "@fdash-app/domain";
 import type { JobReport } from "../plugins.ts";
 import type {
   JobListFilter,
   JobLogEntry,
   JobRepository,
+  LeftFiles,
   RecordedStepPage,
   RecordedStepPageRequest,
 } from "../ports/job-repository.ts";
@@ -28,6 +30,7 @@ export class InMemoryJobRepository implements JobRepository {
   readonly #jobs = new Map<JobId, Job>();
   readonly #steps = new Map<JobId, Map<StepRef, JobStep | IntendedStep>>();
   readonly #logs = new Map<JobId, JobLogEntry[]>();
+  readonly #left = new Map<JobId, readonly VfsPath[]>();
   readonly #reports = new Map<JobId, JobReport>();
 
   async save(job: Job): Promise<Result<void, DomainError>> {
@@ -59,7 +62,10 @@ export class InMemoryJobRepository implements JobRepository {
   #record(jobId: JobId, steps: readonly (JobStep | IntendedStep)[]): Result<void, DomainError> {
     const byRef = this.#steps.get(jobId) ?? new Map<StepRef, JobStep | IntendedStep>();
     for (const step of steps) {
-      byRef.set(step.ref, step);
+      const before = byRef.get(step.ref);
+      // A failed step keeps what it was about to do.
+      const failed = "status" in step && step.status === "failed";
+      byRef.set(step.ref, failed && before !== undefined && "intent" in before ? before : step);
     }
     this.#steps.set(jobId, byRef);
     return ok();
@@ -99,6 +105,20 @@ export class InMemoryJobRepository implements JobRepository {
       : ok(report);
   }
 
+  async saveLeftFiles({ jobId, files }: LeftFiles): Promise<Result<void, DomainError>> {
+    this.#left.set(jobId, files);
+    return ok();
+  }
+
+  async leftFiles(): Promise<Result<readonly LeftFiles[], DomainError>> {
+    return ok([...this.#left].map(([jobId, files]) => ({ jobId, files })));
+  }
+
+  async forgetLeftFiles(jobIds: readonly JobId[]): Promise<Result<void, DomainError>> {
+    for (const id of jobIds) this.#left.delete(id);
+    return ok();
+  }
+
   async delete(id: JobId): Promise<Result<void, DomainError>> {
     this.#reports.delete(id);
     if (!this.#jobs.delete(id)) {
@@ -120,6 +140,11 @@ export class InMemoryJobRepository implements JobRepository {
       }
     }
     return ok(removed);
+  }
+
+  /** Test helper: steps of a job that were begun and did not end. */
+  intentsOf(jobId: JobId): readonly IntendedStep[] {
+    return [...(this.#steps.get(jobId)?.values() ?? [])].flatMap((step) => ("intent" in step ? [step] : []));
   }
 
   /** Test helper: log lines of a job. */

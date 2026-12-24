@@ -1,8 +1,9 @@
 import type { BigIntStats } from "node:fs";
-import { readdir } from "node:fs/promises";
 import { err, ok, type Result } from "@fdash-app/domain";
-import { identityOf, lstatExact } from "./item-identity.ts";
+import type { FsCalls } from "./fs-calls.ts";
+import { identityOf } from "./item-identity.ts";
 import type { Location } from "./location.ts";
+import { lstatOrUndefined } from "./lstat-or-undefined.ts";
 
 /** An existing item: where it was found and its `lstat`. */
 export interface LocatedItem {
@@ -26,26 +27,29 @@ export type EntryRelation = "other" | "sameEntry" | "ownUnderOtherCase" | "hardL
  * give one entry several paths. A failure is the error of reading the folder, never a guess.
  */
 export async function relateEntries(
+  fs: FsCalls,
   source: LocatedItem,
   target: LocatedItem,
 ): Promise<Result<EntryRelation, unknown>> {
   const identity = identityOf(source.stats);
-  if (identity === undefined || identityOf(target.stats) === undefined) return relateByPath(source, target);
+  if (identity === undefined || identityOf(target.stats) === undefined)
+    return relateByPath(fs, source, target);
   if (identity !== identityOf(target.stats)) return ok("other");
-  const oneFolder = await isOneFolder(source.at.dir, target.at.dir);
+  const oneFolder = await isOneFolder(fs, source.at.dir, target.at.dir);
   if (oneFolder && source.at.name.equals(target.at.name)) return ok("sameEntry");
   // A directory cannot have hard links, so it and a file with one link have a single entry.
   if (source.stats.isDirectory() || source.stats.nlink <= 1n) {
     return ok(oneFolder ? "ownUnderOtherCase" : "sameEntry");
   }
   if (!oneFolder) return ok("hardLink");
-  const exact = await hasExactEntry(target.at);
+  const exact = await hasExactEntry(fs, target.at);
   if (!exact.ok) return exact;
   return ok(exact.value ? "hardLink" : "unclear");
 }
 
 /** Without inodes only the paths can tell; the names count as one when just their case differs. */
 async function relateByPath(
+  fs: FsCalls,
   source: LocatedItem,
   target: LocatedItem,
 ): Promise<Result<EntryRelation, unknown>> {
@@ -53,14 +57,14 @@ async function relateByPath(
   if (!source.at.dir.equals(target.at.dir) || !equalButForCase(source.at.name, target.at.name)) {
     return ok("other");
   }
-  const exact = await hasExactEntry(target.at);
+  const exact = await hasExactEntry(fs, target.at);
   if (!exact.ok) return exact;
   return ok(exact.value ? "other" : "ownUnderOtherCase");
 }
 
-async function isOneFolder(a: Buffer, b: Buffer): Promise<boolean> {
+async function isOneFolder(fs: FsCalls, a: Buffer, b: Buffer): Promise<boolean> {
   if (a.equals(b)) return true;
-  const [first, second] = await Promise.all([lstatExact(a), lstatExact(b)]);
+  const [first, second] = await Promise.all([lstatOrUndefined(fs, a), lstatOrUndefined(fs, b)]);
   const identity = first === undefined ? undefined : identityOf(first);
   return identity !== undefined && second !== undefined && identity === identityOf(second);
 }
@@ -75,9 +79,9 @@ export function equalButForCase(a: Buffer, b: Buffer): boolean {
  * folding). A listing that fails is an error: a wrong answer would rename a hard link through a
  * temporary name and leave the source there.
  */
-async function hasExactEntry(target: Location): Promise<Result<boolean, unknown>> {
+async function hasExactEntry(fs: FsCalls, target: Location): Promise<Result<boolean, unknown>> {
   try {
-    const names = await readdir(target.dir, { encoding: "buffer" });
+    const names = await fs.readdir(target.dir);
     return ok(names.some((name) => name.equals(target.name)));
   } catch (error) {
     return err(error);

@@ -13,6 +13,7 @@ export interface InstanceConfig {
     readonly cancelGraceSeconds: number;
     readonly heartbeatTimeoutSeconds: number;
     readonly verifyCrossDeviceMoveWithChecksum: boolean;
+    readonly synchronousFileCalls: boolean;
     /** Maximum size of `writeFile` content in bytes (brief: default 1 MiB). */
     readonly maxWriteFileBytes: number;
   };
