@@ -1,38 +1,33 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, readlinkSync } from "node:fs";
-
-/**
- * The processes of the desktop app as the system lists them, for the specs that end one of them and look at what is
- * left (Linux from `/proc`, Windows through PowerShell).
- */
-interface SystemProcess {
-  readonly pid: number;
-  readonly parent: number;
-}
+import {
+  type ListedProcess,
+  linuxProcess,
+  windowsProcesses,
+  withDescendants,
+} from "../../tooling/bench/src/process-descendants.ts";
 
 function powershell(command: string): string {
   const options = { encoding: "utf8", windowsHide: true, maxBuffer: 16 * 1024 * 1024 } as const;
   return execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], options);
 }
 
-function allProcesses(): SystemProcess[] {
+/**
+ * What runs now, for the specs that end a process of the desktop app and look at what is left (Linux from
+ * `/proc`, Windows through PowerShell).
+ */
+function allProcesses(): ListedProcess[] {
   if (process.platform === "win32") {
-    const list = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }';
-    return powershell(list)
-      .split(/\r?\n/)
-      .filter((line) => line !== "")
-      .map((line) => line.split(" ").map(Number))
-      .map(([pid = 0, parent = 0]) => ({ pid, parent }));
+    // In steps of 100 ns since 1601, in UTC: a change of the clock's zone does not turn the order around.
+    const list =
+      'Get-CimInstance Win32_Process | ForEach-Object { $c = $_.CreationDate; if ($c) { $c = $c.ToFileTimeUtc() }; "$($_.ProcessId) $($_.ParentProcessId) $c" }';
+    return windowsProcesses(powershell(list));
   }
   return readdirSync("/proc")
     .filter((name) => /^\d+$/.test(name))
     .flatMap((name) => {
       try {
-        // The program's name stands in brackets and may hold any character.
-        const [state, parent] = readFileSync(`/proc/${name}/stat`, "utf8")
-          .replace(/^.*\) /s, "")
-          .split(" ");
-        return state === "Z" ? [] : [{ pid: Number(name), parent: Number(parent) }];
+        return linuxProcess(Number(name), readFileSync(`/proc/${name}/stat`, "utf8")) ?? [];
       } catch {
         return []; // It has ended meanwhile.
       }
@@ -41,15 +36,7 @@ function allProcesses(): SystemProcess[] {
 
 /** `pid` and everything it has started, directly or not, that still runs. */
 export function processTree(pid: number): number[] {
-  const all = allProcesses();
-  const tree = all.filter((process) => process.pid === pid).map((process) => process.pid);
-  // Grows while it is walked: the children of children follow.
-  for (const parent of tree) {
-    tree.push(
-      ...all.filter((child) => child.parent === parent && child.pid !== parent).map(({ pid }) => pid),
-    );
-  }
-  return tree;
+  return withDescendants(allProcesses(), pid);
 }
 
 /** The program file that process `pid` runs, empty when it has ended meanwhile. */
