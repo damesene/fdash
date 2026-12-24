@@ -58,8 +58,7 @@ export async function removePartialFiles(
   let removed = 0;
   let complete = true;
   const failed = (error: DomainError) => {
-    // Gone, or the target was a file, which holds nothing.
-    if (error.code !== "NOT_FOUND" && error.code !== "NOT_A_DIRECTORY") complete = false;
+    if (!isGone(error)) complete = false;
   };
   let visited = 0;
   const visit = async (dir: VfsPath, deep: boolean): Promise<void> => {
@@ -95,6 +94,39 @@ export async function removePartialFiles(
     else for await (const given of givenNames(roots, dir)) await visit(given, true);
   }
   return { removed, complete };
+}
+
+/**
+ * Removes partial files of job `jobId` by their exact paths, without listing their folders. A path
+ * that holds anything else (another name, a folder) is left alone and has nothing to remove. Runs in
+ * a cleanup worker; answers like {@link removePartialFiles}.
+ */
+export async function removeExactPartialFiles(
+  roots: RootRegistry,
+  jobId: JobId,
+  files: readonly VfsPath[],
+): Promise<{ readonly removed: number; readonly complete: boolean }> {
+  let removed = 0;
+  let complete = true;
+  for (const file of files) {
+    if (file.mount !== undefined || !isPartialFileFor(file, jobId)) continue;
+    const provider = roots.provider(file.rootId);
+    if (!provider.ok) {
+      complete = false;
+      continue;
+    }
+    const entry = await provider.value.stat(file);
+    if (entry.ok && entry.value.kind === "directory") continue;
+    const result = entry.ok ? await provider.value.remove(file, { recursive: false }) : entry;
+    if (result.ok) removed += 1;
+    else if (!isGone(result.error)) complete = false;
+  }
+  return { removed, complete };
+}
+
+/** The item is gone, or its folder is a file now, which holds nothing. */
+function isGone(error: DomainError): boolean {
+  return error.code === "NOT_FOUND" || error.code === "NOT_A_DIRECTORY";
 }
 
 /** A target folder under every name it may have got: the asked one, a storable one, a numbered one. */

@@ -45,7 +45,12 @@ import {
   heartbeatIntervalFor,
   WORKER_JOB_ARG,
 } from "./fork-worker-pool.ts";
-import { findWorkerOrphans, partialFilePlaces, removePartialFiles } from "./orphan-cleanup.ts";
+import {
+  findWorkerOrphans,
+  partialFilePlaces,
+  removeExactPartialFiles,
+  removePartialFiles,
+} from "./orphan-cleanup.ts";
 import { SYSTEM_POOL_TIMERS } from "./system-pool-timers.ts";
 import type { PoolTimers } from "./worker-pool-options.ts";
 
@@ -600,14 +605,15 @@ describe("ForkWorkerPool", () => {
     async (status) => {
       const { pool, job, specs, events } = setup();
       const file = p("/media/out/.fdash-partial-job-1-7");
-      const removed = pool.removeLeftFiles([{ jobId: job.id, files: [file] }]);
+      const elsewhere = p("/unplugged/out/.fdash-partial-job-1-8");
+      const removed = pool.removeLeftFiles([{ jobId: job.id, files: [file, elsewhere] }]);
       const cleaner = cleanupProcess(specs);
       const received: unknown[] = [];
       cleaner.worker.onMessage((message) => received.push(message));
       cleaner.worker.send({ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION });
       await settle();
-      const places = [{ dir: toPathDto(p("/media/out")), deep: false }];
-      expect(received[0]).toMatchObject({ job: { kind: "cleanup", jobs: [{ jobId: "job-1", places }] } });
+      const jobs = [{ jobId: "job-1", places: [], files: [toPathDto(file)] }];
+      expect(received[0]).toMatchObject({ job: { kind: "cleanup", roots: [{ id: "media" }], jobs } });
       const handle = unwrap(
         pool.start({ job, recordedSteps: NO_RECORDED_STEPS }, (event) => events.push(event)),
       );
@@ -619,6 +625,13 @@ describe("ForkWorkerPool", () => {
       await handle.kill();
     },
   );
+
+  it("starts no cleanup for files left in a root that is no longer configured", async () => {
+    const { pool, job, specs } = setup();
+    const file = p("/unplugged/out/.fdash-partial-job-1-7");
+    expect(await pool.removeLeftFiles([{ jobId: job.id, files: [file] }])).toBe(true);
+    expect(specs).toHaveLength(0);
+  });
 
   it("ends a job cancelled while it waits for the cleanup worker without starting it", async () => {
     const { pool, job, specs, events } = setup();
@@ -777,6 +790,40 @@ describe("partialFilePlaces", () => {
       ["/media/out/a", true],
       ["/media/out/b", true],
     ]);
+  });
+});
+
+describe("removeExactPartialFiles", () => {
+  const setup = () => {
+    const media = new InMemoryVfs({ rootId: "media" as never, clock: new FakeClock(1) })
+      .seedFile("/out/.fdash-partial-job-1-1", "left")
+      .seedFile("/out/.fdash-partial-job-2-1", "another job's")
+      .seedFile("/out/.fdash-partial-job-1-2/user.txt", "in a folder")
+      .seedFile("/out/keep.txt", "the user's");
+    const remove = (...names: string[]) =>
+      removeExactPartialFiles(
+        new InMemoryRootRegistry([media]),
+        "job-1" as JobId,
+        names.map((name) => p(name)),
+      );
+    return { media, remove };
+  };
+
+  it("removes the files without listing their folder, and nothing else", async () => {
+    const { media, remove } = setup();
+    media.list = async () => err(domainError("IO_ERROR", "Not to be listed"));
+    const others = ["/out/.fdash-partial-job-2-1", "/out/.fdash-partial-job-1-2", "/out/keep.txt"];
+    const names = ["/out/.fdash-partial-job-1-1", "/gone/.fdash-partial-job-1-1", ...others];
+    expect(await remove(...names.map((name) => `/media${name}`))).toEqual({ removed: 1, complete: true });
+    expect(media.exists("/out/.fdash-partial-job-1-1")).toBe(false);
+    for (const other of others) expect(media.exists(other)).toBe(true);
+  });
+
+  it("says when a file could not be removed", async () => {
+    const { media, remove } = setup();
+    expect(await remove("/usb/.fdash-partial-job-1-1")).toEqual({ removed: 0, complete: false });
+    media.remove = async () => err(domainError("IO_ERROR", "Simulated"));
+    expect(await remove("/media/out/.fdash-partial-job-1-1")).toEqual({ removed: 0, complete: false });
   });
 });
 

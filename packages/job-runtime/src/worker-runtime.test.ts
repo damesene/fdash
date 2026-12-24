@@ -290,6 +290,7 @@ describe("WorkerRuntime", () => {
   it("removes partial files of interrupted jobs in a cleanup job", async () => {
     const { channel, media, exits } = setup();
     media.seedFile("/out/.fdash-partial-old-3", "half").seedFile("/out/.fdash-partial-other-3", "keep");
+    media.seedFile("/left/.fdash-partial-old-4", "known").seedFile("/left/.fdash-partial-old-5", "keep");
     const plan = startPlan([]);
     await channel.deliver({
       ...plan,
@@ -298,13 +299,21 @@ describe("WorkerRuntime", () => {
         id: "cleanup-1",
         attempt: 1,
         roots: plan.job.roots,
-        jobs: [{ jobId: "old", places: [{ dir: toPathDto(p("/media/out")), deep: false }] }],
+        jobs: [
+          {
+            jobId: "old",
+            places: [{ dir: toPathDto(p("/media/out")), deep: false }],
+            files: [toPathDto(p("/media/left/.fdash-partial-old-4"))],
+          },
+        ],
       },
     });
     expect(channel.sent.at(-2)).toMatchObject({
       type: "log",
-      fields: { interruptedJobId: "old", removed: 1 },
+      fields: { interruptedJobId: "old", removed: 2 },
     });
+    expect(media.exists("/left/.fdash-partial-old-4")).toBe(false);
+    expect(media.exists("/left/.fdash-partial-old-5")).toBe(true);
     expect(channel.sent.at(-1)).toEqual({ type: "result", status: "succeeded" });
     expect(unwrap(await media.list(p("/media/out"))).entries.map((entry) => entry.name)).toEqual([
       ".fdash-partial-other-3",

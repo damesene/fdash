@@ -4,6 +4,7 @@ import {
   createPlanJob,
   type DomainError,
   type Entry,
+  type Job,
   type JobId,
   type Operation,
   ok,
@@ -33,7 +34,8 @@ import { checkedPlan } from "./plan-checks.ts";
  * same proof. The conflict policy follows domain `retryConflictPolicy` (`ask` and `rename` become
  * `skip`).
  *
- * Idempotent per failed job: a job retried already answers the job its retry created.
+ * Idempotent per failed job: a job retried already, also by a request at the same moment, answers the
+ * job its retry created.
  */
 export class RetryJob {
   readonly #deps: JobDeps;
@@ -45,11 +47,15 @@ export class RetryJob {
   async execute(identity: UserIdentity, id: JobId): Promise<Result<JobView, DomainError>> {
     const own = await ownJob(this.#deps, identity, id, "control");
     if (!own.ok) return own;
-    const failed = own.value.job;
-    if (failed.retriedAs !== undefined) {
-      const earlier = await ownJob(this.#deps, identity, failed.retriedAs, "read");
-      if (earlier.ok) return earlier;
-    }
+    const earlier = await this.#earlierRetry(identity, id);
+    if (earlier !== undefined) return earlier;
+    const retried = await this.#retry(identity, own.value.job);
+    // A request at the same moment may have been first, and its job may have moved the files already.
+    return retried.ok ? retried : ((await this.#earlierRetry(identity, id)) ?? retried);
+  }
+
+  async #retry(identity: UserIdentity, failed: Job): Promise<Result<JobView, DomainError>> {
+    const { id } = failed;
     const plan = checkRetryable(failed);
     if (!plan.ok) return plan;
     const ended = await this.#endedOperations(id, plan.value);
@@ -70,6 +76,14 @@ export class RetryJob {
     });
     const retried = await this.#deps.scheduler.retry(id, job);
     return retried.ok ? ok({ job: retried.value }) : retried;
+  }
+
+  /** The job an earlier retry of `id` created, unless there is none (any more). */
+  async #earlierRetry(identity: UserIdentity, id: JobId): Promise<Result<JobView, DomainError> | undefined> {
+    const failed = await ownJob(this.#deps, identity, id, "control");
+    if (!failed.ok || failed.value.job.retriedAs === undefined) return undefined;
+    const earlier = await ownJob(this.#deps, identity, failed.value.job.retriedAs, "read");
+    return earlier.ok ? earlier : undefined;
   }
 
   /**

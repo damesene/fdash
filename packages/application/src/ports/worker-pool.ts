@@ -189,7 +189,8 @@ export interface WorkerPool {
 
   /**
    * Removes temporary files that stayed after jobs of an earlier run had ended, in a worker process.
-   * No job waits for it. Resolves when it has ended, with whether none of them is left.
+   * No job waits for it. A file in a root that is no longer configured cannot be reached and is only
+   * logged. Resolves when it has ended, with whether nothing is left to try again.
    */
   removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean>;
 }

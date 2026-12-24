@@ -211,8 +211,10 @@ decides per call:
   retried. The server waits at most 10 seconds for the removal of its partial files. A worker that
   the kernel keeps until its call returns ends, and its job fails, only when the disk answers.
 - Partial files that could not be removed by then are recorded (`job_left_files`, also when the job is
-  removed from the history). The next start removes them in a cleanup worker of its own, which no job
-  waits for, and forgets them only when that succeeded.
+  removed from the history). The next start removes them by their exact paths, without a look at the
+  rest of their folders, in a cleanup worker of its own, which no job waits for, and forgets them only
+  when that succeeded. Files in a root that is no longer configured cannot be reached: they are named in
+  the log and forgotten, and start no cleanup.
 
 None of the guarantees above depends on the mode.
 

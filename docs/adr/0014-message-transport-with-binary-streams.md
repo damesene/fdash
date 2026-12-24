@@ -93,6 +93,9 @@ docs/architecture/file-jobs.md describes the rules.
 
 Worker protocol 11 (2026-12-23): `start` carries `synchronousFileCalls` (ADR-0039).
 
+Worker protocol 12 (2026-12-24): each job of a `cleanup` carries `files`, partial files to remove by
+their exact paths.
+
 ## Amendment 2026-12-23: the desktop app's Electron links
 
 The desktop app (ADR-0006) links its main process, the core's utility process and its windows

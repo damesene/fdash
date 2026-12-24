@@ -22,7 +22,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 11;
+export const WORKER_PROTOCOL_VERSION = 12;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -219,6 +219,7 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
    * the server does no bulk file I/O and starts listening at once (principle 3, P-8). `places` are
    * directories next to a target (`deep: false`) and copied or moved trees (`deep: true`); only
    * `.fdash-partial-<jobId>-*` files of each listed job are removed, links are never followed.
+   * `files` are such files by their exact paths; their folders are not listed.
    */
   z.strictObject({
     kind: z.literal("cleanup"),
@@ -229,6 +230,7 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
       z.object({
         jobId: IdSchema,
         places: z.array(z.object({ dir: VfsPathSchema, deep: z.boolean() })),
+        files: z.array(VfsPathSchema),
       }),
     ),
   }),

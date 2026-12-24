@@ -18,6 +18,7 @@ import {
   operationSources,
   operationWrites,
   type Result,
+  type VfsPath,
 } from "@fdash-app/domain";
 import { runCleanupWorker } from "./cleanup-worker.ts";
 import { GatedWorker } from "./gated-worker.ts";
@@ -43,6 +44,13 @@ export function heartbeatIntervalFor(timeoutMs: number): number {
  * does not hold the resumed jobs for long.
  */
 export const DEFAULT_CLEANUP_TIME_LIMIT_MS = 5 * 60_000;
+
+/** What a cleanup worker removes for one job: partial files it searches for, and known ones. */
+interface CleanupWork {
+  readonly jobId: JobId;
+  readonly places: readonly PartialFilePlace[];
+  readonly files: readonly VfsPath[];
+}
 
 /** Marks a worker's command line so orphans are found by job id, never by PID alone. */
 export const WORKER_JOB_ARG = "--fdash-job=";
@@ -149,7 +157,7 @@ export class ForkWorkerPool implements WorkerPool {
       this.#options.killPid?.(pid);
     }
     const work = jobs
-      .map((job) => ({ jobId: job.id, places: partialFilePlaces(job) }))
+      .map((job) => ({ jobId: job.id, places: partialFilePlaces(job), files: [] }))
       .filter((entry) => entry.places.length > 0);
     const done = this.#removePartials("cleanup", work);
     if (done === undefined) return;
@@ -162,22 +170,23 @@ export class ForkWorkerPool implements WorkerPool {
 
   /** In a worker of its own, so a disk that still hangs holds up no resumed job. */
   async removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean> {
-    const work = left.map(({ jobId, files }) => ({
-      jobId,
-      places: files.flatMap((file) => {
-        const dir = file.parent();
-        return dir === undefined ? [] : [{ dir, deep: false }];
-      }),
-    }));
-    return (await this.#removePartials("cleanup-left", work)) ?? false;
+    const configured = (file: VfsPath) => this.#options.describeRoot(file.rootId) !== undefined;
+    const unreachable = left.flatMap(({ files }) => files.filter((file) => !configured(file)));
+    if (unreachable.length > 0) {
+      this.#options.logger.warn("Temporary files stay in roots that are no longer configured", {
+        files: unreachable.map(String),
+      });
+    }
+    const work = left
+      .map(({ jobId, files }) => ({ jobId, places: [], files: files.filter(configured) }))
+      .filter(({ files }) => files.length > 0);
+    return (await this.#removePartials("cleanup-left", work)) ?? true;
   }
 
   /** Removes partial files in a cleanup worker; `undefined` when there is nothing it could reach. */
-  #removePartials(
-    name: string,
-    work: readonly { readonly jobId: JobId; readonly places: readonly PartialFilePlace[] }[],
-  ): Promise<boolean> | undefined {
-    const roots = [...new Set(work.flatMap((entry) => entry.places.map((place) => place.dir.rootId)))]
+  #removePartials(name: string, work: readonly CleanupWork[]): Promise<boolean> | undefined {
+    const paths = work.flatMap(({ places, files }) => [...places.map(({ dir }) => dir), ...files]);
+    const roots = [...new Set(paths.map((path) => path.rootId))]
       .map((rootId) => this.#options.describeRoot(rootId))
       .filter((root) => root !== undefined);
     if (roots.length === 0) return undefined;
@@ -195,6 +204,7 @@ export class ForkWorkerPool implements WorkerPool {
         jobs: work.map((entry) => ({
           jobId: entry.jobId,
           places: entry.places.map((place) => ({ dir: toPathDto(place.dir), deep: place.deep })),
+          files: entry.files.map(toPathDto),
         })),
       },
     );

@@ -59,6 +59,7 @@ export {
   findWorkerOrphans,
   killProcessGroup,
   type PartialFilePlace,
+  removeExactPartialFiles,
   removePartialFiles,
 } from "./process/orphan-cleanup.ts";
 export { connectToParent } from "./process/parent-transport.ts";

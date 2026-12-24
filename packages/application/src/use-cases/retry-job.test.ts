@@ -208,6 +208,37 @@ describe("retrying a failed job", () => {
     expect(pool.workers).toHaveLength(0);
   });
 
+  it("answers one retry to two requests at the same moment", async () => {
+    const { useCases, deps, pool, job } = await failedJob([
+      { type: "copy", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") },
+    ]);
+    const answers = await Promise.all([
+      useCases.retryJob.execute(OWNER_IDENTITY, job.id),
+      useCases.retryJob.execute(OWNER_IDENTITY, job.id),
+    ]);
+    const [first, second] = answers.map((answer) => unwrap(answer).job.id);
+    expect(second).toBe(first);
+    expect(unwrap(await deps.jobs.get(job.id)).retriedAs).toBe(first);
+    expect(pool.workers).toHaveLength(1);
+  });
+
+  it("answers the retry of another request when that one moved the files meanwhile", async () => {
+    const { useCases, deps, job, media } = await failedJob([
+      { type: "move", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") },
+    ]);
+    const { recordedSteps } = deps.jobs;
+    let first: string | undefined;
+    deps.jobs.recordedSteps = async (...asked) => {
+      deps.jobs.recordedSteps = recordedSteps;
+      first = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id)).job.id;
+      unwrap(await media.rename(p("/media/docs/a.txt"), p("/media/backup/a.txt"), { overwrite: false }));
+      return recordedSteps.apply(deps.jobs, asked);
+    };
+    const second = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
+    expect(first).toBeDefined();
+    expect(second.job.id).toBe(first);
+  });
+
   it("does not check an operation whose source's name was used again by a later one", async () => {
     const rename = (from: string, newName: string): Operation => ({
       type: "rename",
