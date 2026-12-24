@@ -1,6 +1,7 @@
 # Removing the Node core
 
-Plan, 2026-12-24. Nothing is deleted yet. The owner decided that fdash goes with the Rust core and that the Node core leaves
+Plan, 2026-12-24. Steps 0 to 10a are done on the branch `chore/remove-node-server`, which is ready to be merged;
+open are 10b and 10c. The text below is the plan as it was written, with marks where a step is done. The owner decided that fdash goes with the Rust core and that the Node core leaves
 the repository before the first release; it stays in the git history (ADR-0021, last amendment). Paths, lines and counts are
 those of commit `2257e918`. What was not checked is marked **(unverified)**.
 
@@ -61,6 +62,9 @@ plugin processes**, in the **examples of the domain rules**, and in the **time l
 
 **Covered since, on both cores, on Windows and Linux:** (5) and (6) by `intruder`, (7) by `plugin-isolation`, (8) by
 `builtin-renditions`, (9) by `plugin-package`, `bundled-host` and `movie-organizer`, all in `tooling/conformance/src/cases/`.
+(10) by the tests named `timing` in `rust/crates/{adapters,server}/tests` ([testing.md](../testing.md), "Timing tests"); their
+limits come from a run of both cores on a quiet machine. Found at the deletions and covered too: a write that fails only when the file is
+closed (`local_vfs/writing.rs`) and a cancel between two pages of a listing (`job-runtime/tests/executor/listing_pages.rs`).
 
 Each new test runs against **both** cores before the Node core goes. A case that passes with Node and fails with Rust is a bug
 found in time; that check is not possible later. "C" is `tooling/conformance`, "R" a test in the Rust crates.
@@ -129,24 +133,24 @@ check per file is part of the work and not a formality.
 
 Every step passes `pnpm check` and is a commit of its own or a few. Steps with the same number can run in parallel.
 
-| Step | Content                                                                                                                                                                                                                | Depends on                   |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| 0    | Node-only work still open on `dev` and its branches is merged and ported, or dropped by name. The hash of the last commit with both cores is recorded (below)                                                          | squash of the Rust commits   |
-| 1a   | Security and process gaps in conformance: 3.1 (5), (6), (7), (4), then (3) and (2)                                                                                                                                     | 0                            |
-| 1b   | Domain examples in Rust: 3.1 (1); independent of everything else and easy to split by file                                                                                                                             | 0                            |
-| 1c   | Plugins as shipped and renditions: 3.1 (8), (9)                                                                                                                                                                        | 0                            |
-| 1d   | Time limits and the smaller ones: 3.1 (10), (11)                                                                                                                                                                       | 0; stream test: `stdio-link` |
-| 2    | **Done on 2026-12-24.** `tooling/dev/` with the supervisor. Rust becomes the default of `pnpm dev`, e2e, conformance, startup, bench and the preview; Node can still be chosen                                         | 0                            |
-| 3    | The plugin host owns its peer and its side of the link                                                                                                                                                                 | **`rust/stdio-link` merged** |
-| 4    | Fixtures of `packages/adapters-node/test-fixtures` that Rust tests use move to `rust/crates/adapters/tests/fixtures/` (`echo-child`, `binary-peer`, `closing-peer`, `console-probe`, `oom-worker`, `permission-probe`) | **`rust/stdio-link` merged** |
-| 5    | **Done on 2026-12-24.** Image, CI, release and desktop package build the Rust core only (section 5). The dry run on GitHub is still to come                                                                            | 2                            |
-| 6    | **Done on 2026-12-24.** Delete `apps/desktop/src/core` and what belongs to it                                                                                                                                          | 5                            |
-| 7    | **Prepared on 2026-12-24, not merged:** waits for gap 10. Delete `apps/server` and `apps/worker`                                                                                                                       | 1a to 1d, 5, 6               |
-| 8    | **Prepared on 2026-12-24, not merged:** waits for step 7. Delete `job-runtime`, then `adapters-node`, then `core-api`                                                                                                  | 3, 4, 7                      |
-| 9    | **Prepared on 2026-12-24, not merged:** waits for step 7. Delete `application`, then `domain` (its vectors are fixed files already, 3.3)                                                                               | 1b, 8                        |
-| 10a  | AGENTS.md, architecture, testing, releasing and ADRs (section 6). Each deletion already removes the lines that would be false, so that the checks pass                                                                 | 9                            |
-| 10b  | "Counterpart of" lines in Rust: one mechanical commit. A line that explains a difference stays, the bare pointer goes                                                                                                  | 9                            |
-| 10c  | The brief, with the approved wording                                                                                                                                                                                   | the owner                    |
+| Step | Content                                                                                                                                                                                                                             | Depends on                   |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 0    | Node-only work still open on `dev` and its branches is merged and ported, or dropped by name. The hash of the last commit with both cores is recorded (below)                                                                       | squash of the Rust commits   |
+| 1a   | Security and process gaps in conformance: 3.1 (5), (6), (7), (4), then (3) and (2)                                                                                                                                                  | 0                            |
+| 1b   | Domain examples in Rust: 3.1 (1); independent of everything else and easy to split by file                                                                                                                                          | 0                            |
+| 1c   | Plugins as shipped and renditions: 3.1 (8), (9)                                                                                                                                                                                     | 0                            |
+| 1d   | Time limits and the smaller ones: 3.1 (10), (11)                                                                                                                                                                                    | 0; stream test: `stdio-link` |
+| 2    | **Done on 2026-12-24.** `tooling/dev/` with the supervisor. Rust becomes the default of `pnpm dev`, e2e, conformance, startup, bench and the preview; Node can still be chosen                                                      | 0                            |
+| 3    | The plugin host owns its peer and its side of the link                                                                                                                                                                              | **`rust/stdio-link` merged** |
+| 4    | Fixtures of `packages/adapters-node/test-fixtures` that Rust tests use move to `rust/crates/adapters/tests/fixtures/` (`echo-child`, `binary-peer`, `closing-peer`, `console-probe`, `oom-worker`, `permission-probe`)              | **`rust/stdio-link` merged** |
+| 5    | **Done on 2026-12-24.** Image, CI, release and desktop package build the Rust core only (section 5). The dry run on GitHub is still to come                                                                                         | 2                            |
+| 6    | **Done on 2026-12-24.** Delete `apps/desktop/src/core` and what belongs to it                                                                                                                                                       | 5                            |
+| 7    | **Done on 2026-12-25.** Delete `apps/server` and `apps/worker`                                                                                                                                                                      | 1a to 1d, 5, 6               |
+| 8    | **Done on 2026-12-25.** Delete `job-runtime`, then `adapters-node`, then `core-api`                                                                                                                                                 | 3, 4, 7                      |
+| 9    | **Done on 2026-12-25.** Delete `application`, then `domain` (its vectors are fixed files already, 3.3)                                                                                                                              | 1b, 8                        |
+| 10a  | **Done on 2026-12-25** without AGENTS.md, which the owner's session changes. AGENTS.md, architecture, testing, releasing and ADRs (section 6). Each deletion already removes the lines that would be false, so that the checks pass | 9                            |
+| 10b  | "Counterpart of" lines in Rust: one mechanical commit. A line that explains a difference stays, the bare pointer goes                                                                                                               | 9                            |
+| 10c  | The brief, with the approved wording                                                                                                                                                                                                | the owner                    |
 
 - **`rust/stdio-link`** replaces the link between the core and the plugin hosts by framing over stdin and stdout. On
   2026-12-24 the branch had no commits of its own. Steps 3 and 4 wait for it, because it rewrites the same files
@@ -246,7 +250,7 @@ new plugins have the same tests as the old ones.
 - ends ADR-0040: it lists differences from a core that no longer exists. Proposed: accept it as it is, as the record of why Rust behaves so,
   and move the rules that stay (heartbeat, limits of the JSON reader, HTTP of plugins) to the topic files.
 
-**Found later (2026-12-24), for step 10a.** A search for names of the removed parts found these as well; the documents were
+**Found later (2026-12-24), for step 10a, and done there.** A search for names of the removed parts found these as well; the documents were
 not read in full.
 
 | Document                                                                                                | What becomes false                                                                                                                                                                    |
