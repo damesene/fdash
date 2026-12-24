@@ -5,6 +5,7 @@ pub mod idempotency;
 mod instance_config;
 mod job_view;
 pub mod jobs;
+mod listing_pages;
 pub mod mounts;
 pub mod plugins;
 pub mod ports;
@@ -25,6 +26,7 @@ pub mod use_cases;
 pub use events::{CoreEvent, MountsClosedReason};
 pub use instance_config::{InstanceConfig, JobsConfig, PlansConfig, PluginsConfig, UploadsConfig};
 pub use job_view::JobView;
+pub use listing_pages::{list_all_entries, list_all_entries_blocking};
 pub use questions::{
     Answer, Choice, ChoiceQuestion, ConflictQuestion, InvalidNameQuestion, JobAnswer, JobQuestion,
     Question,
