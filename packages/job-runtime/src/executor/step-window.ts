@@ -101,6 +101,11 @@ export class StepWindow {
     return this.#steps.length >= MAX_STEPS || this.#bytes >= GROUP_BYTES ? this.run() : ok();
   }
 
+  /** Whether any step waits. */
+  get waiting(): boolean {
+    return this.#steps.length > 0;
+  }
+
   /**
    * Runs the waiting steps when one of them may change any of `paths`, so a lookup sees the result.
    * Call it for the source, and for the target once its name is final.

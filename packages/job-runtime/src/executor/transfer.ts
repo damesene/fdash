@@ -4,7 +4,7 @@ import type { ExecutionState } from "./execution-state.ts";
 import { removeCopiedSource } from "./file-copy.ts";
 import { finishResumed } from "./finish-resumed.ts";
 import { intoItself, type TransferMode, targetFoldersOf } from "./into-itself.ts";
-import { canCopy, renameTo, takeItem } from "./item-steps.ts";
+import { afterItsItems, canCopy, mayHoldItems, renameTo, takeItem } from "./item-steps.ts";
 import { remainingOf } from "./resumed-step.ts";
 import { scanIntoTarget, scanTree } from "./scanner.ts";
 import type { Tally } from "./step-window.ts";
@@ -50,7 +50,11 @@ async function transferItem(work: Transfer, item: Item): Promise<Result<void, Do
     ...(recorded === undefined ? [] : [recorded.target]),
   ]);
   if (!settled.ok) return settled;
-  const source = await state.stat(item.from);
+  const found = await state.stat(item.from);
+  const goes = work.mode === "move" && item.relative.length === 0;
+  const later = goes ? await afterItsItems(state, found) : ok(found);
+  if (!later.ok) return later;
+  const source = later.value;
   let resumeInto: VfsPath | undefined;
   if (recorded !== undefined) {
     const remaining = await remainingOf(state, recorded, source);
@@ -90,7 +94,12 @@ async function transferLeaf(
   if (decision.value.action === "skip") return skip(work, item, to, entry, decision.value.end);
   const { overwrite, existing } = decision.value;
   const target = { to: decision.value.to, asked: to, overwrite };
-  return state.window.add({
+  // The items of a folder being walked are named through it, never through a link in it.
+  const alone =
+    item.relative.length === 0 && (mayHoldItems(entry) || (existing !== undefined && mayHoldItems(existing)));
+  const before = alone ? await state.window.run() : ok();
+  if (!before.ok) return before;
+  const added = await state.window.add({
     operationIndex: index,
     ref: item.ref,
     source: entry,
@@ -100,6 +109,7 @@ async function transferLeaf(
     run: (partial, amend) => takeItem(state, entry, target, partial, rename, amend),
     ...(mode === "move" ? { finish: () => removeCopiedSource(state, entry, target.to) } : {}),
   });
+  return added.ok && alone ? state.window.run() : added;
 }
 
 /**

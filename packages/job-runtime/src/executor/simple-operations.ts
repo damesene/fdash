@@ -12,7 +12,7 @@ import {
 } from "@fdash-app/domain";
 import { single } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
-import { invalidTarget, renameTo } from "./item-steps.ts";
+import { afterItsItems, invalidTarget, mayHoldItems, renameTo } from "./item-steps.ts";
 import { remainingOf } from "./resumed-step.ts";
 import { hasContent } from "./same-contents.ts";
 import { lookUp } from "./scanner.ts";
@@ -57,7 +57,9 @@ export async function renameItem(
   const to = parent.child(newName);
   const settled = await state.window.settle([path, to]);
   if (!settled.ok) return settled;
-  const source = await state.stat(path);
+  const found = await afterItsItems(state, await state.stat(path));
+  if (!found.ok) return found;
+  const source = found.value;
   const recorded = state.recorded(ref);
   if (recorded?.status === "started") {
     const remaining = await remainingOf(state, recorded, source);
@@ -82,6 +84,9 @@ export async function renameItem(
     return ok();
   }
   const { to: target, overwrite, existing } = decision.value;
+  const alone = mayHoldItems(source.value) || (existing !== undefined && mayHoldItems(existing));
+  const before = alone ? await state.window.run() : ok();
+  if (!before.ok) return before;
   const added = await state.window.add({
     operationIndex: index,
     ref,
@@ -95,7 +100,7 @@ export async function renameItem(
     },
   });
   // The paths below a folder change with it, so nothing may be decided about them before.
-  return added.ok && source.value.kind === "directory" ? state.window.run() : added;
+  return added.ok && alone ? state.window.run() : added;
 }
 
 /**
