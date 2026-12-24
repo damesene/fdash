@@ -11,6 +11,9 @@ of `apps/server/src/composition/` and `main.ts` (ADR-0040, [plan](../progress/ru
   signal, 75 for a restart, 1 for a failed start or end).
 - **`timers.rs`** runs maintenance at the start and every 10 minutes, and looks for idle plugin hosts (30 s) and
   mounts (15 s). A run never overlaps the one before; one that fails is logged and the next one comes.
+  On Linux it also gives freed memory back to the system: glibc keeps what a very large answer needed. It limits
+  what stays at the end of a heap once at the start (`keep_little_free_memory` in `fdash-os`) and returns the rest
+  every 10 seconds (`return_free_memory`). The allocator of Windows needs neither.
 
 - **`run_desktop`** (`rust/crates/server/src/desktop/`, `fdash-server desktop`) is the core of the desktop app
   ([ADR-0041](../adr/0041-desktop-app-with-a-native-core.md), proposed). The app says over the link where things
