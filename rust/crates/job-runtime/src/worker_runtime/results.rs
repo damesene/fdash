@@ -15,18 +15,18 @@ fn result(status: WorkerToSupervisorResultStatus) -> WorkerToSupervisorResult {
     }
 }
 
-pub(super) fn cancelled() -> WorkerToSupervisorResult {
+pub(crate) fn cancelled() -> WorkerToSupervisorResult {
     result(WorkerToSupervisorResultStatus::Cancelled)
 }
 
-pub(super) fn failed(error: &DomainError) -> WorkerToSupervisorResult {
+pub(crate) fn failed(error: &DomainError) -> WorkerToSupervisorResult {
     WorkerToSupervisorResult {
         error: Some(error_to_dto(error)),
         ..result(WorkerToSupervisorResultStatus::Failed)
     }
 }
 
-pub(super) fn of_outcome(outcome: &ExecutionOutcome) -> WorkerToSupervisorResult {
+pub(crate) fn of_outcome(outcome: &ExecutionOutcome) -> WorkerToSupervisorResult {
     let ended = match &outcome.status {
         ExecutionStatus::Succeeded => result(WorkerToSupervisorResultStatus::Succeeded),
         ExecutionStatus::Cancelled => cancelled(),

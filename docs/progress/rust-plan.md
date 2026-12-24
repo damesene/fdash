@@ -133,7 +133,7 @@ are neither MIT nor Apache-2.0. For CDLA-Permissive-2.0, a licence for data, thi
 
 | Purpose         | Crate (last release)                                                            | Reason                                                                                                                                                                                                                              | Licence note                          |
 | --------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Async runtime   | `tokio` 1.55.0 (2026-12-20)                                                     | What axum and hyper need; server only, never started in a worker                                                                                                                                                                    |                                       |
+| Async runtime   | `tokio` 1.55.0 (2026-12-20)                                                     | What axum and hyper need; in a worker only for jobs with plugins (ADR-0040, 17)                                                                                                                                                     |                                       |
 | HTTP, WebSocket | `axum` 0.8.9 (2026-04-14) on `hyper` 1.13.1 (2026-12-07)                        | Routing and upgrades without owning them. Its WebSocket is `tokio-tungstenite`. `fastwebsockets` has had no release since 2025-01                                                                                                   |                                       |
 | SQLite          | `rusqlite` 0.44.0 (2026-12-10), `bundled`                                       | Synchronous like `node:sqlite`; the bundled library is the same on every platform. `sqlx` adds an async layer over one writer                                                                                                       |                                       |
 | JSON            | `serde_json` 1.0.157, not for messages (section 3)                              | Standard. `simd-json` and `sonic-rs` only if a profile shows JSON                                                                                                                                                                   |                                       |
@@ -166,8 +166,8 @@ The feature sets stand in `rust/Cargo.toml`. `cargo-deny` 0.22.3 passes for the 
 ## 5. Processes
 
 One executable, `fdash-server`. Without arguments it is the server; with `--fdash-job=<id>` alone, as the
-pools of both cores start it, it is a job worker, also the one that cleans up. The worker mode starts no
-async runtime and opens no database. The parts of the installation are looked for beside the executable;
+pools of both cores start it, it is a job worker, also the one that cleans up. The worker mode opens no
+database, and starts an async runtime only for a job that runs plugins (ADR-0040, 17). The parts of the installation are looked for beside the executable;
 `FDASH_APP_DIR` names another folder, for a core that runs from cargo's folder. The other variables are
 those of the Node core.
 
@@ -181,7 +181,7 @@ JavaScript with `spawn` and an `ipc` stdio entry instead of `fork`; the worker p
 `fdash_os::process` starts children and has the blocking ends of a link; `adapters/src/process/` makes the
 port `MessageTransport` of them. Each side of a link has four threads (messages in and out, bytes in and
 out), and a parent one more that waits for the exit. The same code serves the server, where one waits in
-async code, and the worker, which has no async runtime: streams and events can be waited for in both ways.
+async code, and the worker, whose job threads wait blocking: streams and events can be waited for in both ways.
 
 | Platform | How the child gets the link                                                                                                                                                                                                                                                                                                                                                                                                   |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -201,7 +201,8 @@ async code, and the worker, which has no async runtime: streams and events can b
   partial files removed by a worker.
 - **Plugin hosts.** The same Node flags (`--permission`, `--allow-fs-read`, `--max-old-space-size`),
   the trust of the renditions plugin by package digest, crash policy, idle end and memory recycling.
-  `FDASH_NODE` names the Node executable (default `node` from the path).
+  `FDASH_NODE` names the Node executable (default `node` from the path). A worker inherits no
+  environment, so the server hands the variable on to it for the sandboxes of jobs.
 
 **Threads of the worker:** the file thread runs the job; a reader thread receives cancel, answers and
 `intentsRecorded`; a writer thread owns the channel; a heartbeat thread watches the file thread

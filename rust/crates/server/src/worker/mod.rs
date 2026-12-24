@@ -7,9 +7,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fdash_adapters::process::connect_to_parent;
+use fdash_adapters::http::UreqHttpClient;
+use fdash_adapters::process::{ChildProcessLauncher, connect_to_parent};
 use fdash_adapters::system::SystemClock;
 use fdash_application::ports::MessageTransport;
+use fdash_job_runtime::plugin_sandbox::PluginTools;
 use fdash_job_runtime::worker_runtime::{WorkerOptions, run_worker as serve_job};
 use fdash_os::process::CHANNEL_FD_VARIABLE;
 
@@ -33,8 +35,13 @@ pub(crate) fn run_worker(environment: &Environment) -> ExitCode {
     let options = WorkerOptions {
         clock: Arc::new(SystemClock),
         roots: Arc::new(LocalRoots),
-        // Package E of rust-plan.md starts them.
-        plugins: None,
+        plugins: Some(Arc::new(PluginTools {
+            launcher: Arc::new(ChildProcessLauncher::new(
+                environment.node(),
+                environment.variables().to_vec(),
+            )),
+            http: Arc::new(UreqHttpClient::new()),
+        })),
     };
     let transport: Arc<dyn MessageTransport> = Arc::clone(&link) as _;
     let exit = serve_job(&transport, events, options);

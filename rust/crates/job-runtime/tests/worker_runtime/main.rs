@@ -8,6 +8,9 @@
     reason = "a test waits for a heartbeat and fails with a panic"
 )]
 
+mod plugin_downloads;
+mod plugin_tasks;
+mod scripted_sandbox;
 mod supervisor;
 
 use std::sync::Arc;
