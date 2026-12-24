@@ -7,18 +7,37 @@ use fdash_json::{Json, JsonObject, Record, WireText, number_text};
 use crate::errors::DomainError;
 
 /// Plugin forms and settings (brief 8.6, 8.8): an object of string, number, integer, boolean and
-/// array-of-strings fields, the JSON Schema subset the manifest schema in the contracts accepts,
-/// without the titles and descriptions, which only clients read. The core checks every answer and
-/// every settings change against it before plugin code sees the values, so a plugin never gets a
-/// value its schema does not allow.
-#[derive(Debug, Clone, PartialEq)]
+/// array-of-strings fields, the JSON Schema subset the manifest schema in the contracts accepts. The
+/// core checks every answer and every settings change against it before plugin code sees the values,
+/// so a plugin never gets a value its schema does not allow. The titles and descriptions are for the
+/// client that shows the form.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct FormSchema {
+    pub title: Option<WireText>,
     pub properties: Record<FormField>,
     pub required: Vec<WireText>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum FormField {
+pub struct FormField {
+    pub title: Option<WireText>,
+    pub description: Option<WireText>,
+    pub kind: FormFieldKind,
+}
+
+impl From<FormFieldKind> for FormField {
+    fn from(kind: FormFieldKind) -> Self {
+        Self {
+            title: None,
+            description: None,
+            kind,
+        }
+    }
+}
+
+/// What a field takes.
+#[derive(Debug, Clone, PartialEq)]
+pub enum FormFieldKind {
     Text(TextField),
     Number(NumberField),
     Boolean {
@@ -36,6 +55,8 @@ pub struct TextField {
     pub default: Option<WireText>,
     /// `enum` of the schema.
     pub choices: Option<Vec<WireText>>,
+    /// What the client shows for each of `choices` (`enumTitles`).
+    pub choice_titles: Option<Vec<WireText>>,
     /// In UTF-16 units, as `max_length`.
     pub min_length: Option<u64>,
     pub max_length: Option<u64>,
@@ -90,7 +111,7 @@ impl FormSchema {
         for (key, value) in input {
             let checked = self.field(key).map_or_else(
                 || Err("Unknown field".to_owned()),
-                |field| field.check(value),
+                |field| field.kind.check(value),
             );
             match checked {
                 Ok(value) => values.push((key.clone(), value)),
@@ -121,13 +142,14 @@ impl FormSchema {
     pub fn defaults(&self) -> FormValues {
         self.properties
             .iter()
-            .filter_map(|(key, field)| Some((key.clone(), field.default_value()?)))
+            .filter_map(|(key, field)| Some((key.clone(), field.kind.default_value()?)))
             .collect()
     }
 
     /// The fields marked `secret`: write-only from the browser's point of view (brief 8.8).
     pub fn secret_fields(&self) -> impl Iterator<Item = &WireText> {
-        let is_secret = |field: &FormField| matches!(field, FormField::Text(text) if text.secret);
+        let is_secret =
+            |field: &FormField| matches!(&field.kind, FormFieldKind::Text(text) if text.secret);
         self.properties
             .iter()
             .filter(move |(_, field)| is_secret(field))
@@ -147,7 +169,7 @@ fn problem_json((key, message): (&WireText, String)) -> Json {
     Json::Object(problem)
 }
 
-impl FormField {
+impl FormFieldKind {
     fn default_value(&self) -> Option<FormValue> {
         match self {
             Self::Text(field) => field.default.clone().map(FormValue::Text),
