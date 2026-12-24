@@ -34,6 +34,7 @@ Each change is also marked in place with its source in parentheses: an ADR, a `d
 24. 2026-12-22: the transport-neutral core API in a new package `packages/core-api` (OQ-3 A, owner 2026-12-22): `createCore`, a dispatcher keyed by route name, validation, identity resolution, DTO mapping and error bodies move out of `apps/server`, which keeps the Fastify glue; the domain to wire codecs move from `adapters-node` to `core-api` (entry `@fdash-app/core-api/wire`): 4, 4.1, 5.1, 14.
 25. 2026-12-23: accessibility target WCAG 2.2 AA and the status line's 24 px targets on phones (decisions-log 2026-12-23): 11.7, 11.10.
 26. 2026-12-24: a retry keeps the conflict policy the user chose (OQ-16): 5.4.
+27. 2026-12-24: the core is written in Rust; the Node core left the repository (ADR-0021, ADR-0043): 1, 2, 3, 4, 5.3, 7, 9, 10, 13, 14, 15.
 
 Still pending: any row added to STATUS "To confirm afterwards" after C-118. See `docs/progress/STATUS.md` and `docs/progress/open-questions.md`.
 
@@ -51,7 +52,7 @@ Still pending: any row added to STATUS "To confirm afterwards" after C-118. See 
 - fdash ("file dash") is a self-hosted web file manager that runs in a Docker container and is used from a browser on desktop and on mobile.
 - Wide screens: two panels side by side, each with tabs, fully keyboard driven (Total Commander style).
 - Narrow screens: one panel with swipeable tabs and touch gestures (MiXplorer style).
-- TypeScript everywhere: Node.js + Fastify backend, React + Vite frontend, SQLite, pnpm monorepo.
+- Core in Rust (one executable for server and job workers), web client and plugins in TypeScript (React + Vite), SQLite, one monorepo with pnpm and cargo.
 - Every file operation that can take time runs as a **background job in its own OS process**, independent of the UI, isolated from failures and cancellable at any time.
 - Extensible by **plugins** that can be installed and removed at runtime without rebuilding the app. Plugin code never runs inside the main server process and never mutates the filesystem directly.
 - Clean (hexagonal) architecture with **enforced** dependency rules.
@@ -93,12 +94,12 @@ A file manager for one person or household administering their own server or NAS
 
 ## 2. Architectural principles (hard constraints)
 
-1. **Dependency rule.** Dependencies point inwards: apps → adapters → application → domain. Domain and application contain no framework, no I/O, no Node built-ins, no DOM, no React, no zod.
+1. **Dependency rule.** Dependencies point inwards: apps → adapters → application → domain. Domain and application contain no framework, no I/O and no async runtime. In the web client the model (`web-core`) contains no React and no DOM.
 2. **Ports and adapters.** Every interaction with the outside world (filesystem, database, processes, network, clock, randomness, browser APIs) goes through an interface (port) defined in an inner layer and implemented in an outer layer.
 3. **Every long or risky operation is a job in its own OS process.** The server process never does bulk file I/O. A crash, hang or memory blow-up in one job must not affect the server, the UI or other jobs, and every job must be killable.
 4. **Plan, then execute.** Every filesystem mutation is described first as a `Plan` (a list of `Operation`s), validated by the core, optionally previewed by the user, and only then executed by the core job runtime. Plugins produce plans; they never mutate files themselves.
 5. **One writer to persistent state.** Only the server process opens SQLite and writes the JSON state files. Workers and plugin hosts report through IPC.
-6. **Contracts are shared and validated.** Every wire format (HTTP, WebSocket, worker IPC, plugin RPC, plugin manifest, configuration) is a zod schema in `@fdash-app/contracts` and is validated on both sides. Storage formats (JSON state files, SQLite rows) belong to `adapters-node`, not to `contracts` (owner decision, decisions-log 2026-12-19).
+6. **Contracts are shared and validated.** Every wire format (HTTP, WebSocket, worker IPC, plugin RPC, plugin manifest, configuration) is a zod schema in `@fdash-app/contracts` and is validated on both sides. Storage formats (JSON state files, SQLite rows) belong to the adapters (`fdash-adapters`), not to `contracts` (owner decision, decisions-log 2026-12-19). The Rust types of the wire formats are generated from the zod schemas.
 7. **Commands, not handlers in components.** User actions are commands with ids, resolved and executed by frontend application logic, never implemented inside React components.
 8. **Layout is presentation, state is model.** Panels, tabs, selection and cursor live in a pure model. One panel or two panels is only a rendering decision.
 9. **Plugins depend only on the SDK.** The SDK is the only public extension API and is versioned with semver.
@@ -113,16 +114,16 @@ Use the latest stable version of each tool at the time of M0, pin exact versions
 
 | Area | Choice | Why |
 |---|---|---|
-| Language | TypeScript, `strict` | One language for core, workers, plugins and UI. Types give fast feedback to agents. |
-| Runtime | Node.js, current LTS | Reliable `child_process` with IPC, mature ecosystem, permission model for plugin processes. |
+| Language | Rust for the core, TypeScript `strict` for the web client, plugins, contracts and tooling | Small and fast processes; one language for everything a plugin author or the UI touches. |
+| Runtime | None for the core. Node.js, current LTS, for plugin hosts and sandboxes (its permission model) and for the build | Mature ecosystem, permission model for plugin processes. |
 | Monorepo | pnpm workspaces + Turborepo | Fast installs, task caching, simple setup. |
-| Validation | zod | One schema gives runtime validation and static types for every boundary. |
-| HTTP server | Fastify + `@fastify/websocket` + an own contract-driven route layer (`registerRoute`; replaces `fastify-type-provider-zod`, OQ-1, ADR-0008) | Fast, good TypeScript support, routes and validation straight from the shared contract table, thin layer at the edge. |
+| Validation | zod in `contracts`; the core validates with tables generated from it | One schema gives runtime validation and static types for every boundary. |
+| HTTP server | axum on hyper with an own contract-driven route layer (generated route table) | Routes and validation straight from the shared contract table, thin layer at the edge. |
 | Dependency injection | Manual composition root (constructor or factory injection) | No decorators or framework coupling; wiring stays explicit. |
-| Persistence | SQLite through Node's built-in `node:sqlite` (jobs, steps, logs, plugin key-value data) plus atomic JSON files (settings, tab sets, plugin state) and an in-memory plan store (section 10) | No extra service, transactions where they matter, readable files where they suffice, no native addon. |
+| Persistence | SQLite through `rusqlite` with its bundled SQLite (jobs, steps, logs, plugin key-value data) plus atomic JSON files (settings, tab sets, plugin state) and an in-memory plan store (section 10) | No extra service, transactions where they matter, readable files where they suffice. |
 | Worker IPC | `child_process.fork` IPC channel, zod-validated messages | Process isolation with a typed protocol. |
 | Plugin RPC | JSON-RPC 2.0 over the IPC channel (`vscode-jsonrpc` or a thin own implementation); the plugin runtime interface is defined once in WIT in `@fdash-app/contracts`, and the TypeScript SDK types and the transport zod schemas are generated from it, committed and checked for staleness (OQ-6) | Proven model (VS Code extension host, language servers); one language-neutral definition for JavaScript and WebAssembly plugins. |
-| Logging | pino (JSON to stdout) | Structured logs; worker and plugin logs are forwarded and tagged. |
+| Logging | Own JSON logger (JSON lines to stdout) | Structured logs; worker and plugin logs are forwarded and tagged. |
 | Frontend | React + Vite | Largest ecosystem, well known to agents. Plugin UI does not depend on it (sandboxed iframes, section 8.7). |
 | Server state | TanStack Query | Caching of listings and jobs; WebSocket events only invalidate queries. |
 | Client state | Zustand, as a thin adapter around pure reducers from `@fdash-app/web-core` | Logic stays testable without React. |
@@ -130,12 +131,12 @@ Use the latest stable version of each tool at the time of M0, pin exact versions
 | UI components | shadcn/ui (Radix) + Tailwind CSS | Accessible, keyboard-friendly primitives; component code lives in the repo. |
 | Drag and drop | dnd-kit (pointer and touch sensors) | Native HTML5 drag and drop does not work on touch devices. |
 | i18n | i18next | All UI strings go through it; English is the only shipped locale in v1, so adding a language later needs no refactoring. |
-| Tests | Vitest, memfs, fast-check, Testing Library, Playwright (Chromium only) | Unit, property, integration and end-to-end (desktop and Android emulation). |
-| Lint and format | Biome (formatter and general lint rules) + ESLint with a small set of type-aware typescript-eslint rules | Biome keeps formatting and most linting fast; ESLint keeps the checks that need the TypeScript compiler (`no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`). |
+| Tests | Vitest, fast-check, Testing Library, Playwright (Chromium only); cargo test and proptest for the core; a black-box conformance suite over HTTP and WebSocket | Unit, property, integration and end-to-end (desktop and Android emulation). |
+| Lint and format | Biome (formatter and general lint rules) + ESLint with a small set of type-aware typescript-eslint rules; rustfmt and clippy for the core | Biome keeps formatting and most linting fast; ESLint keeps the checks that need the TypeScript compiler (`no-floating-promises`, `no-misused-promises`, `switch-exhaustiveness-check`). |
 | Unused code | Knip | Unused files, exports and dependencies across the workspace. |
-| Architecture checks | dependency-cruiser | Dependency rules enforced in CI, not only documented. |
-| Bundling | `tsc -b` emits `dist/` for packages and Node apps (replaces tsup, OQ-2, ADR-0009), Vite (web) | One compiler and configuration; Node code in a container needs no bundle. Plugin bundling was left to M5 (OQ-2). |
-| Container | `node:<LTS>-slim` (Debian), multi-stage build | glibc-based image avoids musl surprises with any native dependency. |
+| Architecture checks | dependency-cruiser; cargo-deny and an architecture test of the crates for the core | Dependency rules enforced in CI, not only documented. |
+| Bundling | cargo (core), `tsc -b` and one bundle (plugin host), Vite (web) | One compiler per language (ADR-0009). |
+| Container | `node:<LTS>-slim` (Debian), multi-stage build | It stays the base, because Node runs the plugin hosts; the core is compiled in a stage of the build on the same Debian. A glibc-based image avoids musl surprises with any native dependency. |
 
 Rejected alternatives (do not reopen without an ADR): NestJS (decorators couple the domain to the framework), Redis/BullMQ (extra service, cannot reliably stop a running job), `worker_threads` for jobs (a native crash or out-of-memory kills the whole process), NoSQL databases (we need transactions and simple queries; SQLite JSON columns cover flexible data), Alpine images (musl issues with native modules).
 
@@ -146,20 +147,14 @@ Rejected alternatives (do not reopen without an ADR): NestJS (decorators couple 
 ```
 fdash/
   apps/
-    server/          Composition root: config, wiring of the ports, HTTP/WS transport (Fastify glue over core-api), static web assets
-    worker/          Entry point of a job worker process
     plugin-host/     Entry point of a plugin host process
     web/             React single-page app (UI layer and browser adapters), PWA
   packages/
-    domain/          Entities, value objects, domain services, domain errors. Pure TypeScript.
-    application/     Use cases and port interfaces. Pure TypeScript.
     contracts/       zod schemas for every wire format (HTTP, WebSocket, worker IPC, plugin RPC, plugin manifest, config)
-    core-api/        Transport-neutral core API: createCore, a dispatcher keyed by route name, validation, identity, DTO mapping, error bodies, event protocol, wire codecs (OQ-3 A, owner 2026-12-22)
-    adapters-node/   Node.js implementations of application ports (local VFS, SQLite, processes, watcher, clock, ids, logger, HTTP client)
-    job-runtime/     Code executed inside worker processes: step executors, IPC client, plugin task runner
     plugin-sdk/      Public semver-versioned API for plugin authors, entry points `server` and `web`
     web-core/        Frontend model and logic without React: workspace, commands, keymap, target resolution, gestures config, CoreClient port
     ui-kit/          Presentational React components (props in, events out; no data fetching, no business logic)
+  rust/crates/       json, domain, contracts (generated types), application, core-api, os (all `unsafe` code), adapters, job-runtime, server (the executable)
   plugins/           Built-in plugins, same format and SDK as external plugins
   templates/plugin/  Template for new plugins (build config, manifest, tests)
   tooling/           Shared tsconfig, Biome, ESLint and dependency-cruiser configs
@@ -176,29 +171,36 @@ fdash/
 
 | Package | May import (workspace) | Must not import |
 |---|---|---|
-| `domain` | nothing | any workspace package, `node:*`, DOM, React, zod, any I/O library |
-| `application` | `domain` | everything else, `node:*`, DOM, React, zod |
 | `contracts` | nothing (third party: zod) | any workspace package |
-| `core-api` | `domain`, `application`, `contracts` (third party: zod) (OQ-3 A, owner 2026-12-22) | `adapters-node`, `job-runtime`, `plugin-sdk`, web packages, apps, I/O built-ins (`node:fs`, `node:net`, `node:child_process`, ...) |
-| `adapters-node` | `domain`, `application`, `contracts`, `core-api` (only its `wire` entry) | `web-core`, `ui-kit`, any app, `plugin-sdk` |
-| `job-runtime` | `domain`, `application`, `contracts`, `core-api` (only its `wire` entry), `adapters-node` | web packages, apps |
-| `plugin-sdk` | `contracts` | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps |
+| `plugin-sdk` | `contracts` | web packages, apps |
 | `web-core` | `contracts` | React, DOM globals (use ports), Node packages, `ui-kit`, apps |
 | `ui-kit` | nothing internal (third party: React, Radix, Tailwind) | any workspace package |
-| `apps/server` | `domain`, `application`, `contracts`, `core-api`, `adapters-node` | `job-runtime`, web packages |
-| `apps/worker` | `domain`, `contracts`, `adapters-node`, `job-runtime` | web packages, `apps/*` |
-| `apps/plugin-host` | `contracts`, `adapters-node` | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages |
-| `apps/web` | `web-core`, `ui-kit`, `contracts` | Node packages, `domain`, `application`, `plugin-sdk` (plugin UI runs in sandboxed iframes and bundles the SDK itself, section 8.7) |
+| `apps/plugin-host` | `contracts` | `plugin-sdk`, web packages |
+| `apps/web` | `web-core`, `ui-kit`, `contracts` | Node packages, `plugin-sdk` (plugin UI runs in sandboxed iframes and bundles the SDK itself, section 8.7) |
 | `plugins/*` | `plugin-sdk` only | everything else |
+
+The crates of the core (`rust/crates/`, names with the prefix `fdash-`), equal to `RUST_CRATES` in `tooling/architecture/src/rust-workspace.ts`, which also lists the third-party crates each may use:
+
+| Crate | May depend on (workspace) |
+|---|---|
+| `json` | nothing |
+| `domain` | `json` |
+| `contracts` | `json` |
+| `application` | `domain`, `json` |
+| `core-api` | `application`, `contracts`, `domain`, `json` |
+| `os` | nothing |
+| `adapters` | `application`, `contracts`, `core-api`, `domain`, `json`, `os` |
+| `job-runtime` | `adapters`, `application`, `contracts`, `core-api`, `domain`, `json`, `os` |
+| `server` | `adapters`, `application`, `contracts`, `core-api`, `domain`, `job-runtime`, `json`, `os` |
 
 Additional rules:
 
-- No deep imports across packages. Each package exposes its public API through `src/index.ts` (and `plugin-sdk` through its `server` and `web` entry points and `testing`, its test harness for plugin authors, C-119; `application` also through `testing` for in-memory fakes; `adapters-node` also through `server`, its persistence adapters, importable only by `apps/server` so that only the server can write state, STATUS C-17, accepted under owner delegation 2026-12-20; `core-api` also through `wire`, the domain to wire codecs, the only part of it `adapters-node` and `job-runtime` may import, OQ-3 A).
+- No deep imports across packages. Each package exposes its public API through `src/index.ts` (and `plugin-sdk` through its `server` and `web` entry points and `testing`, its test harness for plugin authors, C-119). `fdash-job-runtime` never uses `fdash_adapters::server`, the persistence adapters, so that only the server can write state.
 - Optional features are modules (ADR-0031): `modules/<name>/` folders in `web-core`, `apps/web` and, for per-user data, `contracts`, reached by other code only through the module's `index.ts` and wired in by one line in each side's `modules/registry.ts` (section 11.1).
 - Code on either side of a process link uses only the `MessageTransport` port (ADR-0014); direct fork IPC calls outside the transport adapters fail an architecture test.
-- `contracts` knows nothing about the domain. Mapping between wire DTOs and domain types lives in `core-api` (OQ-3 A, owner 2026-12-22): its request handlers map API DTOs, and its `wire` codecs are shared by every boundary that crosses it (the core API, the IPC client in `job-runtime`, the adapters in `adapters-node`).
-- Request handling that is not specific to one transport lives in `core-api` (OQ-3 A, owner 2026-12-22): validation against the contracts, identity resolution, idempotency keys, use case calls, DTO mapping, response validation and the mapping of errors to the contracts' error bodies. A transport (HTTP in `apps/server`, the desktop IPC channel later) keeps only its framing: headers, CSRF, status codes, streaming bodies, WebSocket frames.
-- The runtime interfaces that plugins program against (plugin context, task context, actions) are defined as types in `contracts`. `plugin-sdk` re-exports them with helpers such as `definePlugin`; `apps/plugin-host` and `job-runtime` implement them. This is why neither of them imports `plugin-sdk`.
+- `contracts` knows nothing about the domain. Mapping between wire DTOs and domain types lives in `fdash-core-api` (OQ-3 A, owner 2026-12-22): its request handlers map API DTOs, and its `wire` codecs are shared by every boundary that crosses it (the core API, `fdash-job-runtime`, `fdash-adapters`).
+- Request handling that is not specific to one transport lives in `fdash-core-api` (OQ-3 A, owner 2026-12-22): validation against the contracts, identity resolution, idempotency keys, use case calls, DTO mapping, response validation and the mapping of errors to the contracts' error bodies. A transport (HTTP in `fdash-server`, the link of the desktop app) keeps only its framing: headers, CSRF, status codes, streaming bodies, WebSocket frames.
+- The runtime interfaces that plugins program against (plugin context, task context, actions) are defined as types in `contracts`. `plugin-sdk` re-exports them with helpers such as `definePlugin`; `apps/plugin-host` implements them, which is why it does not import `plugin-sdk`; the core has them as generated types.
 - Inside `apps/web`, only files under `src/infrastructure/` may use `fetch`, `WebSocket`, `localStorage` or other browser I/O APIs.
 - Enforce all of the above with dependency-cruiser and lint import restrictions (Biome `noRestrictedImports`). M0 must include a deliberately broken fixture proving that CI fails on a violation.
 
@@ -311,7 +313,7 @@ A **JobStep** is one concrete unit of work (one file copied, one directory creat
 
 ### 6.1 Ports
 
-Ports are TypeScript interfaces in `application/src/ports/`. Signatures below are a starting point; keep them minimal and stable.
+Ports are Rust traits in `rust/crates/application/src/ports/`. The signatures below are written in TypeScript and show the meaning; keep them minimal and stable.
 
 ```ts
 type ByteSource = AsyncIterable<Uint8Array>;
@@ -383,13 +385,13 @@ Each use case is a function or small class that receives its dependencies explic
 
 ```
 Browser (UI) ── HTTP + WebSocket ──► [server process]
-                                       ├─ Fastify transport (thin)
+                                       ├─ HTTP transport (thin)
                                        ├─ use cases
                                        ├─ JobCoordinator  (application; implements JobScheduler)
                                        ├─ WorkerPool      (adapter; processes and IPC)
                                        ├─ PluginManager   (implements PluginGateway)
                                        └─ SQLite + JSON state files (single writer), PlanStore (memory)
-                                            │ fork + IPC                │ fork + JSON-RPC
+                                            │ process + link            │ process + JSON-RPC
                                             ▼                           ▼
                                    [worker process] × N        [plugin host process] × M
                                    one per running job          one per active plugin
@@ -398,9 +400,9 @@ Browser (UI) ── HTTP + WebSocket ──► [server process]
 ### 7.1 Rules
 
 1. The server process only lists, stats, streams downloads and uploads, and runs small metadata operations needed by use cases. All copy, move, delete, mkdir, rename and writeFile operations run in workers.
-2. Exactly one worker process per running job. The worker receives the job over IPC, executes it, reports and exits. Scheduling policy (queue, lanes, limits, state transitions, persistence, events) lives in `JobCoordinator` in `application`. The `WorkerPool` adapter in `adapters-node` launches the built worker entry (`apps/worker/dist/main.js`, path injected by the composition root) through `ProcessLauncher` and only spawns, messages and kills workers; the server never imports `job-runtime`. In this document "supervisor" means these two together (ADR-0007).
+2. Exactly one worker process per running job. The worker receives the job over IPC, executes it, reports and exits. Scheduling policy (queue, lanes, limits, state transitions, persistence, events) lives in `JobCoordinator` in `application`. The `WorkerPool` adapter starts its own executable as a worker (`--fdash-job=<id>`) through `ProcessLauncher` and only spawns, messages and kills workers. Both are one executable; a crate rule keeps the server's code apart. In this document "supervisor" means these two together (ADR-0007).
 3. Workers never open the database. Everything they want to persist goes to the supervisor as IPC messages.
-4. A worker aborts its current step and exits when its link to the supervisor disconnects (`MessageTransport.onDisconnect`; the fork IPC channel in the Node adapter), so no orphan keeps working after a server crash.
+4. A worker aborts its current step and exits when its link to the supervisor disconnects (`MessageTransport.onDisconnect`; its link closes), so no orphan keeps working after a server crash.
 5. A plan that reads from a mounted root or contains a `pluginOperation` step needs plugin code. The worker never loads it itself: it starts a **plugin sandbox process** (ADR-0013) with read access to the plugin's directory only, no write access, no network and no OS paths of user data (Node permission model, section 8.8). The worker serves the sandbox the source and input bytes and accepts its output streams, all through the core's VFS providers and `MessageTransport` binary streams. The sandbox is in the worker's process group, so killing the job kills it. Selection, progress, conflicts and cancellation work as for every other job.
 6. Workers run in their own process group so the supervisor can kill the whole group. On POSIX: `detached: true` and `process.kill(-pid, signal)`. This lives behind `ProcessLauncher` so a Windows implementation can be added later.
 7. Every process link (server and worker, server and plugin host, worker and sandbox) goes through the `MessageTransport` port (ADR-0014): JSON messages only, plus raw binary streams for content. Binary data over about 1 MiB never travels in a JSON message. On-disk copies and moves are done by the worker directly through its VFS providers; downloads and uploads are streamed by the server over HTTP. An architecture test forbids direct use of `process.send` and similar outside the transport adapters.
@@ -685,7 +687,7 @@ Enter, Backspace and F5 are the core's open, parent and copy commands, which wor
 
 ## 9. Transport: HTTP and WebSocket API
 
-All routes are under `/api/v1`. Request and response bodies are zod schemas from `@fdash-app/contracts`; the server validates them with an own contract-driven route layer that registers each route from its contract and also validates the response (OQ-1, ADR-0008); the web client imports the same schemas (no code generation). Paths in bodies use the structured form `{ rootId, mount?, segments[] }`; paths in query strings use the escaped text form (`/media/a.zip//acme-zip.zip:/dir`, 5.1).
+All routes are under `/api/v1`. Request and response bodies are zod schemas from `@fdash-app/contracts`; an own contract-driven route layer registers each route from its contract, and requests are validated against the contracts; responses are validated in debug builds, tests and with `FDASH_VALIDATE_RESPONSES=1` (ADR-0040, 7); the web client imports the same schemas (no code generation). Paths in bodies use the structured form `{ rootId, mount?, segments[] }`; paths in query strings use the escaped text form (`/media/a.zip//acme-zip.zip:/dir`, 5.1).
 
 Every contract schema converts losslessly to JSON Schema (`z.toJSONSchema`, input and output side); a test walks all schemas and fails on constructs that do not convert (refinements, transforms, regex flags), so black-box clients and generated documentation can follow later (C2).
 
@@ -773,14 +775,14 @@ Settings that apply to the whole instance and belong to the administrator: roots
 
 Rules for JSON files:
 - Only the server process writes them, always atomically (write to a temporary file in the same directory, `fsync`, rename).
-- Every file carries a `schemaVersion` and is read through one mechanism (`defineVersionedFormat` in `adapters-node`, ADR-0018): older versions are migrated one step at a time, then validated with zod; a missing `schemaVersion` is version 0 (written before versioning).
+- Every file carries a `schemaVersion` and is read through one mechanism in `fdash-adapters` (ADR-0018): older versions are migrated one step at a time, then validated; a missing `schemaVersion` is version 0 (written before versioning).
 - Settings and tab sets carry a `revision` that grows by one on every change; a change based on a stale revision fails with `CONFLICT` (D2, ADR-0019). Per-user data of modules carries revisions the same way: a document one revision, each item of a collection its own, taken from a counter of the user's file so that a deleted and re-created item never repeats a revision (ADR-0032).
 - A per-user data file whose key no module declares (an orphan of a removed feature) is reported with a warning at startup and never deleted (ADR-0032).
 - An invalid file stops startup with a clear message naming the file and the problem. The app never silently overwrites a file it could not parse.
 - The files may be edited by hand only while fdash is stopped. The app does not watch them.
 - In v1 the only `userId` is `owner`.
 
-### 10.3 SQLite: `/config/fdash.db` (built-in `node:sqlite`)
+### 10.3 SQLite: `/config/fdash.db` (`rusqlite`)
 
 For data that needs transactions, crash safety or volume.
 
@@ -793,10 +795,9 @@ For data that needs transactions, crash safety or volume.
 | `schema_meta` | schema version for migrations |
 | rendition placeholders | ThumbHash placeholders (tens of bytes) under the rendition cache key (ADR-0034; table defined when built) |
 
-- Use Node's built-in `node:sqlite` module (no native addon to compile, which also matters for the future Electron build). Verify in ADR-0001 that the chosen Node LTS ships it in a usable state and that Electron exposes it; fall back to `better-sqlite3` only if not.
+- SQLite through `rusqlite` with its bundled SQLite; hand-written SQL behind repositories in `fdash-adapters`, rows validated when read; migrations as numbered SQL applied at startup.
 - WAL mode, `busy_timeout` set, foreign keys on. Only the server process opens the database.
 - JSON columns (`plan_json`, `draft_json`, `task_json`, `progress_json`, `error_json`) are versioned formats like the JSON files (ADR-0018). An interrupted job whose stored plan or task cannot be decoded stays `interrupted` with `notResumable { reason }` instead of stopping startup.
-- Typed access through a thin repository layer in `adapters-node`. Use Drizzle ORM only if it supports `node:sqlite` in the chosen version; otherwise hand-written SQL with zod-validated row mapping. Migrations are numbered SQL files applied at startup.
 - Finished jobs are pruned after `jobs.retentionDays`; drafts expire after `jobs.draftExpiryHours` (both in `fdash.yaml`).
 - `/config` must be on a local disk; SQLite locking is unreliable on NFS or SMB.
 
@@ -1035,7 +1036,7 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
 
 ## 13. Configuration and deployment
 
-- Instance configuration comes from `/config/fdash.yaml`, validated with zod at startup. A small set of environment variables can override individual keys (convenient in docker-compose). Invalid configuration stops the server with a clear message. Every tunable value in this brief that says "configurable" is a key in this file.
+- Instance configuration comes from `/config/fdash.yaml`, validated against the contracts at startup. A small set of environment variables can override individual keys (convenient in docker-compose). Invalid configuration stops the server with a clear message. Every tunable value in this brief that says "configurable" is a key in this file.
 
 Example with all keys and their defaults:
 
@@ -1085,28 +1086,28 @@ The rendition cache (ADR-0034) adds a key for its size limit (default 1 GiB); it
 | `FDASH_ROOTS` | `roots` (compact form `media=/data/media:rw,backup=/data/backup:ro`) |
 | `PUID` / `PGID` | User and group the server runs as (container entrypoint, default `1000`) |
 
-- **Docker image**: multi-stage build (install, build, runtime) on `node:<LTS>-slim`; an entrypoint drops privileges to PUID/PGID (for example with `setpriv`); one exposed port; `HEALTHCHECK` on `/api/v1/health`; volumes `/config` and `/data`.
+- **Docker image**: multi-stage build (install, build, runtime) on `node:<LTS>-slim`, which stays the base, because Node runs the plugin hosts; the core is compiled in a stage of the build on the same Debian; an entrypoint drops privileges to PUID/PGID (for example with `setpriv`); one exposed port; `HEALTHCHECK` on `/api/v1/health`; volumes `/config` and `/data`.
 - Provide an example `docker-compose.yml` in the README with `restart: unless-stopped`. The README explains that installing, upgrading or removing a plugin restarts the server process (exit code 75) and relies on this restart policy; without a restart policy the server stays stopped after such a restart.
 - Logs: JSON to stdout. Worker and plugin logs are forwarded over IPC and tagged with `jobId` or `pluginId`.
 - **One image** (owner decision, decisions-log 2026-12-21): the core and the web UI ship together in one Docker image, never as a separate web image, on `node:<LTS>-slim` (Alpine considered and rejected again).
-- **Releases and versions** (owner decisions, decisions-log 2026-12-21): the core and server (the image with the web UI) have one version line, tags `v*`; the desktop app (Electron) has its own line, tags `desktop-v*`, and names the core version it embeds (About, release notes, artifact file names such as `fdash-desktop-0.1.0-core-0.9.0-linux-x64.AppImage`); a future mobile app gets its own line. Compatibility between the core and any client is the API version (ADR-0015); the web UI has no version of its own. The first release is `v0.9.0` with `desktop-v0.1.0`. The release workflow creates draft releases only; images go to Docker Hub (`damson/fdash`) and GHCR (`ghcr.io/fdash-app/fdash`) only when the owner publishes a release. Electron builds: Linux, macOS, Windows (experimental), unsigned, marked preview; app id `io.github.fdash-app.fdash`.
+- **Releases and versions** (owner decisions, decisions-log 2026-12-21): the core and server (the image with the web UI) have one version line, tags `v*`; the desktop app (Electron) has its own line, tags `desktop-v*`, and names the core version it embeds (About, release notes, artifact file names such as `fdash-desktop-0.1.0-core-0.9.0-linux-x64.AppImage`); a future mobile app gets its own line. Compatibility between the core and any client is the API version (ADR-0015); the web UI has no version of its own. The first release is `v0.9.0` with `desktop-v0.1.0`. The release workflow creates draft releases only; images go to Docker Hub (`damson/fdash`) and GHCR (`ghcr.io/fdash-app/fdash`) only when the owner publishes a release. Electron builds: Linux and Windows (experimental); macOS is out of scope for now; unsigned, marked preview; app id `io.github.fdash-app.fdash`.
 
 ---
 
 ## 14. Desktop-app readiness (design constraint, not a v1 deliverable)
 
-The web application is the priority. A desktop application is a future vision. It will be built with **Electron**, because Electron contains a real Node.js runtime, so the core (workers, plugin hosts, SQLite, `child_process` IPC) runs there unchanged (`node:sqlite` availability in Electron's Node build must be confirmed when desktop work starts). Record this as ADR-0006 in M0, including the rejected alternatives (Tauri: Node core would run as a separate sidecar; Deno Desktop: experimental, Node compatibility of `fork` IPC and native modules unproven; React Native desktop and Avalonia: second UI or different language).
+The web application is the priority. A desktop application is a future vision. It is built with **Electron** for its windows. JavaScript plugins run on a Node of their own that the app brings. The core is a child process of the app without an open port (ADR-0041). Record this as ADR-0006 in M0, including the rejected alternatives (Tauri: Node core would run as a separate sidecar; Deno Desktop: experimental, Node compatibility of `fork` IPC and native modules unproven; React Native desktop and Avalonia: second UI or different language).
 
 Owner decisions of 2026-12-21: an Electron spike on Electron 46 (Node 26), its result going into ADR-0006 (STATUS "Queue to the first release"), and a first Electron build released as a preview, `desktop-v0.1.0`, next to the server's `v0.9.0` (decisions-log 2026-12-21, section 13). The rest of this section still applies.
 
-The desktop application will reuse `domain`, `application`, `contracts`, `core-api`, `adapters-node`, `job-runtime`, the plugin system, `web-core`, `ui-kit` and most of `apps/web`.
+The desktop application uses the same executable, the plugin system, `contracts`, `web-core`, `ui-kit` and most of `apps/web`.
 
 Constraints that must hold from M0:
 
 1. The web UI talks to the core only through the `CoreClient` port. A future `IpcCoreClient` replaces `HttpWsCoreClient`.
-2. `apps/server` separates **core bootstrap** (create adapters, use cases, supervisor, plugin manager) from **HTTP transport** (Fastify routes and WebSocket). The desktop app reuses the core bootstrap with a different transport, or runs Fastify bound to localhost. Since OQ-3 A (owner 2026-12-22) the core bootstrap (`createCore`) and the transport-neutral request handling (`createCoreApi`: validation, identity, idempotency, DTO mapping, error bodies, the event protocol) live in `packages/core-api`; a desktop IPC transport is an adapter over `CoreApi` and needs no local port (ADR-0006).
+2. The core's composition and its transports are separate: HTTP and WebSocket for the server, the app's link for the desktop (`fdash-server desktop`).
 3. No Docker or Linux assumptions outside adapters and the Docker files: OS paths only in VFS adapters, process control only through `ProcessLauncher`, ownership and permissions only as optional capabilities.
-4. The local VFS adapter is written portably: `node:path` functions, no string concatenation of paths, case sensitivity as a capability. Windows tests come later, but the code must not prevent them.
+4. The local VFS adapter is written portably: names are joined only inside the adapters, relative to open directories, case sensitivity as a capability. Windows tests come later, but the code must not prevent them.
 5. Identity goes through `IdentityProvider` (the desktop app uses a single local user).
 6. Native integrations (open with the default application, reveal in the OS file manager, drag files out to the OS, system trash) go through the `Platform` port. The web implementation reports them as unsupported and the UI hides them with `when` clauses.
 7. The service worker is optional.
@@ -1121,7 +1122,7 @@ The same plugin package must work, without changes or rebuilds, on the Docker se
 2. **Only VfsPath.** Plugins see and return structured `VfsPath` values (text form only for display), never OS paths. This works the same for Docker volumes and for local folders on a desktop machine (including Windows later).
 3. **No direct I/O built-ins.** Plugin server code must not import `node:fs`, `node:child_process`, `node:net`, `node:http(s)`, `node:worker_threads` or similar. Pure computation built-ins (`node:crypto`, `node:path` for string handling of names, `node:util`) are allowed. The plugin template enforces this with a lint rule, and the Node.js permission model backs it up at runtime (section 8.8).
 4. **Pure JavaScript or WebAssembly only.** No native Node addons in plugins: their binary interface differs between Node.js and Electron and between operating systems. A plugin that needs heavy computation uses WebAssembly (for example compression in an archive plugin). Compiled-language plugins are WebAssembly components run in the same sandbox process as JavaScript plugins; JavaScript is never compiled to WebAssembly (OQ-6). Near-native speed comes later through compute capabilities the core offers natively (hash, compress, decompress, image resize, text search), announced as versioned handshake capabilities (owner decision, decisions-log 2026-12-21).
-5. **Process launching is the core's job.** Plugin hosts and plugin task workers are started through `ProcessLauncher`. On the server this is `child_process.fork`; in Electron the desktop ADR will choose between Electron's utility processes and `child_process.fork` with Electron's Node mode. Plugins cannot tell the difference.
+5. **Process launching is the core's job.** Plugin hosts and plugin task workers are started through `ProcessLauncher`. The core starts them with the Node it is given: the image's, or the one the desktop app brings. Plugins cannot tell the difference.
 6. **Plugin web assets are resolved, never hard-coded.** The web app obtains the URL of a plugin page from `CoreClient.pluginAssetUrl(pluginId, version, file)` and loads it into a sandboxed iframe. On the server this returns `/api/v1/plugins/<id>/<version>/assets/<file>`; in Electron it will return a custom protocol URL. Plugin pages never construct URLs to the core; they talk to fdash only through `postMessage`, wrapped by `@fdash-app/plugin-sdk/web` (8.7), so they do not depend on the web app's framework.
 7. **Capabilities instead of assumptions.** The SDK exposes `ctx.platform`: `{ host: "server" | "desktop", capabilities: { openWithSystem, revealInOs, ... } }`, and the same values are available in `when` clauses (`host`, `canRevealInOs`, ...). A plugin that wants a desktop-only feature declares it with a `when` clause, so it is hidden on the web instead of failing. (Decided 2026-12-22, OQ-13: `ctx.platform` in the plugin runtime waits for the desktop work; until then `host` and the platform capabilities exist only as `when` clause keys.)
 8. **Same permissions everywhere.** Network allowlists, read-only VFS for tasks and plan-only mutations apply identically in both deployments.
@@ -1135,22 +1136,22 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 
 ### 15.1 Commands
 
-- `pnpm check`: TypeScript build (`tsc -b`), Biome (format check and lint), ESLint (type-aware rules), dependency-cruiser, Knip, Vitest. Must pass before every commit. Keep it fast (target under 2 minutes on a laptop).
+- `pnpm check`: TypeScript build (`tsc -b`), Biome (format check and lint), ESLint (type-aware rules), dependency-cruiser, Knip, Vitest, cargo fmt, clippy, cargo test. Must pass before every commit. Keep it fast (target under 2 minutes on a laptop).
 - `pnpm test:e2e`: Playwright in Chromium (desktop and Android emulation).
 - `pnpm check:module-removal <name>`: proves a feature module can be removed (ADR-0031, 11.1).
-- `pnpm dev`: server, worker build watch and web dev server together.
+- `pnpm dev`: core (rebuilt by cargo) and web dev server together.
 
 ### 15.2 Test strategy
 
 | Layer | What and how |
 |---|---|
-| domain | Pure unit tests; property-based tests (fast-check) for `VfsPath` text round trips including nested mounted paths, names with colons, slashes and invalid UTF-8 bytes, canonical escapes, `EntryName` byte round trips, and the job state machine (including non-resumable jobs); plan validation of mounted sources and plugin operation outputs |
-| application | Every use case with in-memory adapters (`InMemoryVfs`, `InMemoryJobRepository`, `FakeClock`, `FakeScheduler`); the mount lifetime model with property tests; `RootResolver` with a fake archive provider (nested mounts, idle closing, forced closing) |
-| adapters-node | Integration tests against real temporary directories and a real SQLite file; JSON stores: atomic write survives a simulated crash between write and rename, invalid file stops startup with a clear error, schema version migration; PlanStore: expiry after TTL, eviction by count and by size, owner isolation |
+| `fdash-domain` | Pure unit tests; property-based tests (proptest) for `VfsPath` text round trips including nested mounted paths, names with colons, slashes and invalid UTF-8 bytes, canonical escapes, `EntryName` byte round trips, and the job state machine (including non-resumable jobs); plan validation of mounted sources and plugin operation outputs |
+| `fdash-application` | Every use case with in-memory adapters (`InMemoryVfs`, `InMemoryJobRepository`, `FakeClock`, `FakeScheduler`); the mount lifetime model with property tests; `RootResolver` with a fake archive provider (nested mounts, idle closing, forced closing) |
+| `fdash-adapters` | Integration tests against real temporary directories and a real SQLite file; JSON stores: atomic write survives a simulated crash between write and rename, invalid file stops startup with a clear error, schema version migration; PlanStore: expiry after TTL, eviction by count and by size, owner isolation |
 | restart | "Restart now": running jobs end `interrupted` and resume after the restart; "After jobs finish": no new job starts while the restart is scheduled, the server exits with code 75 when running jobs finish; cancelling a scheduled restart lets queued jobs start; `ApplicationLifecycle` is called exactly once |
-| jobs | Integration tests spawning real workers: success; crash mid-job (exit code 1); hang that ignores cancel (must be killed within grace period plus 3 s); cancel during a large copy (no partial file left); server restart (job becomes interrupted, then resumes); conflict question and answer; cross-device move semantics where testable |
+| jobs | In the crates and in the conformance suite: integration tests spawning real workers: success; crash mid-job (exit code 1); hang that ignores cancel (must be killed within grace period plus 3 s); cancel during a large copy (no partial file left); server restart (job becomes interrupted, then resumes); conflict question and answer; cross-device move semantics where testable |
 | contracts | Schema round trips; when-clause parser and evaluator (ADR-0025); every schema converts losslessly to JSON Schema (C2); invalid IPC message leads to worker kill and job failure; path DTO round trips (property test, including names with invalid UTF-8) |
-| processes | `MessageTransport` with real processes: JSON, connect, disconnect and exit events, abort, peer death; 1 GiB through a binary stream in each direction at most 3 times slower than a bare pipe (and under 30 s), with a negative control proving base64 in JSON would fail the limit (ADR-0014) |
+| processes | In the crates and in the conformance suite: `MessageTransport` with real processes: JSON, connect, disconnect and exit events, abort, peer death; 1 GiB through a binary stream in each direction at most 3 times slower than a bare pipe (and under 30 s), with a negative control proving base64 in JSON would fail the limit (ADR-0014) |
 | access | Every use case under a deny-all `AccessPolicy` refuses or hides everything, and works under allow-all (A3) |
 | plugins | Staging a package (unpack, manifest and SDK range validation, permission confirmation) into the pending area without activating it; applying pending install, upgrade and removal at startup, including a failing change that does not stop the server; enable and disable without restart; SDK contract test for the movie-organizer flow with fakes; SDK contract test with a fake archive plugin that goes through browse, copy out, pack and unpack (8.12); a plugin operation cannot write outside its declared outputs and leaves no partial file after cancel or crash; the iframe protocol (messages validated both ways, app keys forwarded, focus hand-over); all built-in plugins against the current SDK in both `host: "server"` and `host: "desktop"` configurations; host crash and auto-disable; template lint rule rejects forbidden built-ins |
 | security | Path traversal (`..`, encoded variants, symlink escape), writes to read-only roots, upload size limit; CSRF header and `Origin` checks; user-owned records always carry `ownerId` and use cases filter by identity (tested with a fake provider returning two different users) |
@@ -1169,10 +1170,11 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 ### 15.3 Coding conventions
 
 - TypeScript `strict`, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. No `any` (lint error). No non-null assertions outside tests.
+- Rust: no `unwrap`, `panic!` or panicking indexing outside tests; `unsafe` only in `fdash-os`.
 - Named exports only. One concept per file. A file over about 300 lines is a signal to split.
 - Expected failures are `Result` values; exceptions only for bugs.
-- zod only at boundaries: transport, IPC, plugin RPC, configuration, reading stored JSON.
-- Port interfaces live in `application/src/ports/`. Implementations are named after their technology (`LocalVfsProvider`, `SqliteJobRepository`, `ForkProcessLauncher`).
+- Validation against the contracts only at boundaries: transport, IPC, plugin RPC, configuration, reading stored JSON.
+- Ports live in `rust/crates/application/src/ports/`. Implementations are named after their technology (`LocalVfs`, `SqliteJobRepository`, `ChildProcessLauncher`).
 - Time and ids are always injected (`Clock`, `IdGenerator`) so tests are deterministic.
 - Structured logging with `jobId` and `pluginId` fields. Never log file contents or secrets.
 - Conventional Commits.
@@ -1183,7 +1185,7 @@ Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Win
 ### 15.4 Architecture enforcement
 
 - dependency-cruiser rules mirror section 4.1 exactly.
-- Lint import restrictions (Biome `noRestrictedImports`) block `node:*`, `react`, `zod` and I/O libraries in `domain` and `application`, and blocks browser I/O APIs outside `apps/web/src/infrastructure/`.
+- `RUST_CRATES` and clippy's `disallowed_methods` keep I/O out of `fdash-domain` and `fdash-application`; Biome blocks browser I/O APIs outside `apps/web/src/infrastructure/`.
 - An architecture test (`tooling/architecture/src/ipc-boundary.test.ts`) forbids `process.send`, `process.on("message")` and similar outside the transport adapters: process links go only through `MessageTransport`.
 - CI fails on any violation.
 
@@ -1231,13 +1233,12 @@ CSP, upload limits, final Docker image (PUID/PGID, health check), README with a 
 Also (owner decisions 2026-12-21 and 2026-12-22): renditions phase 1 (ADR-0034: the rendition role, cache, ThumbHash placeholders, list thumbnails, viewer use and a built-in plugin serving a photo's embedded EXIF thumbnail) before the 0.9 release; About at the bottom of the app menu (decisions-log 2026-12-21); the release workflow with draft releases `v0.9.0` and `desktop-v0.1.0` (section 13). The M6 items that do not collide with M5 work (final Docker image, README with the reverse proxy example, startup measurement in CI) were prepared in parallel with M5, an owner exception to the rule that a milestone starts only after the previous one is tagged (decisions-log 2026-12-21).
 Accept when: `docker compose up` on a clean machine works end to end following only the README.
 
-**Backlog after v1:** black-box API tests against the HTTP and WebSocket contracts; JSON Schema files generated from the contracts into the repository; documentation of every on-disk format with its versions; paginated listings (provider cursors) and the WebSocket replay buffer; movie organizer plugin, archive plugins for further formats (tar, 7z; browse, copy out, pack, unpack on the M5 provider and operation APIs; zip is built in since M5), writing into archives (writable mounts), trash and undo, remote VFS providers, renditions phase 2 (WebAssembly codecs for any size and more formats, then audio cover art, a PDF's first page, a video frame; ADR-0034), the desktop application beyond the `desktop-v0.1.0` preview, identity from proxy headers (Authelia) and multiple users with permissions, host-provided compute capabilities for plugins (decisions-log 2026-12-21), the user's choice between file types of several plugins (OQ-11), `ctx.platform` in the plugin runtime (OQ-13), an "untrusted plugin" install mode that accepts only WebAssembly component plugins, the one real boundary against hostile plugin code (ADR-0003 note, owner 2026-12-22), image conversion as a command of the renditions plugin ("Convert image…": format, size from the original or larger with resampling, quality, through a plugin form, a plan and a job; SVG through its own rasteriser without external references; an output megapixel limit; owner 2026-12-22, decisions-log), a viewer page kept ready after it closes (hidden and inert, its content cleared, released after about 5 minutes unused) so the next open skips loading the frame (owner interest 2026-12-22, decisions-log). Viewers as tabs, first after v0.9.0 (owner 2026-12-22; architecture in ADR-0038, Proposed): a tab has a kind, a folder or a file in a viewer for now, and the model is open to further kinds later (a plugin page as a tab is one candidate): the tab kind is a tagged union with a registry of kinds, each kind declaring its content, title and icon, which folder-only parts apply, whether it persists and whether tab sets save it, so a new kind is one registration, not branches across the shell; built so any tab content (a viewer now, a plugin page or other tab kinds later) can later be detached into its own window (owner 2026-12-22, not built now; desktop above all, a window that can go to another monitor: a browser window from `window.open`, an Electron `BrowserWindow`): every tab kind is described by plain data (for a viewer: plugin, page, file, view state; for a plugin page: plugin, page, its state), a plugin page (viewer or not) may report its view state and gets it back when it starts, so any reload or another window reopens it where it was, and the content unit of a tab kind (header, frame, its frame host) mounts in any window, each window with its own frame keeper; detaching is part of the tab kind registry, not viewer-specific; F3 or Enter opens a viewer tab next to the current one in the active panel, Escape or F3 closes it and returns to the tab it came from; several viewers open at once, switched like tabs (dual layout: a viewer in one panel beside a listing in the other); folder-only parts (path row, Go home, bookmarks, status line, action bar, drag) are off or replaced for a viewer tab; tab sets never save viewer tabs (only folder tabs; owner 2026-12-22); only the shown and a few recent viewer pages stay alive, others reload on activation; viewer tabs are restored with the workspace. Built in the same step (owner 2026-12-22): the warm viewer page from the item before, on the same frame keeper that keeps inactive viewer tabs alive (an iframe moved in the DOM reloads, so frames stay in one place and are only shown or hidden): after a viewer closes its page stays hidden and inert with its content cleared for a time the user sets (a device setting "Keep closed viewers ready": off, which releases the page at once, or a number of seconds, default 300; owner 2026-12-22), at most one per viewer, and the next file for that viewer is handed to it without loading the page. Resumable uploads, after v0.9.0 (owner 2026-12-22): an interrupted upload job keeps its partial file and waits for data ("waiting for connection"); the client asks the server how many bytes it holds and sends the rest, which the server appends only when the partial file's length matches that offset and the file is the same (name, size, modification time, job); automatic retry with backoff; a partial file nobody resumes is removed after a set time, and cancelling the job removes it at once. It survives a browser reload: Chromium browsers keep the chosen file handle in IndexedDB and resume by themselves; elsewhere (Safari, iOS) the job offers "Choose the file again to continue" and resumes when the same file is chosen. (Folder download left this list: ADR-0033.)
+**Backlog after v1:** JSON Schema files generated from the contracts into the repository; documentation of every on-disk format with its versions; paginated listings (provider cursors) and the WebSocket replay buffer; movie organizer plugin, archive plugins for further formats (tar, 7z; browse, copy out, pack, unpack on the M5 provider and operation APIs; zip is built in since M5), writing into archives (writable mounts), trash and undo, remote VFS providers, renditions phase 2 (WebAssembly codecs for any size and more formats, then audio cover art, a PDF's first page, a video frame; ADR-0034), the desktop application beyond the `desktop-v0.1.0` preview, identity from proxy headers (Authelia) and multiple users with permissions, host-provided compute capabilities for plugins (decisions-log 2026-12-21), the user's choice between file types of several plugins (OQ-11), `ctx.platform` in the plugin runtime (OQ-13), an "untrusted plugin" install mode that accepts only WebAssembly component plugins, the one real boundary against hostile plugin code (ADR-0003 note, owner 2026-12-22), image conversion as a command of the renditions plugin ("Convert image…": format, size from the original or larger with resampling, quality, through a plugin form, a plan and a job; SVG through its own rasteriser without external references; an output megapixel limit; owner 2026-12-22, decisions-log), a viewer page kept ready after it closes (hidden and inert, its content cleared, released after about 5 minutes unused) so the next open skips loading the frame (owner interest 2026-12-22, decisions-log). Viewers as tabs, first after v0.9.0 (owner 2026-12-22; architecture in ADR-0038, Proposed): a tab has a kind, a folder or a file in a viewer for now, and the model is open to further kinds later (a plugin page as a tab is one candidate): the tab kind is a tagged union with a registry of kinds, each kind declaring its content, title and icon, which folder-only parts apply, whether it persists and whether tab sets save it, so a new kind is one registration, not branches across the shell; built so any tab content (a viewer now, a plugin page or other tab kinds later) can later be detached into its own window (owner 2026-12-22, not built now; desktop above all, a window that can go to another monitor: a browser window from `window.open`, an Electron `BrowserWindow`): every tab kind is described by plain data (for a viewer: plugin, page, file, view state; for a plugin page: plugin, page, its state), a plugin page (viewer or not) may report its view state and gets it back when it starts, so any reload or another window reopens it where it was, and the content unit of a tab kind (header, frame, its frame host) mounts in any window, each window with its own frame keeper; detaching is part of the tab kind registry, not viewer-specific; F3 or Enter opens a viewer tab next to the current one in the active panel, Escape or F3 closes it and returns to the tab it came from; several viewers open at once, switched like tabs (dual layout: a viewer in one panel beside a listing in the other); folder-only parts (path row, Go home, bookmarks, status line, action bar, drag) are off or replaced for a viewer tab; tab sets never save viewer tabs (only folder tabs; owner 2026-12-22); only the shown and a few recent viewer pages stay alive, others reload on activation; viewer tabs are restored with the workspace. Built in the same step (owner 2026-12-22): the warm viewer page from the item before, on the same frame keeper that keeps inactive viewer tabs alive (an iframe moved in the DOM reloads, so frames stay in one place and are only shown or hidden): after a viewer closes its page stays hidden and inert with its content cleared for a time the user sets (a device setting "Keep closed viewers ready": off, which releases the page at once, or a number of seconds, default 300; owner 2026-12-22), at most one per viewer, and the next file for that viewer is handed to it without loading the page. Resumable uploads, after v0.9.0 (owner 2026-12-22): an interrupted upload job keeps its partial file and waits for data ("waiting for connection"); the client asks the server how many bytes it holds and sends the rest, which the server appends only when the partial file's length matches that offset and the file is the same (name, size, modification time, job); automatic retry with backoff; a partial file nobody resumes is removed after a set time, and cancelling the job removes it at once. It survives a browser reload: Chromium browsers keep the chosen file handle in IndexedDB and resume by themselves; elsewhere (Safari, iOS) the job offers "Choose the file again to continue" and resumes when the same file is chosen. (Folder download left this list: ADR-0033.)
 
 ---
 
 ## 17. Deferred decisions
 
-- How the Electron application launches worker and plugin processes (utility processes or `child_process.fork` in Node mode), and its transport (`IpcCoreClient` or Fastify bound to localhost).
 - Exact use of the Node.js permission model for plugin processes.
 - Trash design (per-root `.fdash-trash` folder or none).
 - Paging of listings for directories with hundreds of thousands of entries (the contract already has `cursor` and `complete`; providers and the UI still return and load everything).
