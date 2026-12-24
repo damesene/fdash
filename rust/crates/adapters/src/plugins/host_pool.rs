@@ -29,6 +29,8 @@ use crate::process::SandboxHello;
 
 /// The capability a host started with `--allow-worker` offers in addition (ADR-0034).
 const WASM_THREADS: &str = "wasm.threads";
+/// How long a killed host may take to be gone.
+const KILLED_GRACE: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Clone)]
 pub struct PluginHostPoolOptions {
@@ -219,21 +221,34 @@ impl ChildPluginHostPool {
     }
 
     /// Waits for a host asked to stop; SIGTERM, then SIGKILL, each after the grace period.
-    async fn escalate(&self, process: &PluginProcess) {
-        for signal in [KillSignal::Term, KillSignal::Kill] {
-            let exited = timeout(self.options.stop_grace, process.exited()).await;
-            if exited.is_ok() {
-                return;
-            }
-            process.kill(signal);
+    async fn escalate(&self, plugin_id: &str, process: &PluginProcess) {
+        let grace = self.options.stop_grace;
+        if timeout(grace, process.exited()).await.is_ok() {
+            return;
         }
-        process.exited().await;
+        process.kill(KillSignal::Term);
+        if timeout(grace, process.exited()).await.is_err() {
+            self.end(plugin_id, process).await;
+        }
+    }
+
+    /// Kills a host and waits until it is gone, but not for ever: one that hangs in the kernel, on a disk
+    /// that does not answer, ends only when that does.
+    async fn end(&self, plugin_id: &str, process: &PluginProcess) {
+        process.kill(KillSignal::Kill);
+        if timeout(KILLED_GRACE, process.exited()).await.is_err() {
+            let message = "A killed plugin host does not end; going on without it";
+            let fields = [
+                ("pluginId", plugin_id.into()),
+                ("pid", process.pid().into()),
+            ];
+            self.options.logger.error(message, fields);
+        }
     }
 
     async fn end_now(&self, plugin_id: &str, host: &Host) {
         self.shared.forget(plugin_id, host.run);
-        host.process.kill(KillSignal::Kill);
-        host.process.exited().await;
+        self.end(plugin_id, &host.process).await;
     }
 }
 
@@ -317,7 +332,7 @@ impl PluginHostPool for ChildPluginHostPool {
             .notify(LifecycleDeactivateParams {}, limit)
             .await;
         host.process.request_stop();
-        self.escalate(&host.process).await;
+        self.escalate(plugin_id, &host.process).await;
     }
 
     async fn memory_usage(&self, plugin_id: &str) -> Option<u64> {

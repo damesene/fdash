@@ -26,13 +26,16 @@ impl Gate {
     }
 }
 
-/// Starts a job's worker only after `gate` (P-8): a job resumed while the cleanup worker still
-/// removes its old partial files must not write partial files of the same names meanwhile. Until then
+/// Starts a job's worker only when `opened` returns (P-8): a job resumed while the cleanup worker still
+/// removes its old partial files must not write partial files of the same names meanwhile, and none
+/// starts beside its worker from a previous run ([`super::LeftoverWorkers`]). Until then
 /// a cancel or a kill ends the job at once without a process, with the events a worker would send
 /// (a cancelled result and `Exited`, or `Exited` alone). Meanwhile the job reports progress that is
 /// `waiting`, so a client shows that it waits instead of a stalled scan (R-B1).
-pub(super) async fn start_when_open(gate: Gate, mut worker: SupervisedWorker) {
-    let opened = gate.opened();
+pub(super) async fn start_when_open(
+    opened: impl Future<Output = ()>,
+    mut worker: SupervisedWorker,
+) {
     tokio::pin!(opened);
     let link = worker.link();
     let mut told = false;

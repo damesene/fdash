@@ -1,6 +1,7 @@
 //! Counterpart of `job-coordinator-restart.test.ts`.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use fdash_application::jobs::JobCoordinatorLimits;
 use fdash_application::ports::{
@@ -81,6 +82,21 @@ fn interrupts_running_jobs_so_they_resume_after_the_restart() {
     test.run(test.coordinator.resume(&running.id)).unwrap();
     test.tasks.settle();
     assert_eq!(test.status(&running), JobStatus::Running);
+}
+
+#[test]
+fn leaves_a_job_whose_worker_cannot_be_ended_to_the_next_start_and_goes_on() {
+    let (test, _) = setup();
+    let stuck = copying("j1");
+    test.submit(&[&stuck]);
+    test.worker(&stuck).stuck.store(true, Ordering::SeqCst);
+    test.run(test.coordinator.interrupt_running());
+    assert_eq!(test.coordinator.running_jobs(), 0);
+    // Not settled: the next start looks for the worker of a job that was running (`recovery.rs`).
+    assert_eq!(test.status(&stuck), JobStatus::Running);
+    test.run(test.coordinator.start()).unwrap();
+    assert_eq!(test.status(&stuck), JobStatus::Interrupted);
+    assert_eq!(test.pool.orphan_cleanups.all()[0][0].id, stuck.id);
 }
 
 /// No counterpart: in the Node core these files of a stopped worker are lost.
