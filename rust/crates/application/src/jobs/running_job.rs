@@ -1,17 +1,15 @@
 //! Counterpart of `packages/application/src/jobs/running-job.ts`: what a job's worker reports.
 
-use std::future::poll_fn;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::task::{Context, Poll};
+use std::sync::Arc;
 
-use fdash_domain::{DomainError, Job, JobId, JobStatus, JobStep, VfsPath};
+use fdash_domain::{DomainError, IntendedStep, Job, JobId, JobStatus, JobStep, VfsPath};
 use futures_util::FutureExt as _;
 use futures_util::future::BoxFuture;
-use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::coordination::Coordination;
 use super::job_rules::{Slot, WorkerExit, outcome_of, settle};
 use super::plugin_steps::with_output;
+use super::worker_events::WorkerEvents;
 use crate::ports::{
     ExitStatus, LeftFiles, WorkerEvent, WorkerExitReason, WorkerHandle, WorkerResult, error_field,
 };
@@ -33,51 +31,9 @@ pub(super) struct Worker {
     pub(super) events: Arc<WorkerEvents>,
 }
 
-/// What a worker reported and no turn has handled yet. An event leaves it only in a turn, so a restart
-/// that stops the worker finds every one that is left.
-pub(super) struct WorkerEvents(Mutex<Unhandled>);
-
-struct Unhandled {
-    receiver: UnboundedReceiver<WorkerEvent>,
-    next: Option<WorkerEvent>,
-}
-
-impl WorkerEvents {
-    pub(super) fn new(receiver: UnboundedReceiver<WorkerEvent>) -> Self {
-        let next = None;
-        Self(Mutex::new(Unhandled { receiver, next }))
-    }
-
-    /// Returns when there is an event, or none will come any more.
-    async fn wait(&self) {
-        poll_fn(|context| self.poll_wait(context)).await;
-    }
-
-    fn poll_wait(&self, context: &mut Context<'_>) -> Poll<()> {
-        let mut unhandled = self.lock();
-        if unhandled.next.is_none() {
-            match unhandled.receiver.poll_recv(context) {
-                Poll::Ready(event) => unhandled.next = event,
-                Poll::Pending => return Poll::Pending,
-            }
-        }
-        Poll::Ready(())
-    }
-
-    pub(super) fn take(&self) -> Option<WorkerEvent> {
-        let mut unhandled = self.lock();
-        let next = unhandled.next.take();
-        next.or_else(|| unhandled.receiver.try_recv().ok())
-    }
-
-    fn lock(&self) -> MutexGuard<'_, Unhandled> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
 impl Coordination {
     /// Handles the events of a job's worker, each in a turn, until the worker has exited or the job
-    /// was taken from it (a restart).
+    /// is stopped for a restart, which handles the last ones itself.
     ///
     /// Boxed here, because handling an exit starts the next job, which listens again.
     pub(super) fn listen(
@@ -126,13 +82,8 @@ impl Coordination {
             WorkerEvent::StepStarted { .. } => {}
             WorkerEvent::StepsDone(steps) => self.record_steps(id, &steps).await,
             WorkerEvent::StepsIntended { batch, steps } => {
-                // The job goes on without them: they only matter to a later resume, which then fails
-                // instead of guessing.
-                if let Err(error) = self.deps.jobs.save_intents(id, &steps).await {
-                    self.log_lost("Cannot record job steps", id, &error);
-                }
                 if let Some(worker) = self.worker_of(id) {
-                    worker.intents_recorded(batch);
+                    self.record_intents(id, &*worker, batch, &steps).await;
                 }
             }
             WorkerEvent::Log(entry) => {
@@ -199,6 +150,21 @@ impl Coordination {
         if let Err(error) = self.deps.jobs.save_steps(id, steps).await {
             self.log_lost("Cannot record job steps", id, &error);
         }
+    }
+
+    /// Stores steps the worker is about to begin and tells it so. The job goes on also when they cannot
+    /// be stored: they only matter to a later resume, which then fails instead of guessing.
+    pub(super) async fn record_intents(
+        &self,
+        id: &JobId,
+        worker: &dyn WorkerHandle,
+        batch: u64,
+        steps: &[IntendedStep],
+    ) {
+        if let Err(error) = self.deps.jobs.save_intents(id, steps).await {
+            self.log_lost("Cannot record job steps", id, &error);
+        }
+        worker.intents_recorded(batch);
     }
 
     /// Temporary files the worker could not remove are removed at the next start.
