@@ -1,5 +1,5 @@
 //! Counterpart of the tests about creation times in `packages/domain/src/step-intent.test.ts`; the
-//! other ones are vectors.
+//! other ones are in `tests/examples/step_intent.rs`.
 
 #![expect(clippy::expect_used, reason = "a test fails with a panic")]
 

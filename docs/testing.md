@@ -91,6 +91,11 @@ fails when they are stale, and a Rust test replays them. Never edit a vector by 
 run, `pnpm gen:rust-contracts 2000` makes many more values per schema; generate again without the number
 before committing.
 
+A vector says that something differs, not which rule broke. The rules of the domain therefore stand as
+examples in `rust/crates/domain/tests/examples/`, one file per `packages/domain/src/*.test.ts` and with the same
+names; properties are in `tests/properties/`, limits of very many items in `tests/limits.rs`. A new rule gets
+an example, not only a vector.
+
 The tests of the process link (`rust/crates/adapters/tests/link/`) run real children: the fixtures of
 `packages/adapters-node`, today's plugin host and a Rust peer. They need `node` in the path and the
 output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the type build.
