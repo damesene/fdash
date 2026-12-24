@@ -54,6 +54,8 @@ class DoneSteps {
   readonly #seen = new Set<StepRef>();
   /** Operations a missing result was reported of: once each, not for every file. */
   readonly #reported = new Set<number>();
+  /** Finished copies by their target, built when it is first asked for. */
+  #makers: Map<string, (readonly [index: number, ref: StepRef])[]> | undefined;
 
   constructor(state: ExecutionState) {
     this.#state = state;
@@ -227,8 +229,27 @@ class DoneSteps {
       }
       const now = await this.#follow(source, index);
       if (now.kind === "at") paths.push(now.path);
+      // A copy that the job deleted since: what it was made of may be all that is left.
+      else for (const from of this.#madeBy(source, index)) paths.push(...(await this.#sourcesNow(...from)));
     }
     return paths;
+  }
+
+  /** The copies before operation `index` that ended at `path`. */
+  #madeBy(path: VfsPath, index: number): (readonly [index: number, ref: StepRef])[] {
+    if (this.#makers === undefined) {
+      this.#makers = new Map();
+      for (const [at, refs] of this.#done) {
+        if (this.#state.input.plan.operations[at]?.type !== "copy") continue;
+        for (const ref of refs) {
+          const recorded = this.#state.recorded(ref);
+          if (recorded?.status !== "done" || recorded.target === undefined) continue;
+          const key = recorded.target.toString();
+          this.#makers.set(key, [...(this.#makers.get(key) ?? []), [at, ref]]);
+        }
+      }
+    }
+    return (this.#makers.get(path.toString()) ?? []).filter(([at]) => at < index);
   }
 
   async #outputs(index: number, operation: PluginOperation, refs: readonly StepRef[]): Promise<void> {

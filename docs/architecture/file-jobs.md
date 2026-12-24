@@ -150,11 +150,10 @@ job checks its `done` steps once, before the scan (`checkDoneSteps`):
   source is kept (see "A skipped item stays"). So is the source of a copy that a later step moved on when
   it is no longer there.
 - When a result is gone and cannot be made again, because its source is gone too, what is left of the
-  items it was made of is kept, followed back through the copies and forward through later moves
+  items it was made of is kept, followed back through the copies, those the plan deleted included, and forward through later moves
   (`copy a -> b; copy b -> c; delete a`, with `b` and `c` removed by the user, keeps `a`), and the job
-  warns once per operation: "Made before, but gone now, and cannot be made again". Not covered: the plan
-  itself had already deleted the item between (`b`) before the user removed the last copy; and an edit
-  that keeps size and time does not show.
+  warns once per operation: "Made before, but gone now, and cannot be made again". An edit that
+  keeps size and time does not show.
 - Nothing is made again, and nothing kept, when a later recorded step of the job deleted or replaced the
   result, or took or replaced the source (`LaterChanges`).
 - A move or a rename has no source left, a delete no result: they stay done.

@@ -62,13 +62,18 @@ describe("the creation time of an item", () => {
       for (let round = 0; round < 20; round += 1) {
         writeFileSync(join(temp.path, "a.txt"), "content");
         const before = grown ? await changed("a.txt") : await stat("a.txt");
+        if (before.born === undefined) return skip("This filesystem keeps no creation time.");
+        // File times move in steps, and only a file made in a later one can be told from the first.
+        for (let probe = before; probe.born === before.born; probe = await stat("probe")) {
+          rmSync(join(temp.path, "probe"), { force: true });
+          writeFileSync(join(temp.path, "probe"), "");
+        }
         rmSync(join(temp.path, "a.txt"));
         writeFileSync(join(temp.path, "b.txt"), "another");
         const other = await stat("b.txt");
         if (other.identity === before.identity) reused += 1;
         expect(isMarkedItem(itemMark(before), other)).toBe(false);
-        // File times move in steps, so two files written at once within one step have equal ones.
-        if (other.born !== before.born) expect(mayBeOtherItem(itemMark(before), other)).toBe(true);
+        expect(mayBeOtherItem(itemMark(before), other)).toBe(true);
         rmSync(join(temp.path, "b.txt"));
       }
       if (reused === 0) skip("This filesystem gave no number of a deleted file to the next one.");

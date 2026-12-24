@@ -163,6 +163,14 @@ describe.each(["resume", "retry"] as const)("a %s after the results of the job w
       left: { "/backup/b.txt": "file ORIGINAL" },
     },
     {
+      name: "a copy of a copy that the plan has deleted, the first source to be deleted",
+      operations: [...twice, remove("/backup/b.txt"), remove("/media/junk"), remove("/media/a.txt")],
+      at: 6,
+      removed: ["c.txt"],
+      kept: ["/media/a.txt"],
+      left: { "/media/a.txt": "file ORIGINAL" },
+    },
+    {
       name: "a copy whose source was renamed and is to be deleted",
       operations: renamed,
       at: 4,
