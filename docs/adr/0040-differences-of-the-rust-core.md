@@ -106,6 +106,16 @@ that is not in this list is a bug.
     server's own log gets the lines from the coordinator too, so it misses the same ones. Node stores each line by
     itself, keeps all that wait in memory, and at a restart drops those not stored yet; here they are stored.
 23. **A failed plugin task says how its plugin broke the protocol**, also when it did not read what it was told.
+24. **A new folder never goes into the one a killed job moved.** A worker renames a folder as a whole and is
+    killed before it says so; the user makes a new folder under the old name; the job is resumed or retried.
+    Rust recognises the moved folder by its creation time, and where it cannot tell the two apart it leaves both
+    alone with a warning (docs/architecture/file-jobs.md, "A folder renamed as a whole"). Node, run through the same cases in memory on
+    2026-12-24: where the rename changed the number of the folder (FAT), the new folder goes into the moved one. A
+    file of the same name replaces the moved one with `overwrite` and `overwriteIfNewer`, so the original is
+    lost and the job reports success; with `skip` it stays and with `rename` it gets a number. Also, where the number was
+    kept and the folder was one inside a merged folder, Node ends the job with `IO_ERROR` (`notEmpty`) when it
+    removes the folder around the new one, without a loss; Rust leaves that folder and goes on. The Node core
+    is not changed, because it is to be removed.
 
 ## Alternatives considered
 
@@ -119,7 +129,7 @@ that is not in this list is a bug.
 
 ## Consequences
 
-- Shared black-box tests cannot tell the cores apart except for points 2, 4 and 20, which have their own
+- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20 and 22, which have their own
   tests.
 - Points 3 and 4 are stronger than in Node; point 7 is work the Rust core does not do. The comparison
   names all three.

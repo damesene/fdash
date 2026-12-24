@@ -1,7 +1,11 @@
 //! Counterpart of `packages/job-runtime/src/executor/resumed-step.ts`.
 
-use fdash_domain::{DomainError, DomainErrorCode, Entry, EntryKind, StepIntent, VfsPath};
+use fdash_domain::{
+    DomainError, DomainErrorCode, Entry, EntryKind, FolderAtSource, StepIntent, StepRef, VfsPath,
+};
 
+use super::conflict_resolver::Taking;
+use super::earlier_attempts::Begun;
 use super::execution_state::ExecutionState;
 
 /// What is left of a step an earlier attempt began and did not report.
@@ -28,9 +32,10 @@ pub(super) enum Remaining {
 /// the answer, never a success (brief 7.4).
 pub(super) fn remaining_of(
     state: &ExecutionState<'_>,
-    target: &VfsPath,
-    intent: &StepIntent,
+    step_ref: &StepRef,
+    Begun { target, intent }: Begun<'_>,
     source: &Result<Entry, DomainError>,
+    taking: Taking,
 ) -> Result<Remaining, DomainError> {
     let is_missing = |error: &DomainError| error.code == DomainErrorCode::NotFound;
     if let Err(error) = source
@@ -70,7 +75,15 @@ pub(super) fn remaining_of(
         if found.kind != EntryKind::Directory || state.is_one_item(source, &found)? {
             return Ok(Remaining::Again);
         }
-        return Ok(Remaining::Into(target.clone()));
+        if !may_be_renamed(state, step_ref, source, target, taking) {
+            return Ok(Remaining::Into(target.clone()));
+        }
+        // Nothing of another folder goes into the renamed one, where it could replace what was taken.
+        return Ok(match intent.folder_at_source(source, &found) {
+            FolderAtSource::Recorded => Remaining::Into(target.clone()),
+            FolderAtSource::Other => Remaining::Done,
+            FolderAtSource::Unsure => Remaining::Other,
+        });
     }
     if !has_landed {
         return Ok(Remaining::Again);
@@ -84,6 +97,21 @@ pub(super) fn remaining_of(
         return Ok(Remaining::Again);
     }
     Ok(Remaining::Other)
+}
+
+/// Whether the folder `target` may be the one recorded, renamed as a whole. Steps recorded below it show that
+/// its contents went one by one, where a filesystem refuses to rename a folder. It may number a folder
+/// anew then and change its creation time (a layered one does when the first item leaves).
+fn may_be_renamed(
+    state: &ExecutionState<'_>,
+    step_ref: &StepRef,
+    source: &Entry,
+    target: &VfsPath,
+    taking: Taking,
+) -> bool {
+    taking != Taking::Copy
+        && state.input.roots.same_device(&source.path, target)
+        && !state.has_steps_below(step_ref)
 }
 
 /// Whether `source` is the item the step was about to take, changed or not, as far as that can be told.

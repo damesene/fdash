@@ -64,9 +64,9 @@ impl ExecutionState<'_> {
         self.settle(&to)?;
         let mut source = self.stat(path);
         self.settle_items_in(&mut source)?;
-        if let Some(Begun { target, intent }) = self.begun_before(&step_ref)
+        if let Some(begun @ Begun { target, .. }) = self.begun_before(&step_ref)
             && let Ok(remaining @ (Remaining::Done | Remaining::Other)) =
-                remaining_of(self, target, intent, &source)
+                remaining_of(self, &step_ref, begun, &source, Taking::Rename)
         {
             if matches!(remaining, Remaining::Other) {
                 self.leave_other(&step_ref, path);

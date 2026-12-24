@@ -41,6 +41,10 @@ impl Transfer<'_, '_> {
                 return Ok(true);
             }
             Remaining::Done => {
+                // Another item has its name by now, so the folder around it is not empty.
+                if source.is_some() {
+                    item.tally.set_partly();
+                }
                 self.report_done(item, target, intent, source.is_some());
                 return Ok(true);
             }

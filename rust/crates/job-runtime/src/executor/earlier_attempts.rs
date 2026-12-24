@@ -41,6 +41,12 @@ impl<'a> ExecutionState<'a> {
         self.recorded(step_ref).is_some()
     }
 
+    /// Whether an earlier attempt recorded a step for an item in the folder of this one.
+    pub(super) fn has_steps_below(&self, folder: &StepRef) -> bool {
+        let recorded = self.input.recorded_steps;
+        recorded.keys().any(|step_ref| step_ref.is_below(folder))
+    }
+
     /// What an earlier attempt recorded about a step, if that still counts. To do a step or not, ask
     /// the functions above.
     pub(super) fn recorded(&self, step_ref: &StepRef) -> Option<&'a RecordedOutcome> {

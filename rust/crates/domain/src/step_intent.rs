@@ -313,6 +313,34 @@ impl StepIntent {
     }
 }
 
+/// Which folder has the name of the one a step was about to rename as a whole.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderAtSource {
+    /// The one that was recorded, so the rename did not happen.
+    Recorded,
+    /// Another one: the recorded one is at the target.
+    Other,
+    /// It cannot be told, so the target may hold all that is left of the recorded one.
+    Unsure,
+}
+
+impl StepIntent {
+    /// What the name `source` was found at holds, while `target` is another folder. The number says less than
+    /// for a file, because a rename on FAT changes it; the creation time goes with the folder. A target
+    /// with another creation time proves nothing: a filesystem may give a renamed item the one of the
+    /// item that had its name before.
+    pub fn folder_at_source(&self, source: &Entry, target: &Entry) -> FolderAtSource {
+        let is_at_target = self.source.compare_born(target) == BornMatch::Same;
+        if is_at_target && self.source.compare_born(source) == BornMatch::Other {
+            FolderAtSource::Other
+        } else if !is_at_target && self.source.is_marked_item(source) {
+            FolderAtSource::Recorded
+        } else {
+            FolderAtSource::Unsure
+        }
+    }
+}
+
 /// Whether a file or link still looks like the item it was copied from: kind, size and time, for a
 /// link its target. An edit that keeps the size and the time does not show.
 pub fn looks_copied(source: &Entry, copy: &Entry) -> bool {

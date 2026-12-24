@@ -75,7 +75,7 @@ A resumed job reads the recorded steps first (`remainingOf`):
 | `started` | source gone, target proves the step                         | done                                                      |
 | `started` | source gone, target proves nothing                          | `NOT_FOUND`: the file was lost for another reason         |
 | `started` | source unchanged, the same contents at the target           | a copy is done; a move removes the source                 |
-| `started` | folder at the target                                        | its contents go into it, also when it has a numbered name |
+| `started` | folder at the target (see "A folder renamed as a whole")    | its contents go into it, also when it has a numbered name |
 | `started` | another item at the source, the source itself at the target | done; a later step may have put the other one there       |
 | `started` | a move: another item at the source, its copy at the target  | done; the new item stays, with a warning                  |
 | `started` | the folder itself at the target (another case of its name)  | renamed afresh                                            |
@@ -112,7 +112,7 @@ the policy `overwrite` or `overwriteIfNewer`, and the contents of the original w
 
 - both items were made within one step of the filesystem's clock (some milliseconds on Linux);
 - on FAT, Windows gives a new file the creation time of the one that had its name up to 15 s before
-  ("tunneling"), and the number of a file is its place in the folder, which the new one can get.
+  ("tunneling"), and the number of a file is, as far as we know, its place in the folder, which the new one could get.
 
 So the record says whether number and creation time prove anything (`StepIntent.weak`, `mayRepeat`). They do
 not when the item was created less than 2 s before the record or in the future, or when its creation time is
@@ -128,11 +128,50 @@ is finished without a warning, also when the target did not keep the time of the
 copy and its removal stays too, next to its older copy. The mark costs one more record per group of `weak`
 files, and no comparison that was not made before.
 
+**A folder renamed as a whole.** On FAT a folder gets another number: from the rename on Windows, on Linux when
+the volume is mounted again. So the number does not show that it is at the target. A new folder under the old
+name was taken for one whose contents still have to go: its files went into the moved folder and replaced those of the same name with the policy `overwrite` or
+`overwriteIfNewer`. The Node core still does this (ADR-0040, 22). The Rust core lets the contents of a folder
+go into the one at the target, after a rename that was begun and not reported, only when that is certainly not
+the moved folder (`StepIntent::folder_at_source`):
+
+| At the target                      | At the source                              | Result                                                       |
+| ---------------------------------- | ------------------------------------------ | ------------------------------------------------------------ |
+| the recorded creation time         | certainly another one                      | done; the new folder stays, without a warning                |
+| not the recorded creation time     | the recorded number and creation time      | the rename did not happen; the contents go into the target   |
+| anything else, or nothing is known | for example the same creation time on both | both folders stay as they are, with the warning "Left alone" |
+
+It does not apply to a copy or a move to another device, which rename no folder, nor once a step below the
+folder was recorded: then its contents went one by one, because the filesystem refuses to rename it (a layered
+one does so for a folder of a lower layer, and may change its number and creation time when the first item
+leaves). The price: where neither numbers nor creation times are known, a folder whose contents had not begun
+to go stays too, with the warning. The user moves it again; nothing is lost.
+
+**Measured on FAT32 on Windows** (2026-12-24, a USB stick of 8 GB on Windows 11, through Node's `stat`). All creation times
+were whole numbers of 10 ms.
+
+| What was done                              | Creation time of the new item                 | Number of the new item | The renamed item itself                 |
+| ------------------------------------------ | --------------------------------------------- | ---------------------- | --------------------------------------- |
+| file deleted, a new one of its name        | the old one after 0 s and 5 s, not after 17 s | another                |                                         |
+| file renamed, a new one of its name        | the old one after 0 s and 5 s, not after 17 s | another                | keeps the creation time, not the number |
+| folder renamed, a new one of its name      | its own after 0 s, 5 s and 17 s               | another                | keeps the creation time, not the number |
+| the file in the renamed and the new folder | its own after 0 s, 5 s and 17 s               | another                | keeps the creation time and the number  |
+| the same on exFAT                          | not measured                                  | not measured           | not measured                            |
+
+So on Windows a new file does get the creation time of the old one, and a new folder did not. That a new file
+also gets the old number was not seen; the rules above still allow for it.
+
+FAT32 on Linux (the same day, an image mounted with `vfat`, kernel 6.6) keeps the number of a renamed file or
+folder while it is mounted, and no new item got an old creation time or number, at 0 s, 5 s or 17 s. A renamed
+folder had another number after the image was mounted again, and its creation time stayed. So the number says no
+more there once the machine was restarted. An item renamed onto a name that another one had a moment before keeps
+its own number and creation time there, and on NTFS.
+
+Not tested: exFAT on any system, and on Windows a rename on FAT onto a name that was just freed.
+
 Still open: a filesystem whose clock is more than 2 s behind the one of the server (a network share), for
-files made just before the move; a rename on FAT whose target got the creation time of another file that
-had its name just before; and a folder renamed as a whole on FAT, whose record is never `weak`: a new folder
-under the old name, with a file of the same name as one in the moved folder, can replace that moved file
-with the policy `overwrite`. The test on a real FAT volume before the release has to cover it.
+files made just before the move; and a file renamed on FAT whose target got the creation time of another file that
+had its name just before, if Windows does that.
 
 **While the source is still there, kind, size and time are never enough.** A file the user put at the
 target meanwhile can have them too. So the contents are compared first, by checksum whatever

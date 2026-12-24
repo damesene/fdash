@@ -15,6 +15,7 @@ mod folder_views;
 mod killed_plan;
 mod listing_pages;
 mod meeting_names;
+mod new_folder_old_name;
 mod new_item_old_name;
 mod new_item_old_name_local;
 mod overlapping_roots;
