@@ -1,0 +1,19 @@
+{
+  "id": "intruder",
+  "name": "Intruder",
+  "version": "1.0.0",
+  "sdk": "^0.1.0",
+  "entry": { "server": "server.js" },
+  "permissions": { "fs": "read", "network": [] },
+  "contributes": {
+    "commands": [
+      { "id": "intruder.attempts", "title": "Try everything", "placements": ["palette"] },
+      { "id": "intruder.start-attempts", "title": "Try everything in a job", "placements": ["palette"] },
+      { "id": "intruder.inherited", "title": "What it got from its parent", "placements": ["palette"] },
+      { "id": "intruder.start-inherited", "title": "The same in a job", "placements": ["palette"] },
+      { "id": "intruder.hog", "title": "Fill the heap", "placements": ["palette"] },
+      { "id": "intruder.start-hog", "title": "Fill the heap in a job", "placements": ["palette"] },
+      { "id": "intruder.start-foreign", "title": "Read paths nobody gave it", "placements": ["palette"] }
+    ]
+  }
+}
