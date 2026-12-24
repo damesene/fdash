@@ -23,6 +23,7 @@ use futures_util::future::join_all;
 use tokio::task::spawn_blocking;
 use tokio::time::timeout;
 
+use super::leftover_hosts::HostOwner;
 use super::plugin_package_digest;
 use super::plugin_process::{Imports, PluginProcess, PluginProcessEvent};
 use crate::process::SandboxHello;
@@ -54,6 +55,8 @@ pub struct PluginHostPoolOptions {
     /// built with threads). Only an exact match gets `--allow-worker` and the capability
     /// `wasm.threads`; nothing a manifest says grants it.
     pub trusted_worker_plugins: Vec<TrustedWorkerPlugin>,
+    /// Told to the hosts, so that a later start finds those this process leaves behind.
+    pub owner: Option<HostOwner>,
 }
 
 /// A built-in plugin the core lets start worker threads.
@@ -187,6 +190,8 @@ impl ChildPluginHostPool {
 
     fn process_spec(&self, spec: &PluginHostSpec, may_start_workers: bool) -> ProcessSpec {
         let options = &self.options;
+        let mut args = plugin_args(&spec.plugin_id, &spec.location, &spec.server_entry);
+        args.extend(options.owner.as_ref().map(HostOwner::argument));
         ProcessSpec {
             program: Program::Node {
                 entry: options.host_entry.clone(),
@@ -197,7 +202,7 @@ impl ChildPluginHostPool {
                     may_start_workers,
                 )),
             },
-            args: plugin_args(&spec.plugin_id, &spec.location, &spec.server_entry),
+            args,
             env: Vec::new(),
             same_group: false,
         }

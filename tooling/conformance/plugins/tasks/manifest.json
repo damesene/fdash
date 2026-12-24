@@ -17,7 +17,12 @@
       { "id": "tasks.start-ask", "title": "Ask", "placements": ["palette"] },
       { "id": "tasks.start-fetch", "title": "Fetch", "placements": ["palette"] },
       { "id": "tasks.start-crash", "title": "Crash in a job", "placements": ["palette"] },
-      { "id": "tasks.start-hang", "title": "Hang in a job", "placements": ["palette"] }
+      { "id": "tasks.start-hang", "title": "Hang in a job", "placements": ["palette"] },
+      {
+        "id": "tasks.start-tell-and-hang",
+        "title": "Tell the process id, then hang",
+        "placements": ["palette"]
+      }
     ]
   }
 }
