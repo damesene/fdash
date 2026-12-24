@@ -27,6 +27,8 @@ export interface ForkWorkerPoolOptions {
   /** After SIGTERM, how long until SIGKILL (brief 7.4: 3 s). */
   readonly killGraceMs: number;
   readonly verifyCrossDeviceMoveWithChecksum: boolean;
+  /** Whether workers may call local filesystems synchronously (ADR-0039). */
+  readonly synchronousFileCalls: boolean;
   /**
    * The longest the startup cleanup worker may run before it is killed and the jobs that wait for
    * it start anyway (R-B1). Default `DEFAULT_CLEANUP_TIME_LIMIT_MS`.

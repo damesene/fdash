@@ -1,8 +1,7 @@
-import { rename, unlink } from "node:fs/promises";
 import { type DomainError, domainError, err, ok, type Result, type VfsPath } from "@fdash-app/domain";
 import { type EntryRelation, relateEntries } from "./entry-relation.ts";
+import type { FsCalls } from "./fs-calls.ts";
 import { createError, errorCode, fsError } from "./fs-error.ts";
-import { lstatExact } from "./item-identity.ts";
 import type { Location } from "./location.ts";
 import { lstatOrUndefined } from "./lstat-or-undefined.ts";
 import { joinOs, temporarySibling } from "./os-path.ts";
@@ -15,26 +14,27 @@ import { joinOs, temporarySibling } from "./os-path.ts";
  * delete.
  */
 export async function renameLocated(
+  fs: FsCalls,
   from: VfsPath,
   source: Location,
   to: VfsPath,
   target: Location,
   overwrite: boolean,
 ): Promise<Result<void, DomainError>> {
-  const stats = await lstatExact(source.full);
+  const stats = await lstatOrUndefined(fs, source.full);
   if (stats === undefined) return err(domainError("NOT_FOUND", "Not found", { path: from.toString() }));
-  const existing = await lstatExact(target.full);
+  const existing = await lstatOrUndefined(fs, target.full);
   let relation: EntryRelation = "other";
   if (existing !== undefined) {
-    const related = await relateEntries({ at: source, stats }, { at: target, stats: existing });
+    const related = await relateEntries(fs, { at: source, stats }, { at: target, stats: existing });
     if (!related.ok) return err(fsError(related.error, to.toString()));
     relation = related.value;
   }
   if (relation === "sameEntry") return ok();
   try {
-    if (relation === "unclear" && (await renameIfOwnEntry(source, target))) return ok();
+    if (relation === "unclear" && (await renameIfOwnEntry(fs, source, target))) return ok();
     if (relation === "ownUnderOtherCase") {
-      await renameOwnEntry(source, target);
+      await renameOwnEntry(fs, source, target);
       return ok();
     }
     if (existing !== undefined && (!overwrite || existing.isDirectory())) {
@@ -42,11 +42,11 @@ export async function renameLocated(
     }
     if (relation === "unclear") {
       // Another link of the file in the same folder, under another case: it keeps its own name.
-      await unlink(source.full);
+      await fs.unlink(source.full);
       return ok();
     }
-    await rename(source.full, target.full);
-    if (relation === "hardLink") await removeLeftName(source.full);
+    await fs.rename(source.full, target.full);
+    if (relation === "hardLink") await removeLeftName(fs, source.full);
   } catch (error) {
     return err(renameError(error, from, to, stats.isDirectory()));
   }
@@ -74,9 +74,9 @@ function renameError(error: unknown, from: VfsPath, to: VfsPath, directory: bool
  * then has to lose its old one. It ran first, because it proves that both names are entries the
  * kernel can rename between (it refuses across mounts). Windows removes the old name itself.
  */
-async function removeLeftName(source: Buffer): Promise<void> {
+async function removeLeftName(fs: FsCalls, source: Buffer): Promise<void> {
   try {
-    await unlink(source);
+    await fs.unlink(source);
   } catch (error) {
     if (errorCode(error) !== "ENOENT") throw error;
   }
@@ -91,13 +91,13 @@ function besideSource(source: Location, target: Location): Buffer {
  * A case-only rename on a case-insensitive volume: rename(2) treats both names as one file and does
  * nothing, so the item goes through a temporary name.
  */
-async function renameOwnEntry(source: Location, target: Location): Promise<void> {
+async function renameOwnEntry(fs: FsCalls, source: Location, target: Location): Promise<void> {
   const temporary = temporarySibling(source.dir);
-  await rename(source.full, temporary);
+  await fs.rename(source.full, temporary);
   try {
-    await rename(temporary, besideSource(source, target));
+    await fs.rename(temporary, besideSource(source, target));
   } catch (error) {
-    await rename(temporary, source.full).catch(() => undefined);
+    await fs.rename(temporary, source.full).catch(() => undefined);
     throw error;
   }
 }
@@ -110,19 +110,19 @@ async function renameOwnEntry(source: Location, target: Location): Promise<void>
  * item is renamed to the target (true). Still there, it is another hard link, and the source gets
  * its name back (false). Throws on a failed rename.
  */
-async function renameIfOwnEntry(source: Location, target: Location): Promise<boolean> {
+async function renameIfOwnEntry(fs: FsCalls, source: Location, target: Location): Promise<boolean> {
   const temporary = temporarySibling(source.dir);
   const own = besideSource(source, target);
-  await rename(source.full, temporary);
+  await fs.rename(source.full, temporary);
   try {
-    if ((await lstatOrUndefined(own)) !== undefined) {
-      await rename(temporary, source.full);
+    if ((await lstatOrUndefined(fs, own)) !== undefined) {
+      await fs.rename(temporary, source.full);
       return false;
     }
-    await rename(temporary, own);
+    await fs.rename(temporary, own);
     return true;
   } catch (error) {
-    await rename(temporary, source.full).catch(() => undefined);
+    await fs.rename(temporary, source.full).catch(() => undefined);
     throw error;
   }
 }

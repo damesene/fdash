@@ -26,7 +26,7 @@ only on writable roots) and expire after `jobs.draftExpiryHours`: `Maintenance` 
 **Recorded steps of a resumed job** (F-07): `JobRepository.recordedSteps(jobId, { after, limit })`
 returns one page of steps that ended or began (with what they were about to do, `saveIntents`;
 [File jobs](file-jobs.md)), ascending by ref, by keyset (`ref > after`); SQLite reads it from the
-partial index `job_steps_recorded` (schema version 7), so a page costs the same however many pages
+partial index `job_steps_recorded` (schema version 8), so a page costs the same however many pages
 came before. `WorkerStartRequest.recordedSteps` is a `RecordedStepSource`: the application hands the
 pool `storedSteps(jobs, id)` (`NO_RECORDED_STEPS` for a first run), and `SupervisedWorker`'s
 `RecordedStepPager` reads a page only when it sends it, the first with `start`, the others when the
@@ -68,7 +68,8 @@ are one domain rule, `isWindowsDeviceName`, used by `NameRules` and by the adapt
 `job-retry.ts`: `buildRetryPlan` under a new id, without the move, rename and delete operations
 that recorded a finished step and whose sources are gone; `retryConflictPolicy` turns `ask` and
 `rename` into `skip`, so items the failed run finished are not asked about or copied twice;
-`overwrite`, `overwriteIfNewer` and `skip` stay), checks it like a submitted plan (a plugin plan
+`overwrite`, `overwriteIfNewer` and `skip` stay), hands the new job the steps the failed one began
+(`carriedSteps`, [File jobs](file-jobs.md)), checks it like a submitted plan (a plugin plan
 whose plugin or inputs are gone fails with the reason) and hands both to `JobScheduler.retry`,
 which marks the failed job `retriedAs` (column `retried_as`, SQLite schema version 4) and queues
 the new one on its chain. A retried job answers its retry again (idempotent per job). Only plan

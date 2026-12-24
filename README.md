@@ -189,6 +189,7 @@ jobs:
   cancelGraceSeconds: 5
   heartbeatTimeoutSeconds: 15
   verifyCrossDeviceMoveWithChecksum: false
+  synchronousFileCalls: true # faster jobs on many small files; false if a disk answers slowly or hangs
 plans:
   ttlMinutes: 30
   maxPerUser: 50

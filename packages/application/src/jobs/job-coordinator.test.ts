@@ -273,6 +273,33 @@ describe("JobCoordinator", () => {
     });
   });
 
+  it("remembers files a killed job had to leave, and removes them at the next start", async () => {
+    const { jobs, pool, coordinator, submit, status } = setup();
+    const copying = job([copy()]);
+    await submit(copying);
+    const leftFiles = [path("media", "out", ".fdash-partial-x-1")];
+    pool
+      .workerFor(copying.id)
+      ?.emit({ type: "exited", reason: "unresponsive", exitCode: null, signal: "SIGKILL", leftFiles });
+    await coordinator.idle();
+    expect(await status(copying.id)).toBe("failed");
+    // The user may remove the job from the history meanwhile.
+    unwrap(await coordinator.discard(copying.id));
+    const left = [{ jobId: copying.id, files: leftFiles }];
+    pool.removesLeftFiles = false;
+    unwrap(await coordinator.start());
+    await coordinator.idle();
+    expect(pool.leftCleanups).toEqual([left]);
+    expect(unwrap(await jobs.leftFiles())).toEqual(left);
+    pool.removesLeftFiles = true;
+    unwrap(await coordinator.start());
+    await coordinator.idle();
+    expect(pool.leftCleanups).toEqual([left, left]);
+    expect(unwrap(await jobs.leftFiles())).toEqual([]);
+    unwrap(await coordinator.start());
+    expect(pool.leftCleanups).toHaveLength(2);
+  });
+
   it("recovers after a restart: active jobs are interrupted and cleaned up, queued ones run again", async () => {
     const { jobs, pool, coordinator, status } = setup({
       maxConcurrent: 1,

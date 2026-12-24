@@ -115,10 +115,14 @@ export async function applyWorkerEvent(
 export async function finishRunningJob(
   running: RunningJob,
   exit: Extract<WorkerEvent, { type: "exited" }>,
-  deps: { readonly pluginTasks?: PluginTaskSupport },
+  deps: Pick<WorkerEventDeps, "jobs" | "logger"> & { readonly pluginTasks?: PluginTaskSupport },
   saver: JobSaver,
 ): Promise<Job | undefined> {
   const { job, result } = running;
+  if (exit.leftFiles !== undefined) {
+    const saved = await deps.jobs.saveLeftFiles({ jobId: job.id, files: exit.leftFiles });
+    if (!saved.ok) deps.logger.error("Cannot record left files", { jobId: job.id, error: saved.error });
+  }
   const outcome = outcomeOf(job, result, exit);
   const output = result?.pluginOutput;
   if (outcome.to === "succeeded" && output !== undefined && deps.pluginTasks !== undefined) {

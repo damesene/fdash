@@ -332,8 +332,8 @@ In this order, each a commit that passes `pnpm check`:
    directions, the route table (method, path, limits, mutating) of all 63 routes, and the functions of
    the contracts that a core calls. Those only the web client or plugins call are not ported.
 3. **`fdash-domain` complete:** `DomainError`, paths, names, plans, jobs, steps, all services. A name is
-   its bytes; the lone surrogates of TypeScript exist only in its text form. `carriedSteps` and
-   `parseStepRef` of `perf/fs-calls` follow with the merge of that branch.
+   its bytes; the lone surrogates of TypeScript exist only in its text form. `carriedSteps`
+   and `parseStepRef` came with the merge of `perf/fs-calls` (2026-12-24).
 4. **Ports:** every interface of `packages/application/src/ports/` as a trait, plus `BlockingVfs` and
    `TaskSpawner`, with the promises of the TypeScript comments. Async ports use `async-trait`, because
    they are used as `Arc<dyn Port>`. Fakes of all of them behind `testing`. Where Rust has a better
@@ -450,7 +450,7 @@ windows open, no listening port exists while the app runs, and the comparison is
 
 ## 10. Dependence on `perf/fs-calls`
 
-Read at 6762fb19. The plan takes these from it, so A must not start before it is merged:
+In `dev` since b2972540 and merged into `rust-core` on 2026-12-24. The plan takes these from it:
 
 - ADR-0039 and its section in file-jobs.md: which calls are synchronous, hung disks, the 10 s limit;
 - `ReadOptions.now`, `OpenedContent.opened`, `ListOptions.childCounts`, and a `write` that answers
@@ -463,11 +463,14 @@ Read at 6762fb19. The plan takes these from it, so A must not start before it is
 
 What its reviews found, which every package that touches files must know:
 
-- **A disk that has to wake up must not get its job killed.** Until a root has shown that it answers, the
-  first metadata call, the first read of data and the first write or sync are not watched in the way that
-  ends the job. The exact rule is the final text of ADR-0039.
+- **A disk that has to wake up must not get its job killed.** A call is watched in the way that ends the
+  job only when one of the same kind was answered within the last 5 seconds. The exact rule is in ADR-0039
+  ("Sleeping disks") and ADR-0040, point 2.
 - **A retried move uses the same evidence as a resume** (`copied`, identity, creation time, size and time)
-  and never says `succeeded` while files stay in both places.
+  and never says `succeeded` while files stay in both places. While the source is still there, that evidence
+  is only a likeness: the step counts as done only when the target holds the same contents (checksum,
+  whatever the setting; a link the same target; a `writeFile` the plan's content), else the item at the
+  target is an existing one for the conflict policy.
 - **The removal of partial files is waited for at most 10 s**; what is left is remembered for the cleanup
   at the next start.
 - **File times come from one place and are never rounded through doubles.** A time just below a

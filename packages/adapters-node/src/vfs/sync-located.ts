@@ -1,5 +1,5 @@
-import { open } from "node:fs/promises";
 import { type DomainError, err, ok, type Result, type VfsPath } from "@fdash-app/domain";
+import type { FsCalls } from "./fs-calls.ts";
 import { errorCode, fsError } from "./fs-error.ts";
 import type { Location } from "./location.ts";
 import { lstatOrUndefined } from "./lstat-or-undefined.ts";
@@ -19,12 +19,13 @@ const WINDOWS = process.platform === "win32";
  * every folder once after them.
  */
 export async function syncLocated(
+  fs: FsCalls,
   items: readonly { readonly path: VfsPath; readonly at: Location }[],
 ): Promise<Result<void, DomainError>> {
   const flushed = await Promise.all(
     items.map(async ({ path, at }) => {
-      const stats = await lstatOrUndefined(at.full);
-      return stats?.isFile() === true ? flush(at.full, path, WINDOWS ? "r+" : "r") : ok();
+      const stats = await lstatOrUndefined(fs, at.full);
+      return stats?.isFile() === true ? flush(fs, at.full, path, WINDOWS ? "r+" : "r") : ok();
     }),
   );
   const failed = flushed.find((result) => !result.ok);
@@ -32,15 +33,20 @@ export async function syncLocated(
   if (WINDOWS) return ok();
   const folders = new Map(items.map(({ path, at }) => [at.dir.toString("latin1"), { path, dir: at.dir }]));
   for (const { path, dir } of folders.values()) {
-    const synced = await flush(dir, path, "r");
+    const synced = await flush(fs, dir, path, "r");
     if (!synced.ok) return synced;
   }
   return ok();
 }
 
-async function flush(osPath: Buffer, path: VfsPath, flags: "r" | "r+"): Promise<Result<void, DomainError>> {
+async function flush(
+  fs: FsCalls,
+  osPath: Buffer,
+  path: VfsPath,
+  flags: "r" | "r+",
+): Promise<Result<void, DomainError>> {
   try {
-    const handle = await open(osPath, flags);
+    const handle = await fs.open(osPath, flags);
     try {
       await handle.sync();
     } finally {

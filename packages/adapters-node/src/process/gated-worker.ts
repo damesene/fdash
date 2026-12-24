@@ -16,7 +16,7 @@ export class GatedWorker implements WorkerHandle {
   #ended = false;
 
   constructor(
-    gate: Promise<void>,
+    gate: Promise<unknown>,
     spawn: () => Result<WorkerHandle, DomainError>,
     listener: (event: WorkerEvent) => void,
   ) {

@@ -1,4 +1,3 @@
-import { realpath } from "node:fs/promises";
 import {
   type DomainError,
   domainError,
@@ -10,6 +9,7 @@ import {
   type Result,
   VfsPath,
 } from "@fdash-app/domain";
+import type { FsCalls } from "./fs-calls.ts";
 import { fsError } from "./fs-error.ts";
 import { leadsOutside } from "./link-walk.ts";
 import { isInside, joinOs, splitOs } from "./os-path.ts";
@@ -21,11 +21,13 @@ import { platformNameProblem } from "./platform-names.ts";
  * every result is checked to be inside it, so a symlink that leaves the root is never followed out.
  */
 export class LocalPathResolver {
+  readonly #fs: FsCalls;
   readonly #root: VfsPath;
   readonly #osRoot: string;
   readonly #platform: NodeJS.Platform;
 
-  constructor(root: VfsPath, osRoot: string, platform: NodeJS.Platform) {
+  constructor(fs: FsCalls, root: VfsPath, osRoot: string, platform: NodeJS.Platform) {
+    this.#fs = fs;
     this.#root = root;
     this.#osRoot = osRoot;
     this.#platform = platform;
@@ -34,7 +36,7 @@ export class LocalPathResolver {
   /** Real path of the root directory, resolved on every call so a retargeted root is followed. */
   async realRoot(): Promise<Result<Buffer, DomainError>> {
     try {
-      return ok(await realpath(this.#osRoot, { encoding: "buffer" }));
+      return ok(await this.#fs.realpath(this.#osRoot));
     } catch (error) {
       return err(fsError(error, this.#root.toString()));
     }
@@ -68,12 +70,12 @@ export class LocalPathResolver {
     }
     let real: Buffer;
     try {
-      real = await realpath(joined, { encoding: "buffer" });
+      real = await this.#fs.realpath(joined);
     } catch (error) {
       // Behind a link out of the root, "not found" or "denied" would tell what exists outside
       // (M1-05): find the deepest ancestor that resolves, and report OUTSIDE_ROOT when it is out.
       const names = path.segments.map((segment) => Buffer.from(entryNameToBytes(segment)));
-      const outside = await leadsOutside(realRoot.value, names);
+      const outside = await leadsOutside(this.#fs, realRoot.value, names);
       return err(outside ? outsideRoot(path) : fsError(error, path.toString()));
     }
     return isInside(real, realRoot.value) ? ok(real) : err(outsideRoot(path));
@@ -85,7 +87,7 @@ export class LocalPathResolver {
     if (!root.ok) return undefined;
     const realRoot = root.value;
     try {
-      const real = await realpath(osPath, { encoding: "buffer" });
+      const real = await this.#fs.realpath(osPath);
       if (!isInside(real, realRoot)) return undefined;
       const segments: EntryName[] = [];
       for (const part of splitOs(real.subarray(realRoot.length))) {

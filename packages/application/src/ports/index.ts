@@ -12,6 +12,7 @@ export type {
   JobListFilter,
   JobLogEntry,
   JobRepository,
+  LeftFiles,
   RecordedStepPage,
   RecordedStepPageRequest,
 } from "./job-repository.ts";
@@ -78,6 +79,9 @@ export type {
   ByteSource,
   Confinement,
   ListOptions,
+  OpenedContent,
+  OpenedFile,
+  ReadOptions,
   VfsProvider,
   WriteOptions,
 } from "./vfs-provider.ts";

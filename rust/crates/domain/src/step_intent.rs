@@ -59,6 +59,28 @@ pub struct RecordedStep {
     pub outcome: RecordedOutcome,
 }
 
+/// A step the failed run recorded and did not end well: it did a part of it, all of it or nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BegunStep {
+    pub step_ref: StepRef,
+    pub target: VfsPath,
+    pub intent: StepIntent,
+}
+
+impl RecordedStep {
+    /// The step when it was begun without a good end, `None` when it is done or skipped.
+    pub fn into_begun(self) -> Option<BegunStep> {
+        match self.outcome {
+            RecordedOutcome::Started { target, intent } => Some(BegunStep {
+                step_ref: self.step_ref,
+                target,
+                intent,
+            }),
+            RecordedOutcome::Done | RecordedOutcome::Skipped => None,
+        }
+    }
+}
+
 /// Modification times are equal within this: FAT keeps two seconds, and setting a time through
 /// seconds as a floating point number can lose a millisecond.
 const TIME_TOLERANCE_MS: u64 = 2_000;
@@ -114,6 +136,9 @@ impl StepIntent {
     /// there. `source` is what the source's path holds now. The source itself at the target proves a
     /// rename once it has left its path; while it is still there, the target is another hard link of
     /// the same file.
+    ///
+    /// Kind, size and time alone are a likeness, which a file of the user's can have too: while the
+    /// source is there, compare the contents before removing it or leaving the step out.
     pub fn has_landed(&self, target: Option<&Entry>, source: Option<&Entry>) -> bool {
         let Some(target) = target else {
             return false;

@@ -1,5 +1,7 @@
 import {
+  type BegunStep,
   buildRetryPlan,
+  carriedSteps,
   checkRetryable,
   createPlanJob,
   type DomainError,
@@ -30,7 +32,9 @@ import { checkedPlan } from "./plan-checks.ts";
  * whose inputs are gone fails here with the reason). The failed job stays in the history marked
  * `retriedAs`. Operations that removed their source and recorded a finished step are left out, and
  * the conflict policy follows domain `retryConflictPolicy` (`ask` and `rename` become `skip`), so
- * items the failed run finished are not done again.
+ * items the failed run finished are not done again. What it began and did not end goes to the new job
+ * with its records (domain `carriedSteps`), so a file it copied for a move and did not remove yet is
+ * finished with the same proof a resumed job needs, and not left in both places.
  *
  * Idempotent per failed job: a job retried already answers the job its retry created.
  */
@@ -51,10 +55,11 @@ export class RetryJob {
     }
     const plan = checkRetryable(failed);
     if (!plan.ok) return plan;
-    const done = await this.#finishedOperations(id, plan.value);
-    if (!done.ok) return done;
+    const before = await this.#recordsOf(id, plan.value);
+    if (!before.ok) return before;
+    const { done, begun } = before.value;
     const retryId = this.#deps.ids.next();
-    const built = buildRetryPlan(plan.value, retryId as PlanId, done.value);
+    const built = buildRetryPlan(plan.value, retryId as PlanId, done);
     if (!built.ok) return built;
     const valid = await checkedPlan(this.#deps, identity, built.value);
     if (!valid.ok) return valid;
@@ -66,8 +71,27 @@ export class RetryJob {
       // The retry shares its failed job's label, also when it leaves out items done already.
       label: failed.label,
     });
-    const retried = await this.#deps.scheduler.retry(id, job);
+    const retried = await this.#deps.scheduler.retry(id, job, carriedSteps(plan.value, done, begun));
     return retried.ok ? ok({ job: retried.value }) : retried;
+  }
+
+  /** The operations the failed run finished, and the steps it began and did not end. */
+  async #recordsOf(
+    id: JobId,
+    plan: Plan,
+  ): Promise<
+    Result<{ readonly done: ReadonlySet<number>; readonly begun: readonly BegunStep[] }, DomainError>
+  > {
+    const whole = new Map<StepRef, RecordedOutcome>();
+    // At most a group of files and the folders around them, unlike the steps that ended.
+    const begun: BegunStep[] = [];
+    const walked = await forEachRecordedStep(this.#deps.jobs, id, (step) => {
+      // Only the step of a whole operation (`<index>:`) tells that all of it was done.
+      if (step.ref.endsWith(":")) whole.set(step.ref, step);
+      if (step.status === "started") begun.push(step);
+    });
+    if (!walked.ok) return walked;
+    return ok({ done: await this.#finishedOperations(plan, whole), begun });
   }
 
   /**
@@ -78,13 +102,10 @@ export class RetryJob {
    * it recorded before the step and finds at the target shows it (`stepLanded`). A source gone for
    * another reason is not taken for done. A delete of a missing item has nothing left to do.
    */
-  async #finishedOperations(id: JobId, plan: Plan): Promise<Result<ReadonlySet<number>, DomainError>> {
-    const recorded = new Map<StepRef, RecordedOutcome>();
-    const walked = await forEachRecordedStep(this.#deps.jobs, id, (step) => {
-      // Only the step of a whole operation (`<index>:`) tells that all of it was done.
-      if (step.ref.endsWith(":")) recorded.set(step.ref, step);
-    });
-    if (!walked.ok) return walked;
+  async #finishedOperations(
+    plan: Plan,
+    recorded: ReadonlyMap<StepRef, RecordedOutcome>,
+  ): Promise<ReadonlySet<number>> {
     const done = new Set<number>();
     for (const [index, operation] of plan.operations.entries()) {
       if (!removesSource(operation)) continue;
@@ -110,7 +131,7 @@ export class RetryJob {
           : wasRenamed(outcome.intent, target, entry);
       if (moved) done.add(index);
     }
-    return ok(done);
+    return done;
   }
 
   async #entry(path: VfsPath): Promise<Entry | "missing" | "unknown"> {

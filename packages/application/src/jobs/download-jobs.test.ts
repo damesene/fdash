@@ -216,7 +216,7 @@ describe("download jobs", () => {
       clock,
       logger: new RecordingLogger(),
     });
-    const runnable = unwrap(await recoverJobs({ jobs, pool, clock }, saver));
+    const runnable = unwrap(await recoverJobs({ jobs, pool, clock, logger: new RecordingLogger() }, saver));
     expect(runnable).toEqual([]);
     for (const id of [waiting.id, running.id]) {
       expect(unwrap(await jobs.get(id))).toMatchObject({

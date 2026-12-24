@@ -4,7 +4,7 @@ use std::fmt;
 
 use crate::entry_name::EntryName;
 use crate::errors::DomainErrorCode;
-use crate::path_text::encode_segment;
+use crate::path_text::{decode_segment, encode_segment};
 use crate::vfs_path::VfsPath;
 
 /// Stable identity of a step: operation index plus the path relative to the operation's source.
@@ -26,6 +26,22 @@ impl StepRef {
     /// A ref made by [`StepRef::new`], read back from storage or a message.
     pub fn from_recorded(text: String) -> Self {
         Self(text)
+    }
+
+    /// The operation index and the relative path of a ref made by [`StepRef::new`]; `None` for any
+    /// other text.
+    pub fn parts(&self) -> Option<(usize, Vec<EntryName>)> {
+        let (index, rest) = self.0.split_once(':')?;
+        if !index.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        let segments = (!rest.is_empty()).then(|| rest.split('/'));
+        let relative = segments
+            .into_iter()
+            .flatten()
+            .map(|segment| decode_segment(segment).ok())
+            .collect::<Option<_>>()?;
+        Some((index.parse().ok()?, relative))
     }
 
     pub fn as_str(&self) -> &str {

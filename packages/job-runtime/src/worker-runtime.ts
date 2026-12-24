@@ -9,7 +9,6 @@ import type {
 } from "@fdash-app/application";
 import {
   announcedWorkerProtocolVersion,
-  incompatibleWorkerProtocolDetails,
   type SupervisorToWorker,
   SupervisorToWorkerSchema,
   WORKER_PROTOCOL_VERSION,
@@ -18,15 +17,17 @@ import {
   type WorkerToSupervisor,
 } from "@fdash-app/contracts";
 import { errorToDto, progressToDto, questionToDto, resultToDto, toPathDto } from "@fdash-app/core-api/wire";
-import { domainError, type JobResult, type RecordedOutcome, type StepRef } from "@fdash-app/domain";
+import type { JobResult, RecordedOutcome, StepRef } from "@fdash-app/domain";
 import { executeJob } from "./execute-job.ts";
 import type { ExecutionOutcome, ExecutionReporter } from "./executor/types.ts";
+import { incompatibleProtocolResult } from "./incompatible-protocol.ts";
 import { type NewQuestion, PendingQuestions } from "./pending-questions.ts";
 import type { SandboxEnvironment } from "./plugin-sandbox/plan-sandboxes.ts";
 import { pluginTaskResult } from "./plugin-task/plugin-task-result.ts";
 import { StoreRequests } from "./plugin-task/store-requests.ts";
 import { addRecorded } from "./recorded-steps.ts";
 import { StepReports } from "./step-reports.ts";
+import { type WorkerFileCalls, workerFileCalls } from "./worker-file-calls.ts";
 
 /** How the worker process ends; the entry point maps this to the process exit. */
 export type WorkerExit = (code: number) => void;
@@ -45,7 +46,7 @@ export interface WorkerRuntimeOptions {
   readonly exit: WorkerExit;
   readonly timers: WorkerTimers;
   /** Builds the roots a plan job touches from the supervisor's description (local disks in v1). */
-  readonly roots: (roots: readonly WorkerRoot[]) => RootRegistry;
+  readonly roots: (roots: readonly WorkerRoot[], files: WorkerFileCalls) => RootRegistry;
   /** Starts a plugin sandbox process for a plugin task (ADR-0013, ADR-0024). */
   readonly spawn?: (spec: ProcessSpec) => ManagedProcess;
   readonly setTimeout?: (callback: () => void, ms: number) => unknown;
@@ -73,6 +74,7 @@ export class WorkerRuntime {
   readonly #steps = new StepReports((message) => this.#send(message));
   #timers: unknown[] = [];
   #started = false;
+  #synchronousFileCalls = false;
   /** A plan job waiting for further pages of recorded steps before it runs (F-07). */
   #awaitingSteps: { readonly job: WorkerJob; readonly steps: Map<StepRef, RecordedOutcome> } | undefined;
   #finished = false;
@@ -102,18 +104,7 @@ export class WorkerRuntime {
   #handle(raw: unknown): void {
     const version = announcedWorkerProtocolVersion(raw, "start");
     if (version !== undefined && version !== WORKER_PROTOCOL_VERSION) {
-      // G19: say why, so the job fails as incompatible and not as a crash.
-      this.#send({
-        type: "result",
-        status: "failed",
-        error: errorToDto(
-          domainError(
-            "UNSUPPORTED",
-            "Incompatible worker protocol",
-            incompatibleWorkerProtocolDetails({ worker: WORKER_PROTOCOL_VERSION, server: version }),
-          ),
-        ),
-      });
+      this.#send(incompatibleProtocolResult(version));
       this.#finish(WORKER_EXIT_CODES.protocolError);
       return;
     }
@@ -135,6 +126,7 @@ export class WorkerRuntime {
           return;
         }
         this.#started = true;
+        this.#synchronousFileCalls = message.synchronousFileCalls;
         this.#every(message.heartbeatIntervalMs, () =>
           this.#send({ type: "heartbeat", ts: this.#options.timers.now() }),
         );
@@ -237,7 +229,7 @@ export class WorkerRuntime {
   #execute(job: WorkerJob, recordedSteps: ReadonlyMap<StepRef, RecordedOutcome>): Promise<ExecutionOutcome> {
     if (job.kind === "pluginTask") throw new Error("plugin tasks run in #runPluginTask");
     return executeJob(job, {
-      roots: this.#options.roots(job.roots),
+      roots: this.#roots(job.roots),
       recordedSteps,
       signal: this.#abort.signal,
       clock: { now: () => this.#options.timers.now() },
@@ -247,6 +239,11 @@ export class WorkerRuntime {
       openStream: () => this.#options.channel.openStream(),
       takeStream: (id) => this.#streams?.take(id) ?? Promise.resolve(undefined),
     });
+  }
+
+  #roots(roots: readonly WorkerRoot[]): RootRegistry {
+    const files = workerFileCalls(this.#synchronousFileCalls, (message) => this.#send(message));
+    return this.#options.roots(roots, files);
   }
 
   /** How plugin sandboxes start in this worker; `undefined` when it cannot start processes. */
@@ -269,7 +266,7 @@ export class WorkerRuntime {
         ? undefined
         : {
             ...sandboxes,
-            roots: this.#options.roots(job.roots),
+            roots: this.#roots(job.roots),
             signal: this.#abort.signal,
             now: () => this.#options.timers.now(),
             progress: (progress) => this.#send({ type: "progress", progress: progressToDto(progress) }),

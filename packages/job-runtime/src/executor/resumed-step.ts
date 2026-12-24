@@ -16,13 +16,14 @@ export type StartedStep = Extract<RecordedOutcome, { status: "started" }>;
 /**
  * What is left of a step an earlier attempt began and did not report:
  * - `done`: the item is at the target, nothing is left;
- * - `removeSource`: a moved file was copied completely, its source is still there;
+ * - `compare`: the source is still there and the target has its kind, size and time. So has a file
+ *   the user put there meanwhile: only equal contents make it the copy;
  * - `into`: a folder whose target exists; its contents go there;
  * - `again`: nothing proves that the step happened, so it is decided and done afresh.
  */
 export type Remaining =
   | { readonly kind: "done" }
-  | { readonly kind: "removeSource"; readonly replaced: Entry }
+  | { readonly kind: "compare"; readonly source: Entry; readonly copy: Entry }
   | { readonly kind: "into"; readonly target: VfsPath }
   | { readonly kind: "again" };
 
@@ -33,7 +34,6 @@ export type Remaining =
  */
 export async function remainingOf(
   state: ExecutionState,
-  mode: "copy" | "move",
   started: StartedStep,
   source: Result<Entry, DomainError>,
 ): Promise<Result<Remaining, DomainError>> {
@@ -53,11 +53,10 @@ export async function remainingOf(
     return ok(same.value ? { kind: "again" } : { kind: "into", target: started.target });
   }
   if (!landed || target === undefined) return ok({ kind: "again" });
-  if (mode === "copy") return ok({ kind: "done" });
   // Changed since it was copied: the copy is outdated.
   return ok(
     isUnchanged(started.intent.source, source.value)
-      ? { kind: "removeSource", replaced: target }
+      ? { kind: "compare", source: source.value, copy: target }
       : { kind: "again" },
   );
 }
