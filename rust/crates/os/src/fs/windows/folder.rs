@@ -11,7 +11,8 @@ use std::ptr;
 use windows_sys::Wdk::Storage::FileSystem::{FILE_DIRECTORY_FILE, FILE_NON_DIRECTORY_FILE};
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER,
-    ERROR_NOT_SUPPORTED, ERROR_SHARING_VIOLATION,
+    ERROR_NOT_SUPPORTED, ERROR_SHARING_VIOLATION, STATUS_INVALID_DEVICE_REQUEST,
+    STATUS_INVALID_INFO_CLASS, STATUS_INVALID_PARAMETER, STATUS_NOT_SUPPORTED,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     DELETE, FILE_ATTRIBUTE_NORMAL, FILE_BASIC_INFO, FILE_DISPOSITION_FLAG_DELETE,
@@ -23,10 +24,10 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 
 use super::listing;
-use super::native::{Disposition, open_at, rename_to};
+use super::native::{Disposition, open_at, query_by_name, rename_to};
 use super::root::{final_path, not_a_folder, open_folder};
-use super::stats::{stats_from_folder, stats_of_open};
-use crate::fs::{File, ItemKind, Stats};
+use super::stats::{look_of, stats_from_folder, stats_of_open};
+use crate::fs::{File, ItemKind, ItemLook, Stats};
 use crate::process::succeeded;
 
 /// An open folder. Its items are reached by their names, and links among them are never followed.
@@ -52,6 +53,21 @@ impl Folder {
                 stats_from_folder(&final_path(&self.0)?, name).map_err(|_| error)
             }
             Err(error) => Err(error),
+        }
+    }
+
+    /// The same without opening the item. None when only [`Folder::stats_of`] can tell; an error when
+    /// this filesystem answers no such question about any item.
+    pub(in crate::fs) fn look_by_name(&self, name: &OsStr) -> io::Result<Option<ItemLook>> {
+        match query_by_name(&self.0, name)? {
+            Ok(found) => Ok(look_of(&found)),
+            Err(
+                STATUS_NOT_SUPPORTED
+                | STATUS_INVALID_INFO_CLASS
+                | STATUS_INVALID_PARAMETER
+                | STATUS_INVALID_DEVICE_REQUEST,
+            ) => Err(io::Error::from(io::ErrorKind::Unsupported)),
+            Err(_) => Ok(None),
         }
     }
 

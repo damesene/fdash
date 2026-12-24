@@ -11,7 +11,8 @@ use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows_sys::Wdk::Storage::FileSystem::{
     FILE_CREATE, FILE_OPEN, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_REPARSE_POINT,
     FILE_RENAME_INFORMATION, FILE_RENAME_POSIX_SEMANTICS, FILE_RENAME_REPLACE_IF_EXISTS,
-    FILE_SYNCHRONOUS_IO_NONALERT, FileRenameInformation, FileRenameInformationEx, NtCreateFile,
+    FILE_STAT_INFORMATION, FILE_SYNCHRONOUS_IO_NONALERT, FileRenameInformation,
+    FileRenameInformationEx, FileStatInformation, NtCreateFile, NtQueryInformationByName,
     NtSetInformationFile,
 };
 use windows_sys::Win32::Foundation::{
@@ -42,6 +43,67 @@ pub(super) fn open_at(
     disposition: Disposition,
     options: u32,
 ) -> io::Result<OwnedHandle> {
+    let mut handle = ptr::null_mut();
+    let mut status_block = IO_STATUS_BLOCK::default();
+    checked(by_name(folder, name, |attributes| {
+        // SAFETY: every pointer is to a value that lives until the call returns; the folder is open.
+        unsafe {
+            NtCreateFile(
+                &raw mut handle,
+                access | SYNCHRONIZE,
+                attributes,
+                &raw mut status_block,
+                ptr::null(),
+                FILE_ATTRIBUTE_NORMAL,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                match disposition {
+                    Disposition::Open => FILE_OPEN,
+                    Disposition::Create => FILE_CREATE,
+                },
+                options
+                    | FILE_OPEN_REPARSE_POINT
+                    | FILE_OPEN_FOR_BACKUP_INTENT
+                    | FILE_SYNCHRONOUS_IO_NONALERT,
+                ptr::null(),
+                0,
+            )
+        }
+    })?)?;
+    // SAFETY: the call succeeded, so it made the handle, and nothing else owns it.
+    Ok(unsafe { OwnedHandle::from_raw_handle(handle) })
+}
+
+/// What the filesystem tells about the item `name` in `folder` without opening it: as exact as of an
+/// open item, unlike the record in the folder, which NTFS updates late.
+pub(super) fn query_by_name(
+    folder: &OwnedHandle,
+    name: &OsStr,
+) -> io::Result<Result<FILE_STAT_INFORMATION, NTSTATUS>> {
+    let mut found = FILE_STAT_INFORMATION::default();
+    let size = u32::try_from(size_of_val(&found)).map_err(io::Error::other)?;
+    let mut status_block = IO_STATUS_BLOCK::default();
+    let status = by_name(folder, name, |attributes| {
+        // SAFETY: every pointer is to a value that lives until the call returns, the size is that of
+        // `found`, whose type belongs to the class; the folder is open.
+        unsafe {
+            NtQueryInformationByName(
+                attributes,
+                &raw mut status_block,
+                (&raw mut found).cast(),
+                size,
+                FileStatInformation,
+            )
+        }
+    })?;
+    Ok(if status >= 0 { Ok(found) } else { Err(status) })
+}
+
+/// Makes a call that takes the item `name` in `folder`, or the folder itself for an empty name.
+fn by_name(
+    folder: &OwnedHandle,
+    name: &OsStr,
+    call: impl FnOnce(*const OBJECT_ATTRIBUTES) -> NTSTATUS,
+) -> io::Result<NTSTATUS> {
     let mut name: Vec<u16> = name.encode_wide().collect();
     let bytes = u16::try_from(name.len() * size_of::<u16>())
         .map_err(|_| io::Error::from(io::ErrorKind::InvalidFilename))?;
@@ -58,32 +120,7 @@ pub(super) fn open_at(
         SecurityDescriptor: ptr::null(),
         SecurityQualityOfService: ptr::null(),
     };
-    let mut handle = ptr::null_mut();
-    let mut status_block = IO_STATUS_BLOCK::default();
-    // SAFETY: every pointer is to a value that lives until the call returns; the folder is open.
-    checked(unsafe {
-        NtCreateFile(
-            &raw mut handle,
-            access | SYNCHRONIZE,
-            &raw const attributes,
-            &raw mut status_block,
-            ptr::null(),
-            FILE_ATTRIBUTE_NORMAL,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            match disposition {
-                Disposition::Open => FILE_OPEN,
-                Disposition::Create => FILE_CREATE,
-            },
-            options
-                | FILE_OPEN_REPARSE_POINT
-                | FILE_OPEN_FOR_BACKUP_INTENT
-                | FILE_SYNCHRONOUS_IO_NONALERT,
-            ptr::null(),
-            0,
-        )
-    })?;
-    // SAFETY: the call succeeded, so it made the handle, and nothing else owns it.
-    Ok(unsafe { OwnedHandle::from_raw_handle(handle) })
+    Ok(call(&raw const attributes))
 }
 
 /// Renames the open `item` to `name` in `folder`. A replaced file goes at once, also when it is open.
