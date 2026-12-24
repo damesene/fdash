@@ -109,9 +109,11 @@ HTTP and WebSocket, so the same case proves the Node core and the Rust core alik
 
 Files or, after `--`, Vitest options may follow. A case file is named `*.conformance.ts`, so no other suite runs
 it, and calls `useTestedCore()` (`harness/core.ts`): one fresh core for the file, with a writable root `media`
-and, when the case asks for them, more variables or a small web app. `harness/requests.ts` sends requests as
+and, when the case asks for them, more variables, settings of `fdash.yaml`, a small web app or the plugins of the
+suite: `tooling/conformance/plugins/` holds small plugins without a build step (mounts and operations, commands
+and tasks, a download format, renditions) that can also crash, hang or grow. `harness/requests.ts` sends requests as
 the web app does, or exactly as given where `fetch` would change them; `harness/events.ts` is a client of the
-event stream that checks every message against the contract.
+event stream that checks every message against the contract; `harness/plugins.ts` runs plugin commands.
 A case never imports the code of a core. One that only one core passes is a bug in one of them or a line in
 ADR-0040; never skip it for a core.
 
