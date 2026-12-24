@@ -53,3 +53,16 @@ fn the_last_message_of_a_child_that_closes_its_link_arrives() {
         });
     }
 }
+
+#[test]
+fn a_message_that_was_waited_for_arrives_although_the_child_ends_at_once() {
+    run(async {
+        let mut child = start(&spec(executable(rust_peer())));
+        child.of_type("ready").await;
+        child.send(r#"{"type":"vanish"}"#);
+        // Time for the child to end before anything is read.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        child.of_type("last").await;
+        assert_eq!(child.exit().await, ExitStatus::Code(0));
+    });
+}

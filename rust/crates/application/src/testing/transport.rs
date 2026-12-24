@@ -73,6 +73,10 @@ impl MessageTransport for InMemoryTransport {
         self.link.deliver(self.peer, LinkEvent::Message(message))
     }
 
+    fn wait_until_sent(&self) -> bool {
+        lock(&self.link.0).is_some()
+    }
+
     fn open_stream(&self) -> Box<dyn OutgoingStream> {
         let id = self.last_stream.fetch_add(1, Ordering::SeqCst) + 1;
         let (chunks, received) = mpsc::unbounded_channel();

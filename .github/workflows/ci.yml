@@ -86,20 +86,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
-      - name: Install Rust
+      - uses: ./.github/actions/rust
         if: matrix.core == 'rust' || matrix.worker == 'rust'
-        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-      # The job "Rust" fills this cache.
-      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        if: matrix.core == 'rust' || matrix.worker == 'rust'
-        with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-            .test-tmp/cargo-deny
-            rust/target
-          key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock') }}
-          restore-keys: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-
       - run: pnpm run test:conformance --core ${{ matrix.core }} --worker ${{ matrix.worker }}
 
   startup:
@@ -118,21 +106,32 @@ jobs:
       - run: pnpm run measure:startup
 
   e2e:
-    name: End-to-end (${{ matrix.project }} ${{ matrix.shard }})
+    name: End-to-end (${{ matrix.core }} core, ${{ matrix.project }} ${{ matrix.shard }})
+    # The same specs against each core (docs/testing.md "End-to-end tests in parallel").
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Without a cache the Rust core is built from nothing.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { project: desktop-chromium, shard: 1/2 }
-          - { project: desktop-chromium, shard: 2/2 }
-          - { project: android-chromium, shard: 1/2 }
-          - { project: android-chromium, shard: 2/2 }
+        core: [node, rust]
+        project: [desktop-chromium, android-chromium]
+        shard: [1/2, 2/2]
+    env:
+      FDASH_E2E_CORE: ${{ matrix.core }}
+      RUSTUP_TOOLCHAIN: 1.100.1
+      CARGO_INCREMENTAL: 0
+      CARGO_DENY_VERSION: 0.22.3
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/chromium
+      - uses: ./.github/actions/rust
+        if: matrix.core == 'rust'
+      # In a step of its own, so a build without a cache does not count as the start of the server.
+      - name: Build the Rust core
+        if: matrix.core == 'rust'
+        run: cargo build --locked --package fdash-server --manifest-path rust/Cargo.toml
       # The web server command of playwright.config.ts builds the web bundle and the worker.
       - run: pnpm exec playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
       # Also when the job was cancelled (a timeout): that is when traces matter most.
@@ -140,7 +139,7 @@ jobs:
         if: ${{ !success() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-${{ matrix.project }}-${{ strategy.job-index }}
+          name: playwright-${{ matrix.core }}-${{ matrix.project }}-${{ strategy.job-index }}
           path: .test-tmp/playwright
           retention-days: 7
 

@@ -14,7 +14,6 @@ import { describe, expect, it } from "vitest";
 import { createIsolationCore, untilStatus } from "../test-support/isolation-core.ts";
 import { createTempDir } from "../test-support/temp-dir.ts";
 
-const FIXTURE = new URL("../../../worker/src/test-support/disk-fixture.ts", import.meta.url).href;
 /** Covers the start of the worker too, like the hung disk. */
 const HEARTBEAT_TIMEOUT_MS = 5_000;
 const WAKE_MS = 7_000;
@@ -51,17 +50,10 @@ describe.concurrent("a job on a disk that sleeps", () => {
       // The folder itself is still in memory, only what it holds is not.
       const root = operation.type === "copy" && needs === "write" ? other : media;
       const cold = needs === "metadata" ? join(media, "in", "f") : root;
-      const query = new URLSearchParams({
-        disk: "asleep",
-        dir: cold,
-        needs,
-        wake: String(WAKE_MS),
-        apart: other,
-      });
       const { core, close } = await createIsolationCore(dir.path, {
         extraRoots: ["other"],
         heartbeatTimeoutMs: HEARTBEAT_TIMEOUT_MS,
-        workerArgs: ["--import", `${FIXTURE}?${query}`],
+        workerDisk: { disk: "asleep", dir: cold, needs, wake: String(WAKE_MS), apart: other },
       });
       try {
         const job = createPlanJob({

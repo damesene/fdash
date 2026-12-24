@@ -7,6 +7,7 @@ mod first_config;
 mod scheme;
 mod window;
 
+use std::io::Write as _;
 use std::path::{self, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -33,7 +34,7 @@ use crate::composition::{
 };
 use crate::environment::{Environment, Installation};
 use crate::static_files::WebApp;
-use crate::{EXIT_USAGE, fail, say};
+use crate::{EXIT_USAGE, fail};
 
 /// How long the last messages may take to reach the app before the process ends anyway.
 const EXIT_GRACE: Duration = Duration::from_secs(2);
@@ -45,7 +46,8 @@ const FAILED_MAX_LENGTH: usize = 10_000;
 pub(crate) fn run_desktop(environment: &Environment) -> ExitCode {
     if let Err(error) = close_inherited_files() {
         // The core works with them; they only stay open as long as it runs.
-        say(&format!(
+        drop(writeln!(
+            io::stderr(),
             "The files of the app stay open in its core: {error}"
         ));
     }

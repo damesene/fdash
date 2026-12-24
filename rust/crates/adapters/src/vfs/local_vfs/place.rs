@@ -35,7 +35,7 @@ impl Located {
         disk_use: DiskUse,
         call: impl FnOnce(&Folder, &OsStr) -> T,
     ) -> T {
-        disk.call(disk_use, &self.place.key, || {
+        disk.call_item(disk_use, &self.place.key, &self.name, || {
             call(&self.place.folder, &self.name)
         })
     }
@@ -62,6 +62,11 @@ impl Located {
 }
 
 impl LocalVfs {
+    #[cfg(feature = "disk-faults")]
+    pub(in crate::vfs) fn os_path(&self) -> &Path {
+        &self.os_path
+    }
+
     /// Opens the root's folder. Done for each call, so a disk mounted there meanwhile is the one used.
     pub(super) fn open_root(&self, path: &VfsPath) -> Result<Root, DomainError> {
         if path.root_key() != self.root.root_key() {

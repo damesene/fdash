@@ -140,6 +140,10 @@ impl MessageTransport for FakeProcess {
         self.server.send(message)
     }
 
+    fn wait_until_sent(&self) -> bool {
+        self.server.wait_until_sent()
+    }
+
     fn open_stream(&self) -> Box<dyn OutgoingStream> {
         self.server.open_stream()
     }
