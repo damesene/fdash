@@ -11,6 +11,7 @@ import {
   type RouteKinds,
   routeCallViolations,
 } from "./derived-client.ts";
+import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 
 /** Client calls are derived from the routes table, not written per route (B7). */
@@ -39,9 +40,9 @@ describe("derived client calls", () => {
     expect(coreClientViolations(readFileSync(join(repo, CORE_CLIENT_FILE), "utf8"), kinds)).toEqual([]);
   });
 
-  it("the web app calls JSON routes only through the derived calls", () => {
-    const violations = webFiles("apps/web/src").flatMap((path) =>
-      routeCallViolations(repoPath(repo, join(repo, path)), readFileSync(join(repo, path), "utf8"), kinds),
+  it("the web app calls JSON routes only through the derived calls", async () => {
+    const violations = (await readSources(webFiles("apps/web/src"))).flatMap(({ file, source }) =>
+      routeCallViolations(repoPath(repo, join(repo, file)), source, kinds),
     );
     expect(violations).toEqual([]);
   });

@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Linter, type Linter as LinterTypes } from "eslint";
 import tseslint from "typescript-eslint";
 import { describe, expect, it } from "vitest";
+import { readSources } from "./read-sources.ts";
 
 /**
  * Synchronous calls block every request and job of a process. One file makes them, for the job worker
@@ -69,13 +70,13 @@ describe("synchronous calls", () => {
     expect(lint(SYNCHRONOUS_FS, BY_NAME)).toEqual([]);
   });
 
-  it("are used by the job worker's entry point only", () => {
-    const users = globSync(["apps/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"], { cwd: repo })
+  it("are used by the job worker's entry point only", async () => {
+    const files = globSync(["apps/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"], { cwd: repo })
       .map((file) => file.replaceAll("\\", "/"))
-      .filter((file) => !file.endsWith(".test.ts") && !file.includes("/test-support/"))
-      .filter((file) =>
-        /synchronousFsFor|SynchronousFs\b|synchronous-fs\.ts/.test(readFileSync(join(repo, file), "utf8")),
-      )
+      .filter((file) => !file.endsWith(".test.ts") && !file.includes("/test-support/"));
+    const users = (await readSources(files))
+      .filter(({ source }) => /synchronousFsFor|SynchronousFs\b|synchronous-fs\.ts/.test(source))
+      .map(({ file }) => file)
       .sort();
     expect(users).toEqual(["apps/worker/src/main.ts", "packages/adapters-node/src/index.ts", SYNCHRONOUS_FS]);
   });

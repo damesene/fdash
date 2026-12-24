@@ -115,6 +115,9 @@ are and Windows gets its own:
 - An administrator's Git Bash hands its programs the backup privilege, which ignores access lists, so
   tests of an unreadable folder fail there: use PowerShell or a shell that is not elevated.
 - Compare repository paths through `repoPath` (`tooling/architecture/src/repo-path.ts`).
+- A test that scans many files of the repository reads them with `readSources`
+  (`tooling/architecture/src/read-sources.ts`), never one after another: the first read of a file on
+  Windows waits about 6 ms, over 10 s for all of them.
 
 ## One folder mounted twice
 
@@ -437,11 +440,9 @@ rules (AGENTS.md "Styling") concern the app, not these test helpers.
 - **The one exception** is `desktop-viewer-timeline.spec.ts`, which measures the viewer's real
   speed: it opts out with `test.use({ realClock: true, reducedMotion: "no-preference" })` and polls
   its marks every 20 ms with `expect.poll`.
-- **Server time is not the page's.** Moving the page's clock moves it ahead of the server's, and the
-  app compares the two where a job's end time (server) meets the page's `now`: a finished job's chip
-  lingers 3 s counted from the server's end time, so a test that moved the clock on by seconds
-  before a job ends sees that chip for a shorter time. Tests that look at the linger stop the clock
-  first and move it in small steps.
+- **Server time is not the page's.** Moving the page's clock moves it ahead of the server's. A
+  finished job's chip does not mix the two: it lingers 3 s counted from when the page saw the job
+  end, on the page's clock. Tests that look at the linger stop the clock first and move it in small steps.
 
 ## Accessibility scans
 

@@ -3,7 +3,7 @@ import type { ClipboardActions, ClipboardDraft, CoreClientError, DraftMode } fro
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import { useCoreClient } from "../core-client-context.tsx";
-import { jobsQueryKey, rememberJob } from "../jobs/use-jobs.ts";
+import { jobsQueryKey, rememberJob, rememberStarted } from "../jobs/use-jobs.ts";
 
 /** A copy or cut waiting for the user's answer: "New clipboard" or "Add to existing". */
 export interface DraftChoiceRequest {
@@ -62,14 +62,12 @@ export function useClipboard(events: ClipboardEvents) {
           body: { targetDir, conflictPolicy: "ask" },
         });
         if (!result.ok) return latest.current.onFailed(result.error);
-        rememberJob(queryClient, result.value);
-        latest.current.onPasted(result.value.label);
+        rememberStarted(queryClient, result.value, () => latest.current.onPasted(result.value.label));
       },
       startDraft: async (draftId, targetDir) => {
         const result = await client.startDraft({ params: { id: draftId }, body: { targetDir } });
         if (!result.ok) return latest.current.onFailed(result.error);
-        rememberJob(queryClient, result.value);
-        latest.current.onPasted(result.value.label);
+        rememberStarted(queryClient, result.value, () => latest.current.onPasted(result.value.label));
       },
       clearDraft: async (draftId) => {
         const result = await client.discardJob({ params: { id: draftId } });

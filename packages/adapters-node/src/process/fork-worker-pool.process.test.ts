@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -909,17 +909,19 @@ describe("findWorkerOrphans", () => {
   it.runIf(process.platform === "linux" || process.platform === "win32")(
     "finds a worker by its entry and job marker, not others",
     async () => {
+      // The search covers the machine: the job is this run's own, so that no other run's worker matches.
+      const job = `j-${randomUUID()}`;
       const child = spawn(process.execPath, [
         "-e",
         "setInterval(() => {}, 1000)",
         "/app/worker.js",
-        "--fdash-job=j1",
+        `--fdash-job=${job}`,
       ]);
       children.push(child);
       await new Promise((resolve) => setTimeout(resolve, 200));
-      expect(await findWorkerOrphans("/app/worker.js", "--fdash-job=", new Set(["j1"]))).toEqual([child.pid]);
-      expect(await findWorkerOrphans("/app/worker.js", "--fdash-job=", new Set(["j2"]))).toEqual([]);
-      expect(await findWorkerOrphans("/other.js", "--fdash-job=", new Set(["j1"]))).toEqual([]);
+      expect(await findWorkerOrphans("/app/worker.js", "--fdash-job=", new Set([job]))).toEqual([child.pid]);
+      expect(await findWorkerOrphans("/app/worker.js", "--fdash-job=", new Set([`${job}-2`]))).toEqual([]);
+      expect(await findWorkerOrphans("/other.js", "--fdash-job=", new Set([job]))).toEqual([]);
     },
   );
 
