@@ -152,13 +152,12 @@ impl WorkerPool for ProcessWorkerPool {
     }
 
     /// One worker for all jobs that use the same roots, so a disk that hangs stops no other search.
-    async fn search_again(&self, jobs: &[Job]) -> Vec<JobId> {
+    fn search_again(&self, jobs: &[Job]) -> BoxFuture<'static, Vec<JobId>> {
         let mut work = search_of(jobs);
         for work in &mut work {
             work.unbounded = true;
         }
         let groups = grouped_by_roots(work, |root| self.is_configured(root));
-        // All of them run before the first is waited for.
         let searches: Vec<_> = (0..)
             .zip(groups)
             .map(|(index, work): (u32, _)| {
@@ -166,14 +165,18 @@ impl WorkerPool for ProcessWorkerPool {
                 (work, search)
             })
             .collect();
-        let mut unfinished = HashSet::new();
-        for (work, search) in searches {
-            if !ended_well(search).await {
-                unfinished.extend(work.into_iter().map(|work| work.job_id));
+        let mut ids: Vec<JobId> = jobs.iter().map(|job| job.id.clone()).collect();
+        let finished = async move {
+            for (work, search) in searches {
+                if !ended_well(search).await {
+                    let unfinished: HashSet<&JobId> =
+                        work.iter().map(|work| &work.job_id).collect();
+                    ids.retain(|id| !unfinished.contains(id));
+                }
             }
-        }
-        let ids = jobs.iter().map(|job| job.id.clone());
-        ids.filter(|id| !unfinished.contains(id)).collect()
+            ids
+        };
+        finished.boxed()
     }
 
     /// In a worker of its own, so a disk that still hangs holds up no other resumed job.
