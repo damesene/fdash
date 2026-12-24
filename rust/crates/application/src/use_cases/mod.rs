@@ -75,6 +75,7 @@ pub use list_roots::ListRoots;
 pub use mounts::{ListMountProviders, MountProviderChoice, MountProviderChoices, OpenMount};
 pub(crate) use not_ported::not_ported;
 pub use pending_plans::{DiscardPlan, GetPlan};
+pub(crate) use plan_checks::{PlanChecks, check_plan};
 pub use plugin_columns::{ComputePluginColumn, MAX_COLUMN_BATCH, PluginColumnValue};
 pub use plugin_commands::{GetJobReport, InvokePluginCommand, PluginCommandOutcome};
 pub use plugin_forms::{CancelPluginForm, PluginFormView, SubmitPluginForm};
