@@ -17,6 +17,7 @@ use tokio::sync::mpsc;
 
 use super::incoming_streams::{IncomingStreams, TooManyUnread, UnreadLimit};
 use super::internal_message::is_internal;
+use super::message_queue::{MessageCommand, MessageQueue};
 use super::outgoing_stream::{ByteCommand, Outgoing};
 
 /// How long the incoming bytes of a peer that went away may take to end (see [`Shared::peer_gone`]).
@@ -38,14 +39,6 @@ const SLAB_BYTES: usize = if cfg!(windows) {
 const JOINED_BYTES: usize = 64 * 1024;
 /// The stacks of the threads. A thread that reads messages parses them, nested up to a limit.
 const STACK_BYTES: usize = 1 << 20;
-
-#[derive(Debug)]
-enum MessageCommand {
-    Send(String),
-    /// The peer has to read everything that was sent before the channel ends.
-    Finish,
-    Close,
-}
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Phase {
@@ -75,7 +68,7 @@ struct Shared {
     bytes_out: PipeEnd,
     incoming: IncomingStreams,
     events: mpsc::UnboundedSender<LinkEvent>,
-    messages: mpsc::UnboundedSender<MessageCommand>,
+    messages: MessageQueue,
     bytes: mpsc::UnboundedSender<ByteCommand>,
 }
 
@@ -90,7 +83,7 @@ impl StreamTransport {
     /// Starts serving a link. What arrives waits in the events.
     pub(super) fn start(ends: LinkEnds, unread: UnreadLimit) -> io::Result<(Self, LinkEvents)> {
         let (events, received) = mpsc::unbounded_channel();
-        let (messages, message_commands) = mpsc::unbounded_channel();
+        let (messages, message_commands) = MessageQueue::new();
         let (bytes, byte_commands) = mpsc::unbounded_channel();
         let shared = Arc::new(Shared {
             state: Mutex::default(),
@@ -128,12 +121,11 @@ impl StreamTransport {
 
     pub(super) fn send(&self, message: String) -> bool {
         let phase = self.shared.lock().phase;
-        phase == Phase::Open
-            && self
-                .shared
-                .messages
-                .send(MessageCommand::Send(message))
-                .is_ok()
+        phase == Phase::Open && self.shared.messages.send(message)
+    }
+
+    pub(super) fn waiting_bytes(&self) -> usize {
+        self.shared.messages.waiting_bytes()
     }
 
     pub(super) fn open_stream(&self) -> Box<dyn OutgoingStream> {
@@ -153,7 +145,7 @@ impl StreamTransport {
     /// everything.
     pub(super) fn finish(&self) {
         // Before the `Close` of closing the link.
-        let _ended = self.shared.messages.send(MessageCommand::Finish);
+        self.shared.messages.finish();
         self.shared.close();
     }
 
@@ -218,7 +210,7 @@ impl Shared {
 
     fn close(&self) {
         // Behind everything that was sent.
-        let _ended = self.messages.send(MessageCommand::Close);
+        self.messages.close();
         self.disconnect();
     }
 
@@ -251,7 +243,7 @@ impl Shared {
         });
         self.disconnect();
         // The thread that writes messages ends as well.
-        let _ended = self.messages.send(MessageCommand::Close);
+        self.messages.close();
     }
 
     fn read_messages(&self) {
@@ -278,7 +270,9 @@ impl Shared {
     fn write_messages(&self, mut commands: mpsc::UnboundedReceiver<MessageCommand>) {
         let last = loop {
             match commands.blocking_recv() {
-                Some(MessageCommand::Send(message)) if self.channel.write(&message).is_ok() => {}
+                Some(MessageCommand::Send(message)) if self.channel.write(&message).is_ok() => {
+                    self.messages.written(&message);
+                }
                 command => break command,
             }
         };

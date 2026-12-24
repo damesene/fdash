@@ -51,6 +51,12 @@ pub trait MessageTransport: fmt::Debug + Send + Sync {
     /// closed. Never waits.
     fn send(&self, message: String) -> bool;
 
+    /// The bytes of messages that were sent and are not written yet: how far behind the peer is. Zero on a
+    /// transport that hands messages over at once.
+    fn waiting_bytes(&self) -> usize {
+        0
+    }
+
     /// Opens an outgoing binary stream. Ids are unique per direction.
     fn open_stream(&self) -> Box<dyn OutgoingStream>;
 

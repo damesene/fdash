@@ -31,6 +31,22 @@ describe("useStatusMessages (the clock is injected)", () => {
     expect(result.current.message([offline])).toEqual({ ...offline, dismissible: false });
   });
 
+  it("looks again when the timer fires before the injected clock has moved", () => {
+    let time = 1000;
+    const { result } = renderHook(() => useStatusMessages(() => time));
+    act(() => result.current.post("Bookmark added."));
+    act(() => {
+      vi.advanceTimersByTime(STATUS_INFO_MS);
+    });
+    expect(result.current.message([])?.text).toBe("Bookmark added.");
+
+    time = 1000 + STATUS_INFO_MS;
+    act(() => {
+      vi.advanceTimersByTime(STATUS_INFO_MS);
+    });
+    expect(result.current.message([])).toBeNull();
+  });
+
   it("keeps an error until it is dismissed; a newer message replaces it", () => {
     let time = 0;
     const { result } = renderHook(() => useStatusMessages(() => time));

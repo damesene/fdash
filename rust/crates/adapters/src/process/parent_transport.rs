@@ -42,6 +42,10 @@ impl MessageTransport for ParentTransport {
         self.0.send(message)
     }
 
+    fn waiting_bytes(&self) -> usize {
+        self.0.waiting_bytes()
+    }
+
     fn open_stream(&self) -> Box<dyn OutgoingStream> {
         self.0.open_stream()
     }
