@@ -29,7 +29,8 @@ pub use plan_dto::{
     write_file_digest,
 };
 pub use step_record_dto::{
-    intended_step_from_dto, intended_step_to_dto, recorded_step_from_dto, recorded_step_to_dto,
+    intended_step_from_dto, intended_step_to_dto, recorded_intent_from_dto, recorded_step_from_dto,
+    recorded_step_to_dto,
 };
 pub use values::{
     capabilities_from_dto, capabilities_to_dto, clipboard_mode_from_dto, clipboard_mode_to_dto,

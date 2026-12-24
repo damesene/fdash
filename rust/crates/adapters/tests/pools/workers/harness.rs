@@ -27,19 +27,17 @@ use crate::fake_process::{FakeLauncher, FakeProcess, settle};
 pub(crate) const PARTIAL: &str =
     r#"{"rootId":"media","segments":["out",".fdash-partial-job-1-1"]}"#;
 
-/// Knows the root `media` only.
+/// Knows the roots `media` and `usb`.
 #[derive(Debug)]
-pub(crate) struct MediaRoot;
+pub(crate) struct TestRoots;
 
-impl WorkerRoots for MediaRoot {
+impl WorkerRoots for TestRoots {
     fn describe(&self, id: &RootId) -> Option<WorkerRoot> {
-        let root = concat!(
-            r#"{"id":"media","capabilities":{"writable":true,"caseSensitive":true,"#,
-            r#""supportsSymlinks":true,"supportsPosixPermissions":true},"#,
-            r#""provider":{"type":"local","osPath":"/data/media"}}"#
+        let root = format!(
+            r#"{{"id":"{id}","capabilities":{{"writable":true,"caseSensitive":true,"supportsSymlinks":true,"supportsPosixPermissions":true}},"provider":{{"type":"local","osPath":"/data/{id}"}}}}"#
         );
-        let root = WorkerRoot::parse(Json::parse(root).expect("JSON")).expect("a root");
-        (id.as_str() == "media").then_some(root)
+        let root = WorkerRoot::parse(Json::parse(&root).expect("JSON")).expect("a root");
+        ["media", "usb"].contains(&id.as_str()).then_some(root)
     }
 }
 
@@ -79,7 +77,7 @@ pub(crate) fn options(
         launcher,
         worker: Program::Executable("/app/worker".to_owned()),
         env: vec![("TZ".to_owned(), "UTC".to_owned())],
-        worker_roots: Arc::new(MediaRoot),
+        worker_roots: Arc::new(TestRoots),
         roots: Arc::new(roots),
         logger,
         clock: Arc::new(FakeClock::new(1)),

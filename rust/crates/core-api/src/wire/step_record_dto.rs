@@ -77,6 +77,13 @@ pub fn recorded_step_from_dto(step: &dto::WorkerRecordedStep) -> Result<Recorded
     })
 }
 
+/// The intent of a begun step alone, as the job store keeps it.
+pub fn recorded_intent_from_dto(
+    intent: &dto::WorkerRecordedStepStartedIntent,
+) -> Result<StepIntent, DomainError> {
+    recorded::from_dto(intent)
+}
+
 /// The codec of one of the three equal intent types that the generator made.
 macro_rules! intent_codec {
     ($module:ident: $intent:ident, $source:ident, $kind:ident) => {

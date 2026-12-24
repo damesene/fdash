@@ -50,6 +50,12 @@
   },
   {
    "type": "index",
+   "name": "sqlite_autoindex_job_unsearched_1",
+   "tbl_name": "job_unsearched",
+   "sql": null
+  },
+  {
+   "type": "index",
    "name": "sqlite_autoindex_jobs_1",
    "tbl_name": "jobs",
    "sql": null
@@ -83,6 +89,12 @@
    "name": "job_steps",
    "tbl_name": "job_steps",
    "sql": "CREATE TABLE job_steps (\n     job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,\n     seq INTEGER NOT NULL,\n     ref TEXT NOT NULL,\n     operation_index INTEGER NOT NULL,\n     source TEXT,\n     target TEXT,\n     status TEXT NOT NULL,\n     bytes INTEGER NOT NULL,\n     error_code TEXT, intent_json TEXT,\n     PRIMARY KEY (job_id, ref)\n   )"
+  },
+  {
+   "type": "table",
+   "name": "job_unsearched",
+   "tbl_name": "job_unsearched",
+   "sql": "CREATE TABLE job_unsearched (\n     job_id TEXT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE\n   )"
   },
   {
    "type": "table",
@@ -196,6 +208,7 @@
     "intent_json": null
    }
   ],
+  "job_unsearched": [],
   "jobs": [
    {
     "id": "failed",
@@ -524,7 +537,7 @@
   ],
   "schema_meta": [
    {
-    "version": 9
+    "version": 10
    }
   ]
  },
