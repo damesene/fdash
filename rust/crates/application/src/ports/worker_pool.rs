@@ -241,8 +241,9 @@ pub trait WorkerPool: fmt::Debug + Send + Sync {
 
     /// Searches once more for temporary files of jobs whose search did not end, now without a limit on
     /// the entries it looks at. Answers the jobs of which it looked everywhere and removed all it found:
-    /// a root that does not answer only holds up the jobs that use it.
-    async fn search_again(&self, jobs: &[Job]) -> Vec<JobId>;
+    /// a root that does not answer only holds up the jobs that use it. One of `jobs` that runs again
+    /// waits for its search, from this call on and not only once the answer is polled.
+    fn search_again(&self, jobs: &[Job]) -> BoxFuture<'static, Vec<JobId>>;
 
     /// Removes temporary files that stayed after jobs of an earlier run had ended, in a worker process.
     /// Only a job they belong to that runs again waits for it, from this call on and not only once the

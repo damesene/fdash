@@ -177,8 +177,8 @@ impl WorkerPool for ProcessWorkerPool {
     }
 
     /// No search without a limit yet: every job stays to be searched.
-    async fn search_again(&self, _: &[Job]) -> Vec<JobId> {
-        Vec::new()
+    fn search_again(&self, _: &[Job]) -> BoxFuture<'static, Vec<JobId>> {
+        ready(Vec::new()).boxed()
     }
 
     /// In a worker of its own, so a disk that still hangs holds up no resumed job.

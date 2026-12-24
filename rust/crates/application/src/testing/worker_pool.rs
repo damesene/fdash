@@ -171,15 +171,14 @@ impl WorkerPool for FakeWorkerPool {
         OrphanCleanup { searched }
     }
 
-    async fn search_again(&self, jobs: &[Job]) -> Vec<JobId> {
+    fn search_again(&self, jobs: &[Job]) -> BoxFuture<'static, Vec<JobId>> {
         self.second_searches.push(jobs.to_vec());
         let searched = lock(&self.searches_end).end();
-        if !searched.await {
-            return Vec::new();
-        }
         let unreachable = self.unreachable.all();
-        let ids = jobs.iter().map(|job| job.id.clone());
-        ids.filter(|id| !unreachable.contains(id)).collect()
+        let mut ids: Vec<_> = jobs.iter().map(|job| job.id.clone()).collect();
+        ids.retain(|id| !unreachable.contains(id));
+        let answer = searched.map(|searched| if searched { ids } else { Vec::new() });
+        answer.boxed()
     }
 
     fn remove_left_files(&self, left: &[LeftFiles]) -> BoxFuture<'static, bool> {
