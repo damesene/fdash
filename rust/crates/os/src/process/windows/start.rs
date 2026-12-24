@@ -17,14 +17,14 @@ use windows_sys::Win32::System::Console::{
     GetStdHandle, STD_ERROR_HANDLE, STD_HANDLE, STD_OUTPUT_HANDLE,
 };
 use windows_sys::Win32::System::Threading::{
-    CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
-    DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess,
-    InitializeProcThreadAttributeList, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROCESS_INFORMATION,
-    ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW, TerminateProcess,
-    UpdateProcThreadAttribute,
+    CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
+    EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, InitializeProcThreadAttributeList,
+    PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROCESS_INFORMATION, ResumeThread, STARTF_USESTDHANDLES,
+    STARTUPINFOEXW, TerminateProcess, UpdateProcThreadAttribute,
 };
 
 use super::command_line::{command_line, environment_block};
+use super::console::creation_flags;
 use super::descriptors::{Kind, encode};
 use super::job::Job;
 use super::pipe::{Direction, inheritable, owned, pair};
@@ -84,7 +84,7 @@ fn start(spec: &ChildSpec, descriptors: &[(Kind, OwnedHandle); 6]) -> io::Result
     let job = Job::new()?;
     let mut started = PROCESS_INFORMATION::default();
     // Suspended until it is in its job, so that nothing it starts can be outside.
-    let flags = CREATE_NO_WINDOW
+    let flags = creation_flags()
         | CREATE_SUSPENDED
         | CREATE_UNICODE_ENVIRONMENT
         | EXTENDED_STARTUPINFO_PRESENT;

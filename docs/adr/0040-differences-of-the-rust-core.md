@@ -59,8 +59,10 @@ that is not in this list is a bug.
     command lines and their resident memory. A leftover worker is killed only while its id still belongs
     to the process that was found: Windows and Linux hold a handle of it. Before Linux 6.9 a process
     group can only be signalled by its number, so a tiny gap between the last look and the signal stays.
-11. **A child process has no console on Windows**, not even a hidden one, which Node makes for the child of a
-    process that has none itself.
+11. **Ctrl+C in the console of the server reaches the server alone on Windows.** Its children share the console,
+    as Node's do, but in process groups of their own, which ignore it, so the server stops its jobs in order. In
+    Node every worker and plugin host gets it too and ends at once. A process without a console starts
+    children without a window; Node makes a hidden window for them.
 12. **A plugin learns of every call that nobody waits for any more** (`$/cancel`), whatever ended the
     wait. Node tells it only when an ordinary call runs out of time. No plugin has to react.
 13. **Reading the configuration and stored files.** The texts of errors differ where Node passes on the
