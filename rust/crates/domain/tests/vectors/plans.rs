@@ -34,7 +34,6 @@ fn answer(function: &str, input: &Json) -> Json {
                 ("targets", some(&*operation.targets())),
                 ("writes", some(&*operation.writes())),
                 ("sources", some(operation.sources())),
-                ("removesSource", some(&operation.removes_source())),
             ])
         }
         "excludeOperations" => {

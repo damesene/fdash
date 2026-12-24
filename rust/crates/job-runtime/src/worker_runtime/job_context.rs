@@ -20,7 +20,7 @@ use super::pending_questions::PendingQuestions;
 use super::replies::Replies;
 use super::step_reports::StepReports;
 use super::stream_claims::StreamClaims;
-use crate::executor::{ConflictAnswer, ExecutionReporter};
+use crate::executor::{ConflictAnswer, ExecutionReporter, WhenCancelled};
 
 /// What a job has of its worker. The threads of the job use it, the thread that reads messages feeds it.
 #[derive(Debug)]
@@ -104,7 +104,7 @@ impl JobContext {
         self.link.close();
     }
 
-    /// Ends every waiting of the job, and tells it to stop.
+    /// Tells the job to stop, and ends every waiting that it needs no more.
     pub(super) fn cancel(&self) {
         self.cancel.cancel();
         self.steps.cancel();
@@ -137,8 +137,8 @@ impl ExecutionReporter for JobContext {
         self.steps.ended(step);
     }
 
-    fn steps_intended(&self, steps: &[IntendedStep]) {
-        self.steps.intended(steps);
+    fn steps_intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled) {
+        self.steps.intended(steps, when_cancelled);
     }
 
     fn ask(&self, question: Question) -> Option<ConflictAnswer> {

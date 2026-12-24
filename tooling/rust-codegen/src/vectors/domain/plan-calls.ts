@@ -16,7 +16,6 @@ export function planCalls(many: Many): Calls[] {
         targets: domain.operationTargets(value),
         writes: domain.operationWrites(value),
         sources: domain.operationSources(value),
-        removesSource: domain.removesSource(value),
       }),
     ),
     domainCalls("excludeOperations", many("exclude", planAndIndexes), ([value, excluded]) =>

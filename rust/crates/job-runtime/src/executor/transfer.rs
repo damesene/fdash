@@ -2,11 +2,11 @@
 
 use fdash_domain::{DomainError, Entry, EntryKind, VfsPath};
 
-use super::conflict_resolver::{Destination, Taking};
+use super::conflict_resolver::{Decision, Destination, Taking};
 use super::earlier_attempts::{Begun, Ended};
-use super::execution_state::ExecutionState;
+use super::execution_state::{ExecutionState, SkipReason};
 use super::into_itself::{TargetFolders, TransferMode};
-use super::item_steps::can_copy;
+use super::item_steps::{can_copy, may_hold_items};
 use super::resumed_step::{Remaining, remaining_of};
 use super::step_window::{PlacedTarget, PreparedStep, StepAction, Tally};
 use super::transfer_item::{Item, Transfer};
@@ -59,7 +59,10 @@ impl Transfer<'_, '_> {
         if let Some(Begun { target, .. }) = begun {
             state.settle(target)?;
         }
-        let source = state.stat(&item.from);
+        let mut source = state.stat(&item.from);
+        if self.mode == TransferMode::Move && item.is_whole() {
+            state.settle_items_in(&mut source)?;
+        }
         if let Some(Begun { target, intent }) = begun {
             let remaining = remaining_of(state, target, intent, &source)?;
             if self.finish_resumed(item, target, intent, &remaining, source.as_ref().ok())? {
@@ -72,7 +75,7 @@ impl Transfer<'_, '_> {
         let source = source?;
         // The user skipped a name the target cannot store (G45); the scan did not count it.
         let Some(to) = self.state.target_name(&item.from, &item.requested)? else {
-            return self.skip(item, &item.requested, None);
+            return self.skip(item, &item.requested, None, SkipReason::Chosen);
         };
         if source.kind == EntryKind::Directory {
             return self.transfer_folder(item, &source, &to, false);
@@ -86,15 +89,20 @@ impl Transfer<'_, '_> {
         let moves = self.mode == TransferMode::Move;
         let renames = moves && self.state.input.roots.same_device(&item.from, &to);
         // An item that cannot be made at the target is skipped with a warning; nobody is asked about it.
-        let destination = if renames || can_copy(self.state, &entry, &to) {
-            self.state.destination(&entry, &to, self.taking())?
+        let decision = if renames || can_copy(self.state, &entry, &to) {
+            self.state.decide(&entry, &to, self.taking())?
         } else {
-            Some(Destination::free(to.clone()))
+            Decision::Write(Destination::free(to.clone()))
         };
-        let Some(destination) = destination else {
-            return self.skip(item, &to, Some(&entry));
+        let destination = match decision {
+            Decision::Write(destination) => destination,
+            Decision::Skip(reason) => return self.skip(item, &to, Some(&entry), reason),
         };
-        self.state.add_step(PreparedStep {
+        // The items of a folder being walked are named through it, never through a link in it.
+        let goes_alone = item.is_whole()
+            && (may_hold_items(&entry)
+                || destination.existing.as_ref().is_some_and(may_hold_items));
+        let step = PreparedStep {
             operation_index: self.index,
             step_ref: item.step_ref.clone(),
             source: entry,
@@ -111,7 +119,8 @@ impl Transfer<'_, '_> {
                 StepAction::Copy
             },
             removes_source: moves,
-        })
+        };
+        self.state.add_whole_step(step, goes_alone)
     }
 
     pub(super) fn taking(&self) -> Taking {

@@ -3,6 +3,7 @@
 use fdash_domain::{DomainError, DomainErrorCode, JobResult, Operation, StepRef};
 use fdash_json::{Json, from_integer};
 
+use super::done_steps::check_done_steps;
 use super::earlier_attempts::Ended;
 use super::execution_state::ExecutionState;
 use super::into_itself::TransferMode;
@@ -13,7 +14,8 @@ use super::types::{ExecutionInput, ExecutionOutcome, ExecutionStatus};
 
 /// Executes a validated plan inside a worker (brief 7.5): a cancellable scan phase for totals, a
 /// free-space check, then every operation in order. The first failing step stops the job; steps
-/// completed before stay recorded, so a resumed job continues after them (brief 7.4). Every
+/// completed before stay recorded, so a resumed job continues after them (brief 7.4), once it
+/// has seen that their results are still there (`check_done_steps`). Every
 /// provider call resolves its paths inside their roots again, which is the re-validation before
 /// each step.
 pub fn execute_plan(input: &ExecutionInput<'_>) -> ExecutionOutcome {
@@ -39,6 +41,9 @@ fn run_all(state: &mut ExecutionState<'_>) -> Result<(), DomainError> {
     if state.input.plugins.is_none() && state.input.plan.operations.iter().any(is_plugin) {
         return Err(no_plugins());
     }
+    if state.input.continues {
+        check_done_steps(state)?;
+    }
     let totals = scan_plan(state)?;
     check_free_space(state, &totals)?;
     state.progress.start_working(totals.items, totals.bytes);
@@ -48,6 +53,7 @@ fn run_all(state: &mut ExecutionState<'_>) -> Result<(), DomainError> {
 }
 
 fn run_operations(state: &mut ExecutionState<'_>) -> Result<(), DomainError> {
+    // Steps ended whose report may not be stored yet.
     let mut changed = false;
     for (index, operation) in state.input.plan.operations.iter().enumerate() {
         match state.ended_before(&StepRef::new(index, &[])) {
@@ -76,9 +82,14 @@ fn run_operations(state: &mut ExecutionState<'_>) -> Result<(), DomainError> {
                 state.write_small_file(index, path, content)?;
             }
             Operation::Plugin(operation) => run_plugin_operation(state, index, operation)?,
-            Operation::Delete { path } => state.delete_item(index, path, changed)?,
+            Operation::Delete { path } => {
+                // Recording it stored what the steps before reported.
+                let was_recorded = state.delete_item(index, path, changed)?;
+                changed &= !was_recorded;
+                continue;
+            }
         }
-        changed = !matches!(operation, Operation::Delete { .. });
+        changed = true;
     }
     Ok(())
 }

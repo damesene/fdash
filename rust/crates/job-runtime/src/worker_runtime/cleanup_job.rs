@@ -1,6 +1,8 @@
 //! Counterpart of `packages/job-runtime/src/cleanup-job.ts`.
 
-use fdash_adapters::process::{PartialFilePlace, remove_partial_files};
+use fdash_adapters::process::{
+    MAX_SEARCHED_ENTRIES, PartialFilePlace, remove_exact_partial_files, remove_partial_files,
+};
 use fdash_application::ports::BlockingRoots;
 use fdash_contracts::{Json, WorkerJobCleanup, WorkerToSupervisorLogLevel};
 use fdash_core_api::wire::from_path_dto;
@@ -31,9 +33,16 @@ pub(super) fn run_cleanup_job(
             let deep = place.deep;
             Some(PartialFilePlace { dir, deep })
         });
-        let done = remove_partial_files(roots, &job_id, &places.collect::<Vec<_>>());
-        if done.removed > 0 {
-            let removed = u32::try_from(done.removed).unwrap_or(u32::MAX);
+        let files = entry
+            .files
+            .iter()
+            .filter_map(|file| from_path_dto(file).ok());
+        let max_entries = (!entry.unbounded).then_some(MAX_SEARCHED_ENTRIES);
+        let found = remove_partial_files(roots, &job_id, &places.collect::<Vec<_>>(), max_entries);
+        let exact = remove_exact_partial_files(roots, &job_id, &files.collect::<Vec<_>>());
+        let removed = found.removed + exact.removed;
+        if removed > 0 {
+            let removed = u32::try_from(removed).unwrap_or(u32::MAX);
             let fields = [
                 ("interruptedJobId", Json::from(job_id.as_str())),
                 ("removed", removed.into()),
@@ -44,7 +53,7 @@ pub(super) fn run_cleanup_job(
                 Some(fields.into_iter().collect()),
             );
         }
-        complete &= done.complete;
+        complete &= found.complete && exact.complete;
     }
     if complete {
         return ExecutionOutcome::new(ExecutionStatus::Succeeded);

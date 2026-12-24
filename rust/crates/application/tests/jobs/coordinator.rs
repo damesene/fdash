@@ -20,6 +20,7 @@ use super::support::{
 };
 
 const ALL_STEPS: RecordedStepPageRequest = RecordedStepPageRequest {
+    whole_operations: false,
     after: None,
     limit: 10,
 };

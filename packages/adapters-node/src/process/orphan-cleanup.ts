@@ -5,6 +5,8 @@ import {
   type Job,
   type JobId,
   numberedName,
+  type Operation,
+  operationTargets,
   safeName,
   type VfsPath,
 } from "@fdash-app/domain";
@@ -12,6 +14,13 @@ import { processCommandLines } from "./process-command-lines.ts";
 
 /** Entries looked at per job while searching for partial files; a bound for huge target trees. */
 const MAX_VISITED = 100_000;
+
+const WRITES_PARTIALS: ReadonlySet<Operation["type"]> = new Set([
+  "copy",
+  "move",
+  "writeFile",
+  "pluginOperation",
+]);
 
 /** A directory to search for partial files: only its own entries, or its whole tree (`deep`). */
 export interface PartialFilePlace {
@@ -21,26 +30,24 @@ export interface PartialFilePlace {
 
 /**
  * Where an interrupted job may have left `.fdash-partial-<jobId>-*` files (brief 7.4): next to each
- * target and anywhere below a copied or moved folder. Paths inside mounts are left out.
+ * target, anywhere below a copied or moved folder, and where a plugin operation writes its outputs.
+ * Paths inside mounts are left out.
  */
 export function partialFilePlaces(job: Job): PartialFilePlace[] {
   const places: PartialFilePlace[] = [];
   // Thousands of files usually go into one folder: it is searched once, not once per file.
   const parents = new Set<string>();
   for (const operation of job.plan?.operations ?? []) {
-    const target =
-      operation.type === "copy" || operation.type === "move"
-        ? operation.to
-        : operation.type === "writeFile"
-          ? operation.path
-          : undefined;
-    if (target === undefined || target.mount !== undefined) continue;
-    const parent = target.parent();
-    if (parent !== undefined && !parents.has(parent.toString())) {
-      parents.add(parent.toString());
-      places.push({ dir: parent, deep: false });
+    if (!WRITES_PARTIALS.has(operation.type)) continue;
+    for (const target of operationTargets(operation)) {
+      if (target.mount !== undefined) continue;
+      const parent = target.parent();
+      if (parent !== undefined && !parents.has(parent.toString())) {
+        parents.add(parent.toString());
+        places.push({ dir: parent, deep: false });
+      }
+      if (operation.type !== "writeFile") places.push({ dir: target, deep: true });
     }
-    if (operation.type !== "writeFile") places.push({ dir: target, deep: true });
   }
   return places;
 }
@@ -48,18 +55,19 @@ export function partialFilePlaces(job: Job): PartialFilePlace[] {
 /**
  * Removes the partial files of job `jobId` found in `places`; only names of this job are removed and
  * links are never followed. Runs in a cleanup worker, never in the server (P-8). Returns how many
- * were removed, and `complete: false` when a folder could not be read or a file not removed.
+ * were removed, and `complete: false` when a folder could not be read, a file not removed, or
+ * more than `maxVisited` entries were there.
  */
 export async function removePartialFiles(
   roots: RootRegistry,
   jobId: JobId,
   places: readonly PartialFilePlace[],
+  maxVisited = MAX_VISITED,
 ): Promise<{ readonly removed: number; readonly complete: boolean }> {
   let removed = 0;
   let complete = true;
   const failed = (error: DomainError) => {
-    // Gone, or the target was a file, which holds nothing.
-    if (error.code !== "NOT_FOUND" && error.code !== "NOT_A_DIRECTORY") complete = false;
+    if (!isGone(error)) complete = false;
   };
   let visited = 0;
   const visit = async (dir: VfsPath, deep: boolean): Promise<void> => {
@@ -76,7 +84,7 @@ export async function removePartialFiles(
     }
     for (const entry of listing.value) {
       visited += 1;
-      if (visited > MAX_VISITED) {
+      if (visited > maxVisited) {
         complete = false;
         return;
       }
@@ -95,6 +103,39 @@ export async function removePartialFiles(
     else for await (const given of givenNames(roots, dir)) await visit(given, true);
   }
   return { removed, complete };
+}
+
+/**
+ * Removes partial files of job `jobId` by their exact paths, without listing their folders. A path
+ * that holds anything else (another name, a folder) is left alone and has nothing to remove. Runs in
+ * a cleanup worker; answers like {@link removePartialFiles}.
+ */
+export async function removeExactPartialFiles(
+  roots: RootRegistry,
+  jobId: JobId,
+  files: readonly VfsPath[],
+): Promise<{ readonly removed: number; readonly complete: boolean }> {
+  let removed = 0;
+  let complete = true;
+  for (const file of files) {
+    if (file.mount !== undefined || !isPartialFileFor(file, jobId)) continue;
+    const provider = roots.provider(file.rootId);
+    if (!provider.ok) {
+      complete = false;
+      continue;
+    }
+    const entry = await provider.value.stat(file);
+    if (entry.ok && entry.value.kind === "directory") continue;
+    const result = entry.ok ? await provider.value.remove(file, { recursive: false }) : entry;
+    if (result.ok) removed += 1;
+    else if (!isGone(result.error)) complete = false;
+  }
+  return { removed, complete };
+}
+
+/** The item is gone, or its folder is a file now, which holds nothing. */
+function isGone(error: DomainError): boolean {
+  return error.code === "NOT_FOUND" || error.code === "NOT_A_DIRECTORY";
 }
 
 /** A target folder under every name it may have got: the asked one, a storable one, a numbered one. */

@@ -338,8 +338,9 @@ In this order, each a commit that passes `pnpm check`:
    directions, the route table (method, path, limits, mutating) of all 63 routes, and the functions of
    the contracts that a core calls. Those only the web client or plugins call are not ported.
 3. **`fdash-domain` complete:** `DomainError`, paths, names, plans, jobs, steps, all services. A name is
-   its bytes; the lone surrogates of TypeScript exist only in its text form. `carriedSteps`
-   and `parseStepRef` came with the merge of `perf/fs-calls` (2026-12-24).
+   its bytes; the lone surrogates of TypeScript exist only in its text form. `parseStepRef`
+   came with the merge of `perf/fs-calls` (2026-12-24); `remainingPlan` and `endedOutcome` with the
+   port of the fix of retries (C-151).
 4. **Ports:** every interface of `packages/application/src/ports/` as a trait, plus `BlockingVfs` and
    `TaskSpawner`, with the promises of the TypeScript comments. Async ports use `async-trait`, because
    they are used as `Arc<dyn Port>`. Fakes of all of them behind `testing`. Where Rust has a better

@@ -1,28 +1,30 @@
 //! Counterpart of `packages/job-runtime/src/test-support/killed-plan.ts`.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
+use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::{Arc, Mutex};
 
 use fdash_application::Question;
 use fdash_application::mounts::{RootResolver, RootResolverOptions};
 use fdash_application::ports::{
-    BlockingRoots, BlockingVfs, Clock, JobRepository as _, ListOptions, RootRegistry,
+    BlockingRoots, CancelSource, Clock, JobRepository as _, RecordedStepPageRequest,
 };
-use fdash_application::testing::{FakeArchiveFactory, FixedAccessPolicy, TestCore, TestTasks};
+use fdash_application::testing::{
+    FakeArchiveFactory, FixedAccessPolicy, InMemoryJobRepository, TestCore, TestTasks,
+};
 use fdash_application::use_cases::{UseCaseDeps, UseCases};
 use fdash_domain::{
-    ConflictPolicy, ConflictResolution, DomainError, DomainErrorCode, EntryKind, IntendedStep, Job,
-    JobId, JobProgress, JobStatus, JobStep, JobStepStatus, NewJob, Operation, Plan,
-    RecordedOutcome, RootId, StepRef, UserId, UserIdentity, VfsPath, create_plan_job,
-    is_partial_file_for,
+    ConflictPolicy, ConflictResolution, DomainError, DomainErrorCode, IntendedStep, Job, JobId,
+    JobProgress, JobStatus, JobStep, NewJob, Operation, Plan, StepRef, UserId, UserIdentity,
+    VfsPath, create_plan_job,
 };
 use fdash_job_runtime::executor::{
     ConflictAnswer, ExecutionInput, ExecutionOutcome, ExecutionReporter, RecordedSteps,
-    execute_plan,
+    WhenCancelled, execute_plan,
 };
 use fdash_json::JsonObject;
-use tokio::runtime::Builder;
+use tokio::runtime::{Builder, Runtime};
 
 use super::hooked_roots::{HookedRoots, Moment, When};
 use super::place::Place;
@@ -58,6 +60,9 @@ struct Killed;
 struct Worker {
     changes: usize,
     kill: Option<Kill>,
+    /// The change right before which the user cancels.
+    cancel_at: Option<usize>,
+    cancel: CancelSource,
 }
 
 fn watch(worker: &Mutex<Worker>, moment: Moment<'_>) {
@@ -68,6 +73,9 @@ fn watch(worker: &Mutex<Worker>, moment: Moment<'_>) {
         let mut worker = worker.lock().unwrap();
         if moment.when == When::Before {
             worker.changes += 1;
+            if worker.cancel_at == Some(worker.changes) {
+                worker.cancel.cancel();
+            }
         }
         let here = |kill: Kill| kill.at == worker.changes && kill.when == moment.when;
         worker.kill.is_some_and(here)
@@ -77,25 +85,31 @@ fn watch(worker: &Mutex<Worker>, moment: Moment<'_>) {
     }
 }
 
-#[derive(Debug, Clone)]
-enum Stored {
-    Ended(JobStep),
-    Begun(IntendedStep),
-}
-
-/// One job over several workers: every worker is killed where it is told, what it left behind is
-/// cleaned up as the server does, and the next one gets what the store holds by then. What a worker
-/// reported and no answer confirmed is lost with it, the worst case.
-#[derive(Debug)]
+/// One job over several workers: every worker is killed where it is told, what it announced and left
+/// behind is cleaned up as the server does, and the next one gets what the store holds by then. What a
+/// worker reported and no answer confirmed is lost with it, the worst case.
 pub(crate) struct KillableJob {
     roots: Arc<dyn BlockingRoots>,
-    registry: Arc<dyn RootRegistry>,
     clock: Arc<dyn Clock>,
     worker: Arc<Mutex<Worker>>,
     id: JobId,
     plan: Arc<Plan>,
     answer: Option<ConflictResolution>,
-    stored: BTreeMap<StepRef, Stored>,
+    attempt: usize,
+    /// Holds what the workers recorded.
+    jobs: Arc<InMemoryJobRepository>,
+    use_cases: UseCases,
+    /// The roots of the server do their file calls on its threads.
+    runtime: Runtime,
+}
+
+impl fmt::Debug for KillableJob {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_tuple("KillableJob")
+            .field(&self.id)
+            .finish()
+    }
 }
 
 impl KillableJob {
@@ -111,15 +125,30 @@ impl KillableJob {
             watch(&watched, moment);
             Ok(())
         };
+        let core = TestCore::new(FixedAccessPolicy::allow());
+        let resolver = RootResolver::new(RootResolverOptions {
+            registry: place.registry(),
+            factory: Arc::new(FakeArchiveFactory::new(place.clock())),
+            clock: place.clock(),
+            tasks: Arc::new(TestTasks::default()),
+            idle_grace_ms: 1,
+        });
+        let use_cases = UseCases::new(UseCaseDeps {
+            roots: place.registry(),
+            resolver,
+            ..core.deps()
+        });
         Self {
             roots: Arc::new(HookedRoots::new(place.roots(), hook)),
-            registry: place.registry(),
             clock: place.clock(),
             worker,
             id: JobId::parse("job-1").unwrap(),
             plan: Arc::new(plan_of(operations, policy)),
             answer,
-            stored: BTreeMap::new(),
+            attempt: 0,
+            jobs: core.jobs,
+            use_cases,
+            runtime: Builder::new_current_thread().build().unwrap(),
         }
     }
 
@@ -130,15 +159,25 @@ impl KillableJob {
 
     /// Runs one worker; `None` when it was killed.
     pub(crate) fn run(&mut self, kill: Option<Kill>) -> Option<ExecutionOutcome> {
-        *self.worker.lock().unwrap() = Worker { changes: 0, kill };
-        let ran = catch_unwind(AssertUnwindSafe(|| self.execute()));
-        let changes = self.changes();
-        self.worker.lock().unwrap().kill = None;
-        for id in ["media", "backup"] {
-            let vfs = self.roots.provider(&RootId::parse(id).unwrap()).unwrap();
-            remove_partials(&*vfs, vfs.root(), &self.id);
-        }
-        self.worker.lock().unwrap().changes = changes;
+        self.run_cancelled(kill, None)
+    }
+
+    /// [`KillableJob::run`] of a job that is cancelled right before the change `cancel_at` (by the user,
+    /// or by a server that restarts).
+    pub(crate) fn run_cancelled(
+        &mut self,
+        kill: Option<Kill>,
+        cancel_at: Option<usize>,
+    ) -> Option<ExecutionOutcome> {
+        self.attempt += 1;
+        *self.worker.lock().unwrap() = Worker {
+            kill,
+            cancel_at,
+            ..Worker::default()
+        };
+        let partials = Mutex::default();
+        let ran = catch_unwind(AssertUnwindSafe(|| self.execute(&partials)));
+        self.remove_partials(&partials.into_inner().unwrap());
         match ran {
             Ok(outcome) => Some(outcome),
             Err(reason) if reason.is::<Killed>() => None,
@@ -146,50 +185,63 @@ impl KillableJob {
         }
     }
 
-    fn execute(&mut self) -> ExecutionOutcome {
+    fn execute(&self, partials: &Mutex<Vec<VfsPath>>) -> ExecutionOutcome {
         let recorded = self.recorded();
+        let cancel = self.worker.lock().unwrap().cancel.clone();
         let reporter = Reporter {
-            answer: self.answer,
-            stored: Mutex::new(&mut self.stored),
+            job: self,
+            cancel: &cancel,
             unconfirmed: Mutex::default(),
+            partials,
         };
-        execute_plan(&ExecutionInput {
+        let outcome = execute_plan(&ExecutionInput {
             job_id: &self.id,
             plan: &self.plan,
             roots: &*self.roots,
             recorded_steps: &recorded,
-            signal: &fdash_application::ports::CancelSource::new().signal(),
+            continues: self.attempt > 1,
+            signal: &cancel.signal(),
             reporter: &reporter,
             clock: &*self.clock,
             verify_checksum: true,
             mounts: &HashMap::new(),
             plugins: None,
-        })
+        });
+        // A worker that ends by itself still tells everything.
+        reporter.arrive();
+        outcome
     }
 
     fn recorded(&self) -> RecordedSteps {
-        let outcome = |stored: &Stored| match stored {
-            Stored::Begun(step) => RecordedOutcome::Started {
-                target: step.target.clone(),
-                intent: step.intent.clone(),
-            },
-            Stored::Ended(step) if step.status == JobStepStatus::Skipped => {
-                RecordedOutcome::Skipped
-            }
-            Stored::Ended(_) => RecordedOutcome::Done,
+        let page = RecordedStepPageRequest {
+            whole_operations: false,
+            after: None,
+            limit: 1_000_000,
         };
-        let steps = self.stored.iter();
-        steps
-            .map(|(step_ref, stored)| (step_ref.clone(), outcome(stored)))
-            .collect()
+        let recorded = self
+            .runtime
+            .block_on(self.jobs.recorded_steps(&self.id, page));
+        let steps = recorded.unwrap().steps.into_iter();
+        steps.map(|step| (step.step_ref, step.outcome)).collect()
+    }
+
+    /// As the server does when a worker ended: only what was announced, so nothing else may be left.
+    fn remove_partials(&self, partials: &[VfsPath]) {
+        // The server's own removals are no changes of the worker.
+        let changes = self.changes();
+        self.worker.lock().unwrap().kill = None;
+        for partial in partials {
+            let vfs = self.roots.provider(partial.root_id()).unwrap();
+            if let Err(error) = vfs.remove(partial, false) {
+                assert_eq!(error.code, DomainErrorCode::NotFound);
+            }
+        }
+        self.worker.lock().unwrap().changes = changes;
     }
 
     /// The user retries the failed job (`RetryJob`): what [`KillableJob::run`] runs from now on is the
     /// new job, with the plan and the records the use case gives it.
     pub(crate) fn retry(&mut self) -> Retry {
-        // The roots of the server do their file calls on threads of the runtime.
-        let runtime = Builder::new_current_thread().build().unwrap();
-        let core = TestCore::new(FixedAccessPolicy::allow());
         let new = NewJob {
             id: self.id.clone(),
             owner_id: UserId::owner(),
@@ -200,39 +252,10 @@ impl KillableJob {
             error: Some(DomainError::new(DomainErrorCode::WorkerCrashed, "Killed")),
             ..create_plan_job(new, Arc::clone(&self.plan), None)
         };
-        let resolver = RootResolver::new(RootResolverOptions {
-            registry: Arc::clone(&self.registry),
-            factory: Arc::new(FakeArchiveFactory::new(Arc::clone(&self.clock))),
-            clock: Arc::clone(&self.clock),
-            tasks: Arc::new(TestTasks::default()),
-            idle_grace_ms: 1,
-        });
-        let use_cases = UseCases::new(UseCaseDeps {
-            roots: Arc::clone(&self.registry),
-            resolver,
-            ..core.deps()
-        });
-        let retried = runtime.block_on(async {
-            core.jobs.save(&failed).await.unwrap();
-            for stored in self.stored.values() {
-                let saved = match stored {
-                    Stored::Ended(step) => {
-                        core.jobs
-                            .save_steps(&self.id, std::slice::from_ref(step))
-                            .await
-                    }
-                    Stored::Begun(step) => {
-                        core.jobs
-                            .save_intents(&self.id, std::slice::from_ref(step))
-                            .await
-                    }
-                };
-                saved.unwrap();
-            }
-            use_cases
-                .retry_job
-                .execute(&UserIdentity::owner(), &self.id)
-                .await
+        let retried = self.runtime.block_on(async {
+            self.jobs.save(&failed).await.unwrap();
+            let owner = UserIdentity::owner();
+            self.use_cases.retry_job.execute(&owner, &self.id).await
         });
         let job = match retried {
             Ok(view) => view.job,
@@ -247,62 +270,61 @@ impl KillableJob {
                 };
             }
         };
-        self.id = JobId::parse(&format!("{}-again", self.id)).unwrap();
-        self.plan = Arc::clone(&job.plan.expect("a plan"));
-        let carried = core.jobs.intents_of(&job.id).into_iter();
-        self.stored = carried
-            .map(|step| (step.step_ref.clone(), Stored::Begun(step)))
-            .collect();
+        self.id = job.id;
+        self.plan = job.plan.expect("a plan");
         Retry::Started
     }
 }
 
 #[derive(Debug)]
 struct Reporter<'a> {
-    answer: Option<ConflictResolution>,
-    stored: Mutex<&'a mut BTreeMap<StepRef, Stored>>,
+    job: &'a KillableJob,
+    cancel: &'a CancelSource,
     unconfirmed: Mutex<Vec<JobStep>>,
+    /// Temporary files the worker announced.
+    partials: &'a Mutex<Vec<VfsPath>>,
+}
+
+impl Reporter<'_> {
+    /// What the worker sent so far reaches the store.
+    fn arrive(&self) {
+        let steps = std::mem::take(&mut *self.unconfirmed.lock().unwrap());
+        let KillableJob {
+            runtime, jobs, id, ..
+        } = self.job;
+        runtime.block_on(jobs.save_steps(id, &steps)).unwrap();
+    }
 }
 
 impl ExecutionReporter for Reporter<'_> {
     fn progress(&self, _: &JobProgress) {}
 
-    fn step_started(&self, _: &StepRef, _: Option<&VfsPath>, _: Option<&VfsPath>) {}
-
-    fn step_done(&self, step: &JobStep) {
-        if step.status != JobStepStatus::Failed {
-            self.unconfirmed.lock().unwrap().push(step.clone());
-        }
+    fn step_started(&self, _: &StepRef, _: Option<&VfsPath>, partial: Option<&VfsPath>) {
+        self.partials.lock().unwrap().extend(partial.cloned());
     }
 
-    fn steps_intended(&self, steps: &[IntendedStep]) {
-        let mut stored = self.stored.lock().unwrap();
-        for step in self.unconfirmed.lock().unwrap().drain(..) {
-            stored.insert(step.step_ref.clone(), Stored::Ended(step));
+    fn step_done(&self, step: &JobStep) {
+        self.unconfirmed.lock().unwrap().push(step.clone());
+    }
+
+    fn steps_intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled) {
+        if when_cancelled == WhenCancelled::GiveUp && self.cancel.signal().is_cancelled() {
+            return;
         }
-        for step in steps {
-            stored.insert(step.step_ref.clone(), Stored::Begun(step.clone()));
-        }
+        self.arrive();
+        let KillableJob {
+            runtime, jobs, id, ..
+        } = self.job;
+        runtime.block_on(jobs.save_intents(id, steps)).unwrap();
     }
 
     fn ask(&self, _: Question) -> Option<ConflictAnswer> {
         let apply_to_all = false;
-        self.answer.map(|resolution| ConflictAnswer {
+        self.job.answer.map(|resolution| ConflictAnswer {
             resolution,
             apply_to_all,
         })
     }
 
     fn warn(&self, _: &str, _: Option<JsonObject>) {}
-}
-
-fn remove_partials(vfs: &dyn BlockingVfs, folder: &VfsPath, job: &JobId) {
-    let listed = vfs.list(folder, &ListOptions::default()).unwrap();
-    for entry in listed.entries {
-        if entry.kind == EntryKind::Directory {
-            remove_partials(vfs, &entry.path, job);
-        } else if is_partial_file_for(&entry.path, job) {
-            vfs.remove(&entry.path, false).unwrap();
-        }
-    }
 }

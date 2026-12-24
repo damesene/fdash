@@ -98,7 +98,7 @@ output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the t
 `FDASH_TEST_WORKER_ENTRY` names another job worker for the process tests of `apps/server`: the executable
 `fdash-server` of the Rust core, so that they run unchanged with the Node server and the Rust worker.
 
-Tests with a disk that hangs, sleeps or is another device (`workerDisk` of `createIsolationCore`) load
+Tests with a disk that hangs, sleeps, is another device or holds the worker at a rename (`workerDisk` of `createIsolationCore`) load
 `apps/worker/src/test-support/disk-fixture.ts` into the Node worker. The Rust worker does the same itself, in
 `adapters/src/vfs/disk_faults.rs`, when it has the cargo feature `disk-faults` and gets the parameters in
 `FDASH_TEST_DISK`; without the feature it refuses them and the test fails. Build that worker into a folder of its

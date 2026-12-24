@@ -332,6 +332,30 @@ async fn a_batch_of_earlier_steps_keeps_the_partial_file_of_the_running_one() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn the_partial_file_a_failed_step_could_not_remove_itself_is_removed() {
+    let setup = Setup::new();
+    let mut worker = setup.start();
+    setup.media.seed_file("/out/.fdash-partial-job-1-1", "half");
+    worker.process.say(&step_started("0:", PARTIAL));
+    worker.process.say(
+        r#"{"type":"stepsDone","steps":[{"seq":1,"operationIndex":0,"ref":"0:","status":"failed","bytes":0,"errorCode":"PERMISSION_DENIED"}]}"#,
+    );
+    worker.process.say(
+        r#"{"type":"result","status":"failed","error":{"code":"PERMISSION_DENIED","message":"Held"}}"#,
+    );
+    settle().await;
+    worker.process.exit(ExitStatus::Code(0));
+    assert_event!(
+        worker.events().await.last(),
+        WorkerEvent::Exited {
+            reason: WorkerExitReason::Completed,
+            ..
+        }
+    );
+    assert!(!setup.media.exists("/out/.fdash-partial-job-1-1"));
+}
+
+#[tokio::test(start_paused = true)]
 async fn every_partial_file_of_a_step_not_reported_done_is_removed() {
     let setup = Setup::new();
     let mut worker = setup.start();

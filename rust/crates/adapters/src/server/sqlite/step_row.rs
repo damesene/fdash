@@ -8,7 +8,7 @@ use fdash_json::MAX_SAFE_INTEGER;
 use rusqlite::Row;
 
 use super::job_row::{named, natural};
-use super::step_intent_codec::begun_step;
+use super::step_intent_codec::intent_from_column;
 
 /// A step as a resume reads it. A begun step that cannot be read is given an intent that matches
 /// nothing, so the step is done again and its end is never guessed.
@@ -16,20 +16,23 @@ pub(super) fn recorded_step_from_row(row: &Row<'_>) -> rusqlite::Result<Recorded
     let step_ref = StepRef::from_recorded(row.get("ref")?);
     let status: String = row.get("status")?;
     let outcome = match status.as_str() {
-        "done" => RecordedOutcome::Done,
+        "done" => {
+            let intent: Option<String> = row.get("intent_json")?;
+            RecordedOutcome::Done {
+                target: path(row, "target")?,
+                intent: intent.and_then(|intent| intent_from_column(&intent)),
+            }
+        }
         "skipped" => RecordedOutcome::Skipped,
         // Begun, or failed with its intent kept: what it did has to be looked up.
         _ => {
             let target = path(row, "target")?.map_or_else(unreadable_target, Ok)?;
             let intent: Option<String> = row.get("intent_json")?;
-            let begun = intent.and_then(|intent| begun_step(&step_ref, &target, &intent));
-            return Ok(begun.unwrap_or_else(|| RecordedStep {
-                step_ref,
-                outcome: RecordedOutcome::Started {
-                    target,
-                    intent: unreadable_intent(),
-                },
-            }));
+            let intent = intent.and_then(|intent| intent_from_column(&intent));
+            RecordedOutcome::Started {
+                target,
+                intent: intent.unwrap_or_else(unreadable_intent),
+            }
         }
     };
     Ok(RecordedStep { step_ref, outcome })
@@ -70,6 +73,7 @@ fn unreadable_intent() -> StepIntent {
             mtime_ms: -MAX_SAFE_INTEGER,
             identity: None,
             born: None,
+            born_uncertain: false,
         },
         lookalike: false,
         emptied: false,

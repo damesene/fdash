@@ -10,25 +10,30 @@ use fdash_core_api::wire::to_path_dto;
 use fdash_json::Json;
 use tokio::time::{Instant, sleep_until};
 
+use super::cleanups::CleanupWork;
 use super::messages::log_level;
 use super::options::WorkerPoolOptions;
+use super::spawn_worker;
 use super::start_job::start_message;
-use super::{CleanupWork, spawn_worker};
 
 pub(super) fn cleanup_job(
     id: String,
     roots: Vec<WorkerRoot>,
-    work: &CleanupWork,
+    work: &[CleanupWork],
 ) -> WorkerJobCleanup {
-    let jobs = work.iter().map(|(job, places)| WorkerJobCleanupJobsItem {
-        job_id: job.to_string(),
-        places: places
-            .iter()
-            .map(|place| WorkerJobCleanupJobsItemPlacesItem {
-                dir: to_path_dto(&place.dir),
-                deep: place.deep,
-            })
-            .collect(),
+    let jobs = work.iter().map(|work| {
+        let places = work.places.iter();
+        WorkerJobCleanupJobsItem {
+            job_id: work.job_id.to_string(),
+            places: places
+                .map(|place| WorkerJobCleanupJobsItemPlacesItem {
+                    dir: to_path_dto(&place.dir),
+                    deep: place.deep,
+                })
+                .collect(),
+            files: work.files.iter().map(to_path_dto).collect(),
+            unbounded: work.unbounded,
+        }
     });
     WorkerJobCleanup {
         id,

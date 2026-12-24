@@ -1,18 +1,22 @@
 //! Counterpart of `sandboxes` in `apps/worker/src/main.ts`.
 
 use std::sync::{Mutex, PoisonError};
-use std::{mem, sync::Arc};
+use std::{mem, process, sync::Arc};
 
 use fdash_application::ports::{
     KillSignal, ManagedProcess, ProcessLauncher, ProcessSpec, StartedProcess,
 };
-use fdash_domain::{DomainError, DomainErrorCode};
+use fdash_domain::{DomainError, DomainErrorCode, JobId};
+
+/// Counterpart of `sandboxArgument` in `packages/adapters-node/src/process/left-sandboxes.ts`.
+const SANDBOX_ARG: &str = "--fdash-sandbox-of=";
 
 /// Starts the plugin sandboxes of a worker and ends them with it. A sandbox ends when its link does, but
 /// one in an endless loop never hears of it, and nobody is left to kill it once the worker is gone.
 #[derive(Debug)]
 pub(super) struct Sandboxes {
     launcher: Arc<dyn ProcessLauncher>,
+    job_id: JobId,
     state: Mutex<State>,
 }
 
@@ -23,9 +27,10 @@ struct State {
 }
 
 impl Sandboxes {
-    pub(super) fn new(launcher: Arc<dyn ProcessLauncher>) -> Self {
+    pub(super) fn new(launcher: Arc<dyn ProcessLauncher>, job_id: JobId) -> Self {
         Self {
             launcher,
+            job_id,
             state: Mutex::default(),
         }
     }
@@ -48,7 +53,11 @@ impl ProcessLauncher for Sandboxes {
             let message = "The worker is ending";
             return Err(DomainError::new(DomainErrorCode::Cancelled, message));
         }
-        let started = self.launcher.spawn(spec)?;
+        let mut spec = spec.clone();
+        // A server in Node finds it by that when this worker is killed; the Rust core ends the group.
+        let owner = format!("{SANDBOX_ARG}{}:{}", self.job_id, process::id());
+        spec.args.push(owner);
+        let started = self.launcher.spawn(&spec)?;
         state.started.push(Arc::clone(&started.process));
         Ok(started)
     }

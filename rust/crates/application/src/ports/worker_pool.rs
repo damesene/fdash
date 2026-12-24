@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use fdash_domain::{
-    DomainError, DownloadRun, IntendedStep, Job, JobProgress, JobResult, JobStep, ProviderId,
-    RootId, StepRef, UserIdentity, VfsPath, text_enum,
+    DomainError, DownloadRun, IntendedStep, Job, JobId, JobProgress, JobResult, JobStep,
+    ProviderId, RootId, StepRef, UserIdentity, VfsPath, text_enum,
 };
+use futures_util::future::BoxFuture;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::{
@@ -187,6 +188,37 @@ pub struct StartedWorker {
     pub events: UnboundedReceiver<WorkerEvent>,
 }
 
+/// The search for temporary files that `cleanup_orphans` began. It goes on whether or not anybody waits
+/// for it.
+pub struct OrphanCleanup {
+    /// Ends with the search, with whether it looked everywhere and removed all it found.
+    pub searched: BoxFuture<'static, bool>,
+}
+
+impl fmt::Debug for OrphanCleanup {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("OrphanCleanup")
+            .finish_non_exhaustive()
+    }
+}
+
+/// One of the searches that `search_again` began. It goes on whether or not anybody waits for it.
+pub struct JobSearch {
+    pub job_ids: Vec<JobId>,
+    /// Ends with the search, with whether it looked everywhere and removed all it found.
+    pub searched: BoxFuture<'static, bool>,
+}
+
+impl fmt::Debug for JobSearch {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("JobSearch")
+            .field("job_ids", &self.job_ids)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Starts and controls job worker processes. Process mechanics only: no queueing, no limits, no
 /// status changes and no persistence (those belong to `JobCoordinator`, ADR-0007).
 ///
@@ -222,9 +254,19 @@ pub trait WorkerPool: fmt::Debug + Send + Sync {
     /// workers are killed; the temporary files are removed by a worker process in the background
     /// (principle 3, brief 14 item 9), and a job of `jobs` started meanwhile waits for it, reporting
     /// progress that is `waiting` until its worker starts (R-B1).
-    async fn cleanup_orphans(&self, jobs: &[Job]);
+    async fn cleanup_orphans(&self, jobs: &[Job]) -> OrphanCleanup;
+
+    /// Searches once more for temporary files of jobs whose search did not end, now without a limit on
+    /// the entries it looks at. Answers at once, with every job in exactly one of the searches: those that
+    /// use the same roots share one, so a root that does not answer only holds up the jobs that use it.
+    /// Only a few run at a time, never two that share a root; the others wait for their turn. One of
+    /// `jobs` that runs again waits for its search, from this call on.
+    fn search_again(&self, jobs: &[Job]) -> Vec<JobSearch>;
 
     /// Removes temporary files that stayed after jobs of an earlier run had ended, in a worker process.
-    /// No job waits for it. Returns when it has ended, with whether none of them is left.
-    async fn remove_left_files(&self, left: &[LeftFiles]) -> bool;
+    /// Only a job they belong to that runs again waits for it, from this call on and not only once the
+    /// answer is polled, because it would use the same names. A file in a root that is no longer
+    /// configured cannot be reached and is only logged. The answer comes when the removal has ended,
+    /// with whether nothing is left to try again.
+    fn remove_left_files(&self, left: &[LeftFiles]) -> BoxFuture<'static, bool>;
 }

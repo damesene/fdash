@@ -8,8 +8,9 @@ use fdash_domain::{DomainError, Job, JobId, JobKind, JobStatus};
 use super::coordination::Coordination;
 use super::job_rules::{Slot, check_answer, refused, refused_in_status};
 use super::recorded_steps::StoredSteps;
-use super::running_job::{RunningJob, Worker, WorkerEvents};
+use super::running_job::{RunningJob, Worker};
 use super::state::QueuedJob;
+use super::worker_events::WorkerEvents;
 use crate::JobAnswer;
 use crate::ports::{NoRecordedSteps, WorkerStartRequest};
 

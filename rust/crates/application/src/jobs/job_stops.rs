@@ -1,15 +1,14 @@
 //! Counterpart of `packages/application/src/jobs/job-stops.ts`.
 
 use std::collections::HashSet;
-use std::sync::Arc;
 
 use fdash_domain::{
     DomainError, DownloadInterruption, JobId, JobKind, JobStatus, download_interrupted,
 };
-use futures_util::future::join_all;
+use futures_util::future::{join, join_all};
 
 use super::coordination::Coordination;
-use super::running_job::RunningJob;
+use super::running_job::Worker;
 use crate::ports::WorkerEvent;
 
 impl Coordination {
@@ -65,19 +64,16 @@ impl Coordination {
     pub(super) async fn interrupt_all(&self) {
         let workers: Vec<_> = {
             let state = self.state();
-            let workers = state.running.iter().filter_map(|entry| {
-                let handle = Arc::clone(&entry.worker.as_ref()?.handle);
-                Some((entry.job.id.clone(), handle))
-            });
+            let running = state.running.iter();
+            let workers = running.filter_map(|job| Some((job.job.id.clone(), job.worker.clone()?)));
             workers.collect()
         };
         let stopping = workers
             .iter()
-            .map(|(id, handle)| async move { (!handle.stop().await).then_some(id) });
+            .map(|(id, worker)| async move { (!self.stop_worker(id, worker).await).then_some(id) });
         let left: HashSet<_> = join_all(stopping).await.into_iter().flatten().collect();
         let running = std::mem::take(&mut self.state().running);
         for entry in running {
-            self.keep_last_steps(&entry).await;
             if left.contains(&entry.job.id) {
                 let message = "A killed worker does not end; the server stops without it";
                 let fields = [("jobId", entry.job.id.as_str().into())];
@@ -98,21 +94,33 @@ impl Coordination {
         }
     }
 
-    /// What a stopped worker reported at last. Its result no longer matters.
-    async fn keep_last_steps(&self, entry: &RunningJob) {
-        let Some(worker) = &entry.worker else { return };
-        let mut last_steps = Vec::new();
-        while let Some(event) = worker.events.take() {
-            match event {
-                WorkerEvent::StepsDone(steps) => last_steps.extend(steps),
-                WorkerEvent::Exited { left_files, .. } => {
-                    self.remember_left_files(&entry.job.id, left_files).await;
+    /// Stops a worker and handles what it still reports, in order: it may wait for its begun steps to be
+    /// stored before it ends. What else it says, its result too, no longer matters. Answers false when the
+    /// worker cannot be ended; nothing it says after that is heard.
+    async fn stop_worker(&self, id: &JobId, worker: &Worker) -> bool {
+        worker.events.claim();
+        let handle_last = async {
+            while let Some(event) = worker.events.next_claimed().await {
+                match event {
+                    WorkerEvent::StepsDone(steps) => self.record_steps(id, &steps).await,
+                    WorkerEvent::StepsIntended { batch, steps } => {
+                        self.record_intents(id, &*worker.handle, batch, &steps)
+                            .await;
+                    }
+                    WorkerEvent::Exited { left_files, .. } => {
+                        return self.remember_left_files(id, left_files).await;
+                    }
+                    _ => {}
                 }
-                _ => {}
             }
-        }
-        if !last_steps.is_empty() {
-            self.record_steps(&entry.job.id, &last_steps).await;
-        }
+        };
+        let stop = async {
+            let has_ended = worker.handle.stop().await;
+            if !has_ended {
+                worker.events.close();
+            }
+            has_ended
+        };
+        join(stop, handle_last).await.0
     }
 }

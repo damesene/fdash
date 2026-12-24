@@ -23,8 +23,6 @@ export interface KillCase {
   readonly policy?: ConflictPolicy;
   readonly answer?: ConflictResolution;
   readonly caseSensitive?: boolean;
-  /** A retry leaves out the delete of an item that an earlier step had yet to bring. */
-  readonly retryKeeps?: string;
 }
 
 export const KILL_CASES: readonly KillCase[] = [
@@ -67,7 +65,6 @@ export const KILL_CASES: readonly KillCase[] = [
   {
     name: "a moved file deleted at its new place",
     operations: [move("/media/one", "/media/other/x"), remove("/media/other/x"), remove("/media/Docs")],
-    retryKeeps: "/media/other/x",
   },
   {
     name: "a moved file over one of the same size and time",
@@ -97,6 +94,23 @@ export const KILL_CASES: readonly KillCase[] = [
     name: "answered questions",
     operations: [move("/media/Docs", "/backup/full"), copy("/media/two", "/backup/a.txt")],
     answer: "rename",
+  },
+  {
+    name: "a folder renamed after a file moved into it across devices",
+    operations: [move("/media/one", "/backup/full/one"), rename("/backup/full", "done")],
+  },
+  {
+    name: "a folder renamed after a file moved out of it across devices",
+    operations: [move("/media/Docs/a.txt", "/backup/new.txt"), rename("/media/Docs", "Papers")],
+  },
+  {
+    name: "a folder renamed after a copy into it and a rename in it",
+    operations: [
+      copy("/backup/a.txt", "/media/other/x"),
+      move("/media/one", "/media/other/one"),
+      rename("/media/other", "all"),
+      copy("/media/two", "/media/all/two"),
+    ],
   },
   {
     name: "a folder renamed to another case of its name",

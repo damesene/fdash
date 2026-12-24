@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { synchronousFsFor } from "@fdash-app/adapters-node";
 import { FakeClock, InMemoryRootRegistry, InMemoryVfs, testPath as p } from "@fdash-app/application/testing";
-import { type ConflictPolicy, type Operation, unwrap } from "@fdash-app/domain";
+import { type ConflictPolicy, domainError, err, type Operation, unwrap } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { failureOf, runPlan } from "../test-support/execute-plan.ts";
 import { type Kill, type KillableEnv, KillableJob, treeOf } from "../test-support/killed-plan.ts";
@@ -180,17 +180,66 @@ describe("other steps cut off before they began", () => {
     expect((await treeOf(env.all))["/media/a.txt"]).toBe(kept ? "symlink" : undefined);
   });
 
-  it("keeps the source when the copy is replaced after it was compared", async () => {
+  it.each([
+    ["another number", false],
+    ["the number of the copy", true],
+  ])("keeps the source when a file with %s replaced the copy after it was compared", async (_, reused) => {
     const env = inMemory();
     env.put("media", "a.txt", "ORIGINAL", TIME);
     const sync = env.backup.sync.bind(env.backup);
     env.backup.sync = async (paths) => {
+      const copy = unwrap(await env.backup.stat(TO));
       unwrap(await env.backup.remove(TO, { recursive: false }));
       env.put("backup", "a.txt", "USERFILE", TIME);
+      if (reused) env.backup.reuseIdentity("/a.txt", copy.identity ?? "");
       return sync(paths);
     };
     const run = await resumed(env, [MOVE], () => env.put("backup", "a.txt", "ORIGINAL", TIME));
     expect(failureOf(run)).toBe("IO_ERROR");
     expect(await treeOf(env.all)).toEqual(BOTH);
+  });
+
+  it("keeps the source that was replaced after it was compared", async () => {
+    const env = inMemory();
+    env.put("media", "a.txt", "ORIGINAL", TIME);
+    const sync = env.backup.sync.bind(env.backup);
+    env.backup.sync = async (paths) => {
+      const source = unwrap(await env.media.stat(FROM));
+      unwrap(await env.media.remove(FROM, { recursive: false }));
+      env.put("media", "a.txt", "USERFILE", TIME);
+      env.media.reuseIdentity("/a.txt", source.identity ?? "");
+      return sync(paths);
+    };
+    const run = await resumed(env, [MOVE], () => env.put("backup", "a.txt", "ORIGINAL", TIME));
+    expect(failureOf(run)).toBe("IO_ERROR");
+    expect((await treeOf(env.all))["/media/a.txt"]).toBe("file USERFILE");
+  });
+
+  it.each([
+    ["skip", { status: "succeeded", result: { itemsSkipped: 1 } }, "ORIGINAL"],
+    ["overwrite", { status: "succeeded" }, undefined],
+  ] as const)(
+    "lets the policy %s decide about a target that cannot be read",
+    async (policy, outcome, left) => {
+      const env = inMemory();
+      env.put("media", "a.txt", "ORIGINAL", TIME);
+      const first = await runPlan(env, [MOVE], { policy, onIntended: () => false });
+      env.put("backup", "a.txt", "ORIGINAL", TIME);
+      const read = env.backup.read.bind(env.backup);
+      env.backup.read = async (path, ...rest) =>
+        path.equals(TO) ? err(domainError("PERMISSION_DENIED", "Mode 0")) : read(path, ...rest);
+      const run = await runPlan(env, [MOVE], { policy, recorded: first.recorded });
+      expect(run.outcome).toMatchObject(outcome);
+      expect(env.media.readText("/a.txt")).toBe(left);
+    },
+  );
+
+  it("fails and removes nothing when the source cannot be read", async () => {
+    const env = inMemory();
+    env.put("media", "a.txt", "ORIGINAL", TIME);
+    env.media.read = async () => err(domainError("PERMISSION_DENIED", "Mode 0"));
+    const run = await resumed(env, [MOVE], () => env.put("backup", "a.txt", "ORIGINAL", TIME));
+    expect(failureOf(run)).toBe("PERMISSION_DENIED");
+    expect((await env.media.stat(FROM)).ok).toBe(true);
   });
 });

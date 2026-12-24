@@ -16,6 +16,7 @@ export { FsPluginAssetReader } from "./plugins/fs-plugin-asset-reader.ts";
 export { FsPluginDiscovery, type FsPluginDiscoveryOptions } from "./plugins/fs-plugin-discovery.ts";
 export { HmacUrlSigner } from "./plugins/hmac-url-signer.ts";
 export { IncomingStreams, type StreamTimers } from "./plugins/incoming-streams.ts";
+export { killLeftoverPluginHosts, PluginHostOwner } from "./plugins/leftover-plugin-hosts.ts";
 export {
   FsPluginPackageManager,
   type FsPluginPackageManagerOptions,
@@ -55,10 +56,12 @@ export { pumpToStream, streamBytes } from "./plugins/stream-bytes.ts";
 export { callVfs, isVfsCall } from "./plugins/vfs-calls.ts";
 export { ForkProcessLauncher, permissionArgs } from "./process/fork-process-launcher.ts";
 export { ForkWorkerPool, heartbeatIntervalFor, WORKER_JOB_ARG } from "./process/fork-worker-pool.ts";
+export { killLeftSandboxes, sandboxArgument } from "./process/left-sandboxes.ts";
 export {
   findWorkerOrphans,
   killProcessGroup,
   type PartialFilePlace,
+  removeExactPartialFiles,
   removePartialFiles,
 } from "./process/orphan-cleanup.ts";
 export { connectToParent } from "./process/parent-transport.ts";

@@ -67,6 +67,7 @@ mod tests {
             child_count: None,
             identity: None,
             born: None,
+            born_uncertain: false,
         }
     }
 

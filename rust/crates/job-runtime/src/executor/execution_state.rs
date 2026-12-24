@@ -14,10 +14,11 @@ use fdash_json::{Json, WireText};
 use super::conflict_resolver::ConflictAnswers;
 use super::folder_markers::FolderMarkers;
 use super::folder_views::FolderViews;
+use super::kept_sources::KeptSources;
 use super::progress_tracker::ProgressTracker;
 use super::step_window::StepWindow;
 use super::target_names::NameAnswers;
-use super::types::{ConflictAnswer, ExecutionInput};
+use super::types::{ConflictAnswer, ExecutionInput, WhenCancelled};
 
 /// Shared state of one plan execution: step numbering, progress, skips and warnings. The parts that
 /// keep something of their own have methods on it in their files.
@@ -35,6 +36,10 @@ pub(super) struct ExecutionState<'a> {
     pub(super) views: FolderViews,
     /// Marks the folder an operation writes into while its source is walked.
     pub(super) markers: FolderMarkers,
+    /// Items nothing may delete or replace, because an earlier step did not take them.
+    pub(super) kept: KeptSources<'a>,
+    /// Steps recorded as done whose result is gone.
+    pub(super) repeated: HashSet<StepRef>,
     pub(super) warnings: Vec<WireText>,
     /// Operations whose folder could not be checked against its target in the scan phase.
     pub(super) unmarked: HashSet<usize>,
@@ -50,6 +55,15 @@ pub(super) struct StartedStep {
     step_ref: StepRef,
     /// The temporary file of a step that writes; `None` also when its target is a root.
     pub(super) partial: Option<VfsPath>,
+}
+
+/// Why a step leaves its item as it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SkipReason {
+    /// The conflict policy or the user says so.
+    Chosen,
+    /// The job itself does not do it, so its source must stay.
+    Kept,
 }
 
 /// What is recorded of an ended step.
@@ -78,6 +92,8 @@ impl<'a> ExecutionState<'a> {
             window: StepWindow::default(),
             views: FolderViews::default(),
             markers: FolderMarkers::default(),
+            kept: KeptSources::new(input),
+            repeated: HashSet::new(),
             warnings: Vec::new(),
             unmarked: HashSet::new(),
             items_skipped: 0,
@@ -114,7 +130,9 @@ impl<'a> ExecutionState<'a> {
     /// Records steps before they begin (brief 7.4). `CANCELLED` when the job was cancelled meanwhile:
     /// then they may not begin.
     pub(super) fn intend(&self, steps: &[IntendedStep]) -> Result<(), DomainError> {
-        self.input.reporter.steps_intended(steps);
+        self.input
+            .reporter
+            .steps_intended(steps, WhenCancelled::GiveUp);
         self.check_cancelled()
     }
 
@@ -186,8 +204,17 @@ impl<'a> ExecutionState<'a> {
     }
 
     /// Records a step whose item stays as it is.
-    pub(super) fn skip_step(&mut self, step: &StartedStep, paths: StepPaths<'_>) {
+    pub(super) fn skip_step(
+        &mut self,
+        step: &StartedStep,
+        paths: StepPaths<'_>,
+        reason: SkipReason,
+    ) {
         self.items_skipped += 1;
+        match reason {
+            SkipReason::Chosen => self.kept.skipped(&step.step_ref),
+            SkipReason::Kept => self.kept.keep(&step.step_ref),
+        }
         self.report_end(step, JobStepStatus::Skipped, paths, 0, None);
     }
 
@@ -218,6 +245,17 @@ impl<'a> ExecutionState<'a> {
         });
     }
 
+    /// Whether `path` holds an item an earlier step did not take (`KeptSources`), so that it must stay;
+    /// then the user is told. Ask before anything deletes or replaces it.
+    pub(super) fn must_keep(&mut self, path: &VfsPath) -> bool {
+        let is_kept = self.kept.has(path);
+        if is_kept {
+            let message = "Kept, because an earlier step left it or an item in it alone, or its copy was changed or removed";
+            self.warn(message, path);
+        }
+        is_kept
+    }
+
     pub(super) fn warn(&mut self, message: &str, path: &VfsPath) {
         self.warnings.push(format!("{message}: {path}").into());
         let fields = [("path", Json::from(path.to_string()))];
@@ -241,6 +279,15 @@ pub(super) fn provider_of(
         let message = "This job cannot open the archive this path is in";
         error_at(DomainErrorCode::Unsupported, message, path)
     })
+}
+
+/// Whether the root of a path tells names of different case apart; one that cannot be asked does.
+pub(super) fn is_case_sensitive(input: &ExecutionInput<'_>, path: &VfsPath) -> bool {
+    let provider = match path.mount() {
+        None => input.roots.provider(path.root_id()).ok(),
+        Some(_) => None,
+    };
+    provider.is_none_or(|provider| provider.capabilities().case_sensitive)
 }
 
 pub(super) fn cancelled() -> DomainError {

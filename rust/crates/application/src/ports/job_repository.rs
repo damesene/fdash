@@ -32,6 +32,9 @@ pub struct JobListFilter {
 /// Where a page of recorded steps starts and how long it is (keyset paging, F-07).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordedStepPageRequest {
+    /// Only the steps of whole operations (`StepRef::is_whole_operation`), not those of the items in
+    /// them.
+    pub whole_operations: bool,
     /// The last ref of the previous page; absent for the first page.
     pub after: Option<StepRef>,
     /// Most steps in the page (at least 1).
@@ -96,6 +99,11 @@ pub trait JobRepository: fmt::Debug + Send + Sync {
         page: RecordedStepPageRequest,
     ) -> Result<RecordedStepPage, DomainError>;
 
+    /// Records every step `recorded_steps` answers for `from` as one of `to` too (a retry goes on after
+    /// them). In parts, so a job of millions of steps holds nobody up: until it returns, or after an
+    /// error, `to` may have some of them only and must not run.
+    async fn copy_recorded_steps(&self, from: &JobId, to: &JobId) -> Result<(), DomainError>;
+
     /// Appends log lines; the store caps the number kept per job.
     async fn append_logs(&self, job_id: &JobId, entries: &[JobLogEntry])
     -> Result<(), DomainError>;
@@ -114,6 +122,15 @@ pub trait JobRepository: fmt::Debug + Send + Sync {
     async fn left_files(&self) -> Result<Vec<LeftFiles>, DomainError>;
 
     async fn forget_left_files(&self, job_ids: &[JobId]) -> Result<(), DomainError>;
+
+    /// Marks stored jobs whose folders are about to be searched for temporary files. The mark goes with
+    /// the job, or with `clear_unsearched` once the search has ended.
+    async fn mark_unsearched(&self, job_ids: &[JobId]) -> Result<(), DomainError>;
+
+    /// The marked jobs, in no particular order.
+    async fn unsearched_jobs(&self) -> Result<Vec<JobId>, DomainError>;
+
+    async fn clear_unsearched(&self, job_ids: &[JobId]) -> Result<(), DomainError>;
 
     /// Removes a job with its steps and logs. Missing job: `NOT_FOUND`.
     async fn delete(&self, id: &JobId) -> Result<(), DomainError>;

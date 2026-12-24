@@ -65,7 +65,7 @@ pub use job_label::{
     JobLabel, JobLabelItems, MAX_LABEL_NAMES, draft_label, label_items, plan_label,
 };
 pub use job_retry::{
-    build_retry_plan, carried_steps, check_retryable, mark_retried, retry_conflict_policy,
+    build_retry_plan, check_retryable, mark_retried, remaining_plan, retry_conflict_policy,
 };
 pub use job_state_machine::transition_job;
 pub use job_step::{JobStep, JobStepStatus, StepRef};
@@ -79,7 +79,7 @@ pub use partial_file::{
     is_partial_file_for, is_partial_location_allowed, is_upload_temp_file_name, partial_file_name,
     upload_temp_file_name,
 };
-pub use path_key::{loose_name_key, path_contains, path_key};
+pub use path_key::{loose_name_key, loose_path_key, path_contains, path_key};
 pub use path_text::{decode_segment, encode_segment};
 pub use plan::{Plan, PlanOrigin};
 pub use plan_builder::{
@@ -99,7 +99,8 @@ pub use rendition_size_policy::{
 pub use root::{Root, RootCapabilities};
 pub use semver::{SemanticVersion, VersionRange, satisfies_range};
 pub use step_intent::{
-    BegunStep, IntendedStep, ItemMark, RecordedOutcome, RecordedStep, StepIntent,
+    IntendedStep, ItemMark, RecordedOutcome, RecordedStep, StepIntent, ended_outcome, is_same_item,
+    looks_copied,
 };
 pub use upload_job::{
     MAX_UPLOAD_ITEMS, UploadConflictPolicy, UploadFileSpec, UploadInterruption, UploadRun,

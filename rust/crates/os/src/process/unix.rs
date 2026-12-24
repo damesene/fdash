@@ -75,7 +75,7 @@ impl Child {
         self.pid.as_raw_nonzero().get().unsigned_abs()
     }
 
-    /// Waits until the process ends. Call it once, from one thread.
+    /// Waits until the process ends, and then ends what is left of its group. Call it once, from one thread.
     pub fn wait(&self) -> io::Result<ExitStatus> {
         let ended = WaitIdOptions::EXITED;
         // Seen first and collected under the lock, so that no signal goes to another process.
@@ -84,6 +84,11 @@ impl Child {
             .collected
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
+        if self.own_group {
+            // Nobody else hears that the process has gone, for example a plugin in an endless loop. Until the
+            // process is collected, its number and so its group's cannot be another one's.
+            let _nobody_left = kill_process_group(self.pid, SystemSignal::KILL);
+        }
         let status = retry_on_intr(|| waitid(WaitId::Pid(self.pid), ended))?;
         *collected = true;
         status

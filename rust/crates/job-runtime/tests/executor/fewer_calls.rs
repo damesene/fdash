@@ -130,7 +130,7 @@ fn gives_a_copy_the_time_of_the_file_it_read_and_knows_it_again_after_a_crash() 
         plan,
         RunOptions {
             policy,
-            recorded,
+            recorded: Some(recorded),
             ..RunOptions::default()
         },
     );

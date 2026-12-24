@@ -26,6 +26,8 @@ class FakeHost implements ManagedProcess {
   readonly signals: string[] = [];
   /** Ignores SIGTERM and closing the link, like a host stuck in plugin code. */
   stubborn = false;
+  /** Hangs in the kernel: not even SIGKILL ends it. */
+  stuck = false;
   readonly host: InMemoryTransport;
   readonly #link: InMemoryTransport;
   #exit: ExitListener | undefined;
@@ -62,7 +64,7 @@ class FakeHost implements ManagedProcess {
   }
   kill(signal: "SIGTERM" | "SIGKILL"): void {
     this.signals.push(signal);
-    if (signal === "SIGKILL" || !this.stubborn) this.exit(null, signal);
+    if (!this.stuck && (signal === "SIGKILL" || !this.stubborn)) this.exit(null, signal);
   }
   exit(code: number | null, signal: string | null = null): void {
     const listener = this.#exit;
@@ -456,6 +458,23 @@ describe("ForkPluginHostPool", () => {
     });
     await settle();
     expect(events).toEqual([{ type: "log", pluginId: "echo", level: "warn", message: "slow disk" }]);
+  });
+
+  it("goes on without a host that is still there after it was killed", async () => {
+    const logger = new RecordingLogger();
+    const { setTimeout, ...timers } = SYSTEM_POOL_TIMERS;
+    // Every limit passes a hundred times as fast.
+    const fast = { ...timers, setTimeout: (run: () => void, ms: number) => setTimeout(run, ms / 100) };
+    const { pool, hosts } = setup(replyAsPlugin, { logger, timers: fast, handshakeTimeoutMs: 10_000 });
+    for (const end of [() => pool.stopAll(), () => pool.kill("echo")]) {
+      await pool.activate(spec());
+      const host = hosts.at(-1);
+      if (host === undefined) throw new Error("no host");
+      Object.assign(host, { stubborn: true, stuck: true });
+      await end();
+      expect(host.signals.at(-1)).toBe("SIGKILL");
+    }
+    expect(logger.records.filter(({ message }) => message.includes("does not end"))).toHaveLength(2);
   });
 
   it("releases with deactivate and closing the link, escalating to SIGTERM and SIGKILL", async () => {

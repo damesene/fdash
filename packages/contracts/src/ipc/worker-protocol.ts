@@ -22,7 +22,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 11;
+export const WORKER_PROTOCOL_VERSION = 14;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -73,6 +73,7 @@ const StepIntentSchema = z.object({
     mtimeMs: z.number(),
     identity: z.string().optional(),
     born: z.string().optional(),
+    bornUncertain: z.literal(true).optional(),
   }),
   lookalike: z.literal(true).optional(),
   emptied: z.literal(true).optional(),
@@ -81,7 +82,14 @@ const StepIntentSchema = z.object({
 
 /** What earlier attempts recorded about a step (domain `RecordedStep`). */
 export const WorkerRecordedStepSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("done"), ref: z.string().min(1) }),
+  z.object({
+    status: z.literal("done"),
+    ref: z.string().min(1),
+    /** Where the result went, so the worker can see whether it is still there. */
+    target: VfsPathSchema.optional(),
+    /** Only of a step without a source item (a plugin's output). */
+    intent: StepIntentSchema.optional(),
+  }),
   z.object({ status: z.literal("skipped"), ref: z.string().min(1) }),
   z.object({
     status: z.literal("started"),
@@ -219,6 +227,7 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
    * the server does no bulk file I/O and starts listening at once (principle 3, P-8). `places` are
    * directories next to a target (`deep: false`) and copied or moved trees (`deep: true`); only
    * `.fdash-partial-<jobId>-*` files of each listed job are removed, links are never followed.
+   * `files` are such files by their exact paths; their folders are not listed.
    */
   z.strictObject({
     kind: z.literal("cleanup"),
@@ -229,6 +238,9 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
       z.object({
         jobId: IdSchema,
         places: z.array(z.object({ dir: VfsPathSchema, deep: z.boolean() })),
+        files: z.array(VfsPathSchema),
+        /** Look at every entry of `places`, however many there are. */
+        unbounded: z.literal(true).optional(),
       }),
     ),
   }),

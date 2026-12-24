@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { processCommandLines } from "@fdash-app/adapters-node";
+import { processCommandLines, WORKER_JOB_ARG } from "@fdash-app/adapters-node";
 import { testPath as p } from "@fdash-app/application/testing";
 import type { Core } from "@fdash-app/core-api";
 import { domainError, err, type JobId, OWNER_IDENTITY, ok, unwrap } from "@fdash-app/domain";
@@ -21,6 +21,15 @@ async function processesWith(text: string): Promise<number[]> {
   return (await processCommandLines())
     .filter(({ args }) => args.some((arg) => arg.includes(text)))
     .map(({ pid }) => pid);
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -185,6 +194,34 @@ describe.each(TEST_PLUGIN_RUNTIMES)(
 
     // A WebAssembly component has no process id and no file access to try (ADR-0037).
     if (runtime === "js") {
+      it("ends a hanging sandbox whose worker was killed, and no other one", async () => {
+        const core = await start();
+        /** The task's job and the process of its sandbox, which hears nothing any more. */
+        const hang = async () => {
+          const id = await runTask(core, "tell-and-hang");
+          const told = async () =>
+            unwrap(await core.useCases.getJob.execute(OWNER_IDENTITY, id)).job.progress.itemsTotal ?? 0;
+          await expect.poll(told, { timeout: 15_000 }).toBeGreaterThan(0);
+          await new Promise((looping) => setTimeout(looping, 200));
+          return { id, sandbox: await told() };
+        };
+        const [killed, spared] = [await hang(), await hang()];
+        const [worker] = await processesWith(`${WORKER_JOB_ARG}${killed.id}`);
+        if (worker === undefined) throw new Error("no worker");
+        try {
+          process.kill(worker, "SIGKILL");
+          const failed = await untilStatus(core, killed.id, ["failed", "succeeded"]);
+          expect(failed.job.error?.code).toBe("WORKER_CRASHED");
+          await expect.poll(() => isRunning(killed.sandbox), { timeout: 10_000 }).toBe(false);
+          expect(isRunning(spared.sandbox)).toBe(true);
+          unwrap(await core.useCases.cancelJob.execute(OWNER_IDENTITY, spared.id));
+          await untilStatus(core, spared.id, ["cancelled"], 20_000);
+        } finally {
+          for (const { sandbox } of [killed, spared])
+            if (isRunning(sandbox)) process.kill(sandbox, "SIGKILL");
+        }
+      });
+
       it("runs task code in its own process, unable to write", async () => {
         const core = await start();
         const pid = await runTask(core, "pid");

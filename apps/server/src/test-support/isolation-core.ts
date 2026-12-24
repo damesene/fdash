@@ -5,6 +5,7 @@ import {
   ForkWorkerPool,
   findWorkerOrphans,
   InProcessEventBus,
+  killLeftSandboxes,
   killProcessGroup,
   LocalRootRegistry,
   SYSTEM_POOL_TIMERS,
@@ -56,6 +57,9 @@ const DISK_FIXTURE = new URL("../../../worker/src/test-support/disk-fixture.ts",
 /** The repository, which a host reads (its code and dependencies). */
 const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
 
+/** The parameters of the disk fixture (`apps/worker/src/test-support/disk-fixture.ts`). */
+export type WorkerDisk = Readonly<Record<string, string>>;
+
 export interface IsolationCore {
   readonly core: Core;
   /** What the core and the pool logged, for diagnosing a failed test. */
@@ -75,8 +79,8 @@ export async function createIsolationCore(
     readonly heartbeatTimeoutMs?: number;
     /** Whether workers call the filesystem synchronously, as they do by default. */
     readonly synchronousFileCalls?: boolean;
-    /** Makes the disks of the workers hang, sleep or be another device: the parameters of the disk fixture. */
-    readonly workerDisk?: Readonly<Record<string, string>>;
+    /** Makes the disks of the workers bad, or holds a worker at a rename. */
+    readonly workerDisk?: WorkerDisk;
     /** Built-in plugins for the plugin isolation tests; none by default. */
     readonly builtinPluginsDir?: string;
     readonly pluginCallTimeoutMs?: number;
@@ -160,6 +164,7 @@ export async function createIsolationCore(
       synchronousFileCalls: options.synchronousFileCalls ?? true,
       findOrphans: (jobIds) => findWorkerOrphans(WORKER_ENTRY, WORKER_JOB_ARG, jobIds),
       killPid: killProcessGroup,
+      killLeftSandboxes: (jobId, workerPid) => killLeftSandboxes(PLUGIN_HOST_ENTRY, jobId, workerPid),
       pluginTasks: pluginTaskOptions(pluginWiring),
     }),
     events: new InProcessEventBus(logger),
@@ -190,7 +195,7 @@ export async function createIsolationCore(
  * How a worker with a bad disk is started. The Rust worker needs its feature `disk-faults` for it and
  * ends at once without, so no test passes on a sound disk (docs/testing.md).
  */
-function workerProcess(disk: Readonly<Record<string, string>> | undefined) {
+function workerProcess(disk: WorkerDisk | undefined) {
   const query = disk === undefined ? undefined : new URLSearchParams(disk).toString();
   if (OTHER_WORKER !== undefined) {
     // It starts plugin sandboxes with this Node.

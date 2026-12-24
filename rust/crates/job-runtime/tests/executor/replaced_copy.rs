@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use fdash_application::testing::test_path;
 use fdash_domain::{
-    ConflictPolicy, DomainErrorCode, EntryKind, IntendedStep, JobStepStatus, Operation,
+    ConflictPolicy, DomainError, DomainErrorCode, EntryKind, IntendedStep, JobStepStatus, Operation,
 };
 use fdash_job_runtime::executor::ExecutionStatus;
 
@@ -116,7 +116,7 @@ fn resumed(env: &Env, plan: &[Operation], put: impl FnOnce()) -> PlanRun {
     put();
     let options = RunOptions {
         policy: ConflictPolicy::Skip,
-        recorded: first.recorded,
+        recorded: Some(first.recorded),
         ..RunOptions::default()
     };
     run_plan(env, plan.to_vec(), options)
@@ -182,21 +182,94 @@ fn removes_a_link_only_when_the_one_at_the_target_leads_to_the_same() {
     }
 }
 
-#[test]
-fn keeps_the_source_when_the_copy_is_replaced_after_it_was_compared() {
-    let env = setup();
-    env.put("media", "/a.txt", "ORIGINAL", TIME);
+/// Before the copy is made safe the user replaces the file at `replaced`, which gets the number of the
+/// old one when `is_reused`.
+fn replaced_after_the_comparison(env: &Env, replaced: &'static str, is_reused: bool) -> PlanRun {
+    env.put_at("/media/a.txt", "ORIGINAL", TIME);
     let below = env.clone();
     let hooked = env.hooked(move |moment| {
         if moment.call == Call::Sync && moment.when == When::Before {
-            below.remove("/backup/a.txt");
-            below.put("backup", "/a.txt", "USERFILE", TIME);
+            let old = below.stat(replaced).identity.unwrap();
+            below.remove(replaced);
+            below.put_at(replaced, "USERFILE", TIME);
+            if is_reused {
+                below.reuse_identity(replaced, &old);
+            }
         }
         Ok(())
     });
-    let run = resumed(&hooked, &move_file(), || {
-        env.put("backup", "/a.txt", "ORIGINAL", TIME);
-    });
+    resumed(&hooked, &move_file(), || {
+        env.put_at("/backup/a.txt", "ORIGINAL", TIME);
+    })
+}
+
+#[test]
+fn keeps_the_source_when_the_copy_is_replaced_after_it_was_compared() {
+    for is_reused in [false, true] {
+        let env = setup();
+        let run = replaced_after_the_comparison(&env, "/backup/a.txt", is_reused);
+        assert_eq!(run.failure(), Some(DomainErrorCode::IoError));
+        assert_eq!(env.tree(), both());
+    }
+}
+
+#[test]
+fn keeps_the_source_that_was_replaced_after_it_was_compared() {
+    let env = setup();
+    let run = replaced_after_the_comparison(&env, "/media/a.txt", true);
     assert_eq!(run.failure(), Some(DomainErrorCode::IoError));
-    assert_eq!(env.tree(), both());
+    assert_eq!(env.tree()["/media/a.txt"], "file USERFILE");
+}
+
+/// `env` where the file at `path` cannot be read.
+fn without_reading(env: &Env, path: &'static str) -> Env {
+    env.hooked(move |moment| {
+        if moment.call == Call::Read && moment.path == &test_path(path) {
+            let code = DomainErrorCode::PermissionDenied;
+            return Err(DomainError::new(code, "Mode 0"));
+        }
+        Ok(())
+    })
+}
+
+#[test]
+fn lets_the_policy_decide_about_a_target_that_cannot_be_read() {
+    for (policy, skipped, left) in [
+        (ConflictPolicy::Skip, 1, Some("ORIGINAL")),
+        (ConflictPolicy::Overwrite, 0, None),
+    ] {
+        let env = setup();
+        env.put_at("/media/a.txt", "ORIGINAL", TIME);
+        let options = RunOptions {
+            policy,
+            on_intended: &|_: &[IntendedStep]| false,
+            ..RunOptions::default()
+        };
+        let first = run_plan(&env, move_file(), options);
+        env.put_at("/backup/a.txt", "ORIGINAL", TIME);
+        let options = RunOptions {
+            policy,
+            recorded: Some(first.recorded),
+            ..RunOptions::default()
+        };
+        let run = run_plan(
+            &without_reading(&env, "/backup/a.txt"),
+            move_file(),
+            options,
+        );
+        assert!(run.succeeded(), "{run:?}");
+        assert_eq!(run.skipped(), skipped);
+        assert_eq!(env.media.read_text("/a.txt").as_deref(), left);
+    }
+}
+
+#[test]
+fn fails_and_removes_nothing_when_the_source_cannot_be_read() {
+    let env = setup();
+    env.put_at("/media/a.txt", "ORIGINAL", TIME);
+    let run = resumed(&without_reading(&env, "/media/a.txt"), &move_file(), || {
+        env.put_at("/backup/a.txt", "ORIGINAL", TIME);
+    });
+    assert_eq!(run.failure(), Some(DomainErrorCode::PermissionDenied));
+    assert!(env.media.exists("/a.txt"));
 }

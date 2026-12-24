@@ -38,13 +38,15 @@ impl Child {
         self.pid
     }
 
-    /// Waits until the process ends. Call it once, from one thread.
+    /// Waits until the process ends, and then ends what it started. Call it once, from one thread.
     pub fn wait(&self) -> io::Result<ExitStatus> {
         let process = self.process.as_raw_handle();
         // SAFETY: the handle is open as long as `self`.
         if unsafe { WaitForSingleObject(process, INFINITE) } == WAIT_FAILED {
             return Err(io::Error::last_os_error());
         }
+        // What is left of the job; the handle names no other one.
+        let _nobody_left = self.job.end_processes();
         let mut code = 0;
         // SAFETY: the handle is open, and `code` outlives the call.
         if unsafe { GetExitCodeProcess(process, &raw mut code) } == 0 {

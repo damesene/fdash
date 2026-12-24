@@ -7,7 +7,7 @@ use tokio::sync::watch;
 use super::handle::{Command, WorkerLink};
 use super::supervised_worker::SupervisedWorker;
 
-/// Opens when the startup cleanup worker has ended.
+/// Opens when a cleanup worker has ended.
 #[derive(Debug, Clone)]
 pub(super) struct Gate(watch::Receiver<()>);
 
@@ -21,12 +21,14 @@ impl Gate {
         self.0.has_changed().is_err()
     }
 
-    pub(super) async fn opened(mut self) {
-        while self.0.changed().await.is_ok() {}
+    pub(super) async fn all_opened(gates: Vec<Self>) {
+        for mut gate in gates {
+            while gate.0.changed().await.is_ok() {}
+        }
     }
 }
 
-/// Starts a job's worker only when `opened` returns (P-8): a job resumed while the cleanup worker still
+/// Starts a job's worker only when `opened` returns (P-8): a job resumed while a cleanup worker still
 /// removes its old partial files must not write partial files of the same names meanwhile, and none
 /// starts beside its worker from a previous run ([`super::LeftoverWorkers`]). Until then
 /// a cancel or a kill ends the job at once without a process, with the events a worker would send

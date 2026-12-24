@@ -97,6 +97,23 @@ impl WatchedRoot {
         self.call(disk_use, folder, call)
     }
 
+    /// Makes a rename between items with these names.
+    #[cfg_attr(
+        not(feature = "disk-faults"),
+        expect(
+            unused_variables,
+            clippy::unused_self,
+            reason = "only a simulated disk stops at a rename"
+        )
+    )]
+    pub(crate) fn rename<T>(&self, names: [&OsStr; 2], rename: impl FnOnce() -> T) -> T {
+        #[cfg(feature = "disk-faults")]
+        if let Some((faults, _)) = self.faults.get() {
+            return faults.rename(names, rename);
+        }
+        rename()
+    }
+
     /// Tells that `folder` was made.
     pub(crate) fn made(&self, folder: &Path) {
         self.disk().made(folder, self.started.elapsed());

@@ -18,8 +18,27 @@ pub(super) struct Node {
     /// What `Entry::identity` says; a filesystem may give a new item the number of a deleted one.
     pub(super) identity: Mutex<String>,
     /// Its own, whatever identity it has.
-    pub(super) born: u64,
+    born: u64,
+    /// When it was changed after it was made, on the scale of `born`; 0: never.
+    changed: AtomicU64,
     pub(super) kind: NodeKind,
+}
+
+/// Counts what happens to items: their creation and change times.
+static LAST_EVENT: AtomicU64 = AtomicU64::new(0);
+
+fn next_event() -> u64 {
+    LAST_EVENT.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+/// How a filesystem tells creation times.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreationTimes {
+    Certain,
+    /// Equal to the change time and so uncertain for an item written at once (ext4, NTFS).
+    UntilChanged,
+    /// The change time in their place.
+    None,
 }
 
 #[derive(Debug)]
@@ -50,13 +69,38 @@ pub(super) struct Child {
 
 impl Node {
     pub(super) fn new(kind: NodeKind) -> Arc<Self> {
-        static LAST: AtomicU64 = AtomicU64::new(0);
-        let born = LAST.fetch_add(1, Ordering::Relaxed) + 1;
+        let born = next_event();
         Arc::new(Self {
             identity: Mutex::new(format!("memory:{born}")),
             born,
+            changed: AtomicU64::new(0),
             kind,
         })
+    }
+
+    /// The same item with another content.
+    pub(super) fn edited(&self, kind: NodeKind) -> Arc<Self> {
+        Arc::new(Self {
+            identity: Mutex::new(lock(&self.identity).clone()),
+            born: self.born,
+            changed: AtomicU64::new(next_event()),
+            kind,
+        })
+    }
+
+    /// It was renamed or got another time, as a filesystem's change time tells.
+    pub(super) fn mark_changed(&self) {
+        self.changed.store(next_event(), Ordering::Relaxed);
+    }
+
+    /// `Entry::born` and `Entry::born_uncertain`.
+    pub(super) fn born(&self, times: CreationTimes) -> (String, bool) {
+        let changed = self.changed.load(Ordering::Relaxed);
+        match times {
+            CreationTimes::None => (changed.max(self.born).to_string(), true),
+            CreationTimes::UntilChanged => (self.born.to_string(), changed == 0),
+            CreationTimes::Certain => (self.born.to_string(), false),
+        }
     }
 
     pub(super) fn directory(mtime_ms: i64) -> Arc<Self> {
@@ -85,6 +129,7 @@ impl Node {
             child_count: None,
             identity: None,
             born: None,
+            born_uncertain: false,
         };
         match &self.kind {
             NodeKind::File {

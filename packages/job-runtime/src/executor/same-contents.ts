@@ -12,28 +12,44 @@ const NEVER: CancellationSignal = {
   removeEventListener: () => undefined,
 };
 
+export interface Comparison {
+  readonly same: boolean;
+  /** Why the copy could not be read, so nothing is known about its contents. */
+  readonly unreadable?: DomainError;
+}
+
 /**
  * Whether two items hold the same: files the same bytes, by checksum, links the same target. A link
  * without a known target and any other kind of item are never the same, because nothing shows it.
  * A cancelled job still compares the files of a group, a few megabytes, so that none stays in both
- * places; only a large file is left as it is, because the user would wait for its checksum.
+ * places; only a large file is left as it is, because the user would wait for its checksum. An error
+ * is one of reading `source`; a `copy` that cannot be read answers `unreadable`, which proves nothing.
  */
 export async function sameContents(
   state: ExecutionState,
-  one: Entry,
-  other: Entry,
-): Promise<Result<boolean, DomainError>> {
-  if (one.kind !== other.kind) return ok(false);
-  if (one.kind === "symlink") {
-    const target = one.symlink?.target;
-    return ok(target !== undefined && other.symlink?.target?.equals(target) === true);
+  source: Entry,
+  copy: Entry,
+): Promise<Result<Comparison, DomainError>> {
+  if (source.kind !== copy.kind) return ok({ same: false });
+  if (source.kind === "symlink") {
+    const target = source.symlink?.target;
+    return ok({ same: target !== undefined && copy.symlink?.target?.equals(target) === true });
   }
-  if (one.kind !== "file" || one.size !== other.size) return ok(false);
-  const signal = (one.size ?? 0) <= GROUP_BYTES ? NEVER : state.input.signal;
-  const first = await checksumOf(state, one.path, signal);
-  if (!first.ok) return first;
-  const second = await checksumOf(state, other.path, signal);
-  return second.ok ? ok(first.value === second.value) : second;
+  if (source.kind !== "file" || source.size !== copy.size) return ok({ same: false });
+  const signal = (source.size ?? 0) <= GROUP_BYTES ? NEVER : state.input.signal;
+  const wanted = await checksumOf(state, source.path, signal);
+  return wanted.ok ? compareWith(state, copy, wanted.value, signal) : wanted;
+}
+
+async function compareWith(
+  state: ExecutionState,
+  copy: Entry,
+  wanted: string,
+  signal: CancellationSignal,
+): Promise<Result<Comparison, DomainError>> {
+  const found = await checksumOf(state, copy.path, signal);
+  if (found.ok) return ok({ same: found.value === wanted });
+  return found.error.code === "CANCELLED" ? found : ok({ same: false, unreadable: found.error });
 }
 
 /** Whether `entry` is a file with exactly this content, a small one from the plan. */
@@ -44,9 +60,8 @@ export async function hasContent(
 ): Promise<Result<boolean, DomainError>> {
   if (entry.kind !== "file" || entry.size !== content.byteLength) return ok(false);
   const wanted = await sha256(single(content), NEVER);
-  if (!wanted.ok) return wanted;
-  const found = await checksumOf(state, entry.path, NEVER);
-  return found.ok ? ok(found.value === wanted.value) : found;
+  const compared = wanted.ok ? await compareWith(state, entry, wanted.value, NEVER) : wanted;
+  return compared.ok ? ok(compared.value.same) : compared;
 }
 
 async function checksumOf(

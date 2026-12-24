@@ -12,6 +12,12 @@ import {
 
 /** How long the incoming bytes of a peer that went away may take to end (see `#peerGone`). */
 const DRAIN_TIMEOUT_MS = 5_000;
+/**
+ * What may be read above `MAX_BUFFERED_BYTES` once the peer is gone. All it can have left is what the
+ * pipe holds (hundreds of KiB) and the chunks it was writing, so only a peer that goes on writing
+ * after it closed its JSON side reaches this.
+ */
+const LAST_BYTES = MAX_BUFFERED_BYTES;
 
 /** How the JSON side of a link is reached (fork IPC here; stdio lines in another adapter). */
 export interface JsonChannel {
@@ -37,6 +43,8 @@ export class StreamTransport implements MessageTransport {
   readonly #decoder: FrameDecoder;
   #nextId = 1;
   #buffered = 0;
+  /** Unread bytes above which the input is paused. */
+  #mostBuffered = MAX_BUFFERED_BYTES;
   #disconnected = false;
   /** The peer's JSON side is gone; its bytes may still be on the way in (see {@link #peerGone}). */
   #closing = false;
@@ -156,8 +164,10 @@ export class StreamTransport implements MessageTransport {
 
   /** Frames are parsed without copying payload ({@link FrameDecoder}). */
   #receive(chunk: Buffer): void {
+    // Its streams have failed; more of their bytes would look like new streams.
+    if (this.#disconnected) return;
     this.#decoder.push(chunk);
-    if (this.#buffered > MAX_BUFFERED_BYTES) {
+    if (this.#buffered > this.#mostBuffered) {
       this.#in.pause();
     }
   }
@@ -176,7 +186,11 @@ export class StreamTransport implements MessageTransport {
 
   #consumed(bytes: number): void {
     this.#buffered -= bytes;
-    if (this.#buffered <= MAX_BUFFERED_BYTES / 2 && this.#in.isPaused()) {
+    this.#resumeInput();
+  }
+
+  #resumeInput(): void {
+    if (this.#buffered <= this.#mostBuffered - MAX_BUFFERED_BYTES / 2 && this.#in.isPaused()) {
       this.#in.resume();
     }
   }
@@ -197,8 +211,9 @@ export class StreamTransport implements MessageTransport {
    * The JSON channel closed (the peer exited or closed the link). JSON and bytes travel on
    * independent pipes, so frames the peer wrote before it went may still be unread: the link ends
    * only when the incoming byte pipe has ended too, and every stream that completed on it before
-   * still completes. Nothing is sent any more. A pipe that does not end (a stream nobody reads holds
-   * it paused) ends the link after {@link DRAIN_TIMEOUT_MS}.
+   * still completes, however slow its reader is: the pipe is read on although much is unread
+   * ({@link LAST_BYTES}). Nothing is sent any more. A pipe that does not end (something the peer
+   * started holds it open) ends the link after {@link DRAIN_TIMEOUT_MS}.
    */
   #peerGone(): void {
     if (this.#disconnected || this.#closing) return;
@@ -207,6 +222,8 @@ export class StreamTransport implements MessageTransport {
       return;
     }
     this.#closing = true;
+    this.#mostBuffered += LAST_BYTES;
+    this.#resumeInput();
     this.#out.end();
     setTimeout(() => this.#disconnect(), DRAIN_TIMEOUT_MS).unref();
   }
@@ -220,6 +237,8 @@ export class StreamTransport implements MessageTransport {
     // (a child's file stream on its descriptor), which only an end of file ends, and a process
     // with such a read pending cannot exit.
     this.#out.end();
+    // Nobody reads it any more: a pipe left paused would stay open for good.
+    this.#in.destroy();
     for (const queue of this.#incoming.values()) {
       queue.finish(new Error("Transport disconnected"));
     }
