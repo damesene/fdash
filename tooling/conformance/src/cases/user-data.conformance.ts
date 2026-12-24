@@ -39,6 +39,18 @@ describe("the user's settings", () => {
     const again = UserSettingsResponseSchema.parse(await (await core().request("/me/settings")).json());
     expect(again).toEqual(after);
   });
+
+  it("lose the home folder when it is set to null", async () => {
+    const patch = async (homeFolder: unknown) => {
+      const read = await core().request("/me/settings");
+      const { revision } = UserSettingsResponseSchema.parse(await read.json());
+      const changed = await change(core(), "PATCH", "/me/settings", { homeFolder }, basedOn(revision));
+      expect(changed.status).toBe(200);
+      return UserSettingsResponseSchema.parse(await changed.json()).settings;
+    };
+    expect((await patch(inMedia("Movies"))).homeFolder).toEqual(inMedia("Movies"));
+    expect(await patch(null)).not.toHaveProperty("homeFolder");
+  });
 });
 
 describe("data of a feature", () => {
