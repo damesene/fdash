@@ -3,7 +3,7 @@
 
 use std::slice;
 
-use fdash_adapters::server::MAX_LOG_LINES_PER_JOB;
+use fdash_adapters::server::{MAX_LOG_LINES_PER_JOB, STEPS_PER_COPY};
 use fdash_application::ports::{
     JobListFilter, JobLogEntry, JobOwner, JobRepository, LeftFiles, LogLevel, RecordedStepPage,
     RecordedStepPageRequest,
@@ -36,6 +36,28 @@ fn step(seq: u64, file: &str, status: JobStepStatus) -> JobStep {
         status,
         bytes: 10,
         error_code: None,
+    }
+}
+
+/// The step of the whole operation `index`, about to begin.
+fn intended(index: usize) -> IntendedStep {
+    IntendedStep {
+        operation_index: index,
+        step_ref: StepRef::new(index, &[]),
+        source: path(&format!("/media/{index}")),
+        target: path(&format!("/media/out/{index}")),
+        intent: StepIntent {
+            source: ItemMark {
+                kind: EntryKind::File,
+                size: Some(1),
+                mtime_ms: 5,
+                identity: None,
+                born: None,
+            },
+            lookalike: false,
+            emptied: false,
+            copied: false,
+        },
     }
 }
 
@@ -124,6 +146,7 @@ fn a_job_of_an_unknown_kind_or_status_is_left_out_with_a_warning_and_stays_as_it
                 job_id: job.id,
             };
             db.jobs.save_left_files(&left).await.unwrap();
+            db.jobs.mark_unsearched(&[left.job_id]).await.unwrap();
         }
         db.execute("UPDATE jobs SET kind = 'later' WHERE id = 'kind'");
         db.execute("UPDATE jobs SET status = 'later' WHERE id = 'status'");
@@ -157,6 +180,8 @@ fn a_job_of_an_unknown_kind_or_status_is_left_out_with_a_warning_and_stays_as_it
         let left = db.jobs.left_files().await.unwrap();
         let owners: Vec<_> = left.iter().map(|left| left.job_id.as_str()).collect();
         assert_eq!(owners, ["known"]);
+        let unsearched = db.jobs.unsearched_jobs().await.unwrap();
+        assert_eq!(unsearched, [id("known")]);
         assert_eq!(db.jobs.prune(100).await.unwrap(), 1);
         let rows: i64 = db.value("SELECT count(*) FROM jobs WHERE 'later' IN (kind, status)");
         assert_eq!(rows, 2);
@@ -184,6 +209,95 @@ fn files_a_job_left_behind_are_kept_after_the_job_is_removed_until_they_are_forg
         assert_eq!(db.jobs.left_files().await.unwrap(), [first, second.clone()]);
         db.jobs.forget_left_files(&[id("j1")]).await.unwrap();
         assert_eq!(db.jobs.left_files().await.unwrap(), [second]);
+    });
+}
+
+#[test]
+fn the_mark_of_a_job_still_to_be_searched_is_kept_until_it_is_cleared_or_the_job_removed() {
+    run(async {
+        let db = JobDatabase::new();
+        let ids = ["j1", "j2", "j3"].map(id);
+        for id in &ids {
+            db.jobs.save(&plan_job(id.as_str())).await.unwrap();
+        }
+        let with_unknown = [&ids[..], &[id("unknown")]].concat();
+        db.jobs.mark_unsearched(&with_unknown).await.unwrap();
+        db.jobs.mark_unsearched(&ids[..1]).await.unwrap();
+        // Saving the job again, as when it is resumed and ends, does not lose it.
+        db.jobs
+            .save(&finished("j1", JobStatus::Failed, 5))
+            .await
+            .unwrap();
+        let mut marked = db.jobs.unsearched_jobs().await.unwrap();
+        marked.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+        assert_eq!(marked, ids);
+        db.jobs.clear_unsearched(&ids[1..2]).await.unwrap();
+        db.jobs.delete(&ids[2]).await.unwrap();
+        assert_eq!(db.jobs.unsearched_jobs().await.unwrap(), ids[..1]);
+    });
+}
+
+#[test]
+fn a_retry_gets_every_step_a_resume_would_read() {
+    run(async {
+        let db = JobDatabase::new();
+        let (from, to) = (id("j1"), id("j2"));
+        db.jobs.save(&plan_job("j1")).await.unwrap();
+        let ended = |index: usize, status| JobStep {
+            operation_index: index,
+            step_ref: StepRef::new(index, &[]),
+            source: None,
+            target: None,
+            ..step(index as u64 + 1, "x", status)
+        };
+        let intents = [intended(2), intended(3)];
+        db.jobs.save_intents(&from, &intents).await.unwrap();
+        let ended = [
+            ended(0, JobStepStatus::Done),
+            ended(1, JobStepStatus::Skipped),
+            ended(3, JobStepStatus::Failed),
+            // This one failed before its intent was stored, so it did nothing.
+            ended(4, JobStepStatus::Failed),
+        ];
+        db.jobs.save_steps(&from, &ended).await.unwrap();
+        // Without the job itself nothing is stored.
+        let copied = db.jobs.copy_recorded_steps(&from, &to).await;
+        assert_eq!(code(&copied), Some(DomainErrorCode::IoError));
+        db.jobs.save(&plan_job("j2")).await.unwrap();
+        db.jobs.copy_recorded_steps(&from, &to).await.unwrap();
+        let page = db.jobs.recorded_steps(&to, first_page(10)).await.unwrap();
+        let of_failed = db.jobs.recorded_steps(&from, first_page(10)).await;
+        assert_eq!(page, of_failed.unwrap());
+        let begun = |step: &RecordedStep| matches!(step.outcome, RecordedOutcome::Started { .. });
+        let begun: Vec<bool> = page.steps.iter().map(begun).collect();
+        assert_eq!(begun, [false, false, true, true]);
+        // A begun step is no ended one of the new job.
+        let steps = db.jobs.steps(&to).await.unwrap();
+        assert_eq!(steps, ended[..2]);
+    });
+}
+
+#[test]
+fn a_retry_gets_the_steps_of_a_large_job_in_parts() {
+    run(async {
+        let db = JobDatabase::new();
+        let (from, to) = (id("j1"), id("j2"));
+        for id in ["j1", "j2"] {
+            db.jobs.save(&plan_job(id)).await.unwrap();
+        }
+        for count in [STEPS_PER_COPY, STEPS_PER_COPY * 2 + 1] {
+            let steps = (0..count as u64).map(|seq| JobStep {
+                source: None,
+                target: None,
+                ..step(seq, &format!("f{seq}"), JobStepStatus::Done)
+            });
+            let steps: Vec<JobStep> = steps.collect();
+            db.jobs.save_steps(&from, &steps).await.unwrap();
+            db.jobs.copy_recorded_steps(&from, &to).await.unwrap();
+            assert_eq!(db.jobs.steps(&to).await.unwrap(), steps);
+            db.jobs.delete(&to).await.unwrap();
+            db.jobs.save(&plan_job("j2")).await.unwrap();
+        }
     });
 }
 
@@ -286,8 +400,12 @@ fn steps_are_recorded_once_per_ref_and_the_completed_ones_are_given_to_a_resume(
             step_ref: StepRef::from_recorded(text.to_owned()),
             outcome,
         };
-        let a = recorded("0:a", RecordedOutcome::DONE);
-        let b = recorded("0:b", RecordedOutcome::DONE);
+        let done = RecordedOutcome::Done {
+            target: Some(path("/backup").child(&byte_name())),
+            intent: None,
+        };
+        let a = recorded("0:a", done.clone());
+        let b = recorded("0:b", done);
         let c = recorded("0:c", RecordedOutcome::Skipped);
         let page = async |after: Option<&RecordedStep>, limit| {
             let after = after.map(|step| step.step_ref.clone());
@@ -305,9 +423,25 @@ fn steps_are_recorded_once_per_ref_and_the_completed_ones_are_given_to_a_resume(
         assert_eq!(page(None, 10).await, expected(&[&a, &b, &c], false));
         assert_eq!(page(None, 2).await, expected(&[&a, &b], true));
         assert_eq!(page(Some(&b), 2).await, expected(&[&c], false));
+        let whole = JobStep {
+            operation_index: 1,
+            step_ref: StepRef::new(1, &[]),
+            source: None,
+            target: None,
+            ..step(5, "x", JobStepStatus::Done)
+        };
+        let saved = slice::from_ref(&whole);
+        db.jobs.save_steps(&job, saved).await.unwrap();
+        let request = RecordedStepPageRequest {
+            whole_operations: true,
+            ..first_page(1)
+        };
+        let found = db.jobs.recorded_steps(&job, request).await.unwrap();
+        let one = recorded("1:", RecordedOutcome::DONE);
+        assert_eq!(found, expected(&[&one], false));
         let steps = db.jobs.steps(&job).await.unwrap();
         let [[_, b], [a, c]] = batches;
-        assert_eq!(steps, [b, a, c]);
+        assert_eq!(steps, [b, a, c, whole]);
     });
 }
 
@@ -408,8 +542,40 @@ fn what_a_step_was_about_to_do_is_kept_until_the_step_ends() {
             .save_steps(&job, slice::from_ref(&done))
             .await
             .unwrap();
-        assert_eq!(recorded().await, RecordedOutcome::DONE);
+        assert!(recorded().await.is_done());
         assert_eq!(db.jobs.steps(&job).await.unwrap(), [done]);
+    });
+}
+
+#[test]
+fn a_done_step_keeps_what_it_was_about_to_do_only_when_it_had_no_source() {
+    run(async {
+        let db = JobDatabase::new();
+        let job = id("j1");
+        db.jobs.save(&plan_job("j1")).await.unwrap();
+        let begun = intended(0);
+        for (source, kept) in [
+            // Its result can be compared with nothing else later.
+            (None, Some(begun.intent.clone())),
+            (Some(begun.source.clone()), None),
+        ] {
+            let intents = slice::from_ref(&begun);
+            db.jobs.save_intents(&job, intents).await.unwrap();
+            let done = JobStep {
+                step_ref: begun.step_ref.clone(),
+                source,
+                target: Some(begun.target.clone()),
+                ..step(1, "x", JobStepStatus::Done)
+            };
+            db.jobs.save_steps(&job, &[done]).await.unwrap();
+            let page = db.jobs.recorded_steps(&job, first_page(10)).await.unwrap();
+            let [step] = <[_; 1]>::try_from(page.steps).unwrap();
+            let expected = RecordedOutcome::Done {
+                target: Some(begun.target.clone()),
+                intent: kept,
+            };
+            assert_eq!(step.outcome, expected);
+        }
     });
 }
 

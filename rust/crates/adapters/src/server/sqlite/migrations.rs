@@ -138,6 +138,11 @@ pub(super) const MIGRATIONS: &[&str] = &[
        path TEXT NOT NULL,
        PRIMARY KEY (job_id, path)
      );",
+    // 9 -> 10: jobs whose folders are still to be searched for temporary files, because the search was
+    // cut off. The places come from the job's plan, so the mark goes with the job.
+    "CREATE TABLE job_unsearched (
+       job_id TEXT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE
+     );",
 ];
 
 /// Brings the schema to the latest version; a database newer than this build is refused.
@@ -280,12 +285,12 @@ mod tests {
         }
         let connection = Connection::open(&file).unwrap();
         let version = connection.query_row("SELECT version FROM schema_meta", [], |row| row.get(0));
-        assert_eq!(version, Ok(9));
+        assert_eq!(version, Ok(10));
         connection
             .execute("UPDATE schema_meta SET version = 99", [])
             .unwrap();
         let refused = open(&file).unwrap_err().to_string();
-        let expected = "fdash.db has schema version 99, newer than this fdash build reads (9)";
+        let expected = "fdash.db has schema version 99, newer than this fdash build reads (10)";
         assert_eq!(refused, expected);
     }
 
