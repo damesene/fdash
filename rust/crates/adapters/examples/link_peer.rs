@@ -109,6 +109,15 @@ fn main() -> io::Result<ExitCode> {
                 let written = link.close_and_wait(Duration::from_secs(5));
                 return Ok(ExitCode::from(if written { 0 } else { 4 }));
             }
+            LinkEvent::Message(message) if is_type(&message, "vanish") => {
+                for _ in 0..REPORTS {
+                    link.send("{\"type\":\"report\"}".to_owned());
+                }
+                link.send("{\"type\":\"last\"}".to_owned());
+                let sent = link.wait_until_sent();
+                // At once, as if it was killed: nothing more is written.
+                std::process::exit(if sent { 0 } else { 4 });
+            }
             LinkEvent::Message(message) => {
                 link.send(format!(
                     "{{\"type\":\"echo\",\"message\":{}}}",

@@ -33,6 +33,13 @@ kills the worker as in Node. The call that may have to wake a disk (`AwakeDisk`,
 not marked. Of a large file only the first 256 KiB are. The process tests make such disks with the cargo feature
 `disk-faults` ([testing](../testing.md)), which no other build has.
 
+## Messages before the disk changes
+
+A thread writes the messages of a link, so one that was sent may still wait when the worker is killed. The
+partial file a step is about to make and the steps about to begin are different: `Outbox::send`
+(`comes_before_the_disk`) returns only when they are in the pipe, where they outlive the worker. The job's
+own thread then writes what waits (`MessageQueue`), which is faster than waking the other one.
+
 ## Limits
 
 The job's thread has a stack of 64 MiB, because the executor goes down a tree by recursion.

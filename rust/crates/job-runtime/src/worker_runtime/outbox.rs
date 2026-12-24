@@ -24,6 +24,9 @@ impl Outbox {
     /// Sends a message. On a closed link it is lost: the job is about to be cancelled.
     pub fn send(&self, message: &WorkerToSupervisor) {
         self.send_text(message.to_json_text(), false);
+        if comes_before_the_disk(message) {
+            let _closed = self.link.wait_until_sent();
+        }
     }
 
     /// Sends the last message of this worker.
@@ -51,5 +54,89 @@ impl Outbox {
             message: message.into(),
             fields,
         }));
+    }
+}
+
+/// Whether the supervisor must get the message even if the worker is killed as soon as it goes on. What a
+/// later attempt or the clean-up relies on is on its way before the disk changes: a partial file nobody
+/// has heard of stays for good, and a step nobody has heard of is judged as if it had never begun.
+///
+/// For the steps about to begin the job also waits until they are stored, but a cancelled job stops
+/// waiting and still finishes the files it has copied.
+///
+/// The others are safe without it. Ended steps go before the next ones that begin, on the same link; one
+/// whose report is lost is a step that began, and a later attempt looks at its files again. Questions and
+/// requests to the store wait for their answers. The result is written before the process ends. The rest
+/// only informs.
+fn comes_before_the_disk(message: &WorkerToSupervisor) -> bool {
+    match message {
+        WorkerToSupervisor::StepStarted(step) => step.partial.is_some(),
+        WorkerToSupervisor::StepsIntended(_) => true,
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use fdash_application::ports::{MessageTransport, OutgoingStream};
+    use fdash_contracts::{
+        WorkerToSupervisor, WorkerToSupervisorStepStarted, WorkerToSupervisorStepsIntended,
+    };
+    use fdash_core_api::wire::to_path_dto;
+    use fdash_domain::{RootId, VfsPath};
+
+    use super::Outbox;
+
+    /// Its thread that writes gets no time until somebody waits for it.
+    #[derive(Debug, Default)]
+    struct HeldLink {
+        queued: Mutex<Vec<String>>,
+        written: Mutex<Vec<String>>,
+    }
+
+    impl MessageTransport for HeldLink {
+        fn send(&self, message: String) -> bool {
+            self.queued.lock().unwrap().push(message);
+            true
+        }
+
+        fn wait_until_sent(&self) -> bool {
+            let mut queued = self.queued.lock().unwrap();
+            self.written.lock().unwrap().append(&mut queued);
+            true
+        }
+
+        fn open_stream(&self) -> Box<dyn OutgoingStream> {
+            panic!("No message needs a stream")
+        }
+
+        fn close(&self) {}
+    }
+
+    #[test]
+    fn what_a_later_attempt_relies_on_is_written_before_the_job_goes_on() {
+        let link = Arc::new(HeldLink::default());
+        let outbox = Outbox::new(Arc::clone(&link) as _);
+        let root = VfsPath::root(RootId::parse("media").unwrap());
+        let step = |partial| {
+            WorkerToSupervisor::StepStarted(WorkerToSupervisorStepStarted {
+                r#ref: "0:".into(),
+                current: None,
+                partial,
+            })
+        };
+        outbox.send(&step(None));
+        assert_eq!(link.written.lock().unwrap().len(), 0);
+        outbox.send(&step(Some(to_path_dto(&root))));
+        assert_eq!(link.written.lock().unwrap().len(), 2);
+        outbox.send(&WorkerToSupervisor::StepsIntended(
+            WorkerToSupervisorStepsIntended {
+                batch: 1,
+                steps: Vec::new(),
+            },
+        ));
+        assert_eq!(link.written.lock().unwrap().len(), 3);
     }
 }

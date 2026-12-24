@@ -46,6 +46,10 @@ impl MessageTransport for ParentTransport {
         self.0.waiting_bytes()
     }
 
+    fn wait_until_sent(&self) -> bool {
+        self.0.wait_until_sent()
+    }
+
     fn open_stream(&self) -> Box<dyn OutgoingStream> {
         self.0.open_stream()
     }
