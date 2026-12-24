@@ -60,10 +60,10 @@ function tinyPng(): Buffer {
 const prepare = (context: BenchContext) => writeFile(diskPath(context.roots.a, FIXTURES.tiny), tinyPng());
 const cleanup = (context: BenchContext) => removePath(diskPath(context.roots.a, FIXTURES.tiny));
 
+/** Ends the process of each plugin that has one: one that is not built has none and cannot be enabled. */
 async function endAll(context: BenchContext): Promise<void> {
-  const { plugins } = await context.api.call("listPlugins");
   for (const { id } of PLUGINS)
-    if (plugins.some((plugin) => plugin.id === id)) await endPluginProcess(context, id);
+    if ((await missingPlugin(context, id)) === undefined) await endPluginProcess(context, id);
 }
 
 async function timed(work: () => Promise<void>): Promise<number> {
