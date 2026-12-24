@@ -269,3 +269,4 @@ touch input over CDP.
 - [Accessibility (M6 item 11)](architecture/accessibility.md): WCAG 2.2 AA: the focus indicator, names, roles, live regions, contrast and forced colours (brief 11.10).
 - [Desktop app (desktop-v0.1.0, ADR-0006)](architecture/desktop.md): The Electron app: the same core and web build over a message port transport and the `fdash:` scheme, its windows, permissions, logs and packaging (ADR-0006).
 - [Packages: what each contains](architecture/packages.md): the detailed contents of every package.
+- [Transport of the Rust core](architecture/rust-transport.md): What of the HTTP and WebSocket API is where in the Rust core, requests that are given up, and the time limits of connections (ADR-0040).
