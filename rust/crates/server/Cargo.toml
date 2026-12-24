@@ -18,12 +18,14 @@ fdash-domain.workspace = true
 fdash-json.workspace = true
 fdash-job-runtime.workspace = true
 fdash-os.workspace = true
+futures-util.workspace = true
 http-body-util.workspace = true
 httpdate.workspace = true
 percent-encoding.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 
 [dev-dependencies]
+fdash-application = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
 
 [lints]

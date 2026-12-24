@@ -4,7 +4,7 @@
 #![expect(clippy::expect_used, reason = "a test fails with a panic")]
 
 use fdash_domain::{
-    ClipboardMode, ConflictPolicy, DomainError, DownloadRun, EntryName, FormCheck, FormField,
+    ClipboardMode, ConflictPolicy, DomainError, DownloadRun, EntryName, FormCheck, FormFieldKind,
     FormSchema, JobId, MAX_DOWNLOAD_ITEMS, MAX_DRAFT_SOURCES, MAX_TEMPLATE_OPERATIONS,
     MAX_UPLOAD_ITEMS, NewJob, PlanTemplateDraft, RootId, TemplateOperation, TextField,
     UploadConflictPolicy, UploadFileSpec, UploadRun, UserId, VfsPath, add_to_draft,
@@ -146,18 +146,19 @@ fn a_download_has_a_limit() {
 
 #[test]
 fn a_form_value_has_a_limit_whatever_the_schema_allows() {
-    let list = FormField::List {
+    let list = FormFieldKind::List {
         choices: None,
         default: None,
     };
     let schema = FormSchema {
         properties: [
-            ("text", FormField::Text(TextField::default())),
+            ("text", FormFieldKind::Text(TextField::default())),
             ("list", list),
         ]
+        .map(|(key, kind)| (key, kind.into()))
         .into_iter()
         .collect(),
-        required: Vec::new(),
+        ..FormSchema::default()
     };
     let accepts = |key: &str, value: Json| {
         let input = Json::Object([(key, value)].into_iter().collect());
