@@ -232,6 +232,18 @@ fn is_coarse(time: i128) -> bool {
 }
 
 impl StepIntent {
+    /// The intent to take a folder. Never a weak proof: what a folder holds is decided one by one, and
+    /// only an empty one is removed.
+    pub fn of_folder(folder: &Entry) -> Self {
+        Self {
+            source: ItemMark::of(folder),
+            lookalike: false,
+            emptied: false,
+            copied: false,
+            proof: Proof::Strong,
+        }
+    }
+
     /// The intent, made at `now`, to take `source` to a target where `replaced` stands (`None`:
     /// nothing).
     pub fn new(source: &Entry, replaced: Option<&Entry>, now: i64) -> Self {

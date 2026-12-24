@@ -135,6 +135,63 @@ fn lets_the_policy_decide_about_a_like_file_that_was_made_in_the_same_step_of_th
 }
 
 #[test]
+fn compares_an_untouched_source_when_the_target_did_not_keep_the_time_of_the_copy() {
+    let moved = tree(&[("/backup/app.log", "file OLD LOG")]);
+    for_each_case(|how, born, policy, at| {
+        for (content, is_copy) in [("OLD LOG", true), ("EDITED!", false)] {
+            let env = setup(born, true);
+            let mut job = KillableJob::new(&env, plan(), policy, None);
+            let when = When::Before;
+            job.run(Some(Kill { at: 3, when }));
+            env.backup.edit_file("/app.log", content);
+            if is_copy {
+                assert_eq!(how.go_on(&mut job), succeeded(0, &[]), "{at}");
+                assert_eq!(env.tree(), moved, "{at}");
+            } else {
+                check_left_alone(how, &env, job, ["OLD LOG", content], at);
+            }
+        }
+    });
+}
+
+#[test]
+fn removes_the_emptied_folder_of_a_move_into_one_with_the_same_creation_time_after_every_kill() {
+    for_each_case(|how, born, policy, at| {
+        let start = || {
+            let env = setup(born, true);
+            env.media.seed_file_at("/d/a", "A", TIME);
+            env.backup.seed_file_at("/d/c", "C", TIME);
+            env.media.reuse_identity("/d", "1:20");
+            env.backup.reuse_identity("/d", "2:20");
+            env.media.repeat_born("/d", born);
+            env.backup.repeat_born("/d", born);
+            // So that the folder shows that its contents went.
+            env.clock.advance(100);
+            let moves = vec![mv("/media/d", "/backup/d")];
+            let job = KillableJob::new(&env, moves, policy, None);
+            (env, job)
+        };
+        let moved = tree(&[
+            ("/media/app.log", "file OLD LOG"),
+            ("/backup/d", "directory"),
+            ("/backup/d/a", "file A"),
+            ("/backup/d/c", "file C"),
+        ]);
+        let (env, mut plain) = start();
+        plain.run(None);
+        assert_eq!(env.tree(), moved, "{at}");
+        for kill in kills_of(plain.changes()) {
+            let (env, mut job) = start();
+            job.run(Some(kill));
+            if how.prepare(&mut job) {
+                assert_eq!(job.run(None), Some(succeeded(0, &[])), "{at}, {kill:?}");
+            }
+            assert_eq!(env.tree(), moved, "{at}, {kill:?}");
+        }
+    });
+}
+
+#[test]
 fn moves_a_source_that_was_rewritten_before_its_copy_was_recorded() {
     let moved = tree(&[("/backup/app.log", "file REWRITTEN")]);
     for_each_case(|how, born, policy, at| {

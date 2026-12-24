@@ -124,13 +124,15 @@ recorded as made (`copied`), or the item at the target has its creation time and
 10 ms, because a rename on FAT keeps the time and changes the number. Elsewhere a rename keeps the number,
 and an equal creation time at the target only means that the user put a file there within one step of the
 clock: the conflict policy decides about it as usual. An untouched source has the contents of the copy and
-is finished without a warning. The price: a source that the user really edited in the moment between the
+is finished without a warning, also when the target did not keep the time of the file. The price: a source that the user really edited in the moment between the
 copy and its removal stays too, next to its older copy. The mark costs one more record per group of `weak`
 files, and no comparison that was not made before.
 
 Still open: a filesystem whose clock is more than 2 s behind the one of the server (a network share), for
-files made just before the move; and a rename on FAT whose target got the creation time of another file
-that had its name just before.
+files made just before the move; a rename on FAT whose target got the creation time of another file that
+had its name just before; and a folder renamed as a whole on FAT, whose record is never `weak`: a new folder
+under the old name, with a file of the same name as one in the moved folder, can replace that moved file
+with the policy `overwrite`. The test on a real FAT volume before the release has to cover it.
 
 **While the source is still there, kind, size and time are never enough.** A file the user put at the
 target meanwhile can have them too. So the contents are compared first, by checksum whatever

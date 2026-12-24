@@ -13,8 +13,9 @@ pub(super) enum Remaining {
     /// had begun: it is not part of the step (a log file began anew) or cannot be told from an item that
     /// is not.
     Other,
-    /// The source is still there and this item at the target has its kind, size and time. So has a
-    /// file the user put there meanwhile: only equal contents make it the copy.
+    /// The source is still there and this item at the target has its kind, size and time, or its copy was
+    /// recorded as made. A file the user put there meanwhile can be the same: only equal contents make it
+    /// the copy.
     Compare(Entry),
     /// A folder whose target exists; its contents go there.
     Into(VfsPath),
@@ -54,6 +55,11 @@ pub(super) fn remaining_of(
     if intent.was_renamed(&found, Some(source)) {
         return Ok(Remaining::Done);
     }
+    // Not every target keeps the time of a file, so a copy that was made may not look like one.
+    let is_unchanged = intent.source.is_unchanged(source);
+    if is_unchanged && intent.copied && intent.may_have_gone(&found) {
+        return Ok(Remaining::Compare(found));
+    }
     // The target exists. Whatever it holds, it may be all that is left of the recorded item: that one
     // may have gone there, and the user may have changed it since.
     if !has_landed && !is_recorded(intent, source, &found) {
@@ -69,7 +75,7 @@ pub(super) fn remaining_of(
     if !has_landed {
         return Ok(Remaining::Again);
     }
-    if intent.source.is_unchanged(source) {
+    if is_unchanged {
         return Ok(Remaining::Compare(found));
     }
     // The item itself, changed since it was copied: the copy is outdated. Else the target may be all
@@ -85,7 +91,7 @@ pub(super) fn remaining_of(
 fn is_recorded(intent: &StepIntent, source: &Entry, target: &Entry) -> bool {
     let mark = &intent.source;
     let is_unchanged = mark.is_unchanged(source);
-    if intent.may_have_gone(target) && (intent.copied || !is_unchanged) {
+    if intent.may_have_gone(target) && !is_unchanged {
         return false;
     }
     if mark.is_marked_item(source) {

@@ -79,6 +79,53 @@ describe.each(["resume", "retry"] as const)("a %s of a move, with items made", (
         });
       });
 
+      it("takes an untouched source when the target did not keep the time of the copy", async () => {
+        const env = setup(born);
+        const job = new KillableJob(env, [MOVE], { policy });
+        await job.run({ at: 3, when: "before" });
+        env.backup.editFile("/app.log", "OLD LOG");
+        expect(await goOn(job)).toEqual({ status: "succeeded", result: {} });
+        expect(await treeOf(env.all)).toEqual({ "/backup/app.log": "file OLD LOG" });
+      });
+
+      it("leaves an untouched source alone when the copy has another time and other contents", async () => {
+        const env = setup(born);
+        const job = new KillableJob(env, [MOVE], { policy });
+        await job.run({ at: 3, when: "before" });
+        env.backup.editFile("/app.log", "EDITED!");
+        expect(await goOn(job)).toMatchObject({ status: "succeeded", result: { warnings: [WARNING] } });
+        expect(await treeOf(env.all)).toEqual({
+          "/media/app.log": "file OLD LOG",
+          "/backup/app.log": "file EDITED!",
+        });
+      });
+
+      it("removes the emptied folder of a move into one with the same creation time after every kill", async () => {
+        const folders = () => {
+          const env = setup(born);
+          env.media.seedFile("/d/a", "A", TIME);
+          env.backup.seedFile("/d/c", "C", TIME);
+          env.media.reuseIdentity("/d", "1:20", born);
+          env.backup.reuseIdentity("/d", "2:20", born);
+          // So that the folder shows that its contents went.
+          env.clock.advance(100);
+          const move: Operation = { type: "move", from: p("/media/d"), to: p("/backup/d") };
+          return { env, job: new KillableJob(env, [move], { policy }) };
+        };
+        const plain = folders();
+        await plain.job.run();
+        const moved = await treeOf(plain.env.all);
+        expect(moved).toMatchObject({ "/backup/d/a": "file A", "/backup/d/c": "file C" });
+        expect(moved).not.toHaveProperty("/media/d");
+        for (const kill of killsOf(plain.job.changes)) {
+          const { env, job } = folders();
+          await job.run(kill);
+          const goes = how === "resume" || (await job.retry()) === "started";
+          if (goes) expect([kill, await job.run()]).toEqual([kill, { status: "succeeded", result: {} }]);
+          expect([kill, await treeOf(env.all)]).toEqual([kill, moved]);
+        }
+      });
+
       it("moves the source as it is now when it was rewritten before its copy was recorded", async () => {
         const env = setup(born);
         const job = new KillableJob(env, [MOVE], { policy });

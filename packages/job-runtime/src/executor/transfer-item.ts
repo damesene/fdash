@@ -44,7 +44,10 @@ export function itemOf(
   return { from, requested, relative, ref: stepRef(index, relative), tally };
 }
 
-/** What is recorded of an item before it goes to `target`. */
+/**
+ * What is recorded of a folder before it goes to `target`. Never `weak`: what a folder holds is decided
+ * one by one, and only an empty one is removed.
+ */
 export function stepOf({ index }: Transfer, item: Item, source: Entry, target: VfsPath): IntendedStep {
   return {
     operationIndex: index,
