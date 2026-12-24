@@ -18,14 +18,20 @@ import { REPOSITORY } from "./target.ts";
 /** The formats of a plugin's server code. */
 export const PLUGIN_RUNTIMES = ["js", "wasm"] as const;
 
+interface AddedPlugin {
+  readonly commands?: readonly string[];
+  readonly fs?: "none" | "read";
+}
+
 /**
- * Adds a plugin with the commands `echo`, `crash` and `hang` to the built-in ones, for `CoreSetup.prepare`: the
+ * Adds a plugin with `commands` (all of them have `echo`, `crash` and `hang`) to the built-in ones, for `CoreSetup.prepare`: the
  * plugin `tasks` of the suite under another id, or its counterpart in Rust (`tooling/wasm-test-plugin`).
  */
 export async function addPlugin(
   plugins: string,
   id: string,
   runtime: (typeof PLUGIN_RUNTIMES)[number],
+  { commands = ["echo", "crash", "hang"], fs = "read" }: AddedPlugin = {},
 ): Promise<void> {
   const folder = join(plugins, id);
   await mkdir(folder, { recursive: true });
@@ -37,8 +43,8 @@ export async function addPlugin(
   const command = (name: string) => ({ id: `${id}.${name}`, title: name, placements: ["palette"] });
   const manifest = {
     ...{ id, name: id, version: "1.0.0", sdk: "^0.1.0", entry },
-    permissions: { fs: "read", network: [] },
-    contributes: { commands: ["echo", "crash", "hang"].map(command) },
+    permissions: { fs, network: [] },
+    contributes: { commands: commands.map(command) },
   };
   await writeFile(join(folder, "manifest.json"), JSON.stringify(manifest));
 }
