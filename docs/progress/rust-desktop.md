@@ -1,0 +1,285 @@
+# The desktop app on the Rust core (package X)
+
+Design for review, 2026-12-24. Nothing here is implemented. Part of [rust-plan.md](rust-plan.md);
+today's app is described in [desktop.md](../architecture/desktop.md). Linux and Windows only. What was
+not checked is marked **(unverified)**; every such point is listed again in section 11.
+
+The way the windows reach the core differs from two accepted decisions, so it is proposed in
+[ADR-0041](../adr/0041-desktop-app-with-a-native-core.md) and waits for the owner.
+
+## 1. In short
+
+- `fdash-server desktop` runs as a child process of the Electron main process. Both talk over the
+  framed pipe link that servers, workers and plugin hosts already use. Nothing listens on a port.
+- The page notices nothing: the web build, the preload, `DesktopClientMessage`, `DesktopCoreMessage` and the
+  `fdash:` scheme stay. Only the far end of the window's port moves from the core into the main process.
+- Price: the main process now handles the text of every route call. Step 1 measures that before anything else is
+  built; if it is too slow, the same relay moves into a small utility process.
+- Electron stays, and with it Node: it draws the windows and runs the plugin hosts. The package gets
+  hardly smaller. What Rust can save is memory and start time of the core, and that is measured.
+
+## 2. The options
+
+A native program cannot receive an Electron `MessagePort`. So with any core outside a JavaScript
+process, something in JavaScript stands between a window and the core.
+
+| Option                                                     | For                                                                                                                        | Against                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A1. Framed pipe link, relay in the main process**        | No port, no secret, no extra process. The Rust end exists and is tested. Same rules as every other process link (ADR-0014) | The main process is a hop for route calls. A listing of 10,000 entries is about 1.8 MB of JSON text. A new Rust transport (window server, scheme server) and a link class in the app                                                                                                                                      |
+| **A2. The same link, relay in a utility process**          | The main process stays out of the route calls, as ADR-0006 wants. Today's `CoreProcess` and ports hardly change            | One more Node process, which takes back part of the saved memory (the Electron spike measured about 20 MB PSS for a separate core process; a bare relay is **(unverified)**). Two things to restart instead of one                                                                                                        |
+| **B. HTTP server on 127.0.0.1 with a token**               | Least Rust code: package D's HTTP and WebSocket code and its conformance suite serve as they are                           | A port that every program and every user of the machine can connect to. The token must be handed over secretly and added to each request and WebSocket upgrade, but never for plugin pages in the same session. The page keeps `fdash:`, so requests are cross-origin or go through the main process after all. See below |
+| **C. HTTP over a Unix socket or a named pipe with an ACL** | D's HTTP code again, flow control per connection for free, closed to other users                                           | The main process is a hop as in A1. The socket has a name that other programs of the same user can open. D's `serve` takes a TCP listener today. Needs a WebSocket client in the app and code for Windows access lists in `fdash-os`                                                                                      |
+| **D. The Rust core as a Node addon in a utility process**  | Ports go straight to the windows, one process fewer                                                                        | A second kind of build besides the one executable, tied to Node's addon interface, with `unsafe` code outside `fdash-os`. The desktop app would no longer run what the server ships. Workers need the executable anyway                                                                                                   |
+
+**Recommended: A1**, with A2 as the prepared fallback. The relay is one class behind an interface
+(`CoreLink`, section 4) and moving it changes no message.
+
+Why not B, although it is the cheapest to write:
+
+- A token stops strangers from using the API, but they still reach the HTTP parser. fdash has
+  no authentication of its own (AGENTS principle 12); B would add the first one, for one deployment.
+- A page loaded from `http://127.0.0.1:<random port>` has a new origin at each start and loses its
+  `localStorage`. The page must therefore stay on `fdash://app`, and what B saves in Rust
+  comes back in the app as CORS or proxy code. A fixed port can be taken by another program.
+- A page cannot set headers on a WebSocket. Electron would have to add the token to the
+  session's requests, and it must tell the app's requests from those of plugin pages.
+- OQ-3 option B (the desktop app as HTTP on localhost) was already set aside, and ADR-0006 names the reasons.
+
+## 3. Start and end of the core
+
+`apps/desktop/src/main/core-process.ts` keeps its interface (`start`, `connectWindow`, `sendScheme`,
+`stop`) and its rules; behind it `spawn` replaces `utilityProcess.fork`.
+
+**Start.** `spawn(<resources>/core/fdash-server, ["desktop"], { stdio: ["ignore", "pipe", "pipe", "ipc",
+"pipe", "pipe"], windowsHide: true })`, an explicit environment, no shell.
+
+1. The first message on the link is `start`: state folder, app folder, version, the Node executable for
+   plugin hosts and the home folder for the first `fdash.yaml`. It is not on the command line, where other
+   users could read the paths.
+2. The core writes `fdash.yaml` when there is none (as `desktop-config.ts` does), starts, and answers `ready`
+   with its version or `failed` with the text for the error box. The limit stays 60 s.
+3. Standard output and error go into the app's log as today. The Rust core writes one JSON object
+   per line in the same form; the two lines the e2e test looks for stay the same.
+
+The new mode `Desktop` in `rust/crates/server/src/mode.rs` is chosen by the first argument. Without a link
+in its environment it ends with an explanation instead of waiting for ever.
+
+**End.** `shutdown`, then up to 10 s, then `kill`, as today. The core removes the link's variables
+(`NODE_CHANNEL_FD` and its companions) from what its children get.
+
+**The app dies.** The link closes and the core ends itself and its children, the same way workers do today. On
+Windows each child is also in a job object of the core (ADR-0040, 4). The core itself is a child of
+Electron, which makes no job object for it, so there the closed link is the only mechanism. A process test
+kills the app and looks for leftovers.
+
+**The core dies.** As today: exit code 75 restarts at once, otherwise at most 3 quick crashes a minute, then the error
+box with the last lines. New: the ports now end in the main process, so a dead core no longer closes them.
+The main process closes them itself, which fails the page's pending calls, and hands each window a new
+channel when the new core is ready.
+
+## 4. How windows talk to the core
+
+```
+renderer ──MessagePort──▶ main process (CoreLink) ──IPC channel: JSON──▶ fdash-server desktop
+         ──fdash: request─▶ protocol.handle ─────────fd 4 and 5: frames─▶   ├─▶ workers (same executable)
+                                                                            └─▶ plugin hosts (Electron as Node)
+```
+
+`CoreLink` is the app's end of the link: a small class over the framing of
+`packages/contracts/src/ipc/framing.ts`. It cannot be the one of `adapters-node`, which the
+app must not import.
+
+New messages, as zod schemas in `contracts/src/ipc/` beside `desktop-channel.ts`; the schemas of the
+window's channel do not change:
+
+| Direction   | Message                                                  | Meaning                                                                        |
+| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| app to core | `start`, `shutdown`                                      | Section 3                                                                      |
+| app to core | `window.open`, `window.closed` with `windowId`           | A page got a new channel, or reloaded, closed or crashed: end its sessions     |
+| app to core | `window.message` with `windowId`, `text`                 | A `DesktopClientMessage` as text; the main process does not look into it       |
+| app to core | `scheme.request` with `id`, method, URL, headers, `body` | A request of the `fdash:` scheme; `body` is the id of a byte stream or missing |
+| core to app | `ready`, `failed`                                        | Section 3                                                                      |
+| core to app | `window.message` with `windowId`, `text`                 | A `DesktopCoreMessage` as text                                                 |
+| core to app | `scheme.head` with `id`, status, headers, `body`         | The answer; its bytes follow as a stream                                       |
+| both        | `stream.credit`, `stream.cancel` with stream id          | Section 5                                                                      |
+
+- `window.closed` is needed because the core used to see the port close. Without it event sessions and
+  the mounts they hold would stay until the app ends.
+- `windowId` is new for every channel, not for every window, so a late message of a reloaded page
+  cannot reach its successor. It is set by the main process; a page cannot name another.
+- In Rust the window server calls `fdash_core_api` by route name, exactly as D's HTTP code does. Event
+  sessions use `CoreApi::open_events` with a sink that writes `window.message`.
+- Messages of the event protocol to one window are limited as in D's WebSocket code: a window that
+  does not read loses its session and starts again with `resync`, so memory cannot grow without end.
+
+**The cost of the hop.** In the simple form the page's text is a string inside a JSON message, so Node escapes and
+parses it once more on the main thread, which also moves the windows. The Electron spike measured 6.7 to 8.5 ms
+for sending 1.78 MB as text and parsing it in the page; the additional cost in the main process
+is **(unverified)**. Step 1 measures three forms with a real 10,000-entry answer:
+
+1. text inside the JSON message;
+2. texts over 64 KiB as a byte stream, announced by the message: no escaping, only UTF-8 decoding;
+3. form 1 in a utility process (option A2).
+
+Proposed rule: the simplest form that keeps the main thread busy for less than 8 ms (half a frame at 60 Hz) per such listing.
+The number is a proposal, not a measured need.
+
+## 5. Streams, thumbnails, downloads, uploads
+
+All of them are `fdash:` requests today and stay so. The main process already copies these bytes
+from a port to the page, so nothing gets longer here.
+
+- **File content, video, the text viewer:** `Range` requests as before. **Thumbnails** are `<img>` elements
+  with a rendition URL; the core answers with today's cache headers. **Plugin pages** and the web build come the
+  same way, the latter from `WebApp` in `static_files`.
+- **Downloads** are normal downloads of the page; the app has no handler of its own. A folder download is a
+  stream from its job (folder-downloads.md). **Uploads** and plugin installs are requests with a body stream.
+- The core matches the path with `match_route`, answers stream routes with `CoreApi::stream`, refuses JSON
+  routes, and falls back to `index.html`, as `createFetchHandler` does. The guard for changing
+  requests is a translation of `app-request-guard.ts` (CSRF header, origin `fdash://app`), not D's
+  `OriginGuard`, whose rules are for hosts.
+
+**One slow reader must not stop the others.** The link has one receive buffer of 8 MiB for all streams of a
+direction, and stops reading the whole pipe when it is full. That is right between a server and a worker, but
+here a paused video or download would stop every thumbnail. So each stream gets the credit window
+that the ports have today: 4 frames of 256 KiB, then the sender waits for `stream.credit`. A stream can then
+hold at most 1 MiB in the main process.
+
+Eight stopped streams would still fill the 8 MiB and stop the pipe. On this link the limit over all streams is
+therefore switched off, since credit already bounds each one, and the number of open scheme requests is
+limited instead (proposal: 64, that is at most 64 MiB in the worst case; more requests wait). `Transport` in Rust
+needs this as an option; its default stays.
+
+A page that goes away cancels its request; the main process sends `stream.cancel`, and the core drops the
+stream and closes the file. A core that dies ends all open responses with an error.
+
+## 6. Who else can reach the core
+
+- **Over the network and from other users: nobody.** No TCP port, no address. A test lists the listening ports
+  of the whole process tree while the app runs.
+- **Linux:** the three ends are anonymous socket pairs, inherited by number. Nothing has a name. The Rust core marks
+  them as not inheritable when it takes them, and starts its children with exactly their own handles.
+- **Windows:** libuv makes the extra pipes as named pipes. That no other program can open or
+  pre-empt them (random name, single instance, access list) is **(unverified)** and the first thing X checks,
+  by reading libuv's source of the shipped Electron and by a test that tries to connect. If it fails, the core
+  makes the pipes itself, as `fdash-os` does for workers (random name, first instance only, no remote clients).
+  That would need a way to hand them to Electron, and so an amendment of this design.
+- **Pages:** only the app's own frame gets a port (`isAppFrame`). Plugin pages stay in their sandbox
+  with an opaque origin and only reach what the scheme's rules allow, as today.
+- **Programs of the same user** can read the user's files and memory without fdash. They are not defended
+  against, neither today nor here.
+
+## 7. What Node is still needed for
+
+| Process                                     | Today           | With the Rust core                        |
+| ------------------------------------------- | --------------- | ----------------------------------------- |
+| Main process, windows                       | Electron        | Electron                                  |
+| Core                                        | Electron's Node | `fdash-server desktop`                    |
+| Workers                                     | Electron's Node | `fdash-server`, started by the core       |
+| Plugin hosts and sandboxes (ADR-0003, 0013) | Electron's Node | Electron's Node, started by the Rust core |
+
+A packaged app carries no second Node. The main process sends `process.execPath`, and the core starts it with
+`ELECTRON_RUN_AS_NODE=1`:
+
+- `fork` inside Electron adds that variable by itself; a Rust parent does not. Without it each plugin host
+  would open a second copy of the app. `child_environment` in Rust passes only named variables, so it is added
+  there, and only for hosts whose executable is Electron.
+- The `RunAsNode` fuse must stay on, as today. Turning it off later (M6-28) would need a real Node in the package.
+- In an AppImage `process.execPath` lies in the mounted image, which exists as long as the app runs. The
+  core must therefore never outlive the app (section 3).
+- The spike verified on Linux that Electron in Node mode keeps the permission model and the pipes 4 and 5. The
+  packaged app with the Node core works on Windows (tried by the owner). Hosts started by Rust are **(unverified)** on both.
+
+## 8. What is added and removed
+
+**Added:** the desktop mode, window server, scheme server, request guard and first configuration in
+`rust/crates/server/src/desktop/`; the link messages in `contracts`; `CoreLink` and the relay in
+`apps/desktop/src/main/`.
+
+**While both cores exist** the app chooses at packaging time (a staging option) or by a development
+variable. The choice sits in one place, the implementation behind `CoreProcess`. The Node core's code is not touched.
+
+**Removed when the owner chooses Rust:** `apps/desktop/src/core/`, `ByteChannel` and its port frames, the
+`core-host` entry and `transport/fetch` of `apps/server`, the app's dependencies on `domain`, `application`,
+`core-api` and `server`, and the core and worker bundles in the package. **Kept:** the plugin host bundle, the
+generator of WebAssembly bindings, the built-in plugins, the web build, the preload and everything about windows.
+
+**Documents then to change:** ADR-0006 and ADR-0014 through ADR-0041, `desktop.md`, the import table
+in `AGENTS.md`.
+
+## 9. Package
+
+| Part                | Today (m6-performance.md)                           | With the Rust core                                     |
+| ------------------- | --------------------------------------------------- | ------------------------------------------------------ |
+| Electron, unpacked  | 298 MB on Linux                                     | the same                                               |
+| `resources/core`    | 29 MB on Linux, 29.4 MB on Windows, about 300 files | minus the core and worker bundles, plus the executable |
+| Whole app, unpacked | 313 MB on Linux, 398 MB on Windows                  | about the same                                         |
+| AppImage            | 149 MB, budget 170 MB                               | expected within the budget **(unverified)**            |
+
+The size of a release `fdash-server` is **(unverified)**: no release build of a complete server exists yet. No
+gain in size should be promised, because Electron is over nine tenths of the Linux app.
+
+Work in packaging:
+
+- `stage-desktop.mjs` takes the executable for the system it runs on; each system builds its own, no cross
+  builds. `check-stage` must know it, and its executable bit must survive the copy.
+- The release workflow needs the Rust toolchain in `desktop-build`, and the licence texts of the crates.
+- The lowest glibc the Linux executable needs is given by the build machine **(unverified)**; it must not
+  be newer than what Electron itself needs.
+- `fdash-server.exe` is unsigned like the app. Whether antivirus programs treat a second unsigned executable
+  worse is **(unverified)**.
+
+## 10. Tests and steps
+
+**Tests**
+
+- `e2e/electron` unchanged against both cores, on Windows and Linux, from source and packaged.
+- Rust, over an in-memory link: the cases of `window-server.test.ts`, `create-fetch-handler.test.ts`,
+  `app-request-guard` and `desktop-config`, translated.
+- App, with a fake core: relay, new channel after a crash, pending calls fail, `window.closed` on reload.
+- A process test like `core-main.process.test.ts` with the real executable and a plain Node parent: route
+  call, `Range`, upload, `failed` on a broken configuration, `shutdown`, exit code 75.
+- One stopped stream, then nine: thumbnails and route calls still arrive.
+- Kill the core: the windows stay and work again. Kill the app: no process is left. Both systems.
+- No listening port in the process tree; on Windows no second connection to the link's pipes.
+- A plugin host and a plugin task under Electron in Node mode, with the permission model on.
+
+**Steps**, each a commit or more that passes `pnpm check`. Steps 1 and 2 need no finished server; the others need
+package I.
+
+1. **Trial, thrown away:** Electron main process starts a small Rust program over the link, on Windows and Linux.
+   Answers the pipe question (section 6), whether `spawn` with an `ipc` entry works from the main process, and the
+   three forms of section 4. The result decides A1 or A2 and goes into ADR-0041.
+2. Link messages in `contracts`, with the generated Rust types; `CoreLink` with its tests; credit and the
+   buffer option in the Rust transport.
+3. Desktop mode: start, `ready`, `failed`, first configuration, `shutdown`, end on a closed link.
+4. Window server: route calls and events. The app shows a listing.
+5. Scheme server: web build, content, renditions, plugin pages, downloads, uploads, installs.
+6. Plugin hosts and sandboxes on Electron's executable.
+7. Crash and restart, `e2e/electron` with both cores.
+8. Staging, packaging, release workflow, size check.
+9. Measurement and report.
+
+**Measurement.** `tooling/startup/measure-desktop.mjs`, same machine, packaged apps, cores alternating, medians:
+memory of the whole process tree, package size, time to the window, to the roots and to the first 10,000 rows,
+and additionally the main process's busy time. The script reads PSS on Linux only; Windows needs private memory. The values to beat, from
+the workstation:
+
+|                   | Window       | Roots        | 10,000 rows      | Memory of the tree     |
+| ----------------- | ------------ | ------------ | ---------------- | ---------------------- |
+| Linux, two runs   | 292 / 296 ms | 452 / 457 ms | 1,318 / 1,336 ms | 440 / 437 MB (PSS)     |
+| Windows, two runs | 298 / 299 ms | 510 / 498 ms | 972 / 962 ms     | 473 / 451 MB (private) |
+
+On the slower Linux machine the core process was 102 of 418 MB. That is the upper limit of what replacing it can
+save there while no job runs; most of the rest is Chromium.
+
+## 11. Not verified
+
+| Point                                                                         | Checked in      |
+| ----------------------------------------------------------------------------- | --------------- |
+| libuv's named pipes on Windows cannot be opened by others                     | Step 1          |
+| `spawn` with an `ipc` entry for a native program from Electron's main process | Step 1          |
+| Time the hop costs on the main thread; memory of a bare relay process         | Step 1          |
+| Plugin hosts on Electron's executable started by Rust                         | Step 6          |
+| Size of the release executable, AppImage within its budget, lowest glibc      | Step 8          |
+| Antivirus and SmartScreen with a second unsigned executable                   | Step 8, by hand |

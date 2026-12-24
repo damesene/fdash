@@ -1,0 +1,58 @@
+# ADR-0041: The desktop app reaches a native core through its main process
+
+- **Status:** Proposed (2026-12-24)
+- **Date:** 2026-12-24
+
+## Context
+
+The desktop app gets the Rust core as well (owner, 2026-12-24). Two accepted decisions assume a core in
+JavaScript:
+
+- ADR-0006: the core runs in an Electron `utilityProcess` and each window has a `MessagePort` straight to it, so
+  the main process is not a hop on every call. It chose Electron because core, workers and plugin hosts run
+  unchanged on its Node.
+- ADR-0014, amendment 2026-12-23: Electron's links are message ports behind `ChannelPort`, because a port goes
+  straight to each window without the main process.
+
+A utility process runs only JavaScript, and a native process cannot receive an Electron port. Both rules
+cannot hold for a Rust core that is a process of its own. The brief (section 14) is not contradicted: it asks for
+a transport behind `CoreClient` and names IPC without a local port as the preferred one.
+
+## Decision
+
+Proposed, for a desktop app with the Rust core only; the app with the Node core stays as it is:
+
+1. The core is a child process of the Electron main process, `fdash-server desktop`, over the framed pipe link of
+   ADR-0014 (JSON on the IPC channel, bytes on two pipes). It opens no port.
+2. The main process holds the other end of each window's `MessagePort` and passes the messages on as text, without
+   looking into them. The page, the preload and the messages of the window's channel do not change.
+3. Byte streams on this link have a credit window each, so a stopped reader does not stop the others.
+4. The relay is one class behind an interface. If a trial shows that it keeps the main thread busy for too long
+   (proposed limit: 8 ms for a listing of 10,000 entries), it moves into a utility process of its own, which
+   keeps the ports straight to the windows.
+5. Plugin hosts run on Electron's executable in Node mode, started by the core.
+
+The design is in [rust-desktop.md](../progress/rust-desktop.md).
+
+## Alternatives considered
+
+- **Relay in a utility process from the start.** Keeps "the main process is no hop" literally. One more Node
+  process for a cost that is not measured yet. Kept as the fallback in point 4.
+- **HTTP on 127.0.0.1 with a token.** Reuses the server's transport, but opens a port to every program of the machine, needs an
+  authentication fdash does not have, and still needs the `fdash:` scheme for a stable origin. ADR-0006 already
+  prefers IPC for the first reason.
+- **HTTP over a Unix socket or a named pipe.** Closed to other users, but has a name other programs of the user can open,
+  makes the main process a hop as well, and needs access lists on Windows.
+- **The core as a Node addon.** Keeps the ports, but is a second build of the core that the server does not use.
+- **Leaving Electron** (Tauri, ADR-0006). Not examined: plugin hosts need Node, and the window code would be rewritten.
+
+## Consequences
+
+- ADR-0006 and the amendment of ADR-0014 are superseded for the native core in the point "straight to each window". If the owner
+  keeps the Node core, this ADR is rejected and nothing changes.
+- The main process handles the text of every call; large listings become its longest task.
+- The main process must tell the core when a page goes away, and close the pages' ports when the core dies.
+  Until now both followed from the ports.
+- The reason to choose Electron changes: it stays for its windows and as the Node of the plugin hosts.
+- Not verified: that nobody else can open the pipes libuv makes on Windows, and the cost of the relay. The
+  trial (step 1 of the design) answers both before anything is built on this decision.

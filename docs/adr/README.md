@@ -46,6 +46,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0038](0038-tab-kinds-frame-layer-and-windows.md)        | Tab kinds, a frame layer and detachable windows                               | Proposed (owner to review, 2026-12-22)                                      |
 | [0039](0039-synchronous-file-calls-in-the-worker.md)     | The job worker calls local filesystems synchronously                          | Accepted (owner 2026-12-23)                                                 |
 | [0040](0040-differences-of-the-rust-core.md)             | Where the Rust core differs from the Node core                                | Proposed (2026-12-24)                                                       |
+| [0041](0041-desktop-app-with-a-native-core.md)           | The desktop app reaches a native core through its main process                | Proposed (2026-12-24)                                                       |
 
 ADRs required in milestone M0 (brief section 15.5):
 
