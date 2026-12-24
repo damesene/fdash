@@ -1,0 +1,427 @@
+//! Counterpart of `packages/adapters-node/src/persistence/sqlite/sqlite-job-repository.test.ts` without
+//! the formats of the columns (`job_columns.rs`) and the migrations (their unit tests).
+
+use std::slice;
+
+use fdash_adapters::server::MAX_LOG_LINES_PER_JOB;
+use fdash_application::ports::{
+    JobListFilter, JobLogEntry, JobOwner, JobRepository, LeftFiles, LogLevel, RecordedStepPage,
+    RecordedStepPageRequest,
+};
+use fdash_domain::{
+    ClipboardMode, DomainError, DomainErrorCode, Entry, EntryKind, IntendedStep, ItemMark, Job,
+    JobDraft, JobPhase, JobProgress, JobResult, JobStatus, JobStep, JobStepStatus, RecordedOutcome,
+    RecordedStep, StepIntent, StepRef, TransferDraft, UserId,
+};
+
+use crate::folder::code;
+use crate::job_database::{JobDatabase, byte_name, id, name, owned_job, path, plan_job};
+use crate::run;
+
+fn first_page(limit: usize) -> RecordedStepPageRequest {
+    RecordedStepPageRequest { after: None, limit }
+}
+
+fn step(seq: u64, file: &str, status: JobStepStatus) -> JobStep {
+    JobStep {
+        seq,
+        operation_index: 0,
+        step_ref: StepRef::new(0, &[name(file)]),
+        source: Some(path(&format!("/media/{file}"))),
+        target: Some(path("/backup").child(&byte_name())),
+        status,
+        bytes: 10,
+        error_code: None,
+    }
+}
+
+fn finished(id: &str, status: JobStatus, finished_at: i64) -> Job {
+    Job {
+        status,
+        started_at: Some(1),
+        finished_at: Some(finished_at),
+        ..plan_job(id)
+    }
+}
+
+#[test]
+fn a_job_is_read_back_equal_after_a_reopen_names_that_are_not_utf_8_included() {
+    run(async {
+        let mut db = JobDatabase::new();
+        let error = DomainError::new(DomainErrorCode::NoSpace, "The target is full");
+        let job = Job {
+            status: JobStatus::Failed,
+            started_at: Some(2),
+            finished_at: Some(3),
+            progress: JobProgress {
+                phase: JobPhase::Working,
+                waiting: false,
+                bytes_done: 5,
+                bytes_total: Some(9),
+                items_done: 1,
+                items_total: None,
+                current_item: Some(path("/media/a.txt")),
+            },
+            error: Some(error.with_details([("needed", 10.into())])),
+            result: Some(JobResult {
+                plan_id: None,
+                report: None,
+                items_skipped: Some(2),
+                warnings: Some(vec!["a link was skipped".into()]),
+            }),
+            ..plan_job("j1")
+        };
+        db.jobs.save(&job).await.unwrap();
+        db.reopen();
+        assert_eq!(db.jobs.get(&job.id).await.unwrap(), job);
+        let plan: String = db.value("SELECT plan_json FROM jobs WHERE id = 'j1'");
+        assert!(!plan.contains("\\udc") && !plan.contains("\\uDC"), "{plan}");
+    });
+}
+
+#[test]
+fn it_is_never_stored_that_a_job_waits_for_the_startup_cleanup() {
+    run(async {
+        let db = JobDatabase::new();
+        let progress = JobProgress {
+            phase: JobPhase::Scanning,
+            waiting: true,
+            ..JobProgress::INITIAL
+        };
+        let job = Job {
+            status: JobStatus::Running,
+            started_at: Some(2),
+            progress: progress.clone(),
+            ..plan_job("j1")
+        };
+        db.jobs.save(&job).await.unwrap();
+        let stored = db.jobs.get(&job.id).await.unwrap();
+        let waiting = false;
+        assert_eq!(
+            stored.progress,
+            JobProgress {
+                waiting,
+                ..progress
+            }
+        );
+    });
+}
+
+#[test]
+fn files_a_job_left_behind_are_kept_after_the_job_is_removed_until_they_are_forgotten() {
+    run(async {
+        let db = JobDatabase::new();
+        db.jobs.save(&plan_job("j1")).await.unwrap();
+        let file = |number| path(&format!("/media/out/.fdash-partial-j1-{number}"));
+        let left = |job: &str, files| LeftFiles {
+            job_id: id(job),
+            files,
+        };
+        let (first, second) = (
+            left("j1", vec![file(1), file(2)]),
+            left("j2", vec![file(1)]),
+        );
+        for left in [&first, &second, &first] {
+            db.jobs.save_left_files(left).await.unwrap();
+        }
+        db.jobs.delete(&id("j1")).await.unwrap();
+        assert_eq!(db.jobs.left_files().await.unwrap(), [first, second.clone()]);
+        db.jobs.forget_left_files(&[id("j1")]).await.unwrap();
+        assert_eq!(db.jobs.left_files().await.unwrap(), [second]);
+    });
+}
+
+#[test]
+fn a_job_is_updated_in_place_and_lists_are_filtered_newest_first() {
+    run(async {
+        let db = JobDatabase::new();
+        for (id, owner, now) in [("j1", "alice", 1), ("j2", "bob", 2), ("j3", "alice", 3)] {
+            db.jobs.save(&owned_job(id, owner, now)).await.unwrap();
+        }
+        let running = Job {
+            status: JobStatus::Running,
+            started_at: Some(4),
+            ..plan_job("j1")
+        };
+        db.jobs.save(&running).await.unwrap();
+        let ids = async |owner: JobOwner, statuses: Option<Vec<JobStatus>>, limit| {
+            let filter = JobListFilter {
+                owner,
+                statuses,
+                limit,
+            };
+            let jobs = db.jobs.list(filter).await.unwrap();
+            jobs.iter()
+                .map(|job| job.id.to_string())
+                .collect::<Vec<_>>()
+        };
+        let alice = JobOwner::User(UserId::parse("alice").unwrap());
+        assert_eq!(ids(alice, None, None).await, ["j3", "j1"]);
+        let running = Some(vec![JobStatus::Running]);
+        assert_eq!(ids(JobOwner::All, running, None).await, ["j1"]);
+        assert_eq!(ids(JobOwner::All, None, Some(1)).await, ["j3"]);
+        let none = ids(JobOwner::All, Some(vec![]), None).await;
+        assert_eq!(none, Vec::<String>::new());
+        assert_eq!(db.jobs.get(&id("j1")).await.unwrap().started_at, Some(4));
+        let missing = db.jobs.get(&id("nope")).await;
+        assert_eq!(code(&missing), Some(DomainErrorCode::NotFound));
+    });
+}
+
+#[test]
+fn the_completed_steps_of_a_large_job_are_paged_by_their_ref() {
+    run(async {
+        let db = JobDatabase::new();
+        let job = id("big");
+        db.jobs.save(&plan_job("big")).await.unwrap();
+        // Every hundredth step failed: it is not completed and never in a page.
+        let steps = (0..100_000_u64).map(|seq| JobStep {
+            source: None,
+            target: None,
+            ..match seq % 100 {
+                0 => step(seq, &format!("f{seq}"), JobStepStatus::Failed),
+                _ => step(seq, &format!("f{seq}"), JobStepStatus::Done),
+            }
+        });
+        let steps: Vec<JobStep> = steps.collect();
+        for batch in steps.chunks(10_000) {
+            db.jobs.save_steps(&job, batch).await.unwrap();
+        }
+        let mut refs: Vec<StepRef> = Vec::new();
+        loop {
+            let request = RecordedStepPageRequest {
+                after: refs.last().cloned(),
+                limit: 1000,
+            };
+            let page = db.jobs.recorded_steps(&job, request).await.unwrap();
+            let full = page.steps.len() == 1000;
+            refs.extend(page.steps.into_iter().map(|step| step.step_ref));
+            if !page.more {
+                break;
+            }
+            assert!(full);
+        }
+        assert_eq!(refs.len(), 99_000);
+        assert!(refs.is_sorted_by(|a, b| a.as_str() < b.as_str()));
+    });
+}
+
+#[test]
+fn steps_are_recorded_once_per_ref_and_the_completed_ones_are_given_to_a_resume() {
+    run(async {
+        let db = JobDatabase::new();
+        let job = id("j1");
+        db.jobs.save(&plan_job("j1")).await.unwrap();
+        let batches = [
+            [
+                step(1, "a", JobStepStatus::Failed),
+                step(2, "b", JobStepStatus::Done),
+            ],
+            [
+                step(3, "a", JobStepStatus::Done),
+                step(4, "c", JobStepStatus::Skipped),
+            ],
+        ];
+        for batch in &batches {
+            db.jobs.save_steps(&job, batch).await.unwrap();
+        }
+        let recorded = |text: &str, outcome| RecordedStep {
+            step_ref: StepRef::from_recorded(text.to_owned()),
+            outcome,
+        };
+        let a = recorded("0:a", RecordedOutcome::Done);
+        let b = recorded("0:b", RecordedOutcome::Done);
+        let c = recorded("0:c", RecordedOutcome::Skipped);
+        let page = async |after: Option<&RecordedStep>, limit| {
+            let after = after.map(|step| step.step_ref.clone());
+            let request = RecordedStepPageRequest { after, limit };
+            db.jobs.recorded_steps(&job, request).await.unwrap()
+        };
+        let expected = |steps: &[&RecordedStep], more| RecordedStepPage {
+            steps: steps.iter().copied().cloned().collect(),
+            more,
+        };
+        assert_eq!(page(None, 10).await, expected(&[&a, &b, &c], false));
+        assert_eq!(page(None, 2).await, expected(&[&a, &b], true));
+        assert_eq!(page(Some(&b), 2).await, expected(&[&c], false));
+        let steps = db.jobs.steps(&job).await.unwrap();
+        let [[_, b], [a, c]] = batches;
+        assert_eq!(steps, [b, a, c]);
+    });
+}
+
+#[test]
+fn what_a_step_was_about_to_do_is_kept_until_the_step_ends() {
+    run(async {
+        let db = JobDatabase::new();
+        let job = id("j1");
+        db.jobs.save(&plan_job("j1")).await.unwrap();
+        let step_ref = StepRef::new(0, &[]);
+        let target = path("/backup").child(&byte_name());
+        let source = ItemMark {
+            kind: EntryKind::File,
+            size: Some(10),
+            mtime_ms: 5,
+            identity: Some("local:1:2".to_owned()),
+            born: Some("1734990000123456789".to_owned()),
+        };
+        let intended = IntendedStep {
+            operation_index: 0,
+            step_ref: step_ref.clone(),
+            source: path("/media/a"),
+            target: target.clone(),
+            intent: StepIntent {
+                source: source.clone(),
+                lookalike: true,
+                emptied: false,
+                copied: false,
+            },
+        };
+        let recorded = async || {
+            let page = db.jobs.recorded_steps(&job, first_page(10)).await.unwrap();
+            assert!(!page.more);
+            let [step] = <[_; 1]>::try_from(page.steps).unwrap();
+            assert_eq!(step.step_ref, step_ref);
+            step.outcome
+        };
+        db.jobs
+            .save_intents(&job, slice::from_ref(&intended))
+            .await
+            .unwrap();
+        let begun = recorded().await;
+        let expected = RecordedOutcome::Started {
+            target: target.clone(),
+            intent: intended.intent.clone(),
+        };
+        assert_eq!(begun, expected);
+        // Not a finished step yet, so the job's steps do not show it.
+        assert_eq!(db.jobs.steps(&job).await.unwrap(), []);
+
+        // An intent of another version or a damaged one proves nothing.
+        db.execute("UPDATE job_steps SET intent_json = '{}'");
+        let RecordedOutcome::Started { intent, .. } = recorded().await else {
+            panic!("the step has not begun");
+        };
+        let same = Entry {
+            path: target.clone(),
+            kind: source.kind,
+            size: source.size,
+            mtime_ms: source.mtime_ms,
+            mode: None,
+            is_hidden: false,
+            symlink: None,
+            child_count: None,
+            identity: source.identity,
+            born: source.born,
+        };
+        assert!(!intent.has_landed(Some(&same), None));
+
+        // A step that failed keeps it for a retry, and shows as failed.
+        db.jobs.save_intents(&job, &[intended]).await.unwrap();
+        let failed = JobStep {
+            seq: 1,
+            operation_index: 0,
+            step_ref: step_ref.clone(),
+            source: None,
+            target: Some(target),
+            status: JobStepStatus::Failed,
+            bytes: 0,
+            error_code: Some(DomainErrorCode::PermissionDenied),
+        };
+        db.jobs
+            .save_steps(&job, slice::from_ref(&failed))
+            .await
+            .unwrap();
+        assert_eq!(recorded().await, begun);
+        assert_eq!(db.jobs.steps(&job).await.unwrap(), slice::from_ref(&failed));
+
+        let done = JobStep {
+            status: JobStepStatus::Done,
+            bytes: 10,
+            error_code: None,
+            ..failed
+        };
+        db.jobs
+            .save_steps(&job, slice::from_ref(&done))
+            .await
+            .unwrap();
+        assert_eq!(recorded().await, RecordedOutcome::Done);
+        assert_eq!(db.jobs.steps(&job).await.unwrap(), [done]);
+    });
+}
+
+#[test]
+fn the_newest_log_lines_of_a_job_are_kept_and_steps_and_logs_go_with_the_job() {
+    run(async {
+        let db = JobDatabase::new();
+        let job = id("j1");
+        db.jobs.save(&plan_job("j1")).await.unwrap();
+        let entries = (0_i64..)
+            .take(MAX_LOG_LINES_PER_JOB + 5)
+            .map(|ts| JobLogEntry {
+                ts,
+                level: LogLevel::Info,
+                message: format!("line {ts}").into(),
+            });
+        let entries: Vec<JobLogEntry> = entries.collect();
+        db.jobs.append_logs(&job, &entries).await.unwrap();
+        assert_eq!(db.jobs.logs(&job).await.unwrap(), entries[5..]);
+        let done = step(1, "a", JobStepStatus::Done);
+        db.jobs.save_steps(&job, &[done]).await.unwrap();
+        db.jobs.delete(&job).await.unwrap();
+        assert_eq!(db.jobs.logs(&job).await.unwrap(), []);
+        assert_eq!(db.jobs.steps(&job).await.unwrap(), []);
+        let again = db.jobs.delete(&job).await;
+        assert_eq!(code(&again), Some(DomainErrorCode::NotFound));
+    });
+}
+
+#[test]
+fn only_old_finished_jobs_are_pruned_never_drafts() {
+    run(async {
+        let db = JobDatabase::new();
+        let mut jobs = vec![
+            finished("old", JobStatus::Succeeded, 10),
+            finished("new", JobStatus::Failed, 100),
+            plan_job("queued"),
+            Job {
+                status: JobStatus::Draft,
+                plan: None,
+                draft: Some(
+                    JobDraft::Transfer(TransferDraft {
+                        mode: ClipboardMode::Copy,
+                        sources: vec![path("/media/a.txt")],
+                    })
+                    .into(),
+                ),
+                ..plan_job("draft")
+            },
+        ];
+        for status in [
+            JobStatus::Running,
+            JobStatus::WaitingInput,
+            JobStatus::Cancelling,
+            JobStatus::Interrupted,
+        ] {
+            jobs.push(Job {
+                status,
+                started_at: Some(1),
+                ..plan_job(status.as_str())
+            });
+        }
+        for job in &jobs {
+            db.jobs.save(job).await.unwrap();
+        }
+        assert_eq!(db.jobs.prune(50).await, Ok(1));
+        let all = JobListFilter {
+            owner: JobOwner::All,
+            statuses: None,
+            limit: None,
+        };
+        let mut left = db.jobs.list(all).await.unwrap();
+        left.sort_by(|a, b| a.id.as_str().cmp(b.id.as_str()));
+        let left: Vec<&str> = left.iter().map(|job| job.id.as_str()).collect();
+        let expected = "cancelling draft interrupted new queued running waitingInput";
+        assert_eq!(left.join(" "), expected);
+    });
+}

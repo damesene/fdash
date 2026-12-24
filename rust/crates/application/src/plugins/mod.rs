@@ -1,12 +1,32 @@
 //! Counterpart of `packages/application/src/plugins/` and `plugins.ts`.
 
 mod admin;
+mod applied_changes;
+mod catalog;
+mod check_manifest;
+mod compatibility;
+mod contributions;
+mod crash_policy;
+mod host_coordinator;
+mod manager;
 mod manifest;
+mod memory_recycling;
+mod pending_changes;
 mod pending_forms;
+mod plan_plugins;
+mod shutdown;
+mod state_records;
+mod store;
 mod support;
+mod tasks;
 mod types;
 
 pub use admin::{PluginAdmin, PluginHosts, PluginLease};
+pub use check_manifest::check_manifest;
+pub use compatibility::incompatibility;
+pub use crash_policy::{CrashPolicy, CrashVerdict, record_failure};
+pub use host_coordinator::{PluginHostCoordinator, PluginHostCoordinatorDeps, PluginHostLimits};
+pub use manager::{PluginManager, PluginManagerDeps};
 pub use manifest::{
     ColumnType, FileSignature, ManifestCategory, ManifestColumn, ManifestCommand,
     ManifestCommandVariant, ManifestContentRule, ManifestFileType, ManifestForm, ManifestIcon,
@@ -16,10 +36,13 @@ pub use manifest::{
     PluginManifestInfo, PluginPermissions, PluginRuntime,
 };
 pub use pending_forms::{NewForm, PendingForm, PendingForms};
+pub use shutdown::{PluginShutdownDeps, StoppingPluginDirectory, stop_plugin_work};
+pub use store::{MAX_PLUGIN_KEY_UNITS, MAX_PLUGIN_VALUE_BYTES, PluginStore};
 pub use support::{
     JobPluginDirectory, PluginDirectory, PluginStoreAccess, PluginStoreCaller, PluginStoreRequest,
     PluginTaskSupport, StoreScope,
 };
+pub use tasks::{MAX_REPORT_ROWS, PluginTasks, PluginTasksDeps};
 pub use types::{
     MessageLevel, PluginAction, PluginCategoryDeclaration, PluginColumnDeclaration,
     PluginCommandContext, PluginCommandDeclaration, PluginCommandVariant, PluginDownloadFormat,

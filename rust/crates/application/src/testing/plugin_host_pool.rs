@@ -2,8 +2,10 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::future::poll_fn;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 
 use async_trait::async_trait;
 use fdash_domain::{DomainError, DomainErrorCode};
@@ -113,6 +115,20 @@ impl FakePluginHostPool {
     }
 }
 
+/// Lets the other tasks go on, as waiting for an answer does.
+async fn others_first() {
+    let mut has_waited = false;
+    let wait = |context: &mut Context<'_>| {
+        if has_waited {
+            return Poll::Ready(());
+        }
+        has_waited = true;
+        context.waker().wake_by_ref();
+        Poll::Pending
+    };
+    poll_fn(wait).await;
+}
+
 #[async_trait]
 impl PluginHostPool for FakePluginHostPool {
     fn on_event(&self, listener: PluginHostListener) {
@@ -137,7 +153,9 @@ impl PluginHostPool for FakePluginHostPool {
 
     async fn call_export(&self, request: PluginHostCall) -> GuestResult {
         self.calls.push(request.clone());
-        if !self.is_running(&request.plugin_id) {
+        let is_running = self.is_running(&request.plugin_id);
+        others_first().await;
+        if !is_running {
             return Err(plugin_error(&request.plugin_id, "No host"));
         }
         let behaviour = lock(&self.behaviour).clone();
