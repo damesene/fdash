@@ -39,6 +39,7 @@ test("the reload notice, the jobs and a clipboard draft", async ({ page }) => {
   await app.open();
   await expect(app.reloadButton).toBeVisible();
   await app.showFolder(DEEP_PATH, DEEP_FOLDER);
+  await app.expectEntry(LONG_FILE_NAME);
   // Selecting the long name (selection mode with the action bar in the single layout), then
   // copying it shows a draft with the jobs. The jobs (the corner panel, the phone's sheet) are open
   // while the window changes its width.

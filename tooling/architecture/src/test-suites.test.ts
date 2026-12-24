@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 import { PERF_INCLUDE, TEST_SUITES, type TestSuite } from "./test-suites.ts";
 
@@ -72,14 +73,12 @@ describe("test suites", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("names every test that starts a process *.process.test.ts", () => {
-    const misplaced = files.filter(
-      (file) =>
-        file !== SELF &&
-        STARTS_PROCESS.test(readFileSync(join(repo, file), "utf8")) &&
-        !suitesOf(file).includes("process"),
+  it("names every test that starts a process *.process.test.ts", async () => {
+    const misplaced = (await readSources(files)).filter(
+      ({ file, source }) =>
+        file !== SELF && STARTS_PROCESS.test(source) && !suitesOf(file).includes("process"),
     );
-    expect(misplaced).toEqual([]);
+    expect(misplaced.map(({ file }) => file)).toEqual([]);
   });
 
   it("runs every perf file in the perf run", () => {
@@ -87,21 +86,21 @@ describe("test suites", () => {
     expect(perfFiles.filter((file) => !inPerfRun(file))).toEqual([]);
   });
 
-  it("runs short commands only in the node and process suites", () => {
-    const misplaced = files.filter(
-      (file) =>
+  it("runs short commands only in the node and process suites", async () => {
+    const misplaced = (await readSources(files)).filter(
+      ({ file, source }) =>
         file !== SELF &&
-        RUNS_COMMAND.test(readFileSync(join(repo, file), "utf8")) &&
+        RUNS_COMMAND.test(source) &&
         !suitesOf(file).some((suite) => suite === "node" || suite === "process"),
     );
-    expect(misplaced).toEqual([]);
+    expect(misplaced.map(({ file }) => file)).toEqual([]);
   });
 
-  it("keeps unit tests of the pure packages free of I/O", () => {
-    const withIo = files.filter(
-      (file) => PURE_PACKAGE.test(file) && IO_IMPORT.test(readFileSync(join(repo, file), "utf8")),
+  it("keeps unit tests of the pure packages free of I/O", async () => {
+    const withIo = (await readSources(files.filter((file) => PURE_PACKAGE.test(file)))).filter(({ source }) =>
+      IO_IMPORT.test(source),
     );
-    expect(withIo).toEqual([]);
+    expect(withIo.map(({ file }) => file)).toEqual([]);
   });
 
   it("detects a file outside every suite, a misplaced process test and I/O in a unit test", () => {

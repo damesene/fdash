@@ -158,6 +158,9 @@ are and Windows gets its own:
 - An administrator's Git Bash hands its programs the backup privilege, which ignores access lists, so
   tests of an unreadable folder fail there: use PowerShell or a shell that is not elevated.
 - Compare repository paths through `repoPath` (`tooling/architecture/src/repo-path.ts`).
+- A test that scans many files of the repository reads them with `readSources`
+  (`tooling/architecture/src/read-sources.ts`), never one after another: the first read of a file on
+  Windows waits about 6 ms, over 10 s for all of them.
 
 ## One folder mounted twice
 
@@ -312,8 +315,7 @@ Windows job (as the desktop app's smoke start there, docs/progress/windows-suppo
 locally after changing apps/desktop, the fetch transport or the desktop adapters.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
 `FDASH_DESKTOP_CORE=rust` runs the same tests with the Rust core (build it first:
-`cargo build -p fdash-server` in `rust/`); the viewer test fails with it until step 5 of
-docs/progress/rust-desktop.md.
+`cargo build -p fdash-server` in `rust/`).
 
 `xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the
 Electron spike did: medians of spawn to the first window, to the roots list and to the first rows
@@ -326,7 +328,8 @@ server over Node message ports (node suite) and the core process under plain Nod
 Electron's `parentPort`). For the Rust core, the relay runs against a fake core
 (`link-relay.test.ts`, `test-support/fake-core.ts`), and `rust/crates/server/tests/desktop.rs` lets the app's own
 `CoreProcess` start the real executable from plain Node (`tests/fixtures/desktop-app.mjs`): a listing, events, a
-restart with exit code 75, a crash and the end. It needs `tsc -b`.
+restart with exit code 75, a crash and the end; `desktop-requests.mjs` asks over the scheme for content, a plugin's page,
+capabilities and uploads, and stops reading as many answers as may be open. Both need `tsc -b`.
 
 ## Page objects
 

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { firstShare, mixColours } from "./colour-mix.ts";
+import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 import { THEME_CSS } from "./styling.ts";
 import {
@@ -35,10 +36,12 @@ function walk(dir: string): string[] {
 }
 
 describe("primitive palette", () => {
-  it("is used by no component, app or plugin", () => {
+  it("is used by no component, app or plugin", async () => {
     const files = ["apps/web/src", "packages/ui-kit/src", "plugins"].flatMap(walk);
     expect(files).toContain("packages/ui-kit/src/file-row.tsx");
-    expect(files.flatMap((file) => paletteUseViolations(file, read(file)))).toEqual([]);
+    expect(
+      (await readSources(files)).flatMap(({ file, source }) => paletteUseViolations(file, source)),
+    ).toEqual([]);
   });
 
   it("fails on a palette variable or utility in a component", () => {
