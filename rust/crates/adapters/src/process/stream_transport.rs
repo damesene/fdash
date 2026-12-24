@@ -148,12 +148,17 @@ impl StreamTransport {
         self.shared.close();
     }
 
-    /// Closes the link and waits until everything that was sent before is with the peer. False after
-    /// `limit`.
-    pub(super) fn finish(&self, limit: Duration) -> bool {
+    /// Closes the link as [`StreamTransport::close`] does, but its channel only once the peer has read
+    /// everything.
+    pub(super) fn finish(&self) {
         // Before the `Close` of closing the link.
         let _ended = self.shared.messages.send(MessageCommand::Finish);
         self.shared.close();
+    }
+
+    /// Waits until everything that was sent before the link was closed is with the peer. False after
+    /// `limit`.
+    pub(super) fn wait_until_written(&self, limit: Duration) -> bool {
         self.shared
             .wait(limit, |state| state.messages_written && state.bytes_written)
     }

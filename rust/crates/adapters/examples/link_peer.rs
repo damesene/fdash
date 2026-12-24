@@ -104,6 +104,8 @@ fn main() -> io::Result<ExitCode> {
                     link.send("{\"type\":\"report\"}".to_owned());
                 }
                 link.send("{\"type\":\"last\"}".to_owned());
+                // As a job does after its result, before the process ends.
+                link.close();
                 let written = link.close_and_wait(Duration::from_secs(5));
                 return Ok(ExitCode::from(if written { 0 } else { 4 }));
             }
