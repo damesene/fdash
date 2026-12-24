@@ -107,7 +107,7 @@ that is not in this list is a bug.
 
 ## Consequences
 
-- Shared black-box tests cannot tell the cores apart except for points 2, 4 and 19, which have their own
+- Shared black-box tests cannot tell the cores apart except for points 2, 4 and 20, which have their own
   tests.
 - Points 3 and 4 are stronger than in Node; point 7 is work the Rust core does not do. The comparison
   names all three.
