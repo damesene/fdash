@@ -4,18 +4,18 @@ Part of the [architecture overview](../architecture.md).
 
 - **Hints.** `POST /fs/hints` (`FileHints`, access-checked, at most 200 items) answers per file
   the content probe (`probe`) and the rendition state (`rendition`): the core reads at most the
-  first 8 KiB and evaluates the file types' declarative `content` rules (domain `probeContent`:
+  first 8 KiB and evaluates the file types' declarative `content` rules (domain `probe_content`:
   priority, then the longer match); for renditions it picks the provider by role (a third-party
   plugin before a built-in one; extension or file type), the bucket from the client's `edge`
-  (domain `renditionBucketFor`, 128 to 2048) and signs a token (`rendition-token.ts`, HMAC,
+  (domain `rendition_bucket_for`, 128 to 2048) and signs a token (`renditions/token.rs`, HMAC,
   version `r2`, expiry at the end of its six-hour step plus 18 hours, so 18 to 24 hours; ADR-0034
   amendment 2026-12-23). States: `ready` (cached), `available`, `failed`, `none`; `ready` and `available` carry
-  what the cache knows of the file at any bucket (`cachedFacts`): a placeholder and the source
+  what the cache knows of the file at any bucket (`cached_facts`): a placeholder and the source
   image's pixel size (`pixelSize`, API 5.5.0), so a viewer's large bucket gets the placeholder
   the list's thumbnail brought.
 - **Rendering.** `GET /fs/rendition?token=` (`ReadRendition`, identity from the token) serves the
   cached bytes or asks `RenditionRenderer`: one render at a time per plugin, duplicate requests
-  joined, requests whose caller left dropped, a call timeout (`renderTimeoutMs`), and the host
+  joined, requests whose caller left dropped, a call timeout, and the host
   recycled after a failed call. The plugin reads the file through the host's source stream
   (`renditions.render`, capability `renditions`) and answers WebP bytes plus a placeholder
   (ThumbHash) and the source's upright pixel size (`source-size`, optional). An expired token is
@@ -31,9 +31,9 @@ Part of the [architecture overview](../architecture.md).
   version, bucket and format. Only the server writes it. The Rust core also remembers files whose render
   crashed the plugin or ran out of time, in memory only and for every size (`fatal_files.rs`, ADR-0040).
 - **Worker threads for one plugin.** Only the JavaScript form of the renditions plugin uses them, which no longer ships
-  but is kept until both forms are measured (ADR-0042). `ForkPluginHostPool` starts a host with `--allow-worker` and
-  offers `wasm.threads` only to entries of `trustedWorkerPlugins`: the built-in `renditions` plugin
-  with the SHA-256 of its package (`pluginPackageDigest`) taken from the app folder at startup and
+  but is kept until both forms are measured (ADR-0042). `ChildPluginHostPool` starts a host with `--allow-worker` and
+  offers `wasm.threads` only to entries of `trusted_worker_plugins`: the built-in `renditions` plugin
+  with the SHA-256 of its package (`plugin_package_digest`) taken from the app folder at startup and
   checked again at every activation.
 - **Built-in plugin.** `plugins/renditions`, in Rust: JPEG, PNG and WebP to WebP at every bucket, EXIF
   orientation and the EXIF thumbnail fast path, header checks before decoding (64 MiB, 24 MP),
@@ -63,7 +63,7 @@ Part of the [architecture overview](../architecture.md).
   `decideFileType` (a probed type first, else the name; says whether the content or the name
   decided, `pending` while a probe runs): row icons (`rowIcon`), viewers (`viewersFor`), Info and
   the thumbnails module use it. Answers are cached per file revision (path, size, mtime) and plugin
-  set twice: in the core (`GetFileHints`) and in the browser (web-core `ContentTypes`, one store
+  set twice: in the core (`FileHints`) and in the browser (web-core `ContentTypes`, one store
   per core client, `useContentTypes`). Two looks: `list` (only rows whose extension is missing or
   claimed by several types, the types declaring the extension) and `open` (opening a file with
   Enter, a tap, F3 or "Open with…", and Info: every file; `anyType` in `POST /fs/hints`, API

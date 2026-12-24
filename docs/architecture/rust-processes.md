@@ -1,4 +1,4 @@
-# Processes of the Rust core
+# Processes
 
 Part of the [architecture overview](../architecture.md). The rules are in ADR-0014 (amendment of 2026-12-24)
 and ADR-0040; the format in `packages/contracts/src/ipc/link-frames.ts`.

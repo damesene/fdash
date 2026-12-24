@@ -186,7 +186,7 @@ jobs:
   cancelGraceSeconds: 5
   heartbeatTimeoutSeconds: 15
   verifyCrossDeviceMoveWithChecksum: false
-  synchronousFileCalls: true # faster jobs on many small files; false if a disk answers slowly or hangs
+  synchronousFileCalls: true # end a job whose disk hangs in a file call; false to let it wait
 plans:
   ttlMinutes: 30
   maxPerUser: 50
@@ -198,7 +198,7 @@ plugins:
   idleShutdownMinutes: 5
   callTimeoutSeconds: 5
   maxHeapMegabytes: 256 # heap limit of each plugin process (host or job sandbox)
-  maxWasmMegabytes: 512 # memory of each WebAssembly plugin process (Rust core)
+  maxWasmMegabytes: 512 # memory of each WebAssembly plugin process
   recycleAboveMegabytes: 600 # a plugin host above this resident memory restarts between calls
 renditions:
   cacheMegabytes: 1024 # thumbnails kept in <config>/cache/renditions, oldest used go first

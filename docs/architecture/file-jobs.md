@@ -1,28 +1,26 @@
 # File jobs
 
 How the worker's executor (`rust/crates/job-runtime/src/executor`) copies, moves, renames and resumes
-without losing a file. The rules below are behaviour, pinned by the tests named at the end, and
-hold for any core that replaces this one.
+without losing a file. The rules below are behaviour, pinned by the tests named at the end.
 
 ## One item, several paths
 
 Overlapping roots, bind mounts and links give one item several paths, so paths never decide whether
 two items are the same.
 
-- `VfsProvider.stat` fills `Entry.identity` (local disks: device and inode, read as bigint, because
-  a Windows file id does not fit a double). It is never sent to a client, and a listing does not
+- A lookup fills `Entry.identity` (local disks: device and inode). It is never sent to a client, and a listing does not
   carry it. It is absent where the storage has none (mounted archives, a filesystem without inodes);
   the paths decide then.
-- `RootRegistry.sameEntry(a, b)` tells one directory entry from two hard links of one file, which
-  share an identity (`vfs/entry-relation.ts`: same folder and name, the number of links, and an
+- `same_entry(a, b)` of the root registry tells one directory entry from two hard links of one file, which
+  share an identity (`local_vfs/relation.rs`: same folder and name, the number of links, and an
   exact listing when only the case differs).
-- **Onto itself.** `ConflictResolver.decide` answers `CYCLE` when the existing target is the source
+- **Onto itself.** `conflict_resolver.rs` answers `CYCLE` when the existing target is the source
   itself, with every conflict policy and before the user is asked. Only a rename or move inside one
   folder to another case of the name goes on.
 - **Into itself.** Before anything is created, a folder is compared with the target's parent and all
-  folders above it (`VfsProvider.folderLineage`, links resolved), and every folder of its tree with
+  folders above it (`folder_lineage`, links resolved), and every folder of its tree with
   the target's parent and an existing target folder, which also finds a target mounted from inside
-  the source (`into-itself.ts`, `scanner.ts`): `CYCLE`. A move on one device is not scanned; the
+  the source (`into_itself.rs`, `scanner.rs`): `CYCLE`. A move on one device is not scanned; the
   rename or, when it has to copy after all, the scan before that copy refuses it.
 - **Two views with different numbers.** An overlay or pooled mount and its member folder, or a share
   mounted twice, show one item with two identities, and some filesystems have none. So identities
@@ -66,7 +64,8 @@ one uses its names again (`one` renamed to `three`, then `two` to `one`). A dele
 of step is recorded the same way, because it may remove that step's result; deletes before it that
 recorded nothing (a missing item) do not change that.
 
-A resumed job reads the recorded steps first (`remainingOf`):
+A resumed job reads the recorded steps first (`remaining_of` in `resumed_step.rs`, the one place that decides what is
+left of a begun step; `ended_before` in `earlier_attempts.rs` alone accepts a step as ended):
 
 | Recorded  | Found                                                       | Result                                                    |
 | --------- | ----------------------------------------------------------- | --------------------------------------------------------- |
@@ -94,12 +93,12 @@ rename over a lookalike on a filesystem without identities stays unproven. When 
 proved the job fails or repeats the step; it never reports success by a guess (a renamed and
 then edited file without a known creation time is such a failure).
 
-**Creation times.** Node reports 0 or the change time where a filesystem keeps no creation time. 0 is
-no `born`; a value equal to the change time is kept as `bornUncertain`, because a file written at once
+**Creation times.** Where a filesystem keeps no creation time, the system may report 0 or the change time. 0 is
+no `born`; a value equal to the change time is kept as `born_uncertain`, because a file written at once
 has it too, with a real creation time. One certain value shows that the filesystem keeps creation times,
-so two different ones mean two items (`mayBeOtherItem`). Two uncertain, different ones leave it open:
+so two different ones mean two items (`may_be_other_item`). Two uncertain, different ones leave it open:
 the item was changed, or it is a new one that got the number (ext4 gives it to the next file). Only an
-item that is certainly the recorded one (`isMarkedItem`: equal creation times) and was changed is moved
+item that is certainly the recorded one (`is_marked_item`: equal creation times) and was changed is moved
 again over its copy. In every other case a changed source stays where it is, with a warning, whatever
 the target holds: that may be all that is left of the recorded item, also when it does not look like
 the copy (the user edited it, or it is an unproven lookalike). The same holds when the source was
@@ -114,12 +113,12 @@ the policy `overwrite` or `overwriteIfNewer`, and the contents of the original w
 - on FAT, Windows gives a new file the creation time of the one that had its name up to 15 s before
   ("tunneling"), and the number of a file is, as far as we know, its place in the folder, which the new one could get.
 
-So the record says whether number and creation time prove anything (`StepIntent.weak`, `mayRepeat`). They do
+So the record says whether number and creation time prove anything (`StepIntent.weak`, `may_repeat`). They do
 not when the item was created less than 2 s before the record or in the future, or when its creation time is
 a whole number of 10 ms. FAT and exFAT keep creation times at that precision, so every file there is `weak`;
-Node cannot tell the filesystem on Windows, and this needs no name of it. Elsewhere a time that round is
+this needs no name of the filesystem. Elsewhere a time that round is
 rare, or was set by a program that unpacked the file. With a `weak` mark, a source that was changed is left
-alone, with the warning, when the marked item may have gone to the target (`mayHaveGone`): its copy was
+alone, with the warning, when the marked item may have gone to the target (`may_have_gone`): its copy was
 recorded as made (`copied`), or the item at the target has its creation time and that is a whole number of
 10 ms, because a rename on FAT keeps the time and changes the number. Elsewhere a rename keeps the number,
 and an equal creation time at the target only means that the user put a file there within one step of the
@@ -130,9 +129,9 @@ files, and no comparison that was not made before.
 
 **A folder renamed as a whole.** On FAT and exFAT a folder gets another number from the rename on Windows,
 on Linux FAT32 when the volume is mounted again. So the number does not show that it is at the target. A new
-folder under the old name was taken for one whose contents still have to go: its files went into the moved
-folder and replaced those of the same name with the policy `overwrite` or `overwriteIfNewer`. The Node core
-still does this (ADR-0040, 22). The Rust core asks the creation time, which goes along
+folder under the old name must not be taken for one whose contents still have to go: its files would go into the
+moved folder and replace those of the same name with the policy `overwrite` or `overwriteIfNewer`. The
+executor therefore asks the creation time, which goes along
 (`remaining_of_folder`), after a rename that was begun and not reported:
 
 | At the target                      | At the source                              | Result                                                     |
@@ -201,11 +200,11 @@ the two apart, as on NTFS, ext4, FAT32 and exFAT, this does not happen.
 
 **While the source is still there, kind, size and time are never enough.** A file the user put at the
 target meanwhile can have them too. So the contents are compared first, by checksum whatever
-`verifyCrossDeviceMoveWithChecksum` says, and links by their target (`sameContents`). Equal: the step
+`verifyCrossDeviceMoveWithChecksum` says, and links by their target (`same_contents.rs`). Equal: the step
 is ended without copying again. Different: the item is not the job's copy but an existing one, the
 source stays and the conflict policy decides afresh. A target that changes after the comparison is
 compared again right before the source goes (`verifyFailed`): it, and the source, count as unchanged
-only with the same identity, creation time, size and time (`isSameItem`), because a new file can get the
+only with the same identity, creation time, size and time (`is_same_item`), because a new file can get the
 number of a deleted one. An edit in place within the same millisecond is not seen. A target that cannot
 be read proves nothing, so the conflict policy decides; a source that cannot be read fails the step. A
 `writeFile` step compares the target with the plan's content. This reads at most the files of the group
@@ -213,18 +212,17 @@ that was cut off, and an undisturbed run never does it. A source that is gone le
 with and still counts by kind, size and time.
 
 An output of a plugin operation that was begun and not reported is written again under its partial name
-and compared with what the target holds (`PluginOutput`). Equal: done. Different, for example an archive
+(`NewOutput`) and compared with what the target holds. Equal: done. Different, for example an archive
 whose bytes depend on the time it was made: the conflict policy decides, so a later delete of the packed
 files may be skipped as below.
 
-Every `mtimeMs` of a local file comes from bigint stats through one function (`mtimeMsOf`), rounded
-down, and is written with its counterpart (`utimesTime`). A listing, a lookup and an open file must
-agree on it: Node's floating point stats round a time just below a millisecond up. On Windows, Node
-reads times before 1970 as times after 2038; they are wrong there, but the same each time.
+Every `mtime_ms` of a local file is its time in nanoseconds rounded down to milliseconds in one place
+(`FileTime::floor_ms`), also before 1970, because a listing, a lookup and an open file must agree on it.
+The time of a plugin's output that names none is taken once, for its record and for the file.
 
 A retry (`RetryJob`) goes on like a resume, as a new job. It runs the whole plan of the failed job
 under the same operation numbers, with a copy of all its recorded steps
-(`JobRepository.copyRecordedSteps`, made before its worker can start) and the next `attempt`:
+(`copy_recorded_steps`, made before its worker can start) and the next `attempt`:
 
 - A step recorded as `skipped` is never done again, nor is one recorded as `done` whose result is still
   what the job made or was used by a later step.
@@ -237,7 +235,7 @@ under the same operation numbers, with a copy of all its recorded steps
 ### Finished steps are looked at again
 
 Between two attempts the user may remove, move or edit what the first one made. So a resumed or retried
-job checks its `done` steps once, before the scan (`checkDoneSteps`):
+job checks its `done` steps once, before the scan (`check_done_steps`):
 
 - A copy, a plugin's output, a folder or a written file that is gone is made again, if its source is
   still there. A copied folder is compared as a whole, so an item put into the source since is copied too.
@@ -250,12 +248,12 @@ job checks its `done` steps once, before the scan (`checkDoneSteps`):
   warns once per operation: "Made before, but gone now, and cannot be made again". An edit that
   keeps size and time does not show.
 - Nothing is made again, and nothing kept, when a later recorded step of the job deleted or replaced the
-  result, or took or replaced the source (`LaterChanges`).
+  result, or took or replaced the source (`later_changes.rs`).
 - A move or a rename has no source left, a delete no result: they stay done.
 
 A `done` step therefore keeps its target, and one without a source item (a plugin's output, a written
 file) its intent too. The check uses the listings of the folders once more than eight items of one are
-looked up (`FoundItems`), and only a continued job runs it. The server reads only the steps of whole
+looked up (`found_items.rs`), and only a continued job runs it. The server reads only the steps of whole
 operations for a retry.
 
 A folder of a whole operation is recorded as `emptied` before its source folder is removed, and as
@@ -267,13 +265,13 @@ in a resume and in a retry. Nothing is lost: the user sees a second copy with a 
 that was already done. It needs a kill between the change on disk and its record, so it affects at most the
 group that was cut off (64 steps or 8 MiB):
 
-| Case                                                                                          | `rename`                                                       | `ask`                                                | Seen                                                             |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
-| The target does not keep the time a copy is given (possible on some network shares)           | A second copy: `a.txt` and `a (2).txt`, or `a (2)` and `a (3)` | Asked again; the answer `rename` makes a second copy | Run, copy and move, executors of both cores over files in memory |
-| The target held another file of the same size and time, and the answer was `overwrite`        | Does not occur, the numbered name was free                     | Asked again                                          | Run, copy and move, executors of both cores over files in memory |
-| An output of a plugin whose bytes differ each time, such as an archive with its creation time | A second output                                                | Asked again                                          | Only read in the code (`plugin-output.ts`), not run              |
+| Case                                                                                          | `rename`                                                       | `ask`                                                | Seen                                                |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------- |
+| The target does not keep the time a copy is given (possible on some network shares)           | A second copy: `a.txt` and `a (2).txt`, or `a (2)` and `a (3)` | Asked again; the answer `rename` makes a second copy | Run, copy and move, executor over files in memory   |
+| The target held another file of the same size and time, and the answer was `overwrite`        | Does not occur, the numbered name was free                     | Asked again                                          | Run, copy and move, executor over files in memory   |
+| An output of a plugin whose bytes differ each time, such as an archive with its creation time | A second output                                                | Asked again                                          | Only read in the code (`plugin_output.rs`), not run |
 
-The first two can be closed by comparing contents whatever the time says; that is planned for the Rust core
+The first two can be closed by comparing contents whatever the time says; that is planned
 ([remove-node-core.md](../progress/remove-node-core.md) "After the removal").
 
 Other known limits, in which a resumed job ends otherwise than an undisturbed one, without losing content:
@@ -295,7 +293,7 @@ Other known limits, in which a resumed job ends otherwise than an undisturbed on
   because the copy is not proven and not older than its source.
 
 A controlled restart and a shutdown (`docker stop`) ask each worker to stop first
-(`WorkerHandle.stop`, at most 2 s, then SIGKILL) and store the steps it still reports. Intents are stored
+(at most 2 s, then SIGKILL) and store the steps it still reports. Intents are stored
 and answered too, in the order they came with the steps before them, because the worker waits for the
 answer before it removes a source.
 
@@ -312,7 +310,7 @@ way. Which skipped items count depends on the attempt:
   `skipped`). Nobody chose that. Also every input of a plugin operation that skipped anything, for any
   reason: a file or folder left out of an unpacked archive may exist only in it, and an archive that was
   not written, because its name was taken, has none of the originals.
-- **After an earlier attempt** (a resume or a retry, `ExecutionInput.continues`): every item whose copy
+- **After an earlier attempt** (a resume or a retry, `ExecutionInput::continues`): every item whose copy
   was changed since, and every item whose step was skipped, in this attempt or an earlier one. Files changed between the attempts, so what was
   skipped may exist nowhere else.
 
@@ -328,7 +326,7 @@ sources, a lost second copy is not made again from the first source; what is lef
 ## Groups of steps
 
 `StepWindow` runs files and links in groups of at most 64 steps or 8 MiB: one intent message and one
-SQLite transaction, then the steps in order, then one `VfsProvider.sync` of the copies of moved
+SQLite transaction, then the steps in order, then one `sync` of the copies of moved
 files (file contents at the same time, then each folder once), then the checks and removals of their
 sources. Whatever else touches files (a folder, another kind of operation, a question, a free
 numbered name) runs the waiting steps first, and so does an item whose source or final target (after
@@ -351,18 +349,18 @@ write whose storage reports an error only when the file is closed fails.
 
 ## Calls to the filesystem
 
-A small file costs 28 calls on paths when it is copied and 8 when it is deleted (`fewer-calls.test.ts`
+A small file costs 28 calls on paths when it is copied and 8 when it is deleted (`fewer_calls.rs`
 keeps it so). What is left out, and why nothing depends on it:
 
 - The scan and a delete take files and links from the listing they just made. Folders are looked up
   again: a listing has no identity, and a folder may have become a link that must not be followed. A
   copy or move looks up every item again, because its intent needs `Entry.identity` and `Entry.born`.
 - A temporary file is created exclusively without a look first. One of the same name can only be left
-  from a killed attempt: it is then removed and the create repeated (`makeTemporary`).
-- A copy reads a file of less than 256 KiB through the handle it was checked with (`read` with `now`),
+  from a killed attempt: it is then removed and the create repeated (`make_temporary`).
+- A copy reads a file of less than 256 KiB through the handle it was checked with
   and asks for one byte more than the file should have, so one that grew shows. Such a file, or one
   that shrank, is read to its end as a larger one is.
-- A copy gets the time and mode of the file it opened (`OpenedContent.opened`). When that is no longer
+- A copy gets the time and mode of the file it opened (`OpenedFile`). When that is no longer
   the file the intent describes, the intent is recorded again before anything reaches the target. A move
   then keeps the source (`sourceChanged`).
 - A rename inside one folder resolves that folder once.
@@ -370,36 +368,67 @@ keeps it so). What is left out, and why nothing depends on it:
 - A file from the listing that became a folder before its delete fails with `notEmpty` when the folder
   holds something, and its contents stay.
 
-All path checks stay: every call resolves its path inside the root again, before and after a change.
+### Open folders instead of paths
 
-### Synchronous in the worker
+A call keeps the folder it works in open and reaches items by their names in it, so no folder on the way can be
+replaced by a link meanwhile. A file that is replaced while it is read is read to its end as it was.
 
-The job worker, and only it, makes these calls synchronously (ADR-0039): handing each to a thread took
-longer than the calls. `LocalVfsProvider` calls the disk through `FsCalls`, and `SynchronousFs` alone
-decides per call:
+No call holds a folder open for the next one: a disk mounted meanwhile is used at once. `remove_tree` keeps at
+most 32 folders open and knows the others again by their device and inode, so a deep tree does not need
+as many open files as it has levels.
 
-- The event loop gets a turn when the calls since the last one took 10 ms, so heartbeats, progress and
-  a cancel go on.
-- Data beyond the first 256 KiB of a file, and every `fsync`, stay asynchronous.
-- A root whose calls are repeatedly slow is called asynchronously for the rest of the job (`SlowCalls`).
-- `jobs.synchronousFileCalls: false` turns it off.
-- A call that may have to wake a sleeping disk goes to a thread (`AwakeDisk`): the first of its kind in
-  a folder (for a change: on the root), and again after 5 seconds without one. No other call on the
-  root begins meanwhile. The job waits with heartbeats, longer than `jobs.heartbeatTimeoutSeconds` if the disk needs it.
-- A call that never returns stops the heartbeat; the supervisor kills the worker and the job can be
-  retried. The server waits at most 10 seconds for the removal of its partial files. A file that is
+### A target that another program holds
+
+On Windows a program (a virus scanner, an editor) can have a file open and refuse that it is replaced. Every
+rename in a root and between roots goes through `Located::rename`, for copies, moves and uploads. One that may
+replace is tried again after a sharing violation, for about 1.3 s (`retry_while_held`); then the error is
+told and the old file is as it was. A rename that may not replace is never repeated.
+
+Error 5 (access denied) is told at once: a read-only file and a missing permission last. Windows also gave it, about
+once in tens of thousands of quick overwrites of a new file on NTFS, while it named only `System` as a user
+of the target. That lasted for over 20 seconds, so waiting is no cure. The cause in Windows is not known. This is a known
+limit: the step fails with `PERMISSION_DENIED` and the old file stays as it was (OQ-18).
+
+## Disks that hang or sleep
+
+A job's file calls block its thread, not the heartbeat. `FileCallWatch` marks where each call begins and ends, of a
+large file only the first 256 KiB; the heartbeat stops when it finds one call still running that ran at its last look.
+The supervisor then kills the worker and the job can be retried. `jobs.synchronousFileCalls: false` turns the watching
+off.
+
+- A call that may have to wake a sleeping disk is not watched (`AwakeDisk`): the first of its kind in
+  a folder (for a change: on the root), and again after 5 seconds without one. The job waits with heartbeats,
+  longer than `jobs.heartbeatTimeoutSeconds` if the disk needs it.
+- A worker that the kernel keeps until its call returns ends, and its job fails, only when the disk answers.
+- The server waits at most 10 seconds for the removal of a killed worker's partial files. A file that is
   only held for a moment (on Windows by a virus scanner or a search index) is tried again up to five
   times within about 1.5 seconds. A worker that
   the kernel keeps until its call returns ends, and its job fails, only when the disk answers.
 - The end of a child is told only after its last messages, because they carry the job's result and name partial files. A worker that ended by itself is not
   reported as unresponsive when its heartbeat limit passes meanwhile.
+
+The conformance cases with bad disks use the cargo feature `disk-faults` ([testing](../testing.md)), which no other
+build has.
+
+## Messages before the disk changes
+
+A thread writes the messages of a link, so one that was sent may still wait when the worker is killed. The
+partial file a step is about to make and the steps about to begin are different: `Outbox::send`
+(`comes_before_the_disk`) returns only when they are in the pipe, where they outlive the worker. The job's
+own thread then writes what waits, which is faster than waking the other one.
+
+A cancel ends every wait for the server except one: the group whose files are already copied still records
+that (`WhenCancelled::WaitOn`) before its sources go. That wait ends with the answer or with the link.
+
+## Partial files after a stop
+
 - What a failed step could not remove itself is removed after its worker ended, in the same way.
 - The start after a server stop searches the target folders of every interrupted job, plugin outputs
   included, also when an earlier start did not finish that. A search can be cut off: its worker is
   killed, reaches its limit of 5 minutes, of 100,000 entries per job, or cannot read a folder. So the
   jobs are marked before it (`job_unsearched`, schema version 10) until it ends well. A marked job that
   is no longer interrupted at the next start (it was resumed and ended) is searched again, without
-  the limit on entries, at every start until that ends well. `WorkerPool.searchAgain` answers a group of
+  the limit on entries, at every start until that ends well. `WorkerPool::search_again` answers a group of
   jobs for each set of roots. Each group has a worker of its own and its marks are cleared as soon as
   its search has ended well, so a mount that does not answer keeps only its own jobs marked. At most two
   of these workers run at a time, never two that share a root (`Turns`), so a dead mount takes up one of
@@ -413,24 +442,23 @@ decides per call:
   Only their own job waits for it when it runs again, because it uses the same names. Files in a root that is no longer configured cannot be reached: they are named in
   the log and forgotten, and start no cleanup.
 
-None of the guarantees above depends on the mode.
+## Limits
+
+The job's thread has a stack of 64 MiB, because the executor goes down a tree by recursion.
+`raise_open_file_limit` lets a process open as many files as the system allows.
 
 ## Tests
 
-`rust/crates/job-runtime/tests/executor/` (file names there with `_`): `overlapping-roots`, `folder-views`, `meeting-names`,
-`resumed-plan`, `replaced-copy` (the user's file at the target of a killed step),
-`changed-results` (the user removes, moves or edits a finished result after every kill of those plans),
-`new-item-old-name` and `new-item-old-name-local` (a new item under the old name of a moved one, in memory
-with and without creation times, and on real folders with a reused file number, skipped where the
-filesystem reuses none; there also after a cancel and with a copy the user touched or edited),
-`repeated-creation-time` (the same where the new item has the creation time of the old one too),
-`dependent-operations` (later operations that rely on a step the kill or the user's file prevented),
-`folder-order` (a folder or link that goes after files in it), `step-order`, `fewer-calls`, and `killed-plan`, which kills the worker before and after every single
-change of 16 plans, resumes (also after a second kill) and expects the files of an undisturbed run;
-the same with a retry in place of the resume, and both on real folders without the disk syncs (slow, and they prove
-nothing here, `step-order` pins them);
-`rust/crates/adapters/tests/vfs/overlapping_roots.rs`; with real workers in `tooling/conformance/src/`:
-`cases/overlapping-roots`, and in `fault-cases/` `killed-jobs`, `killed-retries` and `random-kills` (the worker is held at a
-chosen file call and killed there, so few files are enough), `hung-disk`, `sleeping-disk` and `slow-call`; a clean end of
-the server: `rust/crates/server/tests/shutdown.rs`; heartbeats and cancel: `rust/crates/server/tests/worker_files.rs`;
-times: `rust/crates/adapters/tests/vfs/file_time.rs`.
+`rust/crates/job-runtime/tests/executor/`: `overlapping_roots`, `folder_views`, `meeting_names`,
+`resumed_plan`, `replaced_copy` (the user's file at the target of a killed step),
+`changed_results` (the user removes, moves or edits a finished result after every kill of those plans),
+`new_item_old_name` and `new_item_old_name_local` (a new item under the old name of a moved one, in memory
+and on real folders),
+`repeated_creation_time` (the same where the new item has the creation time of the old one too),
+`dependent_operations` (later operations that rely on a step the kill or the user's file prevented),
+`folder_order` (a folder or link that goes after files in it), `step_order`, `fewer_calls`, and `killed_plan`, which kills
+the job before and after every single change of its plans, resumes and expects the files of an undisturbed run.
+`rust/crates/adapters/tests/vfs/`: `overlapping_roots`, `item_identity`, `held_files`, `file_time`. With real workers
+the conformance cases `overlapping-roots`, `job-isolation` and `killed-worker`, and with `--faults` `killed-jobs`,
+`killed-retries`, `random-kills`, `hung-disk`, `sleeping-disk` and `slow-call`.
+A clean end of the server: `rust/crates/server/tests/shutdown.rs`; heartbeats and cancel: `rust/crates/server/tests/worker_files.rs`.
