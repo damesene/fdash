@@ -105,6 +105,10 @@ the target holds: that may be all that is left of the recorded item, also when i
 the copy (the user edited it, or it is an unproven lookalike). The same holds when the source was
 replaced before anything was copied, because the record cannot tell the two apart. A source with the
 recorded size and time is compared by contents, as below, and moved without a warning.
+One case stays open: a new file that gets the number of the old one within the same step of the
+filesystem's clock (some milliseconds on Linux) has its creation time too and cannot be told from it.
+Tests with the Rust worker on ext4 met it, because it ends a job that fast; for Node it is expected, but
+was not reproduced.
 
 **While the source is still there, kind, size and time are never enough.** A file the user put at the
 target meanwhile can have them too. So the contents are compared first, by checksum whatever
