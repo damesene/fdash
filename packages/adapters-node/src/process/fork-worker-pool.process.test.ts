@@ -407,6 +407,23 @@ describe("ForkWorkerPool", () => {
     expect((await media.stat(p("/media/out/.fdash-partial-job-1-1"))).ok).toBe(false);
   });
 
+  it.each(["completed", "crashed"] as const)(
+    "reports a worker that ended before it was taken for silent as %s",
+    async (reason) => {
+      const { started, events, timers } = setup();
+      const { process } = started();
+      // The signal comes too late for it.
+      process.stuck = true;
+      timers.advance(15_001);
+      expect(process.signals).toEqual(["SIGKILL"]);
+      if (reason === "completed") process.worker.send({ type: "result", status: "succeeded" });
+      await settle();
+      process.exit(reason === "completed" ? 0 : 134);
+      await settle();
+      expect(events.at(-1)).toMatchObject({ type: "exited", reason });
+    },
+  );
+
   it("keeps a running step's partial file when a batch reports earlier steps, and removes it on kill", async () => {
     const { started, timers, events, media } = setup();
     const { process } = started();

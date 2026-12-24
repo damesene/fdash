@@ -14,8 +14,8 @@ import { childEnvironment, parentEnvironment } from "./child-environment.ts";
 import { StreamTransport } from "./stream-transport.ts";
 
 /**
- * How long the last messages of an ended process may take to arrive. They are in the pipe already;
- * only a process that inherited its end of the link could hold it open longer.
+ * How long the link of an ended process may stay open without another message. Its last messages are
+ * in the pipe already; only a process that inherited its end of the link could hold it open longer.
  */
 const LAST_MESSAGES_TIMEOUT_MS = 2_000;
 
@@ -181,7 +181,25 @@ class ForkedProcess implements ManagedProcess {
       this.#finish(code, signal);
       return;
     }
-    const late = setTimeout(() => this.#finish(code, signal), LAST_MESSAGES_TIMEOUT_MS);
+    let heard = false;
+    this.#child.on("message", () => {
+      heard = true;
+    });
+    let late: NodeJS.Timeout;
+    const wait = (): void => {
+      heard = false;
+      // This process may be behind by more than the limit: it reads once more before it decides, and
+      // goes on as long as there is something to read.
+      late = setTimeout(
+        () =>
+          setImmediate(() => {
+            if (heard && this.#exit === undefined) wait();
+            else this.#finish(code, signal);
+          }),
+        LAST_MESSAGES_TIMEOUT_MS,
+      );
+    };
+    wait();
     this.#child.once("disconnect", () => {
       clearTimeout(late);
       this.#finish(code, signal);

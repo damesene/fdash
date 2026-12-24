@@ -241,8 +241,10 @@ decides per call:
   only held for a moment (on Windows by a virus scanner or a search index) is tried again up to five
   times within about 1.5 seconds. A worker that
   the kernel keeps until its call returns ends, and its job fails, only when the disk answers.
-- `ForkProcessLauncher` tells a worker's end only after its last messages (at most 2 seconds later):
-  Node reports the exit first when the server was busy, and those messages name partial files.
+- `ForkProcessLauncher` tells the end of a child only after its last messages, because Node may report the
+  exit first when this process was busy, and they carry the job's result and name partial files. It
+  waits until the link is closed, or until 2 seconds pass without another message. A worker that ended by itself is not
+  reported as unresponsive when its heartbeat limit passes meanwhile.
 - What a failed step could not remove itself is removed after its worker ended, in the same way.
 - The start after a server stop searches the target folders of every interrupted job, plugin outputs
   included, also when an earlier start did not finish that.

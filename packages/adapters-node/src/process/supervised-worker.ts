@@ -324,7 +324,11 @@ export class SupervisedWorker implements WorkerHandle {
     const leftFiles = await this.#partials.removeAll(roots, logger, timers);
     // A download's file is handed on before the job ends.
     await this.#download.settled();
-    const reason: WorkerExitReason = this.#reason ?? (this.#result ? "completed" : "crashed");
+    // The end is told after the last messages, and the time for the next one can run out meanwhile:
+    // the signal then came too late for a worker that had ended by itself.
+    const endedBefore = this.#reason === "unresponsive" && exitCode !== null;
+    const killed = endedBefore ? undefined : this.#reason;
+    const reason: WorkerExitReason = killed ?? (this.#result ? "completed" : "crashed");
     this.#listener({
       type: "exited",
       reason,
