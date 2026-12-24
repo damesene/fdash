@@ -496,6 +496,7 @@ dependencies = [
  "insta",
  "serde_json",
  "sha2",
+ "tokio",
 ]
 
 [[package]]
@@ -553,6 +554,7 @@ dependencies = [
  "fdash-job-runtime",
  "fdash-json",
  "fdash-os",
+ "futures-util",
  "http-body-util",
  "httpdate",
  "percent-encoding",
