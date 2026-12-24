@@ -10,7 +10,7 @@ use std::time::Duration;
 use fdash_adapters::http::UreqHttpClient;
 use fdash_adapters::process::{ChildProcessLauncher, connect_to_parent};
 use fdash_adapters::system::SystemClock;
-use fdash_application::ports::MessageTransport;
+use fdash_application::ports::{Clock, MessageTransport};
 use fdash_job_runtime::plugin_sandbox::PluginTools;
 use fdash_job_runtime::worker_runtime::{WorkerOptions, run_worker as serve_job};
 use fdash_os::process::CHANNEL_FD_VARIABLE;
@@ -32,9 +32,10 @@ pub(crate) fn run_worker(environment: &Environment) -> ExitCode {
         return fail(EXIT_USAGE, &reason);
     };
     let link = Arc::new(link);
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let options = WorkerOptions {
-        clock: Arc::new(SystemClock),
-        roots: Arc::new(LocalRoots),
+        clock: Arc::clone(&clock),
+        roots: Arc::new(LocalRoots { clock }),
         plugins: Some(Arc::new(PluginTools {
             launcher: Arc::new(ChildProcessLauncher::new(
                 environment.node(),

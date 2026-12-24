@@ -2,23 +2,35 @@
 
 use std::sync::Arc;
 
-use fdash_adapters::vfs::FileCallWatch;
-use fdash_application::ports::BlockingRoots;
-use fdash_contracts::WorkerRoot;
-use fdash_domain::{DomainError, DomainErrorCode};
+use fdash_adapters::vfs::{self, FileCallWatch, LocalRoot};
+use fdash_application::ports::{BlockingRoots, Clock};
+use fdash_contracts::{WorkerRoot, WorkerRootProvider};
+use fdash_core_api::wire::capabilities_from_dto;
+use fdash_domain::{DomainError, RootId};
 use fdash_job_runtime::worker_runtime::RootSource;
 
-/// The local folders the server names. The local file system is not written yet.
+/// The local folders the server names, with what it found out about them.
 #[derive(Debug)]
-pub(super) struct LocalRoots;
+pub(super) struct LocalRoots {
+    pub(super) clock: Arc<dyn Clock>,
+}
 
 impl RootSource for LocalRoots {
     fn open(
         &self,
-        _roots: &[WorkerRoot],
-        _calls: Option<Arc<FileCallWatch>>,
+        roots: &[WorkerRoot],
+        calls: Option<Arc<FileCallWatch>>,
     ) -> Result<Arc<dyn BlockingRoots>, DomainError> {
-        let message = "The Rust worker cannot reach files yet";
-        Err(DomainError::new(DomainErrorCode::Unsupported, message))
+        let roots = roots.iter().map(|root| {
+            let WorkerRootProvider::Local(local) = &root.provider;
+            Ok(LocalRoot {
+                id: RootId::parse(&root.id)?,
+                os_path: local.os_path.to_string_lossy().as_ref().into(),
+                capabilities: capabilities_from_dto(&root.capabilities),
+            })
+        });
+        let roots = roots.collect::<Result<Vec<_>, DomainError>>()?;
+        let calls = calls.unwrap_or_default();
+        Ok(Arc::new(vfs::LocalRoots::new(roots, &self.clock, &calls)))
     }
 }
