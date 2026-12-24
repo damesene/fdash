@@ -1,0 +1,63 @@
+# Security of the crates between pushes (ADR-0042 "Which release"): an advisory appears, and the support of a
+# wasmtime release ends, without a push, so the job "Rust" of ci.yml does not notice. A red run mails whoever
+# last changed the schedule. GitHub runs a schedule only from the file on the default branch (`main`); it checks
+# the crates of `dev`, where the work is.
+name: Advisories
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: advisories
+  cancel-in-progress: true
+
+jobs:
+  crates:
+    name: Advisories and wasmtime support
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # As in the job "Rust" of ci.yml.
+      RUSTUP_TOOLCHAIN: 1.100.1
+      CARGO_DENY_VERSION: 0.22.3
+      # The trial's workspaces go when its host and plugins move into the product.
+      WORKSPACES: >-
+        rust
+        spikes/wasmtime/host
+        spikes/wasmtime/archive-zip
+        spikes/wasmtime/checksum
+        spikes/wasmtime/renditions
+        spikes/wasmtime/plugin-build/component
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: dev
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .node-version
+      - name: wasmtime still gets security fixes
+        run: node tooling/release/src/check-wasmtime-support.ts rust/Cargo.lock spikes/wasmtime/host/Cargo.lock
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        if: "!cancelled()"
+        with:
+          path: .test-tmp/cargo-deny
+          key: cargo-deny-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}
+      - name: Advisories of the crates
+        if: "!cancelled()"
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          cargo install --locked --root .test-tmp/cargo-deny "cargo-deny@$CARGO_DENY_VERSION"
+          failed=0
+          for workspace in $WORKSPACES; do
+            echo "::group::$workspace"
+            .test-tmp/cargo-deny/bin/cargo-deny --manifest-path "$workspace/Cargo.toml" \
+              --config rust/deny.toml check advisories || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
