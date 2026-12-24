@@ -7,10 +7,15 @@ use std::ffi::OsString;
 /// They describe the OS installation, never the user or a secret.
 const WINDOWS_SYSTEM_VARIABLES: [&str; 5] = ["SystemRoot", "SystemDrive", "windir", "TEMP", "TMP"];
 
+/// Makes the executable of the desktop app run as Node, which a plugin process there is. Electron's own `fork`
+/// adds it; the app gives it to a native core, and each process hands it on to its children, because a
+/// worker starts plugin processes too. Any other program ignores it.
+const RUN_AS_NODE: &str = "ELECTRON_RUN_AS_NODE";
+
 /// The environment of a child process: exactly the spec's variables (nothing is inherited, so no
-/// secret of the parent leaks into a worker or a plugin), plus on Windows the system variables taken
-/// from `system` (the parent's environment), matched without regard to case as Windows does. The
-/// spec's own variables win.
+/// secret of the parent leaks into a worker or a plugin), plus [`RUN_AS_NODE`] and on Windows the system
+/// variables, taken from `system` (the parent's environment) and matched without regard to case as Windows
+/// does. The spec's own variables win.
 pub fn child_environment(
     spec: &[(String, String)],
     windows: bool,
@@ -24,11 +29,13 @@ pub fn child_environment(
         }
     };
     let names = WINDOWS_SYSTEM_VARIABLES.iter().filter(|_| windows);
-    let missing = names.filter(|name| !spec.iter().any(|(own, _)| same(own, name)));
+    let missing = names
+        .chain([&RUN_AS_NODE])
+        .filter(|name| !spec.iter().any(|(own, _)| same(own, name)));
     let system = missing.filter_map(|name| {
         let found = system
             .iter()
-            .find(|(key, _)| key.eq_ignore_ascii_case(name))?;
+            .find(|(key, _)| key.to_str().is_some_and(|key| same(key, name)))?;
         Some((OsString::from(name), found.1.clone()))
     });
     let own = spec
@@ -63,6 +70,15 @@ mod tests {
         assert_eq!(names(&[("A", "1")], false), ["A=1"]);
         let expected = ["SystemRoot=C:\\Windows", "TEMP=C:\\t", "A=1"];
         assert_eq!(names(&[("A", "1")], true), expected);
+    }
+
+    #[test]
+    fn children_of_the_desktop_app_run_as_node() {
+        let system = [("ELECTRON_RUN_AS_NODE".into(), "1".into())];
+        for windows in [false, true] {
+            let environment = child_environment(&[], windows, &system);
+            assert_eq!(environment, system);
+        }
     }
 
     #[test]
