@@ -1,23 +1,16 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type RenditionHintDto, routes } from "@fdash-app/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
-import { change, inMedia, refusal } from "../harness/requests.ts";
+import { hintOf as hintOfFile, readRendition } from "../harness/renditions.ts";
+import { refusal } from "../harness/requests.ts";
 
 describe("a rendition", { timeout: 60_000 }, () => {
   const core = useTestedCore({ plugins: true });
   const write = (name: string, content: string) => writeFile(join(core().media, name), content);
 
-  async function hintOf(name: string, more: object = {}): Promise<RenditionHintDto | undefined> {
-    const items = [{ path: inMedia(name), rendition: true, ...more }];
-    const response = await change(core(), "POST", "/fs/hints", { items, edge: 100 });
-    expect(response.status).toBe(200);
-    return routes.fileHints.response.parse(await response.json()).items[0]?.rendition;
-  }
-
-  const read = (token: string | undefined) =>
-    core().request(`/fs/rendition?token=${encodeURIComponent(token ?? "")}`);
+  const hintOf = (name: string, more: { readonly facts?: boolean } = {}) => hintOfFile(core(), name, more);
+  const read = (token: string | undefined) => readRendition(core(), token);
 
   beforeAll(async () => {
     await write("red.dot", "red");

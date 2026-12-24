@@ -78,19 +78,23 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
     env: { FDASH_TEST_SECRET: "not for plugins" },
     async prepare(given) {
       folders = given;
+      door = await listen(given.media);
       // The same plugin, but its manifest does not ask for files.
       const own = join(given.plugins, "intruder");
       const blind = join(given.plugins, "blind");
       await cp(own, blind, { recursive: true });
-      const manifest = (await readFile(join(own, "manifest.json"), "utf8")).replaceAll("intruder", "blind");
+      const file = join(own, "manifest.json");
+      // What a manifest lists only a task may reach, and only through the core: its processes stay without network.
+      const allowed = `"network": ["127.0.0.1:${door.targets.port}"]`;
+      await writeFile(file, (await readFile(file, "utf8")).replace('"network": []', allowed));
+      const manifest = (await readFile(file, "utf8")).replaceAll("intruder", "blind");
       await writeFile(join(blind, "manifest.json"), manifest.replace('"fs": "read"', '"fs": "none"'));
     },
   });
 
   beforeAll(async () => {
-    if (folders === undefined) throw new Error("The core was not prepared");
+    if (folders === undefined || door === undefined) throw new Error("The core was not prepared");
     const { app, plugins, media, config } = folders;
-    door = await listen(media);
     victims = await startVictims();
     const own = join(plugins, "intruder");
     const anothers = join(plugins, "tasks");

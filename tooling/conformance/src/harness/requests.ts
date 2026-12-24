@@ -50,9 +50,14 @@ export async function makePlan(core: TestedCore, kind: string, body: unknown): P
   return PlanSchema.parse(await response.json());
 }
 
-/** Submits the plan and answers its job as it was accepted. */
-export async function submit(core: TestedCore, planId: string): Promise<JobDto> {
-  const response = await change(core, "POST", "/jobs", { planId });
+/** Submits the plan without the operations `excluded` and answers its job as it was accepted. */
+export async function submit(
+  core: TestedCore,
+  planId: string,
+  excluded: readonly number[] = [],
+): Promise<JobDto> {
+  const body = excluded.length === 0 ? { planId } : { planId, excludedOperations: excluded };
+  const response = await change(core, "POST", "/jobs", body);
   expect(response.status).toBe(200);
   return JobSchema.parse(await response.json());
 }

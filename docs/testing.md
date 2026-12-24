@@ -129,9 +129,26 @@ Files or, after `--`, Vitest options may follow. A case file is named `*.conform
 it, and calls `useTestedCore()` (`harness/core.ts`): one fresh core for the file, with a writable root `media`
 and, when the case asks for them, more variables, settings of `fdash.yaml`, a small web app or the plugins of the
 suite: `tooling/conformance/plugins/` holds small plugins without a build step (mounts and operations, commands
-and tasks, a download format, renditions) that can also crash, hang or grow. `harness/requests.ts` sends requests as
+and tasks, a download format, renditions, worker threads, a movie organizer) that can also crash, hang or grow.
+`shipped` runs the core from an application folder with only its bundles, as in a release, so a plugin's process may
+read no more than there; `prepare` changes a copy of the plugins or adds files before the core starts. `harness/requests.ts` sends requests as
 the web app does, or exactly as given where `fetch` would change them; `harness/events.ts` is a client of the
 event stream that checks every message against the contract; `harness/plugins.ts` runs plugin commands.
+
+What the cases prove about real plugin processes:
+
+| Cases                | What they prove                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| `intruder`           | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox |
+| `plugin-isolation`   | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)               |
+| `builtin-renditions` | The shipped renditions plugin; worker threads for it alone, and only while its package is unchanged     |
+| `plugin-package`     | The template with the packed SDK, built as an author does, installed over the API, run and removed      |
+| `bundled-host`       | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                          |
+| `movie-organizer`    | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job |
+
+A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe
+without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.
+
 A case never imports the code of a core. One that only one core passes is a bug in one of them or a line in
 ADR-0040; never skip it for a core.
 

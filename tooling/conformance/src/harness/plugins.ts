@@ -1,14 +1,55 @@
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   type JobDto,
   type JobReportDto,
   JobReportSchema,
+  ListPluginsResponseSchema,
   type PluginCommandResultDto,
   PluginCommandResultSchema,
+  type PluginDto,
   type VfsPathDto,
 } from "@fdash-app/contracts";
 import { expect } from "vitest";
 import type { TestedCore } from "./core.ts";
 import { change, inMedia, jobIn, makePlan, submit } from "./requests.ts";
+import { REPOSITORY } from "./target.ts";
+
+/** The formats of a plugin's server code. */
+export const PLUGIN_RUNTIMES = ["js", "wasm"] as const;
+
+/**
+ * Adds a plugin with the commands `echo`, `crash` and `hang` to the built-in ones, for `CoreSetup.prepare`: the
+ * plugin `tasks` of the suite under another id, or its counterpart in Rust (`tooling/wasm-test-plugin`).
+ */
+export async function addPlugin(
+  plugins: string,
+  id: string,
+  runtime: (typeof PLUGIN_RUNTIMES)[number],
+): Promise<void> {
+  const folder = join(plugins, id);
+  await mkdir(folder, { recursive: true });
+  const [entry, code] =
+    runtime === "wasm"
+      ? [{ server: "plugin.wasm", runtime }, "tooling/wasm-test-plugin/plugin.wasm"]
+      : [{ server: "server.js" }, "tooling/conformance/plugins/tasks/server.js"];
+  await copyFile(join(REPOSITORY, code), join(folder, entry.server));
+  const command = (name: string) => ({ id: `${id}.${name}`, title: name, placements: ["palette"] });
+  const manifest = {
+    ...{ id, name: id, version: "1.0.0", sdk: "^0.1.0", entry },
+    permissions: { fs: "read", network: [] },
+    contributes: { commands: ["echo", "crash", "hang"].map(command) },
+  };
+  await writeFile(join(folder, "manifest.json"), JSON.stringify(manifest));
+}
+
+/** The plugin as the list of plugins has it. */
+export async function pluginOf(core: TestedCore, id: string): Promise<PluginDto | undefined> {
+  const response = await core.request("/plugins");
+  expect(response.status).toBe(200);
+  const { plugins } = ListPluginsResponseSchema.parse(await response.json());
+  return plugins.find((plugin) => plugin.id === id);
+}
 
 /** Runs the command `<plugin>.<name>` as the web app does, whatever it answers. */
 export function sendCommand(
