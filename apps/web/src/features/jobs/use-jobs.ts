@@ -118,18 +118,31 @@ export function useCoreEvents(): boolean {
  * the core's reply and its arrival), and events are ordered while replies are not. One exception:
  * a listed job still waiting for Start that the reply shows started (a paste or Start turns the
  * waiting job itself into the job, with its id) takes the reply, so its chip changes in place at
- * once and a second Ctrl+V does not find it.
+ * once and a second Ctrl+V does not find it. Answers the job as it is known now.
  */
-export function rememberJob(queryClient: QueryClient, job: JobDto): void {
+export function rememberJob(queryClient: QueryClient, job: JobDto): JobDto {
   const jobs = queryClient.getQueryData<readonly JobDto[]>(jobsQueryKey);
-  if (jobs === undefined) return;
+  if (jobs === undefined) return job;
   const known = jobs.find((listed) => listed.id === job.id);
-  if (known === undefined) queryClient.setQueryData(jobsQueryKey, [...jobs, job]);
-  else if (known.status === "draft" && job.status !== "draft")
-    queryClient.setQueryData(
-      jobsQueryKey,
-      jobs.map((listed) => (listed.id === job.id ? job : listed)),
-    );
+  if (known === undefined) {
+    queryClient.setQueryData(jobsQueryKey, [...jobs, job]);
+    return job;
+  }
+  if (known.status !== "draft" || job.status === "draft") return known;
+  queryClient.setQueryData(
+    jobsQueryKey,
+    jobs.map((listed) => (listed.id === job.id ? job : listed)),
+  );
+  return job;
+}
+
+/**
+ * {@link rememberJob} for a job a reply says was started: `announce` says so, unless the job is known
+ * to have ended already. A short job may end before its reply is read; its end is announced then,
+ * and "Started" must not replace that.
+ */
+export function rememberStarted(queryClient: QueryClient, job: JobDto, announce: () => void): void {
+  if (!isFinished(rememberJob(queryClient, job))) announce();
 }
 
 export type JobAction = JobActionKind;
