@@ -160,13 +160,16 @@ function buildCases(): Case[] {
       rule: undefined,
     },
     {
-      file: "apps/server/src/deep.ts",
-      content: importFrom("apps/server/src/deep.ts", "packages/domain/src/internal.ts"),
+      file: "packages/core-api/src/deep.ts",
+      content: importFrom("packages/core-api/src/deep.ts", "packages/domain/src/internal.ts"),
       rule: "no-deep-imports",
     },
     {
-      file: "apps/server/src/testing-entry.ts",
-      content: importFrom("apps/server/src/testing-entry.ts", "packages/application/src/testing/index.ts"),
+      file: "packages/core-api/src/testing-entry.ts",
+      content: importFrom(
+        "packages/core-api/src/testing-entry.ts",
+        "packages/application/src/testing/index.ts",
+      ),
       rule: undefined,
     },
     {
@@ -183,8 +186,8 @@ function buildCases(): Case[] {
       rule: undefined,
     },
     {
-      file: "apps/worker/src/persist.ts",
-      content: importFrom("apps/worker/src/persist.ts", "packages/adapters-node/src/server.ts"),
+      file: "apps/plugin-host/src/persist.ts",
+      content: importFrom("apps/plugin-host/src/persist.ts", "packages/adapters-node/src/server.ts"),
       rule: "single-writer",
     },
     {
@@ -210,11 +213,6 @@ function buildCases(): Case[] {
     {
       file: "packages/adapters-node/src/sqlite.ts",
       content: `import { DatabaseSync } from "node:sqlite";\nexport const used = DatabaseSync;\n`,
-      rule: undefined,
-    },
-    {
-      file: "apps/server/src/persist.ts",
-      content: importFrom("apps/server/src/persist.ts", "packages/adapters-node/src/server.ts"),
       rule: undefined,
     },
     {

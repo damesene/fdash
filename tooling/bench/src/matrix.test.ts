@@ -98,11 +98,8 @@ describe("the cores of a comparison", () => {
     ]);
   });
 
-  it("differ only in the worker and the validation of responses", () => {
-    const [node, nodeWorker, rust, unvalidated] = CORE_IDS.map((id) => comparedCore(id, "/app", "/fdash"));
-    expect(node?.start.command[0]).toBe(process.execPath);
-    expect(nodeWorker?.start.extraEnv.FDASH_WORKER_ENTRY).toBe(join("/app", "apps/worker/dist/main.js"));
-    expect(nodeWorker?.start.worker).toEqual([process.execPath, join("/app", "apps/worker/dist/main.js")]);
+  it("differ only in the validation of responses", () => {
+    const [rust, unvalidated] = CORE_IDS.map((id) => comparedCore(id, "/app", "/fdash"));
     expect(rust?.start).toMatchObject({ command: ["/fdash"], worker: ["/fdash"] });
     expect(rust?.start.extraEnv).toMatchObject({ FDASH_VALIDATE_RESPONSES: "1" });
     expect(unvalidated?.start).toEqual({
@@ -131,9 +128,9 @@ describe("the cores of a comparison", () => {
 
   it("are chosen on the command line, all of them by default", () => {
     const all = parseCommand(["--matrix"], "/repo");
-    expect(all.kind === "matrix" && all.options).toMatchObject({ cores: CORE_IDS, rounds: 4 });
-    const two = parseCommand(["--matrix", "--cores", "node,rust", "--rounds", "6"], "/repo");
-    expect(two.kind === "matrix" && two.options).toMatchObject({ cores: ["node", "rust"], rounds: 6 });
+    expect(all.kind === "matrix" && all.options).toMatchObject({ cores: CORE_IDS, rounds: 2 });
+    const two = parseCommand(["--matrix", "--cores", "rust,rust", "--rounds", "6"], "/repo");
+    expect(two.kind === "matrix" && two.options).toMatchObject({ cores: ["rust", "rust"], rounds: 6 });
     expect(() => parseCommand(["--matrix", "--command", "x"], "/repo")).toThrow(/--matrix chooses/);
     expect(() => parseCommand(["--rounds", "2"], "/repo")).toThrow(/belong to --matrix/);
   });

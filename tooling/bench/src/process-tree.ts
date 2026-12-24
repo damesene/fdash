@@ -31,16 +31,16 @@ export interface ProcessSampler {
 }
 
 /**
- * The role of a process, from its command line: the main process is `server`; the Node core's job
- * workers and plugin processes are named by their entry, a worker that is the server's own executable
- * by the argument every core gives a worker, a plugin process of another program likewise; anything else by its executable. A process
+ * The role of a process, from its command line: the main process is `server`; a job worker is named
+ * by the argument it gets, a plugin process by its entry or, when another program runs it, by its argument;
+ * anything else by its executable. A process
  * without a command line of its own (between fork and exec, or ending) is `starting-or-exiting`.
  */
 export function classifyRole(isRoot: boolean, commandLine: readonly string[], parentRole: string): string {
   if (isRoot) return "server";
   if (commandLine.length === 0) return "starting-or-exiting";
   const text = commandLine.join(" ");
-  if (/worker[/\\](dist|src)[/\\]main\./.test(text) || /(^|[\s"])--fdash-job=/.test(text)) return "worker";
+  if (/(^|[\s"])--fdash-job=/.test(text)) return "worker";
   if (/plugin-host[/\\](dist|src)[/\\]main\./.test(text) || /(^|[\s"])--fdash-plugin=/.test(text)) {
     return parentRole === "worker" ? "plugin-sandbox" : "plugin-host";
   }

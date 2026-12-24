@@ -31,9 +31,6 @@
     "packages/adapters-node": {
       "entry": ["test-fixtures/*.mjs"]
     },
-    "apps/server": {
-      "entry": ["src/test-support/isolation-server.ts"]
-    },
     "apps/desktop": {
       "entry": ["src/preload/preload.cts", "packaging/bootstrap.cjs"]
     },

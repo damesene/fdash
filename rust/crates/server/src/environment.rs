@@ -30,7 +30,7 @@ pub struct Installation {
     /// This executable, which also runs WebAssembly plugins (ADR-0042).
     pub executable: PathBuf,
     /// What runs a job: this executable, which is its own worker. `FDASH_WORKER_ENTRY` names another
-    /// one or the script of the Node core's.
+    /// one (the disk tests do).
     pub worker: PathBuf,
     /// `FDASH_WEB_DIR`: the built web app; without it the server answers only the API.
     pub web_dir: Option<PathBuf>,
@@ -186,7 +186,7 @@ mod tests {
             ("FDASH_PLUGIN_HOST_ENTRY", "host.js"),
             ("FDASH_CONFIG", "state/fdash.yaml"),
             ("FDASH_NODE", "bin/node"),
-            ("FDASH_WORKER_ENTRY", "worker.js"),
+            ("FDASH_WORKER_ENTRY", "worker"),
             ("FDASH_WEB_DIR", "web"),
             ("FDASH_VERSION", "1.2.3"),
         ];
@@ -203,7 +203,7 @@ mod tests {
             absolute("state/fdash.yaml").unwrap()
         );
         assert_eq!(installation.node, absolute("bin/node").unwrap());
-        assert_eq!(installation.worker, absolute("worker.js").unwrap());
+        assert_eq!(installation.worker, absolute("worker").unwrap());
         assert_eq!(installation.web_dir, Some(absolute("web").unwrap()));
         assert_eq!(installation.version, "1.2.3");
     }

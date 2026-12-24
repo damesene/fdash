@@ -10,8 +10,6 @@
     { "path": "packages/plugin-sdk" },
     { "path": "packages/web-core" },
     { "path": "packages/ui-kit" },
-    { "path": "apps/server" },
-    { "path": "apps/worker" },
     { "path": "apps/plugin-host" },
     { "path": "apps/web" },
     { "path": "apps/desktop" },

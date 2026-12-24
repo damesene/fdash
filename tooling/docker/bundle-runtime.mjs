@@ -1,24 +1,18 @@
 // Bundles the entry points of fdash's processes that run on Node (the plugin host and the desktop app's
-// main process; for measurements and tests also the Node core, which does not ship) into one ES module
-// each with Rolldown, for tooling/docker/stage-runtime.mjs (docs/architecture.md "Runtime bundles").
+// main process) into one ES module each with Rolldown, for tooling/docker/stage-runtime.mjs (docs/architecture.md "Runtime bundles").
 //
 // - Input is the output of `tsc -b` (`dist/`), the code the process tests run. Workspace packages
 //   and npm packages are bundled in; Node's built-ins and `electron` stay imports.
-// - Every entry is bundled alone (no shared chunks) and keeps its path: the core forks the worker
-//   and the plugin host by path, finds an orphaned worker by it, and looks up the application folder
-//   and the preload relative to `import.meta.url`.
+// - Every entry is bundled alone (no shared chunks) and keeps its path: the core starts the plugin host by
+//   its path, and the desktop app looks up the application folder and the preload relative to `import.meta.url`.
 // - Not minified, so a stack trace and the file on disk stay readable (owner). No source maps: the
 //   bundle is the compiled code.
 import { copyFile, mkdir, readdir, realpath } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { rolldown } from "rolldown";
 
-/** The one process of Node under the Rust core too. */
+/** The one process of a core that runs on Node. */
 export const PLUGIN_HOST_ENTRY = "apps/plugin-host/dist/main.js";
-/** The processes a core forks (brief 7). */
-export const FORKED_ENTRIES = ["apps/worker/dist/main.js", PLUGIN_HOST_ENTRY];
-/** Every process of the Node core. */
-export const SERVER_ENTRIES = ["apps/server/dist/main.js", ...FORKED_ENTRIES];
 
 /**
  * Modules replaced in a bundle, by compiled file: what the repository finds through `node_modules`
@@ -102,7 +96,7 @@ async function copyJcoGenerator(repo, target) {
 }
 
 /**
- * Bundles `entries` (such as `apps/worker/dist/main.js`, relative to `repo`) to the same paths below
+ * Bundles `entries` (such as `apps/plugin-host/dist/main.js`, relative to `repo`) to the same paths below
  * `target`, with the files the plugin host loads at run time. Returns the folders of the npm packages
  * shipped this way, for their licences.
  */

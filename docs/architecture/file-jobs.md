@@ -432,11 +432,9 @@ change of 16 plans, resumes (also after a second kill) and expects the files of 
 the same with a retry in place of the resume; `killed-plan-local`, both on real folders with
 asynchronous and with synchronous calls, without the disk syncs (slow, and they prove
 nothing here, `step-order` pins them);
-`packages/adapters-node/src/vfs/overlapping-roots.test.ts`; with real workers
-`apps/server/src/jobs/`: `overlapping-roots.process`, `job-resume.process` (the worker is held at a chosen rename by
-`apps/worker/src/test-support/disk-fixture.ts` and killed there, so few files are enough), and
-`apps/server/src/composition/start-core.process.test.ts`; synchronous calls:
-`synchronous-fs` and `slow-calls` in `packages/adapters-node/src/vfs/`, `apps/worker/src/file-calls.process`
-(heartbeats, cancel, off switch, slow disk), `apps/server/src/jobs/job-hung-disk.process` and
-`job-sleeping-disk.process`; times: `file-time` and `file-time.process` in
+`packages/adapters-node/src/vfs/overlapping-roots.test.ts`; with real workers in `tooling/conformance/src/`:
+`cases/overlapping-roots`, and in `fault-cases/` `killed-jobs`, `killed-retries` and `random-kills` (the worker is held at a
+chosen file call and killed there, so few files are enough), `hung-disk`, `sleeping-disk` and `slow-call`; a clean end of
+the server: `rust/crates/server/tests/shutdown.rs`; heartbeats and cancel: `rust/crates/server/tests/worker_files.rs`; synchronous calls:
+`synchronous-fs` and `slow-calls` in `packages/adapters-node/src/vfs/`; times: `file-time` and `file-time.process` in
 `packages/adapters-node/src/vfs/`.

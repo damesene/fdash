@@ -15,8 +15,6 @@ export const PACKAGE_KEYS = [
   "plugin-sdk",
   "web-core",
   "ui-kit",
-  "server",
-  "worker",
   "plugin-host",
   "web",
   "desktop",
@@ -51,11 +49,6 @@ export const PACKAGE_RULES: Readonly<Record<PackageKey, PackageRule>> = {
   "plugin-sdk": { dir: "packages/plugin-sdk", allowed: ["contracts"] },
   "web-core": { dir: "packages/web-core", allowed: ["contracts"] },
   "ui-kit": { dir: "packages/ui-kit", allowed: [] },
-  server: {
-    dir: "apps/server",
-    allowed: ["domain", "application", "contracts", "core-api", "adapters-node"],
-  },
-  worker: { dir: "apps/worker", allowed: ["domain", "contracts", "adapters-node", "job-runtime"] },
   "plugin-host": { dir: "apps/plugin-host", allowed: ["contracts"] },
   web: { dir: "apps/web", allowed: ["web-core", "ui-kit", "contracts"] },
   // The desktop app (ADR-0041): it starts the core as a process of its own, so a crash of the core cannot
@@ -220,9 +213,9 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
     {
       name: "single-writer",
       comment:
-        "Only the server persists state: the server-only adapters (SQLite, JSON state files) are imported by apps/server alone (brief principle 5)",
+        "Only the server persists state: nothing imports the server-only adapters (SQLite, JSON state files; brief principle 5)",
       severity: "error",
-      from: { path: "^(packages|apps|plugins)/", pathNot: ["^apps/server/", "^packages/adapters-node/"] },
+      from: { path: "^(packages|apps|plugins)/", pathNot: "^packages/adapters-node/" },
       to: { path: "^packages/adapters-node/src/server\\.ts$" },
     },
     {
@@ -232,7 +225,7 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
       severity: "error",
       from: {
         path: "^(packages|apps|plugins|templates)/",
-        pathNot: ["^packages/adapters-node/", "^apps/server/"],
+        pathNot: "^packages/adapters-node/",
       },
       to: { dependencyTypes: ["core"], path: "^(node:)?sqlite$" },
     },

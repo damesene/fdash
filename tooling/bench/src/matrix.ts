@@ -51,16 +51,13 @@ export async function runMatrix(
   await copyFolder(join(bundle, "plugins"), wasmPlugins);
   await putPlugins(options.wasm.plugins, wasmPlugins);
   await putPlugins(options.wasm.javascript, join(bundle, "plugins"));
-  const needsRust = options.cores.some((id) => id !== "node");
-  const rustBinary = needsRust ? (options.rustBinary ?? (await buildRelease(repo))) : "";
+  const rustBinary = options.run.rustBinary ?? (await buildRelease(repo));
   const cores = distinct(options.cores.map((id) => comparedCore(id, bundle, rustBinary, options.wasm)));
-  const rust = needsRust
-    ? {
-        path: rustBinary,
-        bytes: (await stat(rustBinary)).size,
-        sha256: await fileDigest(createReadStream(rustBinary)),
-      }
-    : undefined;
+  const rust = {
+    path: rustBinary,
+    bytes: (await stat(rustBinary)).size,
+    sha256: await fileDigest(createReadStream(rustBinary)),
+  };
   const order = roundOrders(cores, options.rounds);
   const runs: MatrixRun[] = [];
   try {
@@ -115,7 +112,7 @@ async function expectPlugins(repo: string): Promise<void> {
     throw new Error('the plugins are not built: run pnpm exec turbo run build --filter="./plugins/*"');
 }
 
-/** The same core twice (`--cores node,node`) shows the noise of the machine: the second gets a name of its own. */
+/** The same core twice (`--cores rust,rust`) shows the noise of the machine: the second gets a name of its own. */
 function distinct(cores: readonly ComparedCore[]): ComparedCore[] {
   return cores.map((core, index) => {
     const before = cores.slice(0, index).filter(({ id }) => id === core.id).length;
@@ -139,7 +136,6 @@ async function runCore(
         target,
         runtime,
         bundleInto: undefined,
-        buildsRust: false,
         label: `${id}-round-${round}`,
         outDir,
       },

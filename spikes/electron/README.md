@@ -28,6 +28,9 @@ The measurements need a built repository (`pnpm build`) and use port 18088.
 | `probes/measure.mjs` (runs `probes/embed.mjs`)               | 1, 2     | `SPIKE_CHROMIUM=<chrome> node probes/measure.mjs 5`                              | `results/startup-memory.json`           |
 | `probes/windows-with-viewer.mjs` (runs `probes/windows.mjs`) | 3, 4, 5  | `node probes/windows-with-viewer.mjs`                                            | `results/windows.json`, `results/*.png` |
 
+`probes/measure.mjs` and `probes/windows-with-viewer.mjs` started the Node server and left the repository with it
+(ADR-0043); the results they wrote stay.
+
 `probes/windows.mjs` also runs alone with a stand-in page:
 `xvfb-run -a -s "-screen 0 1920x1080x24" node_modules/.bin/electron --no-sandbox probes/windows.mjs`.
 

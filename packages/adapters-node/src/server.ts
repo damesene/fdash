@@ -1,7 +1,7 @@
 /**
  * Server-only adapters: everything that writes persistent state (SQLite, JSON state files), and the
  * configuration and the log with their libraries (yaml, pino), which would otherwise be loaded by
- * every worker and plugin host. Only `apps/server` may import this entry (dependency rule
+ * every worker and plugin host. Nothing may import this entry (dependency rule
  * `single-writer`, brief principle 5); workers and plugin hosts report through IPC instead.
  */
 export {

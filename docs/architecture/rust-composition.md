@@ -1,7 +1,7 @@
 # Start and end of the Rust core
 
-Part of the [architecture overview](../architecture.md). `rust/crates/server/src/composition/` is the counterpart
-of `apps/server/src/composition/` and `main.ts` (ADR-0040, [plan](../progress/rust-plan.md)).
+Part of the [architecture overview](../architecture.md). `rust/crates/server/src/composition/` starts and
+ends the core (ADR-0040, [plan](../progress/rust-plan.md)).
 
 - **`start_core`** (`start_core.rs`) reads the configuration, chooses the adapters (`stores.rs`, `workers.rs`,
   `plugin_adapters.rs`), wires the core (`core.rs`, the counterpart of `createCore`) and starts it. It takes

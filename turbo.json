@@ -1,12 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalPassThroughEnv": [
-    "FDASH_E2E_PORT",
-    "FDASH_E2E_CORE",
-    "FDASH_E2E_BUILT",
-    "SystemRoot",
-    "FDASH_DESKTOP_EXECUTABLE"
-  ],
+  "globalPassThroughEnv": ["FDASH_E2E_PORT", "FDASH_E2E_BUILT", "SystemRoot", "FDASH_DESKTOP_EXECUTABLE"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

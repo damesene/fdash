@@ -55,11 +55,11 @@ describe("random ids", () => {
     expect(lint("apps/web/src/features/probe.ts", code)).toEqual(["no-restricted-properties"]);
   });
 
-  it("fails in web-core, the server and plugins too", () => {
+  it("fails in web-core, the plugin host and plugins too", () => {
     const code = VIOLATIONS[0] ?? "";
     for (const file of [
       "packages/web-core/src/probe.ts",
-      "apps/server/src/probe.ts",
+      "apps/plugin-host/src/probe.ts",
       "plugins/archive-zip/src/probe.ts",
       "apps/web/src/ui/probe.tsx",
     ]) {

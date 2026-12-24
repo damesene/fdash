@@ -32,7 +32,7 @@ const runtimeEntries = (platform: NodeJS.Platform): readonly string[] => [
   executableName(platform),
   "apps/plugin-host/dist/main.js",
 ];
-/** The Node core, which stays in the repository for now but does not ship. */
+/** Where the Node core was: its folders come back with old build output, but must not ship. */
 const NODE_CORE = ["apps/server", "apps/worker"];
 
 /** Counts what is below `root`, without following links. */
