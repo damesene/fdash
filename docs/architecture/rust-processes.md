@@ -14,7 +14,7 @@ under Electron all have this link.
 | `fdash-adapters`, `process/link_writer.rs`      | One thread writes: messages and credit first, then frames of streams, at most two under way for each                                                                                                             |
 | `fdash-adapters`, `process/link_reader.rs`      | One thread reads and never stops for a slow reader; short parts are copied, so none keeps the memory of a whole read                                                                                             |
 | `fdash-adapters`, `process/incoming_streams.rs` | Keeps what a reader has not taken, at most 2 MiB for each stream, and grants credit as it reads. Above 256 MiB for all streams together, each part and each stream counted with a fixed cost, the link is broken |
-| `adapters-node`, `process/framed-transport.ts`  | The Node side, for plugin processes and for the Rust worker under the Node core                                                                                                                                  |
+| `apps/plugin-host`, `link/`                     | The Node side in a plugin process. `adapters-node`, `process/`, has the same for the Node core and its worker                                                                                                    |
 | `apps/desktop`, `shared/core-link/`             | The desktop app's side, which may not import `adapters-node`                                                                                                                                                     |
 
 - **A broken link.** Bytes that are no frame, a frame out of order, a length over its limit, a message that is not

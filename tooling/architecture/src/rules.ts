@@ -56,7 +56,7 @@ export const PACKAGE_RULES: Readonly<Record<PackageKey, PackageRule>> = {
     allowed: ["domain", "application", "contracts", "core-api", "adapters-node"],
   },
   worker: { dir: "apps/worker", allowed: ["domain", "contracts", "adapters-node", "job-runtime"] },
-  "plugin-host": { dir: "apps/plugin-host", allowed: ["contracts", "adapters-node"] },
+  "plugin-host": { dir: "apps/plugin-host", allowed: ["contracts"] },
   web: { dir: "apps/web", allowed: ["web-core", "ui-kit", "contracts"] },
   // The desktop app (ADR-0041): it starts the core as a process of its own, so a crash of the core cannot
   // close the windows; the web UI is the apps/web build it loads. It imports neither.

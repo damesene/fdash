@@ -44,7 +44,7 @@ The transport-neutral core API (OQ-3 A): `core/create-core.ts` (`createCore`, bu
 
 ## `apps/worker`, `apps/plugin-host`
 
-Process entry points
+Process entry points. The plugin host imports only `contracts`: `runtime-peer.ts` (its side of the runtime interface) and `link/` (its side of the process link; `link/fork/` is the link of the Node core) are its own. Until `adapters-node` goes they are copies of files there, kept equal by `plugin-host-copies.test.ts`
 
 ## `apps/desktop`
 

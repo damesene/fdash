@@ -262,9 +262,6 @@ importers:
       '@bytecodealliance/jco-transpile':
         specifier: 0.26.0
         version: 0.26.0
-      '@fdash-app/adapters-node':
-        specifier: workspace:*
-        version: link:../../packages/adapters-node
       '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

@@ -31,7 +31,7 @@ export function runtimeError(code: RuntimeError["code"], message: string): Runti
 }
 
 /** The JSON side of a process link. */
-export interface PeerLink {
+interface PeerLink {
   send(message: unknown): boolean;
 }
 

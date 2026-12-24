@@ -65,7 +65,7 @@ Part of the [architecture overview](../architecture.md).
   adapters-node) and the rule (`incompatibility`, application: a missing required capability or
   another SDK line) are one implementation each, used by the host, a task's sandbox and an
   operation sandbox alike (M5-5), so a plugin its host refuses runs no task or operation either. Both sides use `RuntimePeer`
-  (adapters-node) over the generated runtime interface (M5 layer 3), so every message is validated
+  (adapters-node; the plugin host has its own copy) over the generated runtime interface (M5 layer 3), so every message is validated
   on both ends. A plugin process ends itself with SIGKILL (also when plugin code calls
   `process.exit`), because under the Node core a normal exit can hang on the pending read of the binary pipe.
 - **Output of a plugin.** `console.log` and `process.stdout` of a plugin go to the stderr of the Rust core, never into

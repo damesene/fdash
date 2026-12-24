@@ -7,7 +7,7 @@ import { repoPath } from "./repo-path.ts";
 
 /**
  * Inter-process links go through the `MessageTransport` port (ADR-0014): only the transport
- * adapter may use Node's IPC channel directly, so a worker or plugin host in another language, or
+ * adapters may use Node's IPC channel directly, so a worker or plugin host in another language, or
  * over stdio, needs nothing but a new adapter. The desktop app's links (C-135) use Electron's IPC
  * (`ipcMain`, `ipcRenderer`, `parentPort`, `utilityProcess`, `MessageChannelMain`) only in the
  * files that set up its channels and hand them to `ChannelPort`. Tests and their fixtures are
@@ -15,7 +15,10 @@ import { repoPath } from "./repo-path.ts";
  */
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
-const ALLOWED = new Set(["packages/adapters-node/src/process/fork-parent-transport.ts"]);
+const ALLOWED = new Set([
+  "packages/adapters-node/src/process/fork-parent-transport.ts",
+  "apps/plugin-host/src/link/fork/fork-parent-transport.ts",
+]);
 const DIRECT_IPC =
   /process\.(?:send\b|connected\b|disconnect\b|on\(\s*["'](?:message|disconnect)["']|once\(\s*["'](?:message|disconnect)["'])/;
 /** The desktop app's files that open its process links, each with what it does. */

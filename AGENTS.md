@@ -141,23 +141,23 @@ docs/              See "Where things go"
 
 ## Allowed imports
 
-| Package            | May import (workspace)                                                 | Must not import                                                                            |
-| ------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `domain`           | nothing                                                                | any workspace package, `node:*`, DOM, React, zod, any I/O library                          |
-| `application`      | `domain`                                                               | everything else, `node:*`, DOM, React, zod                                                 |
-| `contracts`        | nothing (third party: zod)                                             | any workspace package                                                                      |
-| `core-api`         | `domain`, `application`, `contracts` (third party: zod)                | `adapters-node`, `job-runtime`, `plugin-sdk`, web packages, apps, I/O built-ins            |
-| `adapters-node`    | `domain`, `application`, `contracts`, `core-api/wire`                  | `web-core`, `ui-kit`, any app, `plugin-sdk`, the `core-api` index                          |
-| `job-runtime`      | `domain`, `application`, `contracts`, `core-api/wire`, `adapters-node` | web packages, apps, the `core-api` index                                                   |
-| `plugin-sdk`       | `contracts`                                                            | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps                |
-| `web-core`         | `contracts`                                                            | React, DOM globals (use ports), Node packages, `ui-kit`, apps                              |
-| `ui-kit`           | nothing internal (third party: React, Radix, Tailwind)                 | any workspace package                                                                      |
-| `apps/server`      | `domain`, `application`, `contracts`, `core-api`, `adapters-node`      | `job-runtime`, web packages                                                                |
-| `apps/worker`      | `domain`, `contracts`, `adapters-node`, `job-runtime`                  | web packages, `apps/*`                                                                     |
-| `apps/plugin-host` | `contracts`, `adapters-node`                                           | `domain`, `application`, `job-runtime`, `plugin-sdk`, web packages                         |
-| `apps/web`         | `web-core`, `ui-kit`, `contracts`                                      | Node packages, `domain`, `application`, `plugin-sdk` (plugin UI runs in sandboxed iframes) |
-| `apps/desktop`     | `contracts`                                                            | everything else in the workspace; it starts the core as a process                          |
-| `plugins/*`        | `plugin-sdk` only                                                      | everything else                                                                            |
+| Package            | May import (workspace)                                                 | Must not import                                                                                         |
+| ------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `domain`           | nothing                                                                | any workspace package, `node:*`, DOM, React, zod, any I/O library                                       |
+| `application`      | `domain`                                                               | everything else, `node:*`, DOM, React, zod                                                              |
+| `contracts`        | nothing (third party: zod)                                             | any workspace package                                                                                   |
+| `core-api`         | `domain`, `application`, `contracts` (third party: zod)                | `adapters-node`, `job-runtime`, `plugin-sdk`, web packages, apps, I/O built-ins                         |
+| `adapters-node`    | `domain`, `application`, `contracts`, `core-api/wire`                  | `web-core`, `ui-kit`, any app, `plugin-sdk`, the `core-api` index                                       |
+| `job-runtime`      | `domain`, `application`, `contracts`, `core-api/wire`, `adapters-node` | web packages, apps, the `core-api` index                                                                |
+| `plugin-sdk`       | `contracts`                                                            | `domain`, `application`, `adapters-node`, `job-runtime`, web packages, apps                             |
+| `web-core`         | `contracts`                                                            | React, DOM globals (use ports), Node packages, `ui-kit`, apps                                           |
+| `ui-kit`           | nothing internal (third party: React, Radix, Tailwind)                 | any workspace package                                                                                   |
+| `apps/server`      | `domain`, `application`, `contracts`, `core-api`, `adapters-node`      | `job-runtime`, web packages                                                                             |
+| `apps/worker`      | `domain`, `contracts`, `adapters-node`, `job-runtime`                  | web packages, `apps/*`                                                                                  |
+| `apps/plugin-host` | `contracts`                                                            | everything else in the workspace; its copies of `adapters-node` files stay equal to them until these go |
+| `apps/web`         | `web-core`, `ui-kit`, `contracts`                                      | Node packages, `domain`, `application`, `plugin-sdk` (plugin UI runs in sandboxed iframes)              |
+| `apps/desktop`     | `contracts`                                                            | everything else in the workspace; it starts the core as a process                                       |
+| `plugins/*`        | `plugin-sdk` only                                                      | everything else                                                                                         |
 
 Additional rules:
 
@@ -165,7 +165,7 @@ Additional rules:
   (`plugin-sdk` through `server`, `web`, `testing`, its test harness, `vite`, its page build
   config, and the static `page/*` files; `application` and `web-core` also through `testing` for in-memory fakes;
   `adapters-node` also through `server`, its adapters only the server needs (persistence,
-  configuration, log), for `apps/server` only, so no worker or plugin host loads their libraries;
+  configuration, log), for `apps/server` only, so no worker loads their libraries;
   `core-api` also through `wire`, the domain to wire codecs, the only part `adapters-node` and `job-runtime` use).
 - `contracts` knows nothing about the domain. DTO to domain mapping lives in `core-api`: its request
   handlers map API DTOs, its `wire` codecs serve every boundary (worker IPC, stored jobs).
