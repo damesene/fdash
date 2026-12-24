@@ -166,8 +166,9 @@ Linux the process could give up file and network access before it loads the plug
 The host, the compiler and the cache are in the Rust core (docs/architecture/wasm-plugins.md, "In the Rust core").
 Besides the decisions above:
 
-- The executable grew from 17.2 to 30.0 MB on Windows (17,186,304 to 30,002,688 bytes, before the cache).
-  `tooling/release` refuses one above 33 MB.
+- The executable as shipped grew from 17.3 to 30.6 MB on Windows (17,336,320 to 30,594,560 bytes) and has 28.0 MB on Linux
+  (27,951,744 bytes). `tooling/release` refuses one above 33 MB. The whole staged runtime with the Windows executable has
+  58.8 MB, of 62 MB allowed.
 - Compiling is limited to five minutes, 256 MiB of output and 1 GiB of memory (`RLIMIT_DATA` on Linux, a job object on
   Windows; `renditions`, our largest plugin, needs 98 MB). At most two plugins are compiled at a time.
 - A failed compile is the plugin's fault when the component is refused, too large or not finished in time. It counts as
