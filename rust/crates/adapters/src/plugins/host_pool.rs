@@ -1,19 +1,17 @@
 //! Counterpart of `packages/adapters-node/src/plugins/fork-plugin-host-pool.ts`.
 
 mod options;
+mod table;
 
-use std::collections::HashMap;
-use std::collections::hash_map::Entry;
 use std::ffi::OsStr;
-use std::fmt;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use fdash_application::ports::{
-    KillSignal, PluginGuestAnswer, PluginHelloAnswer, PluginHostCall, PluginHostEvent,
-    PluginHostListener, PluginHostPool, PluginHostSpec, ProcessPermissions, ProcessSpec, Program,
+    KillSignal, PluginGuestAnswer, PluginHelloAnswer, PluginHostCall, PluginHostListener,
+    PluginHostPool, PluginHostSpec, ProcessPermissions, ProcessSpec, Program,
 };
 use fdash_contracts::plugin_runtime::{LifecycleDeactivateParams, RunContext};
 use fdash_contracts::{CompiledPlugin, plugin_host_args};
@@ -26,8 +24,10 @@ use tokio::time::timeout;
 use super::compiled_plugins::CompileFor;
 use super::leftover_hosts::HostOwner;
 use super::plugin_package_digest;
-use super::plugin_process::{Imports, PluginProcess, PluginProcessEvent};
+use super::plugin_process::{Imports, PluginProcess};
 use super::wasm_program::plugin_program;
+
+use table::{Host, Shared};
 
 pub use options::{PluginHostPoolOptions, TrustedWorkerPlugin};
 
@@ -48,73 +48,6 @@ pub struct ChildPluginHostPool {
     shared: Arc<Shared>,
 }
 
-/// What the listeners of the hosts share with the pool.
-#[derive(Default)]
-struct Shared {
-    hosts: Mutex<Hosts>,
-    listener: Mutex<Option<PluginHostListener>>,
-}
-
-#[derive(Debug, Default)]
-struct Hosts {
-    /// Tells a host apart from its successor of the same plugin.
-    last_run: u64,
-    by_plugin: HashMap<String, Host>,
-}
-
-#[derive(Debug, Clone)]
-struct Host {
-    run: u64,
-    process: Arc<PluginProcess>,
-}
-
-impl fmt::Debug for Shared {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.hosts.fmt(formatter)
-    }
-}
-
-impl Shared {
-    fn hosts(&self) -> MutexGuard<'_, Hosts> {
-        self.hosts.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Forgets a host, unless a later one of the same plugin has taken its place.
-    fn forget(&self, plugin_id: &str, run: u64) {
-        if let Entry::Occupied(host) = self.hosts().by_plugin.entry(plugin_id.to_owned())
-            && host.get().run == run
-        {
-            host.remove();
-        }
-    }
-
-    fn tell(&self, event: PluginHostEvent) {
-        let listener = self.listener.lock();
-        let listener = listener.unwrap_or_else(PoisonError::into_inner).clone();
-        if let Some(listener) = listener {
-            listener(event);
-        }
-    }
-
-    fn heard(&self, plugin_id: &str, run: u64, event: PluginProcessEvent) {
-        let plugin_id = plugin_id.to_owned();
-        self.tell(match event {
-            PluginProcessEvent::Log { level, message } => PluginHostEvent::Log {
-                plugin_id,
-                level,
-                message,
-            },
-            PluginProcessEvent::Exited(reason) => {
-                self.forget(&plugin_id, run);
-                PluginHostEvent::Exited {
-                    plugin_ids: vec![plugin_id],
-                    reason,
-                }
-            }
-        });
-    }
-}
-
 impl ChildPluginHostPool {
     pub fn new(options: PluginHostPoolOptions) -> Self {
         Self {
@@ -127,7 +60,41 @@ impl ChildPluginHostPool {
         self.shared.hosts().by_plugin.get(plugin_id).cloned()
     }
 
-    fn start(&self, spec: &PluginHostSpec, may_start_workers: bool) -> Result<Host, DomainError> {
+    /// Ends the plugin's running host, if any, and starts the one of activation `run`. Fails when the plugin was
+    /// stopped or activated again since then.
+    async fn replace(
+        &self,
+        spec: &PluginHostSpec,
+        may_start_workers: bool,
+        run: u64,
+    ) -> Result<Host, DomainError> {
+        loop {
+            if let Some(old) = self.host(&spec.plugin_id) {
+                self.end_now(&spec.plugin_id, &old).await;
+            }
+            if let Some(host) = self.start(spec, may_start_workers, run)? {
+                return Ok(host);
+            }
+        }
+    }
+
+    /// `None` while the plugin has a host.
+    fn start(
+        &self,
+        spec: &PluginHostSpec,
+        may_start_workers: bool,
+        run: u64,
+    ) -> Result<Option<Host>, DomainError> {
+        // Held until the host is in the table: no other activation comes between, and a host that ends at once
+        // waits here to be taken out.
+        let mut hosts = self.shared.hosts();
+        if hosts.activations.get(&spec.plugin_id) != Some(&run) {
+            let message = "The plugin was stopped while it started";
+            return Err(stopped(&spec.plugin_id, message));
+        }
+        if hosts.by_plugin.contains_key(&spec.plugin_id) {
+            return Ok(None);
+        }
         let started = self
             .options
             .launcher
@@ -139,10 +106,6 @@ impl ChildPluginHostPool {
                 ("reason", error.message.into()),
             ])
         })?;
-        // Held until the host is in the table: one that ends at once waits here to be taken out.
-        let mut hosts = self.shared.hosts();
-        hosts.last_run += 1;
-        let run = hosts.last_run;
         let (shared, plugin_id) = (Arc::clone(&self.shared), spec.plugin_id.clone());
         let process = PluginProcess::serve(
             &spec.plugin_id,
@@ -153,7 +116,7 @@ impl ChildPluginHostPool {
         let process = Arc::new(process);
         let host = Host { run, process };
         hosts.by_plugin.insert(spec.plugin_id.clone(), host.clone());
-        Ok(host)
+        Ok(Some(host))
     }
 
     /// Compiles a WebAssembly plugin that is not compiled yet; `None` for another.
@@ -235,9 +198,14 @@ impl ChildPluginHostPool {
     }
 
     async fn end_now(&self, plugin_id: &str, host: &Host) {
-        self.shared.forget(plugin_id, host.run);
+        let _is_known = self.shared.forget(plugin_id, host.run);
         self.end(plugin_id, &host.process).await;
     }
+}
+
+fn stopped(plugin_id: &str, message: &str) -> DomainError {
+    DomainError::new(DomainErrorCode::PluginError, message)
+        .with_details([("pluginId", plugin_id.into()), ("reason", "stopped".into())])
 }
 
 /// What a plugin process may do: read fdash's code and the plugin's folder.
@@ -274,10 +242,10 @@ impl PluginHostPool for ChildPluginHostPool {
     }
 
     async fn activate(&self, spec: &PluginHostSpec) -> Result<PluginHelloAnswer, DomainError> {
-        self.kill(&spec.plugin_id).await;
+        let run = self.shared.begin(&spec.plugin_id);
         let has_threads = self.may_start_workers(spec).await;
         let compiled = self.compiled(spec, CompileFor::Use).await?;
-        let host = self.start(spec, has_threads)?;
+        let host = self.replace(spec, has_threads, run).await?;
         if let Some(compiled) = compiled {
             host.process.name_compiled(&compiled);
         }
@@ -310,15 +278,13 @@ impl PluginHostPool for ChildPluginHostPool {
             timeout: limit,
         } = request;
         let Some(Host { process, .. }) = self.host(&plugin_id) else {
-            let message = "The plugin is not active";
-            return Err(DomainError::new(DomainErrorCode::PluginError, message)
-                .with_details([("pluginId", plugin_id.into()), ("reason", "stopped".into())]));
+            return Err(stopped(&plugin_id, "The plugin is not active"));
         };
         process.answer(call, &caller, limit).await
     }
 
     async fn release(&self, plugin_id: &str) {
-        let Some(host) = self.shared.hosts().by_plugin.remove(plugin_id) else {
+        let Some(host) = self.shared.stop(plugin_id) else {
             return;
         };
         let limit = self.options.stop_grace;
@@ -338,13 +304,17 @@ impl PluginHostPool for ChildPluginHostPool {
     }
 
     async fn kill(&self, plugin_id: &str) {
-        if let Some(host) = self.host(plugin_id) {
-            self.end_now(plugin_id, &host).await;
+        if let Some(host) = self.shared.stop(plugin_id) {
+            self.end(plugin_id, &host.process).await;
         }
     }
 
     async fn stop_all(&self) {
-        let plugins: Vec<String> = self.shared.hosts().by_plugin.keys().cloned().collect();
+        let plugins: Vec<String> = {
+            let mut hosts = self.shared.hosts();
+            hosts.activations.clear();
+            hosts.by_plugin.keys().cloned().collect()
+        };
         join_all(plugins.iter().map(|plugin| self.release(plugin))).await;
     }
 }
