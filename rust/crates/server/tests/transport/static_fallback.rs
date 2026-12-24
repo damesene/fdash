@@ -159,6 +159,8 @@ async fn answers_a_known_version_with_304_and_a_range_with_its_part() {
         assert_eq!(answer.status, status, "{name}: {value}");
         assert_eq!(answer.header("etag"), Some(tag));
     }
+    let reload = [("if-none-match", tag), ("cache-control", "no-cache")];
+    assert_eq!(server.send("GET", path, &reload).await.status, 200);
     let part = server.send("GET", path, &[("range", "bytes=2-4")]).await;
     assert_eq!((part.status, part.text()), (206, "por"));
     assert_eq!(part.header("content-range"), Some("bytes 2-4/10"));

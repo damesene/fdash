@@ -73,7 +73,10 @@ impl WebApp {
         let file = self.files.get(path)?;
         let header = |name| request.values(name).next();
         let tag = file.tag();
+        // A reload that goes past every cache.
+        let wants_all = header("cache-control").is_some_and(|cache| cache.contains("no-cache"));
         let is_known = match header("if-none-match") {
+            _ if wants_all => false,
             Some(tags) => names_tag(tags, &tag),
             None => header("if-modified-since").is_some_and(|since| file.is_unchanged(since)),
         };
