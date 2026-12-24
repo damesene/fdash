@@ -48,7 +48,8 @@ describe("plan request limits (G30)", () => {
     });
     app = await createHttpServer(core, { publicUrl: null, version: "test", osPaths: [media] });
     await app.ready();
-  });
+    // Writing the 20,000 files takes seconds, and longer beside other suites.
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();
