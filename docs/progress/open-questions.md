@@ -363,3 +363,20 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   cannot be proven would get a numbered name or a question, never a loss.
 - **Default without an answer:** B (the brief as it is).
 - **Cost of change later:** low (one domain function, its tests and one brief sentence).
+
+## OQ-17: Folder watching, which nothing implements
+
+- **What and why:** brief 9 specifies `watch`, `unwatch` and `fs.changed`, so that open tabs follow changes made
+  outside fdash. Neither core implements the `FileWatcher` port: both accept `watch` and `unwatch` and do nothing,
+  neither publishes `fs.changed`, and the web app neither sends nor reads any of them. Listings are reloaded
+  when a job ends and after a `resync`. The `event` message to plugin pages (`fs.changed`,
+  `selection.changed`) is never sent either.
+- **Options:**
+  - A. Remove the messages, the core event, the port and its fakes from contracts, both cores and the
+    conformance suite, and take them out of the brief until watching is built.
+  - B. Keep the reserved contract; build watching after the release, in the Rust core only.
+  - C. Build it before the release.
+- **Recommendation:** A, confidence medium: unused protocol misleads, as in OQ-15, and the shape of a watcher
+  for large folders is open (review G32). A client that meets an unknown event skips it, so adding it later is easy.
+- **Default without an answer:** B (nothing changes).
+- **Cost of change later:** low for A now or later; medium for building it.
