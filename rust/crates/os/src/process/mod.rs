@@ -5,6 +5,7 @@
 //! Every call here blocks: a link is served by threads of its own.
 
 mod channel;
+mod free_memory;
 mod open_files;
 mod running;
 #[cfg(unix)]
@@ -17,6 +18,7 @@ use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use channel::{Channel, ChannelReader, MessageError};
+pub use free_memory::{keep_little_free_memory, return_free_memory};
 pub use open_files::{close_inherited_files, raise_open_file_limit};
 pub use running::{
     RunningProcess, is_child_of, kill_process_group, resident_bytes, running_processes,
