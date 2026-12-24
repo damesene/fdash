@@ -11,7 +11,8 @@ name: Release
 # and the release tooling), and a manual run (workflow_dispatch,
 # offered by GitHub only once this file is on the default branch), are dry runs of the desktop
 # builds on all three systems: the files become workflow artifacts and no release is created, so
-# packaging problems on macOS and Windows show before a tag is pushed.
+# packaging problems on macOS and Windows show before a tag is pushed. The same dry runs package the
+# app with the Rust core (ADR-0041, proposed) for Linux and Windows; a tag never does.
 #
 # Third-party actions are pinned by commit SHA (version in the comment). No job runs on
 # pull_request, so no secret is ever exposed to code from a fork.
@@ -26,6 +27,7 @@ on:
       - tooling/docker/stage-runtime.mjs
       - tooling/docker/bundle-runtime.mjs
       - tooling/release/**
+      - tooling/rust/**
       - .github/workflows/release.yml
   release:
     types: [published]
@@ -238,6 +240,60 @@ jobs:
             apps/desktop/release/fdash-desktop-*.AppImage
             apps/desktop/release/fdash-desktop-*.deb
             apps/desktop/release/fdash-desktop-*.dmg
+            apps/desktop/release/fdash-desktop-*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  # Never for a tag: no release holds these files. The package names its core, so neither replaces the other.
+  desktop-build-rust:
+    name: Build the desktop app with the Rust core (${{ matrix.os }}, dry run)
+    if: >-
+      github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name == 'dev')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Not `latest`: linked on a newer system the executable may need a newer glibc than 2.34
+          # (docs/releasing.md "With the Rust core").
+          - os: linux
+            runner: ubuntu-24.04
+            targets: --linux AppImage deb
+          - os: windows
+            runner: windows-latest
+            targets: --win nsis
+    runs-on: ${{ matrix.runner }}
+    # A release build of the Rust core and of cargo-about, without a cache.
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Build, stage and package (unsigned)
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: node tooling/desktop/package-desktop.mjs --rust-core $TARGETS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # Not `desktop-*`, which the draft release collects.
+          name: rust-core-desktop-${{ matrix.os }}
+          path: |
+            apps/desktop/release/fdash-desktop-*.AppImage
+            apps/desktop/release/fdash-desktop-*.deb
             apps/desktop/release/fdash-desktop-*.exe
           if-no-files-found: error
           retention-days: 7

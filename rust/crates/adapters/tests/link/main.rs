@@ -13,6 +13,7 @@
 
 #[cfg(windows)]
 mod console;
+mod desktop_app;
 mod exchange;
 mod full_link;
 mod node_parent;

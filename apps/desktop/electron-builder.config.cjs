@@ -2,13 +2,20 @@
 // `pnpm --filter @fdash-app/desktop package` after `tooling/desktop/stage-desktop.mjs` staged `stage/`.
 // Not signed with a certificate for now (no auto-update, no Developer ID or Authenticode signing in
 // desktop-v0.1.0); macOS builds are ad-hoc signed.
-const { cpSync, readFileSync } = require("node:fs");
+const { cpSync, existsSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
 
 const root = join(__dirname, "..", "..");
 const coreVersion = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 const electronVersion = JSON.parse(readFileSync(join(__dirname, "package.json"), "utf8")).devDependencies
   .electron;
+const stagedManifest = join(__dirname, "stage", "core", "package.json");
+/** The core that was staged; undefined without a staged tree, where tools still load this file (Knip). */
+const stagedCore = existsSync(stagedManifest)
+  ? JSON.parse(readFileSync(stagedManifest, "utf8")).desktopCore
+  : undefined;
+/** The Node core is the released one, so only another is named. */
+const coreName = stagedCore === "node" ? coreVersion : `${coreVersion}-${stagedCore ?? "unstaged"}`;
 
 /** @type {import("electron-builder").Configuration} */
 module.exports = {
@@ -19,9 +26,14 @@ module.exports = {
   // `${version}` is the desktop app's version (its release line); the core's is named too.
   // Built on each OS for its own architecture: Node's names (x64, arm64), where electron-builder's
   // `${arch}` would say x86_64 or amd64 depending on the target.
-  artifactName: `fdash-desktop-\${version}-core-${coreVersion}-\${os}-${process.arch}.\${ext}`,
+  artifactName: `fdash-desktop-\${version}-core-${coreName}-\${os}-${process.arch}.\${ext}`,
   // app.asar holds the bootstrap alone: no dependencies are collected into it.
   files: ["bootstrap.cjs", "package.json", "!**/node_modules/**"],
+  beforePack: () => {
+    if (stagedCore === undefined) {
+      throw new Error(`${stagedManifest} names no core: run tooling/desktop/stage-desktop.mjs first`);
+    }
+  },
   // The app, its core and the built-in plugins as real files in `resources/core` (ADR-0006):
   // workers and plugin hosts are forked from them under the Node permission model, which grants
   // real paths. A few hundred plain files (tooling/docker/stage-runtime.mjs), without links.

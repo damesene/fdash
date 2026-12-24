@@ -6,14 +6,23 @@
 // - `<out>/app`: what goes into app.asar, the bootstrap entry and a package.json without
 //   dependencies (electron-builder collects none).
 //
-// Usage: node tooling/desktop/stage-desktop.mjs <out folder>
+// `--rust-core <folder>` stages the app with the Rust core in that folder (tooling/rust/stage-core.mjs)
+// instead of the Node core (docs/architecture/desktop.md "Which core").
+//
+// Usage: node tooling/desktop/stage-desktop.mjs <out folder> [--rust-core <folder>]
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 import { emptyOutputFolder } from "../release/src/output-folder.ts";
 
-if (process.argv[2] === undefined) {
-  console.error("Usage: node tooling/desktop/stage-desktop.mjs <out folder>");
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { "rust-core": { type: "string" } },
+});
+const rustCore = values["rust-core"];
+if (positionals.length !== 1) {
+  console.error("Usage: node tooling/desktop/stage-desktop.mjs <out folder> [--rust-core <folder>]");
   process.exit(2);
 }
 const desktop = JSON.parse(readFileSync("apps/desktop/package.json", "utf8"));
@@ -21,10 +30,17 @@ const desktop = JSON.parse(readFileSync("apps/desktop/package.json", "utf8"));
 // the web bundle must have been built as it (`VITE_FDASH_BUILD`); the staging check fails otherwise.
 const coreVersion = JSON.parse(readFileSync("package.json", "utf8")).version;
 
-const out = await emptyOutputFolder(process.argv[2], resolve("."));
+const out = await emptyOutputFolder(positionals[0], resolve("."));
 execFileSync(
   process.execPath,
-  ["tooling/docker/stage-runtime.mjs", join(out, "core"), "--desktop", "--core-version", coreVersion],
+  [
+    "tooling/docker/stage-runtime.mjs",
+    join(out, "core"),
+    "--desktop",
+    "--without-source-maps",
+    "--core-version",
+    coreVersion,
+  ].concat(rustCore === undefined ? [] : ["--rust-core", rustCore]),
   { stdio: "inherit" },
 );
 mkdirSync(join(out, "app"), { recursive: true });

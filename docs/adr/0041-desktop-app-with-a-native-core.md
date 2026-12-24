@@ -37,7 +37,7 @@ The design is in [rust-desktop.md](../progress/rust-desktop.md).
 ## Alternatives considered
 
 - **Relay in a utility process from the start.** Keeps "the main process is no hop" literally. One more Node
-  process: 22 MB private memory on Windows and 34 MB PSS on Linux when fresh. Kept as the fallback in point 4.
+  process: 22 MB private memory on Windows and 33 MB PSS on Linux when fresh, and no faster for the page (measured without byte streams). Kept as the fallback in point 4.
 - **HTTP on 127.0.0.1 with a token.** Reuses the server's transport, but opens a port to every program of the machine, needs an
   authentication fdash does not have, and still needs the `fdash:` scheme for a stable origin. ADR-0006 already
   prefers IPC for the first reason.
@@ -63,6 +63,15 @@ Details in [rust-desktop.md](../progress/rust-desktop.md), sections 4 and 6.
   their names and make a start fail with `EBUSY`, which the app answers by trying again. Another user and the network were
   not tried; the source gives them no better way. The design needs no change.
 - **`spawn` with an `ipc` entry** works for a native program from Electron's main process on Windows and Linux.
-- **Cost of the hop,** on a loaded machine: median main thread time 2.5 to 5.9 ms per listing of 10,000 entries (1.51 MB) as a
-  byte stream, 3.8 to 7.2 ms as text in a message. That is too close to the rule for a decision; point 4
-  stays open until the measurement is repeated on a quiet machine.
+- **Cost of the hop,** on a quiet machine, per listing of 10,000 entries (1.51 MB), medians for Windows / Linux in WSL: 1.9 / 2.7 ms
+  of the main thread as a byte stream (worst batch 2.5 / 3.5 ms), 3.1 / 3.7 ms as text in a message. The page has the
+  answer after 4.1 / 5.2 ms with the byte stream, 3.3 / 3.4 ms straight from a utility process, and 7.6 / 7.8 ms through
+  a relay in one. That is under the rule of point 4: the relay stays in the main process, and the utility process
+  is only a fallback. A relay there with byte streams was not measured.
+- **The whole app,** packaged, Node core against Rust core, medians of 8 alternating runs: at rest 489 against 386 MB private memory
+  on Windows and 456 against 430 MB PSS on Linux in WSL; the first rows of 100,000 files after 1,443 against 950 ms and
+  4,471 against 924 ms. Native Linux was not measured; the gap there is probably smaller, because WSL makes Node slower.
+  PSS moves shared pages between Electron and the core, so only the totals compare.
+- **Main process and very large listings:** its memory grows by about 40 MB with a listing of 100,000 entries and falls back after
+  a few listings or a minute; it is garbage, not a leak. The longest block of its main thread for such a listing was at most
+  12 ms on Windows and 21 ms on Linux in WSL (medians 3 and 11 ms, on a machine that was not quiet).

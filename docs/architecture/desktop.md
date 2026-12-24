@@ -21,7 +21,23 @@ renderer (apps/web build, sandboxed, context isolation)
   Fastify, the desktop core process (`core-main.ts`) adds the IPC servers. The desktop app imports
   only `@fdash-app/server/core-host` (dependency-cruiser `ENTRY_ONLY`); its main process, preload
   and shared code never import the core (`desktop-main-no-core`).
-- **Core process.** A `utilityProcess`, never the main process: a crash or a memory blow-up of
+- **Which core.** `CoreProcess` (`main/core/core-process.ts`) supervises a core of either kind: it starts
+  it, restarts it, gives windows new channels and writes its log, and reaches it only through
+  `RunningCore`. `chooseCore` is the one place that chooses: the Node core below (`utility-core.ts`) or the Rust core
+  (`native-core.ts`, ADR-0041, proposed). A packaged app holds one core, the one it was packaged with
+  (`package-desktop.mjs`, the Node core unless `--rust-core`), named by `desktopCore` in `resources/core/package.json`; it
+  refuses to start when `FDASH_DESKTOP_CORE` asks for the other. In development the core is the Node one unless
+  `FDASH_DESKTOP_CORE=rust`: `rust/target/debug/fdash-server` or the path in `FDASH_DESKTOP_CORE_EXECUTABLE`, which a
+  packaged app ignores. The log names the core at start.
+- **Rust core.** A child process on the framed pipe link (`CoreLink`), with an environment of a few named
+  variables. `ELECTRON_RUN_AS_NODE` is among them: the core and its workers hand it on, so the plugin processes they
+  start on Electron's executable run as Node (Electron's own `fork` does this by itself). On Linux the core first closes
+  what Electron left open in it (`close_inherited_files`): `spawn` passes on every descriptor without `CLOEXEC`. `LinkRelay` passes the windows' texts and the scheme's requests between Electron and the link; it knows
+  neither Electron nor the process, so it can move out of the main process. When the core is gone it closes the windows'
+  channels, which fails their pending calls. At most 64 requests of the scheme are open at once
+  (`MAX_OPEN_SCHEME_REQUESTS`), more wait: each may hold 1 MiB while its page does not read. A start that another program's hold on a pipe
+  prevented (`EBUSY`, Windows) is tried up to 5 times.
+- **Core process.** The Node core is a `utilityProcess`, never the main process: a crash or a memory blow-up of
   the core cannot close the windows. The main process restarts it after exit code 75 (plugin
   restart) or a crash (at most 3 quick crashes a minute, then an error box) and hands every window
   a new channel. Workers and plugin hosts are forked from it in Node mode exactly as in the server
