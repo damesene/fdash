@@ -20,6 +20,8 @@ fdash-job-runtime.workspace = true
 fdash-os.workspace = true
 futures-util.workspace = true
 httpdate.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
 percent-encoding.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 url.workspace = true
@@ -27,6 +29,7 @@ url.workspace = true
 [dev-dependencies]
 fdash-application = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

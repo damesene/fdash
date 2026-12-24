@@ -557,6 +557,8 @@ dependencies = [
  "fdash-os",
  "futures-util",
  "httpdate",
+ "hyper",
+ "hyper-util",
  "percent-encoding",
  "tempfile",
  "tokio",
