@@ -23,6 +23,9 @@ export default defineConfig({
     trace: "retain-on-failure",
     locale: "en-US",
     reducedMotion: "reduce",
+    // Playwright may not see requests of a page with a service worker; only the specs of the
+    // installable app allow it (docs/testing.md "Service worker").
+    serviceWorkers: "block",
   },
   projects: [
     // Specs named `desktop-*` drive the dual layout with mouse and keys, `mobile-*` the single

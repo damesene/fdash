@@ -534,6 +534,13 @@ script, page object `CspViolations`) and fails the test when there is one: the w
 the built app under its production policy. A test that provokes a violation on purpose checks it
 and calls `csp.forget()`.
 
+**Service worker.** `playwright.config.ts` blocks the app's service worker (`serviceWorkers: "block"`):
+it takes the page over at some moment after the load, and Playwright advises blocking workers where
+requests seem to miss `page.route`. In CI on 2026-12-24 a save reached the core although a test held its
+path, and the trace did not list the request; the worker is the likely cause, not a proven one (the race
+could not be reproduced). The specs of the installable app (`pwa*.spec.ts`) allow the worker with
+`test.use({ serviceWorkers: "allow" })`.
+
 Specs named `desktop-*.spec.ts` run only on `desktop-chromium`, `mobile-*.spec.ts` only on
 `android-chromium` (Pixel 7 with real touch); the others run on both.
 

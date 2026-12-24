@@ -4,6 +4,8 @@ import { Pwa } from "./pages/pwa.ts";
 
 /** The installable app (brief 11.9). Playwright's Chromium on 127.0.0.1 is a secure context. */
 
+test.use({ serviceWorkers: "allow" });
+
 test("links a valid manifest with icons and the title bar overlay", async ({ page }) => {
   const app = new FdashApp(page);
   const pwa = new Pwa(page);
