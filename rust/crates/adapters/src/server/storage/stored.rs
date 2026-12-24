@@ -3,7 +3,8 @@
 //! so either can change without the other.
 
 use fdash_contracts::{
-    Bound, JsonSink, LengthCheck, NumberCheck, ReadError, Schema, TextCheck, Wire,
+    Bound, Field, JsonSink, LengthCheck, NumberCheck, OtherFields, ReadError, Schema, TextCheck,
+    Wire,
 };
 use fdash_json::{Json, JsonObject, WireText};
 
@@ -40,6 +41,35 @@ pub(in crate::server) const fn from_zero(inclusive: bool) -> NumberCheck {
         bound: Bound::Min,
         limit: 0.0,
         inclusive,
+    }
+}
+
+/// `z.array(item)`.
+pub(in crate::server) const fn list(item: &'static Schema) -> Schema {
+    Schema::List { item, checks: &[] }
+}
+
+/// `z.object`, for a value that a type of the contracts reads and writes.
+pub(in crate::server) const fn object(fields: &'static [Field]) -> Schema {
+    Schema::Object {
+        fields,
+        others: OtherFields::Dropped,
+    }
+}
+
+pub(in crate::server) const fn required(name: &'static str, schema: &'static Schema) -> Field {
+    Field {
+        name,
+        required: true,
+        schema,
+    }
+}
+
+pub(in crate::server) const fn optional(name: &'static str, schema: &'static Schema) -> Field {
+    Field {
+        name,
+        required: false,
+        schema,
     }
 }
 

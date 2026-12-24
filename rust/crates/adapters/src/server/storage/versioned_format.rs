@@ -42,10 +42,25 @@ impl VersionedFormat {
         Json::Object([version].into_iter().chain(document).collect())
     }
 
+    /// [`VersionedFormat::encode`] as text.
+    pub(in crate::server) fn encode_text(&self, value: &impl Wire) -> String {
+        let document = value.to_json_text();
+        let fields = document.strip_prefix('{').unwrap_or(&document);
+        let comma = if fields == "}" { "" } else { "," };
+        let version = self.current_version;
+        format!("{{\"{VERSION}\":{version}{comma}{fields}")
+    }
+
     /// The stored value, or why it cannot be read.
     pub(in crate::server) fn decode<T: Wire>(&self, raw: Json) -> Result<T, String> {
         let document = self.current_document(raw)?;
         T::read(document).map_err(|error| self.failure(&format!("invalid data ({error})")))
+    }
+
+    /// [`VersionedFormat::decode`] of a text.
+    pub(in crate::server) fn decode_text<T: Wire>(&self, text: &str) -> Result<T, String> {
+        let raw = Json::parse(text).map_err(|_| self.failure("the stored JSON is unreadable"))?;
+        self.decode(raw)
     }
 
     /// The document in the current version, checked.
@@ -148,7 +163,7 @@ mod tests {
     };
 
     fn decode(text: &str) -> Result<Look, String> {
-        FORMAT.decode(Json::parse(text).unwrap())
+        FORMAT.decode_text(text)
     }
 
     fn look(theme: &str, font_size: u64) -> Look {
@@ -159,6 +174,7 @@ mod tests {
     #[test]
     fn writes_the_current_version_and_reads_it_back() {
         let text = r#"{"schemaVersion":2,"theme":"dark","fontSize":12}"#;
+        assert_eq!(FORMAT.encode_text(&look("dark", 12)), text);
         assert_eq!(FORMAT.encode(&look("dark", 12)).to_text(), text);
         assert_eq!(decode(text), Ok(look("dark", 12)));
     }
@@ -183,6 +199,8 @@ mod tests {
         assert!(decode("[]").is_err());
         assert!(decode(r#"{"schemaVersion":"2"}"#).is_err());
         assert!(decode(r#"{"schemaVersion":-1}"#).is_err());
+        let broken = "settings: the stored JSON is unreadable";
+        assert_eq!(decode("{"), Err(broken.to_owned()));
     }
 
     #[test]

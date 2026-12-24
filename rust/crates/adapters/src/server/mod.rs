@@ -2,9 +2,14 @@
 //! (SQLite, JSON files, pending plans). The job runtime must not name it.
 
 mod plans;
+#[macro_use]
 mod storage;
+pub(crate) mod sqlite;
 
 pub use plans::{MemoryPlanStore, MemoryPlanStoreOptions, estimate_plan_bytes};
+pub use sqlite::{
+    MAX_LOG_LINES_PER_JOB, SqliteDatabase, SqliteError, SqliteJobRepository, SqlitePluginKvStore,
+};
 pub use storage::{
     JsonPluginSettingsRepository, JsonPluginStateRepository, JsonUserDataStore,
     JsonUserDataStoreOptions, JsonUserSettingsRepository,
