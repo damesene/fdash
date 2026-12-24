@@ -15,6 +15,7 @@ mod use_cases {
     pub(crate) mod jobs;
     pub(crate) mod plans;
     pub(crate) mod read;
+    pub(crate) mod retry_job;
     pub(crate) mod start_draft;
     pub(crate) mod support;
     pub(crate) mod upload_file;

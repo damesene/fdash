@@ -1,6 +1,7 @@
 //! Counterpart of `in-memory-job-repository.ts`.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -25,6 +26,8 @@ pub struct InMemoryJobRepository {
     left: Mutex<Vec<LeftFiles>>,
     /// Whether saving this job fails (a full disk, a locked database); none by default.
     refuses: Mutex<Option<JobTest>>,
+    /// Whether saving begun steps fails.
+    pub refuses_intents: AtomicBool,
 }
 
 #[derive(Debug, Default)]
@@ -134,6 +137,10 @@ impl JobRepository for InMemoryJobRepository {
         job_id: &JobId,
         steps: &[IntendedStep],
     ) -> Result<(), DomainError> {
+        if self.refuses_intents.load(Ordering::SeqCst) {
+            let message = "The disk is full";
+            return Err(DomainError::new(DomainErrorCode::IoError, message));
+        }
         self.look(job_id, |stored| {
             let begun = steps.iter().cloned();
             stored
