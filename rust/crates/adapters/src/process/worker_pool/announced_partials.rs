@@ -10,13 +10,23 @@ use fdash_core_api::wire::from_path_dto;
 use fdash_domain::{
     DomainError, DomainErrorCode, Job, JobId, RootKey, StepRef, VfsPath, is_partial_file_for,
 };
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 /// How long the end of a job waits for the removal; a working disk needs a fraction of it.
 const REMOVAL_LIMIT: Duration = Duration::from_secs(10);
 
-/// Partial files a job's worker announced by `stepStarted` whose step has not been reported done, by
-/// step ref (brief 7.3, 7.4). Steps are reported in batches, usually after later steps started, so a
+/// Pauses before the next tries to remove a file. On Windows another program (a virus scanner, a
+/// search index) may hold one for a moment, and nobody would remove it before the next start.
+const RETRY_DELAYS: [Duration; 5] = [
+    Duration::from_millis(50),
+    Duration::from_millis(100),
+    Duration::from_millis(200),
+    Duration::from_millis(400),
+    Duration::from_millis(800),
+];
+
+/// Partial files a job's worker announced by `stepStarted` whose step has not been reported done
+/// or skipped, by step ref (brief 7.3, 7.4). Steps are reported in batches, usually after later steps started, so a
 /// batch clears only the partial files of its own steps (P-1). Bounded by the worker's batch size plus
 /// the running step and the folders an operation tried to mark. Only a partial file of this job in a
 /// root the plan writes to is ever accepted, so a worker can never make the supervisor delete anything
@@ -80,16 +90,13 @@ impl AnnouncedPartials {
         self.files.remove(step);
     }
 
-    /// Forgets every partial file: the worker removed its own before it reported its result.
-    pub(super) fn clear(&self) {
-        self.files.lock().clear();
-    }
-
-    /// Removes every partial file still recorded (the running step's, and those of steps finished but
-    /// still waiting in the worker's batch, already renamed: `NOT_FOUND`) after the worker ended.
+    /// Removes every partial file still recorded (the running step's, those of failed steps, and those
+    /// of steps finished but still waiting in the worker's batch, already renamed: `NOT_FOUND`) after
+    /// the worker ended. A worker that ended by itself removed its own, unless another program held one.
     /// A disk that hangs, often why the worker was killed, does not answer this either: after a while
-    /// the job ends without it, so the user can retry it. Answers the files that may still be there:
-    /// the removal goes on when the disk is back, but this process may be gone by then.
+    /// the job ends without it, so the user can retry it. A file that is only held for a moment is tried
+    /// again. Answers the files that may still be there: the removal goes on when the disk is back, but
+    /// this process may be gone by then.
     pub(super) async fn remove_all(
         self,
         roots: &Arc<dyn RootRegistry>,
@@ -121,21 +128,38 @@ async fn remove_files(
     logger: Arc<dyn Logger>,
     job_id: JobId,
 ) {
+    let mut codes = remove_once(&files, &roots).await;
+    for delay in RETRY_DELAYS {
+        if codes.is_empty() {
+            return;
+        }
+        sleep(delay).await;
+        codes = remove_once(&files, &roots).await;
+    }
+    for code in codes {
+        logger.warn(
+            "Cannot remove the partial file of a killed worker",
+            [
+                ("jobId", job_id.as_str().into()),
+                ("code", code.as_str().into()),
+            ],
+        );
+    }
+}
+
+/// Tries each file once; answers why the others stay.
+async fn remove_once(files: &Files, roots: &Arc<dyn RootRegistry>) -> Vec<DomainErrorCode> {
     let recorded = files.lock().clone();
+    let mut codes = Vec::new();
     for (step, file) in recorded {
         let removed = match roots.provider(file.root_id()) {
             Ok(provider) => provider.remove(&file, false).await,
             Err(error) => Err(error),
         };
         match removed {
-            Err(error) if error.code != DomainErrorCode::NotFound => logger.warn(
-                "Cannot remove the partial file of a killed worker",
-                [
-                    ("jobId", job_id.as_str().into()),
-                    ("code", error.code.as_str().into()),
-                ],
-            ),
+            Err(error) if error.code != DomainErrorCode::NotFound => codes.push(error.code),
             _ => files.remove(&step),
         }
     }
+    codes
 }

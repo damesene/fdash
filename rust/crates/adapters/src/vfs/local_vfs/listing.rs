@@ -118,6 +118,7 @@ impl LocalVfs {
             child_count: None,
             identity: None,
             born: None,
+            born_uncertain: false,
             path,
         }
     }
@@ -211,9 +212,11 @@ impl Listed<'_> {
 type Found = std::io::Result<(Stats, Option<Symlink>)>;
 
 fn with_identity(entry: Entry, stats: &Stats) -> Entry {
+    let (born, born_uncertain) = born_of(stats);
     Entry {
         identity: identity_of(stats),
-        born: born_of(stats),
+        born,
+        born_uncertain,
         ..entry
     }
 }

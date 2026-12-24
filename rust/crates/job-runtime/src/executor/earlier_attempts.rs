@@ -1,4 +1,4 @@
-//! Counterpart of `recorded` in `packages/job-runtime/src/executor/execution-state.ts`.
+//! Counterpart of `recorded` and `repeat` in `packages/job-runtime/src/executor/execution-state.ts`.
 
 use fdash_domain::{RecordedOutcome, StepIntent, StepRef, VfsPath};
 
@@ -23,7 +23,7 @@ impl<'a> ExecutionState<'a> {
     /// taken for the end of a step.
     pub(super) fn ended_before(&self, step_ref: &StepRef) -> Option<Ended> {
         match self.recorded(step_ref)? {
-            RecordedOutcome::Done => Some(Ended::Done),
+            RecordedOutcome::Done { .. } => Some(Ended::Done),
             RecordedOutcome::Skipped => Some(Ended::Skipped),
             RecordedOutcome::Started { .. } => None,
         }
@@ -33,7 +33,7 @@ impl<'a> ExecutionState<'a> {
     pub(super) fn begun_before(&self, step_ref: &StepRef) -> Option<Begun<'a>> {
         match self.recorded(step_ref)? {
             RecordedOutcome::Started { target, intent } => Some(Begun { target, intent }),
-            RecordedOutcome::Done | RecordedOutcome::Skipped => None,
+            RecordedOutcome::Done { .. } | RecordedOutcome::Skipped => None,
         }
     }
 
@@ -41,7 +41,17 @@ impl<'a> ExecutionState<'a> {
         self.recorded(step_ref).is_some()
     }
 
-    fn recorded(&self, step_ref: &StepRef) -> Option<&'a RecordedOutcome> {
+    /// What an earlier attempt recorded about a step, if that still counts. To do a step or not, ask
+    /// the functions above.
+    pub(super) fn recorded(&self, step_ref: &StepRef) -> Option<&'a RecordedOutcome> {
+        if self.repeated.contains(step_ref) {
+            return None;
+        }
         self.input.recorded_steps.get(step_ref)
+    }
+
+    /// The result of a step recorded as done is gone, so it is decided and done afresh.
+    pub(super) fn repeat(&mut self, step_ref: &StepRef) {
+        self.repeated.insert(step_ref.clone());
     }
 }

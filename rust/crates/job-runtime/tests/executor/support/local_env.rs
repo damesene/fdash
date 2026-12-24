@@ -64,6 +64,22 @@ impl LocalEnv {
         names.fold(folder, |folder, name| folder.join(name))
     }
 
+    /// Makes a link to a folder; on Windows a junction, which needs no privilege.
+    pub(crate) fn link_folder(&self, link: &str, target: &str) {
+        let [link, target] = [link, target].map(|path| self.path("", path));
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, link).unwrap();
+        #[cfg(windows)]
+        {
+            let made = std::process::Command::new("cmd")
+                .args(["/d", "/c", "mklink", "/J"])
+                .args([link, target].map(|path| path.to_str().unwrap().replace('/', "\\")))
+                .output()
+                .unwrap();
+            assert!(made.status.success());
+        }
+    }
+
     /// The roots with every call on the disk counted by `calls`.
     pub(crate) fn watched_by(&self, calls: &Arc<FileCallWatch>) -> LocalRoots {
         let roots = self.registry.list().iter().map(|root| LocalRoot {
@@ -79,7 +95,8 @@ impl Place for LocalEnv {
     fn roots(&self) -> Arc<dyn BlockingRoots> {
         let roots = Arc::new(self.watched_by(&Arc::default()));
         if self.are_apart {
-            Arc::new(HookedRoots::new(roots, |_| Ok(())).apart())
+            let roots = HookedRoots::new(roots, |_| Ok(()));
+            Arc::new(roots.apart().without_disk_sync())
         } else {
             roots
         }

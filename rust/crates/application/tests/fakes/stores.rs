@@ -120,17 +120,24 @@ fn recorded_steps_come_page_by_page_without_the_failed_ones() {
         step(3, JobStepStatus::Done),
     ];
     run(jobs.save_steps(&id, &steps)).unwrap();
-    let page = |after| run(jobs.recorded_steps(&id, RecordedStepPageRequest { after, limit: 2 }));
+    let page = |after| {
+        let asked = RecordedStepPageRequest {
+            whole_operations: false,
+            after,
+            limit: 2,
+        };
+        run(jobs.recorded_steps(&id, asked))
+    };
     let first = RecordedStepPage {
         steps: vec![
-            recorded(0, RecordedOutcome::Done),
+            recorded(0, RecordedOutcome::DONE),
             recorded(2, RecordedOutcome::Skipped),
         ],
         more: true,
     };
     assert_eq!(page(None), Ok(first));
     let last = RecordedStepPage {
-        steps: vec![recorded(3, RecordedOutcome::Done)],
+        steps: vec![recorded(3, RecordedOutcome::DONE)],
         more: false,
     };
     assert_eq!(page(Some(StepRef::new(2, &[]))), Ok(last));

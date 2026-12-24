@@ -10,12 +10,13 @@ import {
   stepIntent,
   type VfsPath,
 } from "@fdash-app/domain";
+import type { IntendOptions } from "./types.ts";
 
 /**
  * How a step ran: `renamed` in one go, `copied` (a move then still has to `finish`), or `skipped`
  * because the target cannot hold the item (the step has warned about it).
  */
-export type StepEnd = "renamed" | "copied" | "skipped";
+export type StepEnd = "renamed" | "copied" | "kept";
 
 /** Whether anything of a folder stayed in place: then its source must not be removed. */
 export interface Tally {
@@ -51,7 +52,7 @@ export interface StepWindowHost {
   readonly progress: { addItems(items: number): void };
   provider(path: VfsPath): Result<VfsProvider, DomainError>;
   checkCancelled(): Result<void, DomainError>;
-  intend(steps: readonly IntendedStep[]): Promise<void>;
+  intend(steps: readonly IntendedStep[], options?: IntendOptions): Promise<void>;
   startStep(
     ref: StepRef,
     current: VfsPath,
@@ -61,7 +62,7 @@ export interface StepWindowHost {
     seq: number,
     operationIndex: number,
     ref: StepRef,
-    status: "done" | "skipped",
+    end: "done" | "kept",
     paths: StepPaths,
     bytes: number,
   ): void;
@@ -99,6 +100,11 @@ export class StepWindow {
     this.#bytes += step.source.size ?? 0;
     this.#touched.add(touchKey(step.source.path)).add(touchKey(step.target));
     return this.#steps.length >= MAX_STEPS || this.#bytes >= GROUP_BYTES ? this.run() : ok();
+  }
+
+  /** Whether any step waits. */
+  get waiting(): boolean {
+    return this.#steps.length > 0;
   }
 
   /**
@@ -166,22 +172,22 @@ export class StepWindow {
 
   /**
    * Where the target held an item that looked like the source, finding one there after the source is
-   * gone would prove nothing: that the copy is made is recorded first, for the group at once.
+   * gone would prove nothing: that the copy is made is recorded first, for the group at once. After a
+   * cancel too, because the sources still go.
    */
   async #recordCopied(copied: readonly CopiedStep[]): Promise<void> {
     const unproven = copied
       .map(({ step }) => intendedStep(step))
       .filter(({ intent }) => intent.lookalike === true)
       .map((step) => ({ ...step, intent: { ...step.intent, copied: true as const } }));
-    if (unproven.length > 0) await this.#host.intend(unproven);
+    if (unproven.length > 0) await this.#host.intend(unproven, { evenIfCancelled: true });
   }
 
   #end({ step, seq }: CopiedStep, end: StepEnd): void {
-    if (end === "skipped") step.tally.partly = true;
-    const status = end === "skipped" ? "skipped" : "done";
+    if (end === "kept") step.tally.partly = true;
     const paths = { source: step.source.path, target: step.target };
     const bytes = end === "copied" ? (step.source.size ?? 0) : 0;
-    this.#host.finishStep(seq, step.operationIndex, step.ref, status, paths, bytes);
+    this.#host.finishStep(seq, step.operationIndex, step.ref, end === "kept" ? "kept" : "done", paths, bytes);
     this.#host.progress.addItems(1);
   }
 

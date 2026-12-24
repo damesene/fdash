@@ -3,14 +3,15 @@
 use std::sync::Arc;
 
 use fdash_domain::{
-    DomainError, DomainErrorCode, DownloadInterruption, Job, JobKind, JobStatus,
+    DomainError, DomainErrorCode, DownloadInterruption, Job, JobId, JobKind, JobStatus,
     UploadInterruption, download_interrupted, transition_job, upload_interrupted,
 };
+use fdash_json::Json;
 use futures_util::FutureExt as _;
 
 use super::coordination::Coordination;
 use super::job_rules::{cannot_run_reason, job_error};
-use crate::ports::{JobListFilter, JobOwner, error_field};
+use crate::ports::{JobListFilter, JobOwner, JobSearch, error_field};
 
 impl Coordination {
     /// Jobs left active by a previous run become interrupted (a plugin task whose plugin was removed
@@ -19,18 +20,20 @@ impl Coordination {
     /// that failed jobs had to leave, and the stored queued jobs that can run are queued in the order
     /// they were created; the others fail with the reason.
     pub(super) async fn recover(self: &Arc<Self>) -> Result<(), DomainError> {
+        self.settle_prepared_retries().await?;
         let active = [
             JobStatus::Running,
             JobStatus::Cancelling,
             JobStatus::WaitingInput,
         ];
-        let mut interrupted = Vec::new();
+        // Those of an earlier stop too: the server that started after it may have ended before it had
+        // removed their partial files.
+        let mut interrupted = self.stored(&[JobStatus::Interrupted]).await?;
         for job in self.stored(&active).await? {
             interrupted.extend(self.interrupt_stored(&job).await);
         }
-        self.deps.pool.cleanup_orphans(&interrupted).await;
-        let cleanup = Arc::clone(self).remove_left_files();
-        self.deps.tasks.spawn(cleanup.boxed());
+        self.remove_partial_files(&interrupted).await;
+        self.remove_left_files().await;
         let mut queued = self.stored(&[JobStatus::Queued]).await?;
         queued.sort_by_key(|job| job.created_at);
         for job in queued {
@@ -86,10 +89,73 @@ impl Coordination {
         }
     }
 
-    /// Removes the temporary files that jobs of an earlier run had to leave on a disk that hung, in the
+    /// Kills leftover workers and starts to search the folders of `interrupted` jobs for temporary files.
+    /// A search can be cut off (a killed worker, a disk that hangs, too many entries), and a job that was
+    /// resumed and ended meanwhile is not searched at the next start any more. So each is marked until
+    /// its search has ended well, and a marked job that is no longer interrupted is searched again at
+    /// each start until then, or until the job leaves the history.
+    async fn remove_partial_files(self: &Arc<Self>, interrupted: &[Job]) {
+        let ids: Vec<_> = interrupted.iter().map(|job| job.id.clone()).collect();
+        let again = self.marked_except(&ids).await;
+        if !ids.is_empty() {
+            self.note_marks(self.deps.jobs.mark_unsearched(&ids).await);
+        }
+        let cleanup = self.deps.pool.cleanup_orphans(interrupted).await;
+        let jobs = Arc::clone(self);
+        let end_marks = async move {
+            if cleanup.searched.await && !ids.is_empty() {
+                jobs.note_marks(jobs.deps.jobs.clear_unsearched(&ids).await);
+            }
+        };
+        self.deps.tasks.spawn(end_marks.boxed());
+        if !again.is_empty() {
+            for search in self.deps.pool.search_again(&again) {
+                self.deps
+                    .tasks
+                    .spawn(Arc::clone(self).end_marks_of(search).boxed());
+            }
+        }
+    }
+
+    /// The stored jobs that are marked as not searched yet, without those in `ids`.
+    async fn marked_except(&self, ids: &[JobId]) -> Vec<Job> {
+        let marked = self.deps.jobs.unsearched_jobs().await;
+        let mut jobs = Vec::new();
+        for id in marked.as_deref().unwrap_or_default() {
+            if !ids.contains(id) {
+                jobs.extend(self.deps.jobs.get(id).await);
+            }
+        }
+        self.note_marks(marked.map(drop));
+        jobs
+    }
+
+    /// The marks of a search end with it, whatever the others do.
+    async fn end_marks_of(self: Arc<Self>, search: JobSearch) {
+        let JobSearch { job_ids, searched } = search;
+        if searched.await {
+            return self.note_marks(self.deps.jobs.clear_unsearched(&job_ids).await);
+        }
+        let ids = job_ids.iter().map(|id| Json::from(id.as_str())).collect();
+        let message = "Folders of these jobs are searched again at the next start";
+        let fields = [("jobIds", Json::List(ids))];
+        self.deps.logger.warn(message, fields);
+    }
+
+    fn note_marks(&self, done: Result<(), DomainError>) {
+        if let Err(error) = done {
+            let fields = [("error", error_field(&error))];
+            let message = "Cannot note which jobs are still to be searched";
+            self.deps.logger.warn(message, fields);
+        }
+    }
+
+    /// Starts to remove the temporary files that jobs of an earlier run had to leave, and goes on in the
     /// background. They are forgotten only when that succeeded; otherwise the next start tries again.
-    async fn remove_left_files(self: Arc<Self>) {
+    /// Returns once the pool knows them, so a job of theirs that runs again waits for it.
+    async fn remove_left_files(self: &Arc<Self>) {
         let left = match self.deps.jobs.left_files().await {
+            Ok(left) if left.is_empty() => return,
             Ok(left) => left,
             Err(error) => {
                 let message = "Cannot read which files jobs left behind";
@@ -97,14 +163,19 @@ impl Coordination {
                 return self.deps.logger.warn(message, fields);
             }
         };
-        if left.is_empty() || !self.deps.pool.remove_left_files(&left).await {
-            return;
-        }
-        let ids: Vec<_> = left.into_iter().map(|left| left.job_id).collect();
-        if let Err(error) = self.deps.jobs.forget_left_files(&ids).await {
-            let fields = [("error", error_field(&error))];
-            self.deps.logger.warn("Cannot forget removed files", fields);
-        }
+        let removing = self.deps.pool.remove_left_files(&left);
+        let jobs = Arc::clone(self);
+        let forget = async move {
+            if !removing.await {
+                return;
+            }
+            let ids: Vec<_> = left.into_iter().map(|left| left.job_id).collect();
+            if let Err(error) = jobs.deps.jobs.forget_left_files(&ids).await {
+                let fields = [("error", error_field(&error))];
+                jobs.deps.logger.warn("Cannot forget removed files", fields);
+            }
+        };
+        self.deps.tasks.spawn(forget.boxed());
     }
 }
 

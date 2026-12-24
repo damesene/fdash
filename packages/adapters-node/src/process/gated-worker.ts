@@ -1,11 +1,13 @@
 import type { JobAnswer, WorkerEvent, WorkerHandle } from "@fdash-app/application";
 import type { DomainError, JobProgress, Result } from "@fdash-app/domain";
+import type { LeftoverWorkers } from "./leftover-workers.ts";
 
 const WAITING_PROGRESS: JobProgress = { phase: "scanning", waiting: true, bytesDone: 0, itemsDone: 0 };
 
 /**
  * A job worker whose process starts only after `gate` (P-8): a job resumed while the cleanup worker
- * still removes its old partial files must not write partial files of the same names meanwhile.
+ * still removes its old partial files must not write partial files of the same names meanwhile, and
+ * none starts beside its worker from a previous run ({@link LeftoverWorkers}).
  * Until the process exists, a cancel or a kill ends the job at once without starting it, with the
  * events a worker would send (`result` cancelled and `exited`, or `exited` alone). Meanwhile the job
  * reports progress with `waiting` set, so a client shows it waits instead of a stalled scan (R-B1).
@@ -57,8 +59,10 @@ export class GatedWorker implements WorkerHandle {
   }
 
   /** Nothing runs before the gate opens, so ending at once loses nothing. */
-  stop(): Promise<void> {
-    return this.#inner === undefined ? this.kill() : this.#inner.stop();
+  async stop(): Promise<boolean> {
+    if (this.#inner !== undefined) return this.#inner.stop();
+    await this.kill();
+    return true;
   }
 
   async kill(): Promise<void> {

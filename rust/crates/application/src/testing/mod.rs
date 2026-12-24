@@ -51,10 +51,11 @@ pub use root_registry::InMemoryRootRegistry;
 pub use settings::InMemoryUserSettingsRepository;
 pub use tasks::{TestTasks, run};
 pub use transport::{InMemoryTransport, transport_pair};
+pub use tree::CreationTimes;
 pub use user_data::InMemoryUserDataStore;
 pub use vfs::{Identities, InMemoryVfs};
 pub use watcher::FakeFileWatcher;
-pub use worker_pool::{FakeWorker, FakeWorkerPool};
+pub use worker_pool::{FakeSearch, FakeWorker, FakeWorkerPool};
 
 /// A path from its text form (`/media/a/b`).
 ///

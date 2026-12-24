@@ -10,6 +10,7 @@ use fdash_domain::{IntendedStep, JobStep};
 
 use super::outbox::Outbox;
 use super::replies::Replies;
+use crate::executor::WhenCancelled;
 
 /// Ended steps are sent in batches: when this many are waiting, or every flush interval.
 const STEP_BATCH_SIZE: usize = 64;
@@ -57,28 +58,38 @@ impl StepReports {
         }
     }
 
-    /// Returns when the supervisor stored the steps, or once the job is cancelled. Ended steps go first:
+    /// Returns when the supervisor stored the steps, or once the job is cancelled, unless they are needed
+    /// all the same (`when_cancelled`). Ended steps go first:
     /// the new ones may undo what a resumed job would look for (a name used again).
-    pub(super) fn intended(&self, steps: &[IntendedStep]) {
+    pub(super) fn intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled) {
         if steps.is_empty() {
             return;
         }
-        let _recorded = self.recorded.ask(|batch| {
+        let send = |batch| {
             let mut ended = self.lock();
             self.send_ended(&mut ended);
             let steps = steps.iter().map(intended_step_to_dto).collect();
             let message = WorkerToSupervisorStepsIntended { batch, steps };
             self.outbox
                 .send(&WorkerToSupervisor::StepsIntended(message));
-        });
+        };
+        let _recorded = match when_cancelled {
+            WhenCancelled::GiveUp => self.recorded.ask(send),
+            WhenCancelled::WaitOn => self.recorded.ask_despite_cancel(send),
+        };
     }
 
     pub(super) fn recorded(&self, batch: u64) {
         self.recorded.answered(batch, ());
     }
 
-    /// The job is cancelled: nobody waits any more.
+    /// The job is cancelled: only what it records on its way out is still waited for.
     pub(super) fn cancel(&self) {
+        self.recorded.cancel();
+    }
+
+    /// The supervisor is gone: nobody waits any more.
+    pub(super) fn close(&self) {
         self.recorded.close();
     }
 }

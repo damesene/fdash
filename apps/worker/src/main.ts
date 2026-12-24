@@ -6,6 +6,7 @@ import {
   synchronousFsFor,
 } from "@fdash-app/adapters-node";
 import { WorkerRuntime } from "@fdash-app/job-runtime";
+import { Sandboxes } from "./sandboxes.ts";
 
 /**
  * Entry point of a job worker process, started by the server's WorkerPool. It reaches the
@@ -22,7 +23,9 @@ if (transport === undefined) {
   process.exit(64);
 }
 
-const launcher = new ForkProcessLauncher();
+const sandboxes = new Sandboxes(new ForkProcessLauncher());
+// Also when the worker crashes.
+process.on("exit", () => sandboxes.end());
 
 new WorkerRuntime({
   channel: transport,
@@ -39,7 +42,7 @@ new WorkerRuntime({
     now: () => Date.now(),
   },
   // Plugin tasks run their plugin in a sandbox process in this worker's process group (ADR-0024).
-  spawn: (spec) => launcher.spawn(spec),
+  spawn: (spec) => sandboxes.spawn(spec),
   setTimeout: (callback, ms) => setTimeout(callback, ms),
   clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
   // Plugin tasks' `http.fetch` (brief 8.8): the worker makes the request, the sandbox has no network.

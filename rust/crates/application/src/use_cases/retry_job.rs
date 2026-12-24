@@ -1,25 +1,18 @@
 //! Counterpart of `packages/application/src/use-cases/retry-job.ts`.
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use fdash_domain::{
-    BegunStep, DomainError, DomainErrorCode, Entry, JobId, NewJob, Operation, Plan, PlanId,
-    RecordedOutcome, RecordedStep, StepRef, UserIdentity, VfsPath, build_retry_plan, carried_steps,
-    check_retryable, create_plan_job,
+    DomainError, DomainErrorCode, Entry, Job, JobId, NewJob, Operation, Plan, PlanId,
+    RecordedOutcome, StepRef, UserIdentity, VfsPath, build_retry_plan, check_retryable,
+    create_plan_job, remaining_plan,
 };
 
 use super::plan_checks::checked_plan;
 use crate::JobView;
-use crate::jobs::for_each_recorded_step;
+use crate::jobs::for_each_recorded_operation;
 use crate::ports::AccessAction;
-
-/// What the failed run recorded.
-struct Records {
-    /// Indexes of the operations it finished.
-    done: BTreeSet<usize>,
-    /// The steps it began and did not end.
-    begun: Vec<BegunStep>,
-}
 
 /// What is at a path.
 enum Found {
@@ -30,15 +23,15 @@ enum Found {
 
 use_case! {
     /// Retry of a failed job (owner decision 2026-12-21): a new job runs the failed job's plan again,
-    /// checked like a submitted plan (rights, roots, plugins, paths may have changed, so a plugin plan
-    /// whose inputs are gone fails here with the reason). The failed job stays in the history marked
-    /// `retried_as`. Operations that removed their source and recorded a finished step are left out,
-    /// and the conflict policy follows the domain's `retry_conflict_policy` (`Ask` and `Rename` become
-    /// `Skip`), so items the failed run finished are not done again. What it began and did not end
-    /// goes to the new job with its records, so a file it copied for a move and did not remove yet is
-    /// finished with the same proof a resumed job needs, and not left in both places.
+    /// what is left of it checked like a submitted plan (rights, roots, plugins, paths may have changed,
+    /// so a plugin plan whose inputs are gone fails here with the reason). The failed job stays in the
+    /// history marked `retried_as`. The new job gets every step the failed one recorded and goes on
+    /// after them as a resumed job does: nothing that ended is done again, and what was begun is
+    /// finished only with the same proof. The conflict policy follows the domain's
+    /// `retry_conflict_policy` (`Ask` and `Rename` become `Skip`).
     ///
-    /// Idempotent per failed job: a job retried already answers the job its retry created.
+    /// Idempotent per failed job: a job retried already, also by a request at the same moment, answers
+    /// the job its retry created.
     RetryJob
 }
 
@@ -48,71 +41,86 @@ impl RetryJob {
         identity: &UserIdentity,
         id: &JobId,
     ) -> Result<JobView, DomainError> {
-        let deps = &self.deps;
-        let failed = deps.own_job(identity, id, AccessAction::Control).await?.job;
-        if let Some(retry) = &failed.retried_as {
-            let earlier = deps.own_job(identity, retry, AccessAction::Read).await;
-            if earlier.is_ok() {
-                return earlier;
-            }
+        let control = AccessAction::Control;
+        let failed = self.deps.own_job(identity, id, control).await?.job;
+        if let Some(earlier) = self.earlier_retry(identity, id).await {
+            return Ok(earlier);
         }
-        let plan = check_retryable(&failed)?;
-        let Records { done, begun } = self.records_of(id, plan).await?;
+        match self.retry(identity, &failed).await {
+            Ok(retried) => Ok(retried),
+            // A request at the same moment may have been first, and its job may have moved the files
+            // already.
+            Err(error) => self.earlier_retry(identity, id).await.ok_or(error),
+        }
+    }
+
+    async fn retry(&self, identity: &UserIdentity, failed: &Job) -> Result<JobView, DomainError> {
+        let deps = &self.deps;
+        let plan = check_retryable(failed)?;
+        let ended = self.ended_operations(&failed.id, plan).await?;
         let retry_id = deps.ids.next();
-        let built = build_retry_plan(plan, PlanId::parse(&retry_id)?, &done)?;
-        let checked = checked_plan(deps, identity, built).await?;
+        let whole = build_retry_plan(plan, PlanId::parse(&retry_id)?);
+        checked_plan(deps, identity, remaining_plan(&whole, &ended)?).await?;
         let new = NewJob {
             id: JobId::parse(&retry_id)?,
             owner_id: identity.id.clone(),
             now: deps.clock.now(),
         };
-        // The retry shares its failed job's label, also when it leaves out items done already.
-        let job = create_plan_job(new, checked, Some(failed.label.clone()));
-        let carried = carried_steps(plan, &done, &begun);
-        let retried = deps.scheduler.retry(id, job, &carried).await?;
-        Ok(retried.into())
+        let job = Job {
+            attempt: failed.attempt + 1,
+            ..create_plan_job(new, Arc::new(whole), Some(failed.label.clone()))
+        };
+        Ok(deps.scheduler.retry(&failed.id, job).await?.into())
     }
 
-    async fn records_of(&self, id: &JobId, plan: &Plan) -> Result<Records, DomainError> {
-        // Only the step of a whole operation (`<index>:`) tells that all of it was done.
-        let mut whole = HashMap::new();
-        // At most a group of files and the folders around them, unlike the steps that ended.
-        let mut begun = Vec::new();
-        let visit = |step: RecordedStep| {
-            if step.step_ref.as_str().ends_with(':') {
-                whole.insert(step.step_ref.clone(), step.outcome.clone());
-            }
-            begun.extend(step.into_begun());
-        };
-        for_each_recorded_step(&*self.deps.jobs, id, visit).await?;
-        let mut done = BTreeSet::new();
+    /// The job an earlier retry of `id` created, unless there is none (any more).
+    async fn earlier_retry(&self, identity: &UserIdentity, id: &JobId) -> Option<JobView> {
+        let control = AccessAction::Control;
+        let failed = self.deps.own_job(identity, id, control).await.ok()?.job;
+        let retry = failed.retried_as?;
+        let earlier = self.deps.own_job(identity, &retry, AccessAction::Read);
+        earlier.await.ok()
+    }
+
+    /// Indexes of operations with nothing left to do: they ended, or left their source gone in a way that
+    /// shows they did it. Their sources need no check; the retry's worker judges the steps again itself.
+    async fn ended_operations(
+        &self,
+        id: &JobId,
+        plan: &Plan,
+    ) -> Result<BTreeSet<usize>, DomainError> {
+        // Only the step of a whole operation tells that all of it was done.
+        let mut recorded = HashMap::new();
+        for_each_recorded_operation(&*self.deps.jobs, id, |step| {
+            recorded.insert(step.step_ref, step.outcome);
+        })
+        .await?;
+        let mut ended = BTreeSet::new();
         for (index, operation) in plan.operations.iter().enumerate() {
-            let recorded = whole.get(&StepRef::new(index, &[]));
-            if operation.removes_source() && self.is_finished(operation, recorded).await {
-                done.insert(index);
+            let has_ended = match recorded.get(&StepRef::new(index, &[])) {
+                Some(RecordedOutcome::Done { .. } | RecordedOutcome::Skipped) => true,
+                outcome => self.left_nothing(operation, outcome).await,
+            };
+            if has_ended {
+                ended.insert(index);
             }
         }
-        Ok(Records { done, begun })
+        Ok(ended)
     }
 
-    /// Whether the failed run finished an operation that must not run again, because it removed its
-    /// source (move, rename, delete). That the run did it is shown by the operation's own recorded
-    /// end, also when its source's path holds an item again: a later step put it there, and moving or
-    /// deleting that one would lose it. When the worker ended before it could report the operation,
-    /// what it recorded before the step and finds at the target shows it (`StepIntent::has_landed`). A
-    /// source gone for another reason is not taken for done. A delete of a missing item has nothing
-    /// left to do.
-    async fn is_finished(&self, operation: &Operation, recorded: Option<&RecordedOutcome>) -> bool {
-        if recorded == Some(&RecordedOutcome::Done) {
-            return true;
-        }
-        let Some(source) = operation.sources().first() else {
-            return false;
+    /// Whether an operation that removes its source did it without its worker reporting it: what it
+    /// recorded before the step is found at the target (`StepIntent::has_landed`). A source gone for
+    /// another reason shows nothing. A delete of a missing item has nothing left to do.
+    async fn left_nothing(&self, operation: &Operation, outcome: Option<&RecordedOutcome>) -> bool {
+        let source = match operation {
+            Operation::Delete { path } => {
+                return matches!(self.find(path).await, Found::Missing);
+            }
+            Operation::Move { from, .. } => from,
+            Operation::Rename { path, .. } => path,
+            _ => return false,
         };
-        if matches!(operation, Operation::Delete { .. }) {
-            return matches!(self.find(source).await, Found::Missing);
-        }
-        let Some(RecordedOutcome::Started { target, intent }) = recorded else {
+        let Some(RecordedOutcome::Started { target, intent }) = outcome else {
             return false;
         };
         let source = match self.find(source).await {

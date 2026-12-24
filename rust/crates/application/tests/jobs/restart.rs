@@ -5,14 +5,22 @@ use std::sync::atomic::Ordering;
 
 use fdash_application::jobs::JobCoordinatorLimits;
 use fdash_application::ports::{
-    JobRepository, JobScheduler, RecordedStepPageRequest, WorkerEvent, WorkerResult,
+    ExitStatus, JobRepository, JobScheduler, RecordedStepPageRequest, WorkerEvent, WorkerResult,
 };
 use fdash_application::testing::{Recording, test_path};
 use fdash_application::{CoreEvent, RestartJobs};
-use fdash_domain::JobStatus;
+use fdash_domain::{
+    EntryKind, IntendedStep, ItemMark, JobStatus, JobStep, RecordedOutcome, StepIntent, StepRef,
+};
 
 use super::support::{ONE, TestJobs, copying, done_step};
 use fdash_application::ports::WorkerExitReason;
+
+const ALL_STEPS: RecordedStepPageRequest = RecordedStepPageRequest {
+    whole_operations: false,
+    after: None,
+    limit: 10,
+};
 
 const NORMAL_LANE_ONLY: JobCoordinatorLimits = JobCoordinatorLimits {
     fast_lane_slots: 0,
@@ -71,11 +79,7 @@ fn interrupts_running_jobs_so_they_resume_after_the_restart() {
     assert!(worker.is_stopped());
     // Its last answer does not make it a cancelled job, and its last steps are kept for the resume.
     assert_eq!(test.status(&running), JobStatus::Interrupted);
-    let all = RecordedStepPageRequest {
-        after: None,
-        limit: 10,
-    };
-    let steps = test.run(test.store.recorded_steps(&running.id, all));
+    let steps = test.run(test.store.recorded_steps(&running.id, ALL_STEPS));
     assert_eq!(steps.unwrap().steps.len(), 1);
     assert_eq!(test.coordinator.running_jobs(), 0);
     // It can run again in this process, and nothing of its old worker reaches the new one.
@@ -84,14 +88,99 @@ fn interrupts_running_jobs_so_they_resume_after_the_restart() {
     assert_eq!(test.status(&running), JobStatus::Running);
 }
 
+/// Its events are handled while it stops: a worker that gets no answer is killed.
+#[test]
+fn stores_what_a_stopping_worker_still_records_in_order_and_answers_it() {
+    let (test, _) = setup();
+    let running = copying("j1");
+    test.submit(&[&running]);
+    let worker = test.worker(&running);
+    let step = |index: usize| IntendedStep {
+        operation_index: index,
+        step_ref: StepRef::new(index, &[]),
+        source: test_path(&format!("/media/a{index}")),
+        target: test_path(&format!("/media/b{index}")),
+        intent: StepIntent {
+            source: ItemMark {
+                kind: EntryKind::File,
+                size: Some(1),
+                mtime_ms: 1,
+                identity: None,
+                born: None,
+                born_uncertain: false,
+            },
+            lookalike: true,
+            emptied: false,
+            copied: true,
+        },
+    };
+    let done = |index: usize| JobStep {
+        operation_index: index,
+        step_ref: StepRef::new(index, &[]),
+        source: Some(step(index).source),
+        target: Some(step(index).target),
+        ..done_step()
+    };
+    let steps = vec![step(1), step(2)];
+    for event in [
+        WorkerEvent::StepsDone(vec![done(0)]),
+        WorkerEvent::StepsIntended { batch: 7, steps },
+        WorkerEvent::StepsDone(vec![done(1)]),
+    ] {
+        worker.last_events.push(event);
+    }
+    test.run(test.coordinator.interrupt_running());
+    assert!(!worker.is_killed());
+    assert_eq!(worker.recorded_batches.all(), [7]);
+    let ended = |index: usize| RecordedOutcome::Done {
+        target: Some(step(index).target),
+        intent: None,
+    };
+    let started = RecordedOutcome::Started {
+        target: step(2).target,
+        intent: step(2).intent,
+    };
+    let recorded = test.run(test.store.recorded_steps(&running.id, ALL_STEPS));
+    let recorded = recorded.unwrap().steps.into_iter();
+    let outcomes: Vec<_> = recorded.map(|step| step.outcome).collect();
+    assert_eq!(outcomes, [ended(0), ended(1), started]);
+    assert_eq!(test.status(&running), JobStatus::Interrupted);
+    // The task that listened to the worker has ended with it.
+    test.tasks.settle();
+    assert_eq!(Arc::strong_count(&worker), 2);
+}
+
+#[test]
+fn remembers_the_files_left_by_a_worker_that_ended_just_before_the_restart() {
+    let (test, _) = setup();
+    let running = copying("j1");
+    test.submit(&[&running]);
+    let left_files = vec![test_path("/media/out/.fdash-partial-x-1")];
+    // Nobody has handled it yet when the restart begins.
+    test.worker(&running).emit(WorkerEvent::Exited {
+        reason: WorkerExitReason::Crashed,
+        status: ExitStatus::Code(1),
+        left_files: left_files.clone(),
+    });
+    test.run(test.coordinator.interrupt_running());
+    let left = test.run(test.store.left_files()).unwrap();
+    assert_eq!(left[0].files, left_files);
+    assert!(!test.stored(&running).status.is_active());
+}
+
 #[test]
 fn leaves_a_job_whose_worker_cannot_be_ended_to_the_next_start_and_goes_on() {
     let (test, _) = setup();
     let stuck = copying("j1");
     test.submit(&[&stuck]);
-    test.worker(&stuck).stuck.store(true, Ordering::SeqCst);
+    let worker = test.worker(&stuck);
+    worker.stuck.store(true, Ordering::SeqCst);
+    // Nobody has handled it yet when the restart begins.
+    worker.emit(WorkerEvent::StepsDone(vec![done_step()]));
     test.run(test.coordinator.interrupt_running());
     assert_eq!(test.coordinator.running_jobs(), 0);
+    let recorded = test.run(test.store.recorded_steps(&stuck.id, ALL_STEPS));
+    assert_eq!(recorded.unwrap().steps.len(), 1);
     // Not settled: the next start looks for the worker of a job that was running (`recovery.rs`).
     assert_eq!(test.status(&stuck), JobStatus::Running);
     test.run(test.coordinator.start()).unwrap();
@@ -99,7 +188,6 @@ fn leaves_a_job_whose_worker_cannot_be_ended_to_the_next_start_and_goes_on() {
     assert_eq!(test.pool.orphan_cleanups.all()[0][0].id, stuck.id);
 }
 
-/// No counterpart: in the Node core these files of a stopped worker are lost.
 #[test]
 fn remembers_what_a_stopped_worker_had_to_leave() {
     let (test, _) = setup();

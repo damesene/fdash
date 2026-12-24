@@ -3,15 +3,15 @@
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
-use bytes::Bytes;
 use fdash_domain::{DomainError, DomainErrorCode, EntryName, RootCapabilities, RootKey, VfsPath};
 
 use super::Recording;
 use super::recording::lock;
-use super::tree::{Child, Node, NodeKind};
+use super::tree::{CreationTimes, Node, NodeKind};
 use crate::ports::Clock;
 
 mod blocking;
+mod contents;
 mod new_file;
 mod provider;
 mod target;
@@ -45,6 +45,7 @@ pub struct InMemoryVfs {
     capacity: Option<u64>,
     page_size: Option<usize>,
     identities: Identities,
+    creation_times: CreationTimes,
     pub(super) device: String,
     /// Whether this root is a second mount of another one.
     pub(super) is_mount: bool,
@@ -71,6 +72,7 @@ impl InMemoryVfs {
             capacity: None,
             page_size: None,
             identities: Identities::Shared,
+            creation_times: CreationTimes::Certain,
             device: root.root_key().as_str().to_owned(),
             is_mount: false,
             synced: Recording::default(),
@@ -128,6 +130,13 @@ impl InMemoryVfs {
         self
     }
 
+    /// What `stat` says about creation times; without it they are certain.
+    #[must_use]
+    pub fn with_creation_times(mut self, times: CreationTimes) -> Self {
+        self.creation_times = times;
+        self
+    }
+
     /// Records the root's key when it is disposed.
     #[must_use]
     pub fn with_disposal_in(mut self, disposed: Recording<RootKey>) -> Self {
@@ -136,75 +145,7 @@ impl InMemoryVfs {
     }
 }
 
-/// What a test puts in and looks at, past every check.
-///
-/// # Panics
-/// On a text that is not a path, and where a parent is not a directory.
 impl InMemoryVfs {
-    /// Creates a directory and missing parents.
-    pub fn seed_dir(&self, path: &str) -> &Self {
-        let _step = lock(&STEP);
-        self.make_directories(&self.path(path));
-        self
-    }
-
-    fn make_directories(&self, path: &VfsPath) {
-        let mut directory = Arc::clone(&self.top);
-        for name in path.segments() {
-            let mut children = lock(directory.as_directory().expect("a directory"));
-            let child = children.children.entry(self.key(name));
-            let next = child.or_insert_with(|| Child {
-                name: name.clone(),
-                node: Node::directory(self.clock.now()),
-            });
-            let next = Arc::clone(&next.node);
-            drop(children);
-            directory = next;
-        }
-    }
-
-    /// Creates a file and missing parents.
-    pub fn seed_file(&self, path: &str, content: impl Into<Bytes>) -> &Self {
-        self.seed_file_at(path, content, self.clock.now())
-    }
-
-    /// [`InMemoryVfs::seed_file`] with a modification time.
-    pub fn seed_file_at(&self, path: &str, content: impl Into<Bytes>, mtime_ms: i64) -> &Self {
-        let path = self.path(path);
-        let folder = path.parent().expect("a file path");
-        let _step = lock(&STEP);
-        self.make_directories(&folder);
-        let content = content.into();
-        let mode = None;
-        let node = Node::new(NodeKind::File {
-            content,
-            mtime_ms,
-            mode,
-        });
-        let target = self.target(&path).expect("a file path");
-        target.put(node, None);
-        self
-    }
-
-    /// Gives the item at `path` the `identity` of a removed one, as filesystems reuse file numbers.
-    pub fn reuse_identity(&self, path: &str, identity: &str) {
-        let node = self.resolve(&self.path(path)).expect("an item");
-        identity.clone_into(&mut lock(&node.identity));
-    }
-
-    /// Content of a file as text, or `None` when it is missing or not a file.
-    pub fn read_text(&self, path: &str) -> Option<String> {
-        let node = self.resolve(&self.path(path)).ok()?;
-        match &node.kind {
-            NodeKind::File { content, .. } => Some(String::from_utf8_lossy(content).into_owned()),
-            _ => None,
-        }
-    }
-
-    pub fn exists(&self, path: &str) -> bool {
-        self.resolve(&self.path(path)).is_ok()
-    }
-
     fn path(&self, text: &str) -> VfsPath {
         let path = self.root.resolve_text(text);
         path.expect("a path inside the root")
@@ -336,6 +277,7 @@ impl InMemoryVfs {
             .ok_or_else(|| refused(DomainErrorCode::NotFound, "Not found", from))?;
         let target = other.free_target(to, overwrite, confine_to)?;
         source.remove(self.clock.now());
+        node.mark_changed();
         target.put(node, Some(self.clock.now()));
         Ok(())
     }

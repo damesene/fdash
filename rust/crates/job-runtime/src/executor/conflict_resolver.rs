@@ -6,7 +6,7 @@ use fdash_domain::{
     numbered_name, path_key,
 };
 
-use super::execution_state::{ExecutionState, error_at};
+use super::execution_state::{ExecutionState, SkipReason, error_at, is_case_sensitive};
 use super::file_copy::cycle;
 use super::item_steps::invalid_target;
 
@@ -43,6 +43,13 @@ impl Destination {
     }
 }
 
+/// What to do with one item whose target may exist.
+#[derive(Debug, Clone)]
+pub(super) enum Decision {
+    Write(Destination),
+    Skip(SkipReason),
+}
+
 /// The answer of the user that holds for every other conflict of the job.
 #[derive(Debug, Default)]
 pub(super) struct ConflictAnswers {
@@ -53,21 +60,24 @@ pub(super) struct ConflictAnswers {
 const MAX_NUMBERED_NAMES: u64 = 10_000;
 
 impl ExecutionState<'_> {
-    /// Applies the plan's conflict policy (brief 7.5) to `source` going to `to`; `None` when it is
-    /// skipped. With `ask` the user is asked. Two folders never conflict (the copy merges); a folder
+    /// Applies the plan's conflict policy (brief 7.5) to `source` going to `to`. With `ask` the
+    /// user is asked. Two folders never conflict (the copy merges); a folder
     /// is never replaced by a file or the other way round (`ALREADY_EXISTS` when the decision is to
     /// overwrite). An existing target that is the source itself is no conflict either: a rename or
     /// move to another case of the name goes on, anything else is refused (`CYCLE`), also when links
     /// or overlapping roots hide that both paths lead to one item. Replacing it would lose it.
-    pub(super) fn destination(
+    /// An existing item that must stay (`KeptSources`) is never replaced, and nobody is asked.
+    pub(super) fn decide(
         &mut self,
         source: &Entry,
         to: &VfsPath,
         taking: Taking,
-    ) -> Result<Option<Destination>, DomainError> {
+    ) -> Result<Decision, DomainError> {
         let mut destination = Destination::free(to.clone());
         let existing = match self.stat(to) {
-            Err(error) if error.code == DomainErrorCode::NotFound => return Ok(Some(destination)),
+            Err(error) if error.code == DomainErrorCode::NotFound => {
+                return Ok(Decision::Write(destination));
+            }
             existing => existing?,
         };
         if taking != Taking::Content && self.is_one_item(source, &existing)? {
@@ -76,15 +86,22 @@ impl ExecutionState<'_> {
             }
             destination.is_source = true;
             destination.existing = Some(existing);
-            return Ok(Some(destination));
+            return Ok(Decision::Write(destination));
         }
         let are_folders = [source, &existing].map(|entry| entry.kind == EntryKind::Directory);
         if are_folders == [true, true] {
             destination.existing = Some(existing);
-            return Ok(Some(destination));
+            return Ok(Decision::Write(destination));
+        }
+        let may_replace = !matches!(
+            self.input.plan.conflict_policy,
+            ConflictPolicy::Rename | ConflictPolicy::Skip
+        );
+        if may_replace && self.must_keep(to) {
+            return Ok(Decision::Skip(SkipReason::Kept));
         }
         match self.resolution(source, &existing)? {
-            ConflictResolution::Skip => return Ok(None),
+            ConflictResolution::Skip => return Ok(Decision::Skip(SkipReason::Chosen)),
             ConflictResolution::Overwrite if are_folders != [false, false] => {
                 let message = "A folder and a file cannot replace each other";
                 return Err(error_at(DomainErrorCode::AlreadyExists, message, to));
@@ -95,7 +112,7 @@ impl ExecutionState<'_> {
             }
             ConflictResolution::Rename => destination.to = self.free_name(to)?,
         }
-        Ok(Some(destination))
+        Ok(Decision::Write(destination))
     }
 
     /// Whether both paths lead to one directory entry; two hard links are two.
@@ -115,11 +132,7 @@ impl ExecutionState<'_> {
 
     /// Without identities only the paths can tell, with the root's case rules.
     fn is_one_path(&self, a: &VfsPath, b: &VfsPath) -> bool {
-        let provider = match a.mount() {
-            None => self.input.roots.provider(a.root_id()).ok(),
-            Some(_) => None,
-        };
-        let case_sensitive = provider.is_none_or(|provider| provider.capabilities().case_sensitive);
+        let case_sensitive = is_case_sensitive(self.input, a);
         path_key(a, case_sensitive) == path_key(b, case_sensitive)
     }
 

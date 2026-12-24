@@ -67,6 +67,7 @@ async function run(
     }),
     roots: env.roots,
     recordedSteps: new Map(),
+    continues: false,
     signal: { aborted: false, addEventListener: () => undefined, removeEventListener: () => undefined },
     reporter,
     clock: env.clock,

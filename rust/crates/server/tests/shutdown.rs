@@ -23,7 +23,7 @@ use client::{Answer, Connection, PATIENCE, request};
 use fdash_adapters::server::{SqliteDatabase, SqliteJobRepository};
 use fdash_application::ports::{JobRepository as _, RecordedStepPageRequest};
 use fdash_application::testing::RecordingLogger;
-use fdash_domain::{JobId, JobStatus, RecordedOutcome};
+use fdash_domain::{JobId, JobStatus};
 use fdash_json::Json;
 use tempfile::TempDir;
 use tokio::net::TcpStream;
@@ -185,14 +185,13 @@ async fn a_running_job_is_stopped_and_all_its_finished_steps_are_saved() {
     let stopped = jobs.get(&job).await.unwrap();
     assert_eq!(stopped.status, JobStatus::Interrupted);
     let page = RecordedStepPageRequest {
+        whole_operations: false,
         after: None,
         limit: FILES,
     };
     let recorded = jobs.recorded_steps(&job, page).await.unwrap().steps;
     // The rest had only been announced.
-    let done = recorded
-        .iter()
-        .filter(|step| step.outcome == RecordedOutcome::Done);
+    let done = recorded.iter().filter(|step| step.outcome.is_done());
     assert_eq!(done.count(), moved);
 }
 

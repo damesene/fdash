@@ -71,8 +71,11 @@ impl BlockingVfs for InMemoryVfs {
         let _step = lock(&STEP);
         let node = self.resolve(path)?;
         let identity = self.identity_of(&node);
+        let born = identity.is_some().then(|| node.born(self.creation_times));
+        let (born, born_uncertain) = born.unzip();
         Ok(Entry {
-            born: identity.is_some().then(|| node.born.to_string()),
+            born,
+            born_uncertain: born_uncertain.unwrap_or_default(),
             identity,
             ..node.entry(path.clone())
         })
@@ -185,6 +188,7 @@ impl BlockingVfs for InMemoryVfs {
         }
         let now = self.clock.now();
         source.remove(now);
+        node.mark_changed();
         target.put(node, Some(now));
         Ok(())
     }
@@ -277,6 +281,9 @@ impl InMemoryVfs {
             mtime_ms: options.mtime_ms.unwrap_or(now),
             mode: options.mode.filter(|_| keeps_mode),
         });
+        if options.mtime_ms.is_some() {
+            node.mark_changed();
+        }
         target.put(node, Some(now));
         Ok(())
     }

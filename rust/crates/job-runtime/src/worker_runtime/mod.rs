@@ -156,6 +156,7 @@ pub fn run_worker(
     };
     link.close();
     worker.context.cancel();
+    worker.context.steps.close();
     worker.context.streams.close();
     worker.context.store().close();
     if let Phase::Running(job) = worker.job {

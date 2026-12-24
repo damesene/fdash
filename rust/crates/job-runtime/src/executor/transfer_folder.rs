@@ -4,7 +4,7 @@ use std::slice;
 
 use fdash_domain::{DomainError, DomainErrorCode, Entry, VfsPath};
 
-use super::conflict_resolver::Destination;
+use super::conflict_resolver::{Decision, Destination};
 use super::execution_state::StepPaths;
 use super::folder_markers::MarkedTarget;
 use super::into_itself::{TransferMode, into_itself, is_one_of, target_folders_of};
@@ -33,15 +33,15 @@ impl Transfer<'_, '_> {
         if is_target {
             return Err(into_itself(self.mode, &entry.path, to));
         }
-        let Some(destination) = self.state.destination(entry, to, self.taking())? else {
-            return self.skip(item, to, None);
-        };
         let Destination {
             to: target,
             existing,
             is_source,
             ..
-        } = destination;
+        } = match self.state.decide(entry, to, self.taking())? {
+            Decision::Write(destination) => destination,
+            Decision::Skip(reason) => return self.skip(item, to, None, reason),
+        };
         let moves = self.mode == TransferMode::Move;
         if moves && self.state.input.roots.same_device(&item.from, &target) {
             let is_free = !is_resumed && (existing.is_none() || is_source);
@@ -63,6 +63,7 @@ impl Transfer<'_, '_> {
             if target != item.requested {
                 self.state.intend(&[self.intended(item, entry, &target)])?;
             }
+            self.state.check_cancelled()?;
             self.state.provider(&target)?.mkdir(&target, None)?;
         }
         if item.is_whole()
@@ -127,17 +128,22 @@ impl Transfer<'_, '_> {
         }
         self.state.run_steps()?;
         self.state.progress.add_items(1);
-        if tally.is_partly() {
-            item.tally.set_partly();
-            return Ok(());
-        }
         let moves = self.mode == TransferMode::Move;
-        // No folder took the marker, so nothing shows that this one is not the target under another path.
-        if moves && let Some(unproven) = self.state.markers.refusal(self.marker) {
-            return Err(unproven.clone());
-        }
+        let refusal = self.state.markers.refusal(self.marker);
+        let unproven = refusal.filter(|_| moves).cloned();
+        // Before the operation counts as ended: until then the server knows which temporary file stands.
         if item.is_whole() {
             self.state.remove_marker(self.marker);
+        }
+        if tally.is_partly() {
+            item.tally.set_partly();
+            // Ended all the same: a later operation may take the folder with what stayed in it.
+            self.end_whole(item, target);
+            return Ok(());
+        }
+        // No folder took the marker, so nothing shows that this one is not the target under another path.
+        if let Some(unproven) = unproven {
+            return Err(unproven);
         }
         if moves {
             // The folder of a whole operation is not found again by listing one above it.
@@ -150,6 +156,12 @@ impl Transfer<'_, '_> {
                 .provider(&entry.path)?
                 .remove(&entry.path, false)?;
         }
+        self.end_whole(item, target);
+        Ok(())
+    }
+
+    /// Records that all of an operation on a folder was done, so a continued job need not find it again.
+    fn end_whole(&mut self, item: &Item, target: &VfsPath) {
         if item.is_whole() {
             let from = Some(&item.from);
             let started = self
@@ -158,7 +170,6 @@ impl Transfer<'_, '_> {
             let paths = StepPaths::between(&item.from, target);
             self.state.record_done(&started, paths, 0);
         }
-        Ok(())
     }
 
     /// One rename of the whole folder; false when it must be walked instead (another device or mount).

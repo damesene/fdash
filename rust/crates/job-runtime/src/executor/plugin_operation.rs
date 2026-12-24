@@ -204,10 +204,10 @@ impl OperationIo for OutputScope<'_, '_> {
         let output = NewOutput {
             index: self.index,
             step_ref: StepRef::new(self.index, &relative),
-            path,
-            mtime_ms,
+            path: path.clone(),
+            mtime_ms: mtime_ms.unwrap_or_else(|| self.input.clock.now()),
         };
-        let sink = begin_output(self, &output, |shared| {
+        let sink = begin_output(self, output, |shared| {
             let folder = path.parent();
             match folder.filter(|_| self.kind == OutputKind::Directory) {
                 Some(folder) => self.ensure_folder(shared, &folder),

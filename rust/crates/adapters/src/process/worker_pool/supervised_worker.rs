@@ -13,7 +13,7 @@ use fdash_contracts::{
     incompatible_worker_protocol_details,
 };
 use fdash_core_api::wire::{progress_from_dto, question_from_dto, step_from_dto};
-use fdash_domain::{DomainError, DomainErrorCode, JobId, JobStep};
+use fdash_domain::{DomainError, DomainErrorCode, JobId, JobStep, JobStepStatus};
 use fdash_json::{Json, from_integer};
 use tokio::time::{Instant, sleep_until};
 
@@ -218,9 +218,12 @@ impl SupervisedWorker {
             WorkerToSupervisor::StepsDone(message) => {
                 let steps = message.steps.iter().map(step_from_dto);
                 let steps: Vec<JobStep> = steps.collect::<Result<_, _>>()?;
-                // Steps that are not in this batch may still write.
+                // Steps that are not in this batch may still write, and one that failed may have been
+                // unable to remove its own partial file.
                 for step in &steps {
-                    self.partials.done(&step.step_ref);
+                    if step.status != JobStepStatus::Failed {
+                        self.partials.done(&step.step_ref);
+                    }
                 }
                 self.link.emit(WorkerEvent::StepsDone(steps));
             }
@@ -238,8 +241,6 @@ impl SupervisedWorker {
             }
             WorkerToSupervisor::Result(message) => {
                 self.has_result = true;
-                // It reports its result after every step ended and it removed its own partial file.
-                self.partials.clear();
                 let result = worker_result(&self.request.job, message);
                 self.link.emit(WorkerEvent::Result(result));
             }

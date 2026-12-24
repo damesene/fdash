@@ -100,6 +100,7 @@ async function run(
     }),
     roots: env.roots,
     recordedSteps: new Map((options.recorded ?? []).map((step) => [step.ref, step])),
+    continues: false,
     signal,
     reporter,
     clock: env.clock,

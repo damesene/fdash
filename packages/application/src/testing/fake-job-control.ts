@@ -3,7 +3,6 @@ import {
   type DomainError,
   domainError,
   err,
-  type IntendedStep,
   type Job,
   type JobId,
   markRetried,
@@ -16,7 +15,14 @@ import type { JobAnswer } from "../jobs.ts";
 import type { FileWatcher, Unsubscribe } from "../ports/file-watcher.ts";
 import type { JobRepository, LeftFiles } from "../ports/job-repository.ts";
 import type { JobScheduler, LiveJob } from "../ports/job-scheduler.ts";
-import type { WorkerEvent, WorkerHandle, WorkerPool, WorkerStartRequest } from "../ports/worker-pool.ts";
+import type {
+  JobSearch,
+  OrphanCleanup,
+  WorkerEvent,
+  WorkerHandle,
+  WorkerPool,
+  WorkerStartRequest,
+} from "../ports/worker-pool.ts";
 
 /**
  * Records what use cases ask the scheduler to do. Like the real scheduler it saves submitted jobs
@@ -81,17 +87,13 @@ export class FakeJobScheduler implements JobScheduler {
     return this.#jobs.get(id);
   }
 
-  async retry(
-    failedId: JobId,
-    retry: Job,
-    carried: readonly IntendedStep[],
-  ): Promise<Result<Job, DomainError>> {
+  async retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>> {
     const failed = await this.#jobs.get(failedId);
     if (!failed.ok) return failed;
     const marked = markRetried(failed.value, retry.id);
     if (!marked.ok) return marked;
     await this.#jobs.save(marked.value);
-    await this.#jobs.saveIntents(retry.id, carried);
+    await this.#jobs.copyRecordedSteps(failedId, retry.id);
     return this.submit(retry);
   }
 
@@ -134,6 +136,8 @@ export class FakeWorker implements WorkerHandle {
   /** What the worker still reports when it is stopped, before it exits. */
   lastEvents: readonly WorkerEvent[] = [];
   stopped = false;
+  /** It is still there after it was killed: it hangs in the kernel. */
+  stuck = false;
   killed = false;
   readonly #listener: (event: WorkerEvent) => void;
 
@@ -158,10 +162,12 @@ export class FakeWorker implements WorkerHandle {
     this.recordedBatches.push(batch);
   }
 
-  async stop(): Promise<void> {
+  async stop(): Promise<boolean> {
     this.stopped = true;
     for (const event of this.lastEvents) this.#listener(event);
+    if (this.stuck) return false;
     this.#listener({ type: "exited", reason: "completed", exitCode: 0, signal: null });
+    return true;
   }
 
   async kill(): Promise<void> {
@@ -174,6 +180,11 @@ export class FakeWorker implements WorkerHandle {
 export class FakeWorkerPool implements WorkerPool {
   readonly workers: FakeWorker[] = [];
   readonly orphanCleanups: (readonly Job[])[] = [];
+  readonly secondSearches: (readonly Job[])[] = [];
+  /** What a search for temporary files answers, and when: `false` when it was cut off. */
+  searched: Promise<boolean> = Promise.resolve(true);
+  /** Jobs whose second search does not end. */
+  readonly hanging = new Set<JobId>();
   readonly leftCleanups: (readonly LeftFiles[])[] = [];
   /** Whether `removeLeftFiles` succeeds; not when the disk still hangs. */
   removesLeftFiles = true;
@@ -192,8 +203,18 @@ export class FakeWorkerPool implements WorkerPool {
     return ok(worker);
   }
 
-  async cleanupOrphans(jobs: readonly Job[]): Promise<void> {
+  async cleanupOrphans(jobs: readonly Job[]): Promise<OrphanCleanup> {
     this.orphanCleanups.push(jobs);
+    return { searched: this.searched };
+  }
+
+  /** One group for each job. */
+  searchAgain(jobs: readonly Job[]): readonly JobSearch[] {
+    this.secondSearches.push(jobs);
+    return jobs.map(({ id }) => ({
+      jobIds: [id],
+      searched: this.hanging.has(id) ? new Promise(() => undefined) : this.searched,
+    }));
   }
 
   async removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean> {

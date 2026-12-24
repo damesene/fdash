@@ -38,3 +38,8 @@ pub fn path_contains(ancestor: &VfsPath, other: &VfsPath, case_sensitive: bool) 
 pub fn loose_name_key(name: &EntryName) -> String {
     name.to_string().to_lowercase().nfc().collect()
 }
+
+/// [`loose_name_key`] of a whole path: equal for any two paths that some filesystem may take for one.
+pub fn loose_path_key(path: &VfsPath) -> String {
+    path.to_string().to_lowercase().nfc().collect()
+}

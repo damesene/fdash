@@ -8,7 +8,8 @@ pub(crate) mod sqlite;
 
 pub use plans::{MemoryPlanStore, MemoryPlanStoreOptions, estimate_plan_bytes};
 pub use sqlite::{
-    MAX_LOG_LINES_PER_JOB, SqliteDatabase, SqliteError, SqliteJobRepository, SqlitePluginKvStore,
+    MAX_LOG_LINES_PER_JOB, STEPS_PER_COPY, SqliteDatabase, SqliteError, SqliteJobRepository,
+    SqlitePluginKvStore,
 };
 pub(crate) use storage::StateFile;
 pub use storage::{

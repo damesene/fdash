@@ -2,7 +2,8 @@ import { spawn as spawnProcess } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ManagedProcess } from "@fdash-app/application";
+import type { IncomingBinaryStream, ManagedProcess } from "@fdash-app/application";
+import { MAX_BUFFERED_BYTES } from "@fdash-app/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { ForkProcessLauncher, permissionArgs } from "./fork-process-launcher.ts";
@@ -113,6 +114,23 @@ describe("ForkProcessLauncher (probe)", () => {
     while (Date.now() < until);
     expect(await exit).toEqual({ code: 0, signal: null });
     expect(words).toHaveLength(50);
+  });
+
+  // The parent reads nothing above 8 MiB that is unread, which must not cost the end of a stream whose
+  // sender has finished and gone: a download over a slow connection.
+  it("gives a reader slower than the child the end of a finished stream", async () => {
+    const child = spawn("binary-peer.mjs");
+    const arriving = new Promise<IncomingBinaryStream>((resolve) => child.onStream(resolve));
+    await nextMessage(child, "ready");
+    const gone = Promise.all([exited(child), new Promise<void>((resolve) => child.onDisconnect(resolve))]);
+    // The last part fits into the pipe, so that the child can end while nobody reads.
+    const bytes = MAX_BUFFERED_BYTES + (1 << 15);
+    child.send({ type: "sendAndExit", bytes });
+    const stream = await arriving;
+    expect((await gone)[0]).toEqual({ code: 0, signal: null });
+    let read = 0;
+    for await (const chunk of stream) read += chunk.length;
+    expect(read).toBe(bytes);
   });
 
   /** Variables Windows programs need to start; libuv adds them to any environment it is given. */

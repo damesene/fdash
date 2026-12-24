@@ -33,8 +33,12 @@ pub fn intended_step_from_dto(step: &dto::WorkerIntendedStep) -> Result<Intended
 pub fn recorded_step_to_dto(step: &RecordedStep) -> dto::WorkerRecordedStep {
     let r#ref = step.step_ref.as_str().into();
     match &step.outcome {
-        RecordedOutcome::Done => {
-            dto::WorkerRecordedStep::Done(dto::WorkerRecordedStepDone { r#ref })
+        RecordedOutcome::Done { target, intent } => {
+            dto::WorkerRecordedStep::Done(dto::WorkerRecordedStepDone {
+                r#ref,
+                target: target.as_ref().map(to_path_dto),
+                intent: intent.as_ref().map(done::to_dto),
+            })
         }
         RecordedOutcome::Skipped => {
             dto::WorkerRecordedStep::Skipped(dto::WorkerRecordedStepSkipped { r#ref })
@@ -51,7 +55,13 @@ pub fn recorded_step_to_dto(step: &RecordedStep) -> dto::WorkerRecordedStep {
 
 pub fn recorded_step_from_dto(step: &dto::WorkerRecordedStep) -> Result<RecordedStep, DomainError> {
     let (step_ref, outcome) = match step {
-        dto::WorkerRecordedStep::Done(step) => (&step.r#ref, RecordedOutcome::Done),
+        dto::WorkerRecordedStep::Done(step) => {
+            let outcome = RecordedOutcome::Done {
+                target: step.target.as_ref().map(from_path_dto).transpose()?,
+                intent: step.intent.as_ref().map(done::from_dto).transpose()?,
+            };
+            (&step.r#ref, outcome)
+        }
         dto::WorkerRecordedStep::Skipped(step) => (&step.r#ref, RecordedOutcome::Skipped),
         dto::WorkerRecordedStep::Started(step) => {
             let outcome = RecordedOutcome::Started {
@@ -67,7 +77,14 @@ pub fn recorded_step_from_dto(step: &dto::WorkerRecordedStep) -> Result<Recorded
     })
 }
 
-/// The codec of one of the two equal intent types that the generator made.
+/// The intent of a begun step alone, as the job store keeps it.
+pub fn recorded_intent_from_dto(
+    intent: &dto::WorkerRecordedStepStartedIntent,
+) -> Result<StepIntent, DomainError> {
+    recorded::from_dto(intent)
+}
+
+/// The codec of one of the three equal intent types that the generator made.
 macro_rules! intent_codec {
     ($module:ident: $intent:ident, $source:ident, $kind:ident) => {
         mod $module {
@@ -89,6 +106,7 @@ macro_rules! intent_codec {
                         mtime_ms: fdash_json::from_integer(source.mtime_ms),
                         identity: source.identity.as_deref().map(Into::into),
                         born: source.born.as_deref().map(Into::into),
+                        born_uncertain: source.born_uncertain,
                     },
                     lookalike: intent.lookalike,
                     emptied: intent.emptied,
@@ -105,6 +123,7 @@ macro_rules! intent_codec {
                         mtime_ms: whole(source.mtime_ms),
                         identity: source.identity.as_ref().map(plain_text).transpose()?,
                         born: source.born.as_ref().map(plain_text).transpose()?,
+                        born_uncertain: source.born_uncertain,
                     },
                     lookalike: intent.lookalike,
                     emptied: intent.emptied,
@@ -116,6 +135,7 @@ macro_rules! intent_codec {
 }
 
 intent_codec!(intended: WorkerIntendedStepIntent, WorkerIntendedStepIntentSource, WorkerIntendedStepIntentSourceKind);
+intent_codec!(done: WorkerRecordedStepDoneIntent, WorkerRecordedStepDoneIntentSource, WorkerRecordedStepDoneIntentSourceKind);
 intent_codec!(recorded: WorkerRecordedStepStartedIntent, WorkerRecordedStepStartedIntentSource, WorkerRecordedStepStartedIntentSourceKind);
 
 #[cfg(test)]
@@ -127,7 +147,7 @@ mod tests {
         intended_step_from_dto, intended_step_to_dto, recorded_step_from_dto, recorded_step_to_dto,
     };
 
-    const INTENT: &str = r#"{"source":{"kind":"file","size":3,"mtimeMs":-1,"identity":"local:1:2","born":"9"},"copied":true}"#;
+    const INTENT: &str = r#"{"source":{"kind":"file","size":3,"mtimeMs":-1,"identity":"local:1:2","born":"9","bornUncertain":true},"copied":true}"#;
     const PATH: &str = r#"{"rootId":"media","segments":["a"]}"#;
 
     #[test]
@@ -145,6 +165,7 @@ mod tests {
     fn every_recorded_step_survives_the_wire() {
         for text in [
             r#"{"status":"done","ref":"0:"}"#.to_owned(),
+            format!(r#"{{"status":"done","ref":"0:c","target":{PATH},"intent":{INTENT}}}"#),
             r#"{"status":"skipped","ref":"0:a"}"#.to_owned(),
             format!(r#"{{"status":"started","ref":"0:b","target":{PATH},"intent":{INTENT}}}"#),
         ] {

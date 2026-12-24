@@ -152,7 +152,7 @@ fn goes_on_after_a_resume_and_after_a_question() {
         };
         let first = run_on(&closed, &*env.clock, plan.clone(), options);
         let options = RunOptions {
-            recorded: first.recorded,
+            recorded: Some(first.recorded),
             ..RunOptions::default()
         };
         let second = run_on(&closed, &*env.clock, plan, options);

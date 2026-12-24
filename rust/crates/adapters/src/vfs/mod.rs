@@ -13,6 +13,8 @@ mod platform_names;
 mod pooled_vfs;
 mod probes;
 mod remove_tree;
+#[cfg(feature = "disk-faults")]
+mod rename_stop;
 mod watched_root;
 
 #[cfg(feature = "disk-faults")]
