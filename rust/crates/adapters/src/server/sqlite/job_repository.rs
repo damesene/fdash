@@ -19,6 +19,7 @@ use super::job_row::{find_job, integer, named, save_job};
 use super::left_files::{forget_left_files, read_left_files, save_left_files};
 use super::migrations::recorded_step;
 use super::report_codec::{report_from_column, report_to_column};
+use super::step_copy::copy_steps;
 use super::step_intent_codec::intent_to_column;
 use super::step_row::{recorded_step_from_row, step_from_row};
 
@@ -213,6 +214,10 @@ impl JobRepository for SqliteJobRepository {
         Ok(RecordedStepPage { steps, more })
     }
 
+    async fn copy_recorded_steps(&self, from: &JobId, to: &JobId) -> Result<(), DomainError> {
+        copy_steps(&self.database, from, to).await.map_err(unusable)
+    }
+
     async fn append_logs(
         &self,
         job_id: &JobId,
@@ -286,6 +291,19 @@ impl JobRepository for SqliteJobRepository {
             .database
             .transaction(move |transaction| forget_left_files(transaction, &job_ids));
         forget.await.map_err(unusable)
+    }
+
+    /// The schema has no place for the mark yet, so no job is searched a second time.
+    async fn mark_unsearched(&self, _: &[JobId]) -> Result<(), DomainError> {
+        Ok(())
+    }
+
+    async fn unsearched_jobs(&self) -> Result<Vec<JobId>, DomainError> {
+        Ok(Vec::new())
+    }
+
+    async fn clear_unsearched(&self, _: &[JobId]) -> Result<(), DomainError> {
+        Ok(())
     }
 
     async fn delete(&self, id: &JobId) -> Result<(), DomainError> {

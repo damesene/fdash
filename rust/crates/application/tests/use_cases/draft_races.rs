@@ -10,8 +10,8 @@ use fdash_application::ports::{Clock as _, DraftChange, JobRepository as _, JobS
 use fdash_application::testing::{InMemoryJobRepository, test_path};
 use fdash_application::{JobAnswer, JobView};
 use fdash_domain::{
-    ClipboardMode, ConflictPolicy, DomainError, DomainErrorCode, IntendedStep, Job, JobDraft,
-    JobId, Plan, TransferDraft,
+    ClipboardMode, ConflictPolicy, DomainError, DomainErrorCode, Job, JobDraft, JobId, Plan,
+    TransferDraft,
 };
 use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, join};
@@ -57,13 +57,8 @@ impl JobScheduler for Interrupted {
         self.jobs.resume(id).await
     }
 
-    async fn retry(
-        &self,
-        failed_id: &JobId,
-        retry: Job,
-        carried: &[IntendedStep],
-    ) -> Result<Job, DomainError> {
-        self.jobs.retry(failed_id, retry, carried).await
+    async fn retry(&self, failed_id: &JobId, retry: Job) -> Result<Job, DomainError> {
+        self.jobs.retry(failed_id, retry).await
     }
 
     async fn discard(&self, id: &JobId) -> Result<(), DomainError> {

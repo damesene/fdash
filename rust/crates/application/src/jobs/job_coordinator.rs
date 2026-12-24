@@ -5,8 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use fdash_domain::{
-    DomainError, DomainErrorCode, DownloadRun, IntendedStep, Job, JobId, JobStatus, Plan,
-    UploadRun, UserId,
+    DomainError, DomainErrorCode, DownloadRun, Job, JobId, JobStatus, Plan, UploadRun, UserId,
 };
 
 use super::coordination::Coordination;
@@ -116,17 +115,9 @@ impl JobScheduler for JobCoordinator {
         self.0.serial(resume).await
     }
 
-    async fn retry(
-        &self,
-        failed_id: &JobId,
-        retry: Job,
-        carried: &[IntendedStep],
-    ) -> Result<Job, DomainError> {
-        let (failed_id, carried) = (failed_id.clone(), carried.to_vec());
-        let retry = |jobs: Arc<Coordination>| async move {
-            let retried = jobs.retry(&failed_id, retry, &carried);
-            retried.await
-        };
+    async fn retry(&self, failed_id: &JobId, retry: Job) -> Result<Job, DomainError> {
+        let failed_id = failed_id.clone();
+        let retry = |jobs: Arc<Coordination>| async move { jobs.retry(&failed_id, retry).await };
         self.0.serial(retry).await
     }
 
