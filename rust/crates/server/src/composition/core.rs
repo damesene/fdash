@@ -96,6 +96,7 @@ impl Core {
         let coordinator = Arc::new(JobCoordinator::new(JobCoordinatorDeps {
             jobs: Arc::clone(&deps.jobs),
             pool: Arc::clone(&deps.pool),
+            roots: Arc::clone(&deps.roots),
             events: Arc::clone(&deps.events),
             clock: Arc::clone(&deps.clock),
             logger: Arc::clone(&deps.logger),

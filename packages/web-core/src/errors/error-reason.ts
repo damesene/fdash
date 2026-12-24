@@ -5,16 +5,18 @@ import type { CoreClientError } from "../ports/core-client.ts";
  * What to tell the user about a failed core call, as a code the app translates (brief 11.10): the
  * error code, or for an invalid plan (`VALIDATION_ERROR` with `details.issues`) the code of its
  * first issue, which says why (for example `CYCLE`). `rootMissing`: the folder of a root is not there,
- * for example an unplugged drive. `network` and `protocol` stand for failures without an answer of the
+ * for example an unplugged drive; `otherDisk`: a job is for
+ * the disk that was in the drive before. `network` and `protocol` stand for failures without an answer of the
  * core.
  */
-export type ErrorReason = ErrorCode | "rootMissing" | "network" | "protocol";
+export type ErrorReason = ErrorCode | "rootMissing" | "otherDisk" | "network" | "protocol";
 
 const CODES: ReadonlySet<string> = new Set(ERROR_CODES);
 
 export function errorReason(error: CoreClientError): ErrorReason {
   if (error.kind !== "api") return error.kind;
   if (error.code === "IO_ERROR" && error.details?.reason === "rootMissing") return "rootMissing";
+  if (error.code === "IO_ERROR" && error.details?.reason === "otherDisk") return "otherDisk";
   if (error.code !== "VALIDATION_ERROR") return error.code;
   const issues = error.details?.issues;
   if (!Array.isArray(issues)) return error.code;

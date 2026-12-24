@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use fdash_application::jobs::{JobCoordinator, JobCoordinatorDeps, JobCoordinatorLimits};
 use fdash_application::ports::{ByteSource, CancelSource, JobScheduler as _};
+use fdash_application::testing::InMemoryRootRegistry;
 use fdash_domain::{DomainErrorCode, JobStatus};
 use futures_util::future::join;
 use futures_util::{StreamExt as _, stream};
@@ -108,6 +109,7 @@ fn fails_a_running_upload_when_the_server_starts_again() {
     let restarted = JobCoordinator::new(JobCoordinatorDeps {
         jobs: core.jobs.clone(),
         pool: core.workers.clone(),
+        roots: Arc::new(InMemoryRootRegistry::default()),
         events: core.events.clone(),
         clock: core.clock.clone(),
         logger: core.logger.clone(),

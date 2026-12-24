@@ -235,7 +235,7 @@ impl Folder {
 }
 
 fn stats_at(path: &Path) -> Option<Stats> {
-    stats_of_open(&open_folder(path).ok()?).ok()
+    Some(open_folder(path).ok()?.1)
 }
 
 /// Sets the information `class`, whose type is that of `value`.

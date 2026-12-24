@@ -11,7 +11,7 @@ use fdash_application::testing::{InMemoryVfs, test_path};
 use fdash_domain::{
     ConflictPolicy, DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobLabel, JobStatus,
     JobStep, JobStepStatus, NewJob, Operation, Plan, PlanId, PlanOrigin, PluginOperation,
-    RecordedOutcome, RecordedStep, StepIntent, StepRef, UserIdentity, create_plan_job,
+    RecordedOutcome, RecordedStep, RootId, StepIntent, StepRef, UserIdentity, create_plan_job,
 };
 use fdash_json::Json;
 use futures_util::FutureExt as _;
@@ -360,4 +360,16 @@ fn refuses_a_plugin_plan_whose_plugin_no_longer_offers_the_operation() {
     let failed = failed(vec![operation], ConflictPolicy::Ask);
     assert!(failed.retry().is_err());
     assert_eq!(failed.retried_as(), None);
+}
+
+#[test]
+fn a_retry_is_for_the_disk_of_the_failed_job() {
+    let mut failed = failed(vec![copy_a()], ConflictPolicy::Ask);
+    failed.job.disks = vec![(RootId::parse("media").unwrap(), 1)];
+    failed
+        .test
+        .run(failed.test.core.jobs.save(&failed.job))
+        .unwrap();
+    failed.test.roots.put_disk("media", 2);
+    assert_eq!(failed.retry().unwrap().disks, failed.job.disks);
 }

@@ -7,8 +7,8 @@ use fdash_application::ports::{
     ExitStatus, JobRepository, JobScheduler, WorkerEvent, WorkerExitReason, WorkerResult,
 };
 use fdash_application::testing::{
-    FakeClock, FakeWorker, FakeWorkerPool, InMemoryJobRepository, RecordingEventPublisher,
-    RecordingLogger, TestTasks, test_path,
+    FakeClock, FakeWorker, FakeWorkerPool, InMemoryJobRepository, InMemoryRootRegistry,
+    RecordingEventPublisher, RecordingLogger, TestTasks, test_path,
 };
 use fdash_application::{
     Answer, ConflictQuestion, CoreEvent, JobAnswer, JobQuestion, JobView, Question,
@@ -35,6 +35,7 @@ pub(crate) const ONE: JobCoordinatorLimits = JobCoordinatorLimits {
 pub(crate) struct TestJobs {
     pub(crate) store: Arc<InMemoryJobRepository>,
     pub(crate) pool: Arc<FakeWorkerPool>,
+    pub(crate) roots: Arc<InMemoryRootRegistry>,
     pub(crate) events: Arc<RecordingEventPublisher>,
     pub(crate) logger: Arc<RecordingLogger>,
     pub(crate) clock: Arc<FakeClock>,
@@ -53,6 +54,7 @@ impl TestJobs {
     ) -> Self {
         let store = Arc::new(InMemoryJobRepository::default());
         let pool = Arc::new(FakeWorkerPool::default());
+        let roots = Arc::new(InMemoryRootRegistry::default());
         let events = Arc::new(RecordingEventPublisher::default());
         let logger = Arc::new(RecordingLogger::default());
         let clock = Arc::new(FakeClock::default());
@@ -60,6 +62,7 @@ impl TestJobs {
         let mut deps = JobCoordinatorDeps {
             jobs: store.clone(),
             pool: pool.clone(),
+            roots: roots.clone(),
             events: events.clone(),
             clock: clock.clone(),
             logger: logger.clone(),
@@ -71,6 +74,7 @@ impl TestJobs {
         Self {
             store,
             pool,
+            roots,
             events,
             logger,
             clock,

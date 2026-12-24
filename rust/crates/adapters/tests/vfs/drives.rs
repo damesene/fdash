@@ -16,6 +16,8 @@ use fdash_contracts::RootConfig;
 use fdash_domain::{DomainError, DomainErrorCode as Code, RootId};
 
 use crate::folder::{TestFolder, code};
+#[cfg(windows)]
+use crate::folder::{list, names_of};
 
 fn id(id: &str) -> RootId {
     RootId::parse(id).unwrap()
@@ -176,6 +178,7 @@ async fn tells_what_a_drive_cannot_do() {
     let there = vec![id("c")];
     let disc = |_: &Path| {
         Ok(Some(Volume {
+            disk: None,
             name: None,
             writable: false,
             stores_links: false,
@@ -271,18 +274,89 @@ async fn waits_once_for_a_drive_that_answers_late_and_then_shows_its_last_answer
     assert!(started.elapsed() < Duration::from_secs(1));
 }
 
+#[tokio::test]
+async fn tells_the_number_of_the_disk_that_is_in_a_drive_now() {
+    let folder = TestFolder::new();
+    folder.file("c/number", "1");
+    let places = ["c", "e"].map(|letter| place(letter, folder.path(letter)));
+    let there = vec![id("c"), id("e")];
+    let ask = |path: &Path| {
+        let number = fs::read_to_string(path.join("number")).ok();
+        Ok(number.map(|number| Volume {
+            disk: number.parse().ok(),
+            ..Volume::default()
+        }))
+    };
+    let drives = SystemDrives::with(places.to_vec(), move || there.clone(), ask);
+    let roots = open(&[config("home", &folder.path("root"))], drives);
+    assert_eq!(roots.disk(&id("c")).await, Some(1));
+    // Not what the last listing found.
+    folder.file("c/number", "2");
+    assert_eq!(roots.disk(&id("c")).await, Some(2));
+    assert_eq!(roots.disk(&id("e")).await, None);
+    assert_eq!(roots.disk(&id("home")).await, None);
+}
+
+/// A sleeping hard disk or a dead share: the question is asked once, and the job is made with what is known.
+#[tokio::test]
+async fn does_not_ask_a_drive_for_its_disk_that_still_owes_an_answer() {
+    let folder = TestFolder::new();
+    let (answer, answers) = channel::<Volume>();
+    let (asked, asks) = channel();
+    let (answers, asked) = (Mutex::new(answers), Mutex::new(asked));
+    let ask = move |_: &Path| {
+        asked.lock().unwrap().send(()).unwrap();
+        Ok(answers.lock().unwrap().recv().ok())
+    };
+    let there = vec![id("z")];
+    let places = vec![place("z", folder.path("z"))];
+    let roots = open(&[], SystemDrives::with(places, move || there.clone(), ask));
+    assert_eq!(roots.disk(&id("z")).await, None);
+    assert_eq!(roots.disk(&id("z")).await, None);
+    assert_eq!(asks.try_iter().count(), 1);
+    let numbered = Volume {
+        disk: Some(7),
+        ..volume("Archive")
+    };
+    answer.send(numbered).unwrap();
+    while labels(&roots).await != ["/z Z: Archive"] {}
+    // It is asked again and silent again; the last answer counts.
+    assert_eq!(roots.disk(&id("z")).await, Some(7));
+}
+
+/// The number the server remembers and the one the worker compares with it are one. Only the drive of
+/// this test is asked.
+#[cfg(windows)]
+#[tokio::test]
+async fn a_worker_finds_the_number_that_the_server_remembered() {
+    let folder = TestFolder::new();
+    let inside = fs::canonicalize(folder.path("root")).unwrap();
+    let drive = inside.ancestors().last().unwrap().to_str().unwrap();
+    let drives = SystemDrives::new().unwrap();
+    let remembered = drives.disk(Path::new(drive)).await;
+    assert!(remembered.is_some());
+    let vfs = folder.root_for_disk(remembered);
+    assert_eq!(names_of(&list(&vfs, "/media")), ["docs"]);
+}
+
 /// Opens nothing on the drives: only the names of the roots are looked at.
 #[cfg(windows)]
 #[tokio::test]
 async fn a_configured_root_stands_for_a_drive_however_it_writes_it() {
     for written in ["Q:/", r"q:\", r"\\?\Q:\"] {
         let places = vec![place("q", PathBuf::from(r"Q:\"))];
-        let ask = |_: &Path| Ok(Some(Volume::default()));
+        let ask = |_: &Path| {
+            Ok(Some(Volume {
+                disk: Some(7),
+                ..Volume::default()
+            }))
+        };
         let drives = SystemDrives::with(places, || vec![id("q")], ask);
         let mut disc = config("disc", Path::new(written));
         disc.writable = false;
         let roots = open(&[disc], drives);
         assert_eq!(labels(&roots).await, ["/disc disc"], "{written}");
+        assert_eq!(roots.disk(&id("disc")).await, Some(7), "{written}");
     }
     let places = vec![place("q", PathBuf::from(r"Q:\"))];
     let ask = |_: &Path| Ok(Some(Volume::default()));

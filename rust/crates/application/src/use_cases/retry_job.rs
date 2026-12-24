@@ -68,6 +68,7 @@ impl RetryJob {
         };
         let job = Job {
             attempt: failed.attempt + 1,
+            disks: failed.disks.clone(),
             ..create_plan_job(new, Arc::new(whole), Some(failed.label.clone()))
         };
         Ok(deps.scheduler.retry(&failed.id, job).await?.into())

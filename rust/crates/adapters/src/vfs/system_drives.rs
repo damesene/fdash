@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::iter;
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -75,6 +76,7 @@ impl SystemDrives {
         let ask = |path: &Path| {
             let volume = fdash_os::fs::volume_at(path)?;
             Ok(volume.map(|volume| Volume {
+                disk: volume.device,
                 name: volume.name,
                 writable: volume.writable,
                 stores_links: volume.stores_links,
@@ -141,6 +143,16 @@ impl SystemDrives {
         }));
         (!was_slow).then_some(answered)
     }
+
+    /// Asks these drives and waits for those that are not known to be late.
+    async fn ask_all(&self, places: impl Iterator<Item = &DrivePlace>) {
+        let answers: Vec<_> = places.filter_map(|place| self.ask(place)).collect();
+        if timeout(ANSWER_LIMIT, join_all(answers)).await.is_err() {
+            let mut known = lock(&self.known);
+            let late = known.values_mut().filter(|known| known.is_asked);
+            late.for_each(|known| known.is_slow = true);
+        }
+    }
 }
 
 #[async_trait]
@@ -157,13 +169,8 @@ impl Drives for SystemDrives {
             let places = self.places.iter();
             places.filter(|place| connected.contains(&place.id))
         };
-        let answers: Vec<_> = there().filter_map(|place| self.ask(place)).collect();
-        let is_late = timeout(ANSWER_LIMIT, join_all(answers)).await.is_err();
-        let mut known = lock(&self.known);
-        if is_late {
-            let late = known.values_mut().filter(|known| known.is_asked);
-            late.for_each(|known| known.is_slow = true);
-        }
+        self.ask_all(there()).await;
+        let known = lock(&self.known);
         let drives = there().filter_map(|place| {
             let volume = match known.get(&place.id).map(|known| &known.answer) {
                 Some(Answer::Empty) => return None,
@@ -175,6 +182,34 @@ impl Drives for SystemDrives {
         });
         drives.collect()
     }
+
+    async fn disk(&self, os_path: &Path) -> Option<u64> {
+        let mut places = self.places.iter();
+        let place = places.find(|place| is_same_place(&place.os_path, os_path))?;
+        self.ask_all(iter::once(place)).await;
+        match &lock(&self.known).get(&place.id)?.answer {
+            Answer::Holds(volume) => volume.disk,
+            Answer::None | Answer::Empty => None,
+        }
+    }
+}
+
+/// Whether both paths are one, also when each writes the drive another way: `D:/`, `d:\`, `\\?\D:\`.
+pub(super) fn is_same_place(one: &Path, other: &Path) -> bool {
+    let whole_drive = |path: &Path| {
+        let mut parts = path.components();
+        let (Component::Prefix(drive), Some(Component::RootDir), None) =
+            (parts.next()?, parts.next(), parts.next())
+        else {
+            return None;
+        };
+        match drive.kind() {
+            Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => Some(letter),
+            _ => None,
+        }
+    };
+    let drive = whole_drive(one);
+    one == other || drive.is_some() && drive == whole_drive(other)
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

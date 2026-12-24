@@ -41,6 +41,7 @@ pub struct LocalVfs {
     root: VfsPath,
     os_path: PathBuf,
     capabilities: RootCapabilities,
+    expected_disk: Option<u64>,
     clock: Arc<dyn Clock>,
     disk: Arc<WatchedRoot>,
 }
@@ -51,6 +52,8 @@ pub struct LocalVfsOptions {
     pub root: VfsPath,
     pub os_path: PathBuf,
     pub capabilities: RootCapabilities,
+    /// Every call fails while another disk is there.
+    pub expected_disk: Option<u64>,
     /// Measures how slow the disk is, and the time for counting.
     pub clock: Arc<dyn Clock>,
     /// Watches the calls of a job; nobody looks at that of the server.
@@ -63,6 +66,7 @@ impl LocalVfs {
             root: options.root,
             os_path: options.os_path,
             capabilities: options.capabilities,
+            expected_disk: options.expected_disk,
             clock: options.clock,
             disk: Arc::new(WatchedRoot::new(options.calls)),
         }

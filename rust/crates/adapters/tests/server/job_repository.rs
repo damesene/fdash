@@ -11,7 +11,7 @@ use fdash_application::ports::{
 use fdash_domain::{
     ClipboardMode, DomainError, DomainErrorCode, Entry, EntryKind, IntendedStep, ItemMark, Job,
     JobDraft, JobPhase, JobProgress, JobResult, JobStatus, JobStep, JobStepStatus, Proof,
-    RecordedOutcome, RecordedStep, StepIntent, StepRef, TransferDraft, UserId,
+    RecordedOutcome, RecordedStep, RootId, StepIntent, StepRef, TransferDraft, UserId,
 };
 
 use crate::folder::code;
@@ -655,5 +655,18 @@ fn only_old_finished_jobs_are_pruned_never_drafts() {
         let left: Vec<&str> = left.iter().map(|job| job.id.as_str()).collect();
         let expected = "cancelling draft interrupted new queued running waitingInput";
         assert_eq!(left.join(" "), expected);
+    });
+}
+
+#[test]
+fn keeps_the_disks_that_a_plan_is_for() {
+    let db = JobDatabase::new();
+    let job = Job {
+        disks: vec![(RootId::parse("e").unwrap(), u64::from(u32::MAX))],
+        ..plan_job("j1")
+    };
+    run(async {
+        db.jobs.save(&job).await.unwrap();
+        assert_eq!(db.jobs.get(&job.id).await.unwrap(), job);
     });
 }

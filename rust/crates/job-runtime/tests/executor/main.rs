@@ -7,6 +7,8 @@
     reason = "a test makes files of its own and fails with a panic"
 )]
 
+#[cfg(target_os = "linux")]
+mod changed_disk;
 mod changed_results;
 mod dependent_operations;
 mod fewer_calls;

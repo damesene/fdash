@@ -35,6 +35,12 @@ describe("errorReason", () => {
     expect(failed("EIO")).toBe("IO_ERROR");
   });
 
+  it("tells another disk in a drive from other failures of a disk", () => {
+    const details = { path: "/e", reason: "otherDisk" };
+    expect(errorReason({ kind: "api", code: "IO_ERROR", message: "x", details })).toBe("otherDisk");
+    expect(errorReason({ kind: "api", code: "CONFLICT", message: "x", details })).toBe("CONFLICT");
+  });
+
   it("names failures without an answer", () => {
     expect(errorReason({ kind: "network", message: "offline" })).toBe("network");
     expect(errorReason({ kind: "protocol", message: "bad body" })).toBe("protocol");

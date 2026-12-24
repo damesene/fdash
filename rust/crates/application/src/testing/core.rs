@@ -77,6 +77,7 @@ impl TestCore {
         let coordinator = JobCoordinator::new(JobCoordinatorDeps {
             jobs: jobs.clone(),
             pool: workers.clone(),
+            roots: Arc::new(InMemoryRootRegistry::default()),
             events: events.clone(),
             clock: clock.clone(),
             logger: logger.clone(),

@@ -55,6 +55,7 @@ async fn writes_the_files_and_folders_and_a_cancel_mid_file_leaves_no_temporary_
     let coordinator = Arc::new(JobCoordinator::new(JobCoordinatorDeps {
         jobs: core.jobs.clone(),
         pool: core.workers.clone(),
+        roots: registry.clone(),
         events: core.events.clone(),
         clock: core.clock.clone(),
         logger: core.logger.clone(),

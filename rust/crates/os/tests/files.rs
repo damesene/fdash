@@ -54,6 +54,9 @@ fn tells_which_drives_there_are_and_what_is_on_one() {
     let root = format!(r"{}:\", char::from(letter));
     let volume = fdash_os::fs::volume_at(Path::new(&root)).unwrap().unwrap();
     assert!(volume.writable);
+    // One number, whichever folder of the drive is opened.
+    let below = fdash_os::fs::Root::open(&here).unwrap().device().unwrap();
+    assert_eq!(volume.device, Some(below));
     let free = ('A'..='Z')
         .find(|letter| !letters.contains(letter))
         .unwrap();

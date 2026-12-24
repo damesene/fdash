@@ -1,7 +1,7 @@
 //! Counterpart of `in-memory-root-registry.ts`.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use fdash_domain::{DomainError, DomainErrorCode, Root, RootId, VfsPath};
@@ -17,6 +17,7 @@ pub struct InMemoryRootRegistry {
     memory: HashMap<RootId, Arc<InMemoryVfs>>,
     providers: HashMap<RootId, Arc<dyn VfsProvider>>,
     blocking: HashMap<RootId, Arc<dyn BlockingVfs>>,
+    disks: Mutex<HashMap<RootId, u64>>,
 }
 
 impl InMemoryRootRegistry {
@@ -59,6 +60,15 @@ impl InMemoryRootRegistry {
         let id = provider.root().root_id().clone();
         self.blocking.insert(id, provider);
         self
+    }
+
+    /// The root is a drive with the disk of this number in it, until another one comes.
+    pub fn put_disk(&self, id: &str, number: u64) {
+        if let Ok(id) = RootId::parse(id) {
+            let disks = self.disks.lock();
+            let mut disks = disks.unwrap_or_else(PoisonError::into_inner);
+            disks.insert(id, number);
+        }
     }
 
     fn memory(&self, path: &VfsPath) -> Option<&InMemoryVfs> {
@@ -146,6 +156,12 @@ impl RootRegistry for InMemoryRootRegistry {
             Some(provider) => Ok(Arc::clone(provider)),
             None => Ok(self.root(id)?),
         }
+    }
+
+    async fn disk(&self, id: &RootId) -> Option<u64> {
+        let disks = self.disks.lock();
+        let disks = disks.unwrap_or_else(PoisonError::into_inner);
+        disks.get(id).copied()
     }
 
     async fn same_device(&self, a: &VfsPath, b: &VfsPath) -> bool {

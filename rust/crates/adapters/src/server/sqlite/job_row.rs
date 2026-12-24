@@ -48,6 +48,8 @@ pub(super) fn job_from_row(row: &Row<'_>) -> rusqlite::Result<StoredJob> {
         &mut unreadable.plan,
         &mut problems,
     )?;
+    let (plan, disks) = plan.unzip();
+    let disks = disks.unwrap_or_default();
     let draft = decoded(
         row,
         "draft_json",
@@ -80,6 +82,7 @@ pub(super) fn job_from_row(row: &Row<'_>) -> rusqlite::Result<StoredJob> {
         owner_id: named(row, "owner_id", |id| UserId::parse(id).ok())?,
         label: label_from_columns(row.get("label")?, text("label_json")?.as_deref()),
         plan: plan.map(Arc::new),
+        disks,
         draft: draft.map(Arc::new),
         task: task.map(Arc::new),
         progress: progress_from_column(&row.get::<_, String>("progress_json")?),
@@ -159,6 +162,8 @@ pub(super) fn save_job(connection: &Connection, job: &Job) -> rusqlite::Result<(
     let reason = job.not_resumable.as_ref();
     let not_resumable = reason.filter(|reason| derived_reason.as_ref() != Some(*reason));
     let (label, label_json) = label_to_columns(&job.label);
+    let plan = job.plan.as_deref();
+    let plan = plan.map(|plan| plan_to_column(plan, &job.disks));
     let mut save = connection.prepare_cached(
         "INSERT INTO jobs (id, kind, status, owner_id, label, plan_json, draft_json, task_json,
            progress_json, error_json, result_json, attempt, created_at, started_at, finished_at,
@@ -181,7 +186,7 @@ pub(super) fn save_job(connection: &Connection, job: &Job) -> rusqlite::Result<(
         ":status": job.status.as_str(),
         ":owner_id": job.owner_id.as_str(),
         ":label": label,
-        ":plan": job.plan.as_deref().map(plan_to_column).or(kept.plan),
+        ":plan": plan.or(kept.plan),
         ":draft": job.draft.as_deref().map(draft_to_column).or(kept.draft),
         ":task": job.task.as_deref().map(task_to_column).or(kept.task),
         ":progress": progress_to_column(&job.progress),

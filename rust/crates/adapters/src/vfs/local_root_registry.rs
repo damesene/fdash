@@ -1,7 +1,7 @@
 //! Counterpart of `packages/adapters-node/src/vfs/local-root-registry.ts`.
 
 use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf, Prefix};
+use std::path::PathBuf;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use async_trait::async_trait;
@@ -19,6 +19,7 @@ use super::file_threads::FileThreads;
 use super::local_roots::{LocalRoot, LocalRoots};
 use super::pooled_vfs::PooledVfs;
 use super::probes::{default_capabilities, probe_capabilities};
+use super::system_drives::is_same_place;
 
 /// The roots of `fdash.yaml` on the local filesystem, for the server, and in the desktop app the drives of
 /// the machine (ADR-0044). A drive that is not there stays known, so a path on it stays valid; only the
@@ -101,6 +102,7 @@ impl LocalRootRegistry {
             capabilities: capabilities_to_dto(&known.root.capabilities),
             provider: WorkerRootProvider::Local(WorkerRootProviderLocal {
                 os_path: known.os_path.to_string_lossy().as_ref().into(),
+                disk: None,
             }),
         })
     }
@@ -140,24 +142,6 @@ impl LocalRootRegistry {
         }
         Ok(())
     }
-}
-
-/// Whether both paths are one, also when each writes the drive another way: `D:/`, `d:\`, `\\?\D:\`.
-fn is_same_place(one: &Path, other: &Path) -> bool {
-    let whole_drive = |path: &Path| {
-        let mut parts = path.components();
-        let (Component::Prefix(drive), Some(Component::RootDir), None) =
-            (parts.next()?, parts.next(), parts.next())
-        else {
-            return None;
-        };
-        match drive.kind() {
-            Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => Some(letter),
-            _ => None,
-        }
-    };
-    let drive = whole_drive(one);
-    one == other || drive.is_some() && drive == whole_drive(other)
 }
 
 fn configured_root(root: &RootConfig) -> Result<Known, DomainError> {
@@ -218,6 +202,7 @@ impl Reach {
             id: known.root.path.root_id().clone(),
             os_path: known.os_path.clone(),
             capabilities: known.root.capabilities.clone(),
+            disk: None,
         });
         let roots = LocalRoots::new(local, clock, &Arc::new(FileCallWatch::default()));
         let providers = known().map(|known| {
@@ -272,6 +257,11 @@ impl RootRegistry for LocalRootRegistry {
 
     fn provider(&self, id: &RootId) -> Result<Arc<dyn VfsProvider>, DomainError> {
         Ok(Arc::new(self.current().pooled(id)?.clone()))
+    }
+
+    async fn disk(&self, id: &RootId) -> Option<u64> {
+        let os_path = self.current().known(id).ok()?.os_path.clone();
+        self.drives.as_ref()?.disk(&os_path).await
     }
 
     async fn same_device(&self, a: &VfsPath, b: &VfsPath) -> bool {

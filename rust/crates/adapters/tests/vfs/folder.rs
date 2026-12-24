@@ -66,6 +66,20 @@ impl TestFolder {
         clock: Arc<dyn Clock>,
         change: impl FnOnce(&mut RootCapabilities),
     ) -> LocalVfs {
+        self.vfs(clock, change, None)
+    }
+
+    /// The root of a job that is for the disk with this number.
+    pub(crate) fn root_for_disk(&self, expected_disk: Option<u64>) -> LocalVfs {
+        self.vfs(Arc::new(SystemClock), |_| (), expected_disk)
+    }
+
+    fn vfs(
+        &self,
+        clock: Arc<dyn Clock>,
+        change: impl FnOnce(&mut RootCapabilities),
+        expected_disk: Option<u64>,
+    ) -> LocalVfs {
         let mut capabilities = RootCapabilities {
             writable: true,
             case_sensitive: cfg!(unix),
@@ -78,6 +92,7 @@ impl TestFolder {
             root: test_path("/media"),
             os_path: self.path("root"),
             capabilities,
+            expected_disk,
             clock,
             calls: Arc::default(),
         })

@@ -26,6 +26,10 @@ impl RootRegistry for WorkerRoots {
         Ok(Arc::new(PooledVfs::new(self.0.provider(id)?)))
     }
 
+    async fn disk(&self, _: &RootId) -> Option<u64> {
+        None
+    }
+
     async fn same_device(&self, _: &VfsPath, _: &VfsPath) -> bool {
         false
     }

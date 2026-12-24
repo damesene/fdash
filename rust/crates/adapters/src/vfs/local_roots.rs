@@ -21,6 +21,8 @@ pub struct LocalRoot {
     pub id: RootId,
     pub os_path: PathBuf,
     pub capabilities: RootCapabilities,
+    /// The number of the disk that must be there, when it matters.
+    pub disk: Option<u64>,
 }
 
 /// Configured roots on the local filesystem.
@@ -44,6 +46,7 @@ impl LocalRoots {
                 root: VfsPath::root(root.id),
                 os_path: root.os_path,
                 capabilities: root.capabilities,
+                expected_disk: root.disk,
                 clock: Arc::clone(clock),
                 calls: Arc::clone(calls),
             }))

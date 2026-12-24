@@ -23,7 +23,7 @@ export type CoreClientError =
       readonly code: ErrorCode;
       readonly message: string;
       /** Structured details, e.g. `currentRevision` of a `CONFLICT`. */
-      readonly details?: Readonly<Record<string, unknown>>;
+      readonly details?: Readonly<Record<string, unknown>> | undefined;
     }
   | { readonly kind: "network"; readonly message: string }
   | { readonly kind: "protocol"; readonly message: string };

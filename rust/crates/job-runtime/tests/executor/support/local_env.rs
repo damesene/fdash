@@ -89,6 +89,7 @@ impl LocalEnv {
                 id: root.path.root_id().clone(),
                 os_path: self.path(id, ""),
                 capabilities: root.capabilities,
+                disk: None,
             }
         });
         LocalRoots::new(roots, &self.clock(), calls)

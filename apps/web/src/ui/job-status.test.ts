@@ -35,4 +35,15 @@ describe("statusText", () => {
     expect(endedText(t, done({ itemsSkipped: 1 }))).toBe("Done, 1 skipped: Copy · a.txt");
     expect(endedText(t, done())).toBe("Done: Copy · a.txt");
   });
+
+  it("says why a job failed where the core tells more than the code", () => {
+    const failed = (reason: string): JobDto => ({
+      ...queued,
+      status: "failed",
+      error: { code: "IO_ERROR", message: "x", details: { path: "/e", reason } },
+    });
+    expect(statusText(t, failed("otherDisk"))).toContain("Another disk is connected in its place now.");
+    expect(endedText(t, failed("otherDisk"))).toContain("Another disk is connected in its place now.");
+    expect(statusText(t, failed("x"))).toContain(t("errors.IO_ERROR"));
+  });
 });

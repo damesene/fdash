@@ -1,7 +1,7 @@
 //! No counterpart: the drives of the machine as roots, in the desktop app (ADR-0044).
 
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use fdash_domain::RootId;
@@ -26,6 +26,8 @@ pub struct Drive {
 /// What is known about the file system on a drive.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Volume {
+    /// Tells it from the one that comes to the same place after it, where the system has such a number.
+    pub disk: Option<u64>,
     /// The name its owner gave it.
     pub name: Option<String>,
     pub writable: bool,
@@ -37,6 +39,7 @@ impl Default for Volume {
     /// What most are, for a drive that has not said it.
     fn default() -> Self {
         Self {
+            disk: None,
             name: None,
             writable: true,
             stores_links: true,
@@ -53,4 +56,8 @@ pub trait Drives: fmt::Debug + Send + Sync {
     /// The drives there are now. One without a medium is left out. One that does not answer holds up
     /// nobody for long: it is told with what was known before.
     async fn present(&self) -> Vec<Drive>;
+
+    /// The number of the disk that is in the drive at `os_path`; none when that is no drive, or nothing is
+    /// known. One that does not answer in time is told with what was known before.
+    async fn disk(&self, os_path: &Path) -> Option<u64>;
 }

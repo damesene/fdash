@@ -125,7 +125,12 @@ export const WriteFileStreamSchema = z.object({
  * Provider details never leave the server side (they are never sent to the browser).
  */
 export const WorkerRootProviderSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("local"), osPath: z.string().min(1) }),
+  z.object({
+    type: z.literal("local"),
+    osPath: z.string().min(1),
+    /** The disk that must be there; every call fails while it is another one (ADR-0044). */
+    disk: z.int().nonnegative().optional(),
+  }),
 ]);
 
 /**

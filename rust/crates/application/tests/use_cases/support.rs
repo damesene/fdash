@@ -24,6 +24,7 @@ pub(crate) struct Setup {
     pub(crate) core: TestCore,
     pub(crate) use_cases: UseCases,
     pub(crate) owner: UserIdentity,
+    pub(crate) roots: Arc<InMemoryRootRegistry>,
 }
 
 impl Setup {
@@ -47,7 +48,7 @@ impl Setup {
             idle_grace_ms: 1000,
         });
         let mut deps = UseCaseDeps {
-            roots: registry,
+            roots: registry.clone(),
             resolver,
             scheduler: core.coordinator.clone(),
             ..core.deps()
@@ -57,6 +58,7 @@ impl Setup {
             use_cases: UseCases::new(deps),
             core,
             owner: UserIdentity::owner(),
+            roots: registry,
         }
     }
 

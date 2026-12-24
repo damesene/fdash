@@ -14,11 +14,14 @@ use windows_sys::Win32::System::SystemServices::{
     FILE_READ_ONLY_VOLUME, FILE_SUPPORTS_REPARSE_POINTS,
 };
 
+use super::Root;
 use crate::process::succeeded;
 
 /// The file system on a drive.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Volume {
+    /// The number of the disk, as [`Root::device`] tells it.
+    pub device: Option<u64>,
     /// The name its owner gave it.
     pub name: Option<String>,
     pub writable: bool,
@@ -71,9 +74,12 @@ pub fn volume_at(root: &Path) -> io::Result<Option<Volume>> {
         );
         return if is_empty { Ok(None) } else { Err(error) };
     }
+    let device = Root::open(root).and_then(|root| root.device()).ok();
+    let device = device.filter(|device| *device != 0);
     let name = name.split(|unit| *unit == 0).next().unwrap_or_default();
     let name = String::from_utf16_lossy(name).trim().to_owned();
     Ok(Some(Volume {
+        device,
         name: Some(name).filter(|name| !name.is_empty()),
         writable: flags & FILE_READ_ONLY_VOLUME == 0,
         stores_links: flags & FILE_SUPPORTS_REPARSE_POINTS != 0,

@@ -155,6 +155,7 @@ fn setup() -> Setup {
     let coordinator = Arc::new(JobCoordinator::new(JobCoordinatorDeps {
         jobs: core.jobs.clone(),
         pool: core.workers.clone(),
+        roots: deps.roots.clone(),
         events: core.events.clone(),
         clock: core.clock.clone(),
         logger: core.logger.clone(),
