@@ -1,7 +1,8 @@
 //! Counterpart of `packages/adapters-node/src/process/stream-transport.ts`.
 //!
 //! The pipes of a link block, so each has a thread of its own: two read, two write. The same code
-//! serves the server and the worker, whose job threads wait blocking. Nothing here waits in the caller's thread.
+//! serves the server and the worker, whose job threads wait blocking. Only what is named after waiting waits
+//! in the caller's thread.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -16,7 +17,7 @@ use fdash_os::process::{Channel, LinkEnds, PipeEnd};
 use tokio::sync::mpsc;
 
 use super::incoming_streams::{IncomingStreams, TooManyUnread, UnreadLimit};
-use super::message_queue::{MessageCommand, MessageQueue};
+use super::message_queue::{MessageQueue, MessagesEnd};
 use super::outgoing_stream::{ByteCommand, Outgoing};
 
 /// How long the incoming bytes of a peer that went away may take to end (see [`Shared::peer_gone`]).
@@ -82,7 +83,6 @@ impl StreamTransport {
     /// Starts serving a link. What arrives waits in the events.
     pub(super) fn start(ends: LinkEnds, unread: UnreadLimit) -> io::Result<(Self, LinkEvents)> {
         let (events, received) = mpsc::unbounded_channel();
-        let (messages, message_commands) = MessageQueue::new();
         let (bytes, byte_commands) = mpsc::unbounded_channel();
         let shared = Arc::new(Shared {
             state: Mutex::default(),
@@ -92,7 +92,7 @@ impl StreamTransport {
             bytes_out: ends.bytes_out,
             incoming: IncomingStreams::new(unread),
             events,
-            messages,
+            messages: MessageQueue::default(),
             bytes,
         });
         let transport = Self {
@@ -100,9 +100,7 @@ impl StreamTransport {
             next_id: AtomicU32::new(1),
         };
         let started = [
-            serve("link-out", &shared, |link| {
-                link.write_messages(message_commands);
-            }),
+            serve("link-out", &shared, Shared::write_messages),
             serve("link-bytes-out", &shared, |link| {
                 link.write_bytes(byte_commands);
             }),
@@ -121,6 +119,13 @@ impl StreamTransport {
     pub(super) fn send(&self, message: String) -> bool {
         let phase = self.shared.lock().phase;
         phase == Phase::Open && self.shared.messages.send(message)
+    }
+
+    pub(super) fn wait_until_sent(&self) -> bool {
+        let Shared {
+            messages, channel, ..
+        } = &*self.shared;
+        messages.write_sent(|message| channel.write(message))
     }
 
     pub(super) fn waiting_bytes(&self) -> usize {
@@ -264,16 +269,9 @@ impl Shared {
         self.peer_gone();
     }
 
-    fn write_messages(&self, mut commands: mpsc::UnboundedReceiver<MessageCommand>) {
-        let last = loop {
-            match commands.blocking_recv() {
-                Some(MessageCommand::Send(message)) if self.channel.write(&message).is_ok() => {
-                    self.messages.written(&message);
-                }
-                command => break command,
-            }
-        };
-        if let Some(MessageCommand::Finish) = last {
+    fn write_messages(&self) {
+        let write = |message: &str| self.channel.write(message);
+        if self.messages.write_until_end(write) == MessagesEnd::Finish {
             self.channel.wait_until_read();
         }
         self.channel.close();

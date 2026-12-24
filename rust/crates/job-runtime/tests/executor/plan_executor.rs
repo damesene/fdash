@@ -1,18 +1,21 @@
 //! Counterpart of `packages/job-runtime/src/executor/plan-executor.test.ts`.
 
 use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use fdash_application::Question;
 use fdash_application::ports::CancelSource;
 use fdash_application::testing::{InMemoryVfs, test_path};
 use fdash_domain::{
-    ConflictPolicy, ConflictResolution, DomainErrorCode, EntryKind, JobPhase, RecordedOutcome,
-    StepRef,
+    ConflictPolicy, ConflictResolution, DomainError, DomainErrorCode, EntryKind, JobPhase,
+    RecordedOutcome, StepRef,
 };
 use fdash_job_runtime::executor::ExecutionStatus;
 
 use crate::support::{
-    Env, RunOptions, copy, delete, for_all, mkdir, mv, name, names_in, rename, run_plan, write,
+    Call, Env, HookedRoots, RunOptions, When, copy, delete, for_all, mkdir, mv, name, names_in,
+    rename, run_plan, write,
 };
 
 fn with(backup: impl FnOnce(InMemoryVfs) -> InMemoryVfs) -> Env {
@@ -224,6 +227,26 @@ fn fails_early_when_the_target_root_has_too_little_space() {
     let run = run_plan(&env, plan, RunOptions::default());
     assert_eq!(run.failure(), Some(DomainErrorCode::NoSpace));
     assert_eq!(run.steps, []);
+}
+
+#[test]
+fn asks_for_free_space_only_when_bytes_are_written() {
+    for (env, expected) in [(on_one_device(), 0), (setup(), 1)] {
+        let asked = Arc::new(AtomicU32::new(0));
+        let count = Arc::clone(&asked);
+        let roots = HookedRoots::new(Arc::clone(&env.roots), move |moment| {
+            if (moment.call, moment.when) != (Call::FreeSpace, When::Before) {
+                return Ok(());
+            }
+            count.fetch_add(1, Ordering::Relaxed);
+            // A disk that cannot tell must not stop a move that needs no space.
+            Err(DomainError::new(DomainErrorCode::IoError, "Simulated"))
+        });
+        let plan = vec![mv("/media/docs", "/backup/docs")];
+        let run = run_plan(&env.over(roots), plan, RunOptions::default());
+        assert_eq!(asked.load(Ordering::Relaxed), expected);
+        assert_eq!(run.succeeded(), expected == 0, "{run:?}");
+    }
 }
 
 #[test]

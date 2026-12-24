@@ -116,6 +116,10 @@ impl MessageTransport for ChildProcess {
         self.transport.send(message)
     }
 
+    fn wait_until_sent(&self) -> bool {
+        self.transport.wait_until_sent()
+    }
+
     fn open_stream(&self) -> Box<dyn OutgoingStream> {
         self.transport.open_stream()
     }

@@ -57,6 +57,11 @@ pub trait MessageTransport: fmt::Debug + Send + Sync {
         0
     }
 
+    /// Waits, blocking, until every message sent before is on its way: the other side gets them even if
+    /// this process is killed right after. False when they are lost with the link. As long as the other
+    /// side does not read and the link is full, it waits.
+    fn wait_until_sent(&self) -> bool;
+
     /// Opens an outgoing binary stream. Ids are unique per direction.
     fn open_stream(&self) -> Box<dyn OutgoingStream>;
 
