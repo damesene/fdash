@@ -4,10 +4,11 @@ use std::fmt;
 use std::net::SocketAddr;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use fdash_application::CoreEvent;
 use fdash_application::ports::TaskSpawner;
-use fdash_application::testing::{FakeIdentityProvider, FixedAccessPolicy, TestCore};
+use fdash_application::testing::{FakeIdentityProvider, FixedAccessPolicy, TestCore, TestTasks};
 use fdash_application::use_cases::UseCases;
 use fdash_core_api::{CoreApi, CoreApiParts, EventListener, EventSource, EventSubscription};
 use fdash_domain::UserIdentity;
@@ -54,6 +55,7 @@ impl TestServer {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let (stop, stopped) = oneshot::channel();
+        tokio::spawn(run_tasks_of(core.tasks.clone()));
         let running = tokio::spawn(serve(listener, api, options, async {
             drop(stopped.await);
         }));
@@ -104,6 +106,15 @@ impl TestServer {
     pub(crate) async fn ended(self) -> bool {
         let ended = tokio::time::timeout(PATIENCE, self.running).await;
         ended.expect("an end in time").unwrap().is_ok()
+    }
+}
+
+/// The application's fakes start their tasks in `TestTasks`, which only go on when asked to. Ends with
+/// the test's runtime.
+async fn run_tasks_of(tasks: TestTasks) {
+    loop {
+        tasks.settle();
+        tokio::time::sleep(Duration::from_millis(1)).await;
     }
 }
 

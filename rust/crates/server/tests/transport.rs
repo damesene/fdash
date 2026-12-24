@@ -14,4 +14,5 @@ mod transport {
     pub(crate) mod event_socket;
     pub(crate) mod http_server;
     pub(crate) mod static_fallback;
+    pub(crate) mod upload_job;
 }

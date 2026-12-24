@@ -8,9 +8,8 @@ use fdash_application::plugins::{
     PluginPages, PluginPendingChange, ReportCell, ReportColumn, ReportTable,
 };
 use fdash_application::ports::{
-    DownloadScheduler as _, JobRepository as _, NewUserDataItem, PlanStore as _,
-    PluginPackageManager as _, PluginPackageUpload, RequestMeta, UploadScheduler as _,
-    UserDataStore as _, byte_source,
+    JobRepository as _, NewUserDataItem, PlanStore as _, PluginPackageManager as _,
+    PluginPackageUpload, RequestMeta, UserDataStore as _, byte_source,
 };
 use fdash_application::testing::{
     FakeIdentityProvider, FixedAccessPolicy, InMemoryPluginPackageManager, TestCore, test_manifest,
@@ -289,7 +288,9 @@ async fn seed_jobs(core: &TestCore, owner: &UserId) {
         conflict_policy: UploadConflictPolicy::Ask,
     };
     let job = create_upload_job(new("job-upload"), &upload).unwrap();
-    core.uploads.start_upload(job, upload).await.unwrap();
+    let schedulers = core.deps();
+    let started = schedulers.uploads.start_upload(job, upload);
+    started.await.unwrap();
     let download = DownloadRun {
         plugin_id: PLUGIN.into(),
         operation_id: "pack".into(),
@@ -298,5 +299,6 @@ async fn seed_jobs(core: &TestCore, owner: &UserId) {
         mime: "application/zip".into(),
     };
     let job = create_download_job(new("job-download"), &download).unwrap();
-    core.downloads.create_download(job, download).await.unwrap();
+    let created = schedulers.downloads.create_download(job, download);
+    created.await.unwrap();
 }
