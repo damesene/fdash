@@ -82,7 +82,8 @@ struct State {
     mounts: HashMap<u64, Arc<dyn MountSource>>,
     /// Callers of the guest calls still running, by call id; host imports act for them.
     callers: HashMap<u64, UserId>,
-    broke_protocol: bool,
+    /// How the process broke the protocol; it is ended for that.
+    broken: Option<String>,
     stop_requested: bool,
 }
 

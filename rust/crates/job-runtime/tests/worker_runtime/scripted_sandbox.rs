@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
@@ -57,8 +58,10 @@ impl ProcessLauncher for ScriptedSandboxes {
     fn spawn(&self, spec: &ProcessSpec) -> Result<StartedProcess, DomainError> {
         self.specs.push(spec.clone());
         let [(core, events), (plugin, from_core)] = transport_pair();
+        let is_deaf = Arc::<AtomicBool>::default();
         let plugin = Plugin(Arc::new(PluginEnd {
             link: plugin,
+            is_deaf: Arc::clone(&is_deaf),
             state: Mutex::default(),
             cancelled: (Mutex::default(), Condvar::new()),
         }));
@@ -66,7 +69,11 @@ impl ProcessLauncher for ScriptedSandboxes {
         thread::spawn(move || plugin.serve(from_core, &hello, &script));
         let signals = self.signals.clone();
         Ok(StartedProcess {
-            process: Arc::new(ScriptedProcess { core, signals }),
+            process: Arc::new(ScriptedProcess {
+                core,
+                signals,
+                is_deaf,
+            }),
             // They end with the link, as those of a process that ended.
             events,
         })
@@ -78,11 +85,17 @@ impl ProcessLauncher for ScriptedSandboxes {
 struct ScriptedProcess {
     core: InMemoryTransport,
     signals: Recording<KillSignal>,
+    is_deaf: Arc<AtomicBool>,
 }
 
 impl MessageTransport for ScriptedProcess {
     fn send(&self, message: String) -> bool {
         self.core.send(message)
+    }
+
+    fn waiting_bytes(&self) -> usize {
+        let is_deaf = self.is_deaf.load(Ordering::SeqCst);
+        if is_deaf { usize::MAX } else { 0 }
     }
 
     fn wait_until_sent(&self) -> bool {
@@ -116,6 +129,7 @@ pub(crate) struct Plugin(Arc<PluginEnd>);
 #[derive(Debug)]
 struct PluginEnd {
     link: InMemoryTransport,
+    is_deaf: Arc<AtomicBool>,
     state: Mutex<State>,
     cancelled: (Mutex<bool>, Condvar),
 }
@@ -174,6 +188,16 @@ impl Plugin {
         let (is_cancelled, told) = &self.0.cancelled;
         let is_cancelled = is_cancelled.lock().unwrap();
         drop(told.wait_while(is_cancelled, |is_cancelled| !*is_cancelled));
+    }
+
+    /// From now on the core sees that nothing it says is read.
+    pub(crate) fn stop_reading(&self) {
+        self.0.is_deaf.store(true, Ordering::SeqCst);
+    }
+
+    /// Sends a message that is not the protocol.
+    pub(crate) fn babble(&self) {
+        self.0.link.send(r#"{"hello":"world"}"#.to_owned());
     }
 
     pub(crate) fn crash(&self) {

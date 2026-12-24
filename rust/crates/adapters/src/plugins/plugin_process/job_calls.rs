@@ -40,6 +40,11 @@ impl PluginProcess {
         self.0.end_reason()
     }
 
+    /// How the process broke the protocol, when it did.
+    pub fn protocol_problem(&self) -> Option<String> {
+        self.0.state().broken.clone()
+    }
+
     /// Ends the process by closing its link, and kills it when it does not end within `grace`: a job
     /// never waits for plugin code.
     pub async fn stop(&self, grace: Duration) {

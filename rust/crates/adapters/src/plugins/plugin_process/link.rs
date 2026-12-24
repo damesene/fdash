@@ -24,6 +24,7 @@ const MAX_LOG_UNITS: usize = 4_000;
 const UNLINKED_GRACE: Duration = Duration::from_secs(2);
 /// Most bytes of messages that a plugin has not read, answers to its own requests above all.
 const MOST_UNREAD_BYTES: usize = 256 << 20;
+const NOT_PROTOCOL: &str = "A message is not a JSON-RPC envelope";
 
 /// Takes what arrives until the process has ended. The imports it serves run in this task too, so they
 /// begin in the order the plugin called them.
@@ -69,7 +70,7 @@ fn receive(shared: &Shared, message: Json, held: Held) -> Option<(u64, HostCall,
         Received::Stream { call, stream } => shared.streams.announced(call, stream, held),
         Received::Call { id: Some(id), call } => return Some((id, call, held)),
         Received::Call { id: None, call } => hear(shared, call),
-        Received::NotProtocol => broke_protocol(shared),
+        Received::NotProtocol => broke_protocol(shared, NOT_PROTOCOL),
     }
     None
 }
@@ -93,15 +94,18 @@ fn log_error(shared: &Shared, message: String) {
 
 /// Says it once: more may be waiting that breaks the link too.
 fn broke_link(shared: &Shared, problem: &str) {
-    if !shared.state().broke_protocol {
+    if shared.state().broken.is_none() {
         let message = format!("The plugin process broke its link, so it was ended: {problem}");
         log_error(shared, message);
     }
-    broke_protocol(shared);
+    broke_protocol(shared, problem);
 }
 
-fn broke_protocol(shared: &Shared) {
-    shared.state().broke_protocol = true;
+/// The first problem is the reason.
+fn broke_protocol(shared: &Shared, problem: &str) {
+    let mut state = shared.state();
+    state.broken.get_or_insert_with(|| problem.to_owned());
+    drop(state);
     shared.process.kill(KillSignal::Kill);
 }
 
@@ -133,7 +137,7 @@ fn end(shared: &Shared) {
     let reason = {
         let mut state = shared.state();
         state.mounts.clear();
-        if state.broke_protocol {
+        if state.broken.is_some() {
             PluginHostExitReason::ProtocolError
         } else if state.stop_requested {
             PluginHostExitReason::Stopped

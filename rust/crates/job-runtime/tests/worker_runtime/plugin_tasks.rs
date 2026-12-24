@@ -248,6 +248,29 @@ fn a_plugin_that_dies_during_the_task_has_crashed() {
 }
 
 #[test]
+fn a_plugin_that_breaks_the_protocol_is_told_apart_by_how_it_did() {
+    let ways = [
+        (false, "A message is not a JSON-RPC envelope"),
+        (true, "It does not read what it is told"),
+    ];
+    for (is_deaf, problem) in ways {
+        let (result, _) = result_with(move |plugin, _| {
+            if is_deaf {
+                plugin.stop_reading();
+                plugin.notify("log.write", r#"{"level":"info","message":"hi"}"#);
+            } else {
+                plugin.babble();
+            }
+            plugin.wait_for_cancel();
+            Err(error("ioError"))
+        });
+        assert_failed(&result, "protocolError");
+        let expected = format!("The plugin broke the protocol: {problem}");
+        assert_eq!(text(&result, &["error", "message"]), Some(&*expected));
+    }
+}
+
+#[test]
 fn a_plugin_that_its_host_would_refuse_runs_no_task() {
     let refused = |hello: &str| {
         let sandboxes = ScriptedSandboxes::new(hello, |_, _, _| Ok("{}".to_owned()));
