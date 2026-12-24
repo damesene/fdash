@@ -63,7 +63,11 @@ pub fn start_sandbox(
         }
     });
     let imports = Imports::Job(imports);
-    Ok(PluginProcess::serve(&plugin_id, started, imports, listener))
+    let process = PluginProcess::serve(&plugin_id, started, imports, listener);
+    if let Some(compiled) = &plugin.compiled {
+        process.name_compiled(compiled);
+    }
+    Ok(process)
 }
 
 /// What the job says to its plugins, from the message that started it.

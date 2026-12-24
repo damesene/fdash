@@ -13,6 +13,7 @@ bytes.workspace = true
 fdash-application.workspace = true
 fdash-contracts.workspace = true
 fdash-json.workspace = true
+fdash-os = { workspace = true, features = ["wasmtime"] }
 futures-util.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 wasmtime.workspace = true

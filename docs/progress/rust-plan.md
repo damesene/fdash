@@ -31,11 +31,14 @@ Everything is in `rust/`, so TypeScript tools ignore one folder.
 | `fdash-contracts`   | `contracts`                  | json                                                                  | `regress`, `url`                                                                                                                                                 |
 | `fdash-application` | `application`                | domain, json                                                          | `async-trait`, `bytes`, `futures-util`, `tokio` with the feature `sync` only                                                                                     |
 | `fdash-core-api`    | `core-api`                   | domain, application, contracts, json                                  | `base64`, `bytes`, `futures-util`, `serde_json`, `sha2`, `tokio` with the feature `sync` only                                                                    |
-| `fdash-os`          | none (ADR-0040, 6)           | nothing                                                               | `rustix`, `windows-sys`, `libc`                                                                                                                                  |
+| `fdash-os`          | none (ADR-0040, 6)           | nothing                                                               | `rustix`, `windows-sys`, `libc`, `hmac`, `sha2`, `wasmtime` behind a feature of that name                                                                        |
 | `fdash-adapters`    | `adapters-node`              | domain, application, contracts, core-api (`wire`), json, os           | `async-trait`, `tokio`, `rusqlite`, `serde-saphyr`, `ureq`, `rustls`, `sha2`, `hmac`, `base64`, `uuid`, `getrandom`, `flate2`, `semver`, `bytes`, `futures-util` |
 | `fdash-job-runtime` | `job-runtime`                | domain, application, contracts, core-api (`wire`), adapters, json, os | `sha2`                                                                                                                                                           |
-| `fdash-wasm-host`   | `apps/plugin-host/src/wasm`  | application, contracts, json                                          | `wasmtime`, `tokio`, `bytes`, `futures-util`                                                                                                                     |
+| `fdash-wasm-host`   | `apps/plugin-host/src/wasm`  | application, contracts, json, os                                      | `wasmtime`, `tokio`, `bytes`, `futures-util`                                                                                                                     |
 | `fdash-server`      | `apps/server`, `apps/worker` | all                                                                   | `axum`, `hyper`, `hyper-util`, `tokio`, `url`, `futures-util`, `percent-encoding`, `httpdate`                                                                    |
+
+`fdash-os` knows wasmtime for one call: `Component::deserialize`, which is `unsafe`, stands there with the
+check of the seal that makes it safe (`hmac`, `sha2`; ADR-0042).
 
 `fdash-json` holds JavaScript's texts and JSON values. Without it the domain, which may not know the
 contracts, would need a second model of the plugin input, error details and form values it carries, and a

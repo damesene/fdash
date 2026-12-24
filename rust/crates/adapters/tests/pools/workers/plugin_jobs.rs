@@ -3,7 +3,6 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use fdash_adapters::plugins::WasmProgram;
 use fdash_adapters::process::{SandboxHello, WorkerPluginOptions};
 use fdash_application::plugins::{
     PluginRuntime, PluginStoreAccess, PluginStoreCaller, PluginStoreRequest, StoreScope,
@@ -20,6 +19,7 @@ use fdash_domain::{
 use fdash_json::Json;
 
 use super::harness::{Setup, new_job, request};
+use crate::fake_compiler::{FakeCompiler, KEY};
 use crate::fake_process::{assert_event, settle};
 
 #[derive(Debug, Default, Clone)]
@@ -42,13 +42,14 @@ impl PluginStoreAccess for Store {
 }
 
 fn setup() -> (Setup, Store) {
+    with_compiler(&FakeCompiler::default())
+}
+
+fn with_compiler(compiler: &FakeCompiler) -> (Setup, Store) {
     let store = Store::default();
     let setup = Setup::with_plugins(WorkerPluginOptions {
         sandbox_entry: "/app/host.js".to_owned(),
-        wasm: Some(WasmProgram {
-            executable: "/app/fdash".to_owned(),
-            max_megabytes: 64,
-        }),
+        wasm: Some(compiler.plugins()),
         runtime_args: vec!["--flag".to_owned()],
         read_paths: vec!["/app".to_owned()],
         hello: SandboxHello {
@@ -154,6 +155,101 @@ async fn a_task_gets_its_readable_roots_and_its_sandbox() {
         r#""network":["example.com"]"#,
     ];
     assert_parts(&start, own.into_iter().chain(SANDBOX));
+}
+
+/// The three kinds of jobs with a WebAssembly plugin.
+fn with_wasm(setup: &Setup) -> [WorkerStartRequest; 3] {
+    let wasm = || PluginHostSpec {
+        server_entry: "server.wasm".to_owned(),
+        runtime: PluginRuntime::Wasm,
+        ..plugin()
+    };
+    let (mut task, mut download) = (task(), download());
+    task.plugin_task.as_mut().expect("a task").plugin = wasm();
+    let packed = download.download.as_mut().expect("a download");
+    let mut launch = plugins(StepOutput::File);
+    for launch in [&mut packed.plugins, &mut launch] {
+        launch.plugins.first_mut().expect("a plugin").plugin = wasm();
+    }
+    let plan = WorkerStartRequest {
+        plan_plugins: Some(launch),
+        ..request(&setup.job)
+    };
+    [task, download, plan]
+}
+
+/// ADR-0042.
+#[tokio::test(start_paused = true)]
+async fn a_job_waits_until_its_web_assembly_plugins_are_compiled() {
+    let compiler = FakeCompiler::default();
+    let (setup, _) = with_compiler(&compiler);
+    for (index, request) in with_wasm(&setup).into_iter().enumerate() {
+        compiler.hold(true);
+        let mut started = setup.pool.start(request).expect("it starts");
+        settle().await;
+        assert_eq!(setup.launcher.processes.all().len(), index);
+        assert_event!(
+            started.events.try_recv().ok(),
+            WorkerEvent::Progress(progress) if progress.waiting
+        );
+        compiler.hold(false);
+        settle().await;
+        let process = setup.launcher.processes.all().pop().expect("a worker");
+        process.ready();
+        settle().await;
+        let [start] = process.messages().try_into().expect("one message");
+        let named = format!(r#""compiled":{{"file":"/cache/acme.cwasm","key":"{KEY}"}}"#);
+        assert_parts(&start, [&*named]);
+        process.exit(ExitStatus::Code(0));
+        settle().await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_job_whose_plugin_does_not_compile_fails_without_a_worker() {
+    let (setup, _) = with_compiler(&FakeCompiler::failing());
+    for request in with_wasm(&setup) {
+        let mut started = setup.pool.start(request).expect("it starts");
+        settle().await;
+        let events: Vec<_> = std::iter::from_fn(|| started.events.try_recv().ok()).collect();
+        let [.., result, exited] = &*events else {
+            panic!("{events:?}");
+        };
+        assert_event!(
+            Some(result),
+            WorkerEvent::Result(WorkerResult::Failed { error: Some(error), .. })
+                if error.message == "It does not compile"
+        );
+        assert_event!(Some(exited), WorkerEvent::Exited { .. });
+    }
+    assert!(setup.launcher.processes.all().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_job_is_cancelled_while_its_plugin_is_compiled() {
+    let compiler = FakeCompiler::default();
+    compiler.hold(true);
+    let (setup, _) = with_compiler(&compiler);
+    let [task, ..] = with_wasm(&setup);
+    let mut started = setup.pool.start(task).expect("it starts");
+    settle().await;
+    started.handle.cancel("no longer needed");
+    settle().await;
+    let events: Vec<_> = std::iter::from_fn(|| started.events.try_recv().ok()).collect();
+    assert!(
+        matches!(
+            &*events,
+            [
+                ..,
+                WorkerEvent::Result(WorkerResult::Cancelled { .. }),
+                WorkerEvent::Exited { .. }
+            ]
+        ),
+        "{events:?}"
+    );
+    compiler.hold(false);
+    settle().await;
+    assert!(setup.launcher.processes.all().is_empty());
 }
 
 #[tokio::test(start_paused = true)]

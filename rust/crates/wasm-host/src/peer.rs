@@ -6,9 +6,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use fdash_application::ports::MessageTransport;
 use fdash_contracts::plugin_runtime::{ErrorCode, GUEST_METHODS, PluginError};
 use fdash_contracts::{
-    Contract as _, PLUGIN_RPC_CANCEL, PLUGIN_RPC_STREAM, PluginRpcCancelParams, PluginRpcFailure,
-    PluginRpcFailureError, PluginRpcMessage, PluginRpcNotification, PluginRpcRequest,
-    PluginRpcSuccess, RuntimeMethod, Wire as _, rpc_codes,
+    CompiledPlugin, Contract as _, PLUGIN_RPC_CANCEL, PLUGIN_RPC_COMPILED, PLUGIN_RPC_STREAM,
+    PluginRpcCancelParams, PluginRpcFailure, PluginRpcFailureError, PluginRpcMessage,
+    PluginRpcNotification, PluginRpcRequest, PluginRpcSuccess, RuntimeMethod, Wire as _, rpc_codes,
 };
 use fdash_json::{Json, JsonObject, WireText};
 use tokio::sync::oneshot;
@@ -42,6 +42,8 @@ pub(crate) enum Received {
     /// Nothing to do: an answer that reached its caller, or a call refused here.
     Settled,
     Call(GuestCall),
+    /// Where the compiled plugin is.
+    Compiled(CompiledPlugin),
     /// Not an envelope at all: the link is broken.
     NotProtocol,
 }
@@ -123,6 +125,10 @@ impl Peer {
         }
         if name == PLUGIN_RPC_STREAM {
             return Received::Settled;
+        }
+        if name == PLUGIN_RPC_COMPILED {
+            let compiled = CompiledPlugin::parse(Json::Object(params));
+            return compiled.map_or(Received::NotProtocol, Received::Compiled);
         }
         let refused = |code, message| {
             if let Some(id) = id {

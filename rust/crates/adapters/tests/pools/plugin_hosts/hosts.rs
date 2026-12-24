@@ -4,15 +4,18 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use fdash_adapters::plugins::{PluginHostPoolOptions, WasmProgram};
+use fdash_adapters::plugins::{CompileFor, PluginHostPoolOptions};
 use fdash_application::plugins::PluginRuntime;
 use fdash_application::ports::{
     ExitStatus, KillSignal, LogLevel, PluginHelloAnswer, PluginHostEvent, PluginHostExitReason,
     PluginHostPool as _, PluginHostSpec, ProcessPermissions, Program,
 };
+use fdash_application::testing::Recording;
+use fdash_json::JsonObject;
 
 use super::harness::{Hosts, echo, json, log, object, reason, spec, text, well_behaved};
-use crate::fake_process::{advance, seconds, settle};
+use crate::fake_compiler::FakeCompiler;
+use crate::fake_process::{FakeProcess, advance, seconds, settle};
 
 fn exited(plugin_id: &str, reason: PluginHostExitReason) -> PluginHostEvent {
     PluginHostEvent::Exited {
@@ -51,18 +54,13 @@ async fn a_host_starts_under_the_permission_model_and_its_answer_is_passed_on() 
 /// ADR-0042.
 #[tokio::test(start_paused = true)]
 async fn a_web_assembly_plugin_starts_in_the_executable_of_this_core() {
-    let hosts = Hosts::with_options(well_behaved, |options| PluginHostPoolOptions {
-        wasm: Some(WasmProgram {
-            executable: "/app/fdash".to_owned(),
-            max_megabytes: 64,
-        }),
-        ..options
+    let heard = Recording::default();
+    let methods = heard.clone();
+    let (hosts, compiler) = with_compiler(FakeCompiler::default(), move |host, message| {
+        methods.push(text(message, "method"));
+        well_behaved(host, message);
     });
-    let wasm = PluginHostSpec {
-        runtime: PluginRuntime::Wasm,
-        server_entry: "plugin.wasm".to_owned(),
-        ..echo()
-    };
+    let wasm = wasm();
     hosts.pool.activate(&wasm).await.expect("it starts");
     hosts.pool.activate(&echo()).await.expect("it starts");
     let [first, second] = hosts.launcher.specs.all().try_into().expect("two hosts");
@@ -76,6 +74,48 @@ async fn a_web_assembly_plugin_starts_in_the_executable_of_this_core() {
     assert_eq!(first.args, expected);
     assert_eq!(first.env, []);
     assert!(matches!(second.program, Program::Node { .. }));
+    let expected = ("echo".to_owned(), CompileFor::Use);
+    assert_eq!(compiler.asked.all(), [expected]);
+    let hello = "lifecycle.hello";
+    assert_eq!(heard.all(), ["$/compiled", hello, hello]);
+}
+
+fn wasm() -> PluginHostSpec {
+    PluginHostSpec {
+        runtime: PluginRuntime::Wasm,
+        server_entry: "plugin.wasm".to_owned(),
+        ..echo()
+    }
+}
+
+fn with_compiler(
+    compiler: FakeCompiler,
+    plugin: impl Fn(&Arc<FakeProcess>, &JsonObject) + Send + Sync + 'static,
+) -> (Hosts, FakeCompiler) {
+    let wasm = Some(compiler.plugins());
+    let change = |options| PluginHostPoolOptions { wasm, ..options };
+    (Hosts::with_options(plugin, change), compiler)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_web_assembly_plugin_that_does_not_compile_starts_no_host() {
+    let (hosts, _) = with_compiler(FakeCompiler::failing(), well_behaved);
+    assert_eq!(reason(hosts.pool.activate(&wasm()).await), "loadFailed");
+    assert_eq!(hosts.launcher.specs.all().len(), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn preparing_a_plugin_compiles_it_and_starts_nothing() {
+    let (hosts, compiler) = with_compiler(FakeCompiler::default(), well_behaved);
+    hosts.pool.prepare(&wasm()).await.expect("it compiles");
+    hosts
+        .pool
+        .prepare(&echo())
+        .await
+        .expect("there is nothing to do");
+    let expected = ("echo".to_owned(), CompileFor::Later);
+    assert_eq!(compiler.asked.all(), [expected]);
+    assert_eq!(hosts.launcher.specs.all().len(), 0);
 }
 
 /// ADR-0037.

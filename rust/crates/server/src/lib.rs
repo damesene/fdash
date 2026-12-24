@@ -1,6 +1,7 @@
 //! Counterpart of `apps/server`, `apps/worker` and `apps/desktop/src/core`: one executable with a mode for
 //! each.
 
+mod compiler;
 mod composition;
 mod desktop;
 mod environment;
@@ -30,7 +31,8 @@ pub fn run(arguments: &[OsString], environment: &Environment) -> ExitCode {
         Ok(Mode::Server) => composition::run_server(environment),
         Ok(Mode::Desktop) => desktop::run_desktop(environment),
         Ok(Mode::Worker { job_id }) => worker::run_worker(environment, job_id),
-        Ok(Mode::Plugin(plugin)) => plugin::run_plugin(plugin),
+        Ok(Mode::Plugin(plugin)) => plugin::run_plugin(&plugin),
+        Ok(Mode::Compiler) => compiler::run(),
         Err(error) => fail(EXIT_USAGE, &error),
     }
 }

@@ -110,7 +110,7 @@ impl StateFile {
     /// data goes to a temporary file in the same folder, is flushed to disk, renamed over the target,
     /// and the folder is flushed so that the rename survives a power loss.
     pub(crate) fn write(&self, value: &Json) -> Result<(), &'static str> {
-        self.replace(&format!("{}\n", pretty_json(value)))
+        self.replace(format!("{}\n", pretty_json(value)).as_bytes())
             .map_err(|error| error_code(&error))
     }
 
@@ -122,7 +122,8 @@ impl StateFile {
             .map_err(|error| error_code(&error))
     }
 
-    fn replace(&self, text: &str) -> io::Result<()> {
+    /// [`Self::write`] for a file that is not JSON.
+    pub(crate) fn replace(&self, content: &[u8]) -> io::Result<()> {
         let folder = self.path.parent().unwrap_or(Path::new("."));
         create_private_folder(folder)?;
         let number = self.writes.fetch_add(1, Ordering::Relaxed) + 1;
@@ -130,7 +131,7 @@ impl StateFile {
         name.push(self.name());
         name.push(format!(".{}-{number}.tmp", process::id()));
         let temporary = folder.join(name);
-        let written = write_new(&temporary, text)
+        let written = write_new(&temporary, content)
             // Over a file another process reads, Windows refuses the rename for a moment (W5).
             .and_then(|()| rename_with_retry(&temporary, &self.path));
         if written.is_err() {
@@ -171,13 +172,13 @@ fn create_private_folder(folder: &Path) -> io::Result<()> {
     builder.create(folder)
 }
 
-fn write_new(path: &Path, text: &str) -> io::Result<()> {
+fn write_new(path: &Path, content: &[u8]) -> io::Result<()> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let mut file = options.open(path)?;
-    file.write_all(text.as_bytes())?;
+    file.write_all(content)?;
     file.sync_all()
 }
 

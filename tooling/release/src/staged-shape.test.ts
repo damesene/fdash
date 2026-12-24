@@ -50,7 +50,7 @@ describe("shape of a staged runtime", () => {
 
   it("refuses too many files and too many bytes", () => {
     const shape = { files: MAX_FILES, bytes: MAX_BYTES + 100_000, links: [], modules: [] };
-    expect(shapeProblems(shape)).toEqual(["500 files, the limit is 500", "50.1 MB, over 50.0 MB"]);
+    expect(shapeProblems(shape)).toEqual(["500 files, the limit is 500", "62.1 MB, over 62.0 MB"]);
     expect(shapeProblems({ ...shape, files: MAX_FILES - 1, bytes: MAX_BYTES })).toEqual([]);
   });
 

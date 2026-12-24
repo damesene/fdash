@@ -3,11 +3,12 @@
 use std::sync::Arc;
 
 use fdash_application::ports::{LinkEvent, LinkEvents, MessageTransport};
+use fdash_contracts::CompiledPlugin;
 use fdash_contracts::plugin_runtime::{ErrorCode, PluginError};
 use fdash_json::{Json, WireText};
+use fdash_os::compiled_plugin::{FileKey, load_component};
 use futures_util::StreamExt as _;
 use futures_util::stream::FuturesUnordered;
-use wasmtime::component::Component;
 use wasmtime::{Engine, format_err};
 
 use crate::component::{Core, Plugin};
@@ -15,32 +16,34 @@ use crate::engine::engine;
 use crate::host::{Ended, HostOptions};
 use crate::peer::{Answer, GuestCall, Received, failure};
 
-/// Longest reason of a plugin that cannot start, in UTF-16 units.
+/// Longest reason of a plugin that cannot start or be compiled, in UTF-16 units.
 const MAX_REASON_UNITS: usize = 2_000;
 
 const HELLO: &str = "lifecycle.hello";
 
-/// Reads the component.
-pub(crate) type Load = Box<dyn Fn() -> Result<Vec<u8>, String> + Send>;
+/// Reads a file.
+pub(crate) type Read = Box<dyn Fn(&str) -> Result<Vec<u8>, String> + Send>;
 
 /// What arrived that is not dealt with yet.
 enum Next {
     Call(GuestCall),
+    Compiled(CompiledPlugin),
     End(Ended),
 }
 
 struct Session {
     options: HostOptions,
-    load: Load,
+    read: Read,
     engine: Engine,
     core: Arc<Core>,
     events: LinkEvents,
+    compiled: Option<CompiledPlugin>,
 }
 
 /// Serves the core until the link is gone or the plugin traps.
 pub(crate) async fn serve(
     options: HostOptions,
-    load: Load,
+    read: Read,
     link: Arc<dyn MessageTransport>,
     events: LinkEvents,
 ) -> Ended {
@@ -50,10 +53,11 @@ pub(crate) async fn serve(
     };
     let mut session = Session {
         options,
-        load,
+        read,
         engine,
         core: Arc::new(Core::new(link)),
         events,
+        compiled: None,
     };
     match session.loaded().await {
         Ok((plugin, hello)) => session.run(plugin, hello).await,
@@ -68,6 +72,10 @@ impl Session {
             let event = self.events.recv().await;
             let call = match take(&self.core, event) {
                 Some(Next::Call(call)) => call,
+                Some(Next::Compiled(compiled)) => {
+                    self.compiled = Some(compiled);
+                    continue;
+                }
                 Some(Next::End(ended)) => return Err(ended),
                 None => continue,
             };
@@ -87,16 +95,20 @@ impl Session {
         is_for(&self.options.plugin_id, hello)?;
         self.instantiate().await.map_err(|error| {
             let message = format!("The server entry failed to load: {error:#}");
-            let units: Vec<u16> = message.encode_utf16().take(MAX_REASON_UNITS).collect();
-            failure(ErrorCode::PluginError, WireText::from_utf16(&units))
+            failure(ErrorCode::PluginError, reason(&message))
         })
     }
 
     async fn instantiate(&self) -> wasmtime::Result<Plugin> {
-        let wasm = (self.load)().map_err(|why| format_err!("{why}"))?;
-        let component = Component::from_binary(&self.engine, &wasm).map_err(|error| {
-            format_err!("The file is not a valid WebAssembly component: {error:#}")
-        })?;
+        let compiled = self.compiled.as_ref();
+        let compiled = compiled.ok_or_else(|| format_err!("fdash has not compiled the plugin"))?;
+        let key = FileKey::from_hex(&compiled.key);
+        let key = key.ok_or_else(|| format_err!("the key of the compiled plugin is not one"))?;
+        let file = (self.read)(&compiled.file.to_string_lossy());
+        let file = file.map_err(|why| format_err!("{why}"))?;
+        let component = load_component(&self.engine, &key, &file)?;
+        // Loading has made a copy.
+        drop(file);
         let core = Arc::clone(&self.core);
         Plugin::start(&self.engine, &component, core, self.options.memory_bytes).await
     }
@@ -128,7 +140,8 @@ impl Session {
                         event = events.recv() => match take(&core, event) {
                             Some(Next::Call(call)) => running.push(run(call)),
                             Some(Next::End(ended)) => return Ok::<Ended, wasmtime::Error>(ended),
-                            None => {}
+                            // It is loaded already.
+                            Some(Next::Compiled(_)) | None => {}
                         },
                         Some(done) = running.next() => done?,
                     }
@@ -140,6 +153,12 @@ impl Session {
             Ok(Err(trap)) | Err(trap) => Ended::Trapped(trap.root_cause().to_string()),
         }
     }
+}
+
+/// Why something failed, short enough for a message.
+pub(crate) fn reason(why: &str) -> WireText {
+    let units: Vec<u16> = why.encode_utf16().take(MAX_REASON_UNITS).collect();
+    WireText::from_utf16(&units)
 }
 
 /// Refuses a handshake that names another plugin.
@@ -161,6 +180,7 @@ fn take(core: &Core, event: Option<LinkEvent>) -> Option<Next> {
     match event {
         Some(LinkEvent::Message(message)) => match core.peer.receive(message) {
             Received::Call(call) => Some(Next::Call(call)),
+            Received::Compiled(compiled) => Some(Next::Compiled(compiled)),
             Received::Settled => None,
             Received::NotProtocol => {
                 let reason = "A message is not a JSON-RPC envelope";

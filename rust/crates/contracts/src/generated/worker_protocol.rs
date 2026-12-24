@@ -3,7 +3,7 @@
 
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Schema, TaggedOption, TextCheck};
 use fdash_json::{Json, Record, WireText};
-use super::{common, entries, jobs, plans, plugin_runtime_schemas};
+use super::{common, entries, jobs, plans, plugin_runtime_schemas, runtime_envelope};
 
 pub const RECORDED_STEPS_PAGE_SIZE: u64 = 1_000;
 
@@ -684,6 +684,7 @@ pub struct WorkerPluginCode {
     pub server_entry: WireText,
     pub operation_outputs: Option<Record<WorkerPluginCodeOperationOutputsValue>>,
     pub providers: Option<Vec<WireText>>,
+    pub compiled: Option<runtime_envelope::CompiledPlugin>,
 }
 
 wire_object!(WorkerPluginCode = WORKER_PLUGIN_CODE_SCHEMA, [], {
@@ -693,6 +694,7 @@ wire_object!(WorkerPluginCode = WORKER_PLUGIN_CODE_SCHEMA, [], {
     required server_entry "serverEntry",
     optional operation_outputs "operationOutputs",
     optional providers "providers",
+    optional compiled "compiled",
 });
 
 pub static WORKER_PLUGIN_CODE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -702,6 +704,7 @@ pub static WORKER_PLUGIN_CODE_SCHEMA: Schema = Schema::Object { others: OtherFie
     Field { name: "serverEntry", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "operationOutputs", required: false, schema: &Schema::Record { key: &Schema::Text { format: None, checks: &[] }, value: &WORKER_PLUGIN_CODE_OPERATION_OUTPUTS_VALUE_SCHEMA } },
     Field { name: "providers", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] }, checks: &[] } },
+    Field { name: "compiled", required: false, schema: &runtime_envelope::COMPILED_PLUGIN_SCHEMA },
 ] };
 
 wire_values!(

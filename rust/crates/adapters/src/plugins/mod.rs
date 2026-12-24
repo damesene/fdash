@@ -4,6 +4,8 @@ mod asset_reader;
 #[cfg(test)]
 mod builtin_manifests;
 mod claimed_streams;
+mod compiled_plugins;
+mod compiler_process;
 mod discovery;
 mod guest_calls;
 mod host_calls;
@@ -27,6 +29,8 @@ mod vfs_calls;
 mod wasm_program;
 
 pub use asset_reader::FsPluginAssetReader;
+pub use compiled_plugins::{CompileFor, CompiledPlugins, PluginCompiler, WasmPlugins};
+pub use compiler_process::COMPILER_ARGUMENT;
 pub use discovery::FsPluginDiscovery;
 pub use host_calls::{GuestMethod, HostCall};
 pub use host_pool::{

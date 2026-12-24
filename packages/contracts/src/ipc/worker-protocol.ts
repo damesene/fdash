@@ -17,6 +17,7 @@ import {
 } from "../generated/plugin-runtime-schemas.ts";
 import { JobProgressSchema, JobQuestionSchema, JobResultSchema } from "../jobs.ts";
 import { PlanSchema } from "../plans.ts";
+import { CompiledPluginSchema } from "../plugins/runtime-envelope.ts";
 
 /**
  * Messages between the server (supervisor side) and a job worker process over their link.
@@ -149,6 +150,8 @@ export const WorkerPluginCodeSchema = z.object({
   operationOutputs: z.record(z.string(), z.enum(["file", "directory", "download"])).optional(),
   /** Full ids of the plugin's VFS providers (`<pluginId>.<id>`). */
   providers: z.array(z.string().min(1)).optional(),
+  /** Of a WebAssembly plugin that `WorkerPluginSandbox.wasm` runs (ADR-0042). */
+  compiled: CompiledPluginSchema.optional(),
 });
 
 /**

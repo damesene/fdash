@@ -8,6 +8,15 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# Loads compiled WebAssembly plugins, which wasmtime calls unsafe.
+wasmtime = ["dep:wasmtime"]
+
+[dependencies]
+hmac.workspace = true
+sha2.workspace = true
+wasmtime = { workspace = true, optional = true }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 libc.workspace = true
 rustix.workspace = true

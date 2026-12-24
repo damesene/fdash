@@ -7,8 +7,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use fdash_application::ports::MessageTransport;
 use fdash_contracts::plugin_runtime::{ErrorCode, PluginError};
 use fdash_contracts::{
-    Contract as _, PLUGIN_RPC_CANCEL, PLUGIN_RPC_STREAM, PluginRpcFailure, PluginRpcFailureError,
-    PluginRpcMessage, PluginRpcStreamParams, PluginRpcSuccess, Wire as _, rpc_codes as code,
+    CompiledPlugin, Contract as _, PLUGIN_RPC_CANCEL, PLUGIN_RPC_COMPILED, PLUGIN_RPC_STREAM,
+    PluginRpcFailure, PluginRpcFailureError, PluginRpcMessage, PluginRpcNotification,
+    PluginRpcStreamParams, PluginRpcSuccess, Wire as _, rpc_codes as code,
 };
 use fdash_json::{Json, WireText};
 use tokio::sync::oneshot;
@@ -121,6 +122,16 @@ impl RuntimePeer {
         self.link.send(format!(
             r#"{{"jsonrpc":"2.0","method":"{PLUGIN_RPC_CANCEL}","params":{{"id":{id}}}}}"#
         ));
+    }
+
+    /// Tells the process of a WebAssembly plugin where its compiled form is.
+    pub(super) fn name_compiled(&self, compiled: &CompiledPlugin) {
+        let Json::Object(params) = compiled.to_json() else {
+            return;
+        };
+        let method = PLUGIN_RPC_COMPILED.into();
+        self.link
+            .send(PluginRpcNotification { method, params }.to_json_text());
     }
 
     /// Fails every call that waits, and every later one; the link is gone.

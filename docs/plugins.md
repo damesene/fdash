@@ -65,7 +65,8 @@ folder, no writes, no network, no child processes. "No network" holds whatever t
 `permissions.network` lists: a task reaches those hosts only through `t.http`, whose requests its
 job worker makes. Each process also runs under a heap limit (`plugins.maxHeapMegabytes` in
 `fdash.yaml`, default 256 MiB); a plugin that allocates past it ends as crashed (a host counts a
-failure, a task or operation fails its job). WebAssembly linear memory is not part of that limit.
+failure, a task or operation fails its job). WebAssembly linear memory is not part of that limit; the
+Rust core limits it for a WebAssembly plugin with `plugins.maxWasmMegabytes` (default 512 MiB).
 A plugin host whose resident memory (heap, WebAssembly memory and buffers together) is above
 `plugins.recycleAboveMegabytes` (default 600 MiB) once its calls have ended is stopped and started
 afresh before the next call, never during one; this is not counted as a failure.
@@ -742,7 +743,8 @@ The template's `npm run package` packs it like any file under `dist/`.
   is ended by the call timeout or the job's cancel, which kills the process.
 - Loading a component takes about half a second and a Wasm plugin process uses about 110 MB of
   memory, against about 40 MB for a JavaScript plugin, because fdash generates the component's
-  JavaScript bindings when the process starts (ADR-0037).
+  JavaScript bindings when the process starts (ADR-0037). The Rust core needs neither: it compiles the
+  component once after each start of the server, in the background (ADR-0042).
 - The SDK's test harness (`@fdash-app/plugin-sdk/testing`) runs JavaScript plugins only; test a
   component's logic with your language's tests and the component through a local fdash.
 - Panic messages are not shown (`panic = "abort"` on `wasm32-unknown-unknown`); log with

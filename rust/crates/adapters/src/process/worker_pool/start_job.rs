@@ -11,6 +11,7 @@ use fdash_contracts::{
 use fdash_core_api::wire::plan_to_dto;
 use fdash_domain::{DomainError, DomainErrorCode, Job, JobKind, Plan, RootId};
 
+use super::compiled_forms::CompiledForms;
 use super::options::WorkerPoolOptions;
 use super::plugin_jobs::{download_job, hello, plugin_code, sandbox, task_job, texts};
 use super::write_files::WriteFileContents;
@@ -108,17 +109,25 @@ pub(super) fn plugin_job(
     request: &WorkerStartRequest,
     roots: &[WorkerRoot],
     options: &WorkerPoolOptions,
+    compiled: &CompiledForms,
 ) -> Option<WorkerJob> {
     let job = &request.job;
     let plugins = options.plugins.as_ref()?;
     match job.kind {
         JobKind::PluginTask => {
             let (task, launch) = (job.task.as_ref()?, request.plugin_task.as_ref()?);
-            Some(task_job(job, task, launch, roots.to_vec(), plugins))
+            Some(task_job(
+                job,
+                task,
+                launch,
+                roots.to_vec(),
+                plugins,
+                compiled,
+            ))
         }
         JobKind::Download => {
             let launch = request.download.as_ref()?;
-            Some(download_job(job, launch, roots.to_vec(), plugins))
+            Some(download_job(job, launch, roots.to_vec(), plugins, compiled))
         }
         _ => None,
     }
@@ -131,6 +140,7 @@ pub(super) fn plan_job(
     roots: &[WorkerRoot],
     (recorded_steps, more): (Vec<WorkerRecordedStep>, bool),
     options: &WorkerPoolOptions,
+    compiled: &CompiledForms,
     process: &dyn ManagedProcess,
 ) -> (WorkerJob, WriteFileContents) {
     let (contents, write_file_streams) = WriteFileContents::open(plan, process);
@@ -141,7 +151,7 @@ pub(super) fn plan_job(
         plan: plan_to_dto(plan, None),
         write_file_streams,
         roots: roots.to_vec(),
-        plugins: launch.map_or_else(Vec::new, |(launch, _)| plugin_code(launch)),
+        plugins: launch.map_or_else(Vec::new, |(launch, _)| plugin_code(launch, compiled)),
         sandbox: launch.map(|(_, options)| sandbox(options)),
         hello: launch.map(|(_, options)| hello!(WorkerJobPlanHello, options)),
         caller: launch.map(|(launch, _)| to_runtime_caller(&launch.caller)),

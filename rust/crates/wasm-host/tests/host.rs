@@ -2,6 +2,7 @@
 //! core played by the test.
 
 #![expect(
+    clippy::panic,
     clippy::unwrap_used,
     reason = "a test runs the host on a thread and fails with a panic"
 )]
@@ -14,14 +15,20 @@ use std::time::Duration;
 use bytes::Bytes;
 use fdash_application::ports::{LinkEvent, MessageTransport, OutgoingStream};
 use fdash_application::testing::{InMemoryTransport, transport_pair};
+use fdash_os::compiled_plugin::CacheKey;
 use fdash_wasm_host::{Ended, HostOptions, run};
 
-const TEST_PLUGIN: &[u8] = include_bytes!("../../../../tooling/wasm-test-plugin/plugin.wasm");
+mod compiled;
+
+use compiled::{compiled, test_plugin};
+
 /// A component that has nothing.
 const EMPTY: &[u8] = b"\0asm\x0d\0\x01\0";
 /// A component that only imports an empty instance `wasi:cli/environment@0.2.0`.
 const WASI: &[u8] =
     b"\0asm\x0d\0\x01\0\x07\x03\x01\x42\0\x0a\x1f\x01\0\x1awasi:cli/environment@0.2.0\x05\0";
+/// The file of the compiled plugin.
+const FILE_NAME: &str = "plugin";
 const MEMORY: usize = 64 << 20;
 const PATIENCE: Duration = Duration::from_secs(60);
 
@@ -57,7 +64,7 @@ impl MessageTransport for Unread {
 impl Core {
     fn start(
         memory_bytes: usize,
-        load: impl Fn() -> Result<Vec<u8>, String> + Send + 'static,
+        compiled: &[u8],
         link: impl FnOnce(InMemoryTransport) -> Arc<dyn MessageTransport>,
     ) -> Self {
         let [(core, mut events), (plugin, arriving)] = transport_pair();
@@ -72,21 +79,37 @@ impl Core {
             memory_bytes,
         };
         let link = link(plugin);
-        let plugin = thread::spawn(move || run(options, load, link, arriving));
-        Self {
+        let key = CacheKey::new([7; 32]).of_file(FILE_NAME);
+        let mut file = key.seal(compiled).to_vec();
+        file.extend_from_slice(compiled);
+        let read = move |name: &str| match name {
+            FILE_NAME => Ok(file.clone()),
+            _ => Err("no such file".to_owned()),
+        };
+        let plugin = thread::spawn(move || run(options, read, link, arriving));
+        let core = Self {
             link: core,
             said,
             plugin,
-        }
+        };
+        core.name_file(FILE_NAME, &key.to_hex());
+        core
     }
 
-    fn with(wasm: &'static [u8]) -> Self {
-        Self::start(MEMORY, || Ok(wasm.to_vec()), |link| Arc::new(link))
+    fn with(compiled: &[u8]) -> Self {
+        Self::start(MEMORY, compiled, |link| Arc::new(link))
+    }
+
+    /// Where the compiled plugin is.
+    fn name_file(&self, file: &str, key: &str) {
+        self.say(&format!(
+            r#"{{"jsonrpc":"2.0","method":"$/compiled","params":{{"file":"{file}","key":"{key}"}}}}"#
+        ));
     }
 
     /// The test plugin after its handshake.
     fn ready() -> Self {
-        let core = Self::with(TEST_PLUGIN);
+        let core = Self::with(test_plugin());
         let hello = core.answer("lifecycle.hello", &hello("test"));
         assert_eq!(
             hello,
@@ -108,7 +131,7 @@ impl Core {
 
     fn next(&self) -> String {
         loop {
-            if let LinkEvent::Message(message) = self.said.recv_timeout(PATIENCE).unwrap() {
+            if let LinkEvent::Message(message, ..) = self.said.recv_timeout(PATIENCE).unwrap() {
                 return message.to_text();
             }
         }
@@ -304,7 +327,7 @@ fn a_call_that_breaks_the_rules_is_refused_and_the_link_stays() {
 
 #[test]
 fn before_the_handshake_nothing_runs() {
-    let core = Core::with(TEST_PLUGIN);
+    let core = Core::with(test_plugin());
     let early = core.answer("commands.invoke", &command("echo"));
     assert!(early.contains("The plugin is not loaded yet"), "{early}");
     let other = core.answer("lifecycle.hello", &hello("other"));
@@ -319,30 +342,49 @@ fn before_the_handshake_nothing_runs() {
 #[test]
 fn a_file_that_cannot_run_here_is_named_in_the_answer() {
     let of = |core: Core| core.answer("lifecycle.hello", &hello("test"));
-    let text = of(Core::with(b"no component"));
-    assert!(
-        text.contains(
-            "The server entry failed to load: The file is not a valid WebAssembly component"
-        ),
-        "{text}"
-    );
-    let wasi = of(Core::with(WASI));
+    let wasi = of(Core::with(&compiled(WASI)));
     assert!(
         wasi.contains("fdash does not offer: wasi:cli/environment@0.2.0 (build for"),
         "{wasi}"
     );
-    let empty = of(Core::with(EMPTY));
+    let empty = of(Core::with(&compiled(EMPTY)));
     assert!(
         empty.contains("The component must export fdash:plugin/lifecycle@0.5.0")
             && empty.contains("it exports none of them"),
         "{empty}"
     );
-    let gone = Core::start(MEMORY, || Err("no such file".into()), |link| Arc::new(link));
-    let gone = of(gone);
-    assert!(
-        gone.contains("The server entry failed to load: no such file"),
-        "{gone}"
-    );
+}
+
+#[test]
+fn only_the_file_that_the_core_wrote_is_loaded() {
+    let key = CacheKey::new([7; 32]).of_file(FILE_NAME).to_hex();
+    let foreign = CacheKey::new([8; 32]).of_file(FILE_NAME).to_hex();
+    for (file, key, why) in [
+        ("other", &key, "no such file"),
+        (
+            FILE_NAME,
+            &foreign,
+            "The compiled plugin was changed by another program",
+        ),
+    ] {
+        let core = Core::with(test_plugin());
+        core.name_file(file, key);
+        let answer = core.answer("lifecycle.hello", &hello("test"));
+        let why = format!("The server entry failed to load: {why}");
+        assert!(answer.contains(&why), "{answer}");
+    }
+    // Sealed by the core, but not what wasmtime compiled.
+    let core = Core::with(b"no machine code");
+    let answer = core.answer("lifecycle.hello", &hello("test"));
+    assert!(answer.contains("failed to load"), "{answer}");
+}
+
+#[test]
+fn a_file_without_a_right_key_breaks_the_link() {
+    let core = Core::with(test_plugin());
+    core.name_file(FILE_NAME, "short");
+    let ended = core.ended();
+    assert!(matches!(ended, Ended::BrokenLink(_)), "{ended:?}");
 }
 
 #[test]
@@ -376,8 +418,7 @@ fn a_message_of_another_protocol_ends_the_plugin() {
 
 #[test]
 fn a_plugin_gets_no_more_memory_than_its_limit() {
-    let load = || Ok(TEST_PLUGIN.to_vec());
-    let core = Core::start(1 << 16, load, |link| Arc::new(link));
+    let core = Core::start(1 << 16, test_plugin(), |link| Arc::new(link));
     let answer = core.answer("lifecycle.hello", &hello("test"));
     assert!(
         answer.contains("the plugin needs more memory than its limit of 0 MB"),
@@ -387,8 +428,7 @@ fn a_plugin_gets_no_more_memory_than_its_limit() {
 
 #[test]
 fn a_plugin_that_floods_the_core_ends() {
-    let load = || Ok(TEST_PLUGIN.to_vec());
-    let core = Core::start(MEMORY, load, |link| Arc::new(Unread(link)));
+    let core = Core::start(MEMORY, test_plugin(), |link| Arc::new(Unread(link)));
     core.answer("lifecycle.hello", &hello("test"));
     core.call("tasks.run", &task("hash", FILE));
     let reason = "the plugin sends messages faster than fdash reads them";

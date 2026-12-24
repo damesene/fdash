@@ -3,6 +3,7 @@
 //! handshake, messages and errors.
 
 mod calls;
+mod compiler;
 mod component;
 mod engine;
 mod host;
@@ -13,4 +14,5 @@ mod streams;
 mod values;
 mod wit_error;
 
+pub use compiler::{compatibility, run_compiler};
 pub use host::{Ended, HostOptions, run};

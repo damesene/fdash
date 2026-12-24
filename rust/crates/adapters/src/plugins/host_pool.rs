@@ -1,5 +1,7 @@
 //! Counterpart of `packages/adapters-node/src/plugins/fork-plugin-host-pool.ts`.
 
+mod options;
+
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::ffi::OsStr;
@@ -9,67 +11,30 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use fdash_application::plugins::PluginStoreAccess;
 use fdash_application::ports::{
-    KillSignal, Logger, PluginGuestAnswer, PluginHelloAnswer, PluginHostCall, PluginHostEvent,
-    PluginHostListener, PluginHostPool, PluginHostSpec, ProcessLauncher, ProcessPermissions,
-    ProcessSpec, Program,
+    KillSignal, PluginGuestAnswer, PluginHelloAnswer, PluginHostCall, PluginHostEvent,
+    PluginHostListener, PluginHostPool, PluginHostSpec, ProcessPermissions, ProcessSpec, Program,
 };
-use fdash_contracts::plugin_host_args;
 use fdash_contracts::plugin_runtime::{LifecycleDeactivateParams, RunContext};
+use fdash_contracts::{CompiledPlugin, plugin_host_args};
 use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::Json;
 use futures_util::future::join_all;
 use tokio::task::spawn_blocking;
 use tokio::time::timeout;
 
+use super::compiled_plugins::CompileFor;
 use super::leftover_hosts::HostOwner;
 use super::plugin_package_digest;
 use super::plugin_process::{Imports, PluginProcess, PluginProcessEvent};
-use super::wasm_program::{WasmProgram, plugin_program};
-use crate::process::SandboxHello;
+use super::wasm_program::plugin_program;
+
+pub use options::{PluginHostPoolOptions, TrustedWorkerPlugin};
 
 /// The capability a host started with `--allow-worker` offers in addition (ADR-0034).
 const WASM_THREADS: &str = "wasm.threads";
 /// How long a killed host may take to be gone.
 const KILLED_GRACE: Duration = Duration::from_secs(3);
-
-#[derive(Debug, Clone)]
-pub struct PluginHostPoolOptions {
-    pub launcher: Arc<dyn ProcessLauncher>,
-    /// The plugin host entry (`apps/plugin-host/dist/main.js`).
-    pub host_entry: String,
-    /// Runs WebAssembly plugins; without it they run in Node too.
-    pub wasm: Option<WasmProgram>,
-    /// Extra runtime flags, for example a resolution condition when running from sources.
-    pub runtime_args: Vec<String>,
-    /// Locations the host's own code needs to read (its app and dependencies).
-    pub host_read_paths: Vec<String>,
-    /// What the host announces in `hello` (ADR-0020).
-    pub hello: SandboxHello,
-    pub logger: Arc<dyn Logger>,
-    /// Serves the plugins' `kv` and `settings` host imports.
-    pub store: Arc<dyn PluginStoreAccess>,
-    /// Longest wait for the plugin's answer to `hello`, loading included.
-    pub handshake_timeout: Duration,
-    /// After `deactivate` and closing the link, how long until SIGTERM, and again until SIGKILL.
-    pub stop_grace: Duration,
-    /// Built-in plugins whose host may start worker threads (ADR-0034, codec choice: `wasm-vips` is
-    /// built with threads). Only an exact match gets `--allow-worker` and the capability
-    /// `wasm.threads`; nothing a manifest says grants it.
-    pub trusted_worker_plugins: Vec<TrustedWorkerPlugin>,
-    /// Told to the hosts, so that a later start finds those this process leaves behind.
-    pub owner: Option<HostOwner>,
-}
-
-/// A built-in plugin the core lets start worker threads.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TrustedWorkerPlugin {
-    pub plugin_id: String,
-    /// [`plugin_package_digest`] of the package fdash shipped, taken at startup from the application
-    /// folder.
-    pub sha256: String,
-}
 
 /// One plugin host process per plugin (brief 8.4), started through `ProcessLauncher` with the Node
 /// permission model (ADR-0003): read access to the host code and the plugin's folder, no writes, no
@@ -191,10 +156,23 @@ impl ChildPluginHostPool {
         Ok(host)
     }
 
+    /// Compiles a WebAssembly plugin that is not compiled yet; `None` for another.
+    async fn compiled(
+        &self,
+        spec: &PluginHostSpec,
+        purpose: CompileFor,
+    ) -> Result<Option<CompiledPlugin>, DomainError> {
+        match &self.options.wasm {
+            Some(wasm) => wasm.compiled(spec, purpose).await,
+            None => Ok(None),
+        }
+    }
+
     fn process_spec(&self, spec: &PluginHostSpec, may_start_workers: bool) -> ProcessSpec {
         let options = &self.options;
         let mut args = plugin_args(&spec.plugin_id, &spec.location, &spec.server_entry);
         args.extend(options.owner.as_ref().map(HostOwner::argument));
+        let wasm = options.wasm.as_ref().map(|wasm| &wasm.program);
         let node = || Program::Node {
             entry: options.host_entry.clone(),
             runtime_args: options.runtime_args.clone(),
@@ -204,7 +182,7 @@ impl ChildPluginHostPool {
                 may_start_workers,
             )),
         };
-        let (program, args) = plugin_program(options.wasm.as_ref(), &spec.server_entry, args, node);
+        let (program, args) = plugin_program(wasm, &spec.server_entry, args, node);
         ProcessSpec {
             program,
             args,
@@ -291,10 +269,18 @@ impl PluginHostPool for ChildPluginHostPool {
         *own.unwrap_or_else(PoisonError::into_inner) = Some(listener);
     }
 
+    async fn prepare(&self, spec: &PluginHostSpec) -> Result<(), DomainError> {
+        self.compiled(spec, CompileFor::Later).await.map(drop)
+    }
+
     async fn activate(&self, spec: &PluginHostSpec) -> Result<PluginHelloAnswer, DomainError> {
         self.kill(&spec.plugin_id).await;
         let has_threads = self.may_start_workers(spec).await;
+        let compiled = self.compiled(spec, CompileFor::Use).await?;
         let host = self.start(spec, has_threads)?;
+        if let Some(compiled) = compiled {
+            host.process.name_compiled(&compiled);
+        }
         let mut hello = self.options.hello.clone();
         if has_threads {
             hello.capabilities.push(WASM_THREADS.to_owned());

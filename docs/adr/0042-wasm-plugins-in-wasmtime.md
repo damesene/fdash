@@ -41,6 +41,7 @@ open until the measurement (below).
      wasmtime's version and settings. Another package or another fdash therefore never finds an old file.
    - The file begins with an HMAC-SHA256 over that name and the bytes. The plugin process gets the key over its link,
      checks, and loads the very bytes it checked, never the file again.
+     The server's own key never leaves it: each file has a key of its own, derived from it and the name.
    - Whatever does not match is not loaded: it is compiled again and replaced, with a warning.
    - **The key is random, made at each start of the server, and lives only in its memory** (owner 2026-12-24, on
      condition that the measurement shows a short compile). Files from before a restart can no longer be checked, so the
@@ -158,6 +159,17 @@ memory of the server's process.
 The sandbox changes as well. Today a hole in the Wasm runtime still meets Node's permission model. The wasmtime
 process is native and has the rights of the server's user, so an escape from wasmtime reaches what fdash reaches. On
 Linux the process could give up file and network access before it loads the plugin (Landlock, seccomp); this was not tried.
+
+## As built
+
+The host, the compiler and the cache are in the Rust core (docs/architecture/wasm-plugins.md, "In the Rust core").
+Besides the decisions above:
+
+- The executable grew from 17.2 to 30.0 MB on Windows (17,186,304 to 30,002,688 bytes, before the cache).
+  `tooling/release` refuses one above 33 MB.
+- Compiling is limited to five minutes and 256 MiB of output. The compiler's memory has no limit.
+- The background compile starts two seconds after the server, at a lower priority of the system.
+- A job is not started before its plugins are compiled; when one does not compile, the job fails.
 
 ## Alternatives considered
 

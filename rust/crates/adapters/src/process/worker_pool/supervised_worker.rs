@@ -7,10 +7,9 @@ use fdash_application::ports::{
     StartedProcess, WorkerEvent, WorkerExitReason, WorkerLogLine, WorkerStartRequest,
 };
 use fdash_contracts::{
-    Contract as _, SupervisorToWorker, SupervisorToWorkerIntentsRecorded,
-    SupervisorToWorkerRecordedSteps, WORKER_PROTOCOL_VERSION, Wire as _, WorkerRecordedStep,
-    WorkerRoot, WorkerToSupervisor, WorkerToSupervisorLog, announced_worker_protocol_version,
-    incompatible_worker_protocol_details,
+    Contract as _, SupervisorToWorker, SupervisorToWorkerIntentsRecorded, WORKER_PROTOCOL_VERSION,
+    Wire as _, WorkerRoot, WorkerToSupervisor, WorkerToSupervisorLog,
+    announced_worker_protocol_version, incompatible_worker_protocol_details,
 };
 use fdash_core_api::wire::{progress_from_dto, question_from_dto, step_from_dto};
 use fdash_domain::{DomainError, DomainErrorCode, JobId, JobStep, JobStepStatus};
@@ -18,6 +17,7 @@ use fdash_json::{Json, from_integer};
 use tokio::time::{Instant, sleep_until};
 
 use super::announced_partials::AnnouncedPartials;
+use super::compiled_forms::CompiledForms;
 use super::download_stream::DownloadStream;
 use super::handle::{Command, WorkerLink};
 use super::messages::{answer_message, log_level, step_started, steps_intended, worker_result};
@@ -25,11 +25,12 @@ use super::options::WorkerPoolOptions;
 use super::plugin_jobs::serve_store_request;
 use super::recorded_steps::RecordedStepPager;
 use super::spawn_worker;
-use super::start_job::{plan_job, plugin_job};
+use super::start_job::plugin_job;
 use super::stop::{Escalation, WorkerStop};
 
 mod exit;
 mod failures;
+mod start;
 
 /// One job's worker process under supervision (brief 7.1, 7.3, 7.4): checks every message, enforces
 /// the heartbeat timeout and the cancel escalation, pages recorded steps on request, and removes the
@@ -41,6 +42,7 @@ pub(super) struct SupervisedWorker {
     options: Arc<WorkerPoolOptions>,
     request: WorkerStartRequest,
     roots: Vec<WorkerRoot>,
+    compiled: CompiledForms,
     link: WorkerLink,
     stop: WorkerStop,
     partials: AnnouncedPartials,
@@ -70,6 +72,7 @@ impl SupervisedWorker {
             options,
             request,
             roots,
+            compiled: CompiledForms::new(),
             link,
             stop: WorkerStop::default(),
             heartbeat: None,
@@ -196,7 +199,7 @@ impl SupervisedWorker {
                 if std::mem::replace(&mut self.is_ready, true) {
                     return Err(protocol_error("The worker announced itself twice"));
                 }
-                match plugin_job(&self.request, &self.roots, &self.options) {
+                match plugin_job(&self.request, &self.roots, &self.options, &self.compiled) {
                     Some(job) => {
                         self.start(job, process);
                     }
@@ -276,30 +279,6 @@ impl SupervisedWorker {
     fn hand_on(&self, file: Option<Box<dyn IncomingStream>>) {
         if let Some(file) = file {
             self.link.emit(WorkerEvent::Download(file));
-        }
-    }
-
-    /// Sends `start` with the first page of recorded steps (F-07), and the others as they are read.
-    fn send_recorded(
-        &mut self,
-        page: Result<(Vec<WorkerRecordedStep>, bool), DomainError>,
-        process: &Arc<dyn ManagedProcess>,
-    ) {
-        let page = match page {
-            Ok(page) => page,
-            Err(error) => return self.fail_job(error, process),
-        };
-        if self.is_started {
-            let (steps, more) = page;
-            let page = SupervisorToWorkerRecordedSteps { steps, more };
-            send(&**process, &SupervisorToWorker::RecordedSteps(page));
-        } else if let Some(plan) = &self.request.job.plan {
-            self.is_started = true;
-            let (request, roots) = (&self.request, &self.roots);
-            let (job, contents) = plan_job(request, plan, roots, page, &self.options, &**process);
-            if self.start(job, process) {
-                contents.send(Arc::clone(&self.options.logger), self.job_id().clone());
-            }
         }
     }
 

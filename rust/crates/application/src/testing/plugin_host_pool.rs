@@ -25,6 +25,9 @@ type GuestResult = Result<PluginGuestAnswer, DomainError>;
 /// calls with what [`FakePluginHostPool::answer_with`] set, and lets the test crash a host.
 #[derive(Default)]
 pub struct FakePluginHostPool {
+    pub prepared: Recording<String>,
+    /// Preparing this plugin fails.
+    pub unprepared: Mutex<Option<String>>,
     pub activated: Recording<String>,
     pub released: Recording<String>,
     pub killed: Recording<String>,
@@ -118,6 +121,15 @@ impl FakePluginHostPool {
 impl PluginHostPool for FakePluginHostPool {
     fn on_event(&self, listener: PluginHostListener) {
         *lock(&self.listener) = Some(listener);
+    }
+
+    async fn prepare(&self, spec: &PluginHostSpec) -> Result<(), DomainError> {
+        let id = &spec.plugin_id;
+        self.prepared.push(id.clone());
+        if lock(&self.unprepared).as_ref() == Some(id) {
+            return Err(plugin_error(id, "Not prepared"));
+        }
+        Ok(())
     }
 
     async fn activate(&self, spec: &PluginHostSpec) -> Hello {

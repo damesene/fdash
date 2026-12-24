@@ -93,6 +93,12 @@ pub trait PluginHostPool: fmt::Debug + Send + Sync {
     /// Receives events of every host. Set once by the coordinator.
     fn on_event(&self, listener: PluginHostListener);
 
+    /// Does now what would make the first [`Self::activate`] of the plugin wait, and starts nothing. Errors
+    /// are those of `activate`.
+    async fn prepare(&self, _spec: &PluginHostSpec) -> Result<(), DomainError> {
+        Ok(())
+    }
+
     /// Loads the plugin into a host (starting one when needed), exchanges `hello` and `helloReply`,
     /// and answers the plugin's reply. The plugin's own `activate` is the coordinator's next call.
     /// Errors: `PLUGIN_ERROR` when the host cannot start, the plugin cannot be loaded or the handshake

@@ -3,6 +3,7 @@
 mod announced_partials;
 mod cleanup_worker;
 mod cleanups;
+mod compiled_forms;
 mod download_stream;
 mod handle;
 mod leftover_workers;
@@ -40,6 +41,7 @@ pub use options::{
 
 use cleanup_worker::{cleanup_job, run_cleanup_worker};
 use cleanups::{CleanupWork, Cleanups, SearchGroup, search_of, second_search_of};
+use compiled_forms::{CompiledForms, Uncompiled};
 use handle::worker_channel;
 use leftover_workers::LeftoverWorkers;
 use start_job::roots_of;
@@ -151,10 +153,12 @@ impl WorkerPool for ProcessWorkerPool {
     fn start(&self, request: WorkerStartRequest) -> Result<StartedWorker, DomainError> {
         let roots = roots_of(&request, &self.options)?;
         let (started, link) = worker_channel();
+        let wasm = self.options.plugins.as_ref();
+        let uncompiled = Uncompiled::of(&request, wasm.and_then(|plugins| plugins.wasm.as_ref()));
         let worker = SupervisedWorker::new(Arc::clone(&self.options), request, roots, link);
         let job = worker.job_id().clone();
         let gates = self.cleanups.gates_of(&job);
-        if gates.is_empty() && !self.leftovers.may_have(&job) {
+        if gates.is_empty() && !self.leftovers.may_have(&job) && uncompiled.is_none() {
             let process = worker.spawn()?;
             tokio::spawn(worker.supervise(process));
         } else {
@@ -162,6 +166,10 @@ impl WorkerPool for ProcessWorkerPool {
             let opened = async move {
                 Gate::all_opened(gates).await;
                 leftovers.gone(&job).await;
+                match uncompiled {
+                    Some(uncompiled) => uncompiled.compiled().await,
+                    None => Ok(CompiledForms::new()),
+                }
             };
             tokio::spawn(start_when_open(opened, worker));
         }

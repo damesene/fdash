@@ -31,15 +31,15 @@ pub enum Ended {
     Failed(String),
 }
 
-/// Runs a plugin and answers why it ended. `load` reads the component at the handshake; what it says when it
-/// fails goes to the core.
+/// Runs a plugin and answers why it ended. `read` reads the file of the compiled component, which the core
+/// names before the handshake; what it says when it fails goes to the core.
 ///
 /// The plugin has a thread of its own, and this one watches the link: a plugin in an endless loop never gives
 /// its thread back, but this still returns with the end of the link. The caller must end the process then, and
 /// the thread with it.
 pub fn run(
     options: HostOptions,
-    load: impl Fn() -> Result<Vec<u8>, String> + Send + 'static,
+    read: impl Fn(&str) -> Result<Vec<u8>, String> + Send + 'static,
     link: Arc<dyn MessageTransport>,
     events: LinkEvents,
 ) -> Ended {
@@ -47,7 +47,7 @@ pub fn run(
     let (tell, ended) = oneshot::channel();
     let plugin = move || {
         let ended = match runtime() {
-            Ok(runtime) => runtime.block_on(serve(options, Box::new(load), link, forwarded)),
+            Ok(runtime) => runtime.block_on(serve(options, Box::new(read), link, forwarded)),
             Err(error) => failed(&error),
         };
         // Nobody listens when the link has ended before.
@@ -62,11 +62,11 @@ pub fn run(
     }
 }
 
-fn runtime() -> io::Result<Runtime> {
+pub(crate) fn runtime() -> io::Result<Runtime> {
     Builder::new_current_thread().build()
 }
 
-fn failed(error: &io::Error) -> Ended {
+pub(crate) fn failed(error: &io::Error) -> Ended {
     Ended::Failed(format!("the plugin process does not start: {error}"))
 }
 

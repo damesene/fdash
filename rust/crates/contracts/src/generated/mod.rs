@@ -4,6 +4,7 @@
 mod bookmarks;
 mod command_categories;
 mod common;
+mod compiler_protocol;
 mod config;
 mod define_user_data;
 mod desktop_channel;
@@ -47,6 +48,7 @@ mod ws;
 pub use bookmarks::*;
 pub use command_categories::*;
 pub use common::*;
+pub use compiler_protocol::*;
 pub use config::*;
 pub use define_user_data::*;
 pub use desktop_channel::*;

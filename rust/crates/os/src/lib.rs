@@ -5,5 +5,6 @@ compile_error!(
     "the Rust core runs on Linux and Windows only (docs/progress/rust-plan.md, section 2)"
 );
 
+pub mod compiled_plugin;
 pub mod fs;
 pub mod process;

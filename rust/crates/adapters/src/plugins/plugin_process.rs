@@ -1,5 +1,6 @@
 //! Counterpart of `packages/adapters-node/src/plugins/plugin-host-process.ts`.
 
+mod compiled;
 mod host_imports;
 mod job_calls;
 mod link;

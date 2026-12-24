@@ -40,7 +40,10 @@ export const RUST_CRATES: readonly CrateRule[] = [
     thirdParty: ["base64", "bytes", "futures-util", "serde_json", "sha2", "tokio"],
     development: ["insta"],
   }),
-  crate("os", { thirdParty: ["libc", "rustix", "windows-sys"], development: ["tempfile"] }),
+  crate("os", {
+    thirdParty: ["hmac", "libc", "rustix", "sha2", "wasmtime", "windows-sys"],
+    development: ["tempfile"],
+  }),
   crate("adapters", {
     workspace: ["application", "contracts", "core-api", "domain", "json", "os"],
     thirdParty: [
@@ -69,7 +72,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
     development: ["tempfile", "tokio"],
   }),
   crate("wasm-host", {
-    workspace: ["application", "contracts", "json"],
+    workspace: ["application", "contracts", "json", "os"],
     thirdParty: ["bytes", "futures-util", "tokio", "wasmtime"],
   }),
   crate("server", {

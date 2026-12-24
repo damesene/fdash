@@ -12,12 +12,20 @@ use fdash_wasm_host::{Ended, HostOptions, run};
 use crate::{EXIT_USAGE, fail};
 
 /// `EX_SOFTWARE` of `sysexits.h`: the plugin has ended itself.
-const EXIT_CRASHED: u8 = 70;
+pub(crate) const EXIT_CRASHED: u8 = 70;
 /// How long the last messages may take to be written, for example what the plugin logged before it trapped.
 const EXIT_GRACE: Duration = Duration::from_secs(2);
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the plugin's process reads its one file, once"
+)]
+fn read(file: &str) -> Result<Vec<u8>, String> {
+    std::fs::read(file).map_err(|error| error.to_string())
+}
+
 /// Runs the plugin. Returning ends the process and every thread of it, also one in an endless loop.
-pub(crate) fn run_plugin(args: WasmPluginArgs) -> ExitCode {
+pub(crate) fn run_plugin(args: &WasmPluginArgs) -> ExitCode {
     let (link, events) = match connect_to_parent() {
         Ok(connected) => connected,
         Err(error) => {
@@ -31,8 +39,7 @@ pub(crate) fn run_plugin(args: WasmPluginArgs) -> ExitCode {
         plugin_id: args.plugin.plugin_id.clone(),
         memory_bytes: megabytes.saturating_mul(1 << 20),
     };
-    let load = move || args.read_entry().map_err(|error| error.to_string());
-    let reason = match run(options, load, Arc::clone(&link) as _, events) {
+    let reason = match run(options, read, Arc::clone(&link) as _, events) {
         Ended::LinkClosed => return ExitCode::SUCCESS,
         Ended::BrokenLink(problem) => format!("the link is broken: {problem}"),
         Ended::Trapped(reason) => format!("the WebAssembly plugin trapped: {reason}"),

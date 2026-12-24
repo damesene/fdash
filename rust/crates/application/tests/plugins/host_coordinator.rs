@@ -76,6 +76,20 @@ fn activates_a_plugin_on_its_first_call() {
 }
 
 #[test]
+fn prepares_enabled_plugins_and_goes_on_after_a_failure() {
+    let Setup { plugins, hosts } = setup();
+    *hosts.pool.unprepared.lock().unwrap() = Some("echo".to_owned());
+    let ids = ["echo", "unknown", "other"].map(String::from);
+    hosts.tasks.run(hosts.coordinator.prepare(&ids));
+    assert_eq!(hosts.pool.prepared.all(), ["echo", "other"]);
+    assert_eq!(hosts.pool.activated.all(), Vec::<String>::new());
+    let records = plugins.logger.records.all();
+    let messages: Vec<_> = records.iter().map(|record| &*record.message).collect();
+    let message = "A plugin could not be prepared for its first use";
+    assert_eq!(messages, [message]);
+}
+
+#[test]
 fn starts_a_host_once_for_concurrent_first_calls() {
     let Setup { hosts, .. } = setup();
     let calls = join3(hosts.call("echo"), hosts.call("echo"), hosts.call("echo"));

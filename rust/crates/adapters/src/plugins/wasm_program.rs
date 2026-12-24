@@ -2,8 +2,7 @@
 //! its own executable in another mode (ADR-0042).
 
 use std::ffi::OsString;
-use std::path::Path;
-use std::{fs, io};
+use std::path::{Path, PathBuf};
 
 use fdash_application::ports::Program;
 use fdash_contracts::{PluginHostArgs, parse_plugin_host_args, plugin_host_args};
@@ -27,6 +26,20 @@ pub struct WasmPluginArgs {
     pub max_megabytes: u64,
 }
 
+impl WasmProgram {
+    /// Whether it runs a plugin with this server entry.
+    pub(super) fn runs(entry: &str) -> bool {
+        entry.strip_suffix(".wasm").is_some()
+    }
+}
+
+/// The file of a plugin's server entry.
+pub(super) fn entry_file(location: &str, entry: &str) -> PathBuf {
+    let mut file = Path::new(location).to_owned();
+    file.extend(entry.split('/'));
+    file
+}
+
 /// The program and all arguments of a plugin process. Without `wasm`, `node` runs every plugin.
 pub(super) fn plugin_program(
     wasm: Option<&WasmProgram>,
@@ -34,7 +47,7 @@ pub(super) fn plugin_program(
     mut args: Vec<String>,
     node: impl FnOnce() -> Program,
 ) -> (Program, Vec<String>) {
-    match wasm.filter(|_| entry.strip_suffix(".wasm").is_some()) {
+    match wasm.filter(|_| WasmProgram::runs(entry)) {
         Some(wasm) => {
             args.push(format!("{MEMORY}{}", wasm.max_megabytes));
             (Program::Executable(wasm.executable.clone()), args)
@@ -59,17 +72,6 @@ impl WasmPluginArgs {
             plugin: parse_plugin_host_args(arguments)?,
             max_megabytes: megabytes.parse().ok()?,
         })
-    }
-
-    /// Reads the component. It blocks.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the plugin's process reads its one file, once"
-    )]
-    pub fn read_entry(&self) -> io::Result<Vec<u8>> {
-        let mut file = Path::new(&self.plugin.location).to_owned();
-        file.extend(self.plugin.entry.split('/'));
-        fs::read(file)
     }
 }
 
