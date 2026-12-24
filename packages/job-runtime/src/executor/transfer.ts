@@ -64,7 +64,7 @@ async function transferItem(work: Transfer, item: Item): Promise<Result<void, Do
   const named = await state.names.decide(item.from, item.requested);
   if (!named.ok) return named;
   // The user skipped a name the target cannot store (G45); the scan did not count it.
-  if (named.value.action === "skip") return skip(work, item, item.requested, undefined);
+  if (named.value.action === "skip") return skip(work, item, item.requested, undefined, "skipped");
   if (source.value.kind === "directory") {
     return transferDirectory(work, item, source.value, named.value.to, false);
   }
@@ -87,7 +87,7 @@ async function transferLeaf(
       ? await state.conflicts.decide(entry, to, mode)
       : ok({ action: "write", to, overwrite: false });
   if (!decision.ok) return decision;
-  if (decision.value.action === "skip") return skip(work, item, to, entry);
+  if (decision.value.action === "skip") return skip(work, item, to, entry, decision.value.end);
   const { overwrite, existing } = decision.value;
   const target = { to: decision.value.to, asked: to, overwrite };
   return state.window.add({
@@ -129,7 +129,7 @@ async function transferDirectory(
   const decision = await state.conflicts.decide(entry, to, mode);
   if (!decision.ok) return decision;
   if (decision.value.action === "skip") {
-    return skip(work, item, to, undefined);
+    return skip(work, item, to, undefined, decision.value.end);
   }
   const { to: target, existing } = decision.value;
   if (mode === "move" && (await state.input.roots.sameDevice(item.from, target))) {

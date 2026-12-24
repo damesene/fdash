@@ -1,5 +1,5 @@
 import { FakeClock, InMemoryRootRegistry, InMemoryVfs, testPath as p } from "@fdash-app/application/testing";
-import type { ConflictPolicy, Operation } from "@fdash-app/domain";
+import { type ConflictPolicy, type Operation, unwrap } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
 import { type Kill, KillableJob, killsOf, treeOf } from "../test-support/killed-plan.ts";
 
@@ -15,7 +15,8 @@ const TIME = 1_700_000_000_000;
 
 function setup(files: Files) {
   const clock = new FakeClock(TIME + 100_000);
-  const root = (id: string) => new InMemoryVfs({ rootId: id as never, clock, deviceId: id });
+  const capabilities = { supportsSymlinks: true };
+  const root = (id: string) => new InMemoryVfs({ rootId: id as never, clock, deviceId: id, capabilities });
   const media = root("media");
   const other = root("other");
   const put = (path: string, content: string) => {
@@ -24,7 +25,7 @@ function setup(files: Files) {
   };
   for (const [path, content] of Object.entries(files)) put(path, content);
   const all = [media, other];
-  return { clock, all, roots: new InMemoryRootRegistry(all), put };
+  return { clock, all, media, roots: new InMemoryRootRegistry(all), put };
 }
 
 const copy = (from: string, to: string): Operation => ({ type: "copy", from: p(from), to: p(to) });
@@ -147,7 +148,65 @@ describe.each(["resume", "retry"] as const)("operations that rely on earlier one
   });
 });
 
-it("deletes a skipped item in an undisturbed run, because the plan says so", async () => {
+describe("an item the job itself could not take, in an undisturbed run", () => {
+  /** A link that leads nowhere on the other root, so it is skipped with a warning. */
+  async function withLink(files: Files, link: string) {
+    const env = setup(files);
+    unwrap(await env.media.symlink(p(link), p("/media/real")));
+    return env;
+  }
+  const skipped = (path: string) => `Skipped a link whose target is outside the target's root: ${path}`;
+  const kept = (path: string) => `Kept, because an item in it was skipped before: ${path}`;
+  const run = async (env: Awaited<ReturnType<typeof withLink>>, operations: Operation[]) =>
+    new KillableJob(env, operations, { policy: "overwrite" }).run();
+
+  it.each(["copy", "move"] as const)("is not deleted later (%s)", async (type) => {
+    const env = await withLink({ "/media/real": "r" }, "/media/link");
+    const operations = [
+      { type, from: p("/media/link"), to: p("/other/link") } as const,
+      remove("/media/link"),
+    ];
+    expect(await run(env, operations)).toEqual({
+      status: "succeeded",
+      result: { itemsSkipped: 2, warnings: [skipped("/media/link"), kept("/media/link")] },
+    });
+    expect(await treeOf(env.all)).toEqual({ "/media/link": "symlink", "/media/real": "file r" });
+  });
+
+  it("stays with its folder when that is deleted", async () => {
+    const env = await withLink({ "/media/real": "r", "/media/in/docs/a.txt": "a" }, "/media/in/docs/link");
+    const outcome = await run(env, [copy("/media/in/docs", "/other/docs"), remove("/media/in")]);
+    expect(outcome?.result.warnings).toEqual([skipped("/media/in/docs/link"), kept("/media/in")]);
+    expect(await treeOf(env.all)).toMatchObject({
+      "/media/in/docs/link": "symlink",
+      "/media/in/docs/a.txt": "file a",
+      "/other/docs/a.txt": "file a",
+    });
+  });
+
+  it("is not replaced, and what should have replaced it is not deleted either", async () => {
+    const env = await withLink({ "/media/real": "r", "/media/new/link": "new" }, "/media/link");
+    const operations = [
+      copy("/media/link", "/other/link"),
+      move("/media/new/link", "/media/link"),
+      remove("/media/new"),
+    ];
+    const outcome = await run(env, operations);
+    expect(outcome).toEqual({
+      status: "succeeded",
+      result: {
+        itemsSkipped: 3,
+        warnings: [skipped("/media/link"), kept("/media/link"), kept("/media/new")],
+      },
+    });
+    expect(await treeOf(env.all)).toMatchObject({
+      "/media/link": "symlink",
+      "/media/new/link": "file new",
+    });
+  });
+});
+
+it("deletes an item the conflict policy skipped in an undisturbed run, because the plan says so", async () => {
   const env = setup({ "/media/a.txt": "ORIGINAL", "/other/a.txt": "taken" });
   const operations = [copy("/media/a.txt", "/other/a.txt"), remove("/media/a.txt")];
   const job = new KillableJob(env, operations, { policy: "skip" });

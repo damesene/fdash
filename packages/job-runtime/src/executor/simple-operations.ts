@@ -77,7 +77,7 @@ export async function renameItem(
   }
   if (decision.value.action === "skip") {
     const { seq } = state.startStep(ref, path);
-    state.finishStep(seq, index, ref, "skipped", { source: path, target: to });
+    state.finishStep(seq, index, ref, decision.value.end, { source: path, target: to });
     state.progress.addItems(1);
     return ok();
   }
@@ -114,7 +114,7 @@ export async function deleteItem(
   const ref = stepRef(index, []);
   if (state.mustKeep(path)) {
     const { seq } = state.startStep(ref, path);
-    state.finishStep(seq, index, ref, "skipped", { source: path });
+    state.finishStep(seq, index, ref, "kept", { source: path });
     state.progress.addItems(1);
     return ok();
   }
@@ -193,7 +193,7 @@ export async function writeSmallFile(
   if (!decision.ok) return decision;
   if (decision.value.action === "skip") {
     const { seq } = state.startStep(ref, path);
-    state.finishStep(seq, index, ref, "skipped", { target: path });
+    state.finishStep(seq, index, ref, decision.value.end, { target: path });
     state.progress.addItems(1);
     return ok();
   }

@@ -134,18 +134,24 @@ A folder of a whole operation is recorded as `emptied` before its source folder 
 A controlled restart and a shutdown (`docker stop`) ask each worker to stop first
 (`WorkerHandle.stop`, at most 2 s, then SIGKILL) and store the steps it still reports.
 
-## A skipped item stays in a continued job
+## A skipped item stays
 
-A later operation of a plan may rely on an earlier one: copy `a.txt`, then delete it. In a job that
-goes on after an earlier attempt (a resume or a retry, `ExecutionInput.continues`) nothing deletes or
-replaces an item whose step was skipped, in this attempt or an earlier one (`KeptSources`): files
-changed between the attempts, so what was skipped may exist nowhere else. The delete of the item, of a
-folder that holds it or of something in it is skipped, an overwrite of it is skipped without a
-question, and a warning names the item.
+A later operation of a plan may rely on an earlier one: copy `a.txt`, then delete it. Nothing deletes or
+replaces an item that was not copied or moved (`KeptSources`). The delete of the item, of a folder that
+holds it or of something in it is skipped, an overwrite of it is skipped without a question, and a
+warning names the item. What a skipped overwrite should have put there stays at its source in the same
+way. Which skipped items count depends on the attempt:
 
-A first, undisturbed run does what the plan says: with the policy `skip`, a copy that is skipped and a
-later delete of its source remove the source, although the target holds another file. Resumed or
-retried, the same plan keeps the source.
+- **In every attempt:** what the job itself could not take, with a warning: a link that leads out of
+  the target's root, an item that is not a file, folder or link (step end `kept`, recorded as
+  `skipped`). Nobody chose that.
+- **After an earlier attempt** (a resume or a retry, `ExecutionInput.continues`): every item whose step
+  was skipped, in this attempt or an earlier one. Files changed between the attempts, so what was
+  skipped may exist nowhere else.
+
+What the user's conflict policy, answer or skipped name leaves out in a first, undisturbed run is what
+the plan says: with the policy `skip`, a copy that is skipped and a later delete of its source remove
+the source, although the target holds another file. Resumed or retried, the same plan keeps it.
 
 Limits: an item a later step moved elsewhere is not followed, nor is the same item named through
 another root or a link. A `writeFile` names no source, so its skip protects nothing. A copy recorded as

@@ -39,7 +39,7 @@ export class ExecutionState {
   readonly views: FolderViews;
   /** Marks the folder an operation writes into while its source is walked. */
   readonly markers: FolderMarkers;
-  /** Items this attempt must not delete or replace, because an earlier step skipped them. */
+  /** Items nothing may delete or replace, because an earlier step did not take them. */
   readonly kept: KeptSources;
   readonly warnings: string[] = [];
   /** Operations whose folder could not be checked against its target in the scan phase. */
@@ -162,18 +162,19 @@ export class ExecutionState {
     return folder.child(unwrap(parseEntryName(partialFileName(this.input.jobId, seq))));
   }
 
+  /** `kept`: skipped by the job itself, not by the conflict policy, so its source must stay. */
   finishStep(
     seq: number,
     operationIndex: number,
     ref: StepRef,
-    status: JobStepStatus,
+    end: JobStepStatus | "kept",
     paths: { readonly source?: VfsPath; readonly target?: VfsPath },
     bytes = 0,
   ): void {
-    if (status === "skipped") {
-      this.itemsSkipped += 1;
-      this.kept.skipped(ref);
-    }
+    const status = end === "kept" ? "skipped" : end;
+    if (status === "skipped") this.itemsSkipped += 1;
+    if (end === "kept") this.kept.keep(ref);
+    if (end === "skipped") this.kept.skipped(ref);
     const step: JobStep = {
       seq,
       operationIndex,

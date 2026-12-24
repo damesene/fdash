@@ -15,7 +15,7 @@ import {
  * How a step ran: `renamed` in one go, `copied` (a move then still has to `finish`), or `skipped`
  * because the target cannot hold the item (the step has warned about it).
  */
-export type StepEnd = "renamed" | "copied" | "skipped";
+export type StepEnd = "renamed" | "copied" | "kept";
 
 /** Whether anything of a folder stayed in place: then its source must not be removed. */
 export interface Tally {
@@ -61,7 +61,7 @@ export interface StepWindowHost {
     seq: number,
     operationIndex: number,
     ref: StepRef,
-    status: "done" | "skipped",
+    end: "done" | "kept",
     paths: StepPaths,
     bytes: number,
   ): void;
@@ -177,11 +177,10 @@ export class StepWindow {
   }
 
   #end({ step, seq }: CopiedStep, end: StepEnd): void {
-    if (end === "skipped") step.tally.partly = true;
-    const status = end === "skipped" ? "skipped" : "done";
+    if (end === "kept") step.tally.partly = true;
     const paths = { source: step.source.path, target: step.target };
     const bytes = end === "copied" ? (step.source.size ?? 0) : 0;
-    this.#host.finishStep(seq, step.operationIndex, step.ref, status, paths, bytes);
+    this.#host.finishStep(seq, step.operationIndex, step.ref, end === "kept" ? "kept" : "done", paths, bytes);
     this.#host.progress.addItems(1);
   }
 

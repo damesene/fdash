@@ -9,11 +9,14 @@ import {
 } from "@fdash-app/domain";
 
 /**
- * Items that a job going on after an earlier attempt left where they are, because their step was
- * skipped: the copy, the move or the archive a later operation relies on was not made. Such an item
- * may be the only one left, so nothing of this attempt deletes or replaces it. Files change between
- * two attempts, so a skip then proves no other copy, whatever attempt decided it. A first attempt
- * keeps nothing here: there a skip and a later delete are what the plan says.
+ * Items left where they are because their step was skipped: the copy, the move or the archive a later
+ * operation relies on was not made. Such an item may be the only one left, so nothing deletes or
+ * replaces it.
+ *
+ * In a first attempt these are the items the job itself could not take (`keep`); one skipped by the
+ * user's conflict policy is not among them, because the plan then says what a later delete does. In
+ * an attempt after an earlier one every skipped item is (`skipped`): files change between the two, so
+ * a skip proves no other copy, whatever attempt decided it.
  *
  * Names are compared without case and composition, so two items may count as one: then one more is
  * kept. An item that a later step moves elsewhere is not followed.
@@ -32,9 +35,13 @@ export class KeptSources {
     this.#recorded = recorded;
   }
 
-  /** The step was skipped: its source stays. */
+  /** The step was skipped by the conflict policy or the user. */
   skipped(ref: StepRef): void {
-    if (this.#recorded === undefined) return;
+    if (this.#recorded !== undefined) this.keep(ref);
+  }
+
+  /** The job itself did not do the step: its source stays, in any attempt. */
+  keep(ref: StepRef): void {
     const step = parseStepRef(ref);
     const operation = step === undefined ? undefined : this.#plan.operations[step.operationIndex];
     if (step === undefined || operation === undefined) return;
@@ -47,10 +54,9 @@ export class KeptSources {
 
   /** Whether `path` is a kept item, holds one or lies in one. */
   has(path: VfsPath): boolean {
-    if (this.#recorded === undefined) return false;
-    if (!this.#read) {
+    if (this.#recorded !== undefined && !this.#read) {
       this.#read = true;
-      for (const [ref, { status }] of this.#recorded) if (status === "skipped") this.skipped(ref);
+      for (const [ref, { status }] of this.#recorded) if (status === "skipped") this.keep(ref);
     }
     if (this.#items.size === 0) return false;
     const key = keyOf(path);

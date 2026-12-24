@@ -30,7 +30,12 @@ export type TargetDecision =
       /** The existing target is the source itself under another case of its name. */
       readonly sameItem?: true;
     }
-  | { readonly action: "skip"; readonly existing: Entry };
+  | {
+      readonly action: "skip";
+      readonly existing: Entry;
+      /** `kept`: the existing item must stay, whatever the policy says; else the policy's choice. */
+      readonly end: "skipped" | "kept";
+    };
 
 /** Candidates tried for the `rename` policy before giving up. */
 const MAX_NUMBERED_NAMES = 10_000;
@@ -53,7 +58,7 @@ export class ConflictResolver {
    * overwrite). An existing target that is the source itself is no conflict either: a rename or
    * move to another case of the name goes on, anything else is refused (`CYCLE`), also when links
    * or overlapping roots hide that both paths lead to one item. Replacing it would lose it.
-   * An existing item this attempt must keep (`KeptSources`) is never replaced, and nobody is asked.
+   * An existing item that must stay (`KeptSources`) is never replaced, and nobody is asked.
    */
   async decide(source: Entry, to: VfsPath, taking: Taking): Promise<Result<TargetDecision, DomainError>> {
     const existing = await this.#state.stat(to);
@@ -72,13 +77,13 @@ export class ConflictResolver {
     }
     const { conflictPolicy } = this.#state.input.plan;
     if (conflictPolicy !== "rename" && conflictPolicy !== "skip" && this.#state.mustKeep(to)) {
-      return ok({ action: "skip", existing: existing.value });
+      return ok({ action: "skip", existing: existing.value, end: "kept" });
     }
     const resolution = await this.#resolution(source, existing.value);
     if (!resolution.ok) return resolution;
     switch (resolution.value) {
       case "skip":
-        return ok({ action: "skip", existing: existing.value });
+        return ok({ action: "skip", existing: existing.value, end: "skipped" });
       case "overwrite":
         if (source.kind === "directory" || existing.value.kind === "directory") {
           return err(

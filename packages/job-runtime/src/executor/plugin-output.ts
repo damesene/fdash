@@ -27,6 +27,9 @@ export interface PluginOutputStep {
   readonly mtimeMs: number | undefined;
 }
 
+/** Not written: by the user's choice (`skipped`), or because what it would replace must stay (`kept`). */
+type Skip = "skipped" | "kept";
+
 /** Where the file goes and what it replaces there. */
 interface Place {
   /** The file as it will be, without its size. */
@@ -77,8 +80,8 @@ export class PluginOutput {
     }
     const placed = await this.#place();
     if (!placed.ok) return placed;
-    if (placed.value === "skip") {
-      this.#skip(state.startStep(ref, path).seq);
+    if (typeof placed.value === "string") {
+      this.#skip(state.startStep(ref, path).seq, placed.value);
       return ok(undefined);
     }
     const { to } = placed.value;
@@ -87,11 +90,11 @@ export class PluginOutput {
   }
 
   /** The name the target can store (G45) and what happens to an item that has it. */
-  async #place(): Promise<Result<Place | "skip", DomainError>> {
+  async #place(): Promise<Result<Place | Skip, DomainError>> {
     const { path } = this.#step;
     const named = await this.#state.names.decide(path, path);
     if (!named.ok) return named;
-    if (named.value.action === "skip") return ok("skip");
+    if (named.value.action === "skip") return ok("skipped");
     const target = named.value.to;
     if (target.name === undefined) return err(outsideOutputs(path));
     const source: Entry = {
@@ -103,7 +106,7 @@ export class PluginOutput {
     };
     const decision = await this.#state.conflicts.decide(source, target, "content");
     if (!decision.ok) return decision;
-    if (decision.value.action === "skip") return ok("skip");
+    if (decision.value.action === "skip") return ok(decision.value.end);
     const { to, overwrite, existing } = decision.value;
     return ok({ source, to, overwrite, existing });
   }
@@ -117,7 +120,7 @@ export class PluginOutput {
   async #compare(
     claimed: Entry,
     written: { readonly path: VfsPath; readonly size: number },
-  ): Promise<Result<Place | "skip" | "there", DomainError>> {
+  ): Promise<Result<Place | Skip | "there", DomainError>> {
     const compared = await sameContents(this.#state, { ...claimed, ...written }, claimed);
     if (!compared.ok) return compared;
     return compared.value.same ? ok("there") : this.#place();
@@ -132,7 +135,7 @@ export class PluginOutput {
     placeOf: (written: {
       readonly path: VfsPath;
       readonly size: number;
-    }) => Promise<Result<Place | "skip" | "there", DomainError>>,
+    }) => Promise<Result<Place | Skip | "there", DomainError>>,
   ): Promise<Result<void, DomainError>> {
     const state = this.#state;
     const { index, ref, pluginId } = this.#step;
@@ -155,11 +158,14 @@ export class PluginOutput {
       { overwrite: false, signal: state.input.signal, mtimeMs: this.#timeOfFile() },
     );
     const placed = written.ok ? await placeOf({ path: partial, size: bytes }) : written;
-    if (!placed.ok || typeof placed.value === "string") {
+    if (!placed.ok) {
       await drop();
-      if (!placed.ok) return fail(placed.error);
-      if (placed.value === "skip") this.#skip(seq);
-      else this.#done(seq, target, bytes);
+      return fail(placed.error);
+    }
+    if (typeof placed.value === "string") {
+      await drop();
+      if (placed.value === "there") this.#done(seq, target, bytes);
+      else this.#skip(seq, placed.value);
       return ok();
     }
     const { source, to, overwrite, existing } = placed.value;
@@ -181,8 +187,8 @@ export class PluginOutput {
     this.#state.progress.addItems(1);
   }
 
-  #skip(seq: number): void {
-    this.#state.finishStep(seq, this.#step.index, this.#step.ref, "skipped", { target: this.#step.path });
+  #skip(seq: number, end: Skip): void {
+    this.#state.finishStep(seq, this.#step.index, this.#step.ref, end, { target: this.#step.path });
     this.#state.progress.addItems(1);
   }
 }

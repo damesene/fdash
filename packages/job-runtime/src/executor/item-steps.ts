@@ -49,7 +49,7 @@ export async function takeItem(
         : "Skipped an item that is not a file, folder or link",
       entry.path,
     );
-    return ok("skipped");
+    return ok("kept");
   }
   if (partial === undefined) return err(invalidTarget(target.to));
   const copied =
