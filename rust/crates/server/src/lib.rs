@@ -20,7 +20,7 @@ pub use mode::Mode;
 pub fn run(arguments: &[OsString], environment: &Environment) -> ExitCode {
     match Mode::from_arguments(arguments) {
         Ok(Mode::Server) => composition::run_server(environment),
-        Ok(Mode::Worker { job_id }) => worker::run_worker(&job_id, environment),
+        Ok(Mode::Worker { .. }) => worker::run_worker(environment),
         Err(error) => fail(EXIT_USAGE, &error),
     }
 }

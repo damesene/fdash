@@ -37,8 +37,12 @@ import {
 import { assertChildrenBuilt } from "./built-entries.ts";
 
 assertChildrenBuilt();
+/** Another worker to run the tests with: the executable of the Rust core (docs/testing.md). */
+// biome-ignore lint/style/noProcessEnv: test-only choice of the worker the tests run with.
+const OTHER_WORKER = process.env.FDASH_TEST_WORKER_ENTRY;
 /** The real worker entry, built (`tsc -b`) as production runs it ({@link assertChildrenBuilt}). */
-export const WORKER_ENTRY = fileURLToPath(new URL("../../../worker/dist/main.js", import.meta.url));
+export const WORKER_ENTRY =
+  OTHER_WORKER ?? fileURLToPath(new URL("../../../worker/dist/main.js", import.meta.url));
 /** The real plugin host entry (also the entry of plugin sandboxes), built. */
 export const PLUGIN_HOST_ENTRY = fileURLToPath(new URL("../../../plugin-host/dist/main.js", import.meta.url));
 /**
@@ -141,7 +145,7 @@ export async function createIsolationCore(
     pool: new ForkWorkerPool({
       launcher: new ForkProcessLauncher(),
       workerEntry: WORKER_ENTRY,
-      runtimeArgs: [...CHILD_RUNTIME_ARGS, ...(options.workerArgs ?? [])],
+      runtimeArgs: OTHER_WORKER === undefined ? [...CHILD_RUNTIME_ARGS, ...(options.workerArgs ?? [])] : [],
       describeRoot: (rootId) => roots.describeForWorker(rootId),
       roots,
       logger,

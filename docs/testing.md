@@ -95,6 +95,9 @@ The tests of the process link (`rust/crates/adapters/tests/link/`) run real chil
 `packages/adapters-node`, today's plugin host and a Rust peer. They need `node` in the path and the
 output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the type build.
 
+`FDASH_TEST_WORKER_ENTRY` names another job worker for the process tests of `apps/server`: the executable
+`fdash-server` of the Rust core, so that they run unchanged with the Node server and the Rust worker.
+
 ## Conformance suite
 
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
