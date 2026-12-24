@@ -12,7 +12,7 @@ pub enum Mode {
     Server,
     /// With `desktop` alone, as the desktop app starts its core (ADR-0041).
     Desktop,
-    /// With `--fdash-job=<id>` alone, as the pools of both cores start a worker. The id stands in the
+    /// With `--fdash-job=<id>` alone, as the pool starts a worker. The id stands in the
     /// arguments so that the next start of the server can find a worker left behind.
     Worker { job_id: JobId },
     /// With `--fdash-plugin=<id>` first, as the core and its workers start a WebAssembly plugin (ADR-0042).
@@ -21,7 +21,6 @@ pub enum Mode {
     Compiler,
 }
 
-/// `WORKER_JOB_ARG` of the Node core.
 const JOB_ARGUMENT: &str = "--fdash-job=";
 const DESKTOP_ARGUMENT: &str = "desktop";
 

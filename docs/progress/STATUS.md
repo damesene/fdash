@@ -39,15 +39,12 @@ checkout of `origin/dev` instead of a plain pull, because the history of `dev` w
 
 In this order:
 
-1. A new baseline of the Node core on Linux and Windows (docs/benchmarks.md). The performance work
-   before it is done: the benchmark measures the shipped bundle, `yaml` and `pino` are out of the
-   worker and plugin host bundles, file jobs make fewer filesystem calls, and the job worker makes
-   small calls synchronously where the disk is fast (ADR-0039, switch `jobs.synchronousFileCalls`).
-2. The Rust core: approved by the owner on 2026-12-24 (ADR-0021, last amendment), planned in
+1. Done: a last baseline of the Node core on Linux and Windows (docs/benchmarks.md).
+2. Done: the Rust core, approved by the owner on 2026-12-24 (ADR-0021, last amendment), planned in
    [rust-plan.md](rust-plan.md), on the branch `rust-core`. Compared; the owner decided on 2026-12-24 that fdash
    goes with it.
 3. The Node core leaves the repository before the first release: [remove-node-core.md](remove-node-core.md) (steps 5
-   and 6 are done: the image and the desktop app contain the Rust core only, and the desktop app has no other; the owner
+   to 10a are done; what is left are the names of counterparts in the crates, 10b, and the brief, 10c; the owner
    answered its two questions on 2026-12-24).
 
 ## To confirm afterwards

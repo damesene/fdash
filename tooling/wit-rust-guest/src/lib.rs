@@ -1,6 +1,6 @@
 //! Proof that the plugin runtime WIT (`packages/contracts/wit`) builds a Rust guest (ADR-0023).
 //! A tiny plugin that implements every guest interface of the `plugin` world and calls host
-//! imports. Built locally with `build.sh`; CI has no Rust.
+//! imports. Built locally with `build.sh`; CI has no wasm target.
 
 wit_bindgen::generate!({ path: "../../packages/contracts/wit", world: "plugin" });
 

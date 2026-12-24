@@ -1,5 +1,8 @@
 # Windows support
 
+**History.** The audit of 2026-12-23 and its findings are about files of the Node core, which left the repository
+([ADR-0043](../adr/0043-the-core-is-written-in-rust.md)). "Tests skipped on Windows" still holds.
+
 The core (server composition, workers, plugin hosts) had only ever run on Linux until the first
 desktop build was installed on Windows (2026-12-23): it failed with "The fdash core stopped 4
 times within a minute" and no further detail. Brief 14 requires deployment-agnostic code with OS

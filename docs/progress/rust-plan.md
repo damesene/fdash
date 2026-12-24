@@ -1,5 +1,8 @@
 # Rust core: plan
 
+**Finished.** The Rust core is the only one ([ADR-0043](../adr/0043-the-core-is-written-in-rust.md)). The plan speaks of the time when
+both cores existed and the TypeScript code was the specification.
+
 The complete core of fdash in Rust, workers included, on the branch `rust-core`. Decision and scope:
 [ADR-0021](../adr/0021-rust-core-migration-path.md), last amendment. Allowed differences from the
 Node core: [ADR-0040](../adr/0040-differences-of-the-rust-core.md). Everything else behaves as the

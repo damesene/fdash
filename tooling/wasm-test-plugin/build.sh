@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # Builds the WebAssembly test plugin into plugin.wasm (ADR-0037). Local only: needs ~/.cargo/bin
-# with the wasm32-unknown-unknown target and wasm-tools. CI has no Rust and uses the committed file;
+# with the wasm32-unknown-unknown target and wasm-tools. CI has neither and uses the committed file;
 # rebuild and commit it after changing src/lib.rs or the WIT (`pnpm check` fails while the
 # committed component targets another WIT package version).
 set -eu
