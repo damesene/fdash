@@ -210,3 +210,23 @@ fn trusted_worker_plugins(builtin_dir: &Path) -> Vec<TrustedWorkerPlugin> {
     });
     trusted.into_iter().collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::offer;
+
+    #[test]
+    fn every_capability_is_offered_but_the_withdrawn_and_those_granted_per_process() {
+        let offered = offer().capabilities;
+        let is_missing = |name: &&&str| !offered.iter().any(|known| known == **name);
+        let missing: Vec<_> = fdash_contracts::PLUGIN_CAPABILITIES
+            .iter()
+            .filter(is_missing)
+            .collect();
+        // A new capability of the contract is offered without a change here.
+        assert_eq!(missing, [&"frame.v1", &"wasm.threads"]);
+        for name in ["renditions", "frame.v2", "columns", "forms"] {
+            assert!(offered.iter().any(|known| known == name), "{name}");
+        }
+    }
+}
