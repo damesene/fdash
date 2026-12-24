@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LastLines } from "./last-lines.ts";
-import { LineSplitter } from "./line-splitter.ts";
+import { LineSplitter, MAX_LINE_CHARACTERS } from "./line-splitter.ts";
 
 describe("LineSplitter", () => {
   it("joins lines split across chunks and accepts Windows line ends", () => {
@@ -20,6 +20,23 @@ describe("LineSplitter", () => {
     splitter.push("  \n\r\n");
     splitter.end();
     expect(lines).toEqual([]);
+  });
+});
+
+describe("LineSplitter with a line that does not end", () => {
+  it("hands on its beginning at once and drops the rest of it", () => {
+    const lines: string[] = [];
+    const splitter = new LineSplitter((line) => lines.push(line));
+    const chunk = "x".repeat(MAX_LINE_CHARACTERS / 4);
+    for (let time = 0; time < 3; time += 1) splitter.push(chunk);
+    expect(lines).toEqual([]);
+    for (let time = 0; time < 100; time += 1) splitter.push(chunk);
+    expect(lines).toEqual(["x".repeat(MAX_LINE_CHARACTERS)]);
+    splitter.push("end\nnext\n");
+    expect(lines.slice(1)).toEqual(["next"]);
+    splitter.push(`${"y".repeat(2 * MAX_LINE_CHARACTERS)}\nlast`);
+    splitter.end();
+    expect(lines.slice(2)).toEqual(["y".repeat(MAX_LINE_CHARACTERS), "last"]);
   });
 });
 
