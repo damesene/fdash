@@ -129,7 +129,11 @@ impl vfs::Guest for Plugin {
         let start = (offset.unwrap_or(0) as usize).min(GREETING.len());
         let end = length.map_or(GREETING.len(), |l| (start + l as usize).min(GREETING.len()));
         let stream = bytes::open(call.id).await?;
-        bytes::write(stream, GREETING[start..end].to_vec()).await?;
+        if let Err(error) = bytes::write(stream, GREETING[start..end].to_vec()).await {
+            // A stream that is not finished has to be given up.
+            bytes::abort(stream);
+            return Err(error);
+        }
         bytes::finish(stream).await?;
         Ok(stream)
     }

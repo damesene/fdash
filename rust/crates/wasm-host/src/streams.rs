@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use bytes::Bytes;
 use fdash_application::ports::{IncomingStream, MessageTransport, OutgoingStream};
 use fdash_contracts::plugin_runtime::{ErrorCode, PluginError};
-use tokio::sync::{Mutex as Turn, Notify, oneshot};
+use tokio::sync::{Mutex as Turn, Semaphore, oneshot};
 
 use crate::peer::failure;
 
@@ -24,18 +24,19 @@ type Writing = Arc<InUse<Option<Box<dyn OutgoingStream>>>>;
 #[derive(Debug)]
 struct InUse<T> {
     stream: Turn<T>,
-    given_up: Notify,
+    /// Closed when it was; it has no permits.
+    given_up: Semaphore,
 }
 
 impl<T> InUse<T> {
     fn new(stream: T) -> Arc<Self> {
-        let (stream, given_up) = (Turn::new(stream), Notify::new());
+        let (stream, given_up) = (Turn::new(stream), Semaphore::new(0));
         Arc::new(Self { stream, given_up })
     }
 
-    /// Ends the calls that wait; the last of them drops the stream.
+    /// Ends the calls that wait and those to come; the last of them drops the stream.
     fn give_up(&self) {
-        self.given_up.notify_waiters();
+        self.given_up.close();
     }
 
     async fn unless_given_up<R>(
@@ -44,7 +45,7 @@ impl<T> InUse<T> {
     ) -> Result<R, PluginError> {
         tokio::select! {
             biased;
-            () = self.given_up.notified() => Err(failed("The stream was given up")),
+            _closed = self.given_up.acquire() => Err(failed("The stream was given up")),
             done = work => done,
         }
     }
@@ -191,17 +192,25 @@ impl Streams {
                 None => Err(failed("The stream has ended")),
             }
         };
-        writing.unless_given_up(write).await
+        let written = writing.unless_given_up(write).await;
+        if written.is_err() {
+            // Its reader has left, so it is not open any more.
+            self.state().writing.remove(&id);
+        }
+        written
     }
 
     pub(crate) async fn finish(&self, id: u32) -> Result<(), PluginError> {
-        let stream = self.outgoing(id)?;
+        let writing = self.outgoing(id)?;
+        let end = async {
+            match writing.stream.lock().await.take() {
+                Some(stream) => stream.end().await.map_err(|error| failed(&error)),
+                None => Err(failed("The stream has ended")),
+            }
+        };
+        let ended = writing.unless_given_up(end).await;
         self.state().writing.remove(&id);
-        let stream = stream.stream.lock().await.take();
-        match stream {
-            Some(stream) => stream.end().await.map_err(|error| failed(&error)),
-            None => Err(failed("The stream has ended")),
-        }
+        ended
     }
 
     /// A stream dropped before its end fails for its reader.
@@ -263,6 +272,31 @@ mod tests {
         assert!((&mut wait).now_or_never().is_none());
         stream.give_up();
         assert!(wait.now_or_never().expect("it ends").is_err());
+        let late = stream.unless_given_up(pending::<Result<(), _>>());
+        assert!(late.now_or_never().expect("it ends").is_err());
+    }
+
+    #[tokio::test]
+    async fn streams_whose_reader_left_are_not_open() {
+        let [(_core, mut arriving), (plugin, _)] = transport_pair();
+        let streams = Streams::new(Arc::new(plugin));
+        for _ in 0..=MAX_WRITING {
+            let id = streams.open().unwrap();
+            let Ok(LinkEvent::Stream(unread)) = arriving.try_recv() else {
+                panic!("no stream");
+            };
+            drop(unread);
+            streams.write(id, Bytes::from("lost")).await.unwrap_err();
+        }
+        let id = streams.open().unwrap();
+        let Ok(LinkEvent::Stream(mut read)) = arriving.try_recv() else {
+            panic!("no stream");
+        };
+        streams.write(id, Bytes::from("kept")).await.unwrap();
+        streams.finish(id).await.unwrap();
+        assert_eq!(read.next().await.unwrap().unwrap(), "kept");
+        assert!(read.next().await.is_none());
+        assert!(streams.state().writing.is_empty());
     }
 
     #[test]
