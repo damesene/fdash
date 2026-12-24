@@ -1,5 +1,5 @@
 //! Counterpart of `packages/adapters-node/src/stored-state.test.ts`: reads what the Node core stored
-//! (`node_state.snap`, kept fresh by that test), stores the same again and expects the same text. So this
+//! (`node_state.snap`, a fixed file: `rust/vectors/README.md`), stores the same again and expects the same text. So this
 //! core reads the state of the Node core, and the Node core reads the state of this one.
 
 use std::path::Path;

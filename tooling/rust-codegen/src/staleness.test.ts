@@ -1,8 +1,8 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { GeneratedFile } from "./generate.ts";
-import { GENERATED_FOLDERS, generateAll } from "./generate-all.ts";
+import { GENERATED_FOLDERS, generateAll, generatedFiles } from "./generate-all.ts";
 import { REPOSITORY_ROOT } from "./sources.ts";
 
 /** The first line of a file that is not as generated. */
@@ -21,13 +21,7 @@ describe("generated Rust contracts and vectors", () => {
     const differences = await Promise.all(files.map(firstDifference));
     expect(differences.filter((difference) => difference !== undefined)).toEqual([]);
 
-    const listed = await Promise.all(
-      GENERATED_FOLDERS.map(async (folder) => {
-        const entries = await readdir(join(REPOSITORY_ROOT, folder), { recursive: true });
-        return entries.map((name) => `${folder}/${name.replaceAll("\\", "/")}`);
-      }),
-    );
-    const present = listed.flat().filter((path) => /\.\w+$/.test(path));
+    const present = await generatedFiles();
     const expected = files.map(({ path }) => path).filter(inFolders);
     expect(present.sort()).toEqual(expected.sort());
   });

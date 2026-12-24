@@ -96,6 +96,9 @@ CI (`FDASH_VALIDATE_RESPONSES=1`), the frozen vectors, the property tests. This 
 | `name-filter.vectors.ts`, twice                                                                 | `domain` is the specification, `web-core` has a copy | The specification becomes `rust/vectors/name-filter.json`, which the Rust test reads. `web-core` keeps its copy and the architecture test compares them. It cannot live in `web-core`: `check:module-removal filter` deletes that folder |
 | `rust/crates/adapters/tests/server/node_state.snap`                                             | `stored-state.test.ts` of `adapters-node`            | Fixed file while the formats stay. Until v1 formats may change without migrations; then the snapshot is written anew by Rust or dropped                                                                                                  |
 
+**Done on 2026-12-24**, before the removal: `tooling/rust-codegen` imports only `contracts`; `rust/vectors/README.md` says which commit
+made the fixed files, `rust/vectors/fixed.sha256` guards them, and `shared-values.jsonl` has the lists and limits of the contracts.
+
 A rule that changes later contradicts fixed vectors. Then the commit removes exactly those lines and names the rule, and the
 new rule has an example test (3.1, 1). Vectors are never regenerated from Rust: that would test the code against itself.
 
@@ -140,7 +143,7 @@ Every step passes `pnpm check` and is a commit of its own or a few. Steps with t
 | 6    | Delete `apps/desktop/src/core` and what belongs to it                                                                                                                                                                  | 5                            |
 | 7    | Delete `apps/server` and `apps/worker`                                                                                                                                                                                 | 1a to 1d, 5, 6               |
 | 8    | Delete `job-runtime`, then `adapters-node`, then `core-api`                                                                                                                                                            | 3, 4, 7                      |
-| 9    | Delete `application`, then `domain`; in the same commit the domain vectors become fixed files and `name-filter.json` their source                                                                                      | 1b, 8                        |
+| 9    | Delete `application`, then `domain` (its vectors are fixed files already, 3.3)                                                                                                                                         | 1b, 8                        |
 | 10a  | AGENTS.md, architecture, testing, releasing and ADRs (section 6). Each deletion already removes the lines that would be false, so that the checks pass                                                                 | 9                            |
 | 10b  | "Counterpart of" lines in Rust: one mechanical commit. A line that explains a difference stays, the bare pointer goes                                                                                                  | 9                            |
 | 10c  | The brief, with the approved wording                                                                                                                                                                                   | the owner                    |

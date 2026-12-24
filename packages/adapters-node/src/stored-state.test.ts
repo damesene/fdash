@@ -33,8 +33,8 @@ import { createTempDir, type TempDir } from "./test-support/temp-dir.ts";
 
 /**
  * What this core stores, kept for the Rust core: its test `node_state.rs` reads the file, stores the
- * same again and expects the same text, so each core reads what the other wrote. After a wanted change
- * of a stored format: `pnpm vitest run stored-state -u`, then change the Rust core until it agrees.
+ * same again and expects the same text, so each core reads what the other wrote. The file is fixed
+ * (`rust/vectors/README.md`): a wanted change of a stored format also changes its checksum.
  */
 const SNAPSHOT = "../../../rust/crates/adapters/tests/server/node_state.snap";
 

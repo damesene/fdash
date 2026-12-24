@@ -85,11 +85,13 @@ runtime). After a pass it stores a hash of its inputs and answers at once until 
 cargo it fails and says how to get it. CI runs it on Linux and Windows with `--always`. The rules
 that need no compiler are in `tooling/architecture/src/rust-workspace.ts` and run in the unit suite.
 
-Unit tests stand in the file they test, in `#[cfg(test)] mod tests`. What both cores must agree on is
-in `rust/vectors/`, one JSON list per line: TypeScript writes inputs and results with `pnpm gen:rust-contracts`, a test
-fails when they are stale, and a Rust test replays them. Never edit a vector by hand. For a thorough
-run, `pnpm gen:rust-contracts 2000` makes many more values per schema; generate again without the number
-before committing.
+Unit tests stand in the file they test, in `#[cfg(test)] mod tests`. What the
+TypeScript code answered is in `rust/vectors/`, one JSON list per line, and Rust tests replay it. The vectors of the
+contracts are generated (`pnpm gen:rust-contracts`), and a test fails when they are stale; for a thorough run,
+`pnpm gen:rust-contracts 2000` makes many more values per schema, to be generated again without the number before
+committing. The vectors of the domain, the name filter's list and `node_state.snap` are fixed: they say what the Node core
+answered, and `fixed-files.test.ts` holds their checksums. `rust/vectors/README.md` says where they came from and what to do
+when a rule changes on purpose. Never edit a vector by hand.
 
 A vector says that something differs, not which rule broke. The rules of the domain therefore stand as
 examples in `rust/crates/domain/tests/examples/`, one file per `packages/domain/src/*.test.ts` and with the same

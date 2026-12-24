@@ -9,9 +9,9 @@ use fdash_domain::{
 use fdash_json::{Json, WireText};
 
 use crate::calls::replay;
-use crate::files::text;
+use crate::files::{folder, text};
 use crate::read::{
-    arguments, bytes, count, field, flag, index, list, name, path, value, wire_text,
+    arguments, bytes, count, field, flag, index, items, list, name, path, value, wire_text,
 };
 use crate::read_job::job_id;
 use crate::write::{ToJson, object, some};
@@ -19,6 +19,18 @@ use crate::write::{ToJson, object, some};
 #[test]
 fn names_are_treated_as_in_typescript() {
     replay("domain/names.jsonl", answer);
+}
+
+#[test]
+fn the_name_filter_meets_its_specification() {
+    let list = std::fs::read_to_string(folder("name-filter.json")).expect("the list");
+    let list = Json::parse(&list).expect("JSON");
+    assert_ne!(items(&list).len(), 0);
+    for case in items(&list) {
+        let [name, query, expected] = arguments(case);
+        let matches = NameFilter::new(&text(query)).matches(&text(name));
+        assert_eq!(matches, flag(expected), "{case:?}");
+    }
 }
 
 fn answer(function: &str, input: &Json) -> Json {

@@ -641,9 +641,6 @@ importers:
       '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@fdash-app/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
 
   tooling/wit-codegen: {}
 

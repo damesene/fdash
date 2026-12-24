@@ -226,8 +226,7 @@ Additional rules:
   against a started core, with `--worker rust` the Node server with the Rust worker (needs `tsc -b`;
   docs/testing.md "Conformance suite"). Not in `pnpm check`; CI runs it.
 - `pnpm dev`: server, worker build watch and web dev server together.
-- `pnpm gen:rust-contracts`: regenerate the Rust types, schema tables and vectors from the zod contracts
-  and the domain;
+- `pnpm gen:rust-contracts`: regenerate the Rust types, schema tables and vectors from the zod contracts;
   `pnpm check` fails while they are stale.
 - `pnpm format`: apply Biome formatting.
 - `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`
@@ -288,8 +287,10 @@ tests are the specification. A difference is a bug unless ADR-0040 lists it.
 - Text from outside has the order and positions JavaScript gives it: UTF-16 units (the lengths in schemas
   are code points, as in zod). Messages are read and written with `Wire` of `fdash-contracts`, never serde. Numbers are written as
   JavaScript writes them.
-- Wire types and schema tables in `contracts/src/generated/` and the vectors in `rust/vectors/` are generated
-  (`pnpm gen:rust-contracts`); change the zod schema or the TypeScript code, never the output.
+- Wire types and schema tables in `contracts/src/generated/` and the vectors of the contracts in `rust/vectors/` are
+  generated (`pnpm gen:rust-contracts`); change the zod schema, never the output. The files in
+  `rust/vectors/fixed.sha256` say what the Node core answered and cannot be made again: when a rule changes on purpose,
+  remove exactly the lines that contradict it, add an example test and update the checksum (`rust/vectors/README.md`).
 - Files stay within 300 lines without blank lines, comments and test modules; generated files are exempt.
 - A behaviour change on `dev` that is merged here is ported in the same merge or named as missing.
 

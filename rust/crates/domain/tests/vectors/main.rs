@@ -1,4 +1,4 @@
-//! Counterpart of `tooling/rust-codegen/src/vectors/domain`: replays what the TypeScript domain answers.
+//! No counterpart: replays what the TypeScript domain answered (`rust/vectors/README.md`).
 
 #![expect(
     clippy::disallowed_methods,
