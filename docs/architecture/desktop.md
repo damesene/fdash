@@ -23,10 +23,12 @@ renderer (apps/web build, sandboxed, context isolation)
   and shared code never import the core (`desktop-main-no-core`).
 - **Which core.** `CoreProcess` (`main/core/core-process.ts`) supervises a core of either kind: it starts
   it, restarts it, gives windows new channels and writes its log, and reaches it only through
-  `RunningCore`. `chooseCore` is the one place that chooses: the Node core below (`utility-core.ts`) unless
-  `FDASH_DESKTOP_CORE=rust` asks for the Rust core (`native-core.ts`, ADR-0041, proposed, not complete and not packaged
-  yet). In development that is `rust/target/debug/fdash-server` or the path in
-  `FDASH_DESKTOP_CORE_EXECUTABLE`, which a packaged app ignores.
+  `RunningCore`. `chooseCore` is the one place that chooses: the Node core below (`utility-core.ts`) or the Rust core
+  (`native-core.ts`, ADR-0041, proposed). A packaged app holds one core, the one it was packaged with
+  (`package-desktop.mjs`, the Node core unless `--rust-core`), named by `desktopCore` in `resources/core/package.json`; it
+  refuses to start when `FDASH_DESKTOP_CORE` asks for the other. In development the core is the Node one unless
+  `FDASH_DESKTOP_CORE=rust`: `rust/target/debug/fdash-server` or the path in `FDASH_DESKTOP_CORE_EXECUTABLE`, which a
+  packaged app ignores. The log names the core at start.
 - **Rust core.** A child process on the framed pipe link (`CoreLink`), with an environment of a few named
   variables. `ELECTRON_RUN_AS_NODE` is among them: the core and its workers hand it on, so the plugin processes they
   start on Electron's executable run as Node (Electron's own `fork` does this by itself). On Linux the core first closes

@@ -8,7 +8,7 @@ import {
   megabytes,
   missingEntries,
   NODE_ENTRIES,
-  RUST_ENTRIES,
+  rustEntries,
   shapeProblems,
   stagedShape,
 } from "./staged-shape.ts";
@@ -58,7 +58,7 @@ if (command === "check-stage") {
       coreVersion,
       values.rust ? [...REQUIRED_TEXTS, ...RUST_TEXTS] : undefined,
     )),
-    ...(await missingEntries(tag, values.rust ? RUST_ENTRIES : NODE_ENTRIES)),
+    ...(await missingEntries(tag, values.rust ? rustEntries(process.platform) : NODE_ENTRIES)),
     ...shapeProblems(shape),
   ];
   if (problems.length > 0) {

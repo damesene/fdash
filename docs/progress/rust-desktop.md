@@ -3,7 +3,7 @@
 Design, 2026-12-24, accepted by the coordinating session as a working basis. Done so far: the trial (step 1;
 results in sections 4 and 6, its code is not part of the repository), the two ends of the link (step 2), the start
 and end of the core (step 3), the windows (step 4), the scheme (step 5),
-plugin processes (step 6) and the tests of the running app (step 7). Part of [rust-plan.md](rust-plan.md);
+plugin processes (step 6), the tests of the running app (step 7) and the packages (step 8). Part of [rust-plan.md](rust-plan.md);
 today's app is described in [desktop.md](../architecture/desktop.md). Linux and Windows only. What was
 not checked is marked **(unverified)**; every such point is listed again in section 11.
 
@@ -246,7 +246,7 @@ A packaged app carries no second Node. The main process sends `process.execPath`
 - The spike verified on Linux that Electron in Node mode keeps the permission model and the pipes 4 and 5. The
   packaged app with the Node core works on Windows (tried by the owner). Hosts and sandboxes started by Rust work from source
   on Windows and Linux (`e2e/electron/desktop-plugins.spec.ts`), and Node mode refuses files and children under the permission
-  model on Windows too. A packaged app is **(unverified)**.
+  model on Windows too. A packaged app does the same on both (step 8).
 
 ## 8. What is added and removed
 
@@ -267,23 +267,37 @@ in `AGENTS.md`.
 
 ## 9. Package
 
-| Part                | Today (m6-performance.md)                           | With the Rust core                                     |
-| ------------------- | --------------------------------------------------- | ------------------------------------------------------ |
-| Electron, unpacked  | 298 MB on Linux                                     | the same                                               |
-| `resources/core`    | 29 MB on Linux, 29.4 MB on Windows, about 300 files | minus the core and worker bundles, plus the executable |
-| Whole app, unpacked | 313 MB on Linux, 398 MB on Windows                  | about the same                                         |
-| AppImage            | 149 MB, budget 170 MB                               | expected within the budget **(unverified)**            |
+Both variants built on 2026-12-24 from the same sources, in MB of 1,000,000 bytes, without the source map of the web
+build (it was 5.4 MB in either tree, and the Windows tree with the Rust core was over its limit with it):
 
-The size of a release `fdash-server` is **(unverified)**: no release build of a complete server exists yet. No
-gain in size should be promised, because Electron is over nine tenths of the Linux app.
+| Part                         | Node core | Rust core | Limit           |
+| ---------------------------- | --------- | --------- | --------------- |
+| `fdash-server`, Linux        | none      | 15.9      |                 |
+| `fdash-server.exe`           | none      | 17.3      |                 |
+| `resources/core`, Linux      | 23.2      | 38.9      | 45.0            |
+| `resources/core`, Windows    | 23.2      | 40.2      | 45.0            |
+| Whole app, unpacked, Linux   | 321.4     | 337.1     |                 |
+| Whole app, unpacked, Windows | 410.1     | 427.1     |                 |
+| AppImage                     | 141.4     | 147.8     | 178.3 (170 MiB) |
+| deb                          | 112.7     | 117.8     |                 |
+| Windows as a 7z archive      | 110.7     | 114.9     |                 |
 
-Work in packaging:
+The Rust core makes the app larger: the executable is bigger than the two bundles it replaces (about 2 MB) and brings
+1.8 MB of licence texts.
 
-- `stage-desktop.mjs` takes the executable for the system it runs on; each system builds its own, no cross
-  builds. `check-stage` must know it, and its executable bit must survive the copy.
-- The release workflow needs the Rust toolchain in `desktop-build`, and the licence texts of the crates.
-- The lowest glibc the Linux executable needs is given by the build machine **(unverified)**; it must not
-  be newer than what Electron itself needs.
+How it is packaged:
+
+- `package-desktop.mjs --rust-core` builds the executable and its licence texts (`tooling/rust/stage-core.mjs`) and stages
+  them in place of the Node core; each system builds its own. The staged `package.json` names the core (`desktopCore`), the
+  app runs that one, and the files are called `...-core-<version>-rust-...`. Without the option nothing changed.
+- `release.yml` has the job `desktop-build-rust`, only for the dry runs, never for a tag. It has not run yet
+  **(unverified)**.
+- Linked on Ubuntu 24.04 the executable needs glibc 2.34; Electron's own files need 2.25. Systems between the two (Debian 11,
+  Ubuntu 20.04, RHEL 8) run the app with the Node core but not with the Rust core. Two functions we call are from 2.34
+  (`close_range`, `posix_spawn_file_actions_addclosefrom_np`), and so is what any program linked on such a system gets
+  (`__libc_start_main`), so a lower limit takes an older build system and other code for both.
+- The Windows installer was not built here: electron-builder runs a part of it to make the uninstaller. Its size is
+  **(unverified)**; the 7z archive holds the same files.
 - `fdash-server.exe` is unsigned like the app. Whether antivirus programs treat a second unsigned executable
   worse is **(unverified)**.
 
@@ -326,7 +340,8 @@ package I.
    under the same page, a killed app leaves no process, and the core's process tree listens on no port.
    Found by it on Linux: Node's `spawn` hands every descriptor of Electron without `CLOEXEC` to the core (profile files, sockets, the
    debugging port of a test run), so the core closes all but its streams and the link before it does anything else.
-8. Staging, packaging, release workflow, size check.
+8. **Done on 2026-12-24** (sizes in section 9). Staging, packaging, release workflow, sizes. The packaged
+   app passes `e2e/electron` with both cores on Windows (unpacked) and Linux (unpacked, and the content of the AppImage).
 9. Measurement and report.
 
 **Measurement.** `tooling/startup/measure-desktop.mjs`, same machine, packaged apps, cores alternating, medians:
@@ -344,13 +359,12 @@ save there while no job runs; most of the rest is Chromium.
 
 ## 11. Not verified
 
-| Point                                                                                            | Checked in       |
-| ------------------------------------------------------------------------------------------------ | ---------------- |
-| A1 or A2: main thread time of the forms on a quiet machine                                       | Repeat of step 1 |
-| The pipes on Windows against another user and over the network (section 6, from the source only) | Open             |
-| Plugin hosts on Electron's executable started by Rust, in a packaged app                         | Step 8           |
-| Size of the release executable, AppImage within its budget, lowest glibc                         | Step 8           |
-| Antivirus and SmartScreen with a second unsigned executable                                      | Step 8, by hand  |
+| Point                                                                                            | Checked in        |
+| ------------------------------------------------------------------------------------------------ | ----------------- |
+| A1 or A2: main thread time of the forms on a quiet machine                                       | Repeat of step 1  |
+| The pipes on Windows against another user and over the network (section 6, from the source only) | Open              |
+| Size of the Windows installer, and the job `desktop-build-rust` of the release workflow          | Its first dry run |
+| Antivirus and SmartScreen with a second unsigned executable                                      | By hand           |
 
 Settled by the trial: the pipes of libuv against programs of the same user (section 6), and `spawn` with an `ipc`
 entry for a native program from Electron's main process (step 1).

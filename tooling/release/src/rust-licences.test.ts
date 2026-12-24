@@ -12,6 +12,15 @@ function list(toml: string, name: string): string[] {
 }
 
 describe("the licences of the crates", () => {
+  it("come from the same cargo-about in the image and in the desktop app", async () => {
+    const versions = ["../Dockerfile", "../tooling/rust/stage-core.mjs"].map(
+      async (path) => /cargo-about@([\d.]+)/.exec(await read(path))?.[1],
+    );
+    const [image, desktop] = await Promise.all(versions);
+    expect(desktop).toMatch(/^\d/);
+    expect(desktop).toBe(image);
+  });
+
   it("are the same for the check in CI and for the texts that ship", async () => {
     const [deny, about] = await Promise.all([read("deny.toml"), read("about.toml")]);
     // deny.toml allows the root certificates' licence for that one crate only.

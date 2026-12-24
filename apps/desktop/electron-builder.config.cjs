@@ -9,6 +9,9 @@ const root = join(__dirname, "..", "..");
 const coreVersion = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 const electronVersion = JSON.parse(readFileSync(join(__dirname, "package.json"), "utf8")).devDependencies
   .electron;
+/** The core that was staged. The Node core is the released one, so only another is named. */
+const { desktopCore } = JSON.parse(readFileSync(join(__dirname, "stage", "core", "package.json"), "utf8"));
+const coreName = desktopCore === "node" ? coreVersion : `${coreVersion}-${desktopCore}`;
 
 /** @type {import("electron-builder").Configuration} */
 module.exports = {
@@ -19,7 +22,7 @@ module.exports = {
   // `${version}` is the desktop app's version (its release line); the core's is named too.
   // Built on each OS for its own architecture: Node's names (x64, arm64), where electron-builder's
   // `${arch}` would say x86_64 or amd64 depending on the target.
-  artifactName: `fdash-desktop-\${version}-core-${coreVersion}-\${os}-${process.arch}.\${ext}`,
+  artifactName: `fdash-desktop-\${version}-core-${coreName}-\${os}-${process.arch}.\${ext}`,
   // app.asar holds the bootstrap alone: no dependencies are collected into it.
   files: ["bootstrap.cjs", "package.json", "!**/node_modules/**"],
   // The app, its core and the built-in plugins as real files in `resources/core` (ADR-0006):

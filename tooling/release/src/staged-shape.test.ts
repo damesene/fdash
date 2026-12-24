@@ -1,7 +1,14 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { MAX_BYTES, MAX_FILES, missingEntries, shapeProblems, stagedShape } from "./staged-shape.ts";
+import {
+  MAX_BYTES,
+  MAX_FILES,
+  missingEntries,
+  rustEntries,
+  shapeProblems,
+  stagedShape,
+} from "./staged-shape.ts";
 
 const TMP = resolve(import.meta.dirname, "../../../.test-tmp");
 let root: string;
@@ -51,5 +58,11 @@ describe("shape of a staged runtime", () => {
   it("names a missing entry point", async () => {
     await rm(join(root, "apps/worker/dist/main.js"));
     expect(await missingEntries(root)).toEqual(["apps/worker/dist/main.js is missing"]);
+  });
+
+  it("wants the executable of the Rust core in place of the worker", async () => {
+    expect(await missingEntries(root, rustEntries("linux"))).toEqual(["fdash-server is missing"]);
+    await writeFile(join(root, "fdash-server.exe"), "");
+    expect(await missingEntries(root, rustEntries("win32"))).toEqual([]);
   });
 });

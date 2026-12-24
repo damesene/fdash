@@ -155,6 +155,24 @@ only the unpacked app (`win-unpacked/fdash.exe`), no installer. Output in
 `apps/desktop/release/`; `FDASH_DESKTOP_EXECUTABLE=apps/desktop/release/linux-unpacked/fdash-desktop
 xvfb-run -a pnpm test:e2e:desktop` tests the packaged app.
 
+### Source map of the web app
+
+The desktop packages leave out the source map of the web build (`apps/web/dist/assets/*.js.map`, 5.4 MB); the Docker
+images keep it. To read a stack trace of a released app, build the map again from its tag: check out
+`desktop-v<version>`, `pnpm install --frozen-lockfile`, then `VITE_FDASH_BUILD=<root version> pnpm build`. It belongs to the
+release when the script beside it has the same name (`index-<hash>.js`) as in the app's `resources/core/apps/web/dist/assets`.
+
+### With the Rust core
+
+`package:local --rust-core <targets>` packages the app with the Rust core (ADR-0041, proposed) instead of the Node core,
+for Linux and Windows. It needs the Rust toolchain; `cargo-about` is built into `.test-tmp/cargo-about` the first time. The
+files are named `...-core-<core>-rust-<os>-<arch>`; the app id is the same, so one variant replaces the other when
+installed. The Linux build needs glibc 2.34 or newer (Electron itself 2.25), when it is linked on Ubuntu 24.04. The job
+`desktop-build-rust` of the workflow does it in the dry runs only: no tag builds it and no release holds it. Sizes:
+docs/progress/rust-desktop.md section 9.
+
+### Runners and signing
+
 The macOS job runs on `macos-latest`, which public repositories get for free. In the first dry run
 (run 51370655728) no macOS runner picked the job up for 15 minutes and it ended as cancelled
 without a step; the workflow itself had no error. `timeout-minutes` counts only from the job's
