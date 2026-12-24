@@ -44,7 +44,8 @@ function unreadable(vfs: InMemoryVfs, path: string): () => void {
   };
 }
 
-const KEPT = "Kept, because an item in it was not copied or its copy changed: ";
+const KEPT =
+  "Kept, because an earlier step left it or an item in it alone, or its copy was changed or removed: ";
 
 describe.each(["resume", "retry"] as const)("a %s after the results of the job were changed", (how) => {
   const goOn = async (job: KillableJob) => {
@@ -131,6 +132,68 @@ describe.each(["resume", "retry"] as const)("a %s after the results of the job w
     unwrap(await env.backup.remove(p("/backup/b.txt"), { recursive: false }));
     expect(await goOn(job)).toMatchObject({ status: "succeeded", result: { itemsSkipped: 1 } });
     expect(await treeOf(env.all)).toEqual({ "/media/a.txt": "file ORIGINAL" });
+  });
+
+  const GONE = "Made before, but gone now, and cannot be made again: ";
+  const twice = [copy("/media/a.txt", "/backup/b.txt"), copy("/backup/b.txt", "/backup/c.txt")];
+  const renamed = [
+    copy("/media/a.txt", "/backup/c.txt"),
+    { type: "rename", path: p("/media/a.txt"), newName: "z.txt" as never } as const,
+    remove("/media/junk"),
+    remove("/media/z.txt"),
+  ];
+  const withJunk = { "/media/a.txt": "ORIGINAL", "/media/junk/x": "x", "/media/junk/y": "y" };
+
+  // `at`: two changes make each copy, one renames, the next one deletes the first file of the folder.
+  it.each([
+    {
+      name: "a copy of a copy, both removed",
+      operations: [...twice, remove("/media/junk")],
+      at: 5,
+      removed: ["b.txt", "c.txt"],
+      kept: [],
+      left: { "/media/a.txt": "file ORIGINAL", "/backup/b.txt": "file ORIGINAL" },
+    },
+    {
+      name: "a copy of a copy, both removed, both sources to be deleted",
+      operations: [...twice, remove("/media/junk"), remove("/media/a.txt"), remove("/backup/b.txt")],
+      at: 5,
+      removed: ["b.txt", "c.txt"],
+      kept: ["/backup/b.txt"],
+      left: { "/backup/b.txt": "file ORIGINAL" },
+    },
+    {
+      name: "a copy whose source was renamed and is to be deleted",
+      operations: renamed,
+      at: 4,
+      removed: ["c.txt"],
+      kept: ["/media/z.txt"],
+      left: { "/media/z.txt": "file ORIGINAL" },
+    },
+  ])("keeps the source of a copy that is gone and cannot be made again: $name", async (test) => {
+    const env = setup(withJunk);
+    const job = new KillableJob(env, test.operations);
+    await job.run({ at: test.at, when: "after" });
+    expect(env.media.readText("/junk/x")).toBeUndefined();
+    for (const name of test.removed)
+      unwrap(await env.backup.remove(p(`/backup/${name}`), { recursive: false }));
+    expect(await goOn(job)).toMatchObject({
+      status: "succeeded",
+      result: { warnings: [`${GONE}/backup/c.txt`, ...test.kept.map((path) => KEPT + path)] },
+    });
+    expect(await treeOf(env.all)).toEqual(test.left);
+  });
+
+  it("keeps a renamed source whose copy was edited", async () => {
+    const env = setup(withJunk);
+    const job = new KillableJob(env, renamed);
+    await job.run({ at: 4, when: "after" });
+    env.backup.editFile("/c.txt", "MY NOTES", TIME + 60_000);
+    expect(await goOn(job)).toMatchObject({ status: "succeeded", result: { itemsSkipped: 1 } });
+    expect(await treeOf(env.all)).toEqual({
+      "/media/z.txt": "file ORIGINAL",
+      "/backup/c.txt": "file MY NOTES",
+    });
   });
 
   it.each(["overwrite", "overwriteIfNewer"] as const)(

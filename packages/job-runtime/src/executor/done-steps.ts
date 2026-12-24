@@ -14,7 +14,7 @@ import {
 } from "@fdash-app/domain";
 import type { ExecutionState } from "./execution-state.ts";
 import { type Found, FoundItems } from "./found-items.ts";
-import { LaterChanges } from "./later-changes.ts";
+import { type Followed, LaterChanges } from "./later-changes.ts";
 
 /** Operations whose result can be looked for and made again. */
 const LEAVES_RESULT: ReadonlySet<Operation["type"]> = new Set([
@@ -33,8 +33,9 @@ type PluginOperation = Extract<Operation, { type: "pluginOperation" }>;
  *
  * - A copy, an output of a plugin, a folder or a written file that is gone is made again
  *   (`ExecutionState.repeat`), as long as its source is there and no later step of the job took it.
- * - A copy or an output that is there but is not what the job made is left alone. Its source may then
- *   be the only one left, so it is kept (`KeptSources`).
+ * - One that is gone and cannot be made again is reported. Its source may then be the only one left, so
+ *   it is kept (`KeptSources`), also where a later step moved it.
+ * - A copy or an output that is there but is not what the job made is left alone, and its source kept.
  * - A move or a rename leaves no source to do it again from, and a delete no result.
  */
 export async function checkDoneSteps(state: ExecutionState): Promise<Result<void, DomainError>> {
@@ -49,6 +50,10 @@ class DoneSteps {
   readonly #done = new Map<number, StepRef[]>();
   /** How many items each operation skipped. */
   readonly #skipped = new Map<number, number>();
+  /** Steps of the operation being checked whose source is still in its place. */
+  readonly #seen = new Set<StepRef>();
+  /** Operations a missing result was reported of: once each, not for every file. */
+  readonly #reported = new Set<number>();
 
   constructor(state: ExecutionState) {
     this.#state = state;
@@ -86,6 +91,8 @@ class DoneSteps {
       if (operation.type === "copy") {
         const checked = await this.#copy(index, operation.from, operation.to);
         if (!checked.ok) return checked;
+        for (const ref of refs) if (!this.#seen.has(ref)) await this.#withoutSource(index, ref);
+        this.#seen.clear();
       } else if (operation.type === "pluginOperation") {
         await this.#outputs(index, operation, refs);
       } else if (operation.type === "mkdir" || operation.type === "writeFile") {
@@ -107,7 +114,8 @@ class DoneSteps {
     const source = await this.#found.entry(from);
     if (source === "missing") return ok();
     if (source === "unknown") {
-      this.#state.kept.keep(ref);
+      this.#seen.add(ref);
+      await this.#keep(index, ref);
       return ok();
     }
     if (source.kind !== "directory") {
@@ -115,6 +123,7 @@ class DoneSteps {
       return ok();
     }
     if (this.#later.replaced(source, index)) return ok();
+    this.#seen.add(ref);
     const whole = this.#state.recorded(ref);
     const target = whole?.status === "skipped" ? undefined : whole?.target;
     const complete = await this.#folder(index, from, target ?? to, []);
@@ -150,6 +159,7 @@ class DoneSteps {
       }
       const recorded = this.#state.recorded(ref);
       if (recorded?.status === "skipped" || this.#later.replaced(child, index)) continue;
+      this.#seen.add(ref);
       const inside = await this.#folder(index, child.path, recorded?.target ?? to.child(child.name), below);
       if (!inside.ok) return inside;
       if (!inside.value) complete = false;
@@ -161,6 +171,7 @@ class DoneSteps {
   async #item(index: number, ref: StepRef, source: Entry): Promise<boolean> {
     const recorded = this.#state.recorded(ref);
     if (recorded?.status === "skipped" || this.#later.replaced(source, index)) return true;
+    this.#seen.add(ref);
     if (recorded?.status !== "done") return false;
     if (recorded.target === undefined) return true;
     const copy = await this.#result(recorded.target, index);
@@ -169,8 +180,55 @@ class DoneSteps {
       this.#state.repeat(ref);
       return false;
     }
-    if (typeof copy.found === "string" || !looksCopied(source, copy.found)) this.#state.kept.keep(ref);
+    if (copy.found === "missing") await this.#gone(index, ref, recorded.target);
+    else if (copy.found === "unknown" || !looksCopied(source, copy.found)) await this.#keep(index, ref);
     return true;
+  }
+
+  /** Checks a copy whose source is no longer where it was read, so it could not be made again. */
+  async #withoutSource(index: number, ref: StepRef): Promise<void> {
+    const recorded = this.#state.recorded(ref);
+    if (recorded?.status !== "done" || recorded.target === undefined) return;
+    const copy = await this.#result(recorded.target, index);
+    if (copy === "spent") return;
+    if (copy.found === "missing") {
+      await this.#gone(index, ref, recorded.target);
+      return;
+    }
+    if (copy.found !== "unknown" && copy.found.kind === "directory") return;
+    for (const path of await this.#sourcesNow(index, ref)) {
+      const source = await this.#found.entry(path);
+      if (typeof source === "string" || typeof copy.found === "string" || !looksCopied(source, copy.found)) {
+        this.#state.kept.keepItem(path);
+      }
+    }
+  }
+
+  /** A result that is gone and cannot be made again. */
+  async #gone(index: number, ref: StepRef, target: VfsPath): Promise<void> {
+    await this.#keep(index, ref);
+    if (this.#reported.has(index)) return;
+    this.#reported.add(index);
+    this.#state.warn("Made before, but gone now, and cannot be made again", target);
+  }
+
+  async #keep(index: number, ref: StepRef): Promise<void> {
+    for (const path of await this.#sourcesNow(index, ref)) this.#state.kept.keepItem(path);
+  }
+
+  /** Where the sources of a step are now, those that no later step ended. */
+  async #sourcesNow(index: number, ref: StepRef): Promise<VfsPath[]> {
+    const paths: VfsPath[] = [];
+    for (const source of this.#state.kept.sourcesOf(ref)) {
+      const found = await this.#found.entry(source);
+      if (found === "unknown" || (found !== "missing" && !this.#later.replaced(found, index))) {
+        paths.push(source);
+        continue;
+      }
+      const now = await this.#follow(source, index);
+      if (now.kind === "at") paths.push(now.path);
+    }
+    return paths;
   }
 
   async #outputs(index: number, operation: PluginOperation, refs: readonly StepRef[]): Promise<void> {
@@ -185,11 +243,15 @@ class DoneSteps {
         this.#state.repeat(stepRef(index, []));
         continue;
       }
+      if (output.found === "missing") {
+        await this.#gone(index, ref, recorded.target);
+        continue;
+      }
       const intent = recorded.intent === undefined ? undefined : { source: recorded.intent.source };
       const unchanged =
         typeof output.found !== "string" &&
         (intent === undefined || stepLanded(intent, output.found, undefined));
-      if (!unchanged) this.#state.kept.keep(ref);
+      if (!unchanged) await this.#keep(index, ref);
     }
   }
 
@@ -207,12 +269,12 @@ class DoneSteps {
     path: VfsPath,
     index: number,
   ): Promise<{ readonly found: Found; readonly moved: boolean } | "spent"> {
-    const followed = await this.#later.follow(
-      path,
-      index,
-      async (at) => (await this.#found.entry(at)) !== "missing",
-    );
+    const followed = await this.#follow(path, index);
     if (followed.kind === "spent") return "spent";
     return { found: await this.#found.entry(followed.path), moved: followed.moved };
+  }
+
+  #follow(path: VfsPath, index: number): Promise<Followed> {
+    return this.#later.follow(path, index, async (at) => (await this.#found.entry(at)) !== "missing");
   }
 }

@@ -42,14 +42,22 @@ export class KeptSources {
 
   /** The job itself did not do the step: its source stays, in any attempt. */
   keep(ref: StepRef): void {
+    for (const item of this.sourcesOf(ref)) this.keepItem(item);
+  }
+
+  keepItem(item: VfsPath): void {
+    this.#items.add(keyOf(item));
+    for (const folder of foldersAbove(item)) this.#above.add(folder);
+  }
+
+  /** What the step took or read, at the place it had then. */
+  sourcesOf(ref: StepRef): VfsPath[] {
     const step = parseStepRef(ref);
     const operation = step === undefined ? undefined : this.#plan.operations[step.operationIndex];
-    if (step === undefined || operation === undefined) return;
-    for (const source of operationSources(operation)) {
-      const item = isTree(operation) ? step.relative.reduce((at, name) => at.child(name), source) : source;
-      this.#items.add(keyOf(item));
-      for (const folder of foldersAbove(item)) this.#above.add(folder);
-    }
+    if (step === undefined || operation === undefined) return [];
+    return operationSources(operation).map((source) =>
+      isTree(operation) ? step.relative.reduce((at, name) => at.child(name), source) : source,
+    );
   }
 
   /** Whether `path` is a kept item, holds one or lies in one. */

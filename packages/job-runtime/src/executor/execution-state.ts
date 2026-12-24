@@ -221,7 +221,11 @@ export class ExecutionState {
    */
   mustKeep(path: VfsPath): boolean {
     const kept = this.kept.has(path);
-    if (kept) this.warn("Kept, because an item in it was not copied or its copy changed", path);
+    if (kept)
+      this.warn(
+        "Kept, because an earlier step left it or an item in it alone, or its copy was changed or removed",
+        path,
+      );
     return kept;
   }
 
