@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { dialogFlagViolations } from "./dialog-flags.ts";
+import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 
 /** The shell's dialogs are one value, not a boolean each (m6-change-amplification B2). */
@@ -18,11 +19,11 @@ function walk(dir: string): string[] {
 }
 
 describe("dialog open flags", () => {
-  it("are not kept as one boolean state per dialog", () => {
+  it("are not kept as one boolean state per dialog", async () => {
     const files = walk("apps/web/src");
     expect(files).toContain("apps/web/src/features/shell/use-shell-dialog-actions.ts");
     expect(
-      files.flatMap((file) => dialogFlagViolations(file, readFileSync(join(repo, file), "utf8"))),
+      (await readSources(files)).flatMap(({ file, source }) => dialogFlagViolations(file, source)),
     ).toEqual([]);
   });
 

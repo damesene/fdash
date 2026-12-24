@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
-import { rememberJob } from "../jobs/use-jobs.ts";
+import { rememberJob, rememberStarted } from "../jobs/use-jobs.ts";
 import { listingQueryKey } from "../panel/use-panel-view.ts";
 import {
   flatUpload,
@@ -108,8 +108,7 @@ export function useUploads(platform: Pick<Platform, "pickFiles">, events: Upload
           return;
         }
         const { job } = started.value;
-        rememberJob(queryClient, job);
-        events.onStarted(job.label);
+        rememberStarted(queryClient, job, () => events.onStarted(job.label));
         const controller = new AbortController();
         const unsubscribe = stopWhenJobEnds(client, job.id, controller);
         const sent = await sendUploadFiles(client, job.id, items.files, controller.signal, (next) =>

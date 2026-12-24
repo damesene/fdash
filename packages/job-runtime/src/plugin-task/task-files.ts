@@ -5,7 +5,12 @@ import {
   runtimeError,
   toRuntimeError,
 } from "@fdash-app/adapters-node";
-import type { OutgoingBinaryStream, RootRegistry, VfsProvider } from "@fdash-app/application";
+import {
+  listAllEntries,
+  type OutgoingBinaryStream,
+  type RootRegistry,
+  type VfsProvider,
+} from "@fdash-app/application";
 import type { pluginRuntime } from "@fdash-app/contracts";
 import { toSegmentDto } from "@fdash-app/core-api/wire";
 import { type DomainError, domainError, type Entry, err, type Result, type VfsPath } from "@fdash-app/domain";
@@ -114,10 +119,11 @@ export class TaskFiles {
     return { entries, cursor: String(end) };
   }
 
+  /** The whole folder: a mount's provider may hand out pages of its own size. */
   async #list(provider: VfsProvider, at: VfsPath): Promise<readonly Entry[]> {
-    const listing = await provider.list(at);
+    const listing = await listAllEntries(provider, at, { signal: this.#signal });
     if (!listing.ok) throw new RuntimeFailure(toRuntimeError(listing.error));
-    return listing.value.entries;
+    return listing.value;
   }
 
   async read(path: pluginRuntime.VfsPath, offset?: number, length?: number): Promise<number> {

@@ -10,7 +10,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { useCoreClient } from "../core-client-context.tsx";
-import { rememberJob } from "../jobs/use-jobs.ts";
+import { rememberJob, rememberStarted } from "../jobs/use-jobs.ts";
 import { resolveTypedPath } from "../panel/open-path.ts";
 import { type ActionInput, type DialogAction, executeFileAction } from "./file-actions.ts";
 import { type UploadEvents, type UploadQuestion, useUploads } from "./use-uploads.ts";
@@ -139,7 +139,7 @@ export function useFileActions(platform: Platform, events: FileActionEvents, oth
         if (!mine()) return false;
         setDialog(null);
         events.onSubmitted(action);
-        events.onStarted(job.value.label);
+        rememberStarted(queryClient, job.value, () => events.onStarted(job.value.label));
         return true;
       } finally {
         if (pending.current?.controller === controller) pending.current = null;

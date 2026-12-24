@@ -1,4 +1,4 @@
-import type { RootRegistry } from "@fdash-app/application";
+import { listAllEntries, type RootRegistry } from "@fdash-app/application";
 import {
   type DomainError,
   isPartialFileFor,
@@ -77,12 +77,12 @@ export async function removePartialFiles(
       complete = false;
       return;
     }
-    const listing = await provider.value.list(dir);
+    const listing = await listAllEntries(provider.value, dir, { childCounts: false });
     if (!listing.ok) {
       failed(listing.error);
       return;
     }
-    for (const entry of listing.value.entries) {
+    for (const entry of listing.value) {
       visited += 1;
       if (visited > maxVisited) {
         complete = false;
