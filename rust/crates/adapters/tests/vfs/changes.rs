@@ -187,12 +187,35 @@ fn removes_a_very_deep_tree() {
     let vfs = folder.root();
     let mut path = test_path("/media/deep");
     vfs.mkdir(&path, None).unwrap();
-    for _ in 0..300 {
+    for level in 0..300 {
+        // Files before and after the folder that leads down, in any order the disk lists them.
+        for name in ["a", "z"] {
+            let file = path.child(&fdash_domain::EntryName::parse(name).unwrap());
+            if level % 10 == 0 {
+                vfs.write(&file, &mut data("x"), &overwriting(false))
+                    .unwrap();
+            }
+        }
         path = path.child(&fdash_domain::EntryName::parse("d").unwrap());
         vfs.mkdir(&path, None).unwrap();
     }
     vfs.remove(&test_path("/media/deep"), true).unwrap();
     assert_eq!(folder.names("root"), ["docs"]);
+}
+
+/// The test above in a process that may open far fewer files than the tree has levels.
+#[cfg(unix)]
+#[test]
+fn removes_a_tree_that_is_deeper_than_the_process_may_open_files() {
+    let limited = std::process::Command::new("/bin/sh")
+        .args(["-c", "ulimit -n 64 && exec \"$0\" \"$@\""])
+        .arg(std::env::current_exe().unwrap())
+        .args(["--exact", "changes::removes_a_very_deep_tree"])
+        .output()
+        .unwrap();
+    let output = String::from_utf8_lossy(&limited.stdout);
+    assert!(limited.status.success(), "{output}");
+    assert!(output.contains("1 passed"), "{output}");
 }
 
 #[test]

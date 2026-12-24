@@ -18,6 +18,10 @@ use super::plan_job::run_plan_job;
 use super::{WorkerOptions, results};
 use crate::executor::RecordedSteps;
 
+/// Of the thread of the job. The executor goes down a folder tree by recursion, and on Linux a path can lead
+/// through 2,000 folders; the usual 2 MiB are too few for that. Only what is used takes memory.
+const STACK_BYTES: usize = 64 << 20;
+
 /// The thread that runs the job and makes its file calls. It sends the result and closes the link.
 #[derive(Debug)]
 pub(super) struct JobThread {
@@ -36,6 +40,7 @@ impl JobThread {
         let (end, running) = sync_channel(0);
         thread::Builder::new()
             .name("job".to_owned())
+            .stack_size(STACK_BYTES)
             .spawn(move || {
                 let run = || run_job(&job, &steps, calls, &options, &context);
                 // A bug is reported as a failure instead of the worker dying silently, so the job

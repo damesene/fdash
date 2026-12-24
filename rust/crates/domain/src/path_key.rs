@@ -1,5 +1,7 @@
 //! Counterpart of `packages/domain/src/path-key.ts`.
 
+use unicode_normalization::UnicodeNormalization as _;
+
 use crate::entry_name::EntryName;
 use crate::vfs_path::VfsPath;
 
@@ -29,4 +31,10 @@ pub fn path_contains(ancestor: &VfsPath, other: &VfsPath, case_sensitive: bool) 
     ancestor.root_key() == other.root_key()
         && ancestor.segments().len() <= other.segments().len()
         && ancestor.segments().iter().zip(other.segments()).all(same)
+}
+
+/// Equal for any two names that some filesystem may take for one: case and Unicode composition do not
+/// count. (`toLowerCase` and `normalize("NFC")` in the TypeScript code that needs it.)
+pub fn loose_name_key(name: &EntryName) -> String {
+    name.to_string().to_lowercase().nfc().collect()
 }

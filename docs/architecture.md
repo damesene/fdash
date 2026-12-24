@@ -271,3 +271,4 @@ touch input over CDP.
 - [Packages: what each contains](architecture/packages.md): the detailed contents of every package.
 - [Transport of the Rust core](architecture/rust-transport.md): What of the HTTP and WebSocket API is where in the Rust core, requests that are given up, and the time limits of connections (ADR-0040).
 - [Start and end of the Rust core](architecture/rust-composition.md): How the Rust core is wired and started, its timers, the order in which it ends, and its child processes (ADR-0040).
+- [Files and job workers of the Rust core](architecture/rust-file-jobs.md): Where the rules of file jobs are in the Rust core, open folders instead of paths, how a hanging disk is noticed, and the limits (ADR-0040).
