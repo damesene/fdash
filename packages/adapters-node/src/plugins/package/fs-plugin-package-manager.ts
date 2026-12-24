@@ -46,6 +46,8 @@ export interface FsPluginPackageManagerOptions {
   readonly clock: Clock;
   readonly logger: Logger;
   readonly limits?: PluginPackageLimits;
+  /** Moves a confirmed package to the pending area; `renameWithRetry` by default (tests replace it). */
+  readonly rename?: (from: string, to: string) => Promise<void>;
 }
 
 /** What `.staging/<token>/staged.json` remembers until the owner confirms. */
@@ -176,7 +178,8 @@ export class FsPluginPackageManager implements PluginPackageManager {
       const target = join(this.#pendingDir, pluginId);
       await rm(target, { recursive: true, force: true });
       await mkdir(target, { recursive: true });
-      await renameWithRetry(join(folder, ...record.data.root), join(target, "package"));
+      const rename = this.#options.rename ?? renameWithRetry;
+      await rename(join(folder, ...record.data.root), join(target, "package"));
       await rm(folder, { recursive: true, force: true });
     } catch (error) {
       return err(ioError("The package could not be staged", error));
