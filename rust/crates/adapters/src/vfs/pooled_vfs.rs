@@ -14,42 +14,13 @@ use fdash_domain::{
 };
 use futures_util::{FutureExt as _, StreamExt as _, future, stream};
 use tokio::runtime::Handle;
-use tokio::sync::Semaphore;
 
-use crate::system::run_blocking;
+use super::file_threads::FileThreads;
 
 /// Bytes read at a time.
 const CHUNK: usize = 256 * 1024;
 /// Bytes collected for one write while the disk is busy with the one before.
 const PIECE: usize = 1024 * 1024;
-
-/// Threads for the file calls of the server. A disk that hangs keeps those it was given, so each root
-/// has a limit of its own and never holds up another one.
-#[derive(Debug)]
-pub(super) struct FileThreads(Arc<Semaphore>);
-
-impl FileThreads {
-    const PER_ROOT: usize = 16;
-
-    pub(super) fn new() -> Self {
-        Self(Arc::new(Semaphore::new(Self::PER_ROOT)))
-    }
-
-    /// Runs `work` once a thread is free for it. It must wait for nothing but the disk: whoever waits for
-    /// a client here takes the thread from every other request.
-    pub(super) async fn run<T: Send + 'static>(
-        &self,
-        work: impl FnOnce() -> Result<T, DomainError> + Send + 'static,
-    ) -> Result<T, DomainError> {
-        // Never closed, so a permit always comes.
-        let permit = Arc::clone(&self.0).acquire_owned().await;
-        run_blocking(move || {
-            let _permit = permit;
-            work()
-        })
-        .await
-    }
-}
 
 /// A [`BlockingVfs`] for the server.
 #[derive(Debug, Clone)]
@@ -60,8 +31,15 @@ pub(crate) struct PooledVfs {
 
 impl PooledVfs {
     pub(crate) fn new(vfs: Arc<dyn BlockingVfs>) -> Self {
-        let threads = Arc::new(FileThreads::new());
+        Self::with_threads(vfs, Arc::new(FileThreads::new()))
+    }
+
+    pub(super) fn with_threads(vfs: Arc<dyn BlockingVfs>, threads: Arc<FileThreads>) -> Self {
         Self { vfs, threads }
+    }
+
+    pub(super) fn shared_threads(&self) -> Arc<FileThreads> {
+        Arc::clone(&self.threads)
     }
 
     pub(super) fn threads(&self) -> &FileThreads {

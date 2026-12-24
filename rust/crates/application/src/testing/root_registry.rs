@@ -67,11 +67,13 @@ impl InMemoryRootRegistry {
     }
 
     fn root(&self, id: &RootId) -> Result<Arc<InMemoryVfs>, DomainError> {
-        self.memory.get(id).cloned().ok_or_else(|| {
-            DomainError::new(DomainErrorCode::NotFound, format!("Unknown root '{id}'"))
-                .with_details([("rootId", id.as_str().into())])
-        })
+        self.memory.get(id).cloned().ok_or_else(|| unknown_root(id))
     }
+}
+
+fn unknown_root(id: &RootId) -> DomainError {
+    DomainError::new(DomainErrorCode::NotFound, format!("Unknown root '{id}'"))
+        .with_details([("rootId", id.as_str().into())])
 }
 
 impl BlockingRoots for InMemoryRootRegistry {
@@ -130,8 +132,13 @@ impl BlockingRoots for InMemoryRootRegistry {
 
 #[async_trait]
 impl RootRegistry for InMemoryRootRegistry {
-    fn list(&self) -> &[Root] {
-        &self.roots
+    async fn list(&self) -> Vec<Root> {
+        self.roots.clone()
+    }
+
+    fn root(&self, id: &RootId) -> Result<Root, DomainError> {
+        let found = self.roots.iter().find(|root| root.path.root_id() == id);
+        found.cloned().ok_or_else(|| unknown_root(id))
     }
 
     fn provider(&self, id: &RootId) -> Result<Arc<dyn VfsProvider>, DomainError> {

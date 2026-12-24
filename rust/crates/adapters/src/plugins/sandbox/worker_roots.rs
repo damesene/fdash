@@ -14,8 +14,12 @@ pub(super) struct WorkerRoots(pub(super) Arc<dyn BlockingRoots>);
 
 #[async_trait]
 impl RootRegistry for WorkerRoots {
-    fn list(&self) -> &[Root] {
-        &[]
+    async fn list(&self) -> Vec<Root> {
+        Vec::new()
+    }
+
+    fn root(&self, _: &RootId) -> Result<Root, DomainError> {
+        Err(only_read())
     }
 
     fn provider(&self, id: &RootId) -> Result<Arc<dyn VfsProvider>, DomainError> {

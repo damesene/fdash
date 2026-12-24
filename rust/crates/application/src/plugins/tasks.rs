@@ -67,7 +67,7 @@ impl PluginTasks {
         let caller = owner_of(job);
         let mut readable_roots = Vec::new();
         if permissions.fs == PluginFileAccess::Read {
-            for root in deps.roots.list() {
+            for root in deps.roots.list().await {
                 let root_id = root.path.root_id();
                 let resource = AccessResource::Root(root_id.clone());
                 let action = AccessAction::Read;

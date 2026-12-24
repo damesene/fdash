@@ -24,6 +24,7 @@ pub struct FdashConfig {
     pub uploads: FdashConfigUploads,
     pub plugins: FdashConfigPlugins,
     pub renditions: FdashConfigRenditions,
+    pub desktop: FdashConfigDesktop,
 }
 
 wire_object!(FdashConfig = FDASH_CONFIG_SCHEMA, ["version" = Literal::Number(1.0)], {
@@ -34,6 +35,7 @@ wire_object!(FdashConfig = FDASH_CONFIG_SCHEMA, ["version" = Literal::Number(1.0
     or_default uploads "uploads" (r#"{"maxFileMegabytes":4096}"#),
     or_default plugins "plugins" (r#"{"idleShutdownMinutes":5,"callTimeoutSeconds":5,"maxHeapMegabytes":256,"maxWasmMegabytes":512,"recycleAboveMegabytes":600}"#),
     or_default renditions "renditions" (r#"{"cacheMegabytes":1024,"renderTimeoutSeconds":15}"#),
+    or_default desktop "desktop" (r#"{"drives":true}"#),
 });
 
 pub static FDASH_CONFIG_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
@@ -45,6 +47,7 @@ pub static FDASH_CONFIG_SCHEMA: Schema = Schema::Object { others: OtherFields::R
     Field { name: "uploads", required: false, schema: &FDASH_CONFIG_UPLOADS_SCHEMA },
     Field { name: "plugins", required: false, schema: &FDASH_CONFIG_PLUGINS_SCHEMA },
     Field { name: "renditions", required: false, schema: &FDASH_CONFIG_RENDITIONS_SCHEMA },
+    Field { name: "desktop", required: false, schema: &FDASH_CONFIG_DESKTOP_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -192,6 +195,19 @@ wire_object!(FdashConfigRenditions = FDASH_CONFIG_RENDITIONS_SCHEMA, [], {
 pub static FDASH_CONFIG_RENDITIONS_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
     Field { name: "cacheMegabytes", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
     Field { name: "renderTimeoutSeconds", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FdashConfigDesktop {
+    pub drives: bool,
+}
+
+wire_object!(FdashConfigDesktop = FDASH_CONFIG_DESKTOP_SCHEMA, [], {
+    or_default drives "drives" ("true"),
+});
+
+pub static FDASH_CONFIG_DESKTOP_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
+    Field { name: "drives", required: false, schema: &Schema::Bool },
 ] };
 
 /// `RootConfigSchema`.

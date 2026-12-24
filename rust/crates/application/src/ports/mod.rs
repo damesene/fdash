@@ -7,6 +7,7 @@ mod byte_source;
 mod cancellation;
 mod clock;
 mod download_scheduler;
+mod drives;
 mod event_publisher;
 mod http_client;
 mod id_generator;
@@ -46,6 +47,7 @@ pub use byte_source::{ByteReader, ByteSource, BytesReader, FileWriter, byte_sour
 pub use cancellation::{CancelOnDrop, CancelSignal, CancelSource};
 pub use clock::Clock;
 pub use download_scheduler::{DownloadFile, DownloadScheduler};
+pub use drives::{Drive, DrivePlace, Drives, Volume};
 pub use event_publisher::EventPublisher;
 pub use http_client::{HttpClient, HttpRequest, HttpResponse};
 pub use id_generator::IdGenerator;

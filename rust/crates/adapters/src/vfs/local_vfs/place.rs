@@ -9,7 +9,7 @@ use fdash_domain::{DomainError, DomainErrorCode, VfsPath};
 use fdash_os::fs::{Folder, ResolveError, Root, Stats};
 
 use super::super::awake_disk::DiskUse;
-use super::super::fs_error::{fs_error, path_error, resolve_error};
+use super::super::fs_error::{path_error, resolve_error, root_error};
 use super::super::platform_names::{os_name, os_names};
 use super::super::watched_root::WatchedRoot;
 use super::LocalVfs;
@@ -87,7 +87,7 @@ impl LocalVfs {
         }
         let open = || Root::open(&self.os_path);
         let root = self.disk.call(DiskUse::Metadata, Path::new(".."), open);
-        root.map_err(|error| fs_error(&error, &self.root))
+        root.map_err(|error| root_error(&error, &self.root))
     }
 
     /// Opens the folder at `path`, links followed as long as they stay in the root.

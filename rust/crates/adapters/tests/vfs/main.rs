@@ -8,6 +8,7 @@
 
 mod changes;
 mod child_counts;
+mod drives;
 mod file_time;
 mod folder;
 #[cfg(windows)]
