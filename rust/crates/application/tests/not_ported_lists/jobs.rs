@@ -30,6 +30,4 @@ pub(crate) const NOT_PORTED: &[&str] = &[
     "StartDraft",
     "SubmitPlan",
     "UploadFile",
-    "checked_plan",
-    "create_template_draft",
 ];
