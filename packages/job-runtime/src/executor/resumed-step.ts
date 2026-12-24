@@ -1,7 +1,7 @@
 import {
   type DomainError,
   type Entry,
-  isOtherItem,
+  isMarkedItem,
   isUnchanged,
   ok,
   type RecordedOutcome,
@@ -17,7 +17,7 @@ export type StartedStep = Extract<RecordedOutcome, { status: "started" }>;
 /**
  * What is left of a step an earlier attempt began and did not report:
  * - `done`: the item is at the target, nothing is left. `other`: its old name holds an item that is not
- *   part of the step (a log file began anew), so nothing is to be made of that one;
+ *   part of the step (a log file began anew) or cannot be told from one, so nothing is to be made of it;
  * - `compare`: the source is still there and the target has its kind, size and time. So has a file
  *   the user put there meanwhile: only equal contents make it the copy;
  * - `into`: a folder whose target exists; its contents go there;
@@ -58,9 +58,9 @@ export async function remainingOf(
   if (isUnchanged(started.intent.source, source.value)) {
     return ok({ kind: "compare", source: source.value, copy: target });
   }
-  // Another item: the target may be all that is left of the recorded one. Else the item itself was
-  // changed since it was copied, and the copy is outdated.
+  // The item itself, changed since it was copied: the copy is outdated. Else the target may be all that
+  // is left of the recorded item.
   return ok(
-    isOtherItem(started.intent.source, source.value) ? { kind: "done", other: true } : { kind: "again" },
+    isMarkedItem(started.intent.source, source.value) ? { kind: "again" } : { kind: "done", other: true },
   );
 }

@@ -2,7 +2,7 @@ import {
   type DomainError,
   type Entry,
   err,
-  isOtherItem,
+  mayBeOtherItem,
   ok,
   type Result,
   type VfsPath,
@@ -38,7 +38,7 @@ export async function finishResumed(
     if (!same.ok) return same;
     if (!same.value.same) {
       // A new item of the same size and time under the old name does not replace what was taken.
-      if (mode === "copy" || !isOtherItem(started.intent.source, remaining.source)) return undefined;
+      if (mode === "copy" || !mayBeOtherItem(started.intent.source, remaining.source)) return undefined;
       other = true;
     }
   }

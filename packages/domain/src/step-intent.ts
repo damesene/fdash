@@ -11,6 +11,8 @@ export interface ItemMark {
   readonly identity?: string;
   /** `Entry.born`, where it is known. */
   readonly born?: string;
+  /** `Entry.bornUncertain`. */
+  readonly bornUncertain?: true;
 }
 
 /**
@@ -92,6 +94,7 @@ export function itemMark(entry: Entry): ItemMark {
     mtimeMs: entry.mtimeMs,
     ...(entry.identity === undefined ? {} : { identity: entry.identity }),
     ...(entry.born === undefined ? {} : { born: entry.born }),
+    ...(entry.bornUncertain === undefined ? {} : { bornUncertain: entry.bornUncertain }),
   };
 }
 
@@ -136,10 +139,8 @@ export function wasRenamed(intent: StepIntent, target: Entry, source: Entry | un
   if (identity === undefined || identity !== target.identity) return false;
   const left = source === undefined || (source.identity !== undefined && source.identity !== identity);
   if (!left) return false;
-  const { born } = intent.source;
-  return born === undefined || target.born === undefined
-    ? isUnchanged(intent.source, target)
-    : born === target.born;
+  const born = compareBorn(intent.source, target);
+  return born === "same" || (born !== "other" && isUnchanged(intent.source, target));
 }
 
 /**
@@ -155,24 +156,39 @@ export function looksCopied(source: Entry, copy: Entry): boolean {
 }
 
 /**
- * Whether `entry` is another item than the marked one, not the same one changed: its number or its
- * creation time differs. Where neither is known this answers false.
+ * The creation times of the marked item and `entry`, both of one filesystem. A single certain one shows
+ * that it keeps creation times, so the other is one too, uncertain or not. `unsure`: they differ, but
+ * may both be change times, and then the same item changed. `unknown`: one is missing.
  */
-export function isOtherItem({ identity, born }: ItemMark, entry: Entry): boolean {
-  return (
-    (identity !== undefined && entry.identity !== undefined && identity !== entry.identity) ||
-    (born !== undefined && entry.born !== undefined && born !== entry.born)
-  );
+function compareBorn(mark: ItemMark, entry: Entry): "same" | "other" | "unsure" | "unknown" {
+  if (mark.born === undefined || entry.born === undefined) return "unknown";
+  if (mark.born === entry.born) return "same";
+  return mark.bornUncertain === true && entry.bornUncertain === true ? "unsure" : "other";
+}
+
+function hasOtherNumber({ identity }: ItemMark, entry: Entry): boolean {
+  return identity !== undefined && entry.identity !== undefined && identity !== entry.identity;
+}
+
+/**
+ * Whether `entry` is certainly the marked item, changed or not. Ask this, not whether it is another
+ * one, before something is given up for it: a filesystem gives the number of a deleted file to the
+ * next one.
+ */
+export function isMarkedItem(mark: ItemMark, entry: Entry): boolean {
+  return !hasOtherNumber(mark, entry) && compareBorn(mark, entry) === "same";
+}
+
+/** Whether something shows that `entry` is another item than the marked one, certain or not. */
+export function mayBeOtherItem(mark: ItemMark, entry: Entry): boolean {
+  const born = compareBorn(mark, entry);
+  return hasOtherNumber(mark, entry) || born === "other" || born === "unsure";
 }
 
 /** Whether `entry` is certainly another item that got the file number of the marked one. */
-function hasReusedNumber({ identity, born }: ItemMark, entry: Entry): boolean {
+function hasReusedNumber(mark: ItemMark, entry: Entry): boolean {
   return (
-    identity !== undefined &&
-    identity === entry.identity &&
-    born !== undefined &&
-    entry.born !== undefined &&
-    born !== entry.born
+    mark.identity !== undefined && mark.identity === entry.identity && compareBorn(mark, entry) === "other"
   );
 }
 
