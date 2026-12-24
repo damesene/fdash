@@ -25,7 +25,7 @@ export interface SearchFieldProps {
 /**
  * A one-line search field in a bar of its own (type to filter, owner decision 2026-12-21): an
  * icon, the editable text and an X. Escape and the X close it, Enter and Down leave it; those keys
- * go no further, so app-wide shortcuts (Escape clears the selection) do not run as well. Other keys
+ * go no further, so app-wide shortcuts (a key bound to Escape) do not run as well. Other keys
  * type, `*` included.
  */
 export function SearchField(props: SearchFieldProps) {

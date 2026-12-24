@@ -182,7 +182,7 @@ test("a long-press on empty list space or on the New tab button acts on nothing 
   await app.single.expectFolder("src");
   await app.single.longPressRow("a.txt");
   await app.single.expectSelected(["a.txt"]);
-  await app.press("Escape");
+  await app.single.done();
   await app.single.expectSelected([]);
   // W-1: the last row pressed was a.txt; the long-press is on no row.
   await app.single.longPressBlankSpace();

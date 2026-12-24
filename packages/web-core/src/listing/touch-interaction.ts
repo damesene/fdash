@@ -1,8 +1,8 @@
 /**
  * Touch selection (brief 11.7 item 5), as pure functions like `clickRow` for the mouse. Selection
  * mode is not stored separately: a tab is in selection mode while its selection is not empty. So
- * it ends when the last item is toggled off or the selection is cleared (Escape runs
- * `selection.clear`, and so does the system back gesture in the single layout, see
+ * it ends when the last item is toggled off or the selection is cleared (the Done
+ * button runs `selection.clear`, and so does the system back gesture in the single layout, see
  * {@link backEndsSelection}), and a selection kept across a resize or a layout switch keeps the
  * mode too. The cursor marks the last item touched and anchors ranges.
  */

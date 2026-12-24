@@ -10,6 +10,7 @@ const press = (
   key: string,
   focus: KeyEventLike["focus"] = "list",
   mods: Partial<Pick<KeyEventLike, "ctrlKey" | "altKey" | "shiftKey" | "metaKey">> = {},
+  keys = keymap,
 ) =>
   keyPressAction(
     {
@@ -24,7 +25,7 @@ const press = (
       focus,
       ...mods,
     },
-    keymap,
+    keys,
   );
 
 describe("what a key press does", () => {
@@ -37,10 +38,10 @@ describe("what a key press does", () => {
     expect(press("NumpadMultiply", "*", "page")).toEqual({ kind: "command", commandId: "selection.invert" });
   });
 
-  it("types * and every other character in a text field (the filter input), taking only Escape", () => {
+  it("types * and every other character in a text field (the filter input), taking no key", () => {
     expect(press("NumpadMultiply", "*", "text")).toEqual({ kind: "ignore" });
     expect(press("KeyA", "a", "text")).toEqual({ kind: "ignore" });
-    expect(press("Escape", "Escape", "text")).toEqual({ kind: "command", commandId: "selection.clear" });
+    expect(press("Escape", "Escape", "text")).toEqual({ kind: "ignore" });
   });
 
   it("makes other printable characters in a file list typed text (type to filter)", () => {
@@ -56,11 +57,24 @@ describe("what a key press does", () => {
     expect(press("KeyQ", "q", "list", { ctrlKey: true })).toEqual({ kind: "ignore" });
   });
 
+  it("does nothing on Escape by default, but runs a command stored settings bind to it", () => {
+    const stored = buildKeymap(DEFAULT_DESKTOP_KEYMAP, { "selection.clear": ["Escape"] });
+    for (const focus of ["list", "page", "control", "text"] as const) {
+      expect(press("Escape", "Escape", focus)).toEqual({ kind: "ignore" });
+      for (const code of ["Escape", ""]) {
+        expect(press(code, "Escape", focus, {}, stored)).toEqual({
+          kind: "command",
+          commandId: "selection.clear",
+        });
+      }
+    }
+    expect(press("Escape", "Escape", "dialog", {}, stored)).toEqual({ kind: "ignore" });
+  });
+
   it("takes a press without a code (a macro key) by its key, like the key itself", () => {
     expect(press("", "Enter")).toEqual({ kind: "command", commandId: "entry.open" });
     expect(press("", "Enter", "control")).toEqual({ kind: "ignore" });
     expect(press("", "Enter", "text")).toEqual({ kind: "ignore" });
-    expect(press("", "Escape", "text")).toEqual({ kind: "command", commandId: "selection.clear" });
     expect(press("", " ")).toEqual({ kind: "command", commandId: "selection.toggleAndDown" });
     expect(press("", "a", "list", { ctrlKey: true })).toEqual({
       kind: "command",

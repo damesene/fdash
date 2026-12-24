@@ -31,7 +31,6 @@ const CORE_KEYMAP: KeymapBindings = {
   "selection.all": ["Ctrl+A"],
   // A character binding: Shift+8 or the numpad's key (owner decision 2026-12-21).
   "selection.invert": ["*"],
-  "selection.clear": ["Escape"],
   "entry.rename": ["F2", "Shift+F6"],
   "entry.view": ["F3"],
   "entry.copy": ["F5"],
@@ -128,7 +127,10 @@ export function knownOverrides(
   );
 }
 
-/** Whether a chord may run while focus is in a text input: only Escape (brief 11.4). */
+/**
+ * Whether a chord may run while focus is in a text input: only Escape (brief 11.4). No command has it
+ * by default and it cannot be recorded, but stored settings may name it (`selection.clear` had it).
+ */
 export function allowedInTextInput(chord: string): boolean {
   return chord === "Escape";
 }
