@@ -10,3 +10,4 @@ mod serve;
 mod transport;
 
 pub use serve::{HttpOptions, serve};
+pub(crate) use transport::CAPABILITY_PATH;

@@ -24,9 +24,10 @@ async function* bytes(...parts: string[]): ByteSource {
 function setup(
   access: AccessPolicy = new FixedAccessPolicy("allow"),
   capabilities: ConstructorParameters<typeof InMemoryVfs>[0]["capabilities"] = {},
+  paging: { readonly pageSize?: number } = {},
 ) {
   const clock = new FakeClock();
-  const media = new InMemoryVfs({ rootId: "media" as never, clock, capabilities })
+  const media = new InMemoryVfs({ rootId: "media" as never, clock, capabilities, ...paging })
     .seedFile("/up/a.txt", "old")
     .seedDir("/up/dir");
   const roots = new InMemoryRootRegistry([media]);
@@ -230,5 +231,14 @@ describe("UploadFile", () => {
       "b.txt",
       "dir",
     ]);
+  });
+
+  it("finds a stale temporary file on a later page of the folder's listing", async () => {
+    const { media, upload, clock } = setup(undefined, {}, { pageSize: 2 });
+    const old = clock.now() - STALE_UPLOAD_MS - 1;
+    media.seedFile("/up/.a", "x").seedFile("/up/.b", "x").seedFile("/up/.fdash-upload-crashed", "half", old);
+    const request = { dir: p("/media/up"), name: name("b.txt"), data: bytes("b"), conflict: "fail" } as const;
+    unwrap(await upload.execute(OWNER_IDENTITY, request));
+    expect(media.exists("/up/.fdash-upload-crashed")).toBe(false);
   });
 });

@@ -1,8 +1,13 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { browseContextFixtureViolations, FAKE_BROWSE_CONTEXT_FILE } from "./browse-context-fixtures.ts";
+import {
+  browseContextFixtureViolations,
+  FAKE_BROWSE_CONTEXT_FILE,
+  isTestFile,
+} from "./browse-context-fixtures.ts";
+import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 
 /** Tests build a BrowseContext only through fakeBrowseContext (m6-change-amplification A4). */
@@ -18,19 +23,20 @@ function walk(dir: string): string[] {
   });
 }
 
-const read = (file: string) => readFileSync(join(repo, file), "utf8");
 const roots = [
   ...readdirSync(join(repo, "packages")).map((name) => `packages/${name}/src`),
   ...readdirSync(join(repo, "apps")).map((name) => `apps/${name}/src`),
   "plugins",
   "e2e",
 ];
-const files = roots.flatMap(walk);
+const files = roots.flatMap(walk).filter(isTestFile);
 
 describe("BrowseContext fixtures", () => {
-  it("are built only by fakeBrowseContext", () => {
+  it("are built only by fakeBrowseContext", async () => {
     expect(files).toContain(FAKE_BROWSE_CONTEXT_FILE);
-    expect(files.flatMap((file) => browseContextFixtureViolations(file, read(file)))).toEqual([]);
+    expect(
+      (await readSources(files)).flatMap(({ file, source }) => browseContextFixtureViolations(file, source)),
+    ).toEqual([]);
   });
 
   it("fails on a test that builds the context by hand, not on overrides or narrower contexts", () => {

@@ -98,6 +98,26 @@ describe("read use cases", () => {
     expect(hidden.entries.map((entry) => entry.name)).toEqual([".my-hidden", "MyFolder", "d-my-file"]);
   });
 
+  it("refuses a listing whose cursor repeats instead of filtering it forever", async () => {
+    const { media, useCases } = setup();
+    let calls = 0;
+    media.list = () => {
+      calls += 1;
+      // The listing ends at last, so a loop fails the test instead of hanging it.
+      const complete = calls > 5;
+      return Promise.resolve(ok({ entries: [], complete, ...(complete ? {} : { cursor: "again" }) }));
+    };
+    const list = (options: { filter?: string; cursor?: string }) =>
+      useCases.listDirectory.execute(OWNER_IDENTITY, p("/media/docs"), { showHidden: false, ...options });
+    const filtered = await list({ filter: "a" });
+    expect(!filtered.ok && filtered.error.code).toBe("PLUGIN_ERROR");
+    expect(calls).toBe(2);
+    // A client that follows the cursor page by page is told as well.
+    expect(unwrap(await list({})).cursor).toBe("again");
+    const next = await list({ cursor: "again" });
+    expect(!next.ok && next.error.code).toBe("PLUGIN_ERROR");
+  });
+
   it("filters a page of 150,000 entries (more than a spread call takes as arguments)", async () => {
     const clock = new FakeClock();
     const media = new InMemoryVfs({ rootId: "media" as never, clock });

@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 import { tabFolderViolations } from "./tab-folder.ts";
 
@@ -18,11 +19,11 @@ function walk(dir: string): string[] {
 }
 
 describe("tab folders", () => {
-  it("are read only through folderOf outside the workspace model", () => {
+  it("are read only through folderOf outside the workspace model", async () => {
     const files = [...walk("packages/web-core/src"), ...walk("apps/web/src")];
     expect(files).toContain("packages/web-core/src/workspace/workspace-state.ts");
     expect(
-      files.flatMap((file) => tabFolderViolations(file, readFileSync(join(repo, file), "utf8"))),
+      (await readSources(files)).flatMap(({ file, source }) => tabFolderViolations(file, source)),
     ).toEqual([]);
   });
 

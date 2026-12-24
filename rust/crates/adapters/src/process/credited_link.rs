@@ -13,7 +13,7 @@ use fdash_contracts::{
     BYTE_FRAME_MAX_BYTES, DesktopLinkCoreMessage, DesktopLinkCoreMessageStreamCancel,
     DesktopLinkCoreMessageStreamCredit, LINK_STREAM_WINDOW_BYTES, Wire as _,
 };
-use tokio::sync::oneshot;
+use tokio::sync::{Notify, oneshot};
 
 /// Byte streams with credit over a link: a sender has at most [`LINK_STREAM_WINDOW_BYTES`] unread at the
 /// receiver, so a stopped reader holds up its own stream only. The transport must be started with
@@ -71,7 +71,14 @@ impl CreditedLink {
     /// The peer reads no more of `stream`, which may have ended meanwhile.
     pub fn cancelled(&self, stream: u64) {
         if let Some(window) = self.windows.get(stream) {
-            window.change(|state| state.closed = true);
+            window.close();
+        }
+    }
+
+    /// Waits until nobody reads the open `stream` any more, for a sender whose next bytes may take long.
+    pub async fn unwanted(&self, stream: u32) {
+        if let Some(window) = self.windows.get(stream.into()) {
+            window.closed().await;
         }
     }
 
@@ -79,7 +86,7 @@ impl CreditedLink {
     pub fn disconnected(&self) {
         self.transport.close();
         for window in self.windows.lock().values() {
-            window.change(|state| state.closed = true);
+            window.close();
         }
     }
 }
@@ -113,7 +120,10 @@ impl Drop for Registered {
 
 /// What a stream may still send.
 #[derive(Debug, Default)]
-struct Window(Mutex<WindowState>);
+struct Window {
+    state: Mutex<WindowState>,
+    closing: Notify,
+}
 
 #[derive(Debug)]
 struct WindowState {
@@ -135,7 +145,20 @@ impl Default for WindowState {
 
 impl Window {
     fn lock(&self) -> MutexGuard<'_, WindowState> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn close(&self) {
+        self.change(|state| state.closed = true);
+        self.closing.notify_waiters();
+    }
+
+    async fn closed(&self) {
+        // It hears of a close from here on.
+        let closing = self.closing.notified();
+        if !self.lock().closed {
+            closing.await;
+        }
     }
 
     fn change(&self, change: impl FnOnce(&mut WindowState)) {
@@ -377,11 +400,19 @@ mod tests {
             open.write(bytes(2 * WINDOW)),
         );
         assert!(waits(&mut first).await && waits(&mut second).await);
+        let unwanted = [link.unwanted(1), link.unwanted(2)];
+        let [mut of_first, mut of_second] = unwanted.map(Box::pin);
+        let soon = Duration::from_secs(1);
+        assert!(timeout(soon, &mut of_first).await.is_err());
         link.cancelled(1);
+        of_first.await;
+        link.unwanted(1).await;
+        assert!(timeout(soon, &mut of_second).await.is_err());
         assert_eq!(first.await, Err(LinkClosed));
         assert!(waits(&mut second).await);
         link.disconnected();
         assert_eq!(second.await, Err(LinkClosed));
+        of_second.await;
         assert_eq!(link.open_stream().write(bytes(1)).await, Err(LinkClosed));
         // The receiver hears that the cancelled stream has ended.
         drop(cancelled);

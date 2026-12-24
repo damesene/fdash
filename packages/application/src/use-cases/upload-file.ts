@@ -16,6 +16,7 @@ import {
   uploadTempFileName,
   type VfsPath,
 } from "@fdash-app/domain";
+import { listAllEntries } from "../listing-pages.ts";
 import type { CancellationSignal } from "../ports/cancellation-signal.ts";
 import { type ByteSource, ByteSourceError, type VfsProvider } from "../ports/vfs-provider.ts";
 import type { JobDeps } from "./job-deps.ts";
@@ -167,10 +168,10 @@ export class UploadFile {
     if (this.#swept.has(key)) return;
     if (this.#swept.size >= MAX_SWEPT_FOLDERS) this.#swept.clear();
     this.#swept.add(key);
-    const listed = await provider.list(dir);
+    const listed = await listAllEntries(provider, dir, { childCounts: false });
     if (!listed.ok) return;
     const now = this.#deps.clock.now();
-    for (const entry of listed.value.entries) {
+    for (const entry of listed.value) {
       if (
         entry.kind === "file" &&
         isUploadTempFileName(entry.name) &&

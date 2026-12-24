@@ -114,7 +114,8 @@ impl InMemoryVfs {
     }
 
     /// Lists in pages of at most this many entries, by name (a provider that pages a huge folder);
-    /// without it every listing is one complete page, as v1 providers do.
+    /// without it every listing is one complete page, as v1 providers do. With 0, the cursor of its
+    /// empty pages repeats.
     #[must_use]
     pub fn with_page_size(mut self, entries: usize) -> Self {
         self.page_size = Some(entries);

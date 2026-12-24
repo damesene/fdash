@@ -18,8 +18,10 @@ of `apps/server/src/composition/` and `main.ts` (ADR-0040, [plan](../progress/ru
   `ready` or `failed`, opens no port, and ends when the app asks, when the link closes or after a signal, within 10
   seconds. `AppServer` has a `Window` task per window: JSON route calls side by side and the event protocol, through
   the same `CoreApi` as HTTP. A text longer than a message may be goes as a stream. The event connection of a page that lets
-  more than 8 MiB wait is closed, as over a WebSocket. The `fdash:` scheme (`scheme.rs`) serves the web build; the stream routes
-  of the API are not found there yet ([steps](../progress/rust-desktop.md)).
+  more than 8 MiB wait is closed, as over a WebSocket. The `fdash:` scheme (`scheme.rs`) serves the stream
+  routes of the API through the same `CoreApi::stream` as HTTP, and the web build. A changing request needs the CSRF header and the
+  app's own origin. An answer that the page no longer wants ends the work behind it at once, also a download's job that has
+  not sent its first bytes. A window's text over 32 MiB and 64 KiB is refused, not gathered.
 - **`run_async.rs` and `stop_signals.rs`** are what both share: the threads, the exit code, the signals.
 
 ## The end

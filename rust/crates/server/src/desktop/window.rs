@@ -8,7 +8,7 @@ use fdash_application::ports::{Logger, RequestMeta};
 use fdash_contracts::{
     API_VERSION, ApiError, Contract as _, DesktopClientMessage, DesktopClientMessageCall,
     DesktopCoreMessage, DesktopCoreMessageEventsClosed, DesktopCoreMessageEventsMessage,
-    DesktopVersions, RouteName, Wire as _,
+    DesktopVersions, LARGE_BODY_LIMIT_BYTES, LINK_TEXT_MAX_LENGTH, RouteName, Wire as _,
 };
 use fdash_core_api::{ApiRequest, BaseRevision, CoreApi, EventSession, EventSink, RouteMatch};
 use fdash_domain::{DomainError, DomainErrorCode};
@@ -17,6 +17,9 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tokio::task::JoinSet;
 
 use super::app_link::{Announced, AppLink};
+
+/// The longest text of a window that is gathered: the largest body a route takes and what is around it.
+const MAX_TEXT_BYTES: u64 = LARGE_BODY_LIMIT_BYTES + LINK_TEXT_MAX_LENGTH;
 
 /// What a window's task hears, in order.
 #[derive(Debug)]
@@ -51,12 +54,14 @@ impl Window {
             tokio::select! {
                 heard = heard.recv() => match heard {
                     Some(Heard::Text(text)) => self.receive(&text, &mut sessions, &mut calls).await,
-                    Some(Heard::Stream(stream)) => {
-                        // Later texts wait for it.
-                        if let Some(text) = whole_text(stream).await {
+                    // Later texts wait for it.
+                    Some(Heard::Stream(stream)) => match whole_text(stream, MAX_TEXT_BYTES).await {
+                        Some(LongText::Whole(text)) => {
                             self.receive(&text, &mut sessions, &mut calls).await;
                         }
-                    }
+                        Some(LongText::TooLong(beginning)) => self.refuse_long(&beginning),
+                        None => {}
+                    },
                     Some(Heard::Ended(id)) => drop(sessions.remove(&id)),
                     None => return,
                 },
@@ -101,6 +106,20 @@ impl Window {
         }
     }
 
+    /// Answers the call that `beginning` begins, or the page would wait for ever.
+    fn refuse_long(&self, beginning: &[u8]) {
+        if let Some(id) = id_of_call(beginning) {
+            let message = "Malformed request";
+            let error = DomainError::new(DomainErrorCode::ValidationError, message);
+            let error = self.api.error_body(&error);
+            let reply = reply_text(id, Err(&error), self.api.version());
+            self.link.say(&self.id, reply);
+        }
+        let window = [("windowId", self.id.clone().into())];
+        let message = "A message on a window channel is too long";
+        self.logger.warn(message, window);
+    }
+
     async fn open_events(&self, id: WireText, sessions: &mut HashMap<WireText, EventSession>) {
         let sink = Arc::new(WindowEvents {
             link: Arc::clone(&self.link),
@@ -121,14 +140,33 @@ impl Window {
     }
 }
 
+enum LongText {
+    Whole(WireText),
+    /// What came until then. The rest is not read.
+    TooLong(Vec<u8>),
+}
+
 /// The text of a stream; nothing when the link or the stream has failed.
-async fn whole_text(stream: Announced) -> Option<WireText> {
+async fn whole_text(stream: Announced, limit: u64) -> Option<LongText> {
     let mut stream = stream.await.ok()?;
     let mut bytes = Vec::new();
     while let Some(part) = stream.next().await {
-        bytes.extend_from_slice(&part.ok()?);
+        let part = part.ok()?;
+        let length = u64::try_from(bytes.len() + part.len());
+        if !length.is_ok_and(|length| length <= limit) {
+            return Some(LongText::TooLong(bytes));
+        }
+        bytes.extend_from_slice(&part);
     }
-    String::from_utf8(bytes).ok().map(WireText::from)
+    let text = String::from_utf8(bytes).ok()?;
+    Some(LongText::Whole(text.into()))
+}
+
+/// The id of the call whose text begins so, as the page's `JSON.stringify` writes it.
+fn id_of_call(beginning: &[u8]) -> Option<u64> {
+    let rest = beginning.strip_prefix(br#"{"type":"call","id":"#)?;
+    let digits = rest.split(|byte| !byte.is_ascii_digit()).next()?;
+    str::from_utf8(digits).ok()?.parse().ok()
 }
 
 /// Serves one route and answers the text of the `reply`.

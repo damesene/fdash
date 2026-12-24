@@ -6,6 +6,7 @@ use std::thread;
 
 use fdash_adapters::plugins::mapping::{from_runtime_path, to_runtime_error, to_runtime_segment};
 use fdash_adapters::plugins::{HostCall, PluginProcess, runtime_error, send_bytes};
+use fdash_application::list_all_entries_blocking;
 use fdash_application::ports::{
     BlockingRoots, BlockingVfs, ByteRange, CancelSignal, ListOptions, ReadOptions,
 };
@@ -113,9 +114,7 @@ impl<'a> TaskFiles<'a> {
         let kept = self.take_listing(&at);
         let all = match kept.filter(|_| start > 0) {
             Some(all) => Ok(all),
-            None => vfs
-                .list(&at, &ListOptions::default())
-                .map(|listing| listing.entries.into()),
+            None => self.list_all(&*vfs, &at),
         };
         let all = all.map_err(|error| to_runtime_error(&error))?;
         let end = start.saturating_add(LIST_PAGE_SIZE);
@@ -130,6 +129,15 @@ impl<'a> TaskFiles<'a> {
             }
         }
         Ok(Listing { entries, cursor })
+    }
+
+    /// The whole folder: a mount's provider may hand out pages of its own size.
+    fn list_all(&self, vfs: &dyn BlockingVfs, at: &VfsPath) -> Result<Arc<[Entry]>, DomainError> {
+        let options = ListOptions {
+            signal: Some(self.signal.clone()),
+            ..ListOptions::default()
+        };
+        list_all_entries_blocking(vfs, at, options).map(Into::into)
     }
 
     /// Answers the stream that the bytes come on.
@@ -201,4 +209,32 @@ fn name_of(path: &VfsPath) -> runtime::PathSegment {
     };
     let name = path.name().or_else(file);
     name.map_or_else(root, to_runtime_segment)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use fdash_adapters::plugins::mapping::to_runtime_path;
+    use fdash_application::ports::CancelSource;
+    use fdash_application::testing::{FakeClock, InMemoryRootRegistry, InMemoryVfs, test_path};
+    use fdash_contracts::plugin_runtime::ErrorCode;
+
+    use super::{TaskFiles, roots_scope};
+
+    #[test]
+    fn a_listing_ends_when_the_job_is_cancelled() {
+        let clock = Arc::new(FakeClock::new(1));
+        let media = InMemoryVfs::new(&test_path("/media"), clock).with_page_size(4);
+        for index in 0..10 {
+            media.seed_file(&format!("/many/f{index}"), "x");
+        }
+        let roots = Arc::new(InMemoryRootRegistry::new([Arc::new(media)]));
+        let cancel = CancelSource::new();
+        let files = TaskFiles::new(roots_scope(roots), cancel.signal(), Arc::new(|_| ()));
+        let list = || files.list_dir(to_runtime_path(&test_path("/media/many")), None);
+        assert_eq!(list().unwrap().entries.len(), 10);
+        cancel.cancel();
+        assert_eq!(list().unwrap_err().code, ErrorCode::Cancelled);
+    }
 }

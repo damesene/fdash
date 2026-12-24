@@ -198,6 +198,71 @@ fn archive_or_pack(plugin: &Plugin, method: &str, params: &Json) -> String {
     }
 }
 
+/// The names that an operation gets for the top folder of a mount whose provider answers `page` for a
+/// cursor; or the error it gets.
+fn names_of_paging_mount(page: fn(Option<&str>) -> (&'static str, Option<&'static str>)) -> String {
+    let sandboxes = ScriptedSandboxes::new(ACCEPTED, move |plugin, method, params| {
+        let call = call_of(params);
+        Ok(match method {
+            "vfs.open" => "{}".to_owned(),
+            "vfs.close" => "null".to_owned(),
+            "vfs.listDir" => {
+                let (name, next) = page(text(params, &["cursor"]));
+                let next = next.map(|next| format!(r#","cursor":"{next}""#));
+                let next = next.unwrap_or_default();
+                format!(
+                    r#"{{"entries":[{{"name":{{"tag":"text","val":"{name}"}},"kind":"file"}}]{next}}}"#
+                )
+            }
+            "operations.run" => {
+                let inputs = field(params, &["request", "inputs"]);
+                let Some(Json::List(inputs)) = inputs else {
+                    panic!("no inputs");
+                };
+                let input = inputs.first().unwrap().to_text();
+                let asked = format!(r#"{{"call":{call},"path":{input}}}"#);
+                let listed = plugin.request("files.listDir", &asked);
+                let names = listed.map(|listing| {
+                    let Some(Json::List(entries)) = field(&listing, &["entries"]) else {
+                        panic!("no entries");
+                    };
+                    let names = entries
+                        .iter()
+                        .filter_map(|entry| text(entry, &["name", "val"]));
+                    names.collect::<Vec<_>>().join(" ")
+                });
+                let answer = names.unwrap_or_else(|code| code);
+                write_output(plugin, call, ALL_ZIP, &answer).unwrap();
+                "null".to_owned()
+            }
+            _ => panic!("Unexpected {method}"),
+        })
+    });
+    let mount = format!(
+        r#"{{"rootId":"media","mount":{{"source":{TEXT_FILE},"providerId":"zip.zip"}},"segments":[]}}"#
+    );
+    let mut supervisor = begin(&sandboxes, &mount);
+    let result = supervisor.until("result").pop().unwrap();
+    assert_eq!(text(&result, &["status"]), Some("succeeded"), "{result:?}");
+    supervisor.streamed().unwrap()
+}
+
+#[test]
+fn an_operation_lists_every_entry_of_a_mount_whose_provider_pages() {
+    let names = names_of_paging_mount(|cursor| match cursor {
+        None => ("a", Some("1")),
+        Some("1") => ("b", Some("2")),
+        _ => ("c", None),
+    });
+    assert_eq!(names, "a b c");
+}
+
+#[test]
+fn an_operation_hears_of_a_mount_whose_cursor_repeats() {
+    let answer = names_of_paging_mount(|_| ("a", Some("again")));
+    assert_eq!(answer, "pluginError");
+}
+
 /// Every plugin counts its calls from 1, so `spy`, which only opens an archive for the job of `zip`, can
 /// name the call in which the operation of `zip` runs.
 #[test]

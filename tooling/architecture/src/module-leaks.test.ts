@@ -11,6 +11,7 @@ import {
   moduleOnlyNamespaces,
   titleKeyNamespaces,
 } from "./module-leaks.ts";
+import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 
 /** Feature modules are named only in their own folders (AGENTS.md "Features are modules"). */
@@ -44,11 +45,11 @@ const commandIds = Object.values(MODULE_REGISTRY).flatMap((entry) => [
 ]);
 
 /** The namespaces of the core's commands, from the title keys of its non-module, non-test sources. */
+const coreFiles = files
+  .filter((file) => /^(?:packages\/web-core|apps\/web)\/src\//.test(file))
+  .filter((file) => !isModuleFile(file, folders) && !/\.test\.tsx?$/.test(file));
 const coreNamespaces = new Set(
-  files
-    .filter((file) => /^(?:packages\/web-core|apps\/web)\/src\//.test(file))
-    .filter((file) => !isModuleFile(file, folders) && !/\.test\.tsx?$/.test(file))
-    .flatMap((file) => titleKeyNamespaces(read(file))),
+  (await readSources(coreFiles)).flatMap(({ source }) => titleKeyNamespaces(source)),
 );
 
 const names: ModuleNames = {
@@ -76,8 +77,10 @@ describe("feature modules", () => {
     }
   });
 
-  it("are named by no file outside their folders, specs and page objects", () => {
-    expect(files.flatMap((file) => moduleLeakViolations(file, read(file), names))).toEqual([]);
+  it("are named by no file outside their folders, specs and page objects", async () => {
+    expect(
+      (await readSources(files)).flatMap(({ file, source }) => moduleLeakViolations(file, source, names)),
+    ).toEqual([]);
   });
 
   it("fails on a module's command id or namespace named in a core file or test", () => {

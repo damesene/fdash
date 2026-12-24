@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
 import { WorkspaceStore } from "../workspace/workspace-store.ts";
 import { useNarrowedSelection } from "./use-narrowed-selection.ts";
-import { type PanelView, usePanelView } from "./use-panel-view.ts";
+import { fetchListing, type PanelView, usePanelView } from "./use-panel-view.ts";
 
 afterEach(cleanup);
 
@@ -51,6 +51,51 @@ function fakeCore() {
 }
 
 const names = (view: PanelView) => view.rows.map((row) => row.name);
+
+/** A core whose page after `cursor` holds one entry and names the cursor `next` gives. */
+function pagingCore(next: Readonly<Record<string, string>>) {
+  const asked: string[] = [];
+  const client: Partial<CoreClient> = {
+    listDirectory: async ({ query }) => {
+      const at = query.cursor ?? "start";
+      // A loop fails the test here instead of hanging it.
+      if (asked.length > 10) throw new Error("the listing is read forever");
+      asked.push(at);
+      const following = next[at];
+      const page = { path: big, entries: [entry(at)] };
+      return {
+        ok: true,
+        value:
+          following === undefined
+            ? { ...page, complete: true }
+            : { ...page, complete: false, cursor: following },
+      };
+    },
+  };
+  return { client: client as CoreClient, asked };
+}
+
+describe("fetchListing", () => {
+  it("joins the pages of a listing", async () => {
+    const core = pagingCore({ start: "a", a: "b" });
+    const entries = await fetchListing(core.client, "/media/big");
+    expect(entries.map((dto) => dto.displayName)).toEqual(["start", "a", "b"]);
+  });
+
+  it("fails when a cursor repeats, at once or after other pages", async () => {
+    for (const [next, asked] of [
+      [{ start: "a", a: "a" }, ["start", "a"]],
+      [{ start: "a", a: "b", b: "a" }, ["start", "a", "b"]],
+    ] as const) {
+      const core = pagingCore(next);
+      await expect(fetchListing(core.client, "/media/big")).rejects.toMatchObject({
+        name: "CoreCallError",
+        error: { kind: "api", code: "PLUGIN_ERROR" },
+      });
+      expect(core.asked).toEqual(asked);
+    }
+  });
+});
 
 describe("a narrowed panel view", () => {
   it("asks the core to filter while the whole listing has not arrived, then filters itself", async () => {

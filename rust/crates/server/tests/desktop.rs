@@ -142,6 +142,16 @@ async fn whole(mut stream: Box<dyn IncomingStream>) -> Vec<u8> {
     bytes
 }
 
+/// A plugin with a page that may read files.
+const VIEWER: &str = r#"{
+    "id": "viewer", "name": "Viewer", "version": "1.0.0", "sdk": "^0.5.0", "description": "Views",
+    "capabilities": { "requires": ["frame.v2"], "uses": [] },
+    "permissions": { "fs": "read", "network": [] },
+    "contributes": { "viewers": [
+        { "id": "viewer.text", "title": "Text", "page": "ui/index.html", "extensions": [".txt"], "mobile": true }
+    ] }
+}"#;
+
 /// The root `media` in `folder/media`, the configuration that names it, and a built web app.
 fn prepare(folder: &Path) {
     let media = folder.join("media");
@@ -155,6 +165,10 @@ fn prepare(folder: &Path) {
     fs::create_dir_all(web.join("assets")).expect("a folder");
     fs::write(web.join("index.html"), "<p>page</p>").expect("a file");
     fs::write(web.join("assets").join("a.js"), "code").expect("a file");
+    let plugin = folder.join("app").join("plugins/viewer");
+    fs::create_dir_all(plugin.join("ui")).expect("a folder");
+    fs::write(plugin.join("ui").join("index.html"), "<p>plugin</p>").expect("a file");
+    fs::write(plugin.join("manifest.json"), VIEWER).expect("a file");
 }
 
 /// A core that is ready in a prepared folder.
@@ -373,20 +387,32 @@ async fn reads_no_roots_from_the_environment() {
     Core::assert_ready(core.message().await);
 }
 
-/// The app's own `CoreProcess` starts it from Node: pages, events, a restart, a crash, the end.
-#[test]
-fn the_app_runs_it_as_its_core() {
+/// Runs `fixture`, the app without Electron, with the core in a prepared folder, and answers its output.
+#[track_caller]
+fn run_app(fixture: &str) -> String {
     let folder = tempfile::tempdir().expect("a folder");
     prepare(folder.path());
     let output = Command::new("node")
-        .arg("tests/fixtures/desktop-app.mjs")
+        .arg(format!("tests/fixtures/{fixture}"))
         .arg(env!("CARGO_BIN_EXE_fdash-server"))
         .arg(folder.path())
         .output()
         .expect("node runs");
     let errors = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{:?} {errors}", output.status);
-    let seen = String::from_utf8(output.stdout).expect("a text");
+    String::from_utf8(output.stdout).expect("a text")
+}
+
+/// Content, plugin pages, capabilities, uploads, stopped readers and the limits.
+#[test]
+fn the_page_gets_files_over_the_scheme() {
+    assert_eq!(run_app("desktop-requests.mjs"), "");
+}
+
+/// The app's own `CoreProcess` starts it from Node: pages, events, a restart, a crash, the end.
+#[test]
+fn the_app_runs_it_as_its_core() {
+    let seen = run_app("desktop-app.mjs");
     let expected = r#"{
         "page": [200, "<p>page</p>"],
         "names": [["a.txt"], ["a.txt"], ["a.txt"]],
@@ -403,7 +429,7 @@ fn the_app_runs_it_as_its_core() {
             "The fdash core cannot start"
         ]
     }"#;
-    assert_eq!(Json::parse(&seen), Json::parse(expected), "{errors}");
+    assert_eq!(Json::parse(&seen), Json::parse(expected));
 }
 
 #[test]

@@ -3,8 +3,8 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use fdash_application::Question;
 use fdash_application::ports::{BlockingVfs, ListOptions};
+use fdash_application::{Question, list_all_entries_blocking};
 use fdash_domain::{
     DomainError, DomainErrorCode, Entry, EntryName, IntendedStep, JobStep, JobStepStatus, StepRef,
     VfsPath, partial_file_name,
@@ -93,23 +93,14 @@ impl<'a> ExecutionState<'a> {
         self.provider(path)?.stat(path)
     }
 
-    /// Every entry of a folder, following page cursors.
+    /// Every entry of a folder, over all pages of its listing.
     pub(super) fn list(&self, path: &VfsPath) -> Result<Vec<Entry>, DomainError> {
-        let provider = self.provider(path)?;
-        let mut options = ListOptions {
+        let options = ListOptions {
             signal: Some(self.input.signal.clone()),
             child_counts: false,
             ..ListOptions::default()
         };
-        let mut entries = Vec::new();
-        loop {
-            let page = provider.list(path, &options)?;
-            entries.extend(page.entries);
-            if page.cursor.is_none() {
-                return Ok(entries);
-            }
-            options.cursor = page.cursor;
-        }
+        list_all_entries_blocking(&*self.provider(path)?, path, options)
     }
 
     /// `CANCELLED` once the user cancelled; checked between items and at every chunk.
