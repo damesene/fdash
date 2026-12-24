@@ -15,12 +15,14 @@ export interface ConformanceTarget {
 
 export interface ConformanceOptions {
   readonly target: ConformanceTarget;
+  /** Whether the cases with bad disks and killed processes run (`src/fault-cases`) instead of the others. */
+  readonly faults: boolean;
   /** What Vitest gets as it is: files to run, `-t <name>`. */
   readonly vitestArgs: readonly string[];
 }
 
 const USAGE =
-  "Usage: pnpm test:conformance [--core node|rust] [--worker node|rust] [--node electron|<executable>] [files or Vitest options after --]";
+  "Usage: pnpm test:conformance [--core node|rust] [--worker node|rust] [--node electron|<executable>] [--faults] [files or Vitest options after --]";
 
 function coreKind(option: string, value: string): CoreKind {
   if (value === "node" || value === "rust") return value;
@@ -42,11 +44,12 @@ export function parseOptions(argv: readonly string[]): ConformanceOptions {
       core: { type: "string", default: "node" },
       worker: { type: "string" },
       node: { type: "string" },
+      faults: { type: "boolean", default: false },
     },
     allowPositionals: true,
   });
   const core = coreKind("core", values.core);
   const worker = values.worker === undefined ? core : coreKind("worker", values.worker);
   const node = values.node === undefined ? {} : { node: nodeRuntime(values.node) };
-  return { target: { core, worker, ...node }, vitestArgs: positionals };
+  return { target: { core, worker, ...node }, faults: values.faults, vitestArgs: positionals };
 }

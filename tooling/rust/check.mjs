@@ -28,7 +28,7 @@ const COMMANDS = [
     "disk-faults",
     "--locked",
     "--quiet",
-    "disk_faults",
+    "vfs::",
   ],
   // Alone it has only its own features of tokio (`sync`): `tokio::spawn` or `tokio::fs` fails here.
   ["check", "--package", "fdash-application", "--locked", "--quiet"],

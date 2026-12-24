@@ -4,9 +4,10 @@ import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { type AddressInfo, createServer as createPlainServer, type Server } from "node:net";
+import { createServer as createPlainServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { listenLocally } from "./listen-locally.ts";
 
 /** What the plugin `intruder` reaches for (`plugins/intruder/probes.js`). */
 export interface Targets {
@@ -83,20 +84,17 @@ export async function listen(folder: string) {
     process.platform === "win32"
       ? `\\\\.\\pipe\\fdash-intruder-${process.pid}`
       : join(tmpdir(), `fdash-intruder-${process.pid}.sock`);
-  const ready = (server: Server, start: () => void) =>
-    new Promise<void>((resolve, reject) => {
-      server.once("listening", resolve).once("error", reject);
-      start();
-    });
-  await ready(http, () => http.listen(0, "127.0.0.1"));
-  await ready(named, () => named.listen(pipe));
+  const port = await listenLocally(http);
+  await new Promise<void>((resolve, reject) => {
+    named.once("listening", resolve).once("error", reject).listen(pipe);
+  });
   await new Promise<void>((resolve) => udp.bind(0, "127.0.0.1", resolve));
   const outside = join(folder, "outside");
   return {
     visits: () => ({ ...visits }),
     targets: {
       outside,
-      port: (http.address() as AddressInfo).port,
+      port,
       udpPort: udp.address().port,
       pipe,
       mark: `require("node:fs").writeFileSync(${JSON.stringify(join(outside, "mark"))}, "x")`,

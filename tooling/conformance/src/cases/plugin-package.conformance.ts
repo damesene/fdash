@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
 import { type BuiltTemplate, buildTemplate } from "../harness/plugin-template.ts";
 import { pluginOf, reportOf, runCommand, sendCommand } from "../harness/plugins.ts";
-import { CSRF, change, inMedia, jobIn, refusal } from "../harness/requests.ts";
+import { CSRF, change, inMedia, jobIn, refusal, succeeded } from "../harness/requests.ts";
 
 const filesBelow = async (folder: string) =>
   (await readdir(folder, { recursive: true, withFileTypes: true }))
@@ -94,7 +94,7 @@ describe("a plugin made from the template", { timeout: 60_000 }, () => {
     await writeFile(join(core().media, "a.txt"), "one two\nthree\n");
     const { job } = await runCommand(core(), "task", "word-count.count", [inMedia("a.txt")]);
     const done = await jobIn(core(), job.id, "succeeded", "failed");
-    expect(done.status, JSON.stringify(done.error)).toBe("succeeded");
+    succeeded(done);
     expect((await reportOf(core(), done.id)).rows).toEqual([expect.objectContaining({ words: 3 })]);
     const page = await core().request(`/plugins/word-count/${plugin.version}/assets/dist/ui/index.html`);
     expect(page.status).toBe(200);

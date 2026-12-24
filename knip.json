@@ -14,7 +14,12 @@
       ]
     },
     "tooling/conformance": {
-      "entry": ["src/cases/**/*.conformance.ts", "plugins/*/server.js", "plugins/intruder/unrestricted.js"]
+      "entry": [
+        "src/{cases,fault-cases}/**/*.conformance.ts",
+        "plugins/*/server.js",
+        "plugins/*/ui/*.js",
+        "plugins/intruder/unrestricted.js"
+      ]
     },
     "packages/adapters-node": {
       "entry": ["test-fixtures/*.mjs"]

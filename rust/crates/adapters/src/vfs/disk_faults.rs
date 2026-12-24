@@ -8,6 +8,7 @@ use std::time::Duration;
 use std::{fs, thread};
 
 use super::awake_disk::DiskUse;
+use super::call_stop::CallStop;
 use super::rename_stop::{Moment, RenameStop};
 
 /// What the disk below a folder does, given by the parameters of the fixture.
@@ -17,6 +18,7 @@ pub struct DiskFaults {
     /// The path of a root that says it is on another device.
     apart: Option<PathBuf>,
     stop: Option<RenameStop>,
+    call_stop: Option<CallStop>,
 }
 
 #[derive(Debug)]
@@ -60,6 +62,9 @@ impl DiskFaults {
 
     /// A call on an item in `folder`, or on `folder` itself when it is listed.
     pub(super) fn meet(&self, disk_use: DiskUse, folder: &Path) {
+        if let Some(stop) = &self.call_stop {
+            stop.meet();
+        }
         let Disk::Asleep {
             dir,
             needs,
@@ -106,6 +111,7 @@ struct Values {
     apart: Option<String>,
     stop_at: Option<String>,
     stop_after: Option<String>,
+    stop_at_call: Option<String>,
     stopped: Option<String>,
 }
 
@@ -120,6 +126,7 @@ impl Values {
             "apart" => &mut self.apart,
             "stopAt" => &mut self.stop_at,
             "stopAfter" => &mut self.stop_after,
+            "stopAtCall" => &mut self.stop_at_call,
             "stopped" => &mut self.stopped,
             _ => return Err(format!("Unknown disk fault parameter '{name}'")),
         };
@@ -130,8 +137,22 @@ impl Values {
     fn faults(self) -> Result<DiskFaults, String> {
         let given =
             |value: Option<String>, name| value.ok_or(format!("The disk fault needs '{name}'"));
+        let is_held_at_call = self.stop_at_call.is_some();
+        let call_stop = match (self.stop_at_call, &self.stopped) {
+            (None, _) => None,
+            (Some(_), None) => return Err("The disk fault needs 'stopped'".to_owned()),
+            (Some(call), Some(stopped)) => {
+                let call = call
+                    .parse()
+                    .map_err(|error| format!("The call to stop at: {error}"))?;
+                CallStop::new(call, stopped.into())
+            }
+        };
         let stop = match (self.stop_at, self.stop_after) {
-            (None, None) if self.stopped.is_some() => {
+            (Some(_), _) | (_, Some(_)) if is_held_at_call => {
+                return Err("A worker is held only once".to_owned());
+            }
+            (None, None) if self.stopped.is_some() && !is_held_at_call => {
                 return Err("The disk fault 'stopped' needs a name to stop at".to_owned());
             }
             (None, None) => None,
@@ -147,7 +168,7 @@ impl Values {
             }
         };
         let disk = match self.disk.as_deref() {
-            None if self.apart.is_some() || stop.is_some() => Disk::Sound,
+            None if self.apart.is_some() || stop.is_some() || is_held_at_call => Disk::Sound,
             None => return Err("No disk fault is given".to_owned()),
             Some("hung") => Disk::Hung {
                 dir: given(self.dir, "dir")?,
@@ -168,6 +189,7 @@ impl Values {
             disk,
             apart: self.apart.map(PathBuf::from),
             stop,
+            call_stop,
         })
     }
 }
@@ -224,7 +246,7 @@ mod tests {
     #[test]
     fn refuses_what_it_cannot_do() {
         let asleep = [("disk", "asleep"), ("dir", "/a")];
-        let refused: [&[(&str, &str)]; 9] = [
+        let refused: [&[(&str, &str)]; 12] = [
             &[],
             &[("disk", "slow"), ("dir", "/a")],
             &[("disk", "hung"), ("dir", "/a")],
@@ -233,6 +255,9 @@ mod tests {
             &[("apart", "/a"), ("other", "/b")],
             &[("stopAt", "a")],
             &[("stopped", "/held")],
+            &[("stopAtCall", "3")],
+            &[("stopAtCall", "x"), ("stopped", "/held")],
+            &[("stopAtCall", "3"), ("stopAt", "a"), ("stopped", "/held")],
             &[("stopAt", "a"), ("stopAfter", "a"), ("stopped", "/held")],
         ];
         for parameters in refused {

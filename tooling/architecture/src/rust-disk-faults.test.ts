@@ -12,6 +12,8 @@ const COMMANDS = /(\.(toml|yml|yaml|json|mjs|js|ts|sh)|\/Dockerfile|^Dockerfile)
 /** Declares the feature, and checks it without building an executable. */
 const DECLARED = ["rust/crates/adapters/Cargo.toml", "rust/crates/server/Cargo.toml"];
 const CHECKED = "tooling/rust/check.mjs";
+/** Builds the worker of the conformance suite with it, into a folder of its own. */
+const BUILT_BY = "tooling/conformance/src/rust-executables.ts";
 
 function files(place: string): string[] {
   if (SKIPPED.test(place)) return [];
@@ -32,6 +34,10 @@ function violations(path: string, text: string): string[] {
   if (!text.includes("disk-faults")) return found;
   if (path === CHECKED) {
     if (/"(build|run|install)"/.test(text)) found.push(`${path}: builds an executable`);
+  } else if (path === BUILT_BY) {
+    if (!text.includes('FAULT_TARGET_FOLDER = "rust/target/disk-faults"') || /--release/.test(text)) {
+      found.push(`${path}: builds it where others find it`);
+    }
   } else if (!DECLARED.includes(path)) {
     found.push(`${path}: uses disk-faults`);
   } else if (/^[^#]*features = \[[^\]]*disk-faults/m.test(text)) {
@@ -44,7 +50,7 @@ describe("the feature disk-faults of the Rust worker", () => {
   it("is turned on by no manifest, build or release command", () => {
     const all = PLACES.flatMap(files);
     expect(all).toEqual(
-      expect.arrayContaining([...DECLARED, CHECKED, "Dockerfile", ".github/workflows/release.yml"]),
+      expect.arrayContaining([...DECLARED, CHECKED, BUILT_BY, "Dockerfile", ".github/workflows/release.yml"]),
     );
     expect(all.flatMap((path) => violations(path, readFileSync(join(root, path), "utf8")))).toEqual([]);
   });
@@ -57,6 +63,7 @@ describe("the feature disk-faults of the Rust worker", () => {
     const dependency = 'fdash-adapters = { workspace = true, features = ["disk-faults"] }';
     expect(violations(server, dependency)).toHaveLength(1);
     expect(violations("rust/Cargo.toml", dependency)).toHaveLength(1);
+    expect(violations(BUILT_BY, '["--features", "disk-faults"]')).toHaveLength(1);
     expect(violations(CHECKED, '["build", "--features", "disk-faults"]')).toHaveLength(1);
     expect(violations(server, '[features]\ndisk-faults = ["fdash-adapters/disk-faults"]')).toEqual([]);
   });

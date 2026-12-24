@@ -3,17 +3,18 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleRuntime, PLUGIN_HOST_ENTRY, SERVER_ENTRIES } from "../../../docker/bundle-runtime.mjs";
 import type { ConformanceTarget } from "../options.ts";
+import { FAULT_TARGET_FOLDER } from "../rust-executables.ts";
 
 export const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
 
 /** How the command line tells the test processes what they run against. */
 export const TARGET_VARIABLE = "FDASH_CONFORMANCE_TARGET";
 
-const RUST_EXECUTABLE = join(
-  REPOSITORY,
-  "rust/target/debug",
-  process.platform === "win32" ? "fdash-server.exe" : "fdash-server",
-);
+const EXECUTABLE = process.platform === "win32" ? "fdash-server.exe" : "fdash-server";
+const RUST_EXECUTABLE = join(REPOSITORY, "rust/target/debug", EXECUTABLE);
+/** The one of `--faults`, in a folder of its own (`rust-executables.ts`). It is only ever a worker. */
+export const FAULT_EXECUTABLE = join(REPOSITORY, FAULT_TARGET_FOLDER, "debug", EXECUTABLE);
+export const NODE_WORKER = join(REPOSITORY, "apps/worker/dist/main.js");
 
 /** The target of this run: the Node core when Vitest was started without the command line. */
 export function currentTarget(): ConformanceTarget {

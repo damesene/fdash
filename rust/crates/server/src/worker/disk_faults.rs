@@ -6,6 +6,10 @@ use crate::environment::Environment;
 
 /// The parameters as the query of a URL.
 const VARIABLE: &str = "FDASH_TEST_DISK";
+/// The file with them, beside an executable of the tests: a server hands its workers no variables of a
+/// test, so the worker of a real server reads them there.
+#[cfg(feature = "disk-faults")]
+const FILE: &str = "disk";
 
 /// What a test wants the disks to do; nothing in a worker built without the feature `disk-faults`.
 #[derive(Debug)]
@@ -17,13 +21,22 @@ pub(super) struct DiskFaults {
 #[cfg(feature = "disk-faults")]
 impl DiskFaults {
     pub(super) fn asked_for(environment: &Environment) -> Result<Self, String> {
-        let query = environment.get(VARIABLE).map(|query| {
-            let query = query.to_str().ok_or("The disk fault is not text")?;
+        let query = match environment.get(VARIABLE) {
+            Some(query) => Some(
+                query
+                    .to_str()
+                    .ok_or("The disk fault is not text")?
+                    .to_owned(),
+            ),
+            None => query_beside_the_executable()?,
+        };
+        let given = query.map(|query| {
             let parameters = url::form_urlencoded::parse(query.as_bytes()).into_owned();
-            fdash_adapters::vfs::DiskFaults::new(parameters)
+            fdash_adapters::vfs::DiskFaults::new(parameters).map(std::sync::Arc::new)
         });
-        let given = query.transpose()?.map(std::sync::Arc::new);
-        Ok(Self { given })
+        Ok(Self {
+            given: given.transpose()?,
+        })
     }
 
     pub(super) fn on(&self, roots: LocalRoots) -> LocalRoots {
@@ -31,6 +44,21 @@ impl DiskFaults {
             Some(faults) => roots.with_faults(faults),
             None => roots,
         }
+    }
+}
+
+#[cfg(feature = "disk-faults")]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a worker of the tests reads it, once at its start"
+)]
+fn query_beside_the_executable() -> Result<Option<String>, String> {
+    let failed = |error: std::io::Error| format!("The disk fault cannot be read: {error}");
+    let executable = std::env::current_exe().map_err(failed)?;
+    match std::fs::read_to_string(executable.with_file_name(FILE)) {
+        Ok(query) => Ok(Some(query)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(failed(error)),
     }
 }
 

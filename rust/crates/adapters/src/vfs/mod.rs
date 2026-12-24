@@ -2,6 +2,8 @@
 
 mod awake_disk;
 #[cfg(feature = "disk-faults")]
+mod call_stop;
+#[cfg(feature = "disk-faults")]
 mod disk_faults;
 mod file_call_watch;
 mod fs_error;

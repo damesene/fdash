@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { REPOSITORY, TARGET_VARIABLE } from "./harness/target.ts";
 import { type ConformanceOptions, parseOptions } from "./options.ts";
+import { cargoBuilds } from "./rust-executables.ts";
 
 /**
  * `pnpm test:conformance`: builds the Rust executable when it takes part, then runs the cases with
@@ -15,18 +16,23 @@ function main(argv: readonly string[]): number {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     return 64;
   }
-  const { target, vitestArgs } = options;
+  const { target, faults, vitestArgs } = options;
   if (target.core === "rust" || target.worker === "rust") {
-    const manifest = join(REPOSITORY, "rust", "Cargo.toml");
-    const args = ["build", "--locked", "--package", "fdash-server", "--manifest-path", manifest];
-    const built = run("cargo", args, process.env);
-    if (built !== 0) return built;
+    // The executable with faults is only ever a worker.
+    for (const args of cargoBuilds(faults && target.worker === "rust")) {
+      const built = run("cargo", args, process.env);
+      if (built !== 0) return built;
+    }
   }
   const vitest = join(REPOSITORY, "node_modules", "vitest", "vitest.mjs");
   return run(
     process.execPath,
     [vitest, "run", "--config", join(REPOSITORY, "vitest.conformance.config.ts"), ...vitestArgs],
-    { ...process.env, [TARGET_VARIABLE]: JSON.stringify(target) },
+    {
+      ...process.env,
+      [TARGET_VARIABLE]: JSON.stringify(target),
+      FDASH_CONFORMANCE_CASES: faults ? "fault-cases" : "cases",
+    },
   );
 }
 

@@ -21,6 +21,11 @@ describe("conformance options", () => {
     expect(node).toEqual({ path: resolve("some/node"), electron: false });
   });
 
+  it("runs the cases with bad disks only when told", () => {
+    expect(parseOptions([]).faults).toBe(false);
+    expect(parseOptions(["--core", "rust", "--faults"]).faults).toBe(true);
+  });
+
   it("passes the rest to Vitest", () => {
     expect(parseOptions(["--core", "node", "health"]).vitestArgs).toEqual(["health"]);
     expect(parseOptions(["--", "-t", "version"]).vitestArgs).toEqual(["-t", "version"]);

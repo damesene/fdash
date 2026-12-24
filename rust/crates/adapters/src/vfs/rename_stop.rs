@@ -61,7 +61,7 @@ impl RenameStop {
     reason = "tells a test which worker is held"
 )]
 #[expect(clippy::expect_used, reason = "a test must not pass without its fault")]
-fn tell_pid(file: &Path) {
+pub(super) fn tell_pid(file: &Path) {
     fs::write(file, process::id().to_string()).expect("the file of a held worker can be written");
 }
 

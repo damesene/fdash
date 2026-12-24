@@ -15,7 +15,7 @@ import {
   type Targets,
 } from "../harness/intruder-targets.ts";
 import { reportOf, runCommand, sendCommand } from "../harness/plugins.ts";
-import { inMedia, jobIn, refusal } from "../harness/requests.ts";
+import { inMedia, jobIn, refusal, succeeded } from "../harness/requests.ts";
 import { currentTarget, REPOSITORY, runtimeOf } from "../harness/target.ts";
 
 /**
@@ -55,7 +55,7 @@ const PLACES = {
     JSON.parse((await runCommand(core, "message", `intruder.${name}`)).text),
   "a job's sandbox": async (core: TestedCore, name: string): Promise<unknown> => {
     const done = await endedTask(core, name);
-    expect(done.status, JSON.stringify(done.error)).toBe("succeeded");
+    succeeded(done);
     return JSON.parse(String((await reportOf(core, done.id)).rows[0]?.answer));
   },
 };

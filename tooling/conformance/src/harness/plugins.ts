@@ -12,7 +12,7 @@ import {
 } from "@fdash-app/contracts";
 import { expect } from "vitest";
 import type { TestedCore } from "./core.ts";
-import { change, inMedia, jobIn, makePlan, submit } from "./requests.ts";
+import { change, inMedia, jobIn, makePlan, submit, succeeded } from "./requests.ts";
 import { REPOSITORY } from "./target.ts";
 
 /** The formats of a plugin's server code. */
@@ -86,7 +86,7 @@ export async function reportOf(core: TestedCore, jobId: string): Promise<JobRepo
 /** Submits the plan and answers its job once it ended well. */
 export async function carryOut(core: TestedCore, planId: string): Promise<JobDto> {
   const done = await jobIn(core, (await submit(core, planId)).id, "succeeded", "failed");
-  expect(done.status, JSON.stringify(done.error)).toBe("succeeded");
+  succeeded(done);
   return done;
 }
 

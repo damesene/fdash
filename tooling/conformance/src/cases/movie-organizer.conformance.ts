@@ -1,7 +1,5 @@
-import { once } from "node:events";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import {
   type OperationDto,
@@ -11,8 +9,9 @@ import {
 } from "@fdash-app/contracts";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type CoreFolders, type TestedCore, useTestedCore } from "../harness/core.ts";
+import { listenLocally } from "../harness/listen-locally.ts";
 import { reportOf, runCommand } from "../harness/plugins.ts";
-import { change, inMedia, jobIn, submit } from "../harness/requests.ts";
+import { change, inMedia, jobIn, submit, succeeded } from "../harness/requests.ts";
 
 /** What the database of movies answers, by the title and the year it is asked for. */
 const FOUND: Readonly<Record<string, readonly { title: string; year: number; id: number }[]>> = {
@@ -31,9 +30,7 @@ const database = createServer((request, response) => {
   response.setHeader("content-type", "application/json");
   response.end(JSON.stringify({ results: FOUND[query] ?? [] }));
 });
-database.listen(0, "127.0.0.1");
-await once(database, "listening");
-const host = `127.0.0.1:${(database.address() as AddressInfo).port}`;
+const host = `127.0.0.1:${await listenLocally(database)}`;
 
 const VIDEOS = ["Alien.1979.mkv", "Nosferatu.mkv", "The.Thing.1982.mp4"];
 
@@ -76,7 +73,7 @@ describe("a movie organizer", { timeout: 60_000 }, () => {
 
     it("scans, shows its plan, and does what the user leaves of it", async () => {
       const scanned = await scan(core());
-      expect(scanned.status, JSON.stringify(scanned.error)).toBe("succeeded");
+      succeeded(scanned);
       expect([...queries].sort()).toEqual(Object.keys(FOUND).sort());
       expect((await reportOf(core(), scanned.id)).rows).toEqual([
         { file: "Nosferatu.mkv", match: "Nosferatu (1922)", candidates: 2 },
@@ -104,7 +101,7 @@ describe("a movie organizer", { timeout: 60_000 }, () => {
       );
       expect(uncertain).toHaveLength(3);
       const done = await jobIn(core(), (await submit(core(), planId, uncertain)).id, "succeeded", "failed");
-      expect(done.status, JSON.stringify(done.error)).toBe("succeeded");
+      succeeded(done);
       expect((await readdir(join(core().media, "movies"))).sort()).toEqual(
         ["Alien [1979]", "Heat (1995)", "Nosferatu.mkv", "The Thing [1982]", "notes.txt"].sort(),
       );

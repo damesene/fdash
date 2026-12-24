@@ -11,6 +11,7 @@ import {
 } from "@fdash-app/contracts";
 import { expect } from "vitest";
 import type { TestedCore } from "./core.ts";
+import { until } from "./until.ts";
 
 /** The header every request that changes something must carry. */
 export const CSRF: Readonly<Record<string, string>> = { [CSRF_HEADER]: CSRF_HEADER_VALUE };
@@ -70,10 +71,10 @@ export async function getJob(core: TestedCore, id: string): Promise<JobDto> {
 
 /** The job once it is in one of `statuses`. */
 export function jobIn(core: TestedCore, id: string, ...statuses: JobDto["status"][]): Promise<JobDto> {
-  return expect
-    .poll(async () => (await getJob(core, id)).status, { timeout: 20_000 })
-    .toSatisfy((status: JobDto["status"]) => statuses.includes(status))
-    .then(() => getJob(core, id));
+  return until(
+    () => getJob(core, id),
+    ({ status }) => statuses.includes(status),
+  );
 }
 
 export interface RawAnswer {
@@ -107,4 +108,34 @@ export function rawRequest(
     sent.on("error", reject);
     sent.end(body);
   });
+}
+
+/** Runs a failed job's plan again and answers the new job. */
+export const retry = (core: TestedCore, id: string) => goOn(core, id, "retry");
+
+/** Lets a job go on that ended with its server. */
+export const resume = (core: TestedCore, id: string) => goOn(core, id, "resume");
+
+async function goOn(core: TestedCore, id: string, action: "retry" | "resume"): Promise<JobDto> {
+  const response = await change(core, "POST", `/jobs/${id}/${action}`);
+  const text = await response.text();
+  expect(response.status, text).toBe(200);
+  return JobSchema.parse(JSON.parse(text));
+}
+
+/** The job once it goes no further on its own: it ended, or it asks. */
+export const stopped = (core: TestedCore, id: string) =>
+  jobIn(core, id, "succeeded", "failed", "cancelled", "waitingInput");
+
+/** Answers the question the job waits with. */
+export async function answer(core: TestedCore, job: JobDto, resolution: string): Promise<Response> {
+  const { question } = job;
+  if (question === undefined) throw new Error(`The job is '${job.status}' and asks nothing`);
+  const body = { questionId: question.questionId, resolution, applyToAll: false };
+  return change(core, "POST", `/jobs/${job.id}/answer`, body);
+}
+
+/** Expects that the job ended well. */
+export function succeeded(job: JobDto): void {
+  expect([job.status, job.error]).toEqual(["succeeded", undefined]);
 }
