@@ -2,7 +2,7 @@
 //! `stream-transport.perf.test.ts` in `packages/adapters-node/src/process`: links between real
 //! processes. Each case runs with a child in Node and one in Rust where both can do it.
 //!
-//! The Node children are those of the TypeScript tests and today's plugin host, as `tsc -b` built them.
+//! The Node children are the fixtures, which run from the sources, and today's plugin host, as `tsc -b` built it.
 
 #![expect(
     clippy::disallowed_methods,
@@ -17,12 +17,14 @@ mod desktop_app;
 mod exchange;
 mod full_link;
 mod greedy_peer;
+#[path = "../support/node_build.rs"]
+mod node_build;
 mod node_parent;
 mod plugin_host;
 mod processes;
 mod streams;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use fdash_adapters::process::ChildProcessLauncher;
@@ -30,6 +32,8 @@ use fdash_application::ports::{
     ExitStatus, IncomingStream, LinkEvent, ProcessLauncher, ProcessSpec, Program, StartedProcess,
 };
 use fdash_json::{Json, JsonObject};
+
+use node_build::{assert_built, repository};
 
 /// Longer than any case takes, also on a busy machine.
 const LIMIT: Duration = Duration::from_secs(60);
@@ -44,18 +48,13 @@ fn run<T>(case: impl Future<Output = T>) -> T {
         .expect("the case ends in time")
 }
 
-fn repository() -> PathBuf {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let root = std::path::absolute(root).expect("a path");
-    // Node's permission model compares paths as texts.
-    root.components().collect()
-}
+/// The folder of the Node programs the tests start.
+const FIXTURES: &str = "rust/crates/adapters/tests/fixtures";
 
-/// A file of the repository that must exist; built ones need `pnpm exec tsc -b`.
+/// A file of the repository that must exist; for a built one see [`assert_built`].
 fn file(path: &str) -> String {
     let file = repository().join(path).components().collect::<PathBuf>();
-    let normal = std::fs::canonicalize(&file)
-        .unwrap_or_else(|_| panic!("{path} is missing: run `pnpm exec tsc -b`"));
+    let normal = std::fs::canonicalize(&file).unwrap_or_else(|_| panic!("{path} is missing"));
     let text = normal.to_str().expect("a readable path");
     text.strip_prefix(r"\\?\").unwrap_or(text).to_owned()
 }
@@ -83,7 +82,7 @@ fn executable(path: String) -> Program {
 
 fn fixture(name: &str) -> Program {
     Program::Node {
-        entry: file(&format!("packages/adapters-node/test-fixtures/{name}")),
+        entry: file(&format!("{FIXTURES}/{name}")),
         runtime_args: vec!["--conditions=@fdash-app/source".to_owned()],
         permissions: None,
     }

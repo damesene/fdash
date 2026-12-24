@@ -8,5 +8,7 @@
 )]
 
 mod fake_process;
+#[path = "../support/node_build.rs"]
+mod node_build;
 mod plugin_hosts;
 mod workers;

@@ -154,6 +154,12 @@ Every step passes `pnpm check` and is a commit of its own or a few. Steps with t
   **the Node core still starts the same plugin host until step 7**, so the host keeps
   both ways, chosen by the core at the start, and step 7 removes the old one (decided). Without
   that, step 1 could not check the new plugin cases against the Node core. Steps 1a, 1b, 1c and 2 do not wait.
+- **Steps 3 and 4 are done** (2026-12-24, `rust/plugin-host-link`). What later steps delete because of them:
+  - Step 7, when the last core that forks a plugin host goes: `apps/plugin-host/src/link/fork/`, the call of `connectToForkingParent` in
+    `link/parent-transport.ts` there, and `packages/contracts/src/ipc/framing.ts`; in the fixtures the half for `process.send` in `parent-link.mjs`, and
+    `node-parent.mjs` with `link/node_parent.rs`, the test of the Node core's launcher.
+  - Step 8, with `adapters-node`: `tooling/architecture/src/plugin-host-copies.test.ts`, which keeps the copies equal until then. In
+    `tooling/rust/check.mjs` the entry of `adapters-node`.
 - **The mark in the history.** "Stays in the git history" holds only if the commit is reachable. The Rust commits are squashed, so the
   removal is separate commits on top of `dev`, which is not rewritten. No tag: the hash of the last commit with both cores is
   recorded in ADR-0043 by the first commit that deletes a part of the Node core (step 6). `24d138d2`, the squashed Rust

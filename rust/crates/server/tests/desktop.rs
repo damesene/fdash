@@ -8,6 +8,9 @@
     reason = "tests start processes and end where their own setup is wrong"
 )]
 
+#[path = "../../adapters/tests/support/node_build.rs"]
+mod node_build;
+
 use std::fs;
 use std::net::TcpListener;
 use std::path::Path;
@@ -423,6 +426,7 @@ async fn reads_no_roots_from_the_environment() {
 /// Runs `fixture`, the app without Electron, with the core in a prepared folder, and answers its output.
 #[track_caller]
 fn run_app(fixture: &str) -> String {
+    node_build::assert_built(&["packages/contracts", "apps/desktop"]);
     let folder = tempfile::tempdir().expect("a folder");
     prepare(folder.path());
     let output = Command::new("node")

@@ -8,7 +8,7 @@ use fdash_application::ports::{
 use fdash_domain::DomainErrorCode;
 use fdash_json::Json;
 
-use super::{executable, file, fixture, launcher, number, run, spec, start};
+use super::{FIXTURES, executable, file, fixture, launcher, number, run, spec, start};
 
 #[test]
 fn the_child_gets_the_environment_of_the_spec_only() {
@@ -43,13 +43,10 @@ fn permissions_hold_in_the_child() {
     }
     let [allowed, forbidden] = paths.map(|path| path.to_str().expect("a readable path").to_owned());
     let mut asked = spec(Program::Node {
-        entry: file("packages/adapters-node/test-fixtures/permission-probe.mjs"),
+        entry: file(&format!("{FIXTURES}/permission-probe.mjs")),
         runtime_args: Vec::new(),
         permissions: Some(ProcessPermissions {
-            fs_read: vec![
-                file("packages/adapters-node/test-fixtures"),
-                allowed.clone(),
-            ],
+            fs_read: vec![file(FIXTURES), allowed.clone()],
             fs_write: vec![allowed.clone()],
             ..ProcessPermissions::default()
         }),

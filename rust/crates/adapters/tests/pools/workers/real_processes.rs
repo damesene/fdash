@@ -24,8 +24,8 @@ use crate::fake_process::assert_event;
 const LIMIT: Duration = Duration::from_secs(60);
 
 fn fixture(name: &str) -> String {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../packages/adapters-node");
-    let file = std::path::absolute(root.join("test-fixtures").join(name)).expect("a path");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let file = std::path::absolute(root.join(name)).expect("a path");
     let file: PathBuf = file.components().collect();
     let file = std::fs::canonicalize(file).expect("the fixture exists");
     let text = file.to_str().expect("a readable path");

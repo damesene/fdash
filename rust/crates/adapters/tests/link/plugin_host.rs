@@ -6,12 +6,13 @@ use fdash_application::ports::{ExitStatus, ProcessPermissions, Program};
 use fdash_json::Json;
 use futures_util::future::join;
 
-use super::{file, number, repository, run, spec, start};
+use super::{FIXTURES, assert_built, file, number, repository, run, spec, start};
 
 const CHUNK: usize = 1 << 20;
 const CHUNKS: usize = 20;
 
 fn host_with_the_mirror_plugin() -> Program {
+    assert_built(&["packages/contracts", "apps/plugin-host"]);
     Program::Node {
         entry: file("apps/plugin-host/dist/main.js"),
         runtime_args: vec!["--max-old-space-size=128".to_owned()],
@@ -36,7 +37,7 @@ fn content(index: usize) -> Bytes {
 #[test]
 fn the_plugin_host_answers_and_streams_bytes_both_ways() {
     let mut asked = spec(host_with_the_mirror_plugin());
-    let plugin = file("rust/crates/adapters/tests/fixtures/mirror-plugin");
+    let plugin = file(&format!("{FIXTURES}/mirror-plugin"));
     asked.args = vec![
         "--fdash-plugin=mirror".to_owned(),
         format!("--plugin-dir={plugin}"),

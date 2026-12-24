@@ -1,6 +1,6 @@
 // Transport fixture: the child's side of a MessageTransport. Sends or receives patterned binary
 // streams on request and reports what it saw. Always exits after 60 s as a safety net.
-import { connectToParent } from "../src/process/parent-transport.ts";
+import { connectToParent } from "../../../../../apps/plugin-host/src/link/parent-transport.ts";
 
 setTimeout(() => process.exit(3), 60_000).unref();
 

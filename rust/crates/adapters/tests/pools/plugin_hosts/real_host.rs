@@ -20,6 +20,7 @@ use futures_util::{StreamExt as _, stream};
 
 use super::harness::{Store, call, command, listen, options, reason, spec};
 use crate::fake_process::run_alone;
+use crate::node_build::{assert_built, repository};
 
 const CHUNK: usize = 1 << 20;
 const CHUNKS: usize = 8;
@@ -41,14 +42,14 @@ fn text(path: &Path) -> String {
 }
 
 pub(super) fn pool() -> (ChildPluginHostPool, Store) {
-    let repository = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repository = repository.ancestors().nth(3).expect("the repository");
+    assert_built(&["packages/contracts", "apps/plugin-host"]);
+    let repository = repository();
     let launcher = ChildProcessLauncher::new("node".into(), std::env::vars_os().collect());
     let store = Store::default();
     let logger = Arc::new(RecordingLogger::default());
     let mut options = options(Arc::new(launcher), store.clone(), logger);
     options.host_entry = text(&repository.join("apps/plugin-host/dist/main.js"));
-    options.host_read_paths = vec![text(repository)];
+    options.host_read_paths = vec![text(&repository)];
     options.runtime_args = vec!["--max-old-space-size=128".to_owned()];
     options.hello.capabilities = vec!["commands".to_owned(), "vfs.provider".to_owned()];
     options.handshake_timeout = Duration::from_secs(60);

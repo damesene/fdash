@@ -98,9 +98,11 @@ examples in `rust/crates/domain/tests/examples/`, one file per `packages/domain/
 names; properties are in `tests/properties/`, limits of very many items in `tests/limits.rs`. A new rule gets
 an example, not only a vector.
 
-The tests of the process link (`rust/crates/adapters/tests/link/`) run real children: the fixtures of
-`packages/adapters-node`, today's plugin host and a Rust peer. They need `node` in the path and the
-output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the type build.
+The tests of the process link (`rust/crates/adapters/tests/link/`) run real children: the Node programs of
+`rust/crates/adapters/tests/fixtures/` from their sources, today's plugin host and a Rust peer. They need `node` in the path
+and the output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the type build. A test that starts built Node code
+calls `assert_built` (`tests/support/node_build.rs`) first, which says when the build is missing, older than its sources or has type
+errors. That code counts as an input of `pnpm check:rust` (`NODE_INPUTS` in `tooling/rust/check.mjs`).
 
 `FDASH_TEST_WORKER_ENTRY` names another job worker for the process tests of `apps/server`: the executable
 `fdash-server` of the Rust core, so that they run unchanged with the Node server and the Rust worker.

@@ -17,6 +17,10 @@ import { ForkProcessLauncher, permissionArgs } from "./fork-process-launcher.ts"
  */
 
 const fixtures = fileURLToPath(new URL("../../test-fixtures/", import.meta.url));
+/** Those that the tests of the Rust core use as well. */
+const sharedFixtures = fileURLToPath(
+  new URL("../../../../rust/crates/adapters/tests/fixtures/", import.meta.url),
+);
 const launcher = new ForkProcessLauncher();
 const started: ManagedProcess[] = [];
 
@@ -58,8 +62,8 @@ function exited(child: ManagedProcess): Promise<{ code: number | null; signal: s
   return new Promise((resolve) => child.onExit((code, signal) => resolve({ code, signal })));
 }
 
-function spawn(entry: string, args: string[] = []): ManagedProcess {
-  const child = launcher.spawn({ entry: join(fixtures, entry), args });
+function spawn(entry: string, folder = fixtures): ManagedProcess {
+  const child = launcher.spawn({ entry: join(folder, entry) });
   started.push(child);
   return child;
 }
@@ -70,7 +74,7 @@ afterEach(() => {
 
 describe("ForkProcessLauncher (probe)", () => {
   it("exchanges messages over IPC and the child exits when the channel disconnects", async () => {
-    const child = spawn("echo-child.mjs");
+    const child = spawn("echo-child.mjs", sharedFixtures);
     await nextMessage(child, "ready");
     const echo = nextMessage(child, "echo");
     expect(child.send({ hello: "worker" })).toBe(true);
@@ -82,7 +86,7 @@ describe("ForkProcessLauncher (probe)", () => {
   });
 
   it("starts an entry that is no module as a program on the same link", async () => {
-    const child = launcher.spawn({ entry: process.execPath, args: [join(fixtures, "echo-child.mjs")] });
+    const child = launcher.spawn({ entry: process.execPath, args: [join(sharedFixtures, "echo-child.mjs")] });
     started.push(child);
     await nextMessage(child, "ready");
     const echo = nextMessage(child, "echo");
@@ -94,7 +98,7 @@ describe("ForkProcessLauncher (probe)", () => {
   });
 
   it("a child that closes its transport ends by itself, binary pipes included", async () => {
-    const child = spawn("closing-peer.mjs");
+    const child = spawn("closing-peer.mjs", sharedFixtures);
     await nextMessage(child, "ready");
     const last = nextMessage(child, "last");
     const exit = exited(child);
@@ -119,7 +123,7 @@ describe("ForkProcessLauncher (probe)", () => {
   // The parent reads nothing above 8 MiB that is unread, which must not cost the end of a stream whose
   // sender has finished and gone: a download over a slow connection.
   it("gives a reader slower than the child the end of a finished stream", async () => {
-    const child = spawn("binary-peer.mjs");
+    const child = spawn("binary-peer.mjs", sharedFixtures);
     const arriving = new Promise<IncomingBinaryStream>((resolve) => child.onStream(resolve));
     await nextMessage(child, "ready");
     const gone = Promise.all([exited(child), new Promise<void>((resolve) => child.onDisconnect(resolve))]);
@@ -150,7 +154,10 @@ describe("ForkProcessLauncher (probe)", () => {
   ];
 
   it("gives the child only the environment in the spec, nothing inherited", async () => {
-    const child = launcher.spawn({ entry: join(fixtures, "echo-child.mjs"), env: { FDASH_PROBE: "1" } });
+    const child = launcher.spawn({
+      entry: join(sharedFixtures, "echo-child.mjs"),
+      env: { FDASH_PROBE: "1" },
+    });
     started.push(child);
     await nextMessage(child, "ready");
     const reply = nextMessage(child, "env");
@@ -168,7 +175,7 @@ describe("ForkProcessLauncher (probe)", () => {
 
   // Windows has no process groups; there libuv ties the children of a Node process to its life.
   it("kills the whole process group, including grandchildren", async () => {
-    const child = spawn("echo-child.mjs");
+    const child = spawn("echo-child.mjs", sharedFixtures);
     await nextMessage(child, "ready");
     const grandchildMessage = nextMessage(child, "grandchild");
     child.send({ type: "spawnGrandchild" });
@@ -220,7 +227,7 @@ describe("ForkProcessLauncher (probe)", () => {
   );
 
   it("reports an exit listener registered after the exit immediately", async () => {
-    const child = spawn("echo-child.mjs");
+    const child = spawn("echo-child.mjs", sharedFixtures);
     await nextMessage(child, "ready");
     const exit = exited(child);
     child.close();
@@ -279,10 +286,10 @@ describe("Node permission model (probe, ADR-0003)", () => {
     writeFileSync(join(forbidden, "secret.txt"), "secret");
 
     const child = launcher.spawn({
-      entry: join(fixtures, "permission-probe.mjs"),
+      entry: join(sharedFixtures, "permission-probe.mjs"),
       args: [allowed, forbidden],
       permissions: {
-        fsRead: [fixtures, allowed],
+        fsRead: [sharedFixtures, allowed],
         fsWrite: [allowed],
         allowNetwork: false,
         allowChildProcess: false,

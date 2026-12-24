@@ -6,7 +6,7 @@ use std::process::Command;
 use fdash_application::ports::{IncomingStream, LinkEvent, Program};
 use fdash_os::process::resident_bytes;
 
-use super::{file, run, spec, start};
+use super::{FIXTURES, file, run, spec, start};
 
 /// More than what a link may keep for its streams, with what the system's allocator adds.
 const MOST_BYTES: u64 = 400 << 20;
@@ -21,7 +21,7 @@ const DONE: &str = "done";
 /// Takes what a greedy child sends and reads none of its streams, until `expected` ends that.
 async fn endure(attack: &str, times: &str, expected: &str) {
     let mut asked = spec(Program::Node {
-        entry: file("rust/crates/adapters/tests/fixtures/greedy-peer.mjs"),
+        entry: file(&format!("{FIXTURES}/greedy-peer.mjs")),
         runtime_args: Vec::new(),
         permissions: None,
     });

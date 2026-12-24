@@ -1,4 +1,4 @@
-//! Counterpart of `packages/adapters-node/test-fixtures/binary-peer.mjs`: a child for the tests of the
+//! Counterpart of `../tests/fixtures/binary-peer.mjs`: a child for the tests of the
 //! link, started by this core and by the Node core's launcher. Sends and receives patterned streams on request.
 
 use std::io;
