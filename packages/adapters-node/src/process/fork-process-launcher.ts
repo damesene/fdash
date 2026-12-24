@@ -15,12 +15,13 @@ import { StreamTransport } from "./stream-transport.ts";
 
 /** Input ignored, output and errors shared, then the message channel and the two byte pipes. */
 const STDIO: StdioOptions = ["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"];
-/**
- * How long the end of a child is held back for messages it left in the channel. The channel of an ended
- * child closes at once, unless something the child started still holds it.
- */
-const LAST_MESSAGES_MS = 1_000;
 const NODE_MODULE = /\.[cm]?[jt]s$/;
+
+/**
+ * How long the link of an ended process may stay open without another message. Its last messages are
+ * in the pipe already; only a process that inherited its end of the link could hold it open longer.
+ */
+const LAST_MESSAGES_TIMEOUT_MS = 2_000;
 
 /**
  * Launches Node.js children with `child_process.fork` and connects them through a
@@ -92,8 +93,8 @@ class ForkedProcess implements ManagedProcess {
   readonly #transport: StreamTransport;
   readonly #exitListeners: ExitListener[] = [];
   #exit: { code: number | null; signal: string | null } | undefined;
-  /** Its process id may belong to another process by now. */
-  #ended = false;
+  /** The process has ended, so its pid may belong to another one; its last messages may still come. */
+  #gone = false;
 
   constructor(child: ChildProcess, ownGroup: boolean) {
     this.#child = child;
@@ -119,16 +120,7 @@ class ForkedProcess implements ManagedProcess {
       toChild,
       fromChild,
     );
-    child.once("exit", (code, signal) => {
-      this.#ended = true;
-      // A child that ends right after its last message can be seen to end before that message is read.
-      if (!child.connected) return this.#finish(code, signal);
-      const timer = setTimeout(() => this.#finish(code, signal), LAST_MESSAGES_MS);
-      child.once("disconnect", () => {
-        clearTimeout(timer);
-        this.#finish(code, signal);
-      });
-    });
+    child.once("exit", (code, signal) => this.#exited(code, signal));
     // A spawn failure emits "error" and possibly no "exit".
     child.once("error", () => {
       if (child.pid === undefined) this.#finish(null, null);
@@ -177,7 +169,7 @@ class ForkedProcess implements ManagedProcess {
 
   kill(signal: "SIGTERM" | "SIGKILL"): void {
     const pid = this.#child.pid;
-    if (pid === undefined || this.#ended) {
+    if (pid === undefined || this.#gone) {
       return;
     }
     try {
@@ -192,6 +184,42 @@ class ForkedProcess implements ManagedProcess {
         throw error;
       }
     }
+  }
+
+  /**
+   * The process is gone, but what it sent last may still be unread in the pipe: Node tells the exit
+   * first when this process was busy. The exit is reported after those messages, because a worker's
+   * last ones name the temporary files to remove and carry its result.
+   */
+  #exited(code: number | null, signal: string | null): void {
+    this.#gone = true;
+    if (!this.#child.connected) {
+      this.#finish(code, signal);
+      return;
+    }
+    let heard = false;
+    this.#child.on("message", () => {
+      heard = true;
+    });
+    let late: NodeJS.Timeout;
+    const wait = (): void => {
+      heard = false;
+      // This process may be behind by more than the limit: it reads once more before it decides, and
+      // goes on as long as there is something to read.
+      late = setTimeout(
+        () =>
+          setImmediate(() => {
+            if (heard && this.#exit === undefined) wait();
+            else this.#finish(code, signal);
+          }),
+        LAST_MESSAGES_TIMEOUT_MS,
+      );
+    };
+    wait();
+    this.#child.once("disconnect", () => {
+      clearTimeout(late);
+      this.#finish(code, signal);
+    });
   }
 
   #finish(code: number | null, signal: string | null): void {
