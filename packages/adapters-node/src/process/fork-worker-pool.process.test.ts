@@ -1124,9 +1124,15 @@ describe("findWorkerOrphans", () => {
       ]);
       children.push(child);
       await new Promise((resolve) => setTimeout(resolve, 200));
-      expect(await findWorkerOrphans("/app/worker.js", "--fdash-job=", new Set([job]))).toEqual([child.pid]);
-      expect(await findWorkerOrphans("/app/worker.js", "--fdash-job=", new Set([`${job}-2`]))).toEqual([]);
-      expect(await findWorkerOrphans("/other.js", "--fdash-job=", new Set([job]))).toEqual([]);
+      // At once: listing the processes of a busy Windows machine takes over a second each time.
+      const [own, otherJob, otherEntry] = await Promise.all([
+        findWorkerOrphans("/app/worker.js", "--fdash-job=", new Set([job])),
+        findWorkerOrphans("/app/worker.js", "--fdash-job=", new Set([`${job}-2`])),
+        findWorkerOrphans("/other.js", "--fdash-job=", new Set([job])),
+      ]);
+      expect(own).toEqual([child.pid]);
+      expect(otherJob).toEqual([]);
+      expect(otherEntry).toEqual([]);
     },
   );
 
