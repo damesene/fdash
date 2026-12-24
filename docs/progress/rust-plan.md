@@ -417,31 +417,12 @@ The desktop app gets the Rust core as well (owner, 2026-12-24), on `rust-core` o
 Node and with the Rust core are then compared: memory of the whole process tree, installed size, and time
 from the start to the first listing. The owner decides about replacing Node only after that.
 
-**Design.** Today's app is described in [desktop.md](../architecture/desktop.md). Only the core behind the
-main process changes; the window, the preload and the web build stay.
-
-- **The core is a child process of the app**: the same executable in a third mode, `fdash-server desktop
-  --data=<folder>`. Electron's utility process cannot be used, because it runs only JavaScript.
-- **No port is opened.** The main process starts the core with `spawn` over the link of section 5: Node's
-  IPC channel for JSON text and two byte pipes with the frames of ADR-0014. The ends are handles
-  that only the child inherits; there is no TCP port or address another program could connect to. On
-  Windows libuv makes the IPC channel from a named pipe; that nobody else can take its other end is
-  **(unverified)** and the first thing X checks.
-- **The main process passes messages on.** A window keeps its `MessagePort`, now with the main process
-  at the other end, which adds the window's id and forwards the JSON text without parsing the payload.
-  The core serves many windows over one link: `DesktopClientMessage` and `DesktopCoreMessage` stay as they
-  are, in an envelope with the window's id. A request of the `fdash:` scheme becomes a pair of byte streams
-  with today's credit window, so no side holds a whole file. The cost of the extra hop is part of the
-  measurement.
-- **Start.** The main process sends the settings, the core answers `ready` or `failed` with the text for the
-  user, as today. Workers are started by the core from its own executable. Plugin hosts and sandboxes run
-  on Electron's executable in Node mode (`FDASH_NODE`, `ELECTRON_RUN_AS_NODE=1`), so the app needs no
-  second Node.
-- **End.** `shutdown`, then the same grace as the server's. When the app dies, the link closes and the core
-  ends itself and its children; on Windows the job object does it as well.
-- **Crash.** As today: the main process sees the exit, restarts the core (code 75 at once, otherwise at
-  most 3 times a minute, then the error box with the last lines of the log) and gives every window a new
-  channel. The windows never close because of the core.
+**Design:** [rust-desktop.md](rust-desktop.md), with the options compared, the steps and what is not verified. In
+short: the core is a child process of the app (`fdash-server desktop`) over the link of section 5, no port is
+opened, the main process passes the windows' messages on, and plugin hosts run on Electron's executable in
+Node mode. That the main process becomes a hop differs from ADR-0006 and the amendment of ADR-0014, so it is proposed in
+[ADR-0041](../adr/0041-desktop-app-with-a-native-core.md). Its first step, a trial, is
+done: the pipes on Windows hold; the cost of the hop is to be measured again on a quiet machine.
 
 **What the earlier packages must do for it**, so that X adds a transport and changes nothing else:
 

@@ -188,6 +188,10 @@ decides per call:
 - A call that never returns stops the heartbeat; the supervisor kills the worker and the job can be
   retried. The server waits at most 10 seconds for the removal of its partial files. A worker that
   the kernel keeps until its call returns ends, and its job fails, only when the disk answers.
+- `ForkProcessLauncher` tells the end of a child only after its last messages, because Node may report the
+  exit first when this process was busy, and they carry the job's result and name partial files. It
+  waits until the link is closed, or until 2 seconds pass without another message. A worker that ended by itself is not
+  reported as unresponsive when its heartbeat limit passes meanwhile.
 - Partial files that could not be removed by then are recorded (`job_left_files`, also when the job is
   removed from the history). The next start removes them in a cleanup worker of its own, which no job
   waits for, and forgets them only when that succeeded.

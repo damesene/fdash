@@ -80,6 +80,8 @@ that is not in this list is a bug.
     links to the sandboxes, the time limits of their calls and the mounted archives, which are the same code as in
     the server. The threads of the job stay blocking and wait for it. Other jobs start none. Reason: a second,
     blocking form of the plugin protocol would be about as large as the first.
+18. **The end of the server has a limit.** Requests that still run get 5 seconds, then they are cut off; Node
+    waits for them, for a large download as long as it takes.
 
 ## Alternatives considered
 
