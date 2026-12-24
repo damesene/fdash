@@ -1,9 +1,8 @@
 //! Domain values from the JSON of the vectors.
 
-use std::sync::Arc;
-
 use fdash_domain::{
-    ConflictPolicy, EntryName, Operation, Plan, PlanId, PlanOrigin, PluginOperation, VfsPath,
+    ConflictPolicy, EntryName, FileContent, Operation, Plan, PlanId, PlanOrigin, PluginOperation,
+    VfsPath,
 };
 use fdash_json::{Json, WireText, to_integer};
 
@@ -117,7 +116,7 @@ pub(crate) fn operation(json: &Json) -> Operation {
         },
         "writeFile" => Operation::WriteFile {
             path: path_of("path"),
-            content: Arc::from(bytes(field(json, "content"))),
+            content: FileContent::new(bytes(field(json, "content"))),
         },
         "pluginOperation" => Operation::Plugin(PluginOperation {
             plugin_id: text_of(json, "pluginId"),

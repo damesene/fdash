@@ -2,11 +2,11 @@
 
 use std::borrow::Cow;
 use std::slice::from_ref;
-use std::sync::Arc;
 
 use fdash_json::Json;
 
 use crate::entry_name::EntryName;
+use crate::file_content::FileContent;
 use crate::vfs_path::VfsPath;
 
 /// One filesystem mutation. Operations are only ever executed by the core job runtime.
@@ -36,7 +36,7 @@ pub enum Operation {
     /// Small files only (limit from configuration, default 1 MiB), for example `.nfo` from plugins.
     WriteFile {
         path: VfsPath,
-        content: Arc<[u8]>,
+        content: FileContent,
     },
     Plugin(PluginOperation),
 }

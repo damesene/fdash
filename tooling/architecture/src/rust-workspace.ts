@@ -37,7 +37,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
   }),
   crate("core-api", {
     workspace: ["application", "contracts", "domain", "json"],
-    thirdParty: ["futures-util", "serde_json"],
+    thirdParty: ["base64", "bytes", "futures-util", "serde_json", "sha2"],
     development: ["insta"],
   }),
   crate("os", { thirdParty: ["libc", "rustix", "windows-sys"], development: ["tempfile"] }),
