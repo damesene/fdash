@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 
+use fdash_application::list_all_entries_blocking;
 use fdash_application::ports::{BlockingRoots, ListOptions};
 use fdash_domain::{
     DomainError, DomainErrorCode, EntryKind, Job, JobId, Operation, VfsPath, is_partial_file_for,
@@ -109,14 +110,18 @@ impl Search<'_> {
         // Folders still to visit; a tree may be deeper than the stack.
         let mut folders = vec![dir];
         while let Some(dir) = folders.pop() {
-            let listing = match provider.list(&dir, &ListOptions::default()) {
-                Ok(listing) => listing,
+            let options = ListOptions {
+                child_counts: false,
+                ..ListOptions::default()
+            };
+            let entries = match list_all_entries_blocking(&*provider, &dir, options) {
+                Ok(entries) => entries,
                 Err(error) => {
                     self.failed(&error);
                     continue;
                 }
             };
-            for entry in listing.entries {
+            for entry in entries {
                 self.visited += 1;
                 if self.visited > MAX_VISITED {
                     self.done.complete = false;

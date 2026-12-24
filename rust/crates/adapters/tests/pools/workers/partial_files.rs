@@ -146,3 +146,14 @@ fn a_folder_that_cannot_be_read_and_a_file_that_cannot_be_removed_are_told() {
     let left = remove(&media, &[place("/media/out", false)]);
     assert_eq!(left, RemovedPartials { removed, complete });
 }
+
+#[test]
+fn every_page_of_the_listing_of_a_folder_is_searched() {
+    let media = Arc::new(memory().with_page_size(2));
+    media
+        .seed_file("/up/.a", "x")
+        .seed_file("/up/.b", "x")
+        .seed_file("/up/.fdash-partial-job-1-0", "half")
+        .seed_file("/up/z/.fdash-partial-job-1-0", "half");
+    assert_eq!(remove(&media, &[place("/media/up", true)]), removed(2));
+}

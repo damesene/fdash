@@ -2,6 +2,7 @@
 
 use fdash_domain::{DirectoryListing, DomainError, Entry, NameFilter, UserIdentity, VfsPath};
 
+use crate::listing_pages::PageCursors;
 use crate::ports::{CancelSignal, ListOptions};
 
 #[derive(Debug, Clone, Default)]
@@ -40,18 +41,19 @@ impl ListDirectory {
         let page_limit = options.limit.filter(|_| filter.is_none());
         let is_enough =
             |found: usize| filter.is_none() || options.limit.is_some_and(|wanted| found >= wanted);
+        let mut cursors = PageCursors::default();
         let mut entries = Vec::new();
         let mut cursor = options.cursor;
         loop {
             let page = ListOptions {
                 signal: options.signal.clone(),
-                cursor,
+                cursor: cursor.clone(),
                 limit: page_limit,
                 ..ListOptions::default()
             };
             let page = provider.list(dir, page).await?;
             entries.extend(page.entries.into_iter().filter(keep));
-            cursor = page.cursor;
+            cursor = cursors.follow(dir, cursor, page.cursor)?;
             if cursor.is_none() || is_enough(entries.len()) {
                 return Ok(DirectoryListing { entries, cursor });
             }
