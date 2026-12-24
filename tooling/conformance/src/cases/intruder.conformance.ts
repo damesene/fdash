@@ -239,12 +239,13 @@ describe("a plugin that fills its heap", { timeout: 60_000 }, () => {
   });
 });
 
-/** A component that does nothing but ask for the variables of its process, `wasi:cli/environment@0.2.0`. */
-const ASKS_FOR_VARIABLES = Buffer.concat([
-  Buffer.from([0, 0x61, 0x73, 0x6d, 0x0d, 0, 1, 0, 7, 3, 1, 0x42, 0, 10, 0x1f, 1, 0, 0x1a]),
-  Buffer.from("wasi:cli/environment@0.2.0"),
-  Buffer.from([5, 0]),
-]);
+/** A component whose one function calls `get-random-u64` of `wasi:random/random@0.2.0`. */
+const ASKS_FOR_RANDOM = Buffer.from(
+  "AGFzbQ0AAQAHGwFCAgFAAAB3BAAOZ2V0LXJhbmRvbS11NjQBAAodAQAYd2FzaTpyYW5kb20vcmFuZG9tQDAuMi4w" +
+    "BQAGEwEBAAAOZ2V0LXJhbmRvbS11NjQIBQEBAAAAAS0AYXNtAQAAAAEFAWAAAX4CBwEBcgFmAAADAgEABwcBA3J1" +
+    "bgABCgYBBAAQAAsCDgIBAQFmAAAAAAEBchIABwUBQAAAdwYJAQAAAQEDcnVuCAYBAAABAAELCQEAA3J1bgEBAA==",
+  "base64",
+);
 
 /** A component has no way out but the functions it imports, so there is little to probe. */
 describe("a hostile WebAssembly plugin", { timeout: 120_000 }, () => {
@@ -255,7 +256,7 @@ describe("a hostile WebAssembly plugin", { timeout: 120_000 }, () => {
       const commands = ["echo", "hog", "start-sizes", "start-hog", "start-foreign"];
       for (const id of ["hostile", "wasi"]) await addPlugin(plugins, id, "wasm", { commands });
       await addPlugin(plugins, "blind", "wasm", { commands, fs: "none" });
-      await writeFile(join(plugins, "wasi", "plugin.wasm"), ASKS_FOR_VARIABLES);
+      await writeFile(join(plugins, "wasi", "plugin.wasm"), ASKS_FOR_RANDOM);
       await writeFile(join(media, "secret.json"), "{}");
     },
   });
@@ -286,7 +287,7 @@ describe("a hostile WebAssembly plugin", { timeout: 120_000 }, () => {
   it("does not start when it asks for more than the core's functions", async () => {
     const response = await sendCommand(core(), "wasi.echo");
     const { message, details } = await refusal(response, 502, "PLUGIN_ERROR");
-    expect(message).toContain("wasi:cli/environment");
+    expect(message).toContain("fdash does not offer: wasi:random/random");
     expect(details).toMatchObject({ reason: "loadFailed" });
   });
 
