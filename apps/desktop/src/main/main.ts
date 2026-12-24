@@ -1,21 +1,37 @@
 import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  MessageChannelMain,
+  nativeTheme,
+  protocol,
+  session,
+  shell,
+  type WebContents,
+} from "electron";
 import { createAppWindow } from "./app-window.ts";
-import { CoreProcess } from "./core-process.ts";
+import { chooseCore } from "./core/choose-core.ts";
+import { CoreProcess } from "./core/core-process.ts";
+import { nativeCoreLauncher } from "./core/native-core.ts";
+import type { LaunchCore } from "./core/running-core.ts";
+import { launchUtilityCore } from "./core/utility-core.ts";
 import { DesktopLog, errorFields } from "./logging/desktop-log.ts";
 import { failureDetail } from "./logging/failure-report.ts";
 import { RotatingLogFile } from "./logging/rotating-log-file.ts";
 import { installPermissionPolicy } from "./permissions.ts";
-import { schemeFetch } from "./scheme-client.ts";
 import { TITLE_BAR_COLORS } from "./title-bar-colors.ts";
 import { isAppFrame, windowControlsColors } from "./window-controls.ts";
 
 /**
  * The desktop app's main process (ADR-0006): window management, the `fdash:` scheme and the
  * channels between windows and the core. It runs no fdash code of its own: the core runs in a
- * utility process (`CoreProcess`), the UI is the web app in the window.
+ * process of its own (`CoreProcess`), the UI is the web app in the window.
  */
 
 // Before `ready`: the scheme is standard and secure (a secure context, fetch, CORS for the
@@ -78,30 +94,37 @@ if (!app.requestSingleInstanceLock()) {
     arch: process.arch,
     packaged: app.isPackaged,
   });
-  app.whenReady().then(start, (error: unknown) => {
-    log.error("The desktop app cannot start", errorFields(error));
-    fail(String(error));
-  });
+  app
+    .whenReady()
+    .then(start)
+    .catch((error: unknown) => {
+      log.error("The desktop app cannot start", errorFields(error));
+      fail(String(error));
+    });
 }
 
 async function start(): Promise<void> {
   Menu.setApplicationMenu(null);
   installPermissionPolicy(app, session.defaultSession);
-  const core = new CoreProcess({
-    entry: join(appDir, "apps", "desktop", "dist", "core", "core-main.js"),
-    appDir,
-    // Not the user data folder itself: Chromium keeps its `Cache` there, fdash its `cache`.
-    stateDir: join(app.getPath("userData"), "core"),
-    version: await coreVersion(),
+  const core = new CoreProcess<WebContents>({
+    launch: coreLauncher(),
+    start: {
+      appDir,
+      // Not the user data folder itself: Chromium keeps its `Cache` there, fdash its `cache`.
+      stateDir: join(app.getPath("userData"), "core"),
+      version: await coreVersion(),
+    },
+    openChannel: (contents) => {
+      const { port1, port2 } = new MessageChannelMain();
+      contents.postMessage("fdash:core-channel", null, [port2]);
+      return port1;
+    },
     log,
     echo: !app.isPackaged,
     onFailed: fail,
   });
   core.start();
-  protocol.handle(
-    "fdash",
-    schemeFetch((request) => core.sendScheme(request)),
-  );
+  protocol.handle("fdash", (request) => core.fetch(request));
   ipcMain.on("fdash:request-channel", (event) => {
     if (isAppFrame(event.senderFrame, event.sender)) core.connectWindow(event.sender);
   });
@@ -130,6 +153,20 @@ async function start(): Promise<void> {
       .finally(() => app.quit());
   });
   app.on("window-all-closed", () => app.quit());
+}
+
+/** How the chosen core starts (`FDASH_DESKTOP_CORE`). */
+function coreLauncher(): LaunchCore {
+  const { env, platform, execPath } = process;
+  const choice = chooseCore({ env, packaged: app.isPackaged, appDir, platform });
+  if (choice.kind === "node") return launchUtilityCore;
+  return nativeCoreLauncher({
+    executable: choice.executable,
+    homeDir: homedir(),
+    node: execPath,
+    env,
+    onProblem: (problem) => log.error("The link to the fdash core ended", { problem }),
+  });
 }
 
 /** The core's version: the release build's (`FDASH_VERSION`, or the packaged root package.json), else `dev`. */

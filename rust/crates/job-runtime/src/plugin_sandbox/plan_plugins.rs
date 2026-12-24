@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use fdash_adapters::plugins::sandbox::{
-    PlanSandboxes, PlanSandboxesOptions, open_mounts, sandbox_hello,
+    PlanSandboxes, PlanSandboxesOptions, SandboxedPlugin, open_mounts, sandbox_hello,
 };
 use fdash_adapters::process::SandboxHello;
 use fdash_application::ports::BlockingRoots;
@@ -37,13 +37,22 @@ pub(super) fn with_plugins<T>(
     execute: impl FnOnce(&Mounts, &OperationRunner<'_>) -> T,
 ) -> Result<T, DomainError> {
     let runtime = start_runtime()?;
-    let router = Arc::new(CallRouter::default());
+    let (plugins, routers) = job
+        .plugins
+        .iter()
+        .map(|code| {
+            let router = Arc::new(CallRouter::default());
+            let imports = Arc::clone(&router) as _;
+            let code = code.clone();
+            let id = code.id.clone();
+            (SandboxedPlugin { code, imports }, (id, router))
+        })
+        .unzip();
     let sandboxes = Arc::new(PlanSandboxes::new(PlanSandboxesOptions {
         launcher: Arc::clone(&tools.launcher),
-        plugins: job.plugins.to_vec(),
+        plugins,
         launch: job.launch,
         signal: context.signal().clone(),
-        imports: Arc::clone(&router) as _,
         log: plugin_log(context),
     }));
     let opening = open_mounts(paths, Arc::clone(roots), &sandboxes, job.caller.clone());
@@ -51,7 +60,7 @@ pub(super) fn with_plugins<T>(
         let runner = OperationRunner {
             runtime: &runtime,
             sandboxes: &sandboxes,
-            router,
+            routers,
             caller: job.caller,
             signal: context.signal().clone(),
         };

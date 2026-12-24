@@ -1,7 +1,11 @@
 //! Counterpart of `apps/desktop/src/core/core-main.ts`: the core of the desktop app, a child process that
 //! reaches the app only through the link and ends with it (ADR-0041). It opens no port.
 
+mod app_link;
+mod app_server;
 mod first_config;
+mod scheme;
+mod window;
 
 use std::path::{self, PathBuf};
 use std::process::ExitCode;
@@ -9,22 +13,26 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{env, io};
 
-use fdash_adapters::process::{ParentTransport, UnreadLimit, connect_to_parent_with};
-use fdash_application::ports::{LinkEvent, LinkEvents, MessageTransport as _};
+use fdash_adapters::process::{UnreadLimit, connect_to_parent_with};
+use fdash_application::ports::{IncomingStream, LinkEvent, LinkEvents, MessageTransport};
 use fdash_contracts::{
     Contract as _, DesktopLinkClientMessage, DesktopLinkClientMessageStart, DesktopLinkCoreMessage,
-    DesktopLinkCoreMessageFailed, DesktopLinkCoreMessageReady, LINK_STREAM_WINDOW_BYTES, Wire as _,
+    DesktopLinkCoreMessageFailed, DesktopLinkCoreMessageReady, LINK_STREAM_WINDOW_BYTES,
 };
 use fdash_json::WireText;
 use fdash_os::process::CHANNEL_FD_VARIABLE;
+use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
+use self::app_link::AppLink;
+use self::app_server::AppServer;
 use self::first_config::ensure_config;
 use crate::composition::{
     StartCoreOptions, StartedCore, StopSignals, end_core, run_async, start_core,
 };
 use crate::environment::{Environment, Installation};
+use crate::static_files::WebApp;
 use crate::{EXIT_USAGE, fail};
 
 /// How long the last messages may take to reach the app before the process ends anyway.
@@ -45,19 +53,21 @@ pub(crate) fn run_desktop(environment: &Environment) -> ExitCode {
         return fail(EXIT_USAGE, &reason);
     };
     let transport = Arc::new(transport);
-    let code = run_async(serve_app(&transport, events, environment));
+    let link: Arc<dyn MessageTransport> = Arc::clone(&transport) as _;
+    let code = run_async(serve_app(link, events, environment));
     transport.close_and_wait(EXIT_GRACE);
     code
 }
 
 /// Serves the app until the process shall end and answers its exit code, or a text for the log.
 async fn serve_app(
-    transport: &Arc<ParentTransport>,
+    transport: Arc<dyn MessageTransport>,
     mut events: LinkEvents,
     environment: &Environment,
 ) -> Result<u8, String> {
-    let start = match next_message(&mut events).await? {
-        Some(DesktopLinkClientMessage::Start(start)) => start,
+    let link = Arc::new(AppLink::new(transport, Handle::current()));
+    let start = match next(&mut events).await? {
+        Some(FromApp::Message(DesktopLinkClientMessage::Start(start))) => start,
         Some(_) => return Err("The app must begin with what the core needs to start".to_owned()),
         // The app ended before it needed a core.
         None => return Ok(0),
@@ -68,29 +78,28 @@ async fn serve_app(
         // Nobody waits for it any more once the core ends by itself.
         let _ = exit.send(code);
     });
-    let started = match start_for(start, environment, exit).await {
+    let (started, web) = match start_for(start, environment, exit).await {
         Ok(started) => started,
         Err(reason) => {
             let message = shortened(&reason).into();
-            tell(
-                transport,
-                &DesktopLinkCoreMessage::Failed(DesktopLinkCoreMessageFailed { message }),
-            );
+            link.tell(&DesktopLinkCoreMessage::Failed(
+                DesktopLinkCoreMessageFailed { message },
+            ));
             return Err(reason);
         }
     };
     let mut stops = StopSignals::new().map_err(|error| format!("No signals: {error}"))?;
-    tell(
-        transport,
-        &DesktopLinkCoreMessage::Ready(DesktopLinkCoreMessageReady { version }),
-    );
+    link.tell(&DesktopLinkCoreMessage::Ready(
+        DesktopLinkCoreMessageReady { version },
+    ));
     let roots = u32::try_from(started.config.roots.len()).unwrap_or(u32::MAX);
     let logger = &started.logger;
     logger.info("fdash desktop core started", [("roots", roots.into())]);
+    let mut app = AppServer::new(started.api.clone(), link, Arc::clone(logger), web);
     let reason = tokio::select! {
         Some(code) = exits.recv() => return Ok(code),
         signal = stops.next() => signal.to_owned(),
-        ended = until_the_app_ends_it(&mut events) => match ended {
+        ended = serve(&mut app, &mut events) => match ended {
             Ok(reason) => reason.to_owned(),
             Err(reason) => reason,
         },
@@ -108,18 +117,20 @@ async fn start_for(
     start: DesktopLinkClientMessageStart,
     environment: &Environment,
     exit: Box<dyn Fn(u8) + Send + Sync>,
-) -> Result<StartedCore, String> {
+) -> Result<(StartedCore, Option<WebApp>), String> {
     let home = text(start.home_dir.clone())?;
     let installation = installation(start)?;
     let config = &installation.config_file;
     ensure_config(config, &home)
         .map_err(|error| format!("{} cannot be written: {error}", config.display()))?;
-    start_core(StartCoreOptions {
-        environment: &environment.for_desktop(),
+    let web = WebApp::load_for_start(installation.web_dir.as_deref())?;
+    let environment = environment.for_desktop();
+    let started = start_core(StartCoreOptions {
+        environment: &environment,
         installation: &installation,
         exit,
-    })
-    .await
+    });
+    Ok((started.await?, web))
 }
 
 fn installation(start: DesktopLinkClientMessageStart) -> Result<Installation, String> {
@@ -143,38 +154,39 @@ fn text(given: WireText) -> Result<String, String> {
     given.into_string().map_err(refused)
 }
 
-/// Answers why the core shall end.
-async fn until_the_app_ends_it(events: &mut LinkEvents) -> Result<&'static str, String> {
+/// Serves the app and answers why the core shall end.
+async fn serve(app: &mut AppServer, events: &mut LinkEvents) -> Result<&'static str, String> {
     loop {
-        match next_message(events).await? {
-            Some(DesktopLinkClientMessage::Shutdown) => return Ok("the app asked"),
-            None => return Ok("the app is gone"),
-            // Windows and the `fdash:` scheme are served by the next steps of docs/progress/rust-desktop.md.
-            Some(_) => {}
-        }
-    }
-}
-
-/// The app's next message; nothing when the link has closed.
-async fn next_message(events: &mut LinkEvents) -> Result<Option<DesktopLinkClientMessage>, String> {
-    loop {
-        match events.recv().await {
-            Some(LinkEvent::Message(message)) => {
-                let message = DesktopLinkClientMessage::parse(message);
-                // Both ends come in one package, so this is a bug.
-                return message.map(Some).map_err(|error| {
-                    format!("The app sent a message the core does not know: {error:?}")
-                });
+        match next(events).await? {
+            Some(FromApp::Message(DesktopLinkClientMessage::Shutdown)) => {
+                return Ok("the app asked");
             }
-            Some(LinkEvent::Stream(_)) => {}
-            Some(LinkEvent::Disconnected | LinkEvent::Exited(_)) | None => return Ok(None),
+            Some(FromApp::Message(message)) => app.receive(message),
+            Some(FromApp::Stream(stream)) => app.arrived(stream),
+            None => return Ok("the app is gone"),
         }
     }
 }
 
-fn tell(transport: &ParentTransport, message: &DesktopLinkCoreMessage) {
-    // An app that is gone is told by the link's own event.
-    let _sent = transport.send(message.to_json_text());
+enum FromApp {
+    Message(DesktopLinkClientMessage),
+    Stream(Box<dyn IncomingStream>),
+}
+
+/// What the app sends next; nothing when the link has closed.
+async fn next(events: &mut LinkEvents) -> Result<Option<FromApp>, String> {
+    match events.recv().await {
+        Some(LinkEvent::Message(message)) => {
+            let message = DesktopLinkClientMessage::parse(message);
+            // Both ends come in one package, so this is a bug.
+            let message = message.map_err(|error| {
+                format!("The app sent a message the core does not know: {error:?}")
+            });
+            message.map(|message| Some(FromApp::Message(message)))
+        }
+        Some(LinkEvent::Stream(stream)) => Ok(Some(FromApp::Stream(stream))),
+        Some(LinkEvent::Disconnected | LinkEvent::Exited(_)) | None => Ok(None),
+    }
 }
 
 /// The beginning of `reason` that fits into `failed`.
