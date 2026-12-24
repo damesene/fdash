@@ -5,6 +5,7 @@
 //! Every call here blocks: a link is served by threads of its own.
 
 mod channel;
+mod running;
 #[cfg(unix)]
 mod unix;
 #[cfg(windows)]
@@ -15,6 +16,7 @@ use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use channel::{Channel, ChannelReader, MessageError};
+pub use running::{RunningProcess, kill_process_group, resident_bytes, running_processes};
 
 #[cfg(unix)]
 use unix as system;
