@@ -3,7 +3,7 @@
 use fdash_domain::{
     EntryName, JobId, NameCharset, NameFilter, NameRules, OutputKind, PlanId, PluginId, ProviderId,
     RootId, UserId, VfsPath, is_partial_file_for, is_partial_location_allowed,
-    is_upload_temp_file_name, is_windows_device_name, name_problem, numbered_name,
+    is_upload_temp_file_name, is_windows_device_name, name_problem, numbered_names,
     partial_file_name, readable_text, safe_name,
 };
 use fdash_json::{Json, WireText};
@@ -31,7 +31,9 @@ fn answer(function: &str, input: &Json) -> Json {
         "displayName" => readable_text(&wire_text(input)).json(),
         "numberedName" => {
             let [base, number] = arguments(input);
-            numbered_name(&name(base), count(number)).json()
+            // The list begins with the number 2.
+            let place = usize::try_from(count(number)).expect("a small number") - 2;
+            numbered_names(&name(base)).nth(place).json()
         }
         "nameRules" => {
             let [checked, rules] = arguments(input);

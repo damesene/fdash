@@ -3,14 +3,14 @@
 use std::sync::Arc;
 
 use fdash_domain::{
-    DomainError, DomainErrorCode, Entry, EntryKind, EntryName, VfsPath, numbered_name,
+    DomainError, DomainErrorCode, Entry, EntryKind, EntryName, VfsPath, numbered_names,
 };
 
 use super::UploadConflict;
 use crate::ports::VfsProvider;
 
-/// Numbered names tried for `Rename` before giving up.
-const MAX_NUMBERED_NAMES: u64 = 10_000;
+/// Numbered names tried for `Rename` before giving up: numbers 2 to 9,999.
+const MAX_NUMBERED_NAMES: usize = 9_998;
 
 /// Where the upload goes: `wanted`, or with `Rename` the first free numbered name.
 pub(super) async fn free_target(
@@ -31,8 +31,8 @@ pub(super) async fn free_target(
         UploadConflict::Fail | UploadConflict::Overwrite => taken("An item with this name exists"),
         UploadConflict::Rename => {
             let dir = wanted.parent().unwrap_or_else(|| wanted.clone());
-            for number in 2..MAX_NUMBERED_NAMES {
-                let candidate = dir.child(&numbered_name(name, number));
+            for numbered in numbered_names(name).take(MAX_NUMBERED_NAMES) {
+                let candidate = dir.child(&numbered);
                 if found(provider, &candidate).await?.is_none() {
                     return Ok(candidate);
                 }

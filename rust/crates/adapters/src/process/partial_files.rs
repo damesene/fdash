@@ -7,7 +7,7 @@ use fdash_application::list_all_entries_blocking;
 use fdash_application::ports::{BlockingRoots, ListOptions};
 use fdash_domain::{
     DomainError, DomainErrorCode, EntryKind, Job, JobId, Operation, VfsPath, is_partial_file_for,
-    numbered_name, safe_name,
+    numbered_names, safe_name,
 };
 
 /// Entries looked at per job while searching for partial files; a bound for huge target trees.
@@ -204,8 +204,8 @@ impl Search<'_> {
         if stored != *name {
             self.visit(parent.child(&stored), true);
         }
-        for number in 2.. {
-            let numbered = parent.child(&numbered_name(&stored, number));
+        for candidate in numbered_names(&stored) {
+            let numbered = parent.child(&candidate);
             if provider.stat(&numbered).is_err() {
                 return;
             }

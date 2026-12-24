@@ -3,7 +3,7 @@
 use fdash_application::{ConflictQuestion, Question};
 use fdash_domain::{
     ConflictPolicy, ConflictResolution, DomainError, DomainErrorCode, Entry, EntryKind, VfsPath,
-    numbered_name, path_key,
+    numbered_names, path_key,
 };
 
 use super::execution_state::{ExecutionState, SkipReason, error_at, is_case_sensitive};
@@ -56,8 +56,8 @@ pub(super) struct ConflictAnswers {
     for_all: Option<ConflictResolution>,
 }
 
-/// Candidates tried for the `rename` policy before giving up.
-const MAX_NUMBERED_NAMES: u64 = 10_000;
+/// Candidates tried for the `rename` policy before giving up: numbers 2 to 9,999.
+const MAX_NUMBERED_NAMES: usize = 9_998;
 
 impl ExecutionState<'_> {
     /// Applies the plan's conflict policy (brief 7.5) to `source` going to `to`. With `ask` the
@@ -175,8 +175,8 @@ impl ExecutionState<'_> {
             return Err(invalid_target(to));
         };
         self.run_steps()?;
-        for number in 2..MAX_NUMBERED_NAMES {
-            let candidate = parent.child(&numbered_name(name, number));
+        for numbered in numbered_names(name).take(MAX_NUMBERED_NAMES) {
+            let candidate = parent.child(&numbered);
             match self.stat(&candidate) {
                 Err(error) if error.code == DomainErrorCode::NotFound => return Ok(candidate),
                 found => found?,

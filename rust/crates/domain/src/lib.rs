@@ -38,7 +38,7 @@ mod step_intent;
 mod upload_job;
 mod vfs_path;
 
-pub use conflict::{ConflictPolicy, ConflictResolution, numbered_name};
+pub use conflict::{ConflictPolicy, ConflictResolution, numbered_names};
 pub use content_probe::{
     CONTENT_PROBE_BYTES, ContentCandidate, ContentRule, ContentTest, MagicBytes, hex_bytes,
     looks_like_text, probe_content,

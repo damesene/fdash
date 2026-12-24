@@ -22,10 +22,13 @@ text_enum! {
     }
 }
 
-/// Candidate name number `number` (from 2) for the `rename` policy: `name (2).ext`, `name (3).ext`,
-/// ... The caller checks existence; this function is pure.
-pub fn numbered_name(name: &EntryName, number: u64) -> EntryName {
+/// The candidate names for the `rename` policy: `name (2).ext`, `name (3).ext`, ... The caller checks
+/// existence; this function is pure. All of them instead of the one with a number (`numberedName`), so
+/// that nobody can ask for a number below 2.
+pub fn numbered_names(name: &EntryName) -> impl Iterator<Item = EntryName> {
     let (stem, extension) = name.split_extension();
     // Appending " (n)" to a valid name keeps it valid: no NUL or dot-only name is made.
-    EntryName::from_valid([stem, format!(" ({number})").as_bytes(), extension].concat())
+    (2_u64..).map(move |number| {
+        EntryName::from_valid([stem, format!(" ({number})").as_bytes(), extension].concat())
+    })
 }
