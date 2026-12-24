@@ -26,7 +26,7 @@ const runtimeEntries = (platform: NodeJS.Platform): readonly string[] => [
   "apps/plugin-host/dist/main.js",
 ];
 /** The Node core, which stays in the repository for now but does not ship. */
-const NODE_CORE = ["apps/server", "apps/worker", "apps/desktop/dist/core"];
+const NODE_CORE = ["apps/server", "apps/worker"];
 
 /** Counts what is below `root`, without following links. */
 export async function stagedShape(root: string): Promise<StagedShape> {

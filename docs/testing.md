@@ -393,13 +393,12 @@ reload (the web build matches the core; meaningful against a packaged app), and 
 process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
 `xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the
 Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
-locally after changing apps/desktop, the fetch transport or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
+locally after changing apps/desktop, the core's side of its link or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
 command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
 `desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
 the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: plugins run on the Node it brings, and its own executable does not act as Node when asked to.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
-From the repository the app runs the Rust core, which the command builds with cargo first; `FDASH_DESKTOP_CORE=node` runs
-the same tests with the Node core. A packaged app has the Rust core only.
+From the repository the app runs cargo's debug build of the core, which the command makes first.
 
 `xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the
 Electron spike did: medians of spawn to the first window, to the roots list and to the first rows
@@ -411,10 +410,7 @@ compares two packaged apps in alternating runs with fresh data: start, large lis
 a copy, and memory split into core and Electron (Windows and Linux); results in docs/progress/rust-desktop.md
 "Measurement".
 
-The desktop app's core side has ordinary tests: both ends of the `fdash:` scheme and the window
-server over Node message ports (node suite) and the core process under plain Node
-(`core-main.process.test.ts`, with `apps/desktop/test-fixtures/node-core.mjs` standing in for
-Electron's `parentPort`). For the Rust core, the relay runs against a fake core
+The link has ordinary tests: the relay runs against a fake core
 (`link-relay.test.ts`, `test-support/fake-core.ts`), and `rust/crates/server/tests/desktop.rs` lets the app's own
 `CoreProcess` start the real executable from plain Node (`tests/fixtures/desktop-app.mjs`): a listing, events, a
 restart with exit code 75, a crash and the end; `desktop-requests.mjs` asks over the scheme for content, a plugin's page,

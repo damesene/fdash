@@ -44,7 +44,7 @@ import {
 } from "../plugins/plugin-dependencies.ts";
 
 /** Where the core finds its configuration and the programs it starts. */
-export interface CorePaths {
+interface CorePaths {
   /** `fdash.yaml`; the state files, the job database and the caches live in its folder. */
   readonly configFile: string;
   /** The application folder (holding `apps/`, `plugins/` and the dependencies); plugin hosts may read it. */
@@ -66,7 +66,7 @@ export interface StartCoreOptions {
   readonly exit: (code: number) => void;
 }
 
-/** A wired and started core, ready for a transport (HTTP in apps/server, IPC in apps/desktop). */
+/** A wired and started core, ready for a transport. */
 export interface StartedCore {
   readonly config: FdashConfig;
   readonly core: Core;
@@ -95,8 +95,7 @@ const TRANSPORT_GRACE_MS = 5_000;
 const WORKER_MAX_HEAP_MEGABYTES = 1024;
 
 /**
- * The composition of the core, shared by every composition root (apps/server and the desktop
- * app's core process): reads configuration, chooses the Node adapters, wires the core, loads the
+ * The composition of the core without its transport: reads configuration, chooses the Node adapters, wires the core, loads the
  * plugins and starts the job coordinator and the maintenance timers. Operator mistakes (an
  * invalid configuration or state file, an unwritable folder) are returned as a message.
  */

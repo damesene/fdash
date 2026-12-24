@@ -57,10 +57,10 @@ describe("shape of a staged runtime", () => {
 
   it("refuses what is left of the Node core", async () => {
     await mkdir(join(root, "apps/worker/dist"), { recursive: true });
-    await mkdir(join(root, "apps/desktop/dist/core"), { recursive: true });
+    await mkdir(join(root, "apps/server/dist"), { recursive: true });
     expect(await entryProblems(root, "linux")).toEqual([
+      "apps/server belongs to the Node core",
       "apps/worker belongs to the Node core",
-      "apps/desktop/dist/core belongs to the Node core",
     ]);
   });
 });

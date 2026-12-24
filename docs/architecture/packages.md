@@ -40,7 +40,7 @@ The transport-neutral core API (OQ-3 A): `core/create-core.ts` (`createCore`, bu
 
 ## `apps/server`
 
-`core/maintenance-schedule.ts` (maintenance at startup and every 10 minutes), `transport/http`: only the Fastify glue over `@fdash-app/core-api` (`registerRoute` registers every JSON route of the contracts by name and maps an outcome to a status, an `ETag` and a body; `http-status.ts`, the one error-code-to-status table; CSRF header and Origin check; `If-Match` and `Idempotency-Key` read from headers; SPA fallback; the stream routes registered by hand: file content with `Range`, `PUT /fs/upload` and `PUT /jobs/:id/files/:index` in their own Fastify scopes, `POST /plugins`, `GET /jobs/:id/download`, plugin assets and capability content), `transport/ws` (`WS /api/v1/events`: Origin check before the upgrade, then the core API's `EventSession` over WebSocket frames, with the hello timeout, pings and the back-pressure limit), `composition/start-core.ts` (`startCore`: wires SQLite, the plan store, the forked worker pool, plugins and the per-user state files, each checked at startup; shared with the desktop core process through the `core-host` entry), `main.ts` (`startCore` plus Fastify)
+`core/maintenance-schedule.ts` (maintenance at startup and every 10 minutes), `transport/http`: only the Fastify glue over `@fdash-app/core-api` (`registerRoute` registers every JSON route of the contracts by name and maps an outcome to a status, an `ETag` and a body; `http-status.ts`, the one error-code-to-status table; CSRF header and Origin check; `If-Match` and `Idempotency-Key` read from headers; SPA fallback; the stream routes registered by hand: file content with `Range`, `PUT /fs/upload` and `PUT /jobs/:id/files/:index` in their own Fastify scopes, `POST /plugins`, `GET /jobs/:id/download`, plugin assets and capability content), `transport/ws` (`WS /api/v1/events`: Origin check before the upgrade, then the core API's `EventSession` over WebSocket frames, with the hello timeout, pings and the back-pressure limit), `composition/start-core.ts` (`startCore`: wires SQLite, the plan store, the forked worker pool, plugins and the per-user state files, each checked at startup), `main.ts` (`startCore` plus Fastify)
 
 ## `apps/worker`, `apps/plugin-host`
 
@@ -48,7 +48,7 @@ Process entry points
 
 ## `apps/desktop`
 
-Electron app (desktop-v0.1.0, [Desktop app](desktop.md)): `src/main` (window, `fdash:` scheme, core process supervision, permission policy `permission-policy.ts` granting only `clipboard-sanitized-write` to the app page, title bar colours), `src/core` (the core utility process: `startCore` from `@fdash-app/server/core-host` plus the IPC servers), `src/preload` (the window bridge), `electron-builder.config.cjs`
+Electron app (desktop-v0.1.0, [Desktop app](desktop.md)): `src/main` (window, `fdash:` scheme, core process supervision, permission policy `permission-policy.ts` granting only `clipboard-sanitized-write` to the app page, title bar colours), `src/preload` (the window bridge), `electron-builder.config.cjs`
 
 ## `apps/web`
 
