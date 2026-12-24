@@ -360,6 +360,25 @@ fn an_activation_the_machine_prevents_is_no_failure() {
 }
 
 #[test]
+fn an_activation_that_was_stopped_is_no_failure() {
+    let Setup { hosts, .. } = setup();
+    let stopped = DomainError::new(DomainErrorCode::PluginError, "The plugin was stopped")
+        .with_details([("reason", "stopped".into())]);
+    greet(&hosts, Err(stopped.clone()));
+    for _ in 0..5 {
+        assert_eq!(hosts.run_call().unwrap_err(), stopped);
+    }
+    greet(&hosts, Ok(FakePluginHostPool::accepted()));
+    hosts.pool.answer_with({
+        let stopped = stopped.clone();
+        move |_| Err(stopped.clone())
+    });
+    for _ in 0..5 {
+        assert_eq!(hosts.run_call().unwrap_err(), stopped);
+    }
+}
+
+#[test]
 fn kills_a_host_whose_plugin_does_not_activate() {
     let Setup { hosts, .. } = setup();
     hosts.pool.answer_with(|_| Err(load_failed()));

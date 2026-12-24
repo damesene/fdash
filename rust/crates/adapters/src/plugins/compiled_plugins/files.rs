@@ -9,6 +9,7 @@ use fdash_application::ports::PluginHostSpec;
 use fdash_os::compiled_plugin::{FileKey, SEAL_BYTES};
 use tokio::time::Instant;
 
+use super::CompileFailure;
 use crate::plugins::wasm_program::entry_file;
 use crate::server::StateFile;
 use crate::system::{error_code, run_blocking};
@@ -55,13 +56,17 @@ async fn on_disk<T: Send + 'static>(
 }
 
 #[expect(clippy::disallowed_methods, reason = "runs in run_blocking")]
-pub(super) async fn read(plugin: &PluginHostSpec) -> Result<Bytes, String> {
+pub(super) async fn read(plugin: &PluginHostSpec) -> Result<Bytes, CompileFailure> {
     let file = entry_file(&plugin.location, &plugin.server_entry);
-    on_disk(move || match std::fs::read(file) {
-        Ok(component) => Ok(component.into()),
-        Err(error) => Err(format!("its file cannot be read ({})", error_code(&error))),
+    let read = on_disk(move || Ok(std::fs::read(file))).await;
+    let component = read.map_err(CompileFailure::Machine)?;
+    component.map(Bytes::from).map_err(|error| {
+        let why = format!("its file cannot be read ({})", error_code(&error));
+        match error.kind() {
+            io::ErrorKind::NotFound | io::ErrorKind::IsADirectory => CompileFailure::Component(why),
+            _ => CompileFailure::Machine(why),
+        }
     })
-    .await
 }
 
 /// Looks at a file, of which `checked` is known. It is never in memory as a whole.

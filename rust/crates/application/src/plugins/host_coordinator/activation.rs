@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
-use fdash_json::{Json, from_integer};
+use fdash_json::{Json, WireText, from_integer};
 use futures_util::FutureExt as _;
 
 use super::slots::{Activation, Phase, SlotId};
@@ -60,7 +60,7 @@ impl Hosts {
             Ok(hello) => hello,
             Err(error) => {
                 let is_current = self.slots().take_if(plugin_id, |taken| taken.id == slot);
-                if is_current && !is_unavailable(&error) {
+                if is_current && is_of_the_plugin(&error) {
                     self.failed(plugin_id, &error.message).await;
                 }
                 return Err(error);
@@ -99,7 +99,9 @@ impl Hosts {
         if let Err(error) = activated {
             if self.slots().stop_if(plugin_id, |taken| taken.id == slot) {
                 self.end(plugin_id, End::Kill).await;
-                self.failed(plugin_id, &error.message).await;
+                if is_of_the_plugin(&error) {
+                    self.failed(plugin_id, &error.message).await;
+                }
             }
             return Err(error);
         }
@@ -127,11 +129,12 @@ impl Hosts {
     }
 }
 
-/// Whether fdash could not start the host for a reason that is not the plugin's.
-fn is_unavailable(error: &DomainError) -> bool {
+/// Whether a failed start counts against the plugin: not when fdash could not start its host or was told to stop it.
+fn is_of_the_plugin(error: &DomainError) -> bool {
     let details = error.details.as_ref();
     let reason = details.and_then(|details| details.get("reason")?.as_text());
-    reason.is_some_and(|reason| reason.to_string_lossy() == HOST_UNAVAILABLE)
+    let reason = reason.map(WireText::to_string_lossy);
+    !matches!(reason.as_deref(), Some(HOST_UNAVAILABLE | "stopped"))
 }
 
 /// The activation event (brief 8.4) a call starts its plugin with: `onCommand:<id>`, ...

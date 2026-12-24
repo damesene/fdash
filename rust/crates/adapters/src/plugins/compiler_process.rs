@@ -59,7 +59,15 @@ pub(super) async fn compile(
         answer(events).await
     };
     let in_time = timeout(COMPILE_LIMIT, answer).await;
-    in_time.unwrap_or_else(|_| Err(Component("The compiler did not finish in time".to_owned())))
+    in_time.unwrap_or_else(|_| {
+        let why = "The compiler did not finish in time".to_owned();
+        // In the background other programs come first, so the machine may have been busy.
+        Err(if background {
+            Machine(why)
+        } else {
+            Component(why)
+        })
+    })
 }
 
 /// Fails only with the link; then the answer says how the process ended.

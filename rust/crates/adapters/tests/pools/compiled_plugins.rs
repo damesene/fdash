@@ -381,6 +381,44 @@ async fn a_compiler_that_hangs_is_killed() {
     assert_eq!(setup.compiled_times(), 1);
 }
 
+/// Other programs come first then, so it may be the machine that was too slow.
+#[tokio::test(start_paused = true)]
+async fn a_compiler_that_hangs_in_the_background_is_tried_again() {
+    let setup = Setup::new(Compiler::Hangs);
+    let plugin = setup.plugin("a");
+    let later = setup.plugins.compiled(&plugin, CompileFor::Later).await;
+    assert_eq!(
+        trouble_of(later),
+        "fdash could not compile the plugin: The compiler did not finish in time"
+    );
+    *setup.launcher.compiler.lock().expect("no panic") = Compiler::Works;
+    tokio::time::sleep(Duration::from_mins(1)).await;
+    setup.compiled("a").await.expect("it compiles");
+}
+
+/// Of another program that has it open, or without the right to read it.
+#[cfg(any(unix, windows))]
+#[tokio::test]
+async fn a_component_that_cannot_be_read_now_is_not_the_fault_of_the_plugin() {
+    let setup = Setup::new(Compiler::Works);
+    let entry = setup.folder.path().join("a/dist/server.wasm");
+    fs::remove_file(&entry).expect("a file");
+    unreadable(&entry);
+    let told = trouble_of(setup.compiled("a").await);
+    assert!(told.contains("its file cannot be read"), "{told}");
+}
+
+/// Something no user may read as a file, root neither: a folder on Windows, a link to itself elsewhere.
+#[cfg(windows)]
+fn unreadable(at: &std::path::Path) {
+    fs::create_dir(at).expect("a folder");
+}
+
+#[cfg(unix)]
+fn unreadable(at: &std::path::Path) {
+    std::os::unix::fs::symlink(at, at).expect("a link");
+}
+
 /// Waits for what another task does.
 async fn until(mut is_so: impl FnMut() -> bool) {
     while !is_so() {

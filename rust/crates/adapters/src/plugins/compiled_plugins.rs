@@ -157,8 +157,7 @@ impl Shared {
         self.emptied
             .get_or_init(|| empty(self.folder.clone()))
             .await;
-        let source = read(plugin).await;
-        let source = source.map_err(|why| CompileFailure::Component(why).error(id))?;
+        let source = read(plugin).await.map_err(|failure| failure.error(id))?;
         let name = self.name_of(&source);
         let mut component = self.component(&name).lock_owned().await;
         if let Some(refusal) = component.refusal.as_ref().filter(|refusal| refusal.holds()) {
