@@ -76,6 +76,8 @@
   --color-job-progress-bg: var(--fd-job-progress-bg);
   --color-job-failed-bg: var(--fd-job-failed-bg);
   --color-job-failed-border: var(--fd-job-failed-border);
+  --color-job-partial-bg: var(--fd-job-partial-bg);
+  --color-job-partial-fg: var(--fd-job-partial-fg);
   --color-transparent: transparent;
 
   --font-sans: var(--fd-font-sans);
@@ -149,6 +151,8 @@
     --fd-palette-red-900: #3d2224;
     --fd-palette-red-950: #601410;
     --fd-palette-amber-100: #fff4d6;
+    --fd-palette-amber-400: #e5b454;
+    --fd-palette-amber-700: #805200;
     --fd-palette-amber-900: #3d3420;
 
     /*
@@ -280,6 +284,12 @@
     --fd-job-progress-bg: var(--fd-accent-tint-strong);
     --fd-job-failed-bg: light-dark(var(--fd-palette-red-50), var(--fd-palette-red-900));
     --fd-job-failed-border: var(--fd-danger);
+    /*
+     * A job that ended well but skipped items or warned: its full fill is amber instead of the
+     * progress colour, and its edge, mark and note have a text colour of their own.
+     */
+    --fd-job-partial-bg: light-dark(var(--fd-palette-amber-100), var(--fd-palette-amber-900));
+    --fd-job-partial-fg: light-dark(var(--fd-palette-amber-700), var(--fd-palette-amber-400));
   }
 
   /* Sizes do not depend on the theme: only `:root` declares them, with the default scheme. */

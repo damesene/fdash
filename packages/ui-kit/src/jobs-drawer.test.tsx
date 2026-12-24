@@ -85,6 +85,26 @@ describe("JobsDrawer", () => {
     expect(calls).toEqual(["job.lead j2", "job.remove j2", "job.showReport j3"]);
   });
 
+  it("lists a job's warnings below its detail, also equal ones", () => {
+    const partly: JobRowItem = {
+      ...report,
+      tone: "partial",
+      marker: "partial",
+      detail: "Done, 2 skipped",
+      warnings: ["Skipped a link", "Skipped a link"],
+    };
+    render(
+      <JobsDrawer
+        title="Jobs"
+        emptyText="No jobs"
+        sections={[{ title: "Finished", items: [partly] }]}
+        onAction={() => undefined}
+      />,
+    );
+    const row = screen.getByRole("listitem", { name: "Checksums" });
+    expect(row.textContent).toMatch(/Done, 2 skipped.*Skipped a linkSkipped a link$/);
+  });
+
   it("says so when there are no jobs, and keeps its controls without a heading", () => {
     render(
       <JobsDrawer

@@ -102,6 +102,7 @@ const TEXT_SURFACES = [
   "--fd-job-chip-bg",
   "--fd-job-waiting-bg",
   "--fd-job-progress-bg",
+  "--fd-job-partial-bg",
 ];
 
 /** Text (4.5:1) and outline (3:1) colours with the surfaces they are drawn on. */
@@ -131,6 +132,12 @@ const PAIRS: ReadonlyArray<readonly [string, readonly string[], number]> = [
   ["--fd-accent", ["--fd-job-waiting-bg", "--fd-job-chip-bg"], 4.5],
   ["--fd-muted-fg", ["--fd-job-failed-bg"], 4.5],
   ["--fd-job-failed-border", ["--fd-statusbar-bg"], 3],
+  // A partly done job's note, mark and edge on its fill, the chip, the bar and the jobs panel.
+  [
+    "--fd-job-partial-fg",
+    ["--fd-job-partial-bg", "--fd-job-chip-bg", "--fd-statusbar-bg", "--fd-surface"],
+    4.5,
+  ],
   ["--fd-plugin-badge-bg", ["--fd-surface", "--fd-list-bg", "--fd-header-bg", "--fd-statusbar-bg"], 3],
   // The selected row's check mark (m6-accessibility item 3) on every row state.
   ["--fd-selected-mark", ["--fd-list-bg", "--fd-selected-bg", "--fd-cursor-bg", "--fd-drop-bg"], 3],

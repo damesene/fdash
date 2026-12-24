@@ -179,7 +179,10 @@ then what modules put there (`pathRowEnd`; the bookmarks module's button and hot
 button, the list sections, the cards), built by `jobsModel` from `useJobCorner`, and
 `headingEnd`, what the feature modules put on the list's heading row (`Modules.jobsHeading`).
 Every job is a tile (web-core `jobs/job-tiles.ts`: its kind, progress and the command ids of its
-glyphs), the same for its chip and its row in the list. The jobs bar is web-core data
+glyphs), the same for its chip and its row in the list. A job that ended well but skipped items or
+warned (`jobs/job-outcome.ts`, from the job's `result`) is of the kind `partlyDone`: an amber fill
+and edge, a warning mark and "3 skipped" on its chip, "Done, 3 skipped" in its row and in the
+status line's message, and its first warnings as lines of the row. The jobs bar is web-core data
 (`jobs/jobs-bar.ts`: `jobsBarItems`, a chip per job not finished, newest first, plus the jobs
 that ended well a moment ago, which `jobs/job-linger.ts` keeps for `JOB_CHIP_LINGER_MS`;
 `jobsBarAllItem`, the jobs button's counts); the list is `jobs/jobs-panel-list.ts`

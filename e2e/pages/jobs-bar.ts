@@ -85,10 +85,11 @@ export class JobsBar {
   /**
    * A chip of a job that ended well and lingers: its fill is full and its name says "Done". With a
    * stopped clock, `tick` moves it on in small steps meanwhile, so the page handles the job's
-   * events (its updates wait on timers) and the chip is seen within a step of finishing.
+   * events (its updates wait on timers) and the chip is seen within a step of finishing. `note`:
+   * what the job left undone ("1 skipped"), in the name and shown on the chip.
    */
-  async expectDone(label: string, tick?: () => Promise<void>): Promise<void> {
-    const name = `${label}: Done`;
+  async expectDone(label: string, tick?: () => Promise<void>, note?: string): Promise<void> {
+    const name = note === undefined ? `${label}: Done` : `${label}: Done, ${note}`;
     if (tick === undefined) await expect(this.details(label)).toHaveAccessibleName(name);
     else {
       await expect
@@ -100,6 +101,7 @@ export class JobsBar {
         .toBe(1);
     }
     await expect(this.progress(label)).toHaveAttribute("aria-valuenow", "100");
+    if (note !== undefined) await expect(this.details(label)).toContainText(note);
   }
 
   /** A running chip's progress (its background fill). */

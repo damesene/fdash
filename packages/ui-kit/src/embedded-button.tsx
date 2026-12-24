@@ -113,8 +113,14 @@ export function EmbeddedButton({
   );
 }
 
+const MARK_TONE = {
+  muted: "text-muted-fg",
+  accent: "text-accent",
+  partial: "text-job-partial-fg",
+} as const;
+
 /**
- * An icon in a host that is no button (a job's queued, done or cancelled mark), with the footprint
+ * An icon in a host that is no button (a job's queued, done, partly done or cancelled mark), with the footprint
  * of an `EmbeddedButton`, so it stands where the button would; it takes no press.
  */
 export function EmbeddedMark({
@@ -122,16 +128,12 @@ export function EmbeddedMark({
   tone = "muted",
 }: {
   readonly icon: IconName;
-  readonly tone?: "muted" | "accent";
+  readonly tone?: "muted" | "accent" | "partial";
 }) {
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        FOOTPRINT,
-        "pointer-events-none flex items-center justify-center",
-        tone === "accent" ? "text-accent" : "text-muted-fg",
-      )}
+      className={cn(FOOTPRINT, "pointer-events-none flex items-center justify-center", MARK_TONE[tone])}
     >
       <Icon name={icon} />
     </span>

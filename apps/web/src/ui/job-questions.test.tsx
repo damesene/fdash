@@ -194,6 +194,13 @@ describe("JobQuestions with the jobs list", () => {
     expect(onNotice).toHaveBeenLastCalledWith("Failed: Job c", "error");
   });
 
+  it("announces a job that ended well but skipped items as such, not as an error", () => {
+    const { onNotice, update } = show([job("a", "running", 1)]);
+    act(() => update([{ ...job("a", "succeeded", 1), result: { itemsSkipped: 3 } }]));
+    expect(onNotice).toHaveBeenLastCalledWith("Done, 3 skipped: Job a", "info");
+    expect(drawerJob("Job a").textContent).toContain("Done, 3 skipped");
+  });
+
   it("closes a question whose answer never arrives, aborts it and ignores its late result (R-W1)", async () => {
     let signal: AbortSignal | undefined;
     let settle: (value: unknown) => void = () => undefined;

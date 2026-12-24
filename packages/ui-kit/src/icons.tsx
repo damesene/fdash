@@ -88,6 +88,7 @@ import {
   SquareMenu,
   SquarePen,
   Trash2,
+  TriangleAlert,
   Upload,
   X,
 } from "lucide-react";
@@ -190,6 +191,8 @@ const ICONS = {
   retry: RotateCcw,
   // A queued job on the jobs bar (not a button)
   queued: Hourglass,
+  // A job that ended well but left something undone (not a button)
+  partial: TriangleAlert,
   remove: X,
   dismiss: X,
   settings: Settings,
