@@ -53,6 +53,7 @@ fn intended(index: usize) -> IntendedStep {
                 mtime_ms: 5,
                 identity: None,
                 born: None,
+                born_uncertain: false,
             },
             lookalike: false,
             emptied: false,
