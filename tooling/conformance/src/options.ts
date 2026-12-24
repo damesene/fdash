@@ -65,9 +65,10 @@ export function parseOptions(argv: readonly string[]): ConformanceOptions {
   }
   const core = coreKind("core", values.core);
   const worker = values.worker === undefined ? core : coreKind("worker", values.worker);
-  const node = values.node === undefined ? {} : { node: nodeRuntime(values.node) };
   if (values.node === "electron" && (core === "rust" || worker === "rust")) {
     throw new Error("Only the Node core with its own worker runs plugins on Electron (ADR-0041)");
   }
+  // Only now: looking for Electron downloads it where it is not installed.
+  const node = values.node === undefined ? {} : { node: nodeRuntime(values.node) };
   return { target: { core, worker, ...node }, faults: values.faults, vitestArgs: positionals };
 }
