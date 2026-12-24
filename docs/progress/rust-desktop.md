@@ -3,7 +3,7 @@
 Design, 2026-12-24, accepted by the coordinating session as a working basis. Done so far: the trial (step 1;
 results in sections 4 and 6, its code is not part of the repository), the two ends of the link (step 2), the start
 and end of the core (step 3), the windows (step 4), the scheme (step 5),
-plugin processes (step 6), the tests of the running app (step 7) and the packages (step 8). Part of [rust-plan.md](rust-plan.md);
+plugin processes (step 6), the tests of the running app (step 7), the packages (step 8) and the measurement (step 9). Part of [rust-plan.md](rust-plan.md);
 today's app is described in [desktop.md](../architecture/desktop.md). Linux and Windows only. What was
 not checked is marked **(unverified)**; every such point is listed again in section 11.
 
@@ -16,9 +16,9 @@ The way the windows reach the core differs from two accepted decisions, so it is
   framed pipe link that servers, workers and plugin hosts already use. Nothing listens on a port.
 - The page notices nothing: the web build, the preload, `DesktopClientMessage`, `DesktopCoreMessage` and the
   `fdash:` scheme stay. Only the far end of the window's port moves from the core into the main process.
-- Price: the main process now handles the text of every route call. The trial measured 2.5 to 7 ms of its time
-  for a listing of 10,000 entries, on a loaded machine. If a quiet machine shows that this is too slow, the
-  same relay moves into a small utility process.
+- Price: the main process now handles the text of every route call. On a quiet machine that is 1.9 ms
+  (Windows) and 2.7 ms (Linux in WSL) of its time for a listing of 10,000 entries, so the relay stays there. The
+  same relay can still move into a small utility process.
 - Electron stays, and with it Node: it draws the windows and runs the plugin hosts. The package gets
   hardly smaller. What Rust can save is memory and start time of the core, and that is measured.
 
@@ -30,7 +30,7 @@ process, something in JavaScript stands between a window and the core.
 | Option                                                     | For                                                                                                                        | Against                                                                                                                                                                                                                                                                                                                   |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **A1. Framed pipe link, relay in the main process**        | No port, no secret, no extra process. The Rust end exists and is tested. Same rules as every other process link (ADR-0014) | The main process is a hop for route calls. A listing of 10,000 entries is about 1.8 MB of JSON text. A new Rust transport (window server, scheme server) and a link class in the app                                                                                                                                      |
-| **A2. The same link, relay in a utility process**          | The main process stays out of the route calls, as ADR-0006 wants. Today's `CoreProcess` and ports hardly change            | One more Node process, which takes back part of the saved memory (the Electron spike measured about 20 MB PSS for a separate core process; a bare relay took 22 MB private on Windows and 34 MB PSS on Linux when fresh, section 4). Two things to restart instead of one                                                 |
+| **A2. The same link, relay in a utility process**          | The main process stays out of the route calls, as ADR-0006 wants. Today's `CoreProcess` and ports hardly change            | One more Node process, which takes back part of the saved memory (the Electron spike measured about 20 MB PSS for a separate core process; a bare relay took 22 MB private on Windows and 33 MB PSS on Linux when fresh, section 4). Two things to restart instead of one                                                 |
 | **B. HTTP server on 127.0.0.1 with a token**               | Least Rust code: package D's HTTP and WebSocket code and its conformance suite serve as they are                           | A port that every program and every user of the machine can connect to. The token must be handed over secretly and added to each request and WebSocket upgrade, but never for plugin pages in the same session. The page keeps `fdash:`, so requests are cross-origin or go through the main process after all. See below |
 | **C. HTTP over a Unix socket or a named pipe with an ACL** | D's HTTP code again, flow control per connection for free, closed to other users                                           | The main process is a hop as in A1. The socket has a name that other programs of the same user can open. D's `serve` takes a TCP listener today. Needs a WebSocket client in the app and code for Windows access lists in `fdash-os`                                                                                      |
 | **D. The Rust core as a Node addon in a utility process**  | Ports go straight to the windows, one process fewer                                                                        | A second kind of build besides the one executable, tied to Node's addon interface, with `unsafe` code outside `fdash-os`. The desktop app would no longer run what the server ships. Workers need the executable anyway                                                                                                   |
@@ -129,41 +129,28 @@ parses it once more on the main thread, which also moves the windows. The trial 
 3. form 1 in a utility process (option A2).
 
 Measured with the packaged Electron version, a release build of a small Rust program on `fdash-os`, and the Node core's
-real answer for a folder of 10,000 files (1.51 MB; the listing in m6-performance.md has about 1.8 MB, so expect about a fifth more).
-"Direct" is a utility process that answers from memory, in place of today's core. The forms alternated, 25 calls
-per batch; run 1 had 16 batches of each, run 2 had 30. **The machine was loaded by other work (Windows
-at 83 to 100 %; Linux ran in WSL on the same machine), so only clear differences count.**
+real answer for a folder of 10,000 files (1.51 MB). "Direct" is a utility process that answers from memory, in place of the
+Node core. The forms alternated, 30 batches of 25 calls each, on a quiet machine on 2026-12-24 (Linux in WSL). Medians
+(quartiles) in ms: the processor time of Electron's main thread per call, and the time from the call to the parsed answer in
+the page.
 
-CPU time of Electron's main thread per call, median (quartiles) in ms:
+| Form       | Windows, main thread | Windows, page    | Linux, main thread | Linux, page      |
+| ---------- | -------------------- | ---------------- | ------------------ | ---------------- |
+| Direct     | 0                    | 3.3 (3.1 to 3.5) | 0.01               | 3.4 (3.4 to 3.7) |
+| 1, message | 3.1 (1.9 to 4.4)     | 7.6 (7.3 to 8.1) | 3.7 (3.6 to 3.7)   | 7.8 (7.4 to 8.1) |
+| 2, stream  | 1.9 (1.2 to 2.5)     | 4.1 (4.0 to 4.5) | 2.7 (2.7 to 2.8)   | 5.2 (5.0 to 5.7) |
+| 3, utility | 0                    | 7.6 (7.3 to 7.9) | 0.02               | 7.8 (7.5 to 8.1) |
 
-| Form       | Windows, run 1   | Windows, run 2   | Linux, run 1     | Linux, run 2     |
-| ---------- | ---------------- | ---------------- | ---------------- | ---------------- |
-| Direct     | 0                | 0                | 0.4 (0.4 to 0.5) | 0                |
-| 1, message | 4.3 (3.1 to 5.0) | 3.8 (3.1 to 4.4) | 7.2 (6.8 to 8.8) | 4.7 (4.4 to 5.2) |
-| 2, stream  | 2.5 (2.5 to 3.7) | 2.5 (1.9 to 3.1) | 5.9 (5.0 to 6.8) | 3.5 (3.3 to 3.8) |
-| 3, utility | 0                | 0                | 0.8 (0.8 to 0.9) | 0                |
+Windows counts thread time in steps of about 16 ms, so its values are only good as averages over a batch. Two earlier runs
+of the trial on a loaded machine gave the same order with values up to about twice as high.
 
-From the call to the parsed answer in the page, median (quartiles) in ms:
+**Choice (2026-12-24): A1 with form 2.**
 
-| Form       | Windows, run 1      | Windows, run 2      | Linux, run 1        | Linux, run 2       |
-| ---------- | ------------------- | ------------------- | ------------------- | ------------------ |
-| Direct     | 5.1 (4.7 to 5.9)    | 4.9 (4.6 to 5.3)    | 6.5 (5.8 to 9.3)    | 4.5 (3.8 to 5.2)   |
-| 1, message | 12.4 (11.5 to 13.4) | 11.7 (11.2 to 12.5) | 14.7 (13.6 to 17.0) | 10.3 (8.9 to 11.9) |
-| 2, stream  | 6.1 (5.8 to 6.8)    | 6.1 (5.7 to 6.6)    | 9.2 (7.8 to 11.8)   | 6.5 (5.8 to 7.1)   |
-| 3, utility | 12.4 (11.8 to 13.5) | 12.0 (11.3 to 12.7) | 14.6 (13.3 to 16.9) | 10.5 (9.1 to 12.2) |
-
-Run 1 also watched the event loop with a 1 ms timer, which itself costs the main thread up to 0.8 ms per call on Linux;
-run 2 went without it. Windows counts thread time in steps of about 16 ms, so its values are only good as averages over a batch.
-
-What this shows:
-
-- **Form 2 is clearly better than form 1**, on both systems and in both runs: a third to a half less time to the
-  page, and a fifth to two fifths less work for the main thread. Form 3 frees the main thread but is as slow as form 1 for the page.
-  Form 3 with streams was not measured.
-- **The relay process of form 3 is not small:** when fresh 22 MB private memory on Windows and 34 MB PSS on Linux, after
-  the runs 43 and 120 MB (garbage not yet collected). That is part of what the Rust core is meant to save.
-- **Working choice: A1 with form 2** (coordinating session, 2026-12-24); it becomes final when the measurement is repeated. Form 1 on Linux comes too close to the 8 ms rule. Form 2 stays below it in every median, but its worst
-  batch in Linux run 1 took 8.4 ms. The measurement is repeated in a quiet slot. Expected result: A1 with form 2.
+- Its worst batch averaged 2.5 ms on Windows and 3.5 ms on Linux, under the 8 ms of the rule below.
+- Form 3 frees the main thread, but is as slow as form 1 for the page and costs one more process: when fresh 22 MB private
+  memory on Windows and 33 MB PSS on Linux, after the runs 36 and 118 MB (garbage not yet collected). Form 3 with streams was
+  not measured.
+- In the design only texts over 64 KiB go as a stream (`LINK_TEXT_MAX_LENGTH`; the threshold was not measured).
 
 The rule for the choice: the simplest form that keeps the main thread busy for less than 8 ms (half a frame at 60 Hz)
 per such listing. It serves only to choose between the forms; it is no budget and no test.
@@ -319,7 +306,7 @@ How it is packaged:
 **Steps**, each a commit or more that passes `pnpm check`. Steps 1 and 2 need no finished server; the others need
 package I.
 
-1. **Trial, thrown away: done on 2026-12-24**, except for the choice between A1 and A2, which needs a quiet machine
+1. **Trial, thrown away: done on 2026-12-24**, with the choice between A1 and A2 repeated on a quiet machine
    (section 4). On Windows and Linux Electron's main process started the native program with `spawn` and an `ipc`
    entry: messages both ways, 40 MiB through the byte pipe intact, both forms of the answer intact, standard output and
    errors, exit code 75, and the end of the program both after `disconnect` and after the app was killed.
@@ -342,29 +329,84 @@ package I.
    debugging port of a test run), so the core closes all but its streams and the link before it does anything else.
 8. **Done on 2026-12-24** (sizes in section 9). Staging, packaging, release workflow, sizes. The packaged
    app passes `e2e/electron` with both cores on Windows (unpacked) and Linux (unpacked, and the content of the AppImage).
-9. Measurement and report.
+9. **Done on 2026-12-24.** Measurement ("Measurement" below) and the choice between A1 and A2 (section 4).
 
-**Measurement.** `tooling/startup/measure-desktop.mjs`, same machine, packaged apps, cores alternating, medians:
-memory of the whole process tree, package size, time to the window, to the roots and to the first 10,000 rows,
-and additionally the main process's busy time. The script reads PSS on Linux only; Windows needs private memory. The values to beat, from
-the workstation:
+### Measurement
 
-|                   | Window       | Roots        | 10,000 rows      | Memory of the tree     |
-| ----------------- | ------------ | ------------ | ---------------- | ---------------------- |
-| Linux, two runs   | 292 / 296 ms | 452 / 457 ms | 1,318 / 1,336 ms | 440 / 437 MB (PSS)     |
-| Windows, two runs | 298 / 299 ms | 510 / 498 ms | 972 / 962 ms     | 473 / 451 MB (private) |
+`tooling/startup/compare-desktop.mjs`, packaged apps from the same sources (2c384b34) on the same quiet machine, 2026-12-24. The
+cores alternate, 8 runs each after one that only warms up, every run with a fresh data folder. Medians (lowest to highest);
+times in ms, memory in MB of 1,000,000 bytes.
 
-On the slower Linux machine the core process was 102 of 418 MB. That is the upper limit of what replacing it can
-save there while no job runs; most of the rest is Chromium.
+Windows, unpacked app, private memory:
+
+| What                              | Node core              | Rust core              |
+| --------------------------------- | ---------------------- | ---------------------- |
+| Start to the window               | 265 (234 to 473)       | 211 (164 to 365)       |
+| Start to the first 10,000 listing | 854 (748 to 1,076)     | 680 (651 to 889)       |
+| Listing of 100,000, first rows    | 1,443 (1,431 to 1,456) | 950 (946 to 963)       |
+| 20 new thumbnails                 | 533 (515 to 575)       | 442 (440 to 447)       |
+| Copy of 2,000 files of 4 KB       | 2,755 (2,746 to 2,771) | 1,395 (1,383 to 1,416) |
+| At rest, core                     | 120 (101 to 124)       | 11 (11 to 13)          |
+| At rest, Electron                 | 368 (354 to 374)       | 375 (368 to 383)       |
+| At rest, whole app                | 489 (456 to 497)       | 386 (381 to 394)       |
+| After 100,000, core               | 262 (223 to 264)       | 11 (11 to 12)          |
+| After 100,000, Electron           | 516 (508 to 532)       | 564 (560 to 574)       |
+| After 100,000, whole app          | 776 (750 to 791)       | 576 (571 to 584)       |
+
+Linux, unpacked app in a container in WSL, PSS:
+
+| What                              | Node core              | Rust core        |
+| --------------------------------- | ---------------------- | ---------------- |
+| Start to the window               | 260 (252 to 267)       | 189 (187 to 205) |
+| Start to the first 10,000 listing | 1,202 (1,188 to 1,215) | 476 (457 to 485) |
+| Listing of 100,000, first rows    | 4,471 (4,210 to 4,524) | 924 (857 to 952) |
+| 20 new thumbnails                 | 619 (610 to 636)       | 497 (489 to 505) |
+| Copy of 2,000 files of 4 KB       | 608 (606 to 650)       | 364 (363 to 365) |
+| At rest, core                     | 89 (89 to 90)          | 21 (19 to 25)    |
+| At rest, Electron                 | 366 (364 to 367)       | 409 (403 to 410) |
+| At rest, whole app                | 456 (453 to 457)       | 430 (422 to 434) |
+| After 100,000, core               | 240 (237 to 241)       | 29 (20 to 38)    |
+| After 100,000, Electron           | 515 (513 to 517)       | 594 (589 to 595) |
+| After 100,000, whole app          | 754 (751 to 758)       | 621 (610 to 632) |
+
+"At rest" is 5 s after the 10,000 listing, "after 100,000" is 5 s after that one. How to read it:
+
+- **Compare the whole app.** Electron is not quite the same for both: with the Rust core the relay runs in its main process, which
+  grew by about 43 MB with the listing of 100,000 (see below).
+- **PSS shares out common pages.** The Node core runs on Electron's program and takes over part of its cost; with the Rust core
+  that part probably falls back on Electron. The totals are not affected.
+- **The gap on Linux is probably larger than on native Linux.** WSL makes hand-offs between threads dear, which hurts Node
+  ([rust-plan.md](rust-plan.md)). Native Linux was not measured.
+- The main process spent 32 ms of processor time on the listing of 100,000 with the Rust core and 23 ms with the Node core on
+  Windows, 92 and 34 ms on Linux.
+
+**The main process gives the memory back.** The listing of 100,000 opened 10 times (first and last rows), with 10,000 in between, one
+run per system with the Rust core; memory of the main process alone, 5 s after each listing, in MB:
+
+| System       | At rest | After listings 1 to 10                           | 60 s after the last |
+| ------------ | ------- | ------------------------------------------------ | ------------------- |
+| Windows      | 83      | 125, 150, 172, 74, 125, 162, 75, 125, 161, 74    | 78                  |
+| Linux in WSL | 115     | 158, 186, 187, 205, 153, 173, 108, 160, 173, 178 | 107                 |
+
+It is garbage that V8 collects after some listings, not a leak: the level falls below the one at rest again and
+again, and after a collection 7 MB of JavaScript objects are left. With the Node core the main process stays level (72 to 78 MB and
+92 to 97 MB). Nothing is changed for it.
+
+**The longest block of the main thread** while the listing of 100,000 is opened and scrolled to its end, seen by a loop of
+`setImmediate` calls, 20 listings per system in two runs: on Windows median 3 ms, at most 12.0 ms; on Linux in WSL median 11.4 ms,
+at most 20.8 ms, and 4 of 20 were longer than a frame at 60 Hz (16.7 ms). Usually one block per listing is that long.
+Other checks could run on the machine at the same time, and the values scatter, also in the repetition. The rule of 8 ms in section 4
+is about 10,000 entries, so it does not apply here.
 
 ## 11. Not verified
 
 | Point                                                                                            | Checked in        |
 | ------------------------------------------------------------------------------------------------ | ----------------- |
-| A1 or A2: main thread time of the forms on a quiet machine                                       | Repeat of step 1  |
 | The pipes on Windows against another user and over the network (section 6, from the source only) | Open              |
 | Size of the Windows installer, and the job `desktop-build-rust` of the release workflow          | Its first dry run |
 | Antivirus and SmartScreen with a second unsigned executable                                      | By hand           |
+| Times and memory on native Linux (measured in WSL only)                                          | Open              |
+| A2 with byte streams, and the threshold `LINK_TEXT_MAX_LENGTH`                                   | Open              |
 
 Settled by the trial: the pipes of libuv against programs of the same user (section 6), and `spawn` with an `ipc`
 entry for a native program from Electron's main process (step 1).
