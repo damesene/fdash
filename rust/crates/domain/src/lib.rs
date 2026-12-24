@@ -9,6 +9,7 @@ mod download_job;
 mod entry;
 mod entry_name;
 mod errors;
+mod file_content;
 mod identity;
 mod ids;
 mod job;
@@ -49,6 +50,7 @@ pub use download_job::{
 pub use entry::{DirectoryListing, Entry, EntryKind, Symlink};
 pub use entry_name::{EntryName, readable_text};
 pub use errors::{DomainError, DomainErrorCode};
+pub use file_content::FileContent;
 pub use identity::UserIdentity;
 pub use ids::{JobId, PlanId, ProviderId, RootId, UserId};
 pub use job::{

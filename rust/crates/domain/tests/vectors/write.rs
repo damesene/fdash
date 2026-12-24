@@ -180,7 +180,7 @@ impl ToJson for Operation {
             Self::WriteFile { path, content } => object([
                 ("type", kind),
                 ("path", some(path)),
-                ("content", some(content)),
+                ("content", some(content.as_bytes())),
             ]),
             Self::Plugin(operation) => object([
                 ("type", kind),
