@@ -3,7 +3,7 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::extract::{ConnectInfo, Request, State};
+use axum::extract::Request;
 use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
@@ -32,8 +32,8 @@ pub(crate) struct Transport {
 
 /// Answers every request.
 pub(super) async fn answer(
-    State(transport): State<Arc<Transport>>,
-    ConnectInfo(address): ConnectInfo<SocketAddr>,
+    transport: Arc<Transport>,
+    address: SocketAddr,
     request: Request,
 ) -> Response {
     let (parts, body) = request.into_parts();
