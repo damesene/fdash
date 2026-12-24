@@ -27,6 +27,9 @@ describe("classifyRole", () => {
     expect(classifyRole(false, ["node", "/app/apps/plugin-host/dist/main.js"], "worker")).toBe(
       "plugin-sandbox",
     );
+    expect(classifyRole(false, ["/opt/fdash/wasm-host", "--fdash-plugin=checksum"], "server")).toBe(
+      "plugin-host",
+    );
     expect(classifyRole(false, ["/opt/fdash/bin/fdash-worker", "--job"], "server")).toBe("fdash-worker");
     expect(classifyRole(false, [], "server")).toBe("starting-or-exiting");
   });

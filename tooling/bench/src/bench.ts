@@ -81,6 +81,7 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
       roots,
       sizes: options.sizes,
       pattern,
+      compiledPlugins: options.target.kind === "start" ? options.target.compiledPlugins : undefined,
       jobTimeoutMs: options.mode === "smoke" ? 60_000 : 900_000,
     };
     try {

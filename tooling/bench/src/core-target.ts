@@ -25,6 +25,8 @@ export type TargetSpec =
       readonly keepState?: boolean;
       /** argv of its job worker without the job's argument, for `worker-start`; unknown for another command. */
       readonly worker?: readonly string[];
+      /** Where it keeps compiled plugins, when it does. */
+      readonly compiledPlugins?: string;
     }
   | { readonly kind: "attach"; readonly origin: string; readonly pid: number | undefined };
 

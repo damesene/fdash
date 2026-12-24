@@ -1,7 +1,7 @@
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { BenchRoot, TargetSpec } from "./core-target.ts";
-import { CORE_IDS, nodeCore } from "./cores.ts";
+import { CORE_IDS, nodeCore, WASM_CORE_IDS, type WasmPlugins } from "./cores.ts";
 import type { Runtime } from "./result-schema.ts";
 
 /** Sizes of the scenarios' data. */
@@ -15,6 +15,13 @@ export interface Sizes {
   readonly bigReadBytes: number;
   readonly uploadBytes: number;
   readonly manyJobs: number;
+  /** Photos of 12 megapixels without a thumbnail of their own; the other pictures follow from it. */
+  readonly photos: number;
+  /** Entries of the archive that is only listed. */
+  readonly zipEntries: number;
+  /** Files packed into an archive and unpacked from one. */
+  readonly packFiles: number;
+  readonly packFileBytes: number;
 }
 
 export interface Repeats {
@@ -44,6 +51,10 @@ const FULL_SIZES: Sizes = {
   bigReadBytes: GIB,
   uploadBytes: 512 * MIB,
   manyJobs: 200,
+  photos: 8,
+  zipEntries: 50_000,
+  packFiles: 5_000,
+  packFileBytes: 64 * 1024,
 };
 
 /** Tiny sizes for the smoke test (`--smoke`): every scenario runs once, in seconds. */
@@ -57,6 +68,10 @@ const SMOKE_SIZES: Sizes = {
   bigReadBytes: 2 * MIB,
   uploadBytes: 2 * MIB,
   manyJobs: 5,
+  photos: 1,
+  zipEntries: 300,
+  packFiles: 20,
+  packFileBytes: 4096,
 };
 
 export interface BenchOptions {
@@ -85,6 +100,8 @@ export interface MatrixOptions {
   readonly rounds: number;
   /** A release build of the Rust core; undefined: built first. */
   readonly rustBinary: string | undefined;
+  /** Plugins as WebAssembly, for the cores that run them (`WASM_CORE_IDS`). */
+  readonly wasm: WasmPlugins;
 }
 
 export type Command =
@@ -97,7 +114,8 @@ export const USAGE = `Usage:
                   [--runtime bundle|tsc | --command "<core argv>"] [--port 18084] [--work-dir dir] [--out-dir dir]
   pnpm bench:core --url http://host:port --root a=/dir --root b=/dir [--pid N] ...
   pnpm bench:core --compare a.json b.json
-  pnpm bench:core --matrix [--cores ${CORE_IDS.join(",")}] [--rounds N] [--rust-binary file] [--smoke] ...`;
+  pnpm bench:core --matrix [--cores ${CORE_IDS.join(",")}] [--rounds N] [--rust-binary file] [--smoke] ...
+                  [--wasm-plugins dir] [--wasm-host file] [--wasm-cache dir]   for ${WASM_CORE_IDS.join(", ")}`;
 
 function integer(value: string | undefined, fallback: number, name: string): number {
   if (value === undefined) return fallback;
@@ -151,6 +169,9 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
       cores: { type: "string" },
       rounds: { type: "string" },
       "rust-binary": { type: "string" },
+      "wasm-plugins": { type: "string" },
+      "wasm-host": { type: "string" },
+      "wasm-cache": { type: "string" },
       url: { type: "string" },
       pid: { type: "string" },
       root: { type: "string", multiple: true },
@@ -165,9 +186,10 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
   }
   const smoke = values.smoke === true;
   const matrix = values.matrix === true;
-  const matrixOnly = [values.cores, values.rounds, values["rust-binary"]];
+  const wasmOptions = [values["wasm-plugins"], values["wasm-host"], values["wasm-cache"]];
+  const matrixOnly = [values.cores, values.rounds, values["rust-binary"], ...wasmOptions];
   if (!matrix && matrixOnly.some((value) => value !== undefined))
-    throw new Error("--cores, --rounds and --rust-binary belong to --matrix");
+    throw new Error("--cores, --rounds, --rust-binary and --wasm-* belong to --matrix");
   if (
     matrix &&
     [values.command, values.url, values.runtime, values.label].some((value) => value !== undefined)
@@ -228,5 +250,11 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
   const rustBinary = values["rust-binary"] === undefined ? undefined : resolve(values["rust-binary"]);
   // As many rounds as cores: each runs once at every place in the order.
   const rounds = integer(values.rounds, smoke ? 1 : cores.length, "rounds");
-  return { kind: "matrix", options: { run: options, port, cores, rounds, rustBinary } };
+  const [plugins, host, cache] = wasmOptions.map((value) =>
+    value === undefined ? undefined : resolve(value),
+  );
+  return {
+    kind: "matrix",
+    options: { run: options, port, cores, rounds, rustBinary, wasm: { plugins, host, cache } },
+  };
 }

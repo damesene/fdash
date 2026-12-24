@@ -36,7 +36,7 @@ interface Measure {
 }
 
 /** Metrics that are the scenario's time; everything else a scenario answers follows from them. */
-const TIMES = new Set(["ms", "firstMessageMs", "healthMs", "firstListingMs"]);
+const TIMES = new Set(["ms", "firstMessageMs", "healthMs", "firstListingMs", "firstMs", "laterMs"]);
 
 /** The measures of one scenario of one run, its samples as they were taken. */
 function measuresOf(scenario: ScenarioResult): Measure[] {
@@ -62,6 +62,8 @@ function measuresOf(scenario: ScenarioResult): Measure[] {
     add("idle memory after", "MiB", "detail", [main(memory.after)]);
     for (const [role, figures] of Object.entries(memory.peak.byRole))
       add(`peak memory of ${role}`, "MiB", "detail", [main(figures)]);
+    for (const [role, figures] of Object.entries(memory.after.byRole))
+      add(`idle memory after of ${role}`, "MiB", "detail", [main(figures)]);
     for (const [role, figures] of Object.entries(memory.peak.byRole))
       add(`most processes of ${role}`, "count", "detail", [figures.processes]);
   }

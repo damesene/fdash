@@ -6,9 +6,9 @@ import { promisify } from "node:util";
 import { buildRelease } from "../../rust/build-release.mjs";
 import { runBench, stamp } from "./bench.ts";
 import { stageCoreBundle } from "./core-bundle.ts";
-import { type ComparedCore, comparedCore } from "./cores.ts";
+import { type ComparedCore, comparedCore, wasmPluginsFolder } from "./cores.ts";
 import { fileDigest } from "./disk-checks.ts";
-import { removePath } from "./fixtures.ts";
+import { copyFolder, removePath } from "./fixtures.ts";
 import { type MatrixReport, renderMatrix } from "./matrix-report.ts";
 import { type MatrixRun, matrixTable } from "./matrix-table.ts";
 import type { MatrixOptions } from "./options.ts";
@@ -46,9 +46,12 @@ export async function runMatrix(
   const bundle = `${options.run.workDir}-runtime`;
   process.stdout.write("building the runtime bundle\n");
   await stageCoreBundle(repo, bundle);
+  const wasmPlugins = wasmPluginsFolder(bundle);
+  if (options.wasm.plugins !== undefined)
+    await overlay(join(bundle, "plugins"), options.wasm.plugins, wasmPlugins);
   const needsRust = options.cores.some((id) => id !== "node");
   const rustBinary = needsRust ? (options.rustBinary ?? (await buildRelease(repo))) : "";
-  const cores = distinct(options.cores.map((id) => comparedCore(id, bundle, rustBinary)));
+  const cores = distinct(options.cores.map((id) => comparedCore(id, bundle, rustBinary, options.wasm)));
   const rust = needsRust
     ? {
         path: rustBinary,
@@ -67,7 +70,10 @@ export async function runMatrix(
       }
     }
   } finally {
-    if (!options.run.keep) await removePath(bundle);
+    if (!options.run.keep) {
+      await removePath(bundle);
+      await removePath(wasmPlugins);
+    }
   }
   const table = matrixTable(
     cores.map(({ id }) => id),
@@ -89,6 +95,16 @@ export async function runMatrix(
   await writeFile(jsonPath, `${JSON.stringify({ schema: "fdash-bench-matrix/1", ...stored }, null, 2)}\n`);
   await writeFile(markdownPath, renderMatrix(report));
   return { problems: table.problems, markdownPath, jsonPath };
+}
+
+/** The plugins of `base` in `target`, those that `replacing` has from there. */
+async function overlay(base: string, replacing: string, target: string): Promise<void> {
+  await removePath(target);
+  await copyFolder(base, target);
+  for (const id of await readdir(replacing)) {
+    await removePath(join(target, id));
+    await copyFolder(join(replacing, id), join(target, id));
+  }
 }
 
 /** A comparison without the plugin scenario would look complete: it needs the plugins built. */
