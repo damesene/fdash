@@ -24,6 +24,8 @@ use unix as system;
 use windows as system;
 
 pub use system::{Child, PipeEnd};
+#[cfg(windows)]
+pub(crate) use windows::succeeded;
 
 /// The variables by which Node knows that it has a channel, and on which descriptor.
 pub const CHANNEL_FD_VARIABLE: &str = "NODE_CHANNEL_FD";

@@ -37,8 +37,9 @@ pub use ipc::{
     encode_frame_header, incompatible_worker_protocol_details, next_stream_id,
 };
 pub use plugins::{
-    CategorySource, CategoryWarning, RuntimeMethod, command_category_warnings, network_allows,
-    newer_manifest_version, parse_plugin_manifest, plugin_host_args,
+    CategorySource, CategoryWarning, RefusedUrl, RuntimeMethod, allowed_url,
+    command_category_warnings, network_allows, newer_manifest_version, parse_plugin_manifest,
+    plugin_host_args,
 };
 pub use schema::{
     Bound, Field, Issue, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema,

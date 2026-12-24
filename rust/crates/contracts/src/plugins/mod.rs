@@ -9,6 +9,6 @@ mod runtime_paths;
 
 pub use command_categories::{CategorySource, CategoryWarning, command_category_warnings};
 pub use manifest::{newer_manifest_version, parse_plugin_manifest};
-pub use network_allowlist::network_allows;
+pub use network_allowlist::{RefusedUrl, allowed_url, network_allows};
 pub use plugin_process::plugin_host_args;
 pub use runtime_method::RuntimeMethod;

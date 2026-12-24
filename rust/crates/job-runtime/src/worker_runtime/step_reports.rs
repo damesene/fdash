@@ -1,0 +1,84 @@
+//! Counterpart of `packages/job-runtime/src/step-reports.ts`.
+
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use fdash_contracts::{
+    WorkerStep, WorkerToSupervisor, WorkerToSupervisorStepsDone, WorkerToSupervisorStepsIntended,
+};
+use fdash_core_api::wire::{intended_step_to_dto, step_to_dto};
+use fdash_domain::{IntendedStep, JobStep};
+
+use super::outbox::Outbox;
+use super::replies::Replies;
+
+/// Ended steps are sent in batches: when this many are waiting, or every flush interval.
+const STEP_BATCH_SIZE: usize = 64;
+
+/// What the worker tells the supervisor about steps (brief 7.4): ended ones in batches, and the ones
+/// about to begin, which wait until the supervisor has stored them.
+#[derive(Debug)]
+pub(super) struct StepReports {
+    outbox: Arc<Outbox>,
+    /// Held while they are sent, so that the batches leave in the order of the steps.
+    ended: Mutex<Vec<WorkerStep>>,
+    recorded: Replies<()>,
+}
+
+impl StepReports {
+    pub(super) fn new(outbox: Arc<Outbox>) -> Self {
+        Self {
+            outbox,
+            ended: Mutex::default(),
+            recorded: Replies::default(),
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Vec<WorkerStep>> {
+        self.ended.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn ended(&self, step: &JobStep) {
+        let mut ended = self.lock();
+        ended.push(step_to_dto(step));
+        if ended.len() >= STEP_BATCH_SIZE {
+            self.send_ended(&mut ended);
+        }
+    }
+
+    pub(super) fn flush(&self) {
+        self.send_ended(&mut self.lock());
+    }
+
+    fn send_ended(&self, ended: &mut Vec<WorkerStep>) {
+        if !ended.is_empty() {
+            let steps = std::mem::take(ended);
+            let message = WorkerToSupervisorStepsDone { steps };
+            self.outbox.send(&WorkerToSupervisor::StepsDone(message));
+        }
+    }
+
+    /// Returns when the supervisor stored the steps, or once the job is cancelled. Ended steps go first:
+    /// the new ones may undo what a resumed job would look for (a name used again).
+    pub(super) fn intended(&self, steps: &[IntendedStep]) {
+        if steps.is_empty() {
+            return;
+        }
+        let _recorded = self.recorded.ask(|batch| {
+            let mut ended = self.lock();
+            self.send_ended(&mut ended);
+            let steps = steps.iter().map(intended_step_to_dto).collect();
+            let message = WorkerToSupervisorStepsIntended { batch, steps };
+            self.outbox
+                .send(&WorkerToSupervisor::StepsIntended(message));
+        });
+    }
+
+    pub(super) fn recorded(&self, batch: u64) {
+        self.recorded.answered(batch, ());
+    }
+
+    /// The job is cancelled: nobody waits any more.
+    pub(super) fn cancel(&self) {
+        self.recorded.close();
+    }
+}

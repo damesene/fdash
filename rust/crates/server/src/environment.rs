@@ -48,6 +48,16 @@ impl Environment {
         found.map(|(_, value)| value.as_os_str())
     }
 
+    pub(crate) fn variables(&self) -> &[(OsString, OsString)] {
+        &self.0
+    }
+
+    /// The Node executable that runs plugins: `FDASH_NODE`, else `node` from the path.
+    pub(crate) fn node(&self) -> OsString {
+        let given = self.get("FDASH_NODE");
+        given.unwrap_or(OsStr::new("node")).to_owned()
+    }
+
     /// Reads where the installation is. Relative paths start in the working folder.
     pub fn installation(&self) -> io::Result<Installation> {
         self.installation_of(env::current_exe()?)
@@ -72,10 +82,7 @@ impl Environment {
                 "FDASH_PLUGIN_HOST_ENTRY",
                 "apps/plugin-host/dist/main.js",
             )?,
-            node: self
-                .get("FDASH_NODE")
-                .unwrap_or(OsStr::new("node"))
-                .to_owned(),
+            node: self.node(),
             web_dir: given("FDASH_WEB_DIR")?,
             version: version.to_string_lossy().into_owned(),
             app_dir,

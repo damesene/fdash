@@ -49,6 +49,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
       "bytes",
       "flate2",
       "futures-util",
+      "getrandom",
       "hmac",
       "rusqlite",
       "rustls",

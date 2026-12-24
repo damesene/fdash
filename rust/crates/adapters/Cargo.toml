@@ -20,6 +20,7 @@ fdash-json.workspace = true
 fdash-os.workspace = true
 flate2.workspace = true
 futures-util.workspace = true
+getrandom.workspace = true
 hmac.workspace = true
 rusqlite.workspace = true
 rustls.workspace = true
