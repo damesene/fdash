@@ -193,12 +193,12 @@ fn mkdir_plan(title: &str, path: VfsPath) -> Plan {
     }
 }
 
-/// As many moves as a selection of fdash may have, between folders so deep that the plan nearly fills a message.
-fn largest_plan() -> Plan {
+/// As many moves as a selection of fdash may have, between folders `depth` deep.
+fn large_plan(depth: usize) -> Plan {
     let path = |root: &str| VfsPath {
         root_id: root.into(),
         mounts: vec![],
-        segments: vec![PathSegment::Text("a name of thirty-nine characters or so.".into()); 6],
+        segments: vec![PathSegment::Text("a name of thirty-nine characters or so.".into()); depth],
     };
     Plan {
         title: "Move everything".into(),
@@ -244,7 +244,8 @@ impl commands::Guest for Plugin {
             "pile-reads" => pile_reads(),
             "pile-logs" => pile_logs(),
             "pile-answers" => pile_answers(call.id).await,
-            "largest-plan" => Ok(Action::SubmitPlan(largest_plan())),
+            "large-plan" => Ok(Action::SubmitPlan(large_plan(6))),
+            "too-large-plan" => Ok(Action::SubmitPlan(large_plan(8))),
             "pile-streams" => Ok(Action::ShowMessage(Message {
                 level: MessageLevel::Info,
                 text: format!("opened {}", pile_streams(call.id)),

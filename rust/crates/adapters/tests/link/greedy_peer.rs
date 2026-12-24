@@ -20,8 +20,7 @@ const REFUSED: &str = "Too much of its streams is unread";
 const DONE: &str = "done";
 
 const REFUSED_MESSAGE: &str = "Too much of what it sent is not handled yet";
-const TOO_LARGE: &str =
-    "A message of 32000003 bytes is too large, because its values would take more than 256 MiB";
+const TOO_LARGE: &str = "A message of 32000003 bytes is too large, because its values would take more than 256 MiB: select fewer items";
 
 /// How many messages `{"a":0}` a link holds: each counts its 7 bytes, an object and a fixed part.
 const MOST_MESSAGES: usize = (256 << 20) / (7 + 128 + 1024);

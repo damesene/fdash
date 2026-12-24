@@ -331,14 +331,31 @@ async fn answers_that_a_plugin_does_not_take_do_not_fill_the_memory() {
 }
 
 #[tokio::test]
-async fn a_plan_of_the_largest_selection_passes() {
+async fn a_plan_of_50_000_moves_between_folders_six_deep_passes() {
     let hosts = hosts(512);
     hosts.pool.activate(&plugin()).await.expect("it starts");
-    let answer = hosts.command("largest-plan", PATIENCE).await;
+    let answer = hosts.command("large-plan", PATIENCE).await;
     let Ok(PluginAction::SubmitPlan(plan)) = answer else {
         panic!("{:?}", answer.map(|_| "another action"));
     };
     assert_eq!(plan.operations.len(), 50_000);
+}
+
+#[tokio::test]
+async fn a_plan_of_50_000_moves_between_folders_eight_deep_is_refused_as_too_large() {
+    let hosts = hosts(512);
+    hosts.pool.activate(&plugin()).await.expect("it starts");
+    let refused = hosts.command("too-large-plan", PATIENCE).await;
+    let error = refused.expect_err("it is too large");
+    for part in ["is too large", ": select fewer items"] {
+        assert!(error.message.contains(part), "{}", error.message);
+    }
+    hosts
+        .pool
+        .activate(&plugin())
+        .await
+        .expect("it starts again");
+    hosts.command("echo", PATIENCE).await.expect("an answer");
 }
 
 #[tokio::test]

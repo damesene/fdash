@@ -60,13 +60,14 @@ impl LinkMemory {
 }
 
 /// What a message counts, estimated before it is read: a few of its bytes can become a hundred. The error says
-/// that it is too large by itself.
+/// that it is too large by itself, and what the user can do: only a plan of very many items gets so large.
 pub(super) fn message_cost(text: &str) -> Result<usize, String> {
     let memory = message_memory(text);
     if memory > MAX_HELD {
         let (length, most) = (text.len(), MAX_HELD >> 20);
         return Err(format!(
-            "A message of {length} bytes is too large, because its values would take more than {most} MiB"
+            "A message of {length} bytes is too large, because its values would take more than {most} MiB: \
+             select fewer items"
         ));
     }
     Ok(memory)
@@ -162,7 +163,7 @@ mod tests {
     #[test]
     fn a_message_that_is_too_large_by_itself_says_so() {
         let text = format!("[{}0]", "0,".repeat(MAX_HELD / ENTRY_COST));
-        let message = "A message of 8388611 bytes is too large, because its values would take more than 256 MiB";
+        let message = "A message of 8388611 bytes is too large, because its values would take more than 256 MiB: select fewer items";
         assert_eq!(message_cost(&text), Err(message.to_owned()));
         assert_eq!(message_cost("1"), Ok(MESSAGE_COST + 1));
     }

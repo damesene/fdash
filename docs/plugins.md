@@ -746,7 +746,7 @@ The template's `npm run package` packs it like any file under `dist/`.
   values of one call or one answer may take 256 MB as fdash counts them, about four times their text: enough for a plan
   of 50,000 moves between folders six deep. More ends the process as a crash. The core counts the values of a
   message too, in its own way and for a plugin in JavaScript as well, and ends a plugin whose message has over 256 MiB of
-  them with a protocol error: the same plan between folders eight deep, 58 MB of JSON, is too large for it. It may have 1,024 outgoing streams open.
+  them: the call fails and says to select fewer items. The same plan between folders eight deep, 58 MB of JSON, is too large for it. It may have 1,024 outgoing streams open.
   Write a large result in pieces of about 256 KiB and wait for each: with pieces of 1 MB, 64 writes that wait at one
   time already use up the 64 MB.
 - Loading a component takes about half a second and a Wasm plugin process uses about 110 MB of

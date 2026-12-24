@@ -105,7 +105,10 @@ that is not in this list is a bug.
     When more than 500 wait it drops the oldest, and one line says how many; a job keeps its newest 1,000 anyway. The
     server's own log gets the lines from the coordinator too, so it misses the same ones. Node stores each line by
     itself, keeps all that wait in memory, and at a restart drops those not stored yet; here they are stored.
-23. **A failed plugin task says how its plugin broke the protocol**, also when it did not read what it was told.
+23. **A failed plugin task or command says how its plugin broke the protocol**, also when it did not read what it was
+    told. A plan that is too large for a message (point 19) says so, and to select fewer items: 50,000 moves with names
+    of 39 characters pass between folders six deep and not between folders eight deep, whatever the plugin is written
+    in. The plugin is ended for it and starts again. Node passes that plan.
 24. **A new folder does not go into the one a killed job moved.** A worker renames a folder as a whole and is
     killed before it says so; the user makes a new folder under the old name; the job is resumed or retried.
     Rust recognises the moved folder by its creation time, leaves the new one with a warning, and keeps it from a

@@ -315,12 +315,9 @@ impl PluginProcess {
     }
 
     fn check_running(&self) -> Result<(), DomainError> {
+        let message = "The plugin host is not running";
         match self.0.end_reason() {
-            Some(_) => Err(failure(
-                self.plugin_id(),
-                "The plugin host is not running",
-                "stopped",
-            )),
+            Some(_) => Err(failure(self.plugin_id(), message, "stopped")),
             None => Ok(()),
         }
     }
@@ -333,8 +330,10 @@ impl PluginProcess {
     fn ended_or(&self, failed: impl FnOnce() -> DomainError) -> DomainError {
         match self.0.end_reason() {
             Some(reason) => {
-                let message = "The plugin host ended during the call";
-                failure(self.plugin_id(), message, reason.as_str())
+                let ended = || "The plugin host ended during the call".to_owned();
+                let broke = |problem| format!("The plugin broke the protocol: {problem}");
+                let message = self.protocol_problem().map_or_else(ended, broke);
+                failure(self.plugin_id(), &message, reason.as_str())
             }
             None => failed(),
         }
