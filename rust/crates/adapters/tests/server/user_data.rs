@@ -50,6 +50,20 @@ static SETS: UserDataDefinition = UserDataDefinition {
     empty: None,
 };
 
+/// A store of the notes and the sets.
+pub(crate) fn store_in(folder: &ConfigFolder) -> JsonUserDataStore {
+    store_with(folder, Arc::default())
+}
+
+fn store_with(folder: &ConfigFolder, logger: Arc<RecordingLogger>) -> JsonUserDataStore {
+    JsonUserDataStore::new(JsonUserDataStoreOptions {
+        folder: folder.path().to_owned(),
+        definitions: vec![&NOTES, &SETS],
+        logger,
+        core_files: vec!["settings.json".to_owned()],
+    })
+}
+
 struct Setup {
     folder: ConfigFolder,
     logger: Arc<RecordingLogger>,
@@ -67,12 +81,7 @@ impl Setup {
 
     /// A store as after a start.
     fn store(&self) -> JsonUserDataStore {
-        JsonUserDataStore::new(JsonUserDataStoreOptions {
-            folder: self.folder.path().to_owned(),
-            definitions: vec![&NOTES, &SETS],
-            logger: self.logger.clone(),
-            core_files: vec!["settings.json".to_owned()],
-        })
+        store_with(&self.folder, self.logger.clone())
     }
 
     fn file(&self, name: &str) -> String {

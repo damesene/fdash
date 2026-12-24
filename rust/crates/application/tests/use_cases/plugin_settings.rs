@@ -1,0 +1,181 @@
+//! Counterpart of `plugin-settings.test.ts`.
+
+use fdash_application::plugins::PluginManifestInfo;
+use fdash_application::ports::PluginSettingsRepository as _;
+use fdash_application::testing::test_manifest;
+use fdash_application::use_cases::{PluginSettingsPatch, PluginSettingsView};
+use fdash_domain::{
+    DomainError, DomainErrorCode, FormFieldKind, FormSchema, FormValue, FormValues, NumberField,
+    TextField,
+};
+use fdash_json::{Json, JsonObject, Record};
+
+use super::plugin_core::{PluginCore, builtin, code};
+
+fn schema() -> FormSchema {
+    let api_key = TextField {
+        secret: true,
+        ..TextField::default()
+    };
+    let folder = TextField {
+        default: Some("{title} ({year})".into()),
+        min_length: Some(1),
+        ..TextField::default()
+    };
+    let retries = NumberField {
+        whole: true,
+        minimum: Some(0.0),
+        maximum: Some(5.0),
+        ..NumberField::default()
+    };
+    let fields = [
+        ("apiKey", FormFieldKind::Text(api_key)),
+        ("folderTemplate", FormFieldKind::Text(folder)),
+        ("retries", FormFieldKind::Number(retries)),
+    ];
+    FormSchema {
+        properties: fields
+            .map(|(key, kind)| (key, kind.into()))
+            .into_iter()
+            .collect(),
+        required: vec!["folderTemplate".into()],
+        ..FormSchema::default()
+    }
+}
+
+fn setup() -> PluginCore {
+    let mut movies: PluginManifestInfo = test_manifest("movies");
+    movies.contributes.settings = Some(schema());
+    PluginCore::new([movies, test_manifest("plain")].map(builtin))
+}
+
+impl PluginCore {
+    fn settings(&self, plugin_id: &str) -> Result<PluginSettingsView, DomainError> {
+        let get = &self.use_cases.get_plugin_settings;
+        self.run(get.execute(&self.owner, plugin_id))
+    }
+
+    fn update(
+        &self,
+        set: &[(&str, Json)],
+        clear: &[&str],
+        base_revision: u64,
+    ) -> Result<PluginSettingsView, DomainError> {
+        let patch = PluginSettingsPatch {
+            set: set.iter().cloned().collect(),
+            clear: clear.iter().map(|key| (*key).into()).collect(),
+        };
+        let update = &self.use_cases.update_plugin_settings;
+        self.run(update.execute(&self.owner, "movies", patch, base_revision))
+    }
+
+    fn stored(&self) -> JsonObject {
+        let stored = self.run(self.core.plugin_settings.get("movies"));
+        stored.unwrap().value
+    }
+}
+
+fn retries(count: f64) -> FormValues {
+    [("retries", FormValue::Number(count))]
+        .into_iter()
+        .collect()
+}
+
+fn has_key(is_set: bool) -> Record<bool> {
+    [("apiKey", is_set)].into_iter().collect()
+}
+
+#[test]
+fn stores_a_secret_and_answers_only_whether_it_is_set() {
+    let test = setup();
+    let expected = PluginSettingsView {
+        plugin_id: "movies".to_owned(),
+        revision: 0,
+        schema: schema(),
+        values: FormValues::default(),
+        secrets: has_key(false),
+    };
+    assert_eq!(test.settings("movies"), Ok(expected.clone()));
+    let set = [("apiKey", "s3cret".into()), ("retries", 2.into())];
+    let saved = test.update(&set, &[], 0).unwrap();
+    let expected = PluginSettingsView {
+        revision: 1,
+        values: retries(2.0),
+        secrets: has_key(true),
+        ..expected
+    };
+    assert_eq!(saved, expected);
+    assert_eq!(test.settings("movies"), Ok(expected.clone()));
+    // Plugin code reads the secret (through `settings.get`).
+    assert_eq!(test.stored(), set.into_iter().collect());
+    let cleared = test.update(&[], &["apiKey", "retries"], 1).unwrap();
+    let expected = PluginSettingsView {
+        revision: 2,
+        values: FormValues::default(),
+        secrets: has_key(false),
+        ..expected
+    };
+    assert_eq!(cleared, expected);
+}
+
+fn problem(key: &str, message: &str) -> Json {
+    let problem = [("key", key.into()), ("message", message.into())];
+    Json::List(vec![Json::Object(problem.into_iter().collect())])
+}
+
+fn problems(result: Result<PluginSettingsView, DomainError>) -> Option<Json> {
+    let error = result.unwrap_err();
+    assert_eq!(error.code, DomainErrorCode::ValidationError);
+    error.details?.get("problems").cloned()
+}
+
+#[test]
+fn refuses_values_the_schema_does_not_allow_and_a_stale_revision() {
+    let test = setup();
+    let unknown = test.update(
+        &[("retries", 9.into()), ("other", 1.into())],
+        &["nothing"],
+        0,
+    );
+    assert_eq!(problems(unknown), Some(problem("nothing", "Unknown field")));
+    let range = test.update(&[("retries", 9.into())], &[], 0);
+    assert_eq!(problems(range), Some(problem("retries", "At most 5")));
+    let empty = test.update(&[("folderTemplate", "".into())], &[], 0);
+    assert_eq!(code(&empty), Some(DomainErrorCode::ValidationError));
+    test.update(&[("retries", 1.into())], &[], 0).unwrap();
+    let stale = test.update(&[("retries", 3.into())], &[], 0).unwrap_err();
+    assert_eq!(stale.code, DomainErrorCode::Conflict);
+    let current = stale.details.unwrap().get("currentRevision").cloned();
+    assert_eq!(current, Some(1.into()));
+    assert_eq!(test.stored(), [("retries", 1.into())].into_iter().collect());
+}
+
+#[test]
+fn leaves_out_stored_values_that_no_longer_fit_the_schema() {
+    let test = setup();
+    let change = fdash_application::ports::PluginSettingsChange {
+        set: [("dropped", 1.into()), ("retries", "many".into())]
+            .into_iter()
+            .collect(),
+        remove: Vec::new(),
+    };
+    let repository = &test.core.plugin_settings;
+    test.run(repository.update("movies", change, 0)).unwrap();
+    assert_eq!(
+        test.settings("movies").unwrap().values,
+        FormValues::default()
+    );
+    let saved = test.update(&[("retries", 2.into())], &[], 1).unwrap();
+    assert_eq!(saved.values, retries(2.0));
+}
+
+#[test]
+fn has_no_settings_to_read_of_a_plugin_without_them() {
+    let test = setup();
+    let read = test.settings("plain");
+    assert_eq!(code(&read), Some(DomainErrorCode::NotFound));
+    let update = &test.use_cases.update_plugin_settings;
+    let patch = PluginSettingsPatch::default();
+    let changed = test.run(update.execute(&test.owner, "plain", patch, 0));
+    assert_eq!(code(&changed), Some(DomainErrorCode::NotFound));
+}

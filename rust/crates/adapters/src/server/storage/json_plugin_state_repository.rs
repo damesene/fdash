@@ -19,9 +19,9 @@ stored_object! {
     struct StoredPlugin {
         required id "id": String = &NOT_EMPTY,
         required enabled "enabled": bool = &Schema::Bool,
+        required crash_count "crashCount": u64 = &WHOLE,
         optional disabled_by "disabledBy": Named<DisabledBy> = DisabledBy::SCHEMA,
         optional reason "reason": String = &TEXT,
-        required crash_count "crashCount": u64 = &WHOLE,
         optional installed_version "installedVersion": String = &NOT_EMPTY,
     }
 }

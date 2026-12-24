@@ -1,9 +1,27 @@
 //! Counterpart of `packages/application/src/use-cases/restart.ts`.
 
-use fdash_domain::{DomainError, UserIdentity};
+use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
 
-use super::not_ported::not_ported;
-use crate::{RestartMode, RestartView};
+use super::UseCaseDeps;
+use crate::ports::{AccessAction, AccessResource};
+use crate::{RestartControl, RestartMode, RestartView};
+
+impl UseCaseDeps {
+    /// The controlled restart with the access policy's consent; `UNSUPPORTED` in a core embedded
+    /// without a lifecycle.
+    async fn restart_control(
+        &self,
+        identity: &UserIdentity,
+        action: AccessAction,
+    ) -> Result<&dyn RestartControl, DomainError> {
+        let resource = AccessResource::System;
+        self.access.check(identity, action, resource).await?;
+        self.restart.as_deref().ok_or_else(|| {
+            let message = "This fdash cannot restart itself";
+            DomainError::new(DomainErrorCode::Unsupported, message)
+        })
+    }
+}
 
 use_case! {
     /// The restart state (brief 11.11): idle, scheduled after jobs, or restarting.
@@ -12,7 +30,8 @@ use_case! {
 
 impl GetRestartState {
     pub async fn execute(&self, identity: &UserIdentity) -> Result<RestartView, DomainError> {
-        not_ported("GetRestartState", (&self.deps, identity)).await
+        let control = self.deps.restart_control(identity, AccessAction::Read);
+        Ok(control.await?.view())
     }
 }
 
@@ -28,7 +47,8 @@ impl RequestRestart {
         identity: &UserIdentity,
         mode: RestartMode,
     ) -> Result<RestartView, DomainError> {
-        not_ported("RequestRestart", (&self.deps, identity, mode)).await
+        let control = self.deps.restart_control(identity, AccessAction::Manage);
+        control.await?.request(mode).await
     }
 }
 
@@ -39,6 +59,7 @@ use_case! {
 
 impl CancelRestart {
     pub async fn execute(&self, identity: &UserIdentity) -> Result<RestartView, DomainError> {
-        not_ported("CancelRestart", (&self.deps, identity)).await
+        let control = self.deps.restart_control(identity, AccessAction::Manage);
+        control.await?.cancel().await
     }
 }

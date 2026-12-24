@@ -2,10 +2,11 @@
 
 use std::fmt;
 
-use fdash_domain::{DomainError, Entry, EntryName, UserIdentity, VfsPath};
+use fdash_domain::{
+    DomainError, DomainErrorCode, Entry, EntryKind, EntryName, UserIdentity, VfsPath,
+};
 
-use super::not_ported::not_ported;
-use crate::ports::ByteSource;
+use crate::ports::{AccessAction, ByteSource, ReadOptions};
 
 /// Inclusive start, exclusive end; both inside the file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +54,45 @@ impl ReadContent {
         path: &VfsPath,
         range: ChooseRange<'_>,
     ) -> Result<FileContent, DomainError> {
-        not_ported("ReadContent", (&self.deps, identity, path, range)).await
+        let provider = self.deps.readable_provider(identity, path).await?;
+        let mut entry = provider.stat(path).await?;
+        if entry.kind == EntryKind::Symlink {
+            let target = entry.symlink.and_then(|link| link.target).ok_or_else(|| {
+                let message = "The link points outside its root";
+                refused(DomainErrorCode::OutsideRoot, message, path)
+            })?;
+            // The target is read too, so the user must be allowed to read it (M1-11).
+            let action = AccessAction::Read;
+            self.deps.check_path(identity, action, &target).await?;
+            entry = provider.stat(&target).await?;
+        }
+        let (EntryKind::File, Some(size), Some(name)) = (entry.kind, entry.size, path.name())
+        else {
+            return Err(refused(
+                DomainErrorCode::ValidationError,
+                "Not a file",
+                path,
+            ));
+        };
+        let wanted = range(size)?;
+        // Always bounded by the size announced to the client: a file growing during the download must
+        // not send more bytes than Content-Length says (M1-01).
+        let ContentRange { start, end } = wanted.unwrap_or(ContentRange {
+            start: 0,
+            end: size,
+        });
+        let options = ReadOptions::between(start, end);
+        let content = provider.read(&entry.path, options).await?;
+        Ok(FileContent {
+            entry,
+            size,
+            requested_name: name.clone(),
+            data: content.data,
+            range: wanted,
+        })
     }
+}
+
+fn refused(code: DomainErrorCode, message: &str, path: &VfsPath) -> DomainError {
+    DomainError::new(code, message).with_details([("path", path.to_string().into())])
 }

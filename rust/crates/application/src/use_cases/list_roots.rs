@@ -2,7 +2,7 @@
 
 use fdash_domain::{Root, UserIdentity};
 
-use super::not_ported::not_ported;
+use crate::ports::{AccessAction, AccessResource};
 
 use_case! {
     /// Lists the configured roots the user may read, in configuration order.
@@ -11,7 +11,17 @@ use_case! {
 
 impl ListRoots {
     pub async fn execute(&self, identity: &UserIdentity) -> Vec<Root> {
-        let listed = not_ported("ListRoots", (&self.deps, identity)).await;
-        listed.unwrap_or_default()
+        let mut visible = Vec::new();
+        for root in self.deps.roots.list() {
+            let resource = AccessResource::Root(root.path.root_id().clone());
+            let check = self
+                .deps
+                .access
+                .check(identity, AccessAction::Read, resource);
+            if check.await.is_ok() {
+                visible.push(root.clone());
+            }
+        }
+        visible
     }
 }

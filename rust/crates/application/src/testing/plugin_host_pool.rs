@@ -2,10 +2,8 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::future::poll_fn;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll};
 
 use async_trait::async_trait;
 use fdash_domain::{DomainError, DomainErrorCode};
@@ -13,6 +11,7 @@ use tokio::sync::oneshot;
 
 use super::Recording;
 use super::recording::lock;
+use super::tasks::others_first;
 use crate::ports::{
     PluginGuestAnswer, PluginGuestCall, PluginHelloAnswer, PluginHostCall, PluginHostEvent,
     PluginHostExitReason, PluginHostListener, PluginHostPool, PluginHostSpec,
@@ -113,20 +112,6 @@ impl FakePluginHostPool {
             listener(PluginHostEvent::Exited { plugin_ids, reason });
         }
     }
-}
-
-/// Lets the other tasks go on, as waiting for an answer does.
-async fn others_first() {
-    let mut has_waited = false;
-    let wait = |context: &mut Context<'_>| {
-        if has_waited {
-            return Poll::Ready(());
-        }
-        has_waited = true;
-        context.waker().wake_by_ref();
-        Poll::Pending
-    };
-    poll_fn(wait).await;
 }
 
 #[async_trait]

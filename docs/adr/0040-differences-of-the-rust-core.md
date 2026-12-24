@@ -63,7 +63,17 @@ that is not in this list is a bug.
     process that has none itself.
 12. **A plugin learns of every call that nobody waits for any more** (`$/cancel`), whatever ended the
     wait. Node tells it only when an ordinary call runs out of time. No plugin has to react.
-13. **The HTTP requests of plugins** (`http.fetch`) name `fdash` as their user agent and carry none of the
+13. **Reading the configuration and stored files.** The texts of errors differ where Node passes on the
+    words of its libraries: the position in broken JSON, the reason of a file that cannot be read (Rust
+    names the kind of error). `fdash.yaml` goes through a YAML parser that is stricter about indentation
+    than Node's. A whole number of the configuration above 4,294,967,295 counts as that number.
+14. **A failure of the database or of the rendition cache's index is a value** (`IO_ERROR`) where Node throws. The
+    database has a thread of its own, so a slow query does not hold up requests.
+15. **A begun call into plugin code and a begun render run to their end** in tasks of their own, although the request
+    that asked was dropped, because Rust would otherwise stop them half way. A render that several
+    requests share is dropped before its turn only when all of them are gone; in Node the first one
+    decides.
+16. **The HTTP requests of plugins** (`http.fetch`) name `fdash` as their user agent and carry none of the
     other headers Node's `fetch` adds by itself (`accept-language`, `sec-fetch-mode`). An answer that came
     compressed is handed over without `content-encoding` and `content-length`, which no longer fit it.
 

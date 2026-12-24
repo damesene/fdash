@@ -97,8 +97,13 @@ impl PendingForms {
         })
     }
 
-    pub fn close(&self, form_id: &str) {
-        self.change(|forms| forms.retain(|pending| pending.id != form_id));
+    /// Whether the form still waited: of two answers to one form only the first closes it.
+    pub fn close(&self, form_id: &str) -> bool {
+        self.change(|forms| {
+            let before = forms.len();
+            forms.retain(|pending| pending.id != form_id);
+            forms.len() < before
+        })
     }
 
     fn change<T>(&self, change: impl FnOnce(&mut Vec<Arc<PendingForm>>) -> T) -> T {
