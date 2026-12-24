@@ -38,13 +38,14 @@ kills are those of JavaScript plugins, which still start Node.
   statically (`streams.rs`).
 - **Memory**: `plugins.maxWasmMegabytes` (512) bounds all memories and tables of the plugin together.
   Growing beyond it is a trap, and a trap ends the process (exit code 70): a crash for the core. So does
-  a plugin that is more than 64 MiB of messages ahead of the core, passes more than 64 MB in one call or in all calls
-  that wait (`pending.rs`), or has more than 10,000 calls waiting. It may write 1,024 streams at a time.
+  a plugin that is more than 64 MiB of messages ahead of the core, passes more than 64 MB in all calls that wait
+  or more than 256 MB of values in one call or answer (`pending.rs`), or has more than 10,000 calls waiting. It may have
+  1,024 outgoing streams open; one whose reader has left is closed by the next write.
 - **Compiling** (`compiled_plugins.rs`, `compiler_process.rs`, wasm-host `compiler.rs`): the server reads
   the component and sends it to `fdash-server --fdash-compile-plugin`, a process that compiles this one and
   ends. It has five minutes and 1 GiB of memory. Two seconds after its start the server does this for every enabled plugin, one
-  after another at low priority (`PluginHostCoordinator::prepare`); a plugin needed earlier does not wait
-  for the others.
+  after another at low priority (`PluginHostCoordinator::prepare`); a plugin needed earlier is
+  compiled beside that one, but at most two are at a time, so it may wait for others that are needed too.
 - **The compiled file** is `<config>/cache/plugins/<name>.cwasm`; the name is a SHA-256 of the component and
   of wasmtime's version and settings. It is native code, so it begins with an HMAC. The key is made of a
   random one in the server's memory and the file's name, and goes to the plugin's process over its link
@@ -53,6 +54,7 @@ kills are those of JavaScript plugins, which still start Node.
 - The server checks the file when it hands it out and its size or time changed (`compiled_plugins/files.rs`): a
   damaged or foreign one is compiled again with a warning. The first use after a start removes the files of the last run.
 - A plugin that does not compile fails as one that does not load (`PLUGIN_ERROR`, `loadFailed`) and is not compiled
-  again until it changes or the server restarts. When the machine is to blame (no room, no memory) the reason is
+  again until it changes or the server restarts. When the machine is to blame (no room, no memory, a file
+  that cannot be read now, a background compile that took too long) the reason is
   `unavailable`, which does not count against the plugin (`compiled_plugins/refusal.rs`). A job with
   such a plugin waits for the compiler before its worker starts, and can be cancelled meanwhile.

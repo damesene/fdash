@@ -49,7 +49,7 @@ open until the measurement (below).
      that starts again, after idling, recycling or a crash, does not wait for the compiler.
    - **The server compiles the enabled Wasm plugins in the background after its start**, so that nobody waits for it: one
      after another in the compile process, at low priority, never before the server answers and never in the way of the
-     first listing. A plugin that is needed earlier does not wait for the others; one whose own compile runs already
+     first listing. A plugin that is needed earlier is compiled beside it, at most two at a time; one whose own compile runs already
      waits for that, at its low priority, because Linux lets no process raise a priority again. A failed compile is logged and affects that plugin only.
    - Fallback if compiling takes too long: a key on disk that only the server's user can read. Compiled files then
      outlive a restart, with the weakness described below.
@@ -171,17 +171,20 @@ Besides the decisions above:
   58.8 MB, of 62 MB allowed.
 - Compiling is limited to five minutes, 256 MiB of output and 1 GiB of memory (`RLIMIT_DATA` on Linux, a job object on
   Windows; `renditions`, our largest plugin, needs 98 MB). At most two plugins are compiled at a time.
-- A failed compile is the plugin's fault when the component is refused, too large or not finished in time. It counts as
+- A failed compile is the plugin's fault when the component is missing, refused, too large or not finished in the time
+  somebody waited for it. It counts as
   a failure of the plugin and is not tried again until the component changes or the server restarts. A compiler that
-  does not start or crashes and a file that cannot be written are the machine's fault: `IO_ERROR` with the reason
+  does not start or crashes, a file that cannot be read or written and a background compile that takes too long are the
+  machine's fault: `IO_ERROR` with the reason
   `unavailable`, which never disables a plugin, and no new try within a minute. A compiler that reaches its memory limit
   crashes, so it counts as the machine's fault too: the core cannot tell the two apart. Running without the file was
   not chosen: a disk without room for it has none for the state of fdash either.
 - The server reads a compiled file again, in pieces, only when its size or time changed. Who changes it and hides that
   is found out by the plugin's process, which checks what it loads. That plugin then fails until the server restarts.
 - **What a plugin passes to the core is bounded besides its memory**, because wasmtime copies the parameters of a call
-  before fdash sees them: 64 MB in one call, 64 MB in all calls that wait, 10,000 calls that wait, 1,024 open outgoing
-  streams. A hostile component in a process with a limit of 64 MB stayed below 320 MB; without these bounds it took
+  before fdash sees them: 64 MB in all calls that wait, 10,000 calls that wait, 1,024 open outgoing streams, and 256 MB of
+  values in one call or answer. As wasmtime counts them, a plan of 50,000 moves between deep folders, 58 MB of JSON, needs
+  between 128 and 160 MB. A hostile component in a process with a limit of 64 MB stayed below 320 MB; without these bounds it took
   1.4 GB before the measurement ended.
 - Two servers with one configuration folder are not supported, as for all state of fdash. They would remove and
   replace each other's files, but neither loads a file of the other.
