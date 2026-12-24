@@ -296,11 +296,17 @@ async fn serves_the_web_app_over_the_scheme() {
     for (path, status, body) in [
         ("/", 200, "<p>page</p>"),
         ("/assets/a.js?v=1", 200, "code"),
+        ("/some/folder", 200, "<p>page</p>"),
+        (
+            "/%2E%2E/%2E%2E/%2E%2E/plugins/viewer/manifest.json",
+            200,
+            "<p>page</p>",
+        ),
         ("/assets/gone.js", 404, "NOT_FOUND"),
         ("/api/v1/roots", 404, "NOT_FOUND"),
     ] {
         core.send(&format!(
-            r#"{{"type":"scheme.request","id":1,"method":"GET","url":"fdash://app{path}","headers":[]}}"#
+            r#"{{"type":"scheme.request","id":1,"method":"GET","url":"fdash://app{path}","headers":[["accept","text/html"]]}}"#
         ));
         let (mut head, mut stream) = (None, None);
         while head.is_none() || stream.is_none() {
