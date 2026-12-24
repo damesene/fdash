@@ -140,10 +140,11 @@ impl PluginMountFactoryDeps {
     }
 }
 
+/// A file as plugin code reads it.
 #[derive(Debug)]
-struct SourceFile {
-    provider: Arc<dyn VfsProvider>,
-    path: VfsPath,
+pub(crate) struct SourceFile {
+    pub(crate) provider: Arc<dyn VfsProvider>,
+    pub(crate) path: VfsPath,
 }
 
 #[async_trait]

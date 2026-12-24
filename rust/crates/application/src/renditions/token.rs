@@ -7,10 +7,10 @@ use super::RenditionProvider;
 use crate::ports::UrlSigner;
 
 /// How long a rendition token is valid at most (owner decision 2026-12-23; the contracts say the same).
-const TOKEN_LIFE_MS: i64 = 24 * 60 * 60 * 1000;
+pub const TOKEN_LIFE_MS: i64 = 24 * 60 * 60 * 1000;
 /// Tokens made within one step of the clock share their expiry, so the same rendition keeps the same URL
 /// (and the browser's cached copy) for that long; a token thus lives 18 to 24 hours.
-const TOKEN_STEP_MS: i64 = 6 * 60 * 60 * 1000;
+pub const TOKEN_STEP_MS: i64 = 6 * 60 * 60 * 1000;
 const VERSION: &str = "r2";
 
 /// What a rendition token carries (ADR-0034): the file and its identity, the user it reads as, the
