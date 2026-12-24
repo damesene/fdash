@@ -19,19 +19,22 @@ fdash-domain.workspace = true
 fdash-json.workspace = true
 fdash-os.workspace = true
 flate2.workspace = true
+futures-util.workspace = true
 hmac.workspace = true
 rusqlite.workspace = true
 rustls.workspace = true
 semver.workspace = true
 serde-saphyr.workspace = true
 sha2.workspace = true
-tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 ureq.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-futures-util.workspace = true
+fdash-application = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
+# A clock that tests move.
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true
