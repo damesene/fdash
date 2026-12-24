@@ -47,7 +47,7 @@ In this order:
    [rust-plan.md](rust-plan.md), on the branch `rust-core`. Compared; the owner decided on 2026-12-24 that fdash
    goes with it.
 3. The Node core leaves the repository before the first release: [remove-node-core.md](remove-node-core.md) (planned,
-   nothing deleted yet; two questions to the owner in its section 7).
+   nothing deleted yet; the owner answered its two questions on 2026-12-24).
 
 ## To confirm afterwards
 

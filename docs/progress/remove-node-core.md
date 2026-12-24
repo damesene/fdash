@@ -16,7 +16,8 @@ plugin hosts and sandboxes, the build and the checks, and it is inside Electron.
 - **Eleven groups of behaviour are proven today only by Node tests** (section 3.1). They are covered for the Rust core
   first, while the Node core still exists to check the new tests against. Nothing is deleted before that.
 - Then the Rust core becomes the default everywhere, then the deletion, package by package, then the documents.
-- The owner decides two things: the macOS desktop package (section 7) and the wording of the brief (section 6).
+- The owner decided on 2026-12-24: no macOS desktop package in the first release, and the wording of the brief as in section 6
+  (section 7).
 
 ## 2. What goes, stays and changes
 
@@ -57,6 +58,9 @@ e2e suite run against the Rust core in CI. The gaps are elsewhere: in tests that
 plugin processes**, in the **examples of the domain rules**, and in the **time limits**.
 
 ### 3.1 Covered today only by Node tests
+
+**Covered since, on both cores, on Windows and Linux:** (5) and (6) by `intruder`, (7) by `plugin-isolation`, (8) by
+`builtin-renditions`, (9) by `plugin-package`, `bundled-host` and `movie-organizer`, all in `tooling/conformance/src/cases/`.
 
 Each new test runs against **both** cores before the Node core goes. A case that passes with Node and fails with Rust is a bug
 found in time; that check is not possible later. "C" is `tooling/conformance`, "R" a test in the Rust crates.
@@ -112,7 +116,7 @@ check per file is part of the work and not a formality.
 
 ### 3.5 `pnpm check` and CI
 
-- `check:rust` passes without doing anything when `cargo` is missing. With one core that must be a failure.
+- `check:rust` fails without `cargo` (since 2026-12-24).
 - The process suite shrinks to the plugin host and the bundles. Conformance is not in `pnpm check` today, so it would leave
   the local check without a real server. The step `check:rust` therefore also runs conformance on its debug build when
   the Rust inputs, `contracts` or `apps/plugin-host` changed; the slow cases (disks, random kills, template) run in CI only.
@@ -122,37 +126,38 @@ check per file is part of the work and not a formality.
 
 Every step passes `pnpm check` and is a commit of its own or a few. Steps with the same number can run in parallel.
 
-| Step | Content                                                                                                                                                                                                                | Depends on                     |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| 0    | Node-only work still open on `dev` and its branches is merged and ported, or dropped by name. The last commit with both cores gets a mark that survives (below)                                                        | squash of the Rust commits     |
-| 1a   | Security and process gaps in conformance: 3.1 (5), (6), (7), (4), then (3) and (2)                                                                                                                                     | 0                              |
-| 1b   | Domain examples in Rust: 3.1 (1); independent of everything else and easy to split by file                                                                                                                             | 0                              |
-| 1c   | Plugins as shipped and renditions: 3.1 (8), (9)                                                                                                                                                                        | 0                              |
-| 1d   | Time limits and the smaller ones: 3.1 (10), (11)                                                                                                                                                                       | 0; stream test: `stdio-link`   |
-| 2    | `tooling/dev/` with the supervisor. Rust becomes the default of `pnpm dev`, e2e, conformance, startup, bench and the preview; Node can still be chosen                                                                 | 0                              |
-| 3    | The plugin host owns its peer and its side of the link                                                                                                                                                                 | **`rust/stdio-link` merged**   |
-| 4    | Fixtures of `packages/adapters-node/test-fixtures` that Rust tests use move to `rust/crates/adapters/tests/fixtures/` (`echo-child`, `binary-peer`, `closing-peer`, `console-probe`, `oom-worker`, `permission-probe`) | **`rust/stdio-link` merged**   |
-| 5    | Image, CI, release and desktop package build the Rust core only (section 5). First release dry run with it                                                                                                             | 2; the owner's answer on macOS |
-| 6    | Delete `apps/desktop/src/core` and what belongs to it                                                                                                                                                                  | 5                              |
-| 7    | Delete `apps/server` and `apps/worker`                                                                                                                                                                                 | 1a to 1d, 5, 6                 |
-| 8    | Delete `job-runtime`, then `adapters-node`, then `core-api`                                                                                                                                                            | 3, 4, 7                        |
-| 9    | Delete `application`, then `domain`; in the same commit the domain vectors become fixed files and `name-filter.json` their source                                                                                      | 1b, 8                          |
-| 10a  | AGENTS.md, architecture, testing, releasing and ADRs (section 6). Each deletion already removes the lines that would be false, so that the checks pass                                                                 | 9                              |
-| 10b  | "Counterpart of" lines in Rust: one mechanical commit. A line that explains a difference stays, the bare pointer goes                                                                                                  | 9                              |
-| 10c  | The brief, with the approved wording                                                                                                                                                                                   | the owner                      |
+| Step | Content                                                                                                                                                                                                                | Depends on                   |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 0    | Node-only work still open on `dev` and its branches is merged and ported, or dropped by name. The hash of the last commit with both cores is recorded (below)                                                          | squash of the Rust commits   |
+| 1a   | Security and process gaps in conformance: 3.1 (5), (6), (7), (4), then (3) and (2)                                                                                                                                     | 0                            |
+| 1b   | Domain examples in Rust: 3.1 (1); independent of everything else and easy to split by file                                                                                                                             | 0                            |
+| 1c   | Plugins as shipped and renditions: 3.1 (8), (9)                                                                                                                                                                        | 0                            |
+| 1d   | Time limits and the smaller ones: 3.1 (10), (11)                                                                                                                                                                       | 0; stream test: `stdio-link` |
+| 2    | `tooling/dev/` with the supervisor. Rust becomes the default of `pnpm dev`, e2e, conformance, startup, bench and the preview; Node can still be chosen                                                                 | 0                            |
+| 3    | The plugin host owns its peer and its side of the link                                                                                                                                                                 | **`rust/stdio-link` merged** |
+| 4    | Fixtures of `packages/adapters-node/test-fixtures` that Rust tests use move to `rust/crates/adapters/tests/fixtures/` (`echo-child`, `binary-peer`, `closing-peer`, `console-probe`, `oom-worker`, `permission-probe`) | **`rust/stdio-link` merged** |
+| 5    | Image, CI, release and desktop package build the Rust core only (section 5). First release dry run with it                                                                                                             | 2                            |
+| 6    | Delete `apps/desktop/src/core` and what belongs to it                                                                                                                                                                  | 5                            |
+| 7    | Delete `apps/server` and `apps/worker`                                                                                                                                                                                 | 1a to 1d, 5, 6               |
+| 8    | Delete `job-runtime`, then `adapters-node`, then `core-api`                                                                                                                                                            | 3, 4, 7                      |
+| 9    | Delete `application`, then `domain`; in the same commit the domain vectors become fixed files and `name-filter.json` their source                                                                                      | 1b, 8                        |
+| 10a  | AGENTS.md, architecture, testing, releasing and ADRs (section 6). Each deletion already removes the lines that would be false, so that the checks pass                                                                 | 9                            |
+| 10b  | "Counterpart of" lines in Rust: one mechanical commit. A line that explains a difference stays, the bare pointer goes                                                                                                  | 9                            |
+| 10c  | The brief, with the approved wording                                                                                                                                                                                   | the owner                    |
 
 - **`rust/stdio-link`** replaces the link between the core and the plugin hosts by framing over stdin and stdout. On
   2026-12-24 the branch had no commits of its own. Steps 3 and 4 wait for it, because it rewrites the same files
   (`parent-transport.ts`, the peer programs of the link tests). The old channel in `apps/plugin-host` goes with it if nothing uses it:
-  **the Node core still starts the same plugin host until step 7**, so either that branch keeps both ways until then, or it teaches
-  the Node core the new link too. Recommended: both ways, chosen by the core at the start, and step 7 removes the old one. Without
+  **the Node core still starts the same plugin host until step 7**, so the host keeps
+  both ways, chosen by the core at the start, and step 7 removes the old one (decided). Without
   that, step 1 could not check the new plugin cases against the Node core. Steps 1a, 1b, 1c and 2 do not wait.
 - **The mark in the history.** "Stays in the git history" holds only if the commit is reachable. The Rust commits are squashed, so the
-  removal must be separate commits after the squash, and the last commit with both cores gets an annotated tag (proposed:
-  `node-core-last`). It is also the only place that can generate the domain vectors.
+  removal is separate commits on top of `dev`, which is not rewritten. No tag: the hash of the last commit with both cores is
+  recorded here and in ADR-0021 by the first commit that deletes a part of the Node core (step 6). `24d138d2`, the squashed Rust
+  core, has both. That commit is also the only place that can generate the domain vectors.
 - **Order inside 6 to 9** follows the imports: `desktop` uses `server`; `worker` uses `job-runtime`; that uses `adapters-node`; that uses
   `core-api/wire`; that uses `application` and `domain`.
-- **Going back** is a revert of single commits until step 7. After it, both cores no longer change together, so the way back is the tag.
+- **Going back** is a revert of single commits until step 7. After it, both cores no longer change together, so the way back is the recorded commit.
 
 ## 5. The Rust core as the only one
 
@@ -264,10 +269,10 @@ Lines that stay although they name Node: 475, 643, 645 (plugin code runs in Node
 
 ## 7. For the owner
 
-| Question                                                                                                                                                                   | Recommendation                                                                                                                           | Blocks   |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| **The macOS desktop package.** Only the Node core ran there, and the Rust core supports Linux and Windows. Brief line 1094, the README and the release workflow name macOS | Drop it for the first release: no dmg job, README without macOS. macOS users have the web app. Later it needs a macOS part of `fdash-os` | step 5   |
-| **The wording of the brief** (section 6)                                                                                                                                   | Approve it as a whole; it goes in as the last step                                                                                       | step 10c |
+| Question                                                                                                                                                                   | Recommendation                                                                                                                                                   | Blocks   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| **The macOS desktop package.** Only the Node core ran there, and the Rust core supports Linux and Windows. Brief line 1094, the README and the release workflow name macOS | **Decided 2026-12-24: dropped for the first release**, no dmg job, README without macOS. macOS users have the web app. Later it needs a macOS part of `fdash-os` | step 5   |
+| **The wording of the brief** (section 6)                                                                                                                                   | **Approved 2026-12-24 as a whole**; it goes in as the last step                                                                                                  | step 10c |
 
 ## 8. Risks
 

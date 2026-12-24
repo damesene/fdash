@@ -139,6 +139,6 @@ release and stays in the git history. The measurements are in [docs/benchmarks.m
 [remove-node-core.md](../progress/remove-node-core.md).
 
 This ends three points of the amendment above: that the Node core stays in the repository and works, that the desktop app
-embeds it, and that its desktop build for macOS stays as it is (what happens to that package is a question to the owner in the plan).
+embeds it, and that its desktop build for macOS stays as it is (the owner dropped that package for the first release).
 Unchanged are the five properties, Node as the runtime of JavaScript plugins, and Linux and Windows as the systems of the Rust core.
 The condition of the switch, a link of our own to the plugin hosts, is met before the first release ([rust-plan.md](../progress/rust-plan.md), section 12).
