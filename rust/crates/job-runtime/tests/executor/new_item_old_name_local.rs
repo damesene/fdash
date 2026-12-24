@@ -4,6 +4,7 @@
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
@@ -21,24 +22,29 @@ fn plan() -> Vec<Operation> {
     vec![mv("/media/app.log", "/backup/app.log")]
 }
 
+/// These tests take turns: the files of another one would take the number that one waits for.
+static TURN: Mutex<()> = Mutex::new(());
+
+fn turn() -> MutexGuard<'static, ()> {
+    TURN.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// The file `/media/app.log` on a real disk.
 struct Disk {
     env: LocalEnv,
     file: PathBuf,
 }
 
-/// The number of a file, where the filesystem may give it again to another one.
-fn number_of(file: &Path) -> Option<u64> {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        Some(fs::metadata(file).unwrap().ino())
-    }
-    #[cfg(windows)]
-    {
-        assert!(file.exists());
-        None
-    }
+#[cfg(unix)]
+fn number_of(file: &Path) -> u64 {
+    use std::os::unix::fs::MetadataExt as _;
+    fs::metadata(file).unwrap().ino()
+}
+
+/// NTFS never gives a number again, so there is none to wait for.
+#[cfg(windows)]
+fn number_of(_: &Path) -> u64 {
+    0
 }
 
 fn set_time(file: &Path, seconds: u64) {
@@ -70,21 +76,35 @@ impl Disk {
         }
     }
 
-    /// Writes a new file until it has the number `number`, which a deleted one had, or for 200 times.
-    fn write_with_number(&self, content: &str, grown: bool, number: Option<u64>) {
+    /// Writes a new file until it has the number `number`, which a deleted one had.
+    fn write_with_number(&self, content: &str, grown: bool, number: u64) {
         self.write(content, grown);
-        if number.is_none() {
-            return;
-        }
         for attempt in 0..200 {
             if number_of(&self.file) == number {
                 return;
             }
             fs::remove_file(&self.file).unwrap();
             // Takes the number the last one had, so that the next one gets another.
-            fs::write(self.file.with_file_name(format!("filler-{attempt}")), "").unwrap();
+            self.fill(&attempt.to_string());
             self.write(content, grown);
         }
+    }
+
+    /// Makes a file that only takes a number, and answers its time.
+    fn fill(&self, name: &str) -> SystemTime {
+        let file = self.file.with_file_name(format!("filler-{name}"));
+        fs::write(&file, "").unwrap();
+        fs::metadata(&file).unwrap().modified().unwrap()
+    }
+
+    /// The number of the file, to be used again. File times move in steps of some milliseconds, and the
+    /// job may take less than one: only a file made in a later step can be told from this one.
+    fn number(&self) -> u64 {
+        let now = self.fill("time");
+        while self.fill("time") == now {
+            thread::sleep(Duration::from_millis(1));
+        }
+        number_of(&self.file)
     }
 
     fn job(&self, plan: Vec<Operation>, policy: ConflictPolicy) -> KillableJob {
@@ -113,13 +133,14 @@ fn assert_left_alone(outcome: &ExecutionOutcome, at: &str) {
 
 #[test]
 fn leaves_a_new_file_with_the_old_number_alone() {
+    let _turn = turn();
     for how in How::ALL {
         for policy in OVERWRITING {
             for (old, now) in [(false, false), (false, true), (true, false), (true, true)] {
                 let at = format!("{how:?}, {policy:?}, old grew: {old}, new grew: {now}");
                 let disk = Disk::new();
                 disk.write("OLD LOG", old);
-                let number = number_of(&disk.file);
+                let number = disk.number();
                 let mut job = disk.job(plan(), policy);
                 job.run(SOURCE_GONE);
                 let copied = tree(&[("/backup/app.log", "file OLD LOG")]);
@@ -138,13 +159,14 @@ fn leaves_a_new_file_with_the_old_number_alone() {
 
 #[test]
 fn leaves_a_new_file_alone_when_the_user_changed_the_copy() {
+    let _turn = turn();
     for how in How::ALL {
         for policy in OVERWRITING {
             for is_edited in [false, true] {
                 let at = format!("{how:?}, {policy:?}, edited: {is_edited}");
                 let disk = Disk::new();
                 disk.write("OLD LOG", false);
-                let number = number_of(&disk.file);
+                let number = disk.number();
                 let mut job = disk.job(plan(), policy);
                 job.run(SOURCE_GONE);
                 let copy = disk.env.path("backup", "app.log");
@@ -190,7 +212,7 @@ fn cancelled_move(policy: ConflictPolicy) -> (Disk, KillableJob) {
 fn check_cancelled(how: How, policy: ConflictPolicy, kill: Kill, is_new_file: bool) -> bool {
     let at = format!("{how:?}, {policy:?}, {kill:?}, new file: {is_new_file}");
     let (disk, mut job) = cancelled_move(policy);
-    let number = number_of(&disk.file);
+    let number = disk.number();
     job.run_cancelled(Some(kill), Some(3));
     let is_gone = !disk.file.exists();
     let has_new_file = is_gone && is_new_file;
@@ -222,6 +244,7 @@ fn check_cancelled(how: How, policy: ConflictPolicy, kill: Kill, is_new_file: bo
 
 #[test]
 fn loses_nothing_of_a_cancelled_move_over_a_file_of_the_same_size() {
+    let _turn = turn();
     for how in How::ALL {
         for (policy, is_new_file) in [
             (ConflictPolicy::Overwrite, true),
@@ -239,6 +262,7 @@ fn loses_nothing_of_a_cancelled_move_over_a_file_of_the_same_size() {
 
 #[test]
 fn takes_an_untouched_source_written_at_once_without_a_warning_after_every_kill() {
+    let _turn = turn();
     for how in How::ALL {
         for policy in [
             ConflictPolicy::Overwrite,
