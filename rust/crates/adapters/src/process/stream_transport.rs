@@ -9,16 +9,14 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use std::{io, thread};
 
-use fdash_application::ports::{
-    ExitStatus, Held, LinkEvent, LinkEvents, OutgoingStream, StreamError,
-};
+use fdash_application::ports::{ExitStatus, LinkEvent, LinkEvents, OutgoingStream, StreamError};
 use fdash_contracts::{LINK_WINDOW_BYTES, LinkFrameDecoder, LinkFrameEvent, next_stream_id};
 use fdash_json::Json;
 use fdash_os::process::{LinkEnds, PipeEnd};
 use tokio::sync::mpsc;
 
 use super::incoming_streams::{IncomingStreams, OverCredit, room_for};
-use super::link_memory::{LinkMemory, message_cost};
+use super::link_memory::{LinkMemory, message_cost, message_memory};
 use super::link_reader::{Chunk, LinkReader};
 use super::link_writer::{LinkWriter, is_too_long};
 use super::outgoing_stream::Outgoing;
@@ -61,7 +59,7 @@ struct Shared {
 /// Who is at the other end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Peer {
-    /// Has no limit for its messages: a large plan is one.
+    /// Has no limit for one message: a large plan is one. The next frame waits until there is room.
     Parent,
     Child,
 }
@@ -309,7 +307,7 @@ impl Shared {
     fn message(&self, text: &[u8]) -> Result<(), String> {
         let text = str::from_utf8(text).map_err(|_| "A message that is not UTF-8")?;
         let held = match self.peer {
-            Peer::Parent => Held::default(),
+            Peer::Parent => self.memory.add(message_memory(text)),
             Peer::Child => {
                 let cost = message_cost(text)?;
                 if !self.has_room(cost) {

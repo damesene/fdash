@@ -92,6 +92,23 @@ fn pile_reads() -> ! {
     hang()
 }
 
+#[link(wasm_import_module = "fdash:plugin/kv@0.5.0")]
+unsafe extern "C" {
+    #[link_name = "[async-lower]get"]
+    fn begin_get(call: u32, scope: u32, key: *const u8, length: usize, result: *mut u8) -> i32;
+}
+
+/// Asks a thousand times for 60 KB that take 2.7 MB once they are read, and takes no answer.
+async fn pile_answers(call: u32) -> Result<Action, PluginError> {
+    const KEY: &str = "lists";
+    kv::set(call, KvScope::User, KEY.into(), json!(vec![[0]; 15_000]).to_string()).await?;
+    let user = KvScope::User as u32;
+    for _ in 0..1_000 {
+        unsafe { begin_get(call, user, KEY.as_ptr(), KEY.len(), result_area().as_mut_ptr().cast()) };
+    }
+    hang()
+}
+
 /// 1 GB of log.
 fn pile_logs() -> ! {
     let line = "x".repeat(1 << 20);
@@ -226,6 +243,7 @@ impl commands::Guest for Plugin {
             "pile-writes" => pile_writes(bytes::open(call.id).await?),
             "pile-reads" => pile_reads(),
             "pile-logs" => pile_logs(),
+            "pile-answers" => pile_answers(call.id).await,
             "largest-plan" => Ok(Action::SubmitPlan(largest_plan())),
             "pile-streams" => Ok(Action::ShowMessage(Message {
                 level: MessageLevel::Info,

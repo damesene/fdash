@@ -185,8 +185,9 @@ Besides the decisions above:
   before fdash sees them: 64 MB in all calls that wait, 10,000 calls that wait, 1,024 open outgoing streams, and 256 MB of
   values in one call or answer. As wasmtime counts them, a plan of 50,000 moves between deep folders, 58 MB of JSON, needs
   between 128 and 160 MB; the link to the core refuses that one, and takes it between folders six deep (ADR-0040, 19). A hostile component in a process with a limit of 64 MB stayed below 320 MB; without these bounds it took
-  1.4 GB before the measurement ended. What the core sends to a plugin that is busy waits in the plugin's process
-  without a limit. In Node it waits in the core, which ends a plugin that is 256 MiB behind.
+  1.4 GB before the measurement ended. What the core sends to a plugin that is busy waits in the plugin's process.
+  Above 256 MiB of it the process reads nothing more, and ends when nothing is taken for 10 s; what waits in the core then
+  has the same limit there, as for a plugin in Node.
 - Two servers with one configuration folder are not supported, as for all state of fdash. They would remove and
   replace each other's files, but neither loads a file of the other.
 - The background compile starts two seconds after the server, at a lower priority of the system.

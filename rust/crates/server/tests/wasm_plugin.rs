@@ -297,7 +297,7 @@ const CEILING: u64 = 320 << 20;
 /// Runs a command of the plugin; the most memory its process took meanwhile.
 async fn measured(hosts: &Hosts, name: &str) -> (Result<PluginAction, DomainError>, u64) {
     hosts.pool.activate(&plugin()).await.expect("it starts");
-    let command = hosts.command(name, Duration::from_secs(10));
+    let command = hosts.command(name, Duration::from_secs(5));
     tokio::pin!(command);
     let mut most = 0;
     loop {
@@ -319,6 +319,15 @@ async fn calls_that_a_plugin_does_not_wait_for_take_little_memory() {
         assert!(most < CEILING, "{name}: {} MB", most >> 20);
         assert_eq!(reason(answer), "crashed", "{name}");
     }
+}
+
+/// They wait in its process, because it never comes to take them. All of them would be over 2 GB.
+#[tokio::test]
+async fn answers_that_a_plugin_does_not_take_do_not_fill_the_memory() {
+    let hosts = hosts(64);
+    let (answer, most) = measured(&hosts, "pile-answers").await;
+    assert!(most < CEILING, "{} MB", most >> 20);
+    assert_eq!(reason(answer), "timeout");
 }
 
 #[tokio::test]

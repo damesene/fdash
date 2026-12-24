@@ -28,8 +28,8 @@ const VAIN_CHECKS: usize = 100;
 pub(super) struct LinkMemory(Arc<AtomicUsize>);
 
 impl LinkMemory {
-    /// Adds `bytes` for which [`Self::wait_for_room`] found room. Only the thread that reads the link adds, so that
-    /// is still there.
+    /// Adds `bytes` for which [`Self::wait_for_room`] found room, or what a parent sends, which needs none. Only the
+    /// thread that reads the link adds, so that is still there.
     pub(super) fn add(&self, bytes: usize) -> Held {
         Held::new(&self.0, bytes)
     }
@@ -72,7 +72,8 @@ pub(super) fn message_cost(text: &str) -> Result<usize, String> {
     Ok(memory)
 }
 
-fn message_memory(text: &str) -> usize {
+/// The same for a message without a limit of its own.
+pub(super) fn message_memory(text: &str) -> usize {
     let (mut memory, mut in_text, mut escaped) = (MESSAGE_COST + text.len(), false, false);
     for byte in text.bytes() {
         if in_text {
