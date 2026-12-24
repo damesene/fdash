@@ -395,7 +395,8 @@ Order between them:
 1. `server/src/composition/`: `start_core` in the order of `start-core.ts`, timers, shutdown, restart
    (code 75), main. The list of missing use cases is empty.
 2. The whole conformance suite, the process tests, random kills, then e2e against the Rust core.
-3. The image, `pnpm bench:core` in all three combinations, first only to find defects.
+3. The image (`docker build --target runtime-rust`), `pnpm bench:core --matrix` in all three
+   combinations (docs/benchmarks.md "Comparing the cores"), first only to find defects.
 4. A review by an agent that did not write the code, against ADR-0040, file-jobs.md and the review
    checklist.
 5. The comparison as in ADR-0021, with a profile of each scenario in which Rust is not faster. The

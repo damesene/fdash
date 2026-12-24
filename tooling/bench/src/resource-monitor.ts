@@ -21,6 +21,13 @@ export function memoryOf(snapshot: TreeSnapshot): MemorySnapshot {
   return total;
 }
 
+const PLUGIN_ROLES: ReadonlySet<string> = new Set(["plugin-host", "plugin-sandbox"]);
+
+const withoutPlugins = (snapshot: TreeSnapshot): TreeSnapshot => ({
+  ...snapshot,
+  processes: snapshot.processes.filter(({ role }) => !PLUGIN_ROLES.has(role)),
+});
+
 /** The largest total and, per role, the largest values seen in any snapshot. */
 function peakOf(snapshots: readonly MemorySnapshot[]): MemorySnapshot {
   let peak: MemorySnapshot = { processes: 0, byRole: {} };
@@ -86,6 +93,7 @@ export class ResourceMonitor {
       idle: memoryOf(first),
       peak: peakOf(this.#snapshots.map(memoryOf)),
       after: memoryOf(after),
+      peakWithoutPlugins: peakOf(this.#snapshots.map(withoutPlugins).map(memoryOf)),
       samples: this.#snapshots.length,
     };
     return { memory, cpu: this.#cpu(first, ended) };

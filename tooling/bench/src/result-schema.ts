@@ -40,6 +40,8 @@ const MemoryReportSchema = z.object({
   peak: MemorySnapshotSchema,
   /** After the scenario's last repetition and a pause (one second; 0.1 s in smoke mode). */
   after: MemorySnapshotSchema,
+  /** `peak` without the plugin hosts and sandboxes, which are the same Node program under every core. */
+  peakWithoutPlugins: MemorySnapshotSchema.optional(),
   samples: z.int(),
 });
 
@@ -54,9 +56,9 @@ const CpuReportSchema = z.object({
 
 /**
  * What was measured: the bundled Node core that ships, the unbundled `tsc` output, the core started
- * with `--command` or one already running (`--url`).
+ * with `--command`, one already running (`--url`) or the release build of the Rust core (`--matrix`).
  */
-const RuntimeSchema = z.enum(["bundle", "tsc", "command", "attached"]);
+const RuntimeSchema = z.enum(["bundle", "tsc", "command", "attached", "rust-release"]);
 
 const EventReportSchema = z.object({
   count: z.int(),
@@ -64,6 +66,9 @@ const EventReportSchema = z.object({
   perSecond: z.number(),
   byType: z.record(z.string(), z.int()),
 });
+
+/** What the core answered, without times and ids: the same for every core (`answers.ts`). */
+const AnswerSchema = z.object({ digest: z.string(), excerpt: z.string() });
 
 const ScenarioResultSchema = z.object({
   id: z.string(),
@@ -78,6 +83,7 @@ const ScenarioResultSchema = z.object({
   memory: MemoryReportSchema.optional(),
   cpu: CpuReportSchema.optional(),
   events: EventReportSchema.optional(),
+  answer: AnswerSchema.optional(),
 });
 
 const MachineSchema = z.object({
@@ -105,6 +111,8 @@ export const BenchResultSchema = z.object({
     build: z.string(),
     apiVersion: z.string().optional(),
     command: z.string().optional(),
+    /** Variables that make this core what it is, besides those every core gets. */
+    env: z.record(z.string(), z.string()).optional(),
     /** Missing in results written before the field existed, such as the 2026-12-23 baseline (`tsc`). */
     runtime: RuntimeSchema.optional(),
     baseUrl: z.string(),

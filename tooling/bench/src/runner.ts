@@ -1,3 +1,4 @@
+import { type Answer, answerOf, difference } from "./answers.ts";
 import type { Repeats } from "./options.ts";
 import type { ProcessTree } from "./process-tree.ts";
 import { ResourceMonitor } from "./resource-monitor.ts";
@@ -33,7 +34,7 @@ async function cpuNow(tree: ProcessTree | undefined): Promise<number | undefined
  */
 export async function runScenario(
   scenario: Scenario,
-  context: BenchContext,
+  core: Omit<BenchContext, "answer">,
   repeats: Repeats,
   tree: ProcessTree | undefined,
 ): Promise<ScenarioResult> {
@@ -43,8 +44,10 @@ export async function runScenario(
     title: scenario.title,
     warmup: repeats.warmup,
     repetitions,
-    parameters: { ...scenario.parameters(context.sizes) },
+    parameters: { ...scenario.parameters(core.sizes) },
   };
+  let answers: unknown[] = [];
+  const context: BenchContext = { ...core, answer: (value) => void answers.push(value) };
   const wallStart = performance.now();
   const reason = await scenario
     .unsupported?.(context)
@@ -54,6 +57,7 @@ export async function runScenario(
   const measured: RepetitionValues[] = [];
   let monitor: ResourceMonitor | undefined;
   let failure: string | undefined;
+  let answer: Answer | undefined;
   try {
     await scenario.prepare?.(context);
     for (let index = 0; index < repeats.warmup + repetitions; index += 1) {
@@ -66,8 +70,14 @@ export async function runScenario(
       }
       await scenario.before?.(context, index);
       const cpuBefore = await cpuNow(tree);
+      answers = [];
       const values = await scenario.run(context, index);
       const cpuAfter = await cpuNow(tree);
+      await scenario.check?.(context, index);
+      const answered = answerOf(answers);
+      if (answer !== undefined && answer.digest !== answered.digest)
+        throw new Error(`repetition ${index + 1} was answered differently: ${difference(answer, answered)}`);
+      answer = answered;
       await scenario.after?.(context, index);
       const cpu =
         cpuBefore === undefined || cpuAfter === undefined ? {} : { coreCpuMs: cpuAfter - cpuBefore };
@@ -92,6 +102,7 @@ export async function runScenario(
     metrics: metricsOf({ ...scenario.units, coreCpuMs: "ms" }, measured),
     ...(resources === undefined ? {} : { memory: resources.memory, cpu: resources.cpu }),
     events,
+    ...(answer === undefined ? {} : { answer }),
   };
 }
 
