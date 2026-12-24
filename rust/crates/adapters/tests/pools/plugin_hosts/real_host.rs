@@ -18,7 +18,7 @@ use fdash_domain::{DomainError, EntryName, UserIdentity};
 use futures_util::stream::FuturesUnordered;
 use futures_util::{StreamExt as _, stream};
 
-use super::harness::{Store, call, command, listen, options, reason, spec};
+use super::harness::{Store, call, call_within, command, listen, options, reason, spec};
 use crate::fake_process::run_alone;
 use crate::node_build::{assert_built, repository};
 
@@ -130,13 +130,15 @@ async fn a_plugin_is_loaded_called_and_released() {
 async fn a_plan_that_is_too_large_for_the_link_is_refused_with_that_reason() {
     let (pool, _) = pool_with_heap(256);
     pool.activate(&mirror()).await.expect("it starts");
-    let answer = call(&pool, command("large-plan")).await;
+    // Not a test of speed: a debug build reads this plan for seconds on a small machine.
+    let patient = Duration::from_secs(60);
+    let answer = call_within(&pool, command("large-plan"), patient).await;
     let Ok(PluginAction::SubmitPlan(plan)) = answer else {
         panic!("{:?}", answer.map(|_| "another action"));
     };
     assert_eq!(plan.operations.len(), 50_000);
 
-    let refused = call(&pool, command("too-large-plan")).await;
+    let refused = call_within(&pool, command("too-large-plan"), patient).await;
     let error = refused.expect_err("it is too large");
     for part in ["is too large", ": select fewer items"] {
         assert!(error.message.contains(part), "{}", error.message);

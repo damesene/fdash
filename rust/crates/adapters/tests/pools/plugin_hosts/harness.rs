@@ -240,7 +240,14 @@ pub(super) async fn call<E: GuestExport>(
     pool: &(dyn PluginHostPool + 'static),
     export: E,
 ) -> Result<E::Answer, DomainError> {
-    let limit = Duration::from_secs(5);
+    call_within(pool, export, Duration::from_secs(5)).await
+}
+
+pub(super) async fn call_within<E: GuestExport>(
+    pool: &(dyn PluginHostPool + 'static),
+    export: E,
+    limit: Duration,
+) -> Result<E::Answer, DomainError> {
     pool.call("echo", export, UserIdentity::owner(), limit)
         .await
 }
