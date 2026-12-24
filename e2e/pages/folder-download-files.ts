@@ -37,7 +37,11 @@ export function writeRandomFile(path: string, mib: number): void {
  * entry's local header matches, its data inflates (stored or deflated) and its CRC-32 is right.
  */
 export async function zipEntries(download: Download): Promise<Record<string, string>> {
-  const path = await download.path();
+  return zipFileEntries(await download.path());
+}
+
+/** The same for a zip archive on the disk. */
+export function zipFileEntries(path: string): Record<string, string> {
   const zip = readFileSync(path);
   const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   if (end < 0) throw new Error("No end of central directory record");

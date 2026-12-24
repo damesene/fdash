@@ -7,6 +7,7 @@ mod first_config;
 mod scheme;
 mod window;
 
+use std::io::Write as _;
 use std::path::{self, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -20,7 +21,7 @@ use fdash_contracts::{
     DesktopLinkCoreMessageFailed, DesktopLinkCoreMessageReady, LINK_STREAM_WINDOW_BYTES,
 };
 use fdash_json::WireText;
-use fdash_os::process::CHANNEL_FD_VARIABLE;
+use fdash_os::process::{CHANNEL_FD_VARIABLE, close_inherited_files};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
@@ -43,6 +44,13 @@ const SHUTDOWN_LIMIT: Duration = Duration::from_secs(10);
 const FAILED_MAX_LENGTH: usize = 10_000;
 
 pub(crate) fn run_desktop(environment: &Environment) -> ExitCode {
+    if let Err(error) = close_inherited_files() {
+        // The core works with them; they only stay open as long as it runs.
+        drop(writeln!(
+            io::stderr(),
+            "The files of the app stay open in its core: {error}"
+        ));
+    }
     let channel = environment.get(CHANNEL_FD_VARIABLE);
     let limit = UnreadLimit::PerStream(LINK_STREAM_WINDOW_BYTES);
     let link =
