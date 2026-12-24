@@ -191,7 +191,7 @@ new plugins have the same tests as the old ones.
 | Compose example  | None in `deploy/compose.yml` (same image name, ports, volumes, variables). `deploy/verify.sh` builds the default stage and has to run once with it                                                                                                           |
 | CI               | `conformance`: one combination instead of four, plus the `disk-faults` build. `e2e`: half the jobs. `startup`, `perf`, `docker` and the desktop start in `windows` need the executable: one build job per system hands it on, instead of a build in each job |
 | CI, `docker`     | 15 minutes are likely too few without a cache: the release build has thin LTO and one codegen unit, and `cargo-about` is compiled **(unverified)**                                                                                                           |
-| Release, image   | arm64 is built under QEMU with a limit of 90 minutes. A Rust release build there is **the largest open risk of the release**: build arm64 on a native arm64 runner, or cross-compile. Try it in step 5, before anything is deleted                           |
+| Release, image   | Each platform is built and checked on a GitHub runner of its own kind (`image.yml`, `ubuntu-24.04-arm`), no longer under QEMU. The first run on the arm64 runner has to prove it **(unverified)**                                                            |
 | Release, desktop | `desktop-build-rust` becomes `desktop-build`: `ubuntu-24.04` (glibc 2.34), `windows-latest`, 60 minutes, also for tags; `rust/**` triggers dry runs. Windows is `experimental` today; whether it stays so is for the release                                 |
 | Desktop packages | Always the Rust core; `-rust` leaves the file names. Measured trees 38.9 MB (Linux) and 40.2 MB (Windows) of 45.0; AppImage 147.8 MB of 178.3. The budgets stay                                                                                              |
 | `pnpm dev`       | The supervisor watches `rust/crates` and `packages/contracts`, builds with cargo and restarts only after a good build. `cargo` becomes a requirement for everybody (CONTRIBUTING.md)                                                                         |
@@ -306,7 +306,7 @@ Lines that stay although they name Node: 475, 643, 645 (plugin code runs in Node
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | A test vanishes with its package and nobody notices      | The list per deleted file (3.4); gaps closed before step 7                            |
 | New process tests find faults of the Rust core late      | Steps 1a and 1c come first and run against both cores                                 |
-| arm64 image takes too long or fails                      | Tried in step 5, before the deletions                                                 |
+| arm64 image takes too long or fails                      | A native runner; proven before the deletions                                          |
 | Work on `dev` goes on in the Node core                   | From step 0 on a change of the core is made in Rust only                              |
 | CI gets slower, because more jobs need the executable    | One build per system, cache by `Cargo.lock`; the matrix halves in e2e and conformance |
 | Two large changes at once (link, plugins to WebAssembly) | Only steps 3 and 4 touch the link; the plugin rewrite after 1c                        |
