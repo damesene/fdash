@@ -134,8 +134,8 @@ The first commit that deletes a part of the Node core fills this in. Until then 
   fixed vectors replace that only in part.
 - **New answers from the domain vectors.** Only the TypeScript domain could make them.
 - **macOS**, which the Node core could run on, and Linux systems with a glibc older than 2.34 for the desktop package.
-- Everybody who works on the core needs `cargo`. Whether an arm64 image can be built in time is the largest open risk of the
-  release (remove-node-core.md, sections 5 and 8).
+- Everybody who works on the core needs `cargo`. That an arm64 image can be built in time was the largest open risk
+  of the release; the dry run 51624092556 of 2026-12-24 built and checked it on a native runner in under 4 minutes.
 
 **Other decisions.** What concerns the code of the Node core stays true until that code is deleted, step by step.
 

@@ -45,6 +45,10 @@ checked layers are pushed to GHCR by digest, without a tag; only when both platf
 A push to `dev`, or to a branch `ci/<name>`, that touches the image, its check or `rust/Cargo.lock` is a dry run:
 both platforms are built and checked, and nothing is pushed.
 
+The size budgets stand in `check-image.sh`, one per platform, for the unpacked size (the bytes of `docker export`). Docker's
+own figure is the compressed size on some versions. When a new base image exceeds one, set it anew from the
+size that the dry run prints for both platforms.
+
 Tags:
 
 | Release                     | Image tags               |

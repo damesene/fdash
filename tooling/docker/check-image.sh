@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks a built fdash image (CI job "Docker image", or locally after `docker build`):
-#   1. its size stays under the budget (IMAGE_BUDGET_MB, set from the measured size plus a margin),
+#   1. its size stays under the budget of its platform (measured size plus a margin),
 #      it ships the licence texts (ADR-0030; the staging step checks the full list) and a Node
 #      that holds plugins;
 #   2. it starts healthy with a read-only root filesystem, /tmp as tmpfs, no-new-privileges and
@@ -17,11 +17,10 @@
 # Usage: tooling/docker/check-image.sh <image> [summary-file]
 set -euo pipefail
 
-# Measured 2026-12-21: 284 MB (base node:26-slim 254 MB, fdash 30 MB); fdash is 31 MB as bundles
-# (2026-12-23, with the renditions plugin). The margin allows normal growth; what fdash adds has its
-# own budget in the staging (`release check-stage`). Docker with the containerd image store reports
-# the compressed size here.
-IMAGE_BUDGET_MB=320
+# Unpacked, with the Rust core, measured 2026-12-24 on the runners of run 51626166366: amd64 300 MB (base
+# node:26-slim 256 MB, fdash 44 MB), arm64 321 MB (its base is larger: 278 MB). About 6 percent more allow normal
+# growth of the base, whose tag moves; what fdash adds has its own budget in the staging (`release check-stage`).
+declare -A IMAGE_BUDGETS_MB=([amd64]=320 [arm64]=340)
 # Seconds from `docker run` to the health status "healthy"; measured about 1.5 s.
 HEALTHY_BUDGET_S=20
 # `docker stop` sends SIGTERM and kills after 10 s; a clean stop must be far quicker.
@@ -38,7 +37,7 @@ DATA="$PREFIX-data"
 failures=0
 
 cleanup() {
-  docker rm -f "$PREFIX-a" "$PREFIX-b" "$PREFIX-c" >/dev/null 2>&1 || true
+  docker rm -f "$PREFIX-size" "$PREFIX-a" "$PREFIX-b" "$PREFIX-c" >/dev/null 2>&1 || true
   docker volume rm "$CONFIG" "$DATA" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -71,10 +70,14 @@ wait_healthy() {
 }
 
 # ---- 1. size ----
-size_bytes="$(docker image inspect -f '{{.Size}}' "$IMAGE")"
+# The bytes of its files as a tar. `docker image inspect` and `docker history` tell compressed or unpacked sizes,
+# depending on the image store of the Docker at hand; this is the same everywhere.
+docker create --name "$PREFIX-size" "$IMAGE" >/dev/null
+size_bytes="$(docker export "$PREFIX-size" | wc -c)"
 size_mb=$((size_bytes / 1000 / 1000))
 arch="$(docker image inspect -f '{{.Architecture}}' "$IMAGE")"
-echo "Image $IMAGE ($arch): $size_mb MB (budget $IMAGE_BUDGET_MB MB)"
+IMAGE_BUDGET_MB="${IMAGE_BUDGETS_MB[$arch]:?no size budget for $arch}"
+echo "Image $IMAGE ($arch): $size_mb MB unpacked (budget $IMAGE_BUDGET_MB MB)"
 docker history --format '{{.Size}}\t{{.CreatedBy}}' "$IMAGE" | grep -v '^0B' | cut -c1-110
 [ "$size_mb" -le "$IMAGE_BUDGET_MB" ] || fail "image is $size_mb MB, over the budget of $IMAGE_BUDGET_MB MB"
 for text in /app/LICENSE /app/THIRD-PARTY-NOTICES.md /app/apps/web/dist/THIRD-PARTY-LICENSES.md \
@@ -230,7 +233,7 @@ refused="$(docker inspect -f '{{.State.ExitCode}}' "$PREFIX-c")"
   echo
   echo "| Check | Value | Budget |"
   echo "| --- | --- | --- |"
-  echo "| Image size | $size_mb MB | $IMAGE_BUDGET_MB MB |"
+  echo "| Image size, unpacked | $size_mb MB | $IMAGE_BUDGET_MB MB |"
   echo "| Run to healthy (read-only root, PUID/PGID) | $healthy_ms ms | ${HEALTHY_BUDGET_S} s |"
   echo "| docker stop | $stop_ms ms | ${STOP_BUDGET_S} s |"
 } >> "$SUMMARY"

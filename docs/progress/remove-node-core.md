@@ -178,8 +178,8 @@ Every step passes `pnpm check` and is a commit of its own or a few. Steps with t
 | of it the web build                       | 6.8 MB                              |
 | The Node executable in the base, unpacked | 153.7 MB                            |
 
-The budget of `check-image.sh` (320 MB) is for the unpacked size on CI. With the base of 2026-12-21 (254 MB) the image would
-have about 298 MB: inside the budget, by calculation only **(unverified)**. Afterwards the budget is set anew from a measured value.
+`check-image.sh` measures the unpacked size with `docker export`, the same way on every Docker version: 300 MB for amd64 on
+2026-12-24, of it the base 256 MB. The base of arm64 is 22 MB larger, so each platform has a budget of its own (320 and 340 MB).
 
 **Wasmtime and our plugins in Rust** are separate work the owner wants before the release. They would change what Node is needed for:
 built-in plugins would no longer start it, JavaScript plugins still would. This plan assumes neither and blocks neither; only the
@@ -190,8 +190,8 @@ new plugins have the same tests as the old ones.
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Compose example  | None in `deploy/compose.yml` (same image name, ports, volumes, variables). `deploy/verify.sh` builds the default stage and has to run once with it                                                                                                           |
 | CI               | `conformance`: one combination instead of four, plus the `disk-faults` build. `e2e`: half the jobs. `startup`, `perf`, `docker` and the desktop start in `windows` need the executable: one build job per system hands it on, instead of a build in each job |
-| CI, `docker`     | 15 minutes are likely too few without a cache: the release build has thin LTO and one codegen unit, and `cargo-about` is compiled **(unverified)**                                                                                                           |
-| Release, image   | Each platform is built and checked on a GitHub runner of its own kind (`image.yml`, `ubuntu-24.04-arm`), no longer under QEMU. The first run on the arm64 runner has to prove it **(unverified)**                                                            |
+| CI, `docker`     | The release build without a cache took 4.5 minutes for amd64 in the dry run 51624092556, `cargo-about` included, so 15 minutes are enough                                                                                                                    |
+| Release, image   | Each platform is built and checked on a GitHub runner of its own kind (`image.yml`, `ubuntu-24.04-arm`), no longer under QEMU. Proven by the dry run 51624092556 of 2026-12-24: 5 minutes for amd64, 4 for arm64                                             |
 | Release, desktop | `desktop-build-rust` becomes `desktop-build`: `ubuntu-24.04` (glibc 2.34), `windows-latest`, 60 minutes, also for tags; `rust/**` triggers dry runs. Windows is `experimental` today; whether it stays so is for the release                                 |
 | Desktop packages | Always the Rust core; `-rust` leaves the file names. Measured trees 38.9 MB (Linux) and 40.2 MB (Windows) of 45.0; AppImage 147.8 MB of 178.3. The budgets stay                                                                                              |
 | `pnpm dev`       | The supervisor watches `rust/crates` and `packages/contracts`, builds with cargo and restarts only after a good build. `cargo` becomes a requirement for everybody (CONTRIBUTING.md)                                                                         |
@@ -306,7 +306,7 @@ Lines that stay although they name Node: 475, 643, 645 (plugin code runs in Node
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | A test vanishes with its package and nobody notices      | The list per deleted file (3.4); gaps closed before step 7                            |
 | New process tests find faults of the Rust core late      | Steps 1a and 1c come first and run against both cores                                 |
-| arm64 image takes too long or fails                      | A native runner; proven before the deletions                                          |
+| arm64 image takes too long or fails                      | Settled: native runners, dry run 51624092556                                          |
 | Work on `dev` goes on in the Node core                   | From step 0 on a change of the core is made in Rust only                              |
 | CI gets slower, because more jobs need the executable    | One build per system, cache by `Cargo.lock`; the matrix halves in e2e and conformance |
 | Two large changes at once (link, plugins to WebAssembly) | Only steps 3 and 4 touch the link; the plugin rewrite after 1c                        |
