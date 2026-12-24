@@ -4,6 +4,7 @@ import {
   ForkProcessLauncher,
   LocalRootRegistry,
   synchronousFsFor,
+  WORKER_JOB_ARG,
 } from "@fdash-app/adapters-node";
 import { WorkerRuntime } from "@fdash-app/job-runtime";
 import { Sandboxes } from "./sandboxes.ts";
@@ -23,7 +24,8 @@ if (transport === undefined) {
   process.exit(64);
 }
 
-const sandboxes = new Sandboxes(new ForkProcessLauncher());
+const jobId = process.argv.find((arg) => arg.startsWith(WORKER_JOB_ARG))?.slice(WORKER_JOB_ARG.length);
+const sandboxes = new Sandboxes(new ForkProcessLauncher(), jobId ?? "");
 // Also when the worker crashes.
 process.on("exit", () => sandboxes.end());
 

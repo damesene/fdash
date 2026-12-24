@@ -41,7 +41,9 @@ Part of the [architecture overview](../architecture.md).
   host of another instance, or of a server that still runs, is never hit.
   A worker that is killed or runs out of memory ends no sandbox. The Rust core ends what is left of the
   group (on Windows the job object) of every process it started once that has ended, on Linux before it
-  collects the process, as long as the group's number cannot be another one's.
+  collects the process, as long as the group's number cannot be another one's. The Node core does it on
+  Linux by the rule for hosts: a sandbox names its job and worker, `--fdash-sandbox-of=<job>:<worker pid>`,
+  and is killed alone, never by the number of the worker's process group, which may be another one's by then.
 - **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
   context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
   the plugin's SDK version and its required and used capabilities. The coordinator refuses an

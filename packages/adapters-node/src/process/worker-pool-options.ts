@@ -37,6 +37,8 @@ export interface ForkWorkerPoolOptions {
   /** Finds leftover workers of a previous server run; empty where the platform cannot tell. */
   readonly findOrphans?: (jobIds: ReadonlySet<string>) => Promise<readonly number[]>;
   readonly killPid?: (pid: number) => void;
+  /** Kills the plugin sandboxes that a worker which was killed left behind, and answers their process ids. */
+  readonly killLeftSandboxes?: (jobId: string, workerPid: number) => Promise<readonly number[]>;
   /** How plugin tasks run (ADR-0013, ADR-0024); without it they fail as unsupported. */
   readonly pluginTasks?: WorkerPluginTaskOptions;
 }

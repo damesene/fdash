@@ -56,6 +56,7 @@ export { pumpToStream, streamBytes } from "./plugins/stream-bytes.ts";
 export { callVfs, isVfsCall } from "./plugins/vfs-calls.ts";
 export { ForkProcessLauncher, permissionArgs } from "./process/fork-process-launcher.ts";
 export { ForkWorkerPool, heartbeatIntervalFor, WORKER_JOB_ARG } from "./process/fork-worker-pool.ts";
+export { killLeftSandboxes, sandboxArgument } from "./process/left-sandboxes.ts";
 export {
   findWorkerOrphans,
   killProcessGroup,

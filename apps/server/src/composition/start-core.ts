@@ -9,6 +9,7 @@ import {
   heartbeatIntervalFor,
   InProcessEventBus,
   killLeftoverPluginHosts,
+  killLeftSandboxes,
   killProcessGroup,
   LocalRootRegistry,
   PluginHostOwner,
@@ -83,6 +84,12 @@ export interface StartedCore {
 
 export type StartCoreResult =
   { readonly ok: true; readonly value: StartedCore } | { readonly ok: false; readonly message: string };
+
+/**
+ * How long requests that still run may take to end at a shutdown. Longer ones, such as a download of a large
+ * file, are cut off: the service manager that stops fdash does not wait for them either (Docker: 10 s).
+ */
+const TRANSPORT_GRACE_MS = 5_000;
 
 /** Heap limit of one worker process (P-14); copies stream, so a job needs far less. */
 const WORKER_MAX_HEAP_MEGABYTES = 1024;
@@ -181,6 +188,7 @@ export async function startCore(options: StartCoreOptions): Promise<StartCoreRes
     synchronousFileCalls: config.jobs.synchronousFileCalls,
     findOrphans: (jobIds) => findWorkerOrphans(workerEntry, WORKER_JOB_ARG, jobIds),
     killPid: killProcessGroup,
+    killLeftSandboxes: (jobId, workerPid) => killLeftSandboxes(paths.pluginHostEntry, jobId, workerPid),
     pluginTasks: pluginTaskOptions(pluginWiring),
   });
   const ids = new UuidV7IdGenerator();
@@ -193,7 +201,7 @@ export async function startCore(options: StartCoreOptions): Promise<StartCoreRes
     await core.coordinator.holdQueued(true);
     await core.coordinator.interruptRunning();
     await Promise.all([
-      ...transports.map((close) => close()),
+      closeTransports(transports, logger),
       core.mounts.dispose().then(() => core.pluginHosts.stopAll()),
     ]);
     database.close();
@@ -258,6 +266,22 @@ export async function startCore(options: StartCoreOptions): Promise<StartCoreRes
       shutdown,
     },
   };
+}
+
+/** Closes the transports, whose running requests get {@link TRANSPORT_GRACE_MS} to end. */
+async function closeTransports(transports: readonly (() => Promise<void>)[], logger: Logger): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      logger.warn("Requests were cut off by the shutdown");
+      resolve();
+    }, TRANSPORT_GRACE_MS);
+  });
+  try {
+    await Promise.race([Promise.all(transports.map((close) => close())), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Kills the hosts a server that was killed left on this data folder. Nothing waits for it. */
