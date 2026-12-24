@@ -38,7 +38,10 @@ As built (M5 layer 6):
   read its mounts are cancelled (`jobUsesPlugin`), its mounts close (`closeMountsOf`, reason
   `pluginUnavailable`) and its host stops. `DisablePlugin` calls it, a removal that takes effect at
   once too, and `create-core.ts` hands the host coordinator a `stoppingPluginDirectory`, so an
-  auto-disable after crashes and a handshake failure stop the same things.
+  auto-disable after crashes and a handshake failure stop the same things. That directory stores the
+  new status and stops the work in the background: the host coordinator reports from inside a plugin
+  call, whose caller may hold the job chain or the opening of the mount that stopping waits for
+  (`plugin-stop.test.ts`).
 - Jobs. `planPluginsLaunch` lists the plugins a plan job needs (providers of every mount in its
   paths, plugins of its `pluginOperation` steps); the worker (protocol v4) starts one plugin
   sandbox process per plugin (`PlanSandboxes`), opens every mount up front through its own

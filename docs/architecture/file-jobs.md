@@ -200,7 +200,7 @@ What the user's conflict policy, answer or skipped name leaves out in a first, u
 the plan says: with the policy `skip`, a copy that is skipped and a later delete of its source remove
 the source, although the target holds another file. Resumed or retried, the same plan keeps it.
 
-Limits: an item a later step moved elsewhere is not followed, nor is the same item named through
+Limits: an item a later step moved elsewhere is followed only for a lost copy (above), and never the same item named through
 another root or a link. A `writeFile` names no source, so its skip protects nothing. An edit of a finished
 copy that keeps its size and its time (within 2 s) is not seen. When a plan copies a copy and deletes both
 sources, a lost second copy is not made again from the first source; what is left of the sources is kept.
