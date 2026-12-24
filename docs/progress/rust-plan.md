@@ -41,7 +41,8 @@ contracts, would need a second model of the plugin input, error details and form
 conversion at each boundary. It is no layer and has no I/O.
 
 Development only: `proptest`, `tempfile` and `insta`. The in-memory fakes of the ports are in
-`fdash-application` behind the feature `testing`.
+`fdash-application` behind the feature `testing`; the crate is its own development dependency, because its
+integration tests need that feature.
 
 - `fdash_adapters::server` holds the persistence adapters. `fdash-job-runtime` must not name it (one
   writer, principle 5).
@@ -69,8 +70,8 @@ Development only: `proptest`, `tempfile` and `insta`. The in-memory fakes of the
 - The rules of section 7 that need no compiler are TypeScript tests in `tooling/architecture`, and so
   is the check that generated files are fresh. They run in today's Vitest without Rust.
 - CI: a job `rust` on Linux and Windows (the whole check; `cargo-deny` on Linux, for the targets
-  named in `rust/deny.toml`), and with step 7 a job that runs the conformance suite (section 8) against
-  both cores. `rust-core` is added to the
+  named in `rust/deny.toml`), and a job that runs the conformance suite (section 8), against the
+  Node core until D adds the Rust core to its list. `rust-core` is added to the
   branches that start CI. The required job `ci` waits for them.
 - Release profile: `lto = "thin"`, `codegen-units = 1`, `panic = "unwind"`, symbols stripped. A panic
   must unwind so that one failed request does not end the server.
@@ -164,9 +165,11 @@ The feature sets stand in `rust/Cargo.toml`. `cargo-deny` 0.22.3 passes for the 
 
 ## 5. Processes
 
-One executable, `fdash-server`. Without arguments it is the server; `fdash-server worker
---fdash-job=<id>` is a job worker, also the one that cleans up. The worker mode starts no async runtime
-and opens no database.
+One executable, `fdash-server`. Without arguments it is the server; with `--fdash-job=<id>` alone, as the
+pools of both cores start it, it is a job worker, also the one that cleans up. The worker mode starts no
+async runtime and opens no database. The parts of the installation are looked for beside the executable;
+`FDASH_APP_DIR` names another folder, for a core that runs from cargo's folder. The other variables are
+those of the Node core.
 
 **One link for every child: Node's IPC channel**, as `child_process` speaks it, plus the two byte
 pipes of ADR-0014 with the same frames. Reasons: the plugin host needs it anyway, and with it the
@@ -287,7 +290,8 @@ these rules from the foundation, on `rust-core` only.
    changes, drafts and templates, uploads, downloads, forms. When a function gets new vectors, change
    its conditions by hand and see that the test fails: random inputs miss rare cases.
 2. **Conformance suite.** `tooling/conformance`, Vitest over HTTP and WebSocket against a started core:
-   `pnpm test:conformance --core node|rust`. Every case runs against both. A case that only one core
+   `pnpm test:conformance --core node|rust`, and `--worker rust` for the Node server with the Rust worker
+   (docs/testing.md). Every case runs against both. A case that only one core
    passes is a bug in one of them or a line in ADR-0040.
 3. **Today's process tests and the e2e suite**, with the executable exchanged.
 
@@ -332,28 +336,38 @@ In this order, each a commit that passes `pnpm check`:
    `parseStepRef` of `perf/fs-calls` follow with the merge of that branch.
 4. **Ports:** every interface of `packages/application/src/ports/` as a trait, plus `BlockingVfs` and
    `TaskSpawner`, with the promises of the TypeScript comments. Async ports use `async-trait`, because
-   they are used as `Arc<dyn Port>`. Fakes of all of them behind `testing`.
+   they are used as `Arc<dyn Port>`. Fakes of all of them behind `testing`. Where Rust has a better
+   form than a translation, the port has it:
+   - `CancelSource` and `CancelSignal` instead of `AbortSignal`; events of a worker and of a link come
+     through a receiver, not through listeners;
+   - what must be given back is a guard that does it when dropped (`Watch`, `PluginLease`);
+   - the worker uses `BlockingVfs`, `BlockingRoots` and a blocking `HttpClient`, the server the async ports;
+   - `Entry` has no `name`: it is `path.name()`. The wire codec gives a root folder the empty name;
+   - `call` of `PluginHosts` is typed by the export (`ListMount` answers a listing), so no answer is cast.
 5. **Use case signatures:** the input, output and constructor of each use case in its final file, with
-   a body that returns `UNSUPPORTED`. A test lists the bodies still missing; each package shortens
-   the list. This lets D work beside B and C.
+   a body that returns `UNSUPPORTED` (`not_ported`). A test compares the bodies still missing with two
+   lists, one for B and one for C (`application/tests/not_ported_lists/`); each package shortens its own.
+   This lets D work beside B and C. All use cases share one `UseCaseDeps`; `testing::TestCore` fills it with
+   fakes. `GetRoot` and `StatEntry` are ported and show the form.
 6. **`fdash-os`: starting a child and the link** on Linux and Windows, proven by a test against today's
    plugin host including bytes in both directions, and by an echo worker under the Node server.
    This is the riskiest part, so it is not left to a package.
 7. **`fdash-server`** that reads its mode and environment and ends cleanly, and
-   `tooling/conformance` with the harness and one case (health) that passes with the Node core.
+   `tooling/conformance` with the harness and one case (health) that passes with the Node core. Also the
+   empty modules of all packages, so that none of them edits a `lib.rs`.
 
 Done when: `pnpm check` passes on Windows and Linux, no port or shared type is missing in the lists of
 the packages below, and an agent can start each package without editing another one's files.
 
 ### Parallel packages (after F)
 
-| Package                        | Owns (in `rust/crates/`)                                                                                                                                                                                                     | Builds on                                           | Done when                                                                                                                                                                     |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A Files and worker**         | `os/src/fs/`, `adapters/src/vfs/`, `job-runtime/src/executor/`, `job-runtime/src/worker_runtime/`, `server/src/worker/`                                                                                                      | `BlockingVfs`, worker messages, link                | Translated vfs and executor tests and the kill matrix pass on Linux and Windows; the process tests of `apps/server/src/jobs` pass with the Rust worker under the Node server  |
-| **B Storage and plugin logic** | `adapters/src/server/` (SQLite, JSON files, plans), `adapters/src/config/`, `adapters/src/renditions/`, `application/src/plugins/`, `application/src/renditions/`, use cases for plugins, settings, user data and renditions | repository ports, `PluginHostPool` fake             | Translated tests pass; a database and user files written by the Node core of the same version are read, and the other way round                                               |
-| **C Jobs and files logic**     | `application/src/jobs/`, `mounts/`, `idempotency/`, use cases for files, plans, drafts, jobs, uploads, downloads and restart, `createUseCases` with the access probes                                                        | `JobRepository`, `WorkerPool`, `RootRegistry` fakes | Translated tests pass, with the coordinator's order and restart tests; every use case has its deny-all probe                                                                  |
-| **D API and transport**        | `core-api/` (all, `wire` first), `server/src/http/`, `server/src/ws/`, `server/src/static_files/`, `tooling/conformance/src/`                                                                                                | use case signatures, fakes                          | Every route has its handler, statuses, headers and limits; the conformance cases of D pass against the Node core, and against the Rust core as far as the fakes allow         |
-| **E Processes and plugins**    | `adapters/src/process/`, `adapters/src/plugins/`, `job-runtime/src/plugin_sandbox/`, `job-runtime/src/plugin_task/`, `adapters/src/http/`                                                                                    | `fdash-os` link, plugin messages                    | Pool, supervision, orphans and hosts pass their translated tests with the real plugin host; plugin tasks, mounts and downloads run under the Node server with the Rust worker |
+| Package                        | Owns (in `rust/crates/`)                                                                                                                                                                                                                                                                                        | Builds on                                           | Done when                                                                                                                                                                     |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A Files and worker**         | `os/src/fs/`, `adapters/src/vfs/`, `job-runtime/src/executor/`, `job-runtime/src/worker_runtime/`, `server/src/worker/`                                                                                                                                                                                         | `BlockingVfs`, worker messages, link                | Translated vfs and executor tests and the kill matrix pass on Linux and Windows; the process tests of `apps/server/src/jobs` pass with the Rust worker under the Node server  |
+| **B Storage and plugin logic** | `adapters/src/server/` (SQLite, JSON files, also those of plugins, plans), `adapters/src/config/`, `adapters/src/renditions/`, `adapters/src/system/` (clock, ids, log, events, identity), `application/src/plugins/`, `application/src/renditions/`, use cases for plugins, settings, user data and renditions | repository ports, `PluginHostPool` fake             | Translated tests pass; a database and user files written by the Node core of the same version are read, and the other way round                                               |
+| **C Jobs and files logic**     | `application/src/jobs/`, `mounts/` (the resolver and its table exist), `idempotency/`, `restart_coordinator.rs`, use cases for files, plans, drafts, jobs, uploads, downloads and restart, `createUseCases` with the access probes                                                                              | `JobRepository`, `WorkerPool`, `RootRegistry` fakes | Translated tests pass, with the coordinator's order and restart tests; every use case has its deny-all probe                                                                  |
+| **D API and transport**        | `core-api/` (all, `wire` first), `server/src/http/`, `server/src/ws/`, `server/src/static_files/`, `tooling/conformance/src/`                                                                                                                                                                                   | use case signatures, fakes                          | Every route has its handler, statuses, headers and limits; the conformance cases of D pass against the Node core, and against the Rust core as far as the fakes allow         |
+| **E Processes and plugins**    | `adapters/src/process/` (link and launcher exist), `adapters/src/plugins/`, `job-runtime/src/plugin_sandbox/`, `job-runtime/src/plugin_task/`, `adapters/src/http/`                                                                                                                                             | `fdash-os` link, plugin messages                    | Pool, supervision, orphans and hosts pass their translated tests with the real plugin host; plugin tasks, mounts and downloads run under the Node server with the Rust worker |
 
 Order between them:
 
@@ -364,6 +378,11 @@ Order between them:
 - Each package has its own worktree and target folder. `Cargo.toml`, ports, `domain`, `contracts` and
   `lib.rs` module lists belong to F. Who needs a change there makes it in a commit of its own, with
   the reason, and merges it before going on; the main session tells the others.
+- The body of `InvokePluginCommand` (B) calls `checked_plan` and `create_template_draft` of C. C ports these two
+  first and merges them early.
+- B replaces `FakePluginAdmin`, and C `FakeUploadScheduler` and `FakeDownloadScheduler`, in `TestCore` by the real
+  ones where a translated test needs them.
+- The access test of C takes `UseCases` apart without `..`, so a use case without a probe does not compile.
 - E writes the pool against a scripted worker, C the coordinator against the fake pool. Neither waits for
   the other.
 

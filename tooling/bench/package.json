@@ -5,6 +5,18 @@
   "private": true,
   "description": "Black-box core benchmark suite: drives a core only through the HTTP and WebSocket API (docs/benchmarks.md).",
   "type": "module",
+  "exports": {
+    "./core-target": {
+      "@fdash-app/source": "./src/core-target.ts",
+      "types": "./dist/core-target.d.ts",
+      "default": "./dist/core-target.js"
+    },
+    "./free-port": {
+      "@fdash-app/source": "./src/free-port.ts",
+      "types": "./dist/free-port.d.ts",
+      "default": "./dist/free-port.js"
+    }
+  },
   "dependencies": {
     "@fdash-app/contracts": "workspace:*",
     "zod": "4.6.7"

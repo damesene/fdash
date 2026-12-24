@@ -64,6 +64,22 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run test:perf
 
+  conformance:
+    name: Conformance (${{ matrix.core }} core)
+    # The same cases over HTTP and WebSocket against each core (docs/testing.md "Conformance suite"). The
+    # Rust core joins the list when it serves its first route.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [node]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup
+      - run: pnpm run typecheck
+      - run: pnpm run test:conformance --core ${{ matrix.core }}
+
   startup:
     name: Startup time
     runs-on: ubuntu-latest
@@ -255,7 +271,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [static, types, test, perf, startup, e2e, docker, windows, rust]
+    needs: [static, types, test, perf, conformance, startup, e2e, docker, windows, rust]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed

@@ -90,7 +90,9 @@ export default tseslint.config(
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        projectService: { allowDefaultProject: ["vitest.config.ts", "vitest.perf.config.ts"] },
+        projectService: {
+          allowDefaultProject: ["vitest.config.ts", "vitest.perf.config.ts", "vitest.conformance.config.ts"],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },

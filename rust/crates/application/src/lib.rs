@@ -1,8 +1,10 @@
 //! Counterpart of `packages/application/src/index.ts`.
 
 mod events;
+pub mod idempotency;
 mod instance_config;
 mod job_view;
+pub mod jobs;
 pub mod mounts;
 pub mod plugins;
 pub mod ports;

@@ -125,7 +125,8 @@ plugins/           Built-in plugins, same format and SDK as external plugins
 templates/plugin/  Template for new plugins
 tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, architecture tests,
                    Docker entrypoint, runtime staging and image checks (`tooling/docker`), startup
-                   measurement, core benchmark (`tooling/bench`), desktop staging
+                   measurement, core benchmark (`tooling/bench`), conformance suite of the cores
+                   (`tooling/conformance`), desktop staging
                    (`tooling/desktop`), release notes, tag and staged-tree checks (`tooling/release`),
                    icon generation (`tooling/icon`), the preview (`tooling/preview`), WIT code
                    generation and the Rust guest (`tooling/wit-*`), the Wasm test plugin, the check of
@@ -219,6 +220,9 @@ Additional rules:
   every core process, of the shipped bundle (`--runtime tsc`: the `tsc` output; needs `tsc -b`; run
   under the heavy lock; docs/benchmarks.md). Not in
   `pnpm check`; `--smoke` runs in the process suite; `--compare a.json b.json` compares two cores.
+- `pnpm test:conformance --core node|rust`: the cases of `tooling/conformance` over HTTP and WebSocket
+  against a started core, with `--worker rust` the Node server with the Rust worker (needs `tsc -b`;
+  docs/testing.md "Conformance suite"). Not in `pnpm check`; CI runs it.
 - `pnpm dev`: server, worker build watch and web dev server together.
 - `pnpm gen:rust-contracts`: regenerate the Rust types, schema tables and vectors from the zod contracts
   and the domain;

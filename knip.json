@@ -8,8 +8,12 @@
         "tooling/docker/*.{mjs,d.mts}",
         "tooling/startup/*.mjs",
         "tooling/desktop/*.mjs",
-        "rust/crates/*/tests/fixtures/**/*.{js,mjs}"
+        "rust/crates/*/tests/fixtures/**/*.{js,mjs}",
+        "vitest.conformance.config.ts"
       ]
+    },
+    "tooling/conformance": {
+      "entry": ["src/cases/**/*.conformance.ts"]
     },
     "packages/adapters-node": {
       "entry": ["test-fixtures/*.mjs"]
