@@ -45,7 +45,7 @@ Windows"; never to hide a failure.
 | `web`        | apps/web and ui-kit in a simulated DOM                                 | happy-dom                    |
 | `node`       | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite            |
 | `process`    | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first               |
-| `perf`       | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first               |
+| `perf`       | tests with a time limit, of both cores, serially (see "Timing tests")  | `tsc -b`, cargo              |
 | startup      | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium             |
 | conformance  | `pnpm test:conformance`: the same cases against each core (see below)  | `tsc -b` first               |
 | bench        | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first               |
@@ -325,6 +325,12 @@ Tests that assert a time limit (for example the 10,000-entry listing under 500 m
 loosen a limit to make such a test pass. Large read-only fixtures (the 10,000 empty files) are built
 once under `.test-tmp/fixtures/` by `persistentEmptyFiles` and reused by later runs, so repeated
 runs do not write thousands of files each time; delete the folder to rebuild them.
+
+The timing tests of the Rust core stand in modules or files named `timing` and are `#[ignore]`d, so
+`cargo test` skips them. `tooling/rust/perf.mjs`, the second part of `pnpm test:perf`, runs them one at
+a time in the cargo profile `timing` (the release build without its slow link step) and shows the
+measured values. Like `pnpm check:rust` it answers at once while no Rust input changed, unless it gets
+`--always` (CI), and fails without cargo.
 
 ## Startup measurement
 

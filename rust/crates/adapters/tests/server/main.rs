@@ -17,6 +17,7 @@ mod node_state;
 mod plugin_data;
 mod plugin_settings;
 mod plugin_state;
+mod timing;
 mod user_data;
 mod user_settings;
 

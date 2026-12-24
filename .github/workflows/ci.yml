@@ -57,12 +57,19 @@ jobs:
   perf:
     name: Timing tests (serial)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The Rust core is built with optimisations, which no other job leaves in the cache.
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+      CARGO_INCREMENTAL: 0
+      CARGO_DENY_VERSION: 0.22.3
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
-      - run: pnpm run test:perf
+      - uses: ./.github/actions/rust
+      # The argument reaches the last command, the timing tests of the Rust core.
+      - run: pnpm run test:perf --always
 
   conformance:
     name: Conformance (${{ matrix.core }} core, ${{ matrix.worker }} worker${{ matrix.oldest && ', oldest Node' || '' }})

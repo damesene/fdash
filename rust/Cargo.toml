@@ -103,3 +103,10 @@ lto = "thin"
 # A panic must unwind, so that one failed request does not end the server.
 panic = "unwind"
 strip = "symbols"
+
+# The timing tests (docs/testing.md). Optimised as a release, but without what makes only its build slow.
+[profile.timing]
+inherits = "release"
+codegen-units = 16
+lto = false
+strip = "none"
