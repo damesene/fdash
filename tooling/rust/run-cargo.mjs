@@ -1,19 +1,15 @@
-// What the scripts that run cargo as a step of `pnpm check` share: they run a list of commands, and
-// a pass stores a hash of everything the result depends on, so a run with the same inputs answers at
-// once and work on TypeScript does not wait for Rust. Without cargo they fail: the core of fdash is
-// written in Rust, and a check that skips it proves nothing.
+// What the scripts that run cargo as a step of a check share: they run a list of commands, and answer at
+// once while no input changed since they last passed, so work on TypeScript does not wait for Rust. Without
+// cargo they fail: the core of fdash is written in Rust, and a check that skips it proves nothing.
 //
-// `--always` (CI): the stored hash is ignored.
+// `--always` (CI): the last pass is ignored.
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { unlessPassed } from "../check/unless-passed.mjs";
 import { cargoVersion } from "./cargo.mjs";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
-const workspace = join(root, "rust");
-const always = process.argv.includes("--always");
+const workspace = join(fileURLToPath(new URL("../..", import.meta.url)), "rust");
 
 /** The Node code that Rust tests start: the plugin host and the other ends of the core's links. */
 const NODE_INPUTS = [
@@ -24,36 +20,6 @@ const NODE_INPUTS = [
   "packages/adapters-node/src/process",
   ":(exclude)*.test.ts",
 ];
-
-/** Every file of the workspace that git would commit, new ones included, this script and the Node code. */
-function inputFiles() {
-  const inputs = ["rust", "tooling/rust", ...NODE_INPUTS];
-  const args = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...inputs];
-  const result = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  return result.status === 0 ? result.stdout.split("\0").filter((name) => name !== "") : undefined;
-}
-
-/** A hash of the toolchain and the inputs; undefined when they cannot be listed (no git). */
-function inputHash(version) {
-  const files = inputFiles();
-  if (files === undefined) return undefined;
-  const hash = createHash("sha256").update(version);
-  for (const name of [...new Set(files)].sort()) {
-    hash.update(`\0${name}\0`);
-    // A deleted file is still listed until the deletion is staged.
-    hash.update(readOptional(join(root, name)) ?? "deleted");
-  }
-  return hash.digest("hex");
-}
-
-function readOptional(path) {
-  try {
-    return readFileSync(path);
-  } catch (error) {
-    if (error.code === "ENOENT") return undefined;
-    throw error;
-  }
-}
 
 /** The exit code of the first command that fails, 0 when all pass. */
 function runAll(commands) {
@@ -69,27 +35,15 @@ function runAll(commands) {
   return 0;
 }
 
-/**
- * Runs cargo with each of `commands` and sets the exit code of this process. `name` is the folder of the
- * stored hash.
- */
-export function runCargo(name, commands) {
-  process.exitCode = checked(join(root, "node_modules", ".cache", name, process.platform), commands);
-}
-
-function checked(passFile, commands) {
-  const version = cargoVersion();
-  if (version === undefined) return 1;
-  const hash = inputHash(version);
-  if (!always && hash !== undefined && readOptional(passFile)?.toString("utf8") === hash) {
-    process.stdout.write("Rust inputs are the same as in the last pass\n");
-    return 0;
-  }
-  const code = runAll(commands);
-  // The inputs as they were when the run began: a change during it is checked by the next run.
-  if (code === 0 && hash !== undefined) {
-    mkdirSync(dirname(passFile), { recursive: true });
-    writeFileSync(passFile, hash);
-  }
-  return code;
+/** Runs cargo with each of `commands` and sets the exit code of this process. `name` tells the checks apart. */
+export async function runCargo(name, commands) {
+  process.exitCode =
+    cargoVersion() === undefined
+      ? 1
+      : await unlessPassed({
+          name,
+          paths: ["rust", "tooling/rust", ...NODE_INPUTS],
+          always: process.argv.includes("--always"),
+          run: () => runAll(commands),
+        });
 }
