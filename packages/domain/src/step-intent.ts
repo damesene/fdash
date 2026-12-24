@@ -35,9 +35,15 @@ export interface StepIntent {
   readonly emptied?: true;
   /**
    * The copy of a moved file is at the target and on disk, only the source was left to remove: what
-   * looks like the source there is the copy, also when the target held a `lookalike` before.
+   * looks like the source there is the copy, also when the target held a `lookalike` before. Recorded
+   * only for a `lookalike` or a `weak` intent.
    */
   readonly copied?: true;
+  /**
+   * An equal file number and creation time do not prove the source: once it has gone, a new file under
+   * its name may have both (`mayRepeat`). Judged when the intent is made.
+   */
+  readonly weak?: true;
 }
 
 /** A step about to begin: recorded before anything changes, replaced when the step ends. */
@@ -98,12 +104,47 @@ export function itemMark(entry: Entry): ItemMark {
   };
 }
 
-/** The intent to take `source` to a target where `replaced` stands now (`undefined`: nothing). */
-export function stepIntent(source: Entry, replaced: Entry | undefined): StepIntent {
+/** The intent, made at `now`, to take `source` to a target where `replaced` stands (`undefined`: nothing). */
+export function stepIntent(source: Entry, replaced: Entry | undefined, now: number): StepIntent {
   const mark = itemMark(source);
-  return replaced !== undefined && looksLike(mark, replaced)
-    ? { source: mark, lookalike: true }
-    : { source: mark };
+  return {
+    source: mark,
+    ...(replaced !== undefined && looksLike(mark, replaced) ? { lookalike: true } : {}),
+    ...(mayRepeat(source.born, now) ? { weak: true } : {}),
+  };
+}
+
+const NS_PER_MS = 1_000_000n;
+/** An item created longer ago than this got its time in an earlier step of any filesystem's clock. */
+const FRESH_MS = 2_000;
+/** The precision of creation times on FAT and exFAT. */
+const COARSE_NS = 10n * NS_PER_MS;
+
+/**
+ * Whether a new item may get the creation time `born` of one that goes away after `now`:
+ * - it was created just now (or in the future, by a wrong clock), so both may fall into one step of the
+ *   filesystem's clock;
+ * - it is a whole number of 10 ms, as every one on FAT and exFAT is. There Windows gives a new file the
+ *   creation time of the one that had its name up to 15 s before, and FAT numbers files by their place
+ *   in the folder. Elsewhere a time is that round only by chance or because a program set it.
+ */
+function mayRepeat(born: string | undefined, now: number): boolean {
+  if (born === undefined) return false;
+  if (!/^\d+$/.test(born)) return true;
+  const time = BigInt(born);
+  return time % COARSE_NS === 0n || time > BigInt(Math.floor(now) - FRESH_MS) * NS_PER_MS;
+}
+
+/**
+ * Whether the item at the source's path may be another one although its number and creation time are
+ * those of the marked item: the mark is `weak`, and the marked item may have gone to `target`. That is
+ * so when its copy was recorded as made, or when the item at the target has its creation time, which a
+ * rename keeps. Ask it only of a source that no longer is as it was marked, or of one whose contents
+ * differ from what is at the target.
+ */
+export function mayHaveGone(intent: StepIntent, target: Entry): boolean {
+  if (intent.weak !== true) return false;
+  return intent.copied === true || (target.born !== undefined && target.born === intent.source.born);
 }
 
 /**

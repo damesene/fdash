@@ -192,6 +192,7 @@ export {
   itemMark,
   looksCopied,
   mayBeOtherItem,
+  mayHaveGone,
   type RecordedOutcome,
   type RecordedStep,
   type StepIntent,

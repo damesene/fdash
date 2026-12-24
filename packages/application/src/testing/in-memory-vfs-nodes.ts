@@ -96,8 +96,9 @@ export function bornOf(
 }
 
 /** Gives `node` the number another one had, as a filesystem does with the number of a deleted file. */
-export function reuseIdentity(node: Node, identity: string): void {
+export function reuseIdentity(node: Node, identity: string, born?: string): void {
   identities.set(node, identity);
+  if (born !== undefined) births.set(node, born);
 }
 
 /** Bytes of file content in the tree below `node`. */

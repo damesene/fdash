@@ -3,6 +3,7 @@ import {
   type Entry,
   err,
   mayBeOtherItem,
+  mayHaveGone,
   ok,
   type Result,
   type StepRef,
@@ -39,8 +40,10 @@ export async function finishResumed(
     if (!same.ok) return same;
     if (!same.value.same) {
       // A new item of the same size and time under the old name does not replace what was taken.
-      if (mode === "copy" || !mayBeOtherItem(started.intent.source, remaining.source)) return undefined;
-      other = true;
+      if (mode === "copy") return undefined;
+      const { intent } = started;
+      other = mayBeOtherItem(intent.source, remaining.source) || mayHaveGone(intent, remaining.copy);
+      if (!other) return undefined;
     }
   }
   if (other) {

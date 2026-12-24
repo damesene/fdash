@@ -99,6 +99,9 @@ item, its `intent`, so the worker sees whether the result is still there.
 Worker protocol 14 (2026-12-24): the source of an intent may carry `bornUncertain` (its creation time may
 be its change time), and a job of a `cleanup` may carry `unbounded` (no limit on the entries looked at).
 
+Worker protocol 15 (2026-12-24): an intent may carry `weak` (an equal file number and creation time do not
+prove its source, docs/architecture/file-jobs.md).
+
 Worker protocol 12 (2026-12-24): each job of a `cleanup` carries `files`, partial files to remove by
 their exact paths.
 

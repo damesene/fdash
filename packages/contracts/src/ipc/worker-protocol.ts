@@ -22,7 +22,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 14;
+export const WORKER_PROTOCOL_VERSION = 15;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -78,6 +78,7 @@ const StepIntentSchema = z.object({
   lookalike: z.literal(true).optional(),
   emptied: z.literal(true).optional(),
   copied: z.literal(true).optional(),
+  weak: z.literal(true).optional(),
 });
 
 /** What earlier attempts recorded about a step (domain `RecordedStep`). */
