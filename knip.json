@@ -13,7 +13,7 @@
       ]
     },
     "tooling/conformance": {
-      "entry": ["src/cases/**/*.conformance.ts"]
+      "entry": ["src/cases/**/*.conformance.ts", "plugins/*/server.js"]
     },
     "packages/adapters-node": {
       "entry": ["test-fixtures/*.mjs"]
