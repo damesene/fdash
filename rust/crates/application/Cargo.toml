@@ -24,6 +24,10 @@ tokio = { workspace = true, features = ["sync"] }
 name = "fakes"
 required-features = ["testing"]
 
+[[test]]
+name = "use_cases"
+required-features = ["testing"]
+
 [dev-dependencies]
 fdash-application = { workspace = true, features = ["testing"] }
 proptest.workspace = true

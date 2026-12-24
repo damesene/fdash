@@ -1,0 +1,104 @@
+//! Counterpart of `packages/application/src/use-cases/`: one struct per use case, with `execute`.
+//! They share one `UseCaseDeps`. `GetRoot` and `StatEntry` show the form of a ported one.
+
+/// A use case that needs nothing but the shared dependencies: its struct and its constructor.
+macro_rules! use_case {
+    ($(#[$meta:meta])* $name:ident) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone)]
+        pub struct $name {
+            deps: std::sync::Arc<crate::use_cases::UseCaseDeps>,
+        }
+
+        impl $name {
+            pub(super) fn new(deps: &std::sync::Arc<crate::use_cases::UseCaseDeps>) -> Self {
+                let deps = std::sync::Arc::clone(deps);
+                Self { deps }
+            }
+        }
+    };
+}
+
+mod catalog;
+mod create_upload_job;
+mod deps;
+mod download_jobs;
+mod drafts;
+mod file_hints;
+mod get_root;
+mod get_settings;
+mod job_control;
+mod job_queries;
+mod list_directory;
+mod list_roots;
+mod mounts;
+mod not_ported;
+mod pending_plans;
+mod plan_checks;
+mod plugin_columns;
+mod plugin_commands;
+mod plugin_forms;
+mod plugin_packages;
+mod plugin_pages;
+mod plugin_settings;
+mod plugins;
+mod prepare_plan;
+mod read_access;
+mod read_content;
+mod read_rendition;
+mod restart;
+mod retry_job;
+mod send_upload_file;
+mod start_draft;
+mod stat_entry;
+mod submit_plan;
+mod template_drafts;
+mod update_settings;
+mod upload_file;
+mod user_data_store;
+
+pub use catalog::UseCases;
+pub use create_upload_job::{CreateUploadJob, CreateUploadOutcome};
+pub use deps::{UseCaseDeps, UseCaseLimits};
+pub use download_jobs::{CreateDownloadJob, DownloadRequest, OpenDownload};
+pub use drafts::{AddToDraft, CreateDraft, PasteDraft};
+pub use file_hints::{
+    FileHint, FileHintRequest, GetFileHints, MAX_FILE_HINTS, ProbedType, RenditionFacts,
+    RenditionHint, RenditionLink,
+};
+pub use get_root::GetRoot;
+pub use get_settings::GetSettings;
+pub use job_control::{AnswerJob, CancelJob, ClearFinishedJobs, DiscardJob, ResumeJob};
+pub use job_queries::{GetJob, ListJobs};
+pub use list_directory::{ListDirectory, ListDirectoryOptions};
+pub use list_roots::ListRoots;
+pub use mounts::{ListMountProviders, MountProviderChoice, MountProviderChoices, OpenMount};
+pub(crate) use not_ported::not_ported;
+pub use pending_plans::{DiscardPlan, GetPlan};
+pub use plugin_columns::{ComputePluginColumn, MAX_COLUMN_BATCH, PluginColumnValue};
+pub use plugin_commands::{GetJobReport, InvokePluginCommand, PluginCommandOutcome};
+pub use plugin_forms::{CancelPluginForm, PluginFormView, SubmitPluginForm};
+pub use plugin_packages::{
+    CancelPluginChange, ConfirmPluginInstall, PluginChange, RemovePlugin, StagePluginInstall,
+};
+pub use plugin_pages::{
+    CreateFileUrl, FILE_URL_SECONDS, FileUrlGrant, ReadContentByCapability, ReadPluginAsset,
+};
+pub use plugin_settings::{
+    GetPluginSettings, PluginSettingsPatch, PluginSettingsView, UpdatePluginSettings,
+};
+pub use plugins::{DisablePlugin, EnablePlugin, ListPlugins, PluginList};
+pub use prepare_plan::{PlanRequest, PreparePlan};
+pub use read_content::{ChooseRange, ContentRange, FileContent, ReadContent};
+pub use read_rendition::{ReadRendition, RenditionContent};
+pub use restart::{CancelRestart, GetRestartState, RequestRestart};
+pub use retry_job::RetryJob;
+pub use send_upload_file::SendUploadFile;
+pub use start_draft::StartDraft;
+pub use stat_entry::StatEntry;
+pub use submit_plan::SubmitPlan;
+pub use update_settings::UpdateSettings;
+pub use upload_file::{UploadConflict, UploadFile, UploadRequest};
+pub use user_data_store::{
+    DeleteUserDataItem, GetUserData, SaveUserDataItem, SaveUserDocument, UserDataContent,
+};

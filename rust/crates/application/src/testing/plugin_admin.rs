@@ -1,0 +1,187 @@
+//! No counterpart: the Node tests use a real `PluginManager`; here tests that do not look at it need
+//! none.
+
+use std::fmt;
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use fdash_domain::{
+    DomainError, DomainErrorCode, Plugin, PluginSource, PluginStatus, UserIdentity,
+};
+
+use super::Recording;
+use super::recording::lock;
+use crate::plugins::{
+    PluginAdmin, PluginHosts, PluginLease, PluginManifestInfo, PluginOperationDeclaration,
+    PluginPages, PluginView, VfsProviderDeclaration,
+};
+use crate::ports::{PluginGuestAnswer, PluginGuestCall, PluginRegistry};
+
+fn error(code: DomainErrorCode, message: &str, plugin_id: &str) -> DomainError {
+    DomainError::new(code, message).with_details([("pluginId", plugin_id.into())])
+}
+
+/// An enabled plugin with what `manifest` says of it and no contributions; a test sets those it needs.
+pub fn test_plugin(manifest: PluginManifestInfo) -> PluginView {
+    PluginView {
+        plugin: Plugin {
+            id: manifest.id,
+            version: manifest.version,
+            source: PluginSource::Builtin,
+            status: PluginStatus::Enabled,
+            reason: None,
+        },
+        name: manifest.name,
+        description: manifest.description,
+        permissions: manifest.permissions,
+        pending: None,
+        pending_error: None,
+        commands: Vec::new(),
+        categories: Vec::new(),
+        capabilities: Vec::new(),
+        viewers: Vec::new(),
+        file_types: Vec::new(),
+        downloads: Vec::new(),
+        settings: None,
+        columns: Vec::new(),
+        vfs_providers: Vec::new(),
+        renditions: Vec::new(),
+    }
+}
+
+/// Plugins as a test sets them up. Enabling and disabling changes their status.
+#[derive(Debug, Default)]
+pub struct FakePluginAdmin {
+    pub plugins: Mutex<Vec<PluginView>>,
+    pub providers: Mutex<Vec<VfsProviderDeclaration>>,
+    pub operations: Mutex<Vec<PluginOperationDeclaration>>,
+    pub pages: Mutex<Vec<PluginPages>>,
+}
+
+impl FakePluginAdmin {
+    fn change(
+        &self,
+        id: &str,
+        change: impl FnOnce(Plugin) -> Result<Plugin, DomainError>,
+    ) -> Result<Arc<PluginView>, DomainError> {
+        let mut plugins = lock(&self.plugins);
+        let found = plugins
+            .iter_mut()
+            .find(|view| view.plugin.id.as_str() == id);
+        let view = found.ok_or_else(|| error(DomainErrorCode::NotFound, "Unknown plugin", id))?;
+        view.plugin = change(view.plugin.clone())?;
+        Ok(Arc::new(view.clone()))
+    }
+}
+
+#[async_trait]
+impl PluginRegistry for FakePluginAdmin {
+    async fn list(&self) -> Result<Vec<Arc<PluginView>>, DomainError> {
+        let plugins = lock(&self.plugins);
+        Ok(plugins.iter().cloned().map(Arc::new).collect())
+    }
+
+    async fn get(&self, id: &str) -> Result<Arc<PluginView>, DomainError> {
+        self.change(id, Ok)
+    }
+
+    async fn vfs_providers(&self) -> Result<Vec<VfsProviderDeclaration>, DomainError> {
+        Ok(lock(&self.providers).clone())
+    }
+
+    async fn operations(&self) -> Result<Vec<PluginOperationDeclaration>, DomainError> {
+        Ok(lock(&self.operations).clone())
+    }
+}
+
+#[async_trait]
+impl PluginAdmin for FakePluginAdmin {
+    async fn enable(&self, id: &str) -> Result<Arc<PluginView>, DomainError> {
+        self.change(id, Plugin::enable)
+    }
+
+    async fn disable(&self, id: &str) -> Result<Arc<PluginView>, DomainError> {
+        self.change(id, |plugin| Ok(plugin.disable()))
+    }
+
+    async fn pages(&self, id: &str) -> Result<PluginPages, DomainError> {
+        let pages = lock(&self.pages);
+        let found = pages.iter().find(|pages| pages.plugin_id == id);
+        found
+            .cloned()
+            .ok_or_else(|| error(DomainErrorCode::NotFound, "No pages", id))
+    }
+
+    async fn refresh_pending(&self) {}
+}
+
+type Behaviour = Arc<
+    dyn Fn(&str, PluginGuestCall, &UserIdentity) -> Result<PluginGuestAnswer, DomainError>
+        + Send
+        + Sync,
+>;
+
+/// Plugin code played by the test. Without [`FakePluginHosts::answer_with`] every call is
+/// `PLUGIN_ERROR`.
+#[derive(Default)]
+pub struct FakePluginHosts {
+    pub stopped: Recording<String>,
+    pub recycled: Recording<String>,
+    behaviour: Mutex<Option<Behaviour>>,
+}
+
+impl FakePluginHosts {
+    pub fn answer_with(
+        &self,
+        behaviour: impl Fn(
+            &str,
+            PluginGuestCall,
+            &UserIdentity,
+        ) -> Result<PluginGuestAnswer, DomainError>
+        + Send
+        + Sync
+        + 'static,
+    ) {
+        *lock(&self.behaviour) = Some(Arc::new(behaviour));
+    }
+}
+
+impl fmt::Debug for FakePluginHosts {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("FakePluginHosts")
+            .finish_non_exhaustive()
+    }
+}
+
+#[async_trait]
+impl PluginHosts for FakePluginHosts {
+    async fn call_export(
+        &self,
+        plugin_id: &str,
+        call: PluginGuestCall,
+        caller: &UserIdentity,
+    ) -> Result<PluginGuestAnswer, DomainError> {
+        let behaviour = lock(&self.behaviour).clone();
+        match behaviour {
+            Some(behaviour) => behaviour(plugin_id, call, caller),
+            None => Err(error(
+                DomainErrorCode::PluginError,
+                "No plugin hosts in this test",
+                plugin_id,
+            )),
+        }
+    }
+
+    fn lease(&self, _: &str) -> PluginLease {
+        PluginLease::none()
+    }
+
+    async fn stop(&self, plugin_id: &str) {
+        self.stopped.push(plugin_id.to_owned());
+    }
+
+    async fn recycle(&self, plugin_id: &str) {
+        self.recycled.push(plugin_id.to_owned());
+    }
+}

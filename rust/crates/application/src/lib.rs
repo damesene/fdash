@@ -7,6 +7,7 @@ pub mod mounts;
 pub mod plugins;
 pub mod ports;
 mod questions;
+pub mod renditions;
 mod restart;
 mod settings;
 #[cfg(any(test, feature = "testing"))]
@@ -16,6 +17,7 @@ mod settings;
     reason = "a test ends where its own setup is wrong"
 )]
 pub mod testing;
+pub mod use_cases;
 
 pub use events::{CoreEvent, MountsClosedReason};
 pub use instance_config::{InstanceConfig, JobsConfig, PlansConfig, PluginsConfig, UploadsConfig};
