@@ -14,28 +14,37 @@ const CARGO_ABOUT = "cargo-about@0.9.3";
 
 /** Fills `.test-tmp/rust-core` and answers its path. */
 export async function stageRustCore(repo) {
-  const cargo = (...args) => execFileSync("cargo", args, { cwd: join(repo, "rust"), stdio: "inherit" });
+  const run = (command, args, output = "inherit") =>
+    execFileSync(command, args, {
+      cwd: join(repo, "rust"),
+      stdio: ["ignore", output, "inherit"],
+      encoding: "utf8",
+    });
   const executable = await buildRelease(repo);
-  const out = await emptyOutputFolder(".test-tmp/rust-core", repo);
+  const out = await emptyOutputFolder(join(repo, ".test-tmp/rust-core"), repo);
   copyFileSync(executable, join(out, basename(executable)));
 
   const tools = join(repo, ".test-tmp/cargo-about");
   const about = join(tools, "bin", process.platform === "win32" ? "cargo-about.exe" : "cargo-about");
-  if (!existsSync(about)) cargo("install", "--locked", "--root", tools, "--features", "cli", CARGO_ABOUT);
+  if (!existsSync(about)) {
+    run("cargo", ["install", "--locked", "--root", tools, "--features", "cli", CARGO_ABOUT]);
+  }
   const texts = join(out, "THIRD-PARTY-LICENSES-RUST.md");
   const manifest = "crates/server/Cargo.toml";
-  execFileSync(
-    about,
-    ["generate", "--locked", "--fail", "--manifest-path", manifest, "--output-file", texts, "about.hbs"],
-    { cwd: join(repo, "rust"), stdio: "inherit" },
-  );
-  const sysroot = execFileSync("rustc", ["--print", "sysroot"], {
-    cwd: join(repo, "rust"),
-    encoding: "utf8",
-  });
+  run(about, [
+    "generate",
+    "--locked",
+    "--fail",
+    "--manifest-path",
+    manifest,
+    "--output-file",
+    texts,
+    "about.hbs",
+  ]);
+  const sysroot = run("rustc", ["--print", "sysroot"], "pipe").trim();
   mkdirSync(join(out, "licenses"));
   copyFileSync(
-    join(sysroot.trim(), "share/doc/rust/COPYRIGHT-library.html"),
+    join(sysroot, "share/doc/rust/COPYRIGHT-library.html"),
     join(out, "licenses/rust-standard-library.html"),
   );
   return out;
