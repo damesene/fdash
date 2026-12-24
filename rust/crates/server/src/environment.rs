@@ -58,6 +58,17 @@ impl Environment {
         &self.0
     }
 
+    /// What the core of the desktop app may see: of fdash's own variables only the log level. Roots and
+    /// everything else are the file's, and where things are the app says.
+    pub(crate) fn for_desktop(&self) -> Self {
+        let is_kept = |name: &OsStr| {
+            let name = name.to_string_lossy().to_ascii_uppercase();
+            !name.starts_with("FDASH_") || name == "FDASH_LOG_LEVEL"
+        };
+        let kept = self.0.iter().filter(|(name, _)| is_kept(name));
+        Self(kept.cloned().collect())
+    }
+
     /// Whether answers are checked against the contracts before they leave: in debug builds, or with
     /// `FDASH_VALIDATE_RESPONSES=1`.
     pub(crate) fn validates_responses(&self) -> bool {
@@ -203,6 +214,18 @@ mod tests {
         let path = join_paths([Path::new("/none"), folder.path()]).unwrap();
         let environment = Environment::new([("PATH".into(), path)]);
         assert_eq!(environment.node(), node);
+    }
+
+    #[test]
+    fn leaves_the_desktop_app_only_the_log_level() {
+        let given = [
+            ("FDASH_LOG_LEVEL", "debug"),
+            ("FDASH_ROOTS", "x"),
+            ("PATH", "p"),
+        ];
+        let left = environment(&given).for_desktop();
+        let names: Vec<_> = left.variables().iter().map(|(name, _)| name).collect();
+        assert_eq!(names, ["FDASH_LOG_LEVEL", "PATH"]);
     }
 
     #[test]
