@@ -33,7 +33,7 @@ section 9). Memory is private memory on Windows and PSS on Linux.
 - Only the totals of memory compare, because shared pages move between Electron and the core.
 - The app gets larger with the Rust core, not smaller.
 
-**The server cores**, with `pnpm bench:core --matrix` on the same machine on 2026-12-24
+**The server cores**, with `pnpm bench:core --matrix` on one machine on 2026-12-24
 ([results and how to read them](../benchmarks/cores-2026-12-24/README.md)). Medians; in brackets the ratio to Node, below 1 is less.
 
 With the same work as Node, so with response validation on (3 rounds;
