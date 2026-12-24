@@ -79,13 +79,23 @@ The limits above are Node's permission model, and Node calls it a seat belt, not
 hostile code. A JavaScript plugin runs with the rights of the user fdash runs as, so **install only
 plugins you trust**.
 
-- Signals: the permission model does not cover them. fdash takes `process.kill` and what lies under it
-  (`process._kill`, `process._debugProcess`) away before a plugin is loaded; a call throws an error with the
-  code `ERR_ACCESS_DENIED`. `process.exit` still ends the plugin's own process. This is hardening inside the
-  JavaScript realm the plugin shares with its host, no security boundary: it stops a plugin that tries, not
-  one that finds a flaw in Node.
-- A worker thread has a `process.kill` of its own. Only fdash's renditions plugin may start threads (see
-  `wasm.threads` below), so only its code could use that.
+- Node: plugins need Node 26.15.0 or newer. On an older one, whose permission model has known gaps, the host loads
+  no plugin and says so.
+- SQLite: there is no `node:sqlite` in a plugin's process, not even for a database in memory
+  (`ERR_UNKNOWN_BUILTIN_MODULE`). Until Node 26.15.1 it opened any file past the permission model. Keep data with
+  `ctx.kv` instead.
+- What the permission model does not cover, fdash takes away before a plugin is loaded; a call throws an error
+  with the code `ERR_ACCESS_DENIED`:
+  - signals: `process.kill` and what lies under it (`process._kill`, `process._debugProcess`), and
+    `os.setPriority`. `process.exit` still ends the plugin's own process;
+  - `v8.setFlagsFromString`, because some flags make V8 write files wherever they say;
+  - `process.binding` and `process._linkedBinding`. In the desktop app, whose plugins run on Electron's Node, the
+    latter leads to modules that start programs and move files.
+
+  This is hardening inside the JavaScript realm the plugin shares with its host, no security boundary: it stops a
+  plugin that tries, not one that finds a flaw in Node, V8 or Electron.
+- A worker thread has a `process` of its own, with all of these but the V8 flags. Only fdash's renditions plugin
+  may start threads (see `wasm.threads` below), so only its code could use that.
 - A link inside a plugin's folder is followed when the plugin reads it, wherever it leads. A plugin cannot
   create one, and fdash refuses packages with links, so only a link you put there yourself matters.
 - A WebAssembly plugin has none of these calls: it reaches only what it imports, the host interfaces of

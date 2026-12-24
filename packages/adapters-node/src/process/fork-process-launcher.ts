@@ -73,12 +73,19 @@ function startChild(spec: ProcessSpec, options: CommonOptions & { detached: bool
   return spawn(spec.entry, [...runtimeArgs, ...args], { ...options, serialization: "json", stdio: STDIO });
 }
 
+/**
+ * What a process under the permission model does without, whatever its Node does about it: SQLite opens files
+ * by itself (refused only since Node 26.15.1), and V8 writes some when its flags change.
+ */
+const WITHHELD_ARGS = ["--no-experimental-sqlite", "--freeze-flags-after-init"] as const;
+
 export function permissionArgs(permissions: ProcessPermissions | undefined): string[] {
   if (permissions === undefined) {
     return [];
   }
   return [
     "--permission",
+    ...WITHHELD_ARGS,
     ...permissions.fsRead.map((location) => `--allow-fs-read=${location}`),
     ...permissions.fsWrite.map((location) => `--allow-fs-write=${location}`),
     ...(permissions.allowNetwork ? ["--allow-net"] : []),

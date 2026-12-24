@@ -29,10 +29,16 @@ Part of the [architecture overview](../architecture.md).
   sandbox reach no listener, and that both end as crashed over the heap limit.
   `intruder.conformance.ts` tries every known way to read, write, connect, start and signal from a real host
   and a real sandbox, against both cores.
-  **Signals.** Node's permission model lets a process signal any other of the same user. So `takeSignals`
-  (`apps/plugin-host/src/signals.ts`) replaces `process.kill`, `process._kill` and `process._debugProcess`
-  for good before the plugin is loaded, also in the exports of `node:process`; the host keeps the original
-  only to end its own process, bound to a pid read before. This is hardening in the realm the plugin shares
+  **What the permission model leaves.** Two things a plugin's process starts without, by flags both cores pass with
+  `--permission` (`permissionArgs`): SQLite, which opened files by itself until Node 26.15.1
+  (`--no-experimental-sqlite`), and the right to change V8's flags, some of which write files
+  (`--freeze-flags-after-init`; Electron ignores it). The rest `withhold` (`apps/plugin-host/src/withheld.ts`)
+  replaces for good before the plugin is loaded, also in the exports of the built-in modules: `process.kill`,
+  `_kill` and `_debugProcess`, `os.setPriority`, `v8.setFlagsFromString`, `process.binding` and
+  `process._linkedBinding`, which in Electron leads to native modules that start programs; and it switches off
+  Electron's reading of `.asar` archives, which asks for no right either. The host keeps the original of one
+  only to end its own process, bound to a pid read before. It loads no plugin on a Node older than
+  `MINIMUM_NODE` (`node-version.ts`). This is hardening in the realm the plugin shares
   with the host, no security boundary; `docs/plugins.md` ("What a plugin's process can do") names what is left.
   A separate user, seccomp or namespaces are not used (decisions log, 2026-12-24).
   **Memory recycling** (ADR-0034 follow-up d): once no call or lease of a host runs, the

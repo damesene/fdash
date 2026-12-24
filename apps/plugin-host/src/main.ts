@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { connectToParent } from "@fdash-app/adapters-node";
 import { parsePluginHostArgs } from "@fdash-app/contracts";
+import { nodeTooOld } from "./node-version.ts";
 import { PluginProcess } from "./plugin-process.ts";
-import { takeSignals } from "./signals.ts";
 import { loadWasmPlugin } from "./wasm/wasm-plugin.ts";
+import { withhold } from "./withheld.ts";
 
 /**
  * Entry point of a plugin process (brief 8.1, ADR-0003, ADR-0013): a plugin host started by the
@@ -15,7 +16,7 @@ import { loadWasmPlugin } from "./wasm/wasm-plugin.ts";
  * a plugin process never outlives its parent.
  */
 
-const killThisProcess = takeSignals();
+const killThisProcess = withhold();
 
 /**
  * Ends the process at once. A normal `process.exit` can hang here: the binary pipe from the parent
@@ -59,6 +60,8 @@ new PluginProcess({
   link: transport,
   pluginId: args.pluginId,
   load: async () => {
+    const tooOld = nodeTooOld(process.versions.node);
+    if (tooOld !== undefined) throw new Error(tooOld);
     const file = join(args.location, ...args.entry.split("/"));
     // The core accepts a `.wasm` entry only with `runtime: "wasm"` (checkManifest), so the
     // extension tells the runtimes apart.

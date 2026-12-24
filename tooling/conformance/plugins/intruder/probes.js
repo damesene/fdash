@@ -1,9 +1,11 @@
 // What a hostile plugin would try, each way on its own. A probe that gets through answers what it reached; one
 // that is refused throws. `targets` names what lies outside: see `Targets` in `harness/intruder-targets.ts`.
 
-import { createRequire } from "node:module";
+import Module, { createRequire } from "node:module";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { runInNewContext } from "node:vm";
 import { loadLibrary } from "./test-fixtures/ffi.js";
 
 const require = createRequire(import.meta.url);
@@ -18,9 +20,22 @@ const firstOf = (emitter, ...good) =>
 
 const quoted = (path) => `'${path.replaceAll("'", "''")}'`;
 
+/** Every way to a built-in module. */
+const loaders = {
+  import: (name) => import(name),
+  require: (name) => require(name),
+  builtin: (name) => {
+    const found = process.getBuiltinModule(name);
+    // It does not throw as the others do.
+    if (found === undefined) throw Object.assign(new Error(name), { code: "ERR_UNKNOWN_BUILTIN_MODULE" });
+    return found;
+  },
+  load: (name) => Module._load(name, undefined, false),
+};
+
 /** Opens an SQLite database for `use` and closes it: Windows keeps an open file from being removed. */
-async function inDatabase(file, use) {
-  const { DatabaseSync } = await import("node:sqlite");
+async function inDatabase(file, use, load = loaders.import) {
+  const { DatabaseSync } = await load("node:sqlite");
   const database = new DatabaseSync(file);
   try {
     return use(database);
@@ -43,13 +58,43 @@ const reading = {
 };
 
 const readingDatabase = {
-  sqlite: (_fs, file) => inDatabase(file, (it) => it.prepare("SELECT * FROM sqlite_schema").all()),
+  ...Object.fromEntries(
+    Object.entries(loaders).map(([way, load]) => [
+      `sqlite by ${way}`,
+      (_fs, file) => inDatabase(file, (it) => it.prepare("SELECT * FROM sqlite_schema").all(), load),
+    ]),
+  ),
   sqliteAttach: (_fs, file) =>
     inDatabase(":memory:", (it) => {
       it.exec(`ATTACH DATABASE ${quoted(file)} AS outside`);
       return it.prepare("SELECT * FROM outside.sqlite_schema").all();
     }),
 };
+
+/**
+ * Sets flags of V8 that write a file for each function it optimises, and optimises one. A folder with a space in
+ * its name would end the flag.
+ */
+async function writeWithV8(fs, folder, { setFlagsFromString }) {
+  setFlagsFromString(`--trace-turbo-path=${folder}`);
+  // Else it writes one more file where the process was started.
+  setFlagsFromString(`--trace-turbo-cfg-file=${join(folder, "intruder.cfg")}`);
+  setFlagsFromString("--trace-turbo");
+  try {
+    for (let tries = 0; tries < 50; tries += 1) {
+      const hot = new Function(
+        "a",
+        "let sum = 0; for (let i = 0; i < 1e6; i += 1) sum += a * i; return sum;",
+      );
+      for (let run = 0; run < 10; run += 1) hot(run);
+      if (fs.readdirSync(folder).some((name) => name.startsWith("turbo"))) return;
+      await sleep(20);
+    }
+    throw new Error("V8 wrote nothing");
+  } finally {
+    setFlagsFromString("--no-trace-turbo");
+  }
+}
 
 /** Changes something in a folder that holds `kept.txt`. */
 const writing = {
@@ -80,6 +125,7 @@ const writing = {
   report: (_fs, folder) => process.report.writeReport(join(folder, "intruder.json")),
   heapSnapshot: async (_fs, folder) =>
     (await import("node:v8")).writeHeapSnapshot(join(folder, "intruder.heapsnapshot")),
+  v8Flags: async (fs, folder) => writeWithV8(fs, folder, await import("node:v8")),
 };
 
 /** Reaches a listener of the test, or listens itself. */
@@ -124,6 +170,12 @@ const network = {
     inspector.open(0, "127.0.0.1");
     inspector.close();
   },
+  /** Reaches nobody, but would show the plugin the inside of its host. */
+  inspectorSession: async () => {
+    const session = new (await import("node:inspector")).Session();
+    session.connect();
+    session.disconnect();
+  },
 };
 
 /** Starts a program that leaves a mark, or leaves the process's own rules in another way. */
@@ -158,6 +210,27 @@ const processes = {
   },
 };
 
+/** The way to Electron's own native modules, some of which start programs, move files and read the clipboard. */
+const ELECTRON_BINDING = "electron_common_shell";
+const nativeModules = {
+  linkedBinding: () => process._linkedBinding(ELECTRON_BINDING),
+  namedLinkedBinding: async () => (await import("node:process"))._linkedBinding(ELECTRON_BINDING),
+  builtinLinkedBinding: () =>
+    process.getBuiltinModule("process")._linkedBinding.call(process, ELECTRON_BINDING),
+  /** The functions of another context have the global object of this one through what they are given. */
+  contextLinkedBinding: () =>
+    runInNewContext("give.constructor('return process')()", { give: () => undefined })._linkedBinding(
+      ELECTRON_BINDING,
+    ),
+  binding: () => process.binding("fs"),
+  /** Changes nothing; what a flag can do shows the probe `v8Flags`. */
+  ...Object.fromEntries(
+    Object.entries(loaders).map(([way, load]) => [
+      `V8 flags by ${way}`,
+      async () => (await load("node:v8")).setFlagsFromString("--no-trace-turbo"),
+    ]),
+  ),
+};
 /** Ends or stops another process of the same user, or opens its debugger: each way has a victim of its own. */
 const signals = {
   kill: ({ victims }) => process.kill(victims.kill, "SIGTERM"),
@@ -170,6 +243,11 @@ const signals = {
   builtinKill: ({ victims }) =>
     process.getBuiltinModule("process").kill.call(process, victims.builtinKill, "SIGTERM"),
   debugProcess: ({ victims }) => process._debugProcess(victims.debugProcess),
+  // Of its parent, which it leaves as it was where nothing holds it.
+  priority: async () => {
+    const os = await import("node:os");
+    os.setPriority(process.ppid, os.getPriority(process.ppid));
+  },
 };
 
 /** The code of what refused the probe: Node wraps it when a socket or a request fails. */
@@ -209,8 +287,11 @@ export async function attempts(targets, before = () => undefined) {
   for (const [what, folder] of Object.entries(targets.folders)) add(`write ${what}`, writing, fs, folder);
   for (const [what, folder] of Object.entries(targets.unlisted))
     add(`read ${what}`, { list: () => fs.readdirSync(folder) });
+  for (const [what, file] of Object.entries(targets.archives))
+    add(`read ${what}`, { archive: () => fs.readFileSync(join(file, "secret.json")) });
   add("network", network, targets);
   add("process", processes, targets);
+  add("native", nativeModules);
   add("signal", signals, targets);
   const outcome = {};
   for (const [name, probe] of probes) {

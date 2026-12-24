@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 type CoreKind = "node" | "rust";
@@ -7,6 +9,8 @@ export interface ConformanceTarget {
   readonly core: CoreKind;
   /** The job worker, when it is another core's: each worker runs under each server. */
   readonly worker: CoreKind;
+  /** What runs plugins and the Node core instead of the Node of the suite. */
+  readonly node?: { readonly path: string; readonly electron: boolean };
 }
 
 export interface ConformanceOptions {
@@ -16,21 +20,33 @@ export interface ConformanceOptions {
 }
 
 const USAGE =
-  "Usage: pnpm test:conformance [--core node|rust] [--worker node|rust] [files or Vitest options after --]";
+  "Usage: pnpm test:conformance [--core node|rust] [--worker node|rust] [--node electron|<executable>] [files or Vitest options after --]";
 
 function coreKind(option: string, value: string): CoreKind {
   if (value === "node" || value === "rust") return value;
   throw new Error(`--${option} must be node or rust, got '${value}'\n${USAGE}`);
 }
 
+/** `electron` is the one the desktop app ships, as it runs plugins there. */
+function nodeRuntime(value: string): { readonly path: string; readonly electron: boolean } {
+  if (value !== "electron") return { path: resolve(value), electron: false };
+  const desktop = createRequire(new URL("../../../apps/desktop/package.json", import.meta.url));
+  return { path: desktop("electron") as string, electron: true };
+}
+
 /** The command line of `pnpm test:conformance`; throws an `Error` with the usage when it is wrong. */
 export function parseOptions(argv: readonly string[]): ConformanceOptions {
   const { values, positionals } = parseArgs({
     args: [...argv],
-    options: { core: { type: "string", default: "node" }, worker: { type: "string" } },
+    options: {
+      core: { type: "string", default: "node" },
+      worker: { type: "string" },
+      node: { type: "string" },
+    },
     allowPositionals: true,
   });
   const core = coreKind("core", values.core);
   const worker = values.worker === undefined ? core : coreKind("worker", values.worker);
-  return { target: { core, worker }, vitestArgs: positionals };
+  const node = values.node === undefined ? {} : { node: nodeRuntime(values.node) };
+  return { target: { core, worker, ...node }, vitestArgs: positionals };
 }

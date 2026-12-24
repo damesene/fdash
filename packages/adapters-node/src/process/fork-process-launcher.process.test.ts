@@ -312,7 +312,14 @@ describe("Node permission model (probe, ADR-0003)", () => {
         allowChildProcess: false,
         allowWorkers: false,
       }),
-    ).toEqual(["--permission", "--allow-fs-read=/a", "--allow-fs-write=/b", "--allow-net"]);
+    ).toEqual([
+      "--permission",
+      "--no-experimental-sqlite",
+      "--freeze-flags-after-init",
+      "--allow-fs-read=/a",
+      "--allow-fs-write=/b",
+      "--allow-net",
+    ]);
     expect(permissionArgs(undefined)).toEqual([]);
   });
 });

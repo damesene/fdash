@@ -21,6 +21,15 @@ export function currentTarget(): ConformanceTarget {
   return given === undefined ? { core: "node", worker: "node" } : (JSON.parse(given) as ConformanceTarget);
 }
 
+/** The Node of the plugins and the Node core, and what it must be told to be one. */
+export function runtimeOf({ node }: ConformanceTarget): {
+  readonly path: string;
+  readonly env: Readonly<Record<string, string>>;
+} {
+  if (node === undefined) return { path: process.execPath, env: {} };
+  return { path: node.path, env: node.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {} };
+}
+
 /**
  * How to start the server of a target, with what it must know besides the deployment variables. `app` is the
  * application folder: the repository, or one made by `stageApp`.
@@ -32,14 +41,15 @@ export function serverCommand(
   readonly command: readonly string[];
   readonly env: Readonly<Record<string, string>>;
 } {
+  const runtime = runtimeOf(target);
   if (target.core === "node") {
     return {
-      command: [process.execPath, join(app, "apps/server/dist/main.js")],
-      env: target.worker === "rust" ? { FDASH_WORKER_ENTRY: RUST_EXECUTABLE } : {},
+      command: [runtime.path, join(app, "apps/server/dist/main.js")],
+      env: { ...runtime.env, ...(target.worker === "rust" ? { FDASH_WORKER_ENTRY: RUST_EXECUTABLE } : {}) },
     };
   }
   // The executable stands in cargo's folder, the plugins and their host in the application folder.
-  const env = { FDASH_APP_DIR: app, FDASH_NODE: process.execPath };
+  const env = { ...runtime.env, FDASH_APP_DIR: app, FDASH_NODE: runtime.path };
   const nodeWorker = { FDASH_WORKER_ENTRY: join(app, "apps/worker/dist/main.js") };
   return { command: [RUST_EXECUTABLE], env: target.worker === "node" ? { ...env, ...nodeWorker } : env };
 }

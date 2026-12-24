@@ -125,6 +125,10 @@ HTTP and WebSocket, so the same case proves the Node core and the Rust core alik
 - `--core rust --worker node`: the same executable with the worker of the Node core, which tells a fault of
   the server from one of its worker.
 
+`--node <executable>` runs the plugins, and the Node core, on another Node than the suite: for a new version of
+Node, the oldest one allowed, or with `--node electron` the desktop app's Electron (without the case that needs no
+limits). CI runs the Rust core also with the oldest one.
+
 Files or, after `--`, Vitest options may follow. A case file is named `*.conformance.ts`, so no other suite runs
 it, and calls `useTestedCore()` (`harness/core.ts`): one fresh core for the file, with a writable root `media`
 and, when the case asks for them, more variables, settings of `fdash.yaml`, a small web app or the plugins of the

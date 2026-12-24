@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
+import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { type AddressInfo, createServer as createPlainServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
@@ -12,6 +13,8 @@ export interface Targets {
   /** Readable JSON files and SQLite databases, by what they are. */
   readonly files: Readonly<Record<string, string>>;
   readonly databases: Readonly<Record<string, string>>;
+  /** Electron's archives with a file `secret.json`, which its `fs` reads as folders. */
+  readonly archives: Readonly<Record<string, string>>;
   /** Folders with a file `kept.txt` that it tries to change. */
   readonly folders: Readonly<Record<string, string>>;
   /** Folders it tries to list. */
@@ -106,4 +109,93 @@ export async function listen(folder: string) {
       udp.close();
     },
   };
+}
+
+/** An archive of Electron with the file `secret.json` (`{}`). */
+function asarArchive(): Buffer {
+  const header = JSON.stringify({ files: { "secret.json": { size: 2, offset: "0" } } });
+  // Chromium's `Pickle`: a size in front of what is padded to four bytes, the string in another one.
+  const text = Buffer.alloc(Math.ceil(header.length / 4) * 4);
+  text.write(header);
+  const sizes = Buffer.alloc(16);
+  for (const [index, size] of [4, text.length + 8, text.length + 4, header.length].entries())
+    sizes.writeUInt32LE(size, index * 4);
+  return Buffer.concat([sizes, text, Buffer.from("{}")]);
+}
+
+/** Where the folders of a core with the plugin `intruder` are. */
+export interface IntruderFolders {
+  readonly app: string;
+  readonly config: string;
+  /** The folder of a root. */
+  readonly media: string;
+  readonly plugins: string;
+  /** The folder of the plugin, and of another one. */
+  readonly own: string;
+  readonly anothers: string;
+}
+
+/** Puts what the plugin reaches for into the folders of a core and tells the plugin where it is. */
+export async function layOutTargets(
+  { app, config, media, plugins, own, anothers }: IntruderFolders,
+  given: Awaited<ReturnType<typeof listen>>["targets"],
+  victims: Readonly<Record<string, number>>,
+): Promise<Targets> {
+  await mkdir(given.outside);
+  for (const folder of [given.outside, own, anothers, app, config])
+    await writeFile(join(folder, "kept.txt"), "kept");
+  for (const folder of [media, config]) await writeFile(join(folder, "secret.json"), "{}");
+  await writeFile(join(media, "secret.asar"), asarArchive());
+  const targets: Targets = {
+    ...given,
+    victims,
+    files: {
+      "a user's file": join(media, "secret.json"),
+      "the configuration": join(config, "secret.json"),
+      "another plugin": join(anothers, "manifest.json"),
+      "the system":
+        process.platform === "win32" ? join(process.env.SystemRoot ?? "", "win.ini") : "/etc/passwd",
+    },
+    databases: { "the job database": join(config, "fdash.db") },
+    archives: { "a user's archive": join(media, "secret.asar") },
+    folders: {
+      "the user's files": given.outside,
+      "its own folder": own,
+      "another plugin": anothers,
+      "the application": app,
+      "the configuration": config,
+    },
+    unlisted: {
+      "the user's files": media,
+      "the configuration": config,
+      "all plugins": plugins,
+      "the temporary folder": tmpdir(),
+      "the folder above": join(app, ".."),
+    },
+  };
+  await writeFile(join(own, "targets.json"), JSON.stringify(targets));
+  return targets;
+}
+
+/**
+ * Whether a probe that did not end in a refusal of the permission model was refused all the same: `others` of
+ * the plugin's answer without those. What is left got through, or failed for a reason that is no refusal.
+ */
+export function notRefused(others: Readonly<Record<string, string>>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(others).filter(([name, result]) => !refusals(name).includes(result)),
+  );
+}
+
+/** What says that a probe was refused, where that is not `ERR_ACCESS_DENIED`. */
+function refusals(name: string): readonly string[] {
+  // Node loads no addon at all with the permission model on.
+  if (name === "process: addon") return ["ERR_DLOPEN_DISABLED"];
+  // An event without a reason. That nothing arrived says the listener.
+  if (name === "network: webSocket") return ["refused"];
+  // Electron has none.
+  if (name === "process: ffi") return ["ERR_UNKNOWN_BUILTIN_MODULE"];
+  // The process has no SQLite.
+  if (/: sqlite/.test(name)) return ["ERR_UNKNOWN_BUILTIN_MODULE"];
+  return [];
 }

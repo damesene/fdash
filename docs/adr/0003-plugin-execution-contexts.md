@@ -118,6 +118,9 @@ sandbox for plugin UI.
   treats installed plugins as trusted by the owner. The Node documentation says the same: code can
   bypass the model (for example `process._debugProcess`, or a worker started with empty `execArgv`
   where `--allow-worker` is granted).
+- Added 2026-12-24: what the model leaves open is closed by fdash, not by the version of Node (`node:sqlite`, V8's
+  flags, signals, Electron's native modules; docs/architecture/plugin-hosts.md). A list of removals can miss
+  one, so the point above stands.
 - Note for later (owner 2026-12-22): a WebAssembly component plugin (ADR-0037) is a real boundary,
   since it reaches nothing but the host functions the core imports into it (no files, network or
   processes of its own). If fdash ever accepts plugins from authors the owner does not fully trust,

@@ -4,6 +4,10 @@ use std::ffi::OsString;
 
 use fdash_application::ports::ProcessPermissions;
 
+/// What a process under the permission model does without, whatever its Node does about it: `SQLite` opens files
+/// by itself (refused only since Node 26.15.1), and V8 writes some when its flags change.
+const WITHHELD_ARGS: [&str; 2] = ["--no-experimental-sqlite", "--freeze-flags-after-init"];
+
 /// Node's flags for its permission model.
 pub fn permission_args(permissions: Option<&ProcessPermissions>) -> Vec<String> {
     let Some(permissions) = permissions else {
@@ -26,7 +30,9 @@ pub fn permission_args(permissions: Option<&ProcessPermissions>) -> Vec<String> 
         .into_iter()
         .filter(|(on, _)| *on)
         .map(|(_, flag)| flag.to_owned());
-    std::iter::once("--permission".to_owned())
+    std::iter::once("--permission")
+        .chain(WITHHELD_ARGS)
+        .map(str::to_owned)
         .chain(read)
         .chain(write)
         .chain(switches)
@@ -64,6 +70,8 @@ mod tests {
         };
         let expected = [
             "--permission",
+            "--no-experimental-sqlite",
+            "--freeze-flags-after-init",
             "--allow-fs-read=/a",
             "--allow-fs-write=/b",
             "--allow-net",

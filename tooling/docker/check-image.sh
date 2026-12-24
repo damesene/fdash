@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks a built fdash image (CI job "Docker image", or locally after `docker build`):
-#   1. its size stays under the budget (IMAGE_BUDGET_MB, set from the measured size plus a margin)
-#      and it ships the licence texts (ADR-0030; the staging step checks the full list);
+#   1. its size stays under the budget (IMAGE_BUDGET_MB, set from the measured size plus a margin),
+#      it ships the licence texts (ADR-0030; the staging step checks the full list) and a Node
+#      that holds plugins;
 #   2. it starts healthy with a read-only root filesystem, /tmp as tmpfs, no-new-privileges and
 #      PUID/PGID, the files the server and a job worker write get that owner, and a built-in
 #      plugin works in its own host process (a zip opened as a folder);
@@ -88,6 +89,13 @@ if docker run --rm --entrypoint test "$IMAGE" -e /app/fdash-server; then
   done
   echo "Executable: $(docker run --rm --entrypoint stat "$IMAGE" -c %s /app/fdash-server) bytes"
 fi
+
+# An older Node does not hold plugins, so their host would refuse to load any.
+least="$(sed -n 's/^ *"node": ">=\([0-9.]*\)".*/\1/p' "$(dirname "$0")/../../package.json")"
+version="$(docker run --rm --entrypoint node "$IMAGE" -p process.versions.node)"
+echo "Node: $version (plugins need $least)"
+[ -n "$least" ] && [ "$(printf '%s\n' "$least" "$version" | sort -V | head -n 1)" = "$least" ] \
+  || fail "the image has Node $version, plugins need $least or newer"
 
 # ---- 2. hardened start with PUID/PGID ----
 docker volume create "$CONFIG" >/dev/null

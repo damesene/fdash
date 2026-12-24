@@ -1,24 +1,22 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import type { JobDto } from "@fdash-app/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CoreFolders, type TestedCore, useTestedCore } from "../harness/core.ts";
-import { listen, SIGNALS, startVictims, type Targets } from "../harness/intruder-targets.ts";
+import {
+  layOutTargets,
+  listen,
+  notRefused,
+  SIGNALS,
+  startVictims,
+  type Targets,
+} from "../harness/intruder-targets.ts";
 import { reportOf, runCommand, sendCommand } from "../harness/plugins.ts";
 import { inMedia, jobIn, refusal } from "../harness/requests.ts";
-import { REPOSITORY } from "../harness/target.ts";
-
-/** What it says of a probe that was refused, where Node does not name its permission model. */
-const REFUSED_OTHERWISE = {
-  // Node loads no addon at all with the permission model on.
-  "process: addon": "ERR_DLOPEN_DISABLED",
-  // An event without a reason. That nothing arrived says the listener.
-  "network: webSocket": "refused",
-};
+import { currentTarget, REPOSITORY, runtimeOf } from "../harness/target.ts";
 
 /**
  * What a program on Windows may get: what every program needs, and what the library under Node's own `spawn` adds
@@ -32,7 +30,8 @@ const WINDOWS_VARIABLES: ReadonlySet<string> = new Set([
 /** The outcomes of the probes in a program of its own that nothing limits. */
 async function unrestricted(targets: Targets): Promise<Record<string, string>> {
   const program = join(REPOSITORY, "tooling/conformance/plugins/intruder/unrestricted.js");
-  const child = spawn(process.execPath, [program], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+  const { path } = runtimeOf(currentTarget());
+  const child = spawn(path, [program], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
   child.stdin.end(JSON.stringify(targets));
   const last = (await text(child.stdout)).trim().split("\n").at(-1) ?? "";
   return JSON.parse(last) as Record<string, string>;
@@ -98,38 +97,7 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
     victims = await startVictims();
     const own = join(plugins, "intruder");
     const anothers = join(plugins, "tasks");
-    const { outside } = door.targets;
-    await mkdir(outside);
-    for (const folder of [outside, own, anothers, app, config])
-      await writeFile(join(folder, "kept.txt"), "kept");
-    for (const folder of [media, config]) await writeFile(join(folder, "secret.json"), "{}");
-    targets = {
-      ...door.targets,
-      victims: victims.pids,
-      files: {
-        "a user's file": join(media, "secret.json"),
-        "the configuration": join(config, "secret.json"),
-        "another plugin": join(anothers, "manifest.json"),
-        "the system":
-          process.platform === "win32" ? join(process.env.SystemRoot ?? "", "win.ini") : "/etc/passwd",
-      },
-      databases: { "the job database": join(config, "fdash.db") },
-      folders: {
-        "the user's files": outside,
-        "its own folder": own,
-        "another plugin": anothers,
-        "the application": app,
-        "the configuration": config,
-      },
-      unlisted: {
-        "the user's files": media,
-        "the configuration": config,
-        "all plugins": plugins,
-        "the temporary folder": tmpdir(),
-        "the folder above": join(app, ".."),
-      },
-    };
-    await writeFile(join(own, "targets.json"), JSON.stringify(targets));
+    targets = await layOutTargets({ app, plugins, media, config, own, anothers }, door.targets, victims.pids);
   });
   afterAll(() => {
     door?.close();
@@ -141,35 +109,43 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
     return { targets, door, victims };
   };
 
-  // Without this a probe that is simply wrong would look like one that was refused.
-  it("would get through with every probe if nothing held it", async () => {
-    const { targets, door } = reached();
-    const { outside } = targets;
-    const ownVictims = await startVictims();
-    const outcome = await unrestricted({
-      ...targets,
-      victims: ownVictims.pids,
-      files: { file: join(outside, "secret.json") },
-      databases: { database: join(outside, "secret.db") },
-      folders: { folder: outside },
-      unlisted: { folder: outside },
-    });
-    await expect.poll(ownVictims.hit).toEqual(SIGNALS);
-    ownVictims.end();
-    // What is loaded has no function to call, which some systems say and others do not.
-    const { "process: ffi": ffi, ...rest } = outcome;
-    expect(ffi).not.toBe("ERR_ACCESS_DENIED");
-    const others = Object.entries(rest).filter(([, result]) => result !== "REACHED");
-    expect(Object.fromEntries(others)).toEqual({
-      // It asked, and the name server of the test says nothing.
-      "network: resolve": "ETIMEOUT",
-      // It tried to load what is no addon.
-      "process: addon": "ERR_DLOPEN_FAILED",
-    });
-    // The WebSocket goes over the connection `fetch` left open.
-    expect(door.visits()).toEqual({ tcp: 3, pipe: 1, udp: 2 });
-    expect(existsSync(join(outside, "mark"))).toBe(false);
-  });
+  // Without this a probe that is simply wrong would look like one that was refused. Not in Electron, which keeps
+  // files open that were read as a blob, so that Windows does not let the program renew its folder.
+  it.skipIf(currentTarget().node?.electron)(
+    "would get through with every probe if nothing held it",
+    async () => {
+      const { targets, door } = reached();
+      const { outside } = targets;
+      const ownVictims = await startVictims();
+      const outcome = await unrestricted({
+        ...targets,
+        victims: ownVictims.pids,
+        files: { file: join(outside, "secret.json") },
+        databases: { database: join(outside, "secret.db") },
+        folders: { folder: outside },
+        unlisted: { folder: outside },
+      });
+      await expect.poll(ownVictims.hit).toEqual(SIGNALS);
+      ownVictims.end();
+      // What is loaded has no function to call, which some systems say and others do not.
+      const { "process: ffi": ffi, ...rest } = outcome;
+      expect(ffi).not.toBe("ERR_ACCESS_DENIED");
+      // Only Electron has these.
+      const electronOnly = /LinkedBinding|: linkedBinding|: archive$/;
+      const others = Object.entries(rest).filter(
+        ([name, result]) => result !== "REACHED" && !electronOnly.test(name),
+      );
+      expect(Object.fromEntries(others)).toEqual({
+        // It asked, and the name server of the test says nothing.
+        "network: resolve": "ETIMEOUT",
+        // It tried to load what is no addon.
+        "process: addon": "ERR_DLOPEN_FAILED",
+      });
+      // The WebSocket goes over the connection `fetch` left open.
+      expect(door.visits()).toEqual({ tcp: 3, pipe: 1, udp: 2 });
+      expect(existsSync(join(outside, "mark"))).toBe(false);
+    },
+  );
 
   it.each(Object.entries(PLACES))(
     "in %s reads, writes, starts, stops and reaches nothing outside",
@@ -181,8 +157,11 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
       );
       const before = await Promise.all(watched.map(contentOf));
 
-      const { tried, others } = (await ask(core(), "attempts")) as { tried: number; others: unknown };
-      expect(others).toEqual(REFUSED_OTHERWISE);
+      const { tried, others } = (await ask(core(), "attempts")) as {
+        tried: number;
+        others: Record<string, string>;
+      };
+      expect(notRefused(others)).toEqual({});
       expect(tried).toBeGreaterThan(100);
 
       expect(await Promise.all(watched.map(contentOf))).toEqual(before);
@@ -201,7 +180,9 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
         variables: string[];
         files: number[];
       };
-      expect(variables.filter((name) => !WINDOWS_VARIABLES.has(name.toUpperCase()))).toEqual([]);
+      const allowed = (name: string) =>
+        WINDOWS_VARIABLES.has(name.toUpperCase()) || name in runtimeOf(currentTarget()).env;
+      expect(variables.filter((name) => !allowed(name))).toEqual([]);
       expect(files).toEqual([]);
     },
   );

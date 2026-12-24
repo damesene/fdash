@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOptions } from "./options.ts";
 
@@ -13,6 +14,11 @@ describe("conformance options", () => {
       core: "rust",
       worker: "node",
     });
+  });
+
+  it("takes another Node for the plugins", () => {
+    const { node } = parseOptions(["--node", "some/node"]).target;
+    expect(node).toEqual({ path: resolve("some/node"), electron: false });
   });
 
   it("passes the rest to Vitest", () => {
