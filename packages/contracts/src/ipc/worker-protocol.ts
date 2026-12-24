@@ -159,6 +159,11 @@ export const WorkerPluginSandboxSchema = z.object({
   entry: z.string().min(1),
   runtimeArgs: z.array(z.string()),
   readPaths: z.array(z.string().min(1)),
+  /**
+   * What runs plugins with a `.wasm` entry instead (ADR-0042): the executable of the Rust core and their memory
+   * limit. Absent: they run as `entry` does. Only the Rust worker knows it.
+   */
+  wasm: z.object({ executable: z.string().min(1), maxMegabytes: z.int().positive() }).optional(),
 });
 
 /** A request of plugin code for stored plugin data, which only the server writes (principle 5). */

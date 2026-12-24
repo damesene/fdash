@@ -9,7 +9,8 @@ use fdash_adapters::plugins::package::{
 };
 use fdash_adapters::plugins::{
     ChildPluginHostPool, FsPluginAssetReader, FsPluginDiscovery, HostOwner, PluginHostPoolOptions,
-    RotatingUrlSigner, TrustedWorkerPlugin, kill_leftover_hosts, plugin_package_digest,
+    RotatingUrlSigner, TrustedWorkerPlugin, WasmProgram, kill_leftover_hosts,
+    plugin_package_digest,
 };
 use fdash_adapters::process::{SandboxHello, WorkerPluginOptions};
 use fdash_adapters::server::JsonPluginStateRepository;
@@ -45,6 +46,8 @@ pub(super) struct PluginSources<'start> {
     pub(super) builtin_dir: &'start Path,
     /// The plugin host entry (`apps/plugin-host/dist/main.js`).
     pub(super) host_entry: String,
+    /// This executable, which runs WebAssembly plugins (ADR-0042).
+    pub(super) executable: String,
     /// What the host's own code needs to read (the application folder with its dependencies).
     pub(super) host_read_paths: Vec<String>,
     /// Build version announced to plugins in `hello`.
@@ -100,6 +103,7 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         state_dir,
         builtin_dir,
         host_entry,
+        executable,
         host_read_paths,
         version,
         launcher,
@@ -121,8 +125,13 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
     let heap = config.plugins.max_heap_megabytes;
     let runtime_args = vec![format!("--max-old-space-size={heap}")];
     let call_timeout = Duration::from_secs(config.plugins.call_timeout_seconds);
+    let wasm = WasmProgram {
+        executable,
+        max_megabytes: config.plugins.max_wasm_megabytes,
+    };
     let tasks = WorkerPluginOptions {
         sandbox_entry: host_entry.clone(),
+        wasm: Some(wasm.clone()),
         runtime_args: runtime_args.clone(),
         read_paths: host_read_paths.clone(),
         hello: hello.clone(),
@@ -130,11 +139,13 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
     };
     let owner = HostOwner::of_folder(state_dir);
     if let Some(owner) = owner.clone() {
-        end_leftover_hosts(owner, host_entry.clone(), Arc::clone(&logger));
+        let programs = vec![host_entry.clone(), wasm.executable.clone()];
+        end_leftover_hosts(owner, programs, Arc::clone(&logger));
     }
     let hosts = ChildPluginHostPool::new(PluginHostPoolOptions {
         launcher,
         host_entry,
+        wasm: Some(wasm),
         runtime_args,
         host_read_paths,
         hello,
@@ -190,9 +201,9 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
 }
 
 /// Kills the hosts a server that was killed left on this data folder. Nothing waits for it.
-fn end_leftover_hosts(owner: HostOwner, host_entry: String, logger: Arc<dyn Logger>) {
+fn end_leftover_hosts(owner: HostOwner, programs: Vec<String>, logger: Arc<dyn Logger>) {
     tokio::task::spawn_blocking(move || {
-        for pid in kill_leftover_hosts(&owner, &host_entry) {
+        for pid in kill_leftover_hosts(&owner, &programs) {
             let message = "Killed a plugin host left over from a previous run";
             logger.warn(message, [("pid", pid.into())]);
         }

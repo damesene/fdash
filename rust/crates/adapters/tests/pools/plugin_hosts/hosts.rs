@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use fdash_adapters::plugins::{PluginHostPoolOptions, WasmProgram};
 use fdash_application::plugins::PluginRuntime;
 use fdash_application::ports::{
     ExitStatus, KillSignal, LogLevel, PluginHelloAnswer, PluginHostEvent, PluginHostExitReason,
@@ -45,6 +46,36 @@ async fn a_host_starts_under_the_permission_model_and_its_answer_is_passed_on() 
         }),
     };
     assert_eq!(spec.program, expected);
+}
+
+/// ADR-0042.
+#[tokio::test(start_paused = true)]
+async fn a_web_assembly_plugin_starts_in_the_executable_of_this_core() {
+    let hosts = Hosts::with_options(well_behaved, |options| PluginHostPoolOptions {
+        wasm: Some(WasmProgram {
+            executable: "/app/fdash".to_owned(),
+            max_megabytes: 64,
+        }),
+        ..options
+    });
+    let wasm = PluginHostSpec {
+        runtime: PluginRuntime::Wasm,
+        server_entry: "plugin.wasm".to_owned(),
+        ..echo()
+    };
+    hosts.pool.activate(&wasm).await.expect("it starts");
+    hosts.pool.activate(&echo()).await.expect("it starts");
+    let [first, second] = hosts.launcher.specs.all().try_into().expect("two hosts");
+    assert_eq!(first.program, Program::Executable("/app/fdash".to_owned()));
+    let expected = [
+        "--fdash-plugin=echo",
+        "--plugin-dir=/app/plugins/echo",
+        "--plugin-entry=plugin.wasm",
+        "--wasm-memory-megabytes=64",
+    ];
+    assert_eq!(first.args, expected);
+    assert_eq!(first.env, []);
+    assert!(matches!(second.program, Program::Node { .. }));
 }
 
 /// ADR-0037.

@@ -719,18 +719,37 @@ pub struct WorkerPluginSandbox {
     pub entry: WireText,
     pub runtime_args: Vec<WireText>,
     pub read_paths: Vec<WireText>,
+    pub wasm: Option<WorkerPluginSandboxWasm>,
 }
 
 wire_object!(WorkerPluginSandbox = WORKER_PLUGIN_SANDBOX_SCHEMA, [], {
     required entry "entry",
     required runtime_args "runtimeArgs",
     required read_paths "readPaths",
+    optional wasm "wasm",
 });
 
 pub static WORKER_PLUGIN_SANDBOX_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "entry", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "runtimeArgs", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } },
     Field { name: "readPaths", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] }, checks: &[] } },
+    Field { name: "wasm", required: false, schema: &WORKER_PLUGIN_SANDBOX_WASM_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkerPluginSandboxWasm {
+    pub executable: WireText,
+    pub max_megabytes: u64,
+}
+
+wire_object!(WorkerPluginSandboxWasm = WORKER_PLUGIN_SANDBOX_WASM_SCHEMA, [], {
+    required executable "executable",
+    required max_megabytes "maxMegabytes",
+});
+
+pub static WORKER_PLUGIN_SANDBOX_WASM_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "executable", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "maxMegabytes", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
 ] };
 
 /// `WorkerRecordedStepSchema`.

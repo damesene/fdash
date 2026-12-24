@@ -198,6 +198,7 @@ plugins:
   idleShutdownMinutes: 5
   callTimeoutSeconds: 5
   maxHeapMegabytes: 256 # heap limit of each plugin process (host or job sandbox)
+  maxWasmMegabytes: 512 # memory of each WebAssembly plugin process (Rust core)
   recycleAboveMegabytes: 600 # a plugin host above this resident memory restarts between calls
 renditions:
   cacheMegabytes: 1024 # thumbnails kept in <config>/cache/renditions, oldest used go first

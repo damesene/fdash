@@ -26,6 +26,7 @@ use tokio::time::timeout;
 use super::leftover_hosts::HostOwner;
 use super::plugin_package_digest;
 use super::plugin_process::{Imports, PluginProcess, PluginProcessEvent};
+use super::wasm_program::{WasmProgram, plugin_program};
 use crate::process::SandboxHello;
 
 /// The capability a host started with `--allow-worker` offers in addition (ADR-0034).
@@ -38,6 +39,8 @@ pub struct PluginHostPoolOptions {
     pub launcher: Arc<dyn ProcessLauncher>,
     /// The plugin host entry (`apps/plugin-host/dist/main.js`).
     pub host_entry: String,
+    /// Runs WebAssembly plugins; without it they run in Node too.
+    pub wasm: Option<WasmProgram>,
     /// Extra runtime flags, for example a resolution condition when running from sources.
     pub runtime_args: Vec<String>,
     /// Locations the host's own code needs to read (its app and dependencies).
@@ -192,16 +195,18 @@ impl ChildPluginHostPool {
         let options = &self.options;
         let mut args = plugin_args(&spec.plugin_id, &spec.location, &spec.server_entry);
         args.extend(options.owner.as_ref().map(HostOwner::argument));
+        let node = || Program::Node {
+            entry: options.host_entry.clone(),
+            runtime_args: options.runtime_args.clone(),
+            permissions: Some(plugin_permissions(
+                &options.host_read_paths,
+                &spec.location,
+                may_start_workers,
+            )),
+        };
+        let (program, args) = plugin_program(options.wasm.as_ref(), &spec.server_entry, args, node);
         ProcessSpec {
-            program: Program::Node {
-                entry: options.host_entry.clone(),
-                runtime_args: options.runtime_args.clone(),
-                permissions: Some(plugin_permissions(
-                    &options.host_read_paths,
-                    &spec.location,
-                    may_start_workers,
-                )),
-            },
+            program,
             args,
             env: Vec::new(),
             same_group: false,

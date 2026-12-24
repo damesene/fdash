@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use fdash_adapters::plugins::WasmProgram;
 use fdash_adapters::process::{SandboxHello, WorkerPluginOptions};
 use fdash_application::plugins::{
     PluginRuntime, PluginStoreAccess, PluginStoreCaller, PluginStoreRequest, StoreScope,
@@ -44,6 +45,10 @@ fn setup() -> (Setup, Store) {
     let store = Store::default();
     let setup = Setup::with_plugins(WorkerPluginOptions {
         sandbox_entry: "/app/host.js".to_owned(),
+        wasm: Some(WasmProgram {
+            executable: "/app/fdash".to_owned(),
+            max_megabytes: 64,
+        }),
         runtime_args: vec!["--flag".to_owned()],
         read_paths: vec!["/app".to_owned()],
         hello: SandboxHello {
@@ -57,7 +62,7 @@ fn setup() -> (Setup, Store) {
 }
 
 const SANDBOX: [&str; 3] = [
-    r#""sandbox":{"entry":"/app/host.js","runtimeArgs":["--flag"],"readPaths":["/app"]}"#,
+    r#""sandbox":{"entry":"/app/host.js","runtimeArgs":["--flag"],"readPaths":["/app"],"wasm":{"executable":"/app/fdash","maxMegabytes":64}}"#,
     r#""hello":{"hostVersion":"0.9.0","sdkVersions":["0.1.0"],"capabilities":["tasks"]}"#,
     r#""caller":{"userId":"owner","displayName":"Owner"}"#,
 ];

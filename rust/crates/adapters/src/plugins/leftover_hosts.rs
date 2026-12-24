@@ -31,11 +31,14 @@ impl HostOwner {
     }
 
     /// The process id of the server that started this host of our folder; `None` for any other process.
-    fn server_of(&self, args: &[OsString], host_entry: &str) -> Option<u32> {
+    fn server_of(&self, args: &[OsString], programs: &[String]) -> Option<u32> {
         let mut texts = args.iter().filter_map(|arg| arg.to_str());
         let owner = texts.find_map(|arg| arg.strip_prefix(OWNER_ARG))?;
         let (folder, server) = owner.rsplit_once(':')?;
-        let is_ours = folder == self.folder && args.iter().any(|arg| arg == host_entry);
+        let is_ours = folder == self.folder
+            && args
+                .iter()
+                .any(|arg| programs.iter().any(|program| arg == program.as_str()));
         server.parse().ok().filter(|_| is_ours)
     }
 }
@@ -58,12 +61,12 @@ fn numbers_of(_: &Path) -> Option<(u64, u64)> {
 ///
 /// Two things have to hold, so no host of another fdash is ever hit: the host was started for this data
 /// folder, and its parent is no longer the server that started it. A host whose parent cannot be read is
-/// left alone.
-pub fn kill_leftover_hosts(owner: &HostOwner, host_entry: &str) -> Vec<u32> {
+/// left alone. `programs` are the plugin host entry and the executable that runs WebAssembly plugins.
+pub fn kill_leftover_hosts(owner: &HostOwner, programs: &[String]) -> Vec<u32> {
     // A system that does not tell its processes has none we could name.
     let running = running_processes().unwrap_or_default();
     let left = running.into_iter().filter(|host| {
-        let server = owner.server_of(&host.args, host_entry);
+        let server = owner.server_of(&host.args, programs);
         server.is_some_and(|server| is_child_of(host.pid, server) == Some(false))
     });
     left.filter(|host| kill_process_group(host).unwrap_or(false))
@@ -82,10 +85,14 @@ mod tests {
         };
         let server_of = |args: &[&str]| {
             let args: Vec<_> = args.iter().map(OsString::from).collect();
-            owner.server_of(&args, "/app/host.js")
+            owner.server_of(&args, &["/app/host.js".into(), "/app/fdash".into()])
         };
         assert_eq!(
             server_of(&["node", "/app/host.js", "--fdash-host-of=8:12:7"]),
+            Some(7)
+        );
+        assert_eq!(
+            server_of(&["/app/fdash", "--fdash-plugin=p", "--fdash-host-of=8:12:7"]),
             Some(7)
         );
         for other in [

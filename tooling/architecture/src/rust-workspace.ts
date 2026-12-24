@@ -73,7 +73,17 @@ export const RUST_CRATES: readonly CrateRule[] = [
     thirdParty: ["bytes", "futures-util", "tokio", "wasmtime"],
   }),
   crate("server", {
-    workspace: ["adapters", "application", "contracts", "core-api", "domain", "job-runtime", "json", "os", "wasm-host"],
+    workspace: [
+      "adapters",
+      "application",
+      "contracts",
+      "core-api",
+      "domain",
+      "job-runtime",
+      "json",
+      "os",
+      "wasm-host",
+    ],
     thirdParty: [
       "axum",
       "futures-util",

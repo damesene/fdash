@@ -24,6 +24,7 @@ mod stream_bytes;
 mod svg_icon;
 mod url_signer;
 mod vfs_calls;
+mod wasm_program;
 
 pub use asset_reader::FsPluginAssetReader;
 pub use discovery::FsPluginDiscovery;
@@ -40,3 +41,4 @@ pub use plugin_process::{
 pub use runtime_peer::runtime_error;
 pub use stream_bytes::{StreamReader, send_bytes};
 pub use url_signer::{RotatingUrlSigner, URL_KEY_ROTATION_MS};
+pub use wasm_program::{WasmPluginArgs, WasmProgram};

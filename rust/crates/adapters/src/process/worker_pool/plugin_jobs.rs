@@ -15,8 +15,8 @@ use fdash_contracts::{
     self as dto, SupervisorToWorker, SupervisorToWorkerStoreResult,
     SupervisorToWorkerStoreResultError, Wire as _, WorkerJob, WorkerJobDownload,
     WorkerJobDownloadOperation, WorkerJobPluginTask, WorkerJobPluginTaskTask, WorkerPluginCode,
-    WorkerPluginCodeOperationOutputsValue, WorkerPluginSandbox, WorkerRoot,
-    WorkerToSupervisorStoreRequest,
+    WorkerPluginCodeOperationOutputsValue, WorkerPluginSandbox, WorkerPluginSandboxWasm,
+    WorkerRoot, WorkerToSupervisorStoreRequest,
 };
 use fdash_core_api::wire::{to_path_dto, to_segment_dto};
 use fdash_domain::{DomainError, DomainErrorCode, Job, JobTask, PluginId};
@@ -48,6 +48,10 @@ pub(super) fn sandbox(options: &WorkerPluginOptions) -> WorkerPluginSandbox {
         entry: options.sandbox_entry.as_str().into(),
         runtime_args: texts(&options.runtime_args),
         read_paths: texts(&options.read_paths),
+        wasm: options.wasm.as_ref().map(|wasm| WorkerPluginSandboxWasm {
+            executable: wasm.executable.as_str().into(),
+            max_megabytes: wasm.max_megabytes,
+        }),
     }
 }
 

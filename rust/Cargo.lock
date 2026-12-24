@@ -793,6 +793,7 @@ dependencies = [
  "fdash-job-runtime",
  "fdash-json",
  "fdash-os",
+ "fdash-wasm-host",
  "futures-util",
  "httpdate",
  "hyper",

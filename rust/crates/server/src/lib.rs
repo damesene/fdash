@@ -6,6 +6,7 @@ mod desktop;
 mod environment;
 mod http;
 mod mode;
+mod plugin;
 mod static_files;
 mod worker;
 mod ws;
@@ -29,6 +30,7 @@ pub fn run(arguments: &[OsString], environment: &Environment) -> ExitCode {
         Ok(Mode::Server) => composition::run_server(environment),
         Ok(Mode::Desktop) => desktop::run_desktop(environment),
         Ok(Mode::Worker { job_id }) => worker::run_worker(environment, job_id),
+        Ok(Mode::Plugin(plugin)) => plugin::run_plugin(plugin),
         Err(error) => fail(EXIT_USAGE, &error),
     }
 }

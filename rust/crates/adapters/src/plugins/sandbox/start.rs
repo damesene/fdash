@@ -14,6 +14,7 @@ use fdash_json::WireText;
 
 use crate::plugins::host_pool::{plugin_args, plugin_permissions};
 use crate::plugins::plugin_process::{HostImports, Imports, PluginProcess, PluginProcessEvent};
+use crate::plugins::wasm_program::{WasmProgram, plugin_program};
 use crate::process::SandboxHello;
 
 /// How long the handshake (loading the plugin included) may take.
@@ -34,17 +35,24 @@ pub fn start_sandbox(
 ) -> Result<PluginProcess, DomainError> {
     let [plugin_id, directory, server_entry] =
         [&plugin.id, &plugin.directory, &plugin.server_entry].map(text);
+    let wasm = launch.wasm.as_ref().map(|wasm| WasmProgram {
+        executable: text(&wasm.executable),
+        max_megabytes: wasm.max_megabytes,
+    });
+    let node = || Program::Node {
+        entry: text(&launch.entry),
+        runtime_args: texts(&launch.runtime_args),
+        permissions: Some(plugin_permissions(
+            &texts(&launch.read_paths),
+            &directory,
+            false,
+        )),
+    };
+    let args = plugin_args(&plugin_id, &directory, &server_entry);
+    let (program, args) = plugin_program(wasm.as_ref(), &server_entry, args, node);
     let started = launcher.spawn(&ProcessSpec {
-        program: Program::Node {
-            entry: text(&launch.entry),
-            runtime_args: texts(&launch.runtime_args),
-            permissions: Some(plugin_permissions(
-                &texts(&launch.read_paths),
-                &directory,
-                false,
-            )),
-        },
-        args: plugin_args(&plugin_id, &directory, &server_entry),
+        program,
+        args,
         env: Vec::new(),
         same_group: true,
     })?;

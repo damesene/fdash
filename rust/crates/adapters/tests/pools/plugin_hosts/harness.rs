@@ -153,6 +153,7 @@ pub(super) fn options(
     PluginHostPoolOptions {
         launcher,
         host_entry: "/app/apps/plugin-host/dist/main.js".to_owned(),
+        wasm: None,
         runtime_args: Vec::new(),
         host_read_paths: vec!["/app".to_owned()],
         hello: SandboxHello {
