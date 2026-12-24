@@ -1,0 +1,18 @@
+{
+  "name": "@fdash-app/dev",
+  "license": "AGPL-3.0-or-later",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs fdash from the repository: `pnpm dev`, the supervisor of its server, and how each core is started.",
+  "type": "module",
+  "exports": {
+    "./repository-core": {
+      "@fdash-app/source": "./src/repository-core.ts",
+      "types": "./dist/repository-core.d.ts",
+      "default": "./dist/repository-core.js"
+    }
+  },
+  "dependencies": {
+    "vite": "8.4.4"
+  }
+}

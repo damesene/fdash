@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cargoVersion } from "./cargo.mjs";
 
 const COMMANDS = [
   ["fmt", "--all", "--check"],
@@ -34,20 +35,10 @@ const COMMANDS = [
   ["check", "--package", "fdash-application", "--locked", "--quiet"],
 ];
 
-const NO_CARGO = `cargo was not found, so the Rust core cannot be checked.
-Install Rust (https://rustup.rs) in the version of \`rust-version\` in rust/Cargo.toml or a newer one,
-make sure that cargo is in the PATH, and run the check again.
-`;
-
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const workspace = join(root, "rust");
 const passFile = join(root, "node_modules", ".cache", "fdash-rust-check", process.platform);
 const always = process.argv.includes("--always");
-
-function cargoVersion() {
-  const result = spawnSync("cargo", ["--version", "--verbose"], { cwd: workspace, encoding: "utf8" });
-  return result.status === 0 ? result.stdout : undefined;
-}
 
 /** Every file of the workspace that git would commit, new ones included, and this script. */
 function inputFiles() {
@@ -94,10 +85,7 @@ function runAll() {
 
 function main() {
   const version = cargoVersion();
-  if (version === undefined) {
-    process.stderr.write(NO_CARGO);
-    return 1;
-  }
+  if (version === undefined) return 1;
   const hash = inputHash(version);
   if (!always && hash !== undefined && readOptional(passFile)?.toString("utf8") === hash) {
     process.stdout.write("Rust inputs are the same as in the last pass\n");

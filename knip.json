@@ -21,6 +21,9 @@
         "plugins/intruder/unrestricted.js"
       ]
     },
+    "tooling/dev": {
+      "entry": ["src/leash.ts"]
+    },
     "packages/adapters-node": {
       "entry": ["test-fixtures/*.mjs"]
     },

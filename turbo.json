@@ -12,10 +12,6 @@
       "dependsOn": ["^build"],
       "env": ["VITE_*"],
       "outputs": ["dist/**"]
-    },
-    "dev": {
-      "cache": false,
-      "persistent": true
     }
   }
 }

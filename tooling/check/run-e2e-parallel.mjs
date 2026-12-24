@@ -3,7 +3,7 @@
 // because the specs of one run share a server and must not overlap. Everything is built once first.
 // `FDASH_E2E_PARTS` sets the number of parts; otherwise half the hardware threads, 1 to 6 (at 8 a
 // job's processes started too slowly now and then on 16 threads).
-// `FDASH_E2E_CORE=rust` runs it against the Rust core.
+// `FDASH_E2E_CORE=node` runs it against the Node core instead of the Rust one.
 // Exit code 0 only when every part passed; each part's full output is in `.test-tmp/e2e/<port>.log`.
 import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, mkdirSync } from "node:fs";

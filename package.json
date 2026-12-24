@@ -27,7 +27,7 @@
     "test:perf": "vitest run --config vitest.perf.config.ts",
     "test:conformance": "node --conditions=@fdash-app/source tooling/conformance/src/cli.ts",
     "build": "tsc -b && turbo run build",
-    "dev": "turbo run dev",
+    "dev": "node --conditions=@fdash-app/source tooling/dev/src/dev.ts",
     "format": "biome check --write .",
     "icons": "node tooling/icon/generate-icons.mjs",
     "gen:plugin-runtime": "node tooling/wit-codegen/src/cli.ts",

@@ -43,7 +43,7 @@ export default defineConfig({
     // The server is that of `SERVER_CORE`; its workers and plugin processes run the built entries
     // (`apps/worker/dist`, `apps/plugin-host/dist`), the built-in plugins their bundles. The
     // supervisor starts it again after a controlled restart (exit code 75, brief 8.4).
-    command: `node e2e/fixtures/make-e2e-root.mjs "${SMOKE_ROOT}" "${CONFIG_DIR}" "${WORK_ROOT}" && ${BUILD}node --conditions=@fdash-app/source apps/server/src/dev/supervise.ts -- ${SERVER_CORE.command}`,
+    command: `node e2e/fixtures/make-e2e-root.mjs "${SMOKE_ROOT}" "${CONFIG_DIR}" "${WORK_ROOT}" && ${BUILD}node tooling/dev/src/supervise.ts ${SERVER_CORE.command}`,
     url: `http://127.0.0.1:${E2E_PORT}/api/v1/health`,
     reuseExistingServer: false,
     timeout: 120_000,

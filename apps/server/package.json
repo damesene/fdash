@@ -23,8 +23,5 @@
     "@fdash-app/domain": "workspace:*",
     "fastify": "5.12.10",
     "zod": "4.6.7"
-  },
-  "scripts": {
-    "dev": "node --conditions=@fdash-app/source src/dev/supervise.ts --watch src --watch ../../packages/domain/src --watch ../../packages/application/src --watch ../../packages/contracts/src --watch ../../packages/adapters-node/src -- node --conditions=@fdash-app/source src/main.ts"
   }
 }
