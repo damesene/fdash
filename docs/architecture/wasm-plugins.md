@@ -40,7 +40,8 @@ kills are those of JavaScript plugins, which still start Node.
   Growing beyond it is a trap, and a trap ends the process (exit code 70): a crash for the core. So does
   a plugin that is more than 64 MiB of messages ahead of the core, passes more than 64 MB in all calls that wait
   or more than 256 MB of values in one call or answer (`pending.rs`), or has more than 10,000 calls waiting. It may have
-  1,024 outgoing streams open; one whose reader has left is closed by the next write.
+  1,024 outgoing streams open. When the reader of one leaves, the plugin does not hear of it: what it writes is thrown
+  away, and the stream is open until the plugin ends it.
 - **Compiling** (`compiled_plugins.rs`, `compiler_process.rs`, wasm-host `compiler.rs`): the server reads
   the component and sends it to `fdash-server --fdash-compile-plugin`, a process that compiles this one and
   ends. It has five minutes and 1 GiB of memory. Two seconds after its start the server does this for every enabled plugin, one

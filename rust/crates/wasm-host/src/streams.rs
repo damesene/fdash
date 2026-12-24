@@ -192,12 +192,7 @@ impl Streams {
                 None => Err(failed("The stream has ended")),
             }
         };
-        let written = writing.unless_given_up(write).await;
-        if written.is_err() {
-            // Its reader has left, so it is not open any more.
-            self.state().writing.remove(&id);
-        }
-        written
+        writing.unless_given_up(write).await
     }
 
     pub(crate) async fn finish(&self, id: u32) -> Result<(), PluginError> {
@@ -277,7 +272,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn streams_whose_reader_left_are_not_open() {
+    async fn streams_whose_reader_left_end_as_others_do() {
         let [(_core, mut arriving), (plugin, _)] = transport_pair();
         let streams = Streams::new(Arc::new(plugin));
         for _ in 0..=MAX_WRITING {
@@ -286,7 +281,9 @@ mod tests {
                 panic!("no stream");
             };
             drop(unread);
-            streams.write(id, Bytes::from("lost")).await.unwrap_err();
+            // What nobody reads is thrown away, so the plugin hears nothing of it.
+            streams.write(id, Bytes::from("lost")).await.unwrap();
+            streams.finish(id).await.unwrap();
         }
         let id = streams.open().unwrap();
         let Ok(LinkEvent::Stream(mut read)) = arriving.try_recv() else {
