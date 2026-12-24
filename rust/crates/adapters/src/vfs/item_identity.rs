@@ -8,12 +8,14 @@ pub(super) fn identity_of(stats: &Stats) -> Option<String> {
     (stats.inode != 0).then(|| format!("local:{}:{}", stats.device, stats.inode))
 }
 
-/// `Entry::born` of a local item: its creation time in nanoseconds. A filesystem that keeps none may
-/// say 0 or the time of the last change instead, and a rename moves that one; so a value equal to it is
-/// left out, also for a new item whose creation time is real.
-pub(super) fn born_of(stats: &Stats) -> Option<String> {
-    let created = stats.created?;
-    (created.nanos() > 0 && created != stats.changed).then(|| created.nanos().to_string())
+/// `Entry::born` and `Entry::born_uncertain` of a local item: its creation time in nanoseconds. A
+/// filesystem that keeps none may say 0 or the time of the last change instead, and a rename moves
+/// that one; so a value equal to it is uncertain, also for an item written at once, whose creation time
+/// is real.
+pub(super) fn born_of(stats: &Stats) -> (Option<String>, bool) {
+    let created = stats.created.filter(|created| created.nanos() > 0);
+    let born = created.map(|created| created.nanos().to_string());
+    (born, created == Some(stats.changed))
 }
 
 #[cfg(test)]
@@ -44,12 +46,12 @@ mod tests {
     }
 
     #[test]
-    fn a_creation_time_counts_only_when_it_is_known_to_be_one() {
+    fn a_creation_time_is_uncertain_when_it_may_be_the_change_time_in_its_place() {
         let born = |created| born_of(&stats(1, created));
-        assert_eq!(born(None), None);
-        assert_eq!(born(Some(0)), None);
-        assert_eq!(born(Some(-5)), None);
-        assert_eq!(born(Some(1_000)), None);
-        assert_eq!(born(Some(999)).as_deref(), Some("999"));
+        assert_eq!(born(None), (None, false));
+        assert_eq!(born(Some(0)), (None, false));
+        assert_eq!(born(Some(-5)), (None, false));
+        assert_eq!(born(Some(1_000)), (Some("1000".to_owned()), true));
+        assert_eq!(born(Some(999)), (Some("999".to_owned()), false));
     }
 }

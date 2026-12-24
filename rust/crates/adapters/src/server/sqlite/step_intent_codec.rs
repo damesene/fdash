@@ -29,6 +29,7 @@ static INTENT: Schema = object(&[
             required("mtimeMs", &TIME),
             optional("identity", &TEXT),
             optional("born", &TEXT),
+            optional("bornUncertain", &YES),
         ]),
     ),
     optional("lookalike", &YES),

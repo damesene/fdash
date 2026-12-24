@@ -70,6 +70,7 @@ fn unreadable_intent() -> StepIntent {
             mtime_ms: -MAX_SAFE_INTEGER,
             identity: None,
             born: None,
+            born_uncertain: false,
         },
         lookalike: false,
         emptied: false,

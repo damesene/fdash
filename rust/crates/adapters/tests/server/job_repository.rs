@@ -325,6 +325,7 @@ fn what_a_step_was_about_to_do_is_kept_until_the_step_ends() {
             mtime_ms: 5,
             identity: Some("local:1:2".to_owned()),
             born: Some("1734990000123456789".to_owned()),
+            born_uncertain: true,
         };
         let intended = IntendedStep {
             operation_index: 0,
@@ -374,6 +375,7 @@ fn what_a_step_was_about_to_do_is_kept_until_the_step_ends() {
             child_count: None,
             identity: source.identity,
             born: source.born,
+            born_uncertain: source.born_uncertain,
         };
         assert!(!intent.has_landed(Some(&same), None));
 

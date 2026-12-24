@@ -55,6 +55,7 @@ fn entry(json: &Json) -> Entry {
         child_count: None,
         identity: mark.identity,
         born: mark.born,
+        born_uncertain: mark.born_uncertain,
     }
 }
 
@@ -65,6 +66,7 @@ fn mark(json: &Json) -> ItemMark {
         mtime_ms: integer(field(json, "mtimeMs")),
         identity: option(json, "identity").map(text),
         born: option(json, "born").map(text),
+        born_uncertain: option(json, "bornUncertain").is_some(),
     }
 }
 
@@ -97,6 +99,7 @@ impl ToJson for ItemMark {
             ("mtimeMs", some(&self.mtime_ms)),
             ("identity", optional(self.identity.as_ref())),
             ("born", optional(self.born.as_ref())),
+            ("bornUncertain", set(self.born_uncertain)),
         ])
     }
 }

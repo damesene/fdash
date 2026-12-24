@@ -51,6 +51,7 @@ pub use root_registry::InMemoryRootRegistry;
 pub use settings::InMemoryUserSettingsRepository;
 pub use tasks::{TestTasks, run};
 pub use transport::{InMemoryTransport, transport_pair};
+pub use tree::CreationTimes;
 pub use user_data::InMemoryUserDataStore;
 pub use vfs::{Identities, InMemoryVfs};
 pub use watcher::FakeFileWatcher;

@@ -8,7 +8,7 @@ use fdash_domain::{DomainError, DomainErrorCode, EntryName, RootCapabilities, Ro
 
 use super::Recording;
 use super::recording::lock;
-use super::tree::{Child, Node, NodeKind};
+use super::tree::{Child, CreationTimes, Node, NodeKind};
 use crate::ports::Clock;
 
 mod blocking;
@@ -45,6 +45,7 @@ pub struct InMemoryVfs {
     capacity: Option<u64>,
     page_size: Option<usize>,
     identities: Identities,
+    creation_times: CreationTimes,
     pub(super) device: String,
     /// Whether this root is a second mount of another one.
     pub(super) is_mount: bool,
@@ -71,6 +72,7 @@ impl InMemoryVfs {
             capacity: None,
             page_size: None,
             identities: Identities::Shared,
+            creation_times: CreationTimes::Certain,
             device: root.root_key().as_str().to_owned(),
             is_mount: false,
             synced: Recording::default(),
@@ -125,6 +127,13 @@ impl InMemoryVfs {
     #[must_use]
     pub fn with_identities(mut self, identities: Identities) -> Self {
         self.identities = identities;
+        self
+    }
+
+    /// What `stat` says about creation times; without it they are certain.
+    #[must_use]
+    pub fn with_creation_times(mut self, times: CreationTimes) -> Self {
+        self.creation_times = times;
         self
     }
 
@@ -184,6 +193,30 @@ impl InMemoryVfs {
         let target = self.target(&path).expect("a file path");
         target.put(node, None);
         self
+    }
+
+    /// Changes a file in place: it stays the same item, where `seed_file` puts a new one.
+    pub fn edit_file(&self, path: &str, content: impl Into<Bytes>) {
+        self.edit_file_at(path, content, self.clock.now());
+    }
+
+    /// [`InMemoryVfs::edit_file`] with a modification time.
+    pub fn edit_file_at(&self, path: &str, content: impl Into<Bytes>, mtime_ms: i64) {
+        let _step = lock(&STEP);
+        let target = self.target(&self.path(path)).expect("a file path");
+        let file = target.existing().expect("a file");
+        let mode = match &file.kind {
+            NodeKind::File { mode, .. } => Some(*mode),
+            _ => None,
+        };
+        let mode = mode.expect("a file");
+        let content = content.into();
+        let kind = NodeKind::File {
+            content,
+            mtime_ms,
+            mode,
+        };
+        target.put(file.edited(kind), None);
     }
 
     /// Gives the item at `path` the `identity` of a removed one, as filesystems reuse file numbers.
@@ -336,6 +369,7 @@ impl InMemoryVfs {
             .ok_or_else(|| refused(DomainErrorCode::NotFound, "Not found", from))?;
         let target = other.free_target(to, overwrite, confine_to)?;
         source.remove(self.clock.now());
+        node.mark_changed();
         target.put(node, Some(self.clock.now()));
         Ok(())
     }
