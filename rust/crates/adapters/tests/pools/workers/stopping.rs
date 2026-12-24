@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use fdash_application::ports::{
-    ByteSource, KillSignal, ListOptions, OpenedContent, ReadOptions, RenameOptions, VfsProvider,
-    WorkerEvent, WorkerExitReason, WriteOptions,
+    ByteSource, ExitStatus, KillSignal, ListOptions, OpenedContent, ReadOptions, RenameOptions,
+    VfsProvider, WorkerEvent, WorkerExitReason, WriteOptions,
 };
 use fdash_application::testing::InMemoryVfs;
 use fdash_domain::{
@@ -36,6 +36,33 @@ async fn a_stop_asks_first_then_kills_and_waits_for_the_exit() {
     // A worker that has ended is stopped and killed at once.
     worker.started.handle.stop().await;
     worker.started.handle.kill().await;
+}
+
+/// The worker records that its copies are made before it removes their sources.
+#[tokio::test(start_paused = true)]
+async fn a_stopping_worker_still_records_what_it_is_about_to_do() {
+    let setup = Setup::new();
+    let mut worker = setup.start();
+    let handle = Arc::clone(&worker.started.handle);
+    let stopping = tokio::spawn(async move { handle.stop().await });
+    settle().await;
+    drop(worker.process.messages());
+    worker.process.say(
+        r#"{"type":"stepsIntended","batch":7,"steps":[{"operationIndex":0,"ref":"0:","source":{"rootId":"media","segments":["a.txt"]},"target":{"rootId":"media","segments":["out","a.txt"]},"intent":{"source":{"kind":"file","size":1,"mtimeMs":1},"copied":true}}]}"#,
+    );
+    assert_event!(
+        worker.events().await.last(),
+        WorkerEvent::StepsIntended { batch: 7, steps } if steps.len() == 1
+    );
+    worker.started.handle.intents_recorded(7);
+    settle().await;
+    assert_eq!(
+        worker.process.messages(),
+        [r#"{"type":"intentsRecorded","batch":7}"#]
+    );
+    worker.process.exit(ExitStatus::Code(0));
+    settle().await;
+    assert!(stopping.is_finished());
 }
 
 #[tokio::test(start_paused = true)]

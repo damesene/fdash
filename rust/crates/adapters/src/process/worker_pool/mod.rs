@@ -2,6 +2,7 @@
 
 mod announced_partials;
 mod cleanup_worker;
+mod cleanups;
 mod download_stream;
 mod handle;
 mod messages;
@@ -15,23 +16,24 @@ mod waiting_worker;
 mod write_files;
 
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use fdash_application::ports::{
     LeftFiles, ProcessSpec, StartedProcess, StartedWorker, WorkerPool, WorkerStartRequest,
 };
-use fdash_contracts::{WorkerJobCleanup, WorkerRoot};
-use fdash_domain::{DomainError, Job, JobId, RootId};
-use tokio::sync::watch;
+use fdash_contracts::WorkerRoot;
+use fdash_domain::{DomainError, Job, JobId, RootId, VfsPath};
+use fdash_json::Json;
+use tokio::task::JoinHandle;
 
 pub use options::{
     SandboxHello, WorkerLimits, WorkerPluginOptions, WorkerPoolOptions, WorkerRoots,
     heartbeat_interval_for,
 };
 
-use super::partial_files::{PartialFilePlace, partial_file_places};
 use cleanup_worker::{cleanup_job, run_cleanup_worker};
+use cleanups::{CleanupWork, Cleanups, grouped_by_roots, search_of};
 use handle::worker_channel;
 use start_job::roots_of;
 use supervised_worker::SupervisedWorker;
@@ -50,61 +52,86 @@ pub const WORKER_JOB_ARG: &str = "--fdash-job=";
 #[derive(Debug)]
 pub struct ProcessWorkerPool {
     options: Arc<WorkerPoolOptions>,
-    /// The startup cleanup worker and the jobs it cleans (P-8).
-    cleanup: Mutex<Option<StartupCleanup>>,
+    cleanups: Cleanups,
 }
-
-#[derive(Debug)]
-struct StartupCleanup {
-    jobs: HashSet<JobId>,
-    gate: Gate,
-}
-
-/// The jobs whose partial files a cleanup worker removes, and where it looks for them.
-type CleanupWork = Vec<(JobId, Vec<PartialFilePlace>)>;
 
 impl ProcessWorkerPool {
     pub fn new(options: WorkerPoolOptions) -> Self {
         Self {
             options: Arc::new(options),
-            cleanup: Mutex::new(None),
+            cleanups: Cleanups::default(),
         }
     }
 
-    /// Returns when the startup cleanup worker has ended (for tests and an orderly shutdown).
+    /// Returns when the cleanup workers have ended (for tests and an orderly shutdown).
     pub async fn cleanup_done(&self) {
-        let gate = self.cleanup().as_ref().map(|cleanup| cleanup.gate.clone());
-        if let Some(gate) = gate {
-            gate.opened().await;
+        Gate::all_opened(self.cleanups.all_gates()).await;
+    }
+
+    /// Searches once more for partial files of jobs whose search did not end, now without a limit on
+    /// the entries it looks at. One worker for all jobs that use the same roots. Answers the jobs of
+    /// which it looked everywhere and removed all it found.
+    pub async fn search_again(&self, jobs: &[Job]) -> Vec<JobId> {
+        let mut work = search_of(jobs);
+        for work in &mut work {
+            work.unbounded = true;
         }
-    }
-
-    fn cleanup(&self) -> std::sync::MutexGuard<'_, Option<StartupCleanup>> {
-        self.cleanup.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// The gate a job has to wait at: its old partial files are still being removed.
-    fn gate_of(&self, job: &JobId) -> Option<Gate> {
-        let cleanup = self.cleanup();
-        let cleanup = cleanup
-            .as_ref()
-            .filter(|cleanup| cleanup.jobs.contains(job));
-        cleanup
-            .map(|cleanup| cleanup.gate.clone())
-            .filter(|gate| !gate.is_open())
-    }
-
-    /// The job for a cleanup worker; `None` when there is nothing it could reach.
-    fn cleanup_job(&self, name: &str, work: &CleanupWork) -> Option<WorkerJobCleanup> {
-        let mut seen = HashSet::new();
-        let places = work.iter().flat_map(|(_, places)| places);
-        let ids = places.map(|place| place.dir.root_id());
-        let roots: Vec<WorkerRoot> = ids
-            .filter(|id| seen.insert((*id).clone()))
-            .filter_map(|id: &RootId| self.options.worker_roots.describe(id))
+        let groups = grouped_by_roots(work, |root| self.is_configured(root));
+        // All of them run before the first is waited for.
+        let searches: Vec<_> = (0..)
+            .zip(groups)
+            .map(|(index, work): (u32, _)| {
+                let search = self.remove_partials(&format!("cleanup-again-{index}"), &work);
+                (work, search)
+            })
             .collect();
+        let mut unfinished = HashSet::new();
+        for (work, search) in searches {
+            if !ended_well(search).await {
+                unfinished.extend(work.into_iter().map(|work| work.job_id));
+            }
+        }
+        let ids = jobs.iter().map(|job| job.id.clone());
+        ids.filter(|id| !unfinished.contains(id)).collect()
+    }
+
+    /// Removes partial files in a cleanup worker, whether or not somebody waits for the answer, which
+    /// is whether it did all of `work`; `None` when there is nothing it could reach. A job of `work`
+    /// starts no worker meanwhile.
+    fn remove_partials(&self, name: &str, work: &[CleanupWork]) -> Option<JoinHandle<bool>> {
+        let mut seen = HashSet::new();
+        let roots: Vec<WorkerRoot> = work
+            .iter()
+            .flat_map(CleanupWork::roots)
+            .filter(|id| seen.insert(*id))
+            .filter_map(|id| self.options.worker_roots.describe(id))
+            .collect();
+        if roots.is_empty() {
+            return None;
+        }
         let id = format!("{name}-{}", self.options.clock.now());
-        (!roots.is_empty()).then(|| cleanup_job(id, roots, work))
+        let job = cleanup_job(id, roots, work);
+        let options = Arc::clone(&self.options);
+        // Dropped when the task ends, however it does: that opens the gate.
+        let running = self
+            .cleanups
+            .hold(work.iter().map(|work| work.job_id.clone()));
+        Some(tokio::spawn(async move {
+            let _running = running;
+            run_cleanup_worker(&options, job).await
+        }))
+    }
+
+    fn is_configured(&self, root: &RootId) -> bool {
+        self.options.worker_roots.describe(root).is_some()
+    }
+}
+
+/// Whether a cleanup did all it was asked to; there was nothing to do for `None`.
+async fn ended_well(cleanup: Option<JoinHandle<bool>>) -> bool {
+    match cleanup {
+        Some(cleanup) => cleanup.await.unwrap_or(false),
+        None => true,
     }
 }
 
@@ -124,11 +151,12 @@ impl WorkerPool for ProcessWorkerPool {
         let roots = roots_of(&request, &self.options)?;
         let (started, link) = worker_channel();
         let worker = SupervisedWorker::new(Arc::clone(&self.options), request, roots, link);
-        if let Some(gate) = self.gate_of(worker.job_id()) {
-            tokio::spawn(start_when_open(gate, worker));
-        } else {
+        let gates = self.cleanups.gates_of(worker.job_id());
+        if gates.is_empty() {
             let process = worker.spawn()?;
             tokio::spawn(worker.supervise(process));
+        } else {
+            tokio::spawn(start_when_open(gates, worker));
         }
         Ok(started)
     }
@@ -144,42 +172,34 @@ impl WorkerPool for ProcessWorkerPool {
                 self.options.logger.warn(message, [("pid", pid.into())]);
             }
         }
-        let work: CleanupWork = jobs
-            .iter()
-            .map(|job| (job.id.clone(), partial_file_places(job)))
-            .filter(|(_, places)| !places.is_empty())
-            .collect();
-        let Some(job) = self.cleanup_job("cleanup", &work) else {
-            return;
-        };
-        let options = Arc::clone(&self.options);
-        // Dropped when the task ends, however it does: that opens the gate.
-        let (running, gate) = watch::channel(());
-        *self.cleanup() = Some(StartupCleanup {
-            jobs: work.into_iter().map(|(job, _)| job).collect(),
-            gate: Gate::new(gate),
-        });
-        tokio::spawn(async move {
-            run_cleanup_worker(&options, job).await;
-            drop(running);
-        });
+        drop(self.remove_partials("cleanup", &search_of(jobs)));
     }
 
-    /// In a worker of its own, so a disk that still hangs holds up no resumed job.
+    /// In a worker of its own, so a disk that still hangs holds up no other resumed job.
     async fn remove_left_files(&self, left: &[LeftFiles]) -> bool {
-        let places = |left: &LeftFiles| {
-            let folders = left.files.iter().filter_map(fdash_domain::VfsPath::parent);
-            folders
-                .map(|dir| PartialFilePlace { dir, deep: false })
-                .collect()
-        };
-        let work = left
-            .iter()
-            .map(|left| (left.job_id.clone(), places(left)))
-            .collect();
-        match self.cleanup_job("cleanup-left", &work) {
-            Some(job) => run_cleanup_worker(&self.options, job).await,
-            None => false,
+        let mut unreachable = Vec::new();
+        let mut work = Vec::new();
+        for left in left {
+            let (files, gone): (Vec<VfsPath>, Vec<VfsPath>) = left
+                .files
+                .iter()
+                .cloned()
+                .partition(|file| self.is_configured(file.root_id()));
+            unreachable.extend(gone.iter().map(|file| file.to_string().into()));
+            if !files.is_empty() {
+                work.push(CleanupWork {
+                    job_id: left.job_id.clone(),
+                    places: Vec::new(),
+                    files,
+                    unbounded: false,
+                });
+            }
         }
+        if !unreachable.is_empty() {
+            let message = "Temporary files stay in roots that are no longer configured";
+            let files = ("files", Json::List(unreachable));
+            self.options.logger.warn(message, [files]);
+        }
+        ended_well(self.remove_partials("cleanup-left", &work)).await
     }
 }

@@ -7,10 +7,10 @@ use fdash_application::ports::{
     ExitStatus, KillSignal, LeftFiles, WorkerEvent, WorkerExitReason, WorkerPool as _, WorkerResult,
 };
 use fdash_application::testing::test_path;
-use fdash_domain::JobPhase;
+use fdash_domain::{Job, JobId, JobPhase, Operation};
 use fdash_json::Json;
 
-use super::harness::{Setup, request};
+use super::harness::{Setup, copy, plan_job, request};
 use crate::fake_process::{FakeProcess, advance, assert_event, seconds, settle};
 
 /// A pool that cleans up after `job-1`, and the process that does it.
@@ -80,12 +80,15 @@ async fn a_job_started_after_the_cleanup_does_not_wait() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn files_left_by_ended_jobs_are_removed_by_a_worker_no_job_waits_for() {
+async fn files_left_by_ended_jobs_are_removed_by_a_worker_only_those_jobs_wait_for() {
     for status in ["succeeded", "failed"] {
         let setup = Setup::new();
         let left = [LeftFiles {
             job_id: setup.job.id.clone(),
-            files: vec![test_path("/media/out/.fdash-partial-job-1-7")],
+            files: vec![
+                test_path("/media/out/.fdash-partial-job-1-7"),
+                test_path("/unplugged/out/.fdash-partial-job-1-8"),
+            ],
         }];
         let play = async {
             settle().await;
@@ -93,17 +96,116 @@ async fn files_left_by_ended_jobs_are_removed_by_a_worker_no_job_waits_for() {
             cleaner.ready();
             settle().await;
             let [start] = cleaner.messages().try_into().expect("one message");
-            let places = r#""jobs":[{"jobId":"job-1","places":[{"dir":{"rootId":"media","segments":["out"]},"deep":false}],"files":[]}]"#;
-            assert!(start.contains(places), "{start}");
-            let worker = setup.start();
+            let jobs = r#""jobs":[{"jobId":"job-1","places":[],"files":[{"rootId":"media","segments":["out",".fdash-partial-job-1-7"]}]}]"#;
+            assert!(start.contains(jobs), "{start}");
+            assert!(!start.contains("unplugged"), "{start}");
+            let other = setup.start_request(request(&plan_job("job-2", vec![copy()])));
+            assert_eq!(setup.launcher.specs.len(), 2);
+            // The job itself runs again under its id, so it would write files of the names being removed.
+            let same = setup.start();
+            settle().await;
             assert_eq!(setup.launcher.specs.len(), 2);
             cleaner.say(&format!(r#"{{"type":"result","status":"{status}"}}"#));
             cleaner.exit(ExitStatus::Code(0));
-            worker.started.handle.kill().await;
+            settle().await;
+            assert_eq!(setup.launcher.specs.len(), 3);
+            other.started.handle.kill().await;
+            same.started.handle.kill().await;
         };
         let (removed, ()) = tokio::join!(setup.pool.remove_left_files(&left), play);
         assert_eq!(removed, status == "succeeded");
+        let warned = setup.logger.records.all().remove(0);
+        let files = warned.fields.get("files").map(Json::to_text);
+        let expected = r#"["/unplugged/out/.fdash-partial-job-1-8"]"#;
+        assert_eq!(files.as_deref(), Some(expected));
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn files_left_in_a_root_that_is_no_longer_configured_start_no_worker() {
+    let setup = Setup::new();
+    let left = LeftFiles {
+        job_id: setup.job.id.clone(),
+        files: vec![test_path("/unplugged/out/.fdash-partial-job-1-7")],
+    };
+    assert!(setup.pool.remove_left_files(&[left]).await);
+    assert!(setup.launcher.specs.is_empty());
+}
+
+/// A copy to a root of each job, as `search_again` gets them.
+fn copy_to(id: &str, target: &str) -> Job {
+    let operation = Operation::Copy {
+        from: test_path("/media/a.txt"),
+        to: test_path(target),
+    };
+    plan_job(id, vec![operation])
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_second_search_has_no_limit_and_one_worker_for_each_set_of_roots() {
+    let setup = Setup::new();
+    let jobs = [
+        setup.job.clone(),
+        copy_to("job-2", "/usb/a.txt"),
+        copy_to("job-3", "/media/b.txt"),
+        copy_to("job-4", "/unplugged/a.txt"),
+    ];
+    let play = async {
+        settle().await;
+        let [healthy, dead] = setup
+            .launcher
+            .processes
+            .all()
+            .try_into()
+            .expect("two workers");
+        let specs = setup.launcher.specs.all();
+        assert_ne!(specs[0].args, specs[1].args);
+        healthy.ready();
+        settle().await;
+        let [start] = healthy.messages().try_into().expect("one message");
+        for part in [r#""jobId":"job-1""#, r#""jobId":"job-3""#] {
+            assert!(start.contains(part), "{part} in {start}");
+        }
+        assert_eq!(start.matches(r#""unbounded":true"#).count(), 2, "{start}");
+        assert!(!start.contains("usb"), "{start}");
+        healthy.say(r#"{"type":"result","status":"succeeded"}"#);
+        healthy.exit(ExitStatus::Code(0));
+        settle().await;
+        // The job of the disk that hangs is still held back, the others are not.
+        for job in [&jobs[2], &jobs[1]] {
+            let started = setup.pool.start(request(job)).expect("the job starts");
+            settle().await;
+            assert_eq!(setup.launcher.specs.len(), 3);
+            started.handle.kill().await;
+        }
+        dead.exit(ExitStatus::Signal("SIGKILL".to_owned()));
+    };
+    let (searched, ()) = tokio::join!(setup.pool.search_again(&jobs), play);
+    // Nothing of a root that is no longer configured can be reached, so its search is over.
+    let searched: Vec<_> = searched.iter().map(JobId::as_str).collect();
+    assert_eq!(searched, ["job-1", "job-3", "job-4"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_job_waits_for_every_cleanup_of_its_files() {
+    let (setup, first) = cleaning().await;
+    let left = [LeftFiles {
+        job_id: setup.job.id.clone(),
+        files: vec![test_path("/media/out/.fdash-partial-job-1-7")],
+    }];
+    let play = async {
+        settle().await;
+        let second = setup.launcher.processes.all().remove(1);
+        let worker = setup.start();
+        first.exit(ExitStatus::Code(0));
+        settle().await;
+        assert_eq!(setup.launcher.specs.len(), 2);
+        second.exit(ExitStatus::Code(0));
+        settle().await;
+        assert_eq!(setup.launcher.specs.len(), 3);
+        worker.started.handle.kill().await;
+    };
+    tokio::join!(setup.pool.remove_left_files(&left), play);
 }
 
 #[tokio::test(start_paused = true)]
