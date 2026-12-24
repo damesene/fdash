@@ -11,7 +11,8 @@ import {
   nextLingerChange,
   trackJobCards,
 } from "@fdash-app/web-core";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
+import { usePassingTime } from "../use-passing-time.ts";
 
 /** The jobs panel's state and the cards in the corner, as every layout gets them. */
 export interface JobCorner {
@@ -49,24 +50,14 @@ export function useJobCorner(jobs: readonly JobDto[], loaded: boolean, now: () =
   const [focusJobId, setFocusJobId] = useState<string | undefined>(undefined);
   const [focusedRow, setFocusedRow] = useState<string | undefined>(undefined);
   const [state, setState] = useState<JobCardState>(INITIAL_JOB_CARD_STATE);
-  const [time, setTime] = useState(now);
-  const clock = useRef(now);
-  clock.current = now;
+  const { time, look } = usePassingTime(now, (at) => nextLingerChange(state, jobs, at));
   const panelId = useId();
 
   useEffect(() => {
     if (!loaded) return;
-    const at = clock.current();
+    const at = look();
     setState((current) => trackJobCards(current, jobs, at));
-    setTime(at);
-  }, [jobs, loaded]);
-
-  const wait = nextLingerChange(state, jobs, time);
-  useEffect(() => {
-    if (wait === undefined) return;
-    const timer = setTimeout(() => setTime(clock.current()), Math.max(0, wait));
-    return () => clearTimeout(timer);
-  }, [wait]);
+  }, [jobs, loaded, look]);
 
   return {
     open,

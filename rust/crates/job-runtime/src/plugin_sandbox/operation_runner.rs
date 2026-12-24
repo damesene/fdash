@@ -1,10 +1,12 @@
 //! Counterpart of `run` in `packages/job-runtime/src/plugin-sandbox/plan-sandboxes.ts`.
 
+use std::collections::HashMap;
 use std::sync::{Arc, mpsc};
 
 use fdash_adapters::plugins::mapping::to_runtime_path;
 use fdash_adapters::plugins::sandbox::{PlanSandboxes, SandboxRuntime};
 use fdash_application::ports::CancelSignal;
+use fdash_contracts::WireText;
 use fdash_contracts::WorkerPluginCodeOperationOutputsValue as DeclaredOutput;
 use fdash_contracts::plugin_runtime::{self as runtime, OperationRequest, OperationsRunParams};
 use fdash_domain::{DomainError, DomainErrorCode, OutputKind, PluginOperation, UserIdentity};
@@ -19,17 +21,16 @@ use crate::plugin_task::TaskFiles;
 pub(super) struct OperationRunner<'a> {
     pub(super) runtime: &'a SandboxRuntime,
     pub(super) sandboxes: &'a PlanSandboxes,
-    /// Serves the imports of all sandboxes.
-    pub(super) router: Arc<CallRouter>,
+    /// By plugin id: each serves the imports of one sandbox.
+    pub(super) routers: HashMap<WireText, Arc<CallRouter>>,
     pub(super) caller: UserIdentity,
     pub(super) signal: CancelSignal,
 }
 
 impl OperationRunner<'_> {
     fn declared_output(&self, plugin_id: &str, operation_id: &str) -> Option<DeclaredOutput> {
-        let mut plugins = self.sandboxes.plugins().iter();
-        let plugin = plugins.find(|plugin| plugin.id == plugin_id)?;
-        let outputs = plugin.operation_outputs.as_ref()?;
+        let plugin = self.sandboxes.plugin(plugin_id)?;
+        let outputs = plugin.code.operation_outputs.as_ref()?;
         outputs.get(operation_id).copied()
     }
 
@@ -41,11 +42,13 @@ impl OperationRunner<'_> {
         io: &dyn OperationIo,
         download: Option<DownloadOutput<'_>>,
     ) -> Result<(), DomainError> {
+        let router = self.routers.get(&operation.plugin_id.as_str().into());
         let kind = self.declared_output(&operation.plugin_id, &operation.operation_id);
         let process = self.sandboxes.process(&operation.plugin_id);
         let process = self.runtime.block_on(process)?;
         let is_download = kind == Some(DeclaredOutput::Download);
-        let Some(kind) = kind.filter(|_| is_download == download.is_some()) else {
+        let kind = kind.filter(|_| is_download == download.is_some());
+        let (Some(kind), Some(router)) = (kind, router) else {
             let message = "Unknown operation";
             return Err(DomainError::new(DomainErrorCode::PluginError, message));
         };
@@ -79,7 +82,7 @@ impl OperationRunner<'_> {
             }),
         );
         let imports = OperationImports::new(files, io, self.runtime, download);
-        let done = self.router.run(&imports, (sender, &events), |route| {
+        let done = router.run(&imports, (sender, &events), |route| {
             let call = process.call(&self.caller, None, |call| {
                 route.is_for(call.id);
                 OperationsRunParams { call, request }

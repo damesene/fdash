@@ -27,22 +27,22 @@ export default {
       hang,
     };
 
-    const sizeOf = async (call, path) => {
-      const stream = await host.files.read(call.id, path);
-      let size = 0;
+    const readAll = async (stream) => {
+      const chunks = [];
       for (;;) {
         const chunk = await host.bytes.read(stream, 65_536);
-        if (chunk.length === 0) return size;
-        size += chunk.length;
+        if (chunk.length === 0) return Buffer.concat(chunks);
+        chunks.push(chunk);
       }
     };
+    const readFile = async (call, path) => readAll(await host.files.read(call.id, path));
     const tasks = {
       async sizes(call, { selection }) {
         const rows = [];
         for (const path of selection) {
           const progress = { itemsDone: rows.length, itemsTotal: selection.length, current: nameOf(path) };
           host.job.progress(call.id, progress);
-          rows.push({ name: nameOf(path), size: await sizeOf(call, path) });
+          rows.push({ name: nameOf(path), size: (await readFile(call, path)).length });
         }
         host.job.progress(call.id, { itemsDone: rows.length, itemsTotal: selection.length });
         const columns = [
@@ -63,6 +63,20 @@ export default {
         ];
         const { choice } = await host.job.ask(call.id, { title: "Pick", message: "Which one?", choices });
         return { report: { columns: [{ id: "choice", title: "Choice", kind: "text" }], rows: [{ choice }] } };
+      },
+      /** Makes the requests a file holds and reports the status or the code of the error of each. */
+      async fetch(call, { selection }) {
+        const rows = [];
+        for (const request of JSON.parse(await readFile(call, selection[0]))) {
+          try {
+            const { status, body } = await host.http.fetch(call.id, request);
+            await readAll(body);
+            rows.push({ answer: String(status) });
+          } catch (error) {
+            rows.push({ answer: error.code ?? String(error) });
+          }
+        }
+        return { report: { columns: [{ id: "answer", title: "Answer", kind: "text" }], rows } };
       },
       crash,
       hang,

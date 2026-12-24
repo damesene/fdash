@@ -76,7 +76,9 @@ that is not in this list is a bug.
     requests share is dropped before its turn only when all of them are gone; in Node the first one
     decides.
 16. **The HTTP requests of plugins** (`http.fetch`) name `fdash` as their user agent and carry none of the
-    other headers Node's `fetch` adds by itself (`accept-language`, `sec-fetch-mode`). An answer that came
+    other headers Node's `fetch` adds by itself (`accept-language`, `sec-fetch-mode`, `connection: close` with
+    HEAD, `cache-control` and `pragma` with a condition such as `if-none-match`). The headers a plugin gives
+    itself are ignored, refused or changed exactly as `fetch` does. An answer that came
     compressed is handed over without `content-encoding` and `content-length`, which no longer fit it.
 17. **A job that runs plugins has a small async runtime in its worker**, on one thread of its own. It has the
     links to the sandboxes, the time limits of their calls and the mounted archives, which are the same code as in

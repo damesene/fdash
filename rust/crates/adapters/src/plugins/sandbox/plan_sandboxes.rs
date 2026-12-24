@@ -29,16 +29,23 @@ const VFS_CALL_TIMEOUT: Duration = Duration::from_mins(2);
 /// How long a sandbox has to end once its link is closed.
 pub const SANDBOX_STOP_GRACE: Duration = Duration::from_secs(2);
 
+/// A plugin of a job.
+#[derive(Debug, Clone)]
+pub struct SandboxedPlugin {
+    pub code: WorkerPluginCode,
+    /// Serves its operations; its mounts are served here. Of its own, because every sandbox counts its
+    /// calls from 1: another plugin could name one of them.
+    pub imports: Arc<dyn HostImports>,
+}
+
 /// The plugins of a job and how they start.
 #[derive(Clone)]
 pub struct PlanSandboxesOptions {
     pub launcher: Arc<dyn ProcessLauncher>,
-    pub plugins: Vec<WorkerPluginCode>,
+    pub plugins: Vec<SandboxedPlugin>,
     /// `None` for a job that was given no sandbox: then none of its plugins may run.
     pub launch: Option<(WorkerPluginSandbox, SandboxHello)>,
     pub signal: CancelSignal,
-    /// Serves the operations of the plugins; their mounts are served here.
-    pub imports: Arc<dyn HostImports>,
     pub log: SandboxLog,
 }
 
@@ -72,8 +79,10 @@ impl PlanSandboxes {
         }
     }
 
-    pub fn plugins(&self) -> &[WorkerPluginCode] {
-        &self.options.plugins
+    /// What the job knows of a plugin.
+    pub fn plugin(&self, plugin_id: &str) -> Option<&SandboxedPlugin> {
+        let mut plugins = self.options.plugins.iter();
+        plugins.find(|plugin| plugin.code.id == plugin_id)
     }
 
     /// The running sandbox of a plugin.
@@ -96,7 +105,7 @@ impl PlanSandboxes {
 
     async fn start(&self, plugin_id: &str) -> Started {
         let options = &self.options;
-        let plugin = options.plugins.iter().find(|plugin| plugin.id == plugin_id);
+        let plugin = self.plugin(plugin_id);
         let (Some(plugin), Some((launch, hello))) = (plugin, &options.launch) else {
             let message = format!("The job may not run the plugin '{plugin_id}'");
             let error = DomainError::new(DomainErrorCode::PluginError, message);
@@ -109,8 +118,8 @@ impl PlanSandboxes {
             let message = "The job was cancelled";
             return Err(DomainError::new(DomainErrorCode::Cancelled, message));
         }
-        let (imports, log) = (Arc::clone(&options.imports), Arc::clone(&options.log));
-        let process = start_sandbox(&*options.launcher, plugin, launch, imports, log)?;
+        let (imports, log) = (Arc::clone(&plugin.imports), Arc::clone(&options.log));
+        let process = start_sandbox(&*options.launcher, &plugin.code, launch, imports, log)?;
         tokio::spawn(kill_on_cancel(process.clone(), options.signal.clone()));
         let answer = process.handshake(hello, RunContext::Sandbox, SANDBOX_HELLO_TIMEOUT);
         let refused = match answer.await {
@@ -185,8 +194,8 @@ impl PluginRegistry for PlanSandboxes {
     async fn vfs_providers(&self) -> Result<Vec<VfsProviderDeclaration>, DomainError> {
         let plugins = self.options.plugins.iter();
         let provided = plugins.flat_map(|plugin| {
-            let providers = plugin.providers.iter().flatten();
-            providers.map(|provider| (text(&plugin.id), text(provider)))
+            let providers = plugin.code.providers.iter().flatten();
+            providers.map(|provider| (text(&plugin.code.id), text(provider)))
         });
         let declarations = provided.map(|(plugin_id, provider)| {
             Ok(VfsProviderDeclaration {
