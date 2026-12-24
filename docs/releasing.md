@@ -95,6 +95,16 @@ publish.
    `package.json` again, builds amd64 and arm64, pushes both registries with the tags above and
    syncs the Docker Hub overview.
 
+### The image of the Rust core
+
+`docker build --target runtime-rust -t fdash:rust .` builds the server with the Rust core on the same
+base and with the same rules (user, health check, read-only root). Node is in it only for plugin hosts.
+No workflow builds or publishes it. `tooling/docker/check-image.sh fdash:rust` checks it.
+
+`pnpm build:rust` builds the same executable for this machine, on Windows with the C runtime linked in,
+into `rust/target/ship/release`. The licence texts of its crates come from `cargo-about` 0.9.3 with
+`rust/about.toml`; the image build runs it.
+
 ## Verifying the published image
 
 ```sh

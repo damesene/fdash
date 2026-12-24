@@ -1,16 +1,17 @@
-import { randomBytes } from "node:crypto";
+import { createCipheriv } from "node:crypto";
 import { cp, mkdir, open, readdir, rm, statfs, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 /**
  * Test data for the scenarios, written straight into the roots' folders (untimed setup; the timed
- * parts go through the API only). File content is random, so a compressing filesystem (ZFS, btrfs)
- * cannot make a copy cheaper than it is.
+ * parts go through the API only). File content looks random, so a compressing filesystem (ZFS, btrfs)
+ * cannot make a copy cheaper than it is, and is the same in every run, so every core gets the same data.
  */
 const PATTERN_BYTES = 8 * 1024 * 1024;
 
-export function randomPattern(): Buffer {
-  return randomBytes(PATTERN_BYTES);
+export function dataPattern(): Buffer {
+  const cipher = createCipheriv("aes-128-ctr", Buffer.alloc(16), Buffer.alloc(16));
+  return cipher.update(Buffer.alloc(PATTERN_BYTES));
 }
 
 async function inBatches(

@@ -48,6 +48,7 @@ plus 2 GiB) and deletes its test data at the end.
 | `--root id=/dir`          | With `--url`: the folders of two writable roots of that core (twice)                          |
 | `--pid <n>`               | With `--url`: the core's main process, for memory and CPU                                     |
 | `--work-dir`, `--out-dir` | Test data (default `.test-tmp/bench/work`) and results (default `.test-tmp/bench`)            |
+| `--matrix`                | Compare cores in alternating rounds, see "Comparing the cores" below                          |
 | `--compare a.json b.json` | Print a side-by-side table of two result files with B / A per measure                         |
 
 ## Scenarios
@@ -60,6 +61,7 @@ job's final `job.updated` event on the WebSocket.
 | Id                      | What                                                                                                                                                                            | Metrics                                               |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | `cold-start`            | Spawn a fresh core (empty configuration folder) to `GET /health` 200 and to the first complete listing of 10,000 entries; memory right after; SIGTERM to exit (code 0 required) | `healthMs`, `firstListingMs`, `stopMs`, memory in MiB |
+| `worker-start`          | Start of a job worker alone, as the core's pool starts it, to its first message (`ready`); 20 repetitions                                                                       | `firstMessageMs`                                      |
 | `list-small`            | `GET /fs/list` of a folder with 10,000 empty files                                                                                                                              | `ms`, `bytes`                                         |
 | `list-large`            | The same with 100,000 entries                                                                                                                                                   | `ms`, `bytes`                                         |
 | `list-large-first-page` | `limit=1000` on the 100,000-entry folder                                                                                                                                        | `ms`, `bytes`                                         |
@@ -77,10 +79,16 @@ job's final `job.updated` event on the WebSocket.
 | `upload-job`            | 512 MiB as an upload job (`POST /jobs/upload`, `PUT /jobs/:id/files/0`, final event)                                                                                            | `ms`, `mibPerSecond`                                  |
 | `many-jobs`             | 200 copy jobs of one 1 KiB file each, submitted with 8 requests in flight, all waited for                                                                                       | `ms`, `submitMs`, `jobsPerSecond`, `eventsPerSecond`  |
 
-Every scenario except `cold-start` also gets `coreCpuMs` per repetition: the CPU time of the core's
+A repetition counts only when its result is right. After the timed part the suite compares what the job
+left on disk with the source, byte by byte (copies, moves, uploads, the 200 small jobs), looks that a
+deleted or moved source is gone, and checks the checksum and the downloaded bytes. What the core
+answered, without times and ids, is kept as a digest (`answer` in the result): every repetition must
+give the same one, and in a comparison every core. A wrong result fails the scenario.
+
+Every scenario except `cold-start` and `worker-start` also gets `coreCpuMs` per repetition: the CPU time of the core's
 whole process tree, read before and after the repetition.
 
-File content is random, so a compressing filesystem (ZFS, btrfs) gains nothing. The page cache is
+File content looks random and is the same in every run, so a compressing filesystem (ZFS, btrfs) gains nothing. The page cache is
 not dropped (that needs root): a file written for a scenario is usually still cached when it is
 read, for every core alike. The warm-up repetition evens out the first-run effects.
 
@@ -91,7 +99,8 @@ main process it started and every descendant. How depends on the operating syste
 Linux and Windows the result says `memorySupported: false`):
 
 - **Linux**: from `/proc`. Descendants through `/proc/<pid>/task/<pid>/children`, PSS and RSS from
-  `smaps_rollup`, the CPU time from `stat`.
+  `smaps_rollup`, the CPU time from `stat`. The kernel lists a child under the thread that started it, so
+  the children of every thread are read: a server with a thread pool starts them on any.
 - **Windows**: through one helper process for the whole run (`tooling/bench/windows/process-sampler.ps1`,
   started before the first core). It puts the core into a job object without limits, which every
   child joins by itself, and reads its members with one system call.
@@ -109,8 +118,8 @@ The private working set leaves out shared pages (the program file, system librar
 lower than PSS for the same core. `--compare` never sets one against the other: it says that the
 memory is not comparable and leaves the ratio empty. Compare memory between runs on the same system.
 
-- **Roles.** The main process is `server`; the Node core's processes are named by their entry
-  (`worker`, `plugin-host`, and `plugin-sandbox` for a plugin process started by a worker); any
+- **Roles.** The main process is `server`; a process with a job's argument (`--fdash-job=`) is a
+  `worker`; the Node core's processes are named by their entry (`worker`, `plugin-host`, and `plugin-sandbox` for a plugin process started by a worker); any
   other process by its executable name, so another core's processes show up as they are called.
 - **Memory** per scenario: `idle` before the first measured repetition, `peak` the largest totals
   seen while they ran (and per role its largest values), `after` one second after the last. PSS
@@ -171,7 +180,56 @@ there is no cold start.
 Then compare: `pnpm bench:core --compare docs/benchmarks/baseline-node-2026-12-23.json
 .test-tmp/bench/core-rust-full-<time>.json`.
 
+## Comparing the cores
+
+`--matrix` compares cores on one machine (docs/progress/rust-plan.md, I). It is the only way to
+compare that alternates the cores, so use it instead of two runs and `--compare`:
+
+```sh
+pnpm run typecheck && pnpm exec turbo run build --filter="./plugins/*"
+pnpm bench:core --matrix --smoke    # a few minutes with the build of the Rust core: does everything run?
+pnpm bench:core --matrix            # the comparison: an idle machine, about 6 GiB of free disk
+```
+
+| Core (`--cores`)   | Server               | Worker | Response validation |
+| ------------------ | -------------------- | ------ | ------------------- |
+| `node`             | Node, shipped bundle | Node   | on, always          |
+| `rust-node-worker` | Rust, release build  | Node   | on                  |
+| `rust`             | Rust, release build  | Rust   | on                  |
+| `rust-unvalidated` | Rust, release build  | Rust   | off, as it ships    |
+
+On Linux without Rust and Node installed, a container measures; everything is built into its image, so
+starting it only measures:
+
+```sh
+docker build -f tooling/bench/Dockerfile -t fdash-bench .
+docker run --rm --init -v fdash-bench:/bench fdash-bench            # results in the volume, /bench/out
+```
+
+The first core is the one the others are measured against. `rust` does the same work as Node and is
+compared first; `rust-unvalidated` shows what the validation costs (ADR-0040).
+
+- **Order.** Every core runs the whole suite once per round; each round begins one core later. With the
+  default, as many rounds as cores, each core runs once at every place. Between two runs the disk is
+  flushed (Linux) and the machine rests 5 s.
+- **Repetitions.** One warm-up and 3 measured ones per run, so 12 samples of each core. `--rounds`,
+  `--reps`, `--warmup` and `--only` change that for every core alike.
+- **The same for all.** The data, the ports, the variables, the Node executable, the plugins and the
+  plugin host. Variables `FDASH_*` of the shell do not reach a core.
+- **Builds.** The suite builds both itself: the Node bundle from the output of `tsc -b`, the Rust core
+  with `pnpm build:rust` (release profile). `--rust-binary <file>` takes a finished release build.
+- **Result.** `.test-tmp/bench/matrix-<mode>-<time>/` holds the result of every run and the table as
+  `matrix.md` and `matrix.json`: medians of all samples with the lowest and highest, and the ratio to
+  the first core. The start of the executable stands on lines of its own. Memory comes with and without
+  plugin processes, which are the same Node program under every core; the details list every role.
+- **Failures.** A core that failed a scenario in one round, or answered something else than the first
+  one, gets **failed** instead of a figure, the reason stands at the top, and the command exits 1.
+- **Noise.** `--cores node,node` runs one core as two: the ratio it shows is the noise of the machine.
+
 ## Known gaps
+
+- A process that lives shorter than the 100 ms between two samples can be missing in the memory figures.
+  Rust workers of small jobs do, so their memory in `many-jobs` is a lower bound; CPU is exact.
 
 - The Node core's local provider returns a whole folder whatever `limit` asks for, so
   `list-large-first-page` and `list-large-paged` measure a whole listing there; a core that pages

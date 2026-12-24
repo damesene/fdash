@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { runBench } from "./bench.ts";
+import { runMatrix } from "./matrix.ts";
 import { parseCommand, USAGE } from "./options.ts";
 import { renderComparison } from "./report.ts";
 import { BenchResultSchema } from "./result-schema.ts";
@@ -27,6 +28,12 @@ if (command.kind === "compare") {
   );
   if (a === undefined || b === undefined) process.exit(2);
   console.log(renderComparison(a, b));
+} else if (command.kind === "matrix") {
+  const { problems, markdownPath, jsonPath } = await runMatrix(command.options, repo);
+  console.log(`\n${await readFile(markdownPath, "utf8")}`);
+  console.log(`Result: ${jsonPath}\nTable: ${markdownPath}`);
+  for (const problem of problems) console.error(`FAILED ${problem}`);
+  process.exit(problems.length > 0 ? 1 : 0);
 } else {
   const output = await runBench(command.options, repo);
   console.log(`\n${await readFile(output.markdownPath, "utf8")}`);

@@ -20,8 +20,11 @@ export interface StagedShape {
 export const MAX_FILES = 500;
 /** The staged runtime's budget in bytes, about 1.5 times the measured size (m6-performance.md). */
 export const MAX_BYTES = 45_000_000;
-/** The entry points every runtime has: the core forks the worker and the plugin host by these paths. */
-const ENTRIES = ["apps/worker/dist/main.js", "apps/plugin-host/dist/main.js"];
+/** The entry points every runtime of the Node core has: it forks the worker and the plugin host by these paths. */
+const PLUGIN_HOST = "apps/plugin-host/dist/main.js";
+export const NODE_ENTRIES: readonly string[] = ["apps/worker/dist/main.js", PLUGIN_HOST];
+/** The Rust core is one executable, its own worker. */
+export const RUST_ENTRIES: readonly string[] = ["fdash-server", PLUGIN_HOST];
 
 /** Counts what is below `root`, without following links. */
 export async function stagedShape(root: string): Promise<StagedShape> {
@@ -57,9 +60,9 @@ export function shapeProblems(shape: StagedShape): readonly string[] {
 }
 
 /** The entry points missing from a tree, as problems. */
-export async function missingEntries(root: string): Promise<readonly string[]> {
+export async function missingEntries(root: string, entries = NODE_ENTRIES): Promise<readonly string[]> {
   const missing: string[] = [];
-  for (const entry of ENTRIES) {
+  for (const entry of entries) {
     const found = await lstat(join(root, entry)).then(
       (stats) => stats.isFile(),
       () => false,

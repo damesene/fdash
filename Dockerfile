@@ -27,8 +27,34 @@ RUN pnpm exec tsc -b apps/server apps/worker apps/plugin-host \
 RUN node tooling/docker/stage-runtime.mjs /runtime --core-version "$FDASH_VERSION" \
  && chmod -R u=rwX,go=rX /runtime
 
-# ---- runtime: the staged files only ----
-FROM node:26-slim AS runtime
+# ---- rust-build: the executable of the Rust core and the licence texts of its crates ----
+# The same Debian as the runtime's, so the executable finds the C library it was linked against.
+FROM rust:1.100.1-slim-trixie AS rust-build
+WORKDIR /app/rust
+# A layer of its own: it changes only with the version.
+RUN cargo install --locked --features cli cargo-about@0.9.3 && rm -rf /usr/local/cargo/registry
+COPY rust ./
+# The cache keeps the crates of others; ours are always built, because cargo goes by file times and a
+# checkout can bring files older than the last build.
+RUN --mount=type=cache,id=fdash-cargo-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=fdash-cargo-target,target=/app/rust/target \
+    find crates -type f -exec touch {} + \
+ && cargo build --release --locked --package fdash-server \
+ && mkdir -p /rust-core/licenses \
+ && cp target/release/fdash-server /rust-core/ \
+ && cargo about generate --locked --fail --manifest-path crates/server/Cargo.toml \
+      --output-file /rust-core/THIRD-PARTY-LICENSES-RUST.md about.hbs \
+ && cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" \
+      /rust-core/licenses/rust-standard-library.html
+
+# ---- rust-stage: the runtime of the Rust core; Node runs only its plugin hosts ----
+FROM build AS rust-stage
+COPY --from=rust-build /rust-core /rust-core
+RUN node tooling/docker/stage-runtime.mjs /runtime-rust --rust-core /rust-core --core-version "$FDASH_VERSION" \
+ && chmod -R u=rwX,go=rX /runtime-rust
+
+# ---- image: what both images are, apart from the staged files ----
+FROM node:26-slim AS image
 ARG FDASH_VERSION=dev
 ENV FDASH_VERSION=$FDASH_VERSION \
     NODE_ENV=production \
@@ -37,8 +63,6 @@ ENV FDASH_VERSION=$FDASH_VERSION \
     FDASH_CONFIG=/config/fdash.yaml \
     FDASH_WEB_DIR=/app/apps/web/dist
 WORKDIR /app
-# Owned by root and read-only for the user fdash runs as.
-COPY --from=build /runtime ./
 COPY --chmod=0755 tooling/docker/entrypoint.sh /usr/local/bin/fdash-entrypoint
 # State (configuration, settings, job database, installed plugins) lives in /config; it works
 # without a mounted volume too, but then the state is lost with the container.
@@ -53,4 +77,15 @@ STOPSIGNAL SIGTERM
 # period leaves room for a slow disk or a first start that migrates the job database.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=1s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.FDASH_PORT||8080)+'/api/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+# ---- runtime-rust: the image of the Rust core, only with `--target runtime-rust` (not published) ----
+FROM image AS runtime-rust
+# Owned by root and read-only for the user fdash runs as.
+COPY --from=rust-stage /runtime-rust ./
+CMD ["/app/fdash-server"]
+
+# ---- runtime: the image that ships, the last stage and so the default ----
+FROM image AS runtime
+# Owned by root and read-only for the user fdash runs as.
+COPY --from=build /runtime ./
 CMD ["node", "apps/server/dist/main.js"]

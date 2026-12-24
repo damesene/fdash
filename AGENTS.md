@@ -216,6 +216,8 @@ Additional rules:
   first file drawn in the web app, against budgets (needs `tsc -b`, the web build and Chromium;
   docs/testing.md "Startup measurement"). Docker image checks: `tooling/docker/check-image.sh <image>`;
   deployment example: `deploy/verify.sh`.
+- `pnpm build:rust`: the release build of the Rust core for this machine (docs/releasing.md).
+  `pnpm bench:core --matrix` compares the cores in alternating rounds (docs/benchmarks.md).
 - `pnpm bench:core`: black-box core benchmark over the HTTP and WebSocket API, with memory and CPU of
   every core process, of the shipped bundle (`--runtime tsc`: the `tsc` output; needs `tsc -b`; run
   under the heavy lock; docs/benchmarks.md). Not in

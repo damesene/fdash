@@ -270,3 +270,4 @@ touch input over CDP.
 - [Desktop app (desktop-v0.1.0, ADR-0006)](architecture/desktop.md): The Electron app: the same core and web build over a message port transport and the `fdash:` scheme, its windows, permissions, logs and packaging (ADR-0006).
 - [Packages: what each contains](architecture/packages.md): the detailed contents of every package.
 - [Transport of the Rust core](architecture/rust-transport.md): What of the HTTP and WebSocket API is where in the Rust core, requests that are given up, and the time limits of connections (ADR-0040).
+- [Files and job workers of the Rust core](architecture/rust-file-jobs.md): Where the rules of file jobs are in the Rust core, open folders instead of paths, how a hanging disk is noticed, and the limits (ADR-0040).

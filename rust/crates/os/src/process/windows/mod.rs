@@ -83,7 +83,7 @@ pub(super) fn parent_link() -> io::Result<LinkEnds> {
 }
 
 /// The result of a system call that answers 0 on failure.
-pub(super) fn succeeded(result: i32) -> io::Result<()> {
+pub(crate) fn succeeded(result: i32) -> io::Result<()> {
     if result == 0 {
         Err(io::Error::last_os_error())
     } else {

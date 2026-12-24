@@ -5,6 +5,7 @@
 //! Every call here blocks: a link is served by threads of its own.
 
 mod channel;
+mod open_files;
 mod running;
 #[cfg(unix)]
 mod unix;
@@ -16,6 +17,7 @@ use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use channel::{Channel, ChannelReader, MessageError};
+pub use open_files::raise_open_file_limit;
 pub use running::{RunningProcess, kill_process_group, resident_bytes, running_processes};
 
 #[cfg(unix)]
@@ -24,6 +26,8 @@ use unix as system;
 use windows as system;
 
 pub use system::{Child, PipeEnd};
+#[cfg(windows)]
+pub(crate) use windows::succeeded;
 
 /// The variables by which Node knows that it has a channel, and on which descriptor.
 pub const CHANNEL_FD_VARIABLE: &str = "NODE_CHANNEL_FD";
