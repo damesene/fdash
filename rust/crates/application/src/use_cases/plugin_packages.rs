@@ -105,7 +105,7 @@ impl RemovePlugin {
         let packages = deps.packages()?;
         let effect = packages.change_effect();
         if effect == PluginChangeEffect::Now {
-            deps.stop_plugin(plugin_id).await;
+            deps.stop_plugin(plugin_id).await?;
         }
         packages.stage_remove(plugin_id, delete_data).await?;
         deps.staged(effect, plugin_id).await

@@ -78,7 +78,11 @@ impl Core {
             kv: Some(Arc::clone(&deps.plugins.kv)),
         }));
         // An auto-disable or a handshake failure stops the plugin's work like a disable (M5-6).
-        let directory = Arc::new(StoppingPluginDirectory::new(plugins.clone()));
+        let directory = Arc::new(StoppingPluginDirectory::new(
+            plugins.clone(),
+            Arc::clone(&deps.tasks),
+            Arc::clone(&deps.logger),
+        ));
         let plugin_hosts = PluginHostCoordinator::new(PluginHostCoordinatorDeps {
             pool: Arc::clone(&deps.plugins.hosts),
             plugins: directory.clone(),
