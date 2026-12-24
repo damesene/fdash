@@ -151,6 +151,8 @@ fn restarts_a_crashed_host_only_after_the_backoff() {
     let waiting = hosts.run_call();
     assert_eq!(reason_of(&waiting).as_deref(), Some("restarting"));
     assert_eq!(retry_after(&waiting), Some(1_000.0));
+    // The system sets its clock back by an hour: the plugin waits no longer for it.
+    hosts.clock.set(-3_600_000);
     hosts.clock.advance(1_000);
     hosts.run_call().unwrap();
     assert_eq!(hosts.pool.activated.all(), ["echo", "echo"]);

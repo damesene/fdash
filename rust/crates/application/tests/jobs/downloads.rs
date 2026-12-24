@@ -249,8 +249,10 @@ fn expire_when_their_browser_never_fetches_them() {
     test.clock.advance(DOWNLOAD_CLAIM_MS);
     let fresh = create(&test, "d2");
     test.clock.advance(1);
-    let created_before = test.clock.now() - DOWNLOAD_CLAIM_MS;
-    let expired = test.coordinator.expire_unclaimed_downloads(created_before);
+    // Somebody setting the clock changes nothing.
+    test.clock.set(i64::MAX / 2);
+    let offered_before = test.clock.elapsed() - DOWNLOAD_CLAIM_MS;
+    let expired = test.coordinator.expire_unclaimed_downloads(offered_before);
     assert_eq!(test.run(expired), Ok(1));
     assert_eq!(test.status(&old), JobStatus::Failed);
     assert_eq!(test.status(&fresh), JobStatus::Queued);

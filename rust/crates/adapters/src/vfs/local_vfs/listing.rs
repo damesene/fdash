@@ -145,9 +145,9 @@ impl Listed<'_> {
     fn entries(&self, names: &[OsString]) -> Result<Vec<Entry>, DomainError> {
         self.check_signal()?;
         let (probed, rest) = names.split_at(names.len().min(PROBED_ITEMS));
-        let started = self.vfs.clock.now();
+        let started = self.vfs.clock.elapsed();
         let mut entries = self.look_up_each(probed)?;
-        let took = self.vfs.clock.now() - started;
+        let took = self.vfs.clock.elapsed() - started;
         let is_slow = took > SLOW_LOOKUP_MS * i64::try_from(probed.len()).unwrap_or(i64::MAX);
         if is_slow {
             // Not watched: nobody knows how long it takes.

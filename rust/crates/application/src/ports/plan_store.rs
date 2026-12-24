@@ -31,6 +31,6 @@ pub trait PlanStore: fmt::Debug + Send + Sync {
     /// Removes a plan; unknown ids are ignored.
     async fn delete(&self, id: &PlanId, owner_id: &UserId);
 
-    /// Removes expired plans as of `now` (ms since the epoch); returns how many were removed.
-    async fn sweep(&self, now: i64) -> usize;
+    /// Removes expired plans; returns how many were removed.
+    async fn sweep(&self) -> usize;
 }

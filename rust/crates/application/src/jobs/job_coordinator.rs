@@ -264,9 +264,9 @@ impl DownloadScheduler for JobCoordinator {
         self.0.serial(claim).await
     }
 
-    async fn expire_unclaimed_downloads(&self, created_before: i64) -> Result<usize, DomainError> {
+    async fn expire_unclaimed_downloads(&self, offered_before: i64) -> Result<usize, DomainError> {
         let expire = move |jobs: Arc<Coordination>| async move {
-            let expired = jobs.expire_downloads(created_before).await;
+            let expired = jobs.expire_downloads(offered_before).await;
             Ok(expired)
         };
         self.0.serial(expire).await

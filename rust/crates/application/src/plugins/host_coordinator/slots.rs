@@ -170,7 +170,7 @@ impl HostSlots {
         self.slots.keys().cloned().collect()
     }
 
-    /// The plugin's host must not start before this time.
+    /// The plugin's host must not start before this time (`Clock::elapsed`, as all times here).
     pub(super) fn retry_at(&self, plugin_id: &str) -> i64 {
         let health = self.health.get(plugin_id);
         health.map_or(0, |health| health.retry_at)

@@ -37,6 +37,10 @@ impl Clock for HoldingClock {
         }
         1_000
     }
+
+    fn elapsed(&self) -> i64 {
+        1_000
+    }
 }
 
 struct Setup {

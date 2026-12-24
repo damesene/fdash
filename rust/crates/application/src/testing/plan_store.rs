@@ -23,6 +23,8 @@ pub struct InMemoryPlanStore {
 struct Held {
     owner_id: UserId,
     stored: StoredPlan,
+    /// `Clock::elapsed`.
+    last_access: i64,
 }
 
 impl InMemoryPlanStore {
@@ -40,23 +42,25 @@ impl PlanStore for InMemoryPlanStore {
         let held = Held {
             owner_id: owner_id.clone(),
             stored: stored.clone(),
+            last_access: self.clock.elapsed(),
         };
         lock(&self.plans).insert(stored.plan.id.clone(), held);
         stored
     }
 
     async fn get(&self, id: &PlanId, owner_id: &UserId) -> Result<StoredPlan, DomainError> {
-        let now = self.clock.now();
+        let elapsed = self.clock.elapsed();
         let mut plans = lock(&self.plans);
         let held = plans
             .get_mut(id)
-            .filter(|held| held.owner_id == *owner_id && now <= held.stored.expires_at)
+            .filter(|held| held.owner_id == *owner_id && elapsed - held.last_access <= TTL_MS)
             .ok_or_else(|| {
                 let message = "The plan expired or does not exist";
                 DomainError::new(DomainErrorCode::PlanExpired, message)
                     .with_details([("planId", id.as_str().into())])
             })?;
-        held.stored.expires_at = now + TTL_MS;
+        held.last_access = elapsed;
+        held.stored.expires_at = self.clock.now() + TTL_MS;
         Ok(held.stored.clone())
     }
 
@@ -64,10 +68,11 @@ impl PlanStore for InMemoryPlanStore {
         lock(&self.plans).retain(|key, held| key != id || held.owner_id != *owner_id);
     }
 
-    async fn sweep(&self, now: i64) -> usize {
+    async fn sweep(&self) -> usize {
+        let elapsed = self.clock.elapsed();
         let mut plans = lock(&self.plans);
         let before = plans.len();
-        plans.retain(|_, held| now <= held.stored.expires_at);
+        plans.retain(|_, held| elapsed - held.last_access <= TTL_MS);
         before - plans.len()
     }
 }

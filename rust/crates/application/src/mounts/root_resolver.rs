@@ -239,7 +239,7 @@ impl RootResolver {
     }
 
     fn now(&self) -> i64 {
-        self.options.clock.now()
+        self.options.clock.elapsed()
     }
 
     fn mounts(&self) -> MutexGuard<'_, Mounts> {

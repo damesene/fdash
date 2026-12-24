@@ -196,3 +196,24 @@ fn removes_what_is_old_fails_what_stalled_and_never_an_unfinished_job() {
     assert_eq!(test.run(maintenance.run()), MaintenanceReport::default());
     assert_eq!(test.logger.records.len(), 1);
 }
+
+#[test]
+fn a_clock_that_is_set_fails_no_upload_and_no_download() {
+    let test = TestJobs::new(LIMITS);
+    upload(&test, "running-upload");
+    download(&test, "waiting-download");
+    let maintenance = Maintenance {
+        plans: Arc::new(InMemoryPlanStore::new(test.clock.clone())),
+        jobs: test.store.clone(),
+        scheduler: test.coordinator.clone(),
+        uploads: test.coordinator.clone(),
+        downloads: test.coordinator.clone(),
+        clock: test.clock.clone(),
+        logger: test.logger.clone(),
+        job_retention_ms: 30 * DAY,
+        draft_expiry_ms: DAY,
+    };
+    // A machine that starts with a wrong clock gets the right time from the network later.
+    test.clock.set(test.clock.now() + 100 * DAY);
+    assert_eq!(test.run(maintenance.run()), MaintenanceReport::default());
+}

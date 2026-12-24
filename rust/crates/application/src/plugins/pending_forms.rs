@@ -31,6 +31,7 @@ pub struct NewForm {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PendingForm {
     pub id: String,
+    /// `Clock::elapsed`.
     pub expires_at: i64,
     pub form: NewForm,
 }
@@ -57,7 +58,7 @@ impl PendingForms {
     }
 
     pub fn open(&self, form: NewForm) -> Arc<PendingForm> {
-        let now = self.clock.now();
+        let now = self.clock.elapsed();
         let opened = Arc::new(PendingForm {
             id: self.ids.next(),
             expires_at: now + FORM_TTL_MS,
@@ -85,7 +86,7 @@ impl PendingForms {
         plugin_id: &str,
         form_id: &str,
     ) -> Option<Arc<PendingForm>> {
-        let now = self.clock.now();
+        let now = self.clock.elapsed();
         self.change(|forms| {
             forms.retain(|pending| pending.id != form_id || pending.expires_at > now);
             let found = forms.iter().find(|pending| {

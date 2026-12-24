@@ -46,9 +46,9 @@ pub trait DownloadScheduler: fmt::Debug + Send + Sync {
         owner_id: &UserId,
     ) -> Result<DownloadFile, DomainError>;
 
-    /// Fails the downloads still unclaimed that were created before `created_before` (milliseconds
-    /// since the epoch): their browser never fetched them. Answers how many.
-    async fn expire_unclaimed_downloads(&self, created_before: i64) -> Result<usize, DomainError>;
+    /// Fails the downloads still unclaimed that began to wait before `offered_before`
+    /// (`Clock::elapsed`): their browser never fetched them. Answers how many.
+    async fn expire_unclaimed_downloads(&self, offered_before: i64) -> Result<usize, DomainError>;
 
     /// A download job with what it runs (one plugin operation) as its plan, for finding the plugins
     /// and mounts it uses; the job unchanged when its run is not held here. Never saved.

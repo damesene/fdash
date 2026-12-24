@@ -59,7 +59,7 @@ impl<'a> ProgressTracker<'a> {
     }
 
     pub(crate) fn flush(&mut self) {
-        self.last_report = Some(self.clock.now());
+        self.last_report = Some(self.clock.elapsed());
         self.reporter.progress(&self.snapshot());
     }
 
@@ -77,7 +77,7 @@ impl<'a> ProgressTracker<'a> {
     }
 
     fn report(&mut self) {
-        let now = self.clock.now();
+        let now = self.clock.elapsed();
         if self
             .last_report
             .is_none_or(|last| now.saturating_sub(last) >= PROGRESS_INTERVAL_MS)

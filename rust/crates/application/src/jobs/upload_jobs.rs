@@ -25,7 +25,7 @@ pub(super) struct UploadEntry {
     written: u64,
     /// How to stop the file being written, which is the next one.
     in_flight: Option<CancelSource>,
-    /// When a file last began, made progress or ended (or the upload started).
+    /// When a file last began, made progress or ended, or the upload started (`Clock::elapsed`).
     last_activity: i64,
     last_published: i64,
 }
@@ -98,7 +98,7 @@ impl Coordination {
                 .settle_upload(&running, JobStatus::Succeeded, None)
                 .await;
         }
-        let now = self.deps.clock.now();
+        let now = self.deps.clock.elapsed();
         let entry = UploadEntry {
             job: running.clone(),
             run,
@@ -119,7 +119,7 @@ impl Coordination {
         index: usize,
         abort: CancelSource,
     ) -> Result<UploadFileTicket, DomainError> {
-        let now = self.deps.clock.now();
+        let now = self.deps.clock.elapsed();
         let ticket = {
             let mut state = self.state();
             let entry = state.uploads.get_mut(id);
@@ -153,7 +153,7 @@ impl Coordination {
 
     /// Outside of the turns: the bytes of a large file come faster than turns are worth.
     pub(super) fn file_progress(&self, id: &JobId, index: usize, bytes: u64) {
-        let now = self.deps.clock.now();
+        let now = self.deps.clock.elapsed();
         let published = {
             let mut state = self.state();
             let entry = state.uploads.get_mut(id);
@@ -177,7 +177,7 @@ impl Coordination {
         index: usize,
         outcome: UploadFileOutcome,
     ) -> Result<Job, DomainError> {
-        let now = self.deps.clock.now();
+        let now = self.deps.clock.elapsed();
         let (job, end) = {
             let mut state = self.state();
             let entry = state.uploads.get_mut(id);

@@ -27,6 +27,10 @@ impl TickingClock {
 
 impl Clock for TickingClock {
     fn now(&self) -> i64 {
+        self.elapsed()
+    }
+
+    fn elapsed(&self) -> i64 {
         self.now.fetch_add(self.step, Ordering::Relaxed)
     }
 }
@@ -74,6 +78,10 @@ struct CancellingClock {
 
 impl Clock for CancellingClock {
     fn now(&self) -> i64 {
+        0
+    }
+
+    fn elapsed(&self) -> i64 {
         if self.reads.fetch_add(1, Ordering::Relaxed) == 1 {
             self.source.cancel();
         }

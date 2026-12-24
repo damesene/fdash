@@ -25,6 +25,7 @@ struct Pending {
     plan: Arc<Plan>,
     owner_id: UserId,
     bytes: usize,
+    /// `Clock::elapsed`.
     last_access: i64,
 }
 
@@ -54,18 +55,18 @@ impl MemoryPlanStore {
         self.plans.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn is_expired(&self, pending: &Pending, now: i64) -> bool {
-        now - pending.last_access > self.options.ttl_ms
+    fn is_expired(&self, pending: &Pending, elapsed: i64) -> bool {
+        elapsed - pending.last_access > self.options.ttl_ms
     }
 
     /// The plan as an answer, marked used: it goes to the end.
-    fn used(&self, plans: &mut Vec<Pending>, mut pending: Pending, now: i64) -> StoredPlan {
-        pending.last_access = now;
+    fn used(&self, plans: &mut Vec<Pending>, mut pending: Pending, elapsed: i64) -> StoredPlan {
+        pending.last_access = elapsed;
         let plan = Arc::clone(&pending.plan);
         plans.push(pending);
         StoredPlan {
             plan,
-            expires_at: now + self.options.ttl_ms,
+            expires_at: self.options.clock.now() + self.options.ttl_ms,
         }
     }
 
@@ -94,24 +95,24 @@ impl MemoryPlanStore {
 #[async_trait]
 impl PlanStore for MemoryPlanStore {
     async fn put(&self, plan: Arc<Plan>, owner_id: &UserId) -> StoredPlan {
-        let now = self.options.clock.now();
+        let elapsed = self.options.clock.elapsed();
         let mut plans = self.plans();
         plans.retain(|pending| pending.plan.id != plan.id);
         let pending = Pending {
             bytes: estimate_plan_bytes(&plan),
             owner_id: owner_id.clone(),
-            last_access: now,
+            last_access: elapsed,
             plan,
         };
-        let stored = self.used(&mut plans, pending, now);
+        let stored = self.used(&mut plans, pending, elapsed);
         self.evict(&mut plans, owner_id);
         stored
     }
 
     async fn get(&self, id: &PlanId, owner_id: &UserId) -> Result<StoredPlan, DomainError> {
-        let now = self.options.clock.now();
+        let elapsed = self.options.clock.elapsed();
         let mut plans = self.plans();
-        plans.retain(|pending| pending.plan.id != *id || !self.is_expired(pending, now));
+        plans.retain(|pending| pending.plan.id != *id || !self.is_expired(pending, elapsed));
         let place = plans
             .iter()
             .position(|pending| pending.plan.id == *id && pending.owner_id == *owner_id);
@@ -121,7 +122,7 @@ impl PlanStore for MemoryPlanStore {
                 .with_details([("planId", id.as_str().into())]));
         };
         let pending = plans.remove(place);
-        Ok(self.used(&mut plans, pending, now))
+        Ok(self.used(&mut plans, pending, elapsed))
     }
 
     async fn delete(&self, id: &PlanId, owner_id: &UserId) {
@@ -129,10 +130,11 @@ impl PlanStore for MemoryPlanStore {
         plans.retain(|pending| pending.plan.id != *id || pending.owner_id != *owner_id);
     }
 
-    async fn sweep(&self, now: i64) -> usize {
+    async fn sweep(&self) -> usize {
+        let elapsed = self.options.clock.elapsed();
         let mut plans = self.plans();
         let before = plans.len();
-        plans.retain(|pending| !self.is_expired(pending, now));
+        plans.retain(|pending| !self.is_expired(pending, elapsed));
         before - plans.len()
     }
 }

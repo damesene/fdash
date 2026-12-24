@@ -23,6 +23,8 @@ pub(super) struct DownloadEntry {
     /// The job while it is unclaimed; once claimed it is among the queued and running ones.
     pub(super) job: Job,
     run: DownloadRun,
+    /// When it began to wait for its browser (`Clock::elapsed`).
+    offered_at: i64,
     sender: FileSender,
     /// Taken by the browser's request that claims the download.
     receiver: Option<FileReceiver>,
@@ -77,6 +79,7 @@ impl Coordination {
         let entry = DownloadEntry {
             job: job.clone(),
             run,
+            offered_at: self.deps.clock.elapsed(),
             sender,
             receiver: Some(receiver),
         };
@@ -120,12 +123,12 @@ impl Coordination {
         }
     }
 
-    pub(super) async fn expire_downloads(&self, created_before: i64) -> usize {
+    pub(super) async fn expire_downloads(&self, offered_before: i64) -> usize {
         let old: Vec<JobId> = {
             let state = self.state();
             let entries = state.downloads.values();
-            let old = entries
-                .filter(|entry| !entry.is_claimed() && entry.job.created_at < created_before);
+            let old =
+                entries.filter(|entry| !entry.is_claimed() && entry.offered_at < offered_before);
             old.map(|entry| entry.job.id.clone()).collect()
         };
         for id in &old {

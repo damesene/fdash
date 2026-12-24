@@ -71,6 +71,6 @@ pub trait UploadScheduler: fmt::Debug + Send + Sync {
     ) -> Result<Job, DomainError>;
 
     /// Fails the running uploads that waited for their next file since before `idle_before`
-    /// (milliseconds since the epoch): the browser that sends them is gone. Answers how many.
+    /// (`Clock::elapsed`): the browser that sends them is gone. Answers how many.
     async fn expire_stalled_uploads(&self, idle_before: i64) -> Result<usize, DomainError>;
 }

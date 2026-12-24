@@ -27,7 +27,7 @@ impl Hosts {
             None => {}
         }
         let spec = self.deps.plugins.host_spec(plugin_id)?;
-        let retry_after_ms = slots.retry_at(plugin_id) - self.deps.clock.now();
+        let retry_after_ms = slots.retry_at(plugin_id) - self.deps.clock.elapsed();
         if retry_after_ms > 0 {
             let message = format!("Plugin '{plugin_id}' is restarting after a crash");
             let error = DomainError::new(DomainErrorCode::PluginError, message);
@@ -102,7 +102,7 @@ impl Hosts {
             }
             return Err(error);
         }
-        let now = self.deps.clock.now();
+        let now = self.deps.clock.elapsed();
         if self.slots().activated(plugin_id, slot, now) {
             Ok(())
         } else {

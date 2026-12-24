@@ -135,6 +135,6 @@ fn only_the_owner_deletes_a_plan_and_a_sweep_removes_the_expired_ones() {
     test.clock.advance(50);
     test.put("p3", 0, alice);
     test.clock.advance(60);
-    assert_eq!(run(test.store.sweep(1_110)), 1);
+    assert_eq!(run(test.store.sweep()), 1);
     assert!(test.has("p3", alice));
 }

@@ -6,19 +6,28 @@ use crate::ports::{Clock, IdGenerator};
 
 /// A clock that only moves when told to.
 #[derive(Debug)]
-pub struct FakeClock(AtomicI64);
+pub struct FakeClock {
+    now: AtomicI64,
+    elapsed: AtomicI64,
+}
 
 impl FakeClock {
     pub const fn new(start: i64) -> Self {
-        Self(AtomicI64::new(start))
+        Self {
+            now: AtomicI64::new(start),
+            elapsed: AtomicI64::new(start),
+        }
     }
 
+    /// Time passes.
     pub fn advance(&self, ms: i64) {
-        self.0.fetch_add(ms, Ordering::SeqCst);
+        self.now.fetch_add(ms, Ordering::SeqCst);
+        self.elapsed.fetch_add(ms, Ordering::SeqCst);
     }
 
+    /// Somebody sets the clock; no time passes.
     pub fn set(&self, ms: i64) {
-        self.0.store(ms, Ordering::SeqCst);
+        self.now.store(ms, Ordering::SeqCst);
     }
 }
 
@@ -31,7 +40,11 @@ impl Default for FakeClock {
 
 impl Clock for FakeClock {
     fn now(&self) -> i64 {
-        self.0.load(Ordering::SeqCst)
+        self.now.load(Ordering::SeqCst)
+    }
+
+    fn elapsed(&self) -> i64 {
+        self.elapsed.load(Ordering::SeqCst)
     }
 }
 

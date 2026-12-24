@@ -29,8 +29,8 @@ pub(super) fn count_children(
     if entries.iter_mut().filter(is_folder).count() > MAX_FOLDERS {
         return;
     }
-    let deadline = clock.now() + BUDGET_MS;
-    let in_time = || !signal.is_some_and(CancelSignal::is_cancelled) && clock.now() < deadline;
+    let deadline = clock.elapsed() + BUDGET_MS;
+    let in_time = || !signal.is_some_and(CancelSignal::is_cancelled) && clock.elapsed() < deadline;
     for entry in entries.iter_mut().filter(is_folder) {
         if !in_time() {
             return;

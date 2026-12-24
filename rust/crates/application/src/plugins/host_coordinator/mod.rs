@@ -95,7 +95,7 @@ impl PluginHostCoordinator {
     /// Stops hosts without calls for longer than the idle limit.
     pub async fn sweep_idle(&self) {
         let hosts = &self.0;
-        let before = hosts.deps.clock.now() - hosts.deps.limits.idle_ms;
+        let before = hosts.deps.clock.elapsed() - hosts.deps.limits.idle_ms;
         let plugins = hosts.slots().plugins();
         for plugin_id in plugins {
             let is_idle = hosts
@@ -251,7 +251,7 @@ impl Hosts {
             return;
         };
         usage.in_flight -= 1;
-        usage.last_used = self.deps.clock.now();
+        usage.last_used = self.deps.clock.elapsed();
         let Some(limit) = self.deps.limits.recycle_above_bytes else {
             return;
         };

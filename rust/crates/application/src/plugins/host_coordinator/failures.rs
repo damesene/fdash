@@ -54,7 +54,7 @@ impl Hosts {
     }
 
     fn count_failure(&self, plugin_id: &str) -> Option<usize> {
-        let now = self.deps.clock.now();
+        let now = self.deps.clock.elapsed();
         let policy = &self.deps.limits.crash_policy;
         self.slots().failed(plugin_id, now, policy)
     }

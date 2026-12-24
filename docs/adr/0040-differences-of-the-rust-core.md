@@ -94,6 +94,12 @@ that is not in this list is a bug.
     limits.
 20. **On Windows a file that another program holds for a moment is replaced once it is free.** A rename that
     may replace is tried again for about 1.3 s after a sharing violation. In a root Node fails at once.
+21. **Setting the system's clock changes no wait or limit inside a process.** The `Clock` port has a second reading,
+    `elapsed`, that nobody sets: for the restart of a crashed plugin and its count of failures, idle plugins and mounts,
+    unanswered forms, pending plans, idempotency keys, stalled uploads, downloads nobody fetched, progress messages and the
+    time for child counts. In Node all of them go by the wall clock: set back by an hour, it keeps a crashed plugin
+    waiting for an hour; set forward, it fails a running upload. Times that are stored, signed or shown stay on the wall
+    clock in both (retention of jobs, drafts, staged packages, links to files, the cache of renditions).
 
 ## Alternatives considered
 

@@ -50,7 +50,7 @@ impl ThrottledProgress {
             items_total: update.items_total,
             ..JobProgress::INITIAL
         });
-        let since = |sent: i64| self.context.clock().now().saturating_sub(sent);
+        let since = |sent: i64| self.context.clock().elapsed().saturating_sub(sent);
         let wait = state
             .sent_at
             .map_or(0, |sent| PROGRESS_INTERVAL_MS.saturating_sub(since(sent)));
@@ -80,7 +80,7 @@ impl ThrottledProgress {
     fn send(&self, state: &mut State) {
         if let Some(latest) = state.latest.take() {
             self.context.progress(&latest);
-            state.sent_at = Some(self.context.clock().now());
+            state.sent_at = Some(self.context.clock().elapsed());
         }
     }
 

@@ -101,7 +101,7 @@ where
         fingerprint: &str,
         work: impl Future<Output = Result<T, E>> + Send + 'static,
     ) -> Result<Running<T, E>, DomainError> {
-        let now = self.clock.now();
+        let now = self.clock.elapsed();
         let mut entries = lock(&self.entries);
         entries.expire(now);
         if let Some(entry) = entries.get(&id) {

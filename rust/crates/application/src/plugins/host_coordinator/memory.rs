@@ -25,7 +25,7 @@ impl Hosts {
             }
             slots.stop(&plugin_id);
             let window_ms = self.deps.limits.crash_policy.window_ms;
-            slots.recycled(&plugin_id, self.deps.clock.now(), window_ms)
+            slots.recycled(&plugin_id, self.deps.clock.elapsed(), window_ms)
         };
         let logger = &self.deps.logger;
         let id = || ("pluginId", plugin_id.as_str().into());

@@ -64,16 +64,16 @@ impl MaintenanceReport {
 
 impl Maintenance {
     pub async fn run(&self) -> MaintenanceReport {
-        let now = self.clock.now();
-        let expired_plans = self.plans.sweep(now).await;
+        let (now, elapsed) = (self.clock.now(), self.clock.elapsed());
+        let expired_plans = self.plans.sweep().await;
         let pruned = self.jobs.prune(now - self.job_retention_ms).await;
         let created_before = now - self.draft_expiry_ms;
         let drafts = self.scheduler.expire_drafts(created_before).await;
-        let idle_before = now - UPLOAD_IDLE_MS;
+        let idle_before = elapsed - UPLOAD_IDLE_MS;
         let stalled = self.uploads.expire_stalled_uploads(idle_before).await;
-        let created_before = now - DOWNLOAD_CLAIM_MS;
+        let offered_before = elapsed - DOWNLOAD_CLAIM_MS;
         let downloads = &self.downloads;
-        let unclaimed = downloads.expire_unclaimed_downloads(created_before).await;
+        let unclaimed = downloads.expire_unclaimed_downloads(offered_before).await;
         let report = MaintenanceReport {
             expired_plans,
             pruned_jobs: self.count(pruned, "Cannot prune old jobs"),
