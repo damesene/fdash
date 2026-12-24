@@ -16,7 +16,7 @@ import {
 } from "@fdash-app/web-core";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { errorText, reasonText } from "../features/errors/error-text.ts";
+import { errorText } from "../features/errors/error-text.ts";
 import { jobName } from "../features/jobs/job-label-text.ts";
 import { useJobActions } from "../features/jobs/use-jobs.ts";
 
@@ -25,6 +25,7 @@ import type { PostMessage } from "../features/shell/use-status-messages.ts";
 import { ChoiceDialog } from "./choice-dialog.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
 import { InvalidNameDialog } from "./invalid-name-dialog.tsx";
+import { endedText } from "./job-status.ts";
 
 export interface JobQuestionsProps {
   readonly jobs: readonly JobDto[];
@@ -73,16 +74,7 @@ export function JobQuestions(props: JobQuestionsProps) {
     statuses.current = jobStatuses(jobs);
     if (ended.length === 0) return;
     onNotice(
-      ended
-        .map((job) =>
-          job.status === "failed" && job.error === undefined
-            ? t("jobs.ended.failedNoReason", { label: jobName(t, job.label) })
-            : t(`jobs.ended.${job.status}`, {
-                label: jobName(t, job.label),
-                message: job.error === undefined ? "" : reasonText(t, job.error.code),
-              }),
-        )
-        .join(" "),
+      ended.map((job) => endedText(t, job)).join(" "),
       ended.some((job) => job.status === "failed") ? "error" : "info",
     );
   }, [jobs, props.loaded, onNotice, t]);

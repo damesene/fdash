@@ -1,6 +1,6 @@
 // Rules live in tooling/architecture/src/rules.ts (loaded through Node's type stripping) so the
 // tests that prove every rule fails use exactly the same definitions.
-import { buildForbiddenRules, RESOLVE_OPTIONS } from "./tooling/architecture/src/rules.ts";
+import { BUILT_IN_MODULES, buildForbiddenRules, RESOLVE_OPTIONS } from "./tooling/architecture/src/rules.ts";
 
 /** @type {import("dependency-cruiser").IConfiguration} */
 export default {
@@ -10,6 +10,7 @@ export default {
     doNotFollow: { path: "node_modules" },
     exclude: { path: "(^|/)(dist|coverage)/" },
     enhancedResolveOptions: RESOLVE_OPTIONS,
+    builtInModules: BUILT_IN_MODULES,
     reporterOptions: { text: { highlightFocused: true } },
   },
 };

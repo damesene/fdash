@@ -1,12 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ApiClient } from "./api-client.ts";
+import { stageCoreBundle } from "./core-bundle.ts";
 import { type BenchRoot, launch } from "./core-target.ts";
 import { EventStream } from "./event-stream.ts";
 import { ensureFreeSpace, freeBytes, randomPattern, removePath } from "./fixtures.ts";
 import { currentLoad, describeMachine, gitCommit } from "./machine.ts";
 import type { BenchOptions, Sizes } from "./options.ts";
-import { isProcSupported, ProcessTree } from "./process-tree.ts";
+import { openProcessSampler } from "./process-sampler.ts";
 import { renderSummary } from "./report.ts";
 import {
   type BenchResult,
@@ -49,14 +50,18 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
   const pattern = randomPattern();
   const selected = (id: string) => options.only === undefined || options.only.has(id);
   const scenarios: ScenarioResult[] = [];
-  const memorySupported =
-    isProcSupported() && (options.target.kind === "start" || options.target.pid !== undefined);
+  if (options.runtime === "bundle" && options.target.kind === "start") {
+    process.stdout.write("building the runtime bundle\n");
+    await stageCoreBundle(repo, options.target.cwd);
+  }
+  const sampled = options.target.kind === "start" || options.target.pid !== undefined;
+  const sampler = sampled ? await openProcessSampler() : undefined;
   let build = "unknown";
   let apiVersion: string | undefined;
   try {
     if (selected("cold-start")) {
       process.stdout.write("cold-start\n");
-      scenarios.push(await runColdStart({ ...options, target: options.target, roots, pattern }));
+      scenarios.push(await runColdStart({ ...options, target: options.target, roots, pattern, sampler }));
     }
     const { instance, build: version } = await launch(options.target, join(options.workDir, "config-main"), [
       rootA,
@@ -65,7 +70,7 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
     build = version;
     const events = await EventStream.open(instance.origin);
     apiVersion = events.apiVersion;
-    const tree = memorySupported && instance.pid !== undefined ? new ProcessTree(instance.pid) : undefined;
+    const tree = instance.pid === undefined ? undefined : await sampler?.track(instance.pid);
     const context = {
       api: new ApiClient(instance.origin),
       events,
@@ -86,6 +91,7 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
     if (events.resyncs > 0)
       process.stderr.write(`warning: the core sent ${events.resyncs} resync messages\n`);
   } finally {
+    await sampler?.close();
     if (!options.keep) await removeTestData(options, rootA, rootB);
   }
   const result = BenchResultSchema.parse({
@@ -100,10 +106,11 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
       ...(options.target.kind === "start" ? { command: options.target.command.join(" ") } : {}),
       baseUrl:
         options.target.kind === "start" ? `http://127.0.0.1:${options.target.port}` : options.target.origin,
+      runtime: options.runtime,
       ...optional("commit", gitCommit(repo)),
     },
     machine: { ...machine, loadAverageAfter: currentLoad() },
-    memorySupported,
+    memorySupported: sampler !== undefined,
     scenarios,
   } satisfies BenchResult);
   await mkdir(options.outDir, { recursive: true });

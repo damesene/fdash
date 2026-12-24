@@ -1,5 +1,5 @@
 import type { Repeats } from "./options.ts";
-import { type ProcessTree, treeCpuMs } from "./process-tree.ts";
+import type { ProcessTree } from "./process-tree.ts";
 import { ResourceMonitor } from "./resource-monitor.ts";
 import type { Metric, ScenarioResult } from "./result-schema.ts";
 import type { BenchContext, RepetitionValues, Scenario } from "./scenario.ts";
@@ -23,7 +23,7 @@ export function metricsOf(
 
 /** CPU time of the core's whole tree, read around one repetition (outside its timed part). */
 async function cpuNow(tree: ProcessTree | undefined): Promise<number | undefined> {
-  return tree === undefined ? undefined : treeCpuMs(await tree.snapshot());
+  return (await tree?.snapshot())?.totalCpuMs;
 }
 
 /**

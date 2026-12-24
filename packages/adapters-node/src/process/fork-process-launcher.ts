@@ -39,6 +39,9 @@ export class ForkProcessLauncher implements ProcessLauncher {
     const ownGroup = this.#platform !== "win32" && spec.sameGroup !== true;
     const child = fork(spec.entry, [...(spec.args ?? [])], {
       detached: ownGroup,
+      // Only Windows: a server without a console (a service, a scheduled task) would open a console
+      // window for every child, and closing it would end the child. With a console, the children share it.
+      windowsHide: true,
       execArgv: [...(spec.runtimeArgs ?? []), ...permissionArgs(spec.permissions)],
       env: childEnvironment(spec.env, this.#platform, this.#systemEnv),
       serialization: "json",

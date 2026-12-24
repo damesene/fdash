@@ -9,15 +9,18 @@ import type { JobDto, JobLabelDto } from "@fdash-app/contracts";
 import type { JobActionContribution } from "../modules/core-module.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";
 import { canCancel, isActiveJob, progressFraction } from "./job-list.ts";
+import { isPartlyDone } from "./job-outcome.ts";
 import type { WaitingJob } from "./waiting-jobs.ts";
 
 /**
  * What a tile shows: `notStarted` a job waiting for Start (`waiting-jobs.ts`), `queued` an
  * hourglass, `running` its progress fill, `asking` a question waits for an answer, `failed` a
- * failed or interrupted job in the danger colour, `done` a full fill and a check, `cancelled` a
- * muted cancel mark.
+ * failed or interrupted job in the danger colour, `done` a full fill and a check, `partlyDone` a
+ * job that ended well but skipped items or warned (`job-outcome.ts`), a full fill in a colour of its
+ * own and a warning mark, `cancelled` a muted cancel mark.
  */
-export type JobsBarKind = "notStarted" | "queued" | "running" | "asking" | "failed" | "done" | "cancelled";
+export type JobsBarKind =
+  "notStarted" | "queued" | "running" | "asking" | "failed" | "done" | "partlyDone" | "cancelled";
 
 export interface JobsBarItem {
   readonly jobId: string;
@@ -114,7 +117,7 @@ function coreTile(job: JobDto): JobsBarItem {
     case "interrupted":
       return { ...base, kind: "failed", ...remove };
     case "succeeded":
-      return { ...base, kind: "done", fraction: 1, ...remove };
+      return { ...base, kind: isPartlyDone(job) ? "partlyDone" : "done", fraction: 1, ...remove };
     case "cancelled":
       return { ...base, kind: "cancelled", ...remove };
   }

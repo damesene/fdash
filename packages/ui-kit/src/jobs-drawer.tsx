@@ -7,6 +7,8 @@ import { type TileAction, TileActionButton } from "./tile-action.tsx";
 export interface JobRowItem extends JobTileItem {
   /** The second, smaller line: the state, the item being worked on, the error. */
   readonly detail?: string;
+  /** What the job warned about, a line each below the detail. */
+  readonly warnings?: readonly string[];
   /** Text buttons after the detail (a plugin task's Report or Review); the glyphs are the tile's. */
   readonly actions: readonly TileAction[];
 }
@@ -167,6 +169,12 @@ export function JobsDrawer({
                       ))}
                     </span>
                   )}
+                  {item.warnings?.map((warning, index) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a finished job's warnings never change order, and two may be equal.
+                    <span key={index} className="min-w-0 text-meta text-muted-fg">
+                      {warning}
+                    </span>
+                  ))}
                 </JobTile>
               ))}
             </ul>

@@ -25,13 +25,13 @@ async function freePort(): Promise<number> {
 
 /**
  * The smoke run of `pnpm bench:core --smoke` (docs/benchmarks.md): every scenario once, with tiny
- * sizes, against the built Node server, so the suite cannot rot while it is not part of `pnpm check`.
+ * sizes, against the runtime bundle of the built Node core, so the suite cannot rot while it is not part of `pnpm check`.
  * Needs `tsc -b` (the built server, like every process test).
  */
 describe("core benchmark smoke run", () => {
   afterAll(() => rmSync(WORK, { recursive: true, force: true }));
 
-  it("runs every scenario against the built server and writes a result that compares", async () => {
+  it("runs every scenario against the shipped bundle and writes a result that compares", async () => {
     const command = parseCommand(
       [
         "--smoke",
@@ -64,13 +64,16 @@ describe("core benchmark smoke run", () => {
     expect(byId.get("list-large")?.metrics.bytes?.median).toBeGreaterThan(0);
     expect(byId.get("cold-start")?.metrics.firstListingMs?.samples).toHaveLength(1);
     expect(byId.get("many-jobs")?.events?.byType["job.updated"]).toBeGreaterThanOrEqual(10);
-    if (process.platform === "linux") {
+    expect(result.core.runtime).toBe("bundle");
+    if (process.platform === "linux" || process.platform === "win32") {
       expect(result.memorySupported).toBe(true);
+      const measure = process.platform === "linux" ? "pssKiB" : "privateWorkingSetKiB";
       const copy = byId.get("copy-small-files");
       // A job worker ran beside the server while the copy did.
       expect(Object.keys(copy?.memory?.peak.byRole ?? {})).toEqual(
         expect.arrayContaining(["server", "worker"]),
       );
+      expect(copy?.memory?.peak.byRole.worker?.[measure]).toBeGreaterThan(0);
       expect(copy?.cpu?.totalMs).toBeGreaterThan(0);
     }
 

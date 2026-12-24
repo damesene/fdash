@@ -8,12 +8,13 @@ import {
   jobAction,
   jobActionTextKey,
   jobsPanelList,
+  jobWarnings,
   progressFraction,
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { jobName } from "../features/jobs/job-label-text.ts";
 import type { JobCorner } from "../features/jobs/use-job-corner.ts";
-import { type JobCommandEnabled, statusText } from "./job-status.ts";
+import { type JobCommandEnabled, noteText, statusText } from "./job-status.ts";
 import { jobsBarModel, jobsButtonModel, jobTileItem, tileStatus } from "./jobs-bar-model.ts";
 import type { JobsModel } from "./layouts/layout-props.ts";
 
@@ -39,7 +40,8 @@ export type JobDetails = (job: JobDto) => readonly string[];
 /**
  * A row's second line: the long label when it says more than the short one on the first line
  * (`Copy "a.txt" to /work/dst`), the state (with the error or the progress), what the modules add
- * (`details`), the item worked on, the counts.
+ * (`details`), the item worked on, the counts, and what a failed or cancelled job skipped before it
+ * stopped (a done one says so in its state).
  */
 function rowDetail(
   t: TFunction,
@@ -48,9 +50,11 @@ function rowDetail(
   tile: JobTileItem,
   details: JobDetails,
 ): string {
+  const stoppedNote = job === undefined || job.status === "succeeded" ? undefined : noteText(t, job);
   const parts = [
     ...(tile.label === tile.text ? [] : [tile.label]),
     tileStatus(t, item, job),
+    ...(stoppedNote === undefined ? [] : [stoppedNote]),
     ...(job === undefined ? [] : details(job)),
   ];
   if (job !== undefined && isActiveJob(job)) {
@@ -64,10 +68,16 @@ function rowDetail(
   return parts.join(" · ");
 }
 
+/** A job's warnings as lines of its row: the first ones in the core's words, then how many more. */
+function warningLines(t: TFunction, job: JobDto): readonly string[] {
+  const { shown, more } = jobWarnings(job);
+  return more === 0 ? shown : [...shown, t("jobs.moreWarnings", { count: more })];
+}
+
 /**
  * A job as a row of the jobs list (owner decision 2026-12-21): its tile as its chip on the jobs
  * bar draws it (label, colours, fill, Start, Retry or Answer and the X), its details on a second
- * line, and a plugin task's Report or Review as text buttons there.
+ * line, a plugin task's Report or Review as text buttons there, and its warnings below.
  */
 function jobRow(
   t: TFunction,
@@ -77,9 +87,11 @@ function jobRow(
   details: JobDetails,
 ): JobRowItem {
   const tile = jobTileItem(t, item, job, isEnabled, false);
+  const warnings = job === undefined ? [] : warningLines(t, job);
   return {
     ...tile,
     detail: rowDetail(t, item, job, tile, details),
+    ...(warnings.length === 0 ? {} : { warnings }),
     actions: actions(t, item.jobId, tile.label, JOB_ROW_EXTRA_COMMAND_IDS, isEnabled),
   };
 }

@@ -76,8 +76,9 @@ export async function waitForHealth(
 }
 
 /**
- * Starts one core instance with a fresh configuration folder (a first start). The process gets its
- * own process group so that stopping it also ends every worker it left behind.
+ * Starts one core instance with a fresh configuration folder (a first start). On POSIX the process
+ * gets its own process group so that stopping it also ends every worker it left behind; on Windows
+ * the workers end when their link to it disconnects.
  */
 export async function startCore(
   spec: Extract<TargetSpec, { kind: "start" }>,
@@ -91,7 +92,10 @@ export async function startCore(
   const spawnedAt = performance.now();
   const child = spawn(executable, args, {
     cwd: spec.cwd,
-    detached: true,
+    // On Windows `detached` only takes the console away, and then every worker opens one of its own:
+    // a window on the desktop, a console host in the numbers, and a Ctrl+C typed into it ends the job.
+    detached: process.platform !== "win32",
+    windowsHide: true,
     stdio: ["ignore", "ignore", "pipe"],
     env: { ...process.env, ...coreEnvironment(configDir, roots, spec.port), ...spec.extraEnv },
   });

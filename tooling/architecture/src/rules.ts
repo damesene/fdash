@@ -261,6 +261,14 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
       to: { dependencyTypes: ["core"], path: "^(node:)?sqlite$" },
     },
     {
+      name: "ffi-only-in-test-fixtures",
+      comment:
+        "node:ffi is experimental and calls native code past every port; only test fixtures may use it",
+      severity: "error",
+      from: { pathNot: "(^|/)test-fixtures/" },
+      to: { dependencyTypes: ["core"], path: "^(node:)?ffi$" },
+    },
+    {
       name: "no-deep-imports",
       comment: "Cross-package imports go through the package entry points only",
       severity: "error",
@@ -326,6 +334,9 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
   );
   return rules;
 }
+
+/** Built-in modules dependency-cruiser does not know yet; it asks for them without `node:`. */
+export const BUILT_IN_MODULES = { add: ["ffi"] };
 
 /** Resolution settings shared by the CLI configuration and the tests. */
 export const RESOLVE_OPTIONS: {

@@ -56,6 +56,20 @@ function renderBar(items: readonly JobTileItem[], calls: string[] = []) {
 }
 
 describe("JobsBar", () => {
+  it("shows a partly done job's note beside its label, and its state in the chip's button name", () => {
+    renderBar([
+      {
+        ...running,
+        tone: "partial",
+        marker: "partial",
+        note: "3 skipped",
+        details: { id: "job.showDetails", label: 'Copy "a.txt" to /work/dst: Done, 3 skipped' },
+      },
+    ]);
+    const chip = screen.getByRole("button", { name: 'Copy "a.txt" to /work/dst: Done, 3 skipped' });
+    expect(chip.textContent).toBe("Copy · a.txt3 skipped");
+  });
+
   it("draws a chip per job in the given order, each with its buttons named after the job", () => {
     const calls = renderBar([draft, running, queued, failed]);
     const bar = screen.getByRole("region", { name: "Pending jobs" });

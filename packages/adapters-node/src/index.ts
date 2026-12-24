@@ -1,11 +1,8 @@
-export {
-  type ConfigError,
-  type ConfigResult,
-  type ConfigSource,
-  loadConfig,
-  parseCompactRoots,
-  toInstanceConfig,
-} from "./config/load-config.ts";
+/**
+ * The adapters every kind of process can reach. Each worker and plugin host loads this index with
+ * its npm libraries at every start, so an adapter with a library that only the server needs belongs
+ * to the `./server` entry (`runtime-bundles.process.test.ts` fails otherwise).
+ */
 export { type EventListener, InProcessEventBus } from "./events/in-process-event-bus.ts";
 export { FetchHttpClient } from "./http/fetch-http-client.ts";
 export { AllowAllAccessPolicy } from "./identity/allow-all-access-policy.ts";
@@ -72,16 +69,6 @@ export type {
   PoolTimers,
   WorkerPluginTaskOptions,
 } from "./process/worker-pool-options.ts";
-export { JsonUserDataStore } from "./storage/json-user-data-store.ts";
-export { JsonUserSettingsRepository } from "./storage/json-user-settings-repository.ts";
-export {
-  defineVersionedFormat,
-  type Migration,
-  type StoredFormatError,
-  type StoredFormatResult,
-  type VersionedFormat,
-} from "./storage/versioned-format.ts";
-export { type LogLevel, PinoLogger } from "./system/pino-logger.ts";
 export { ProcessExitLifecycle, RESTART_EXIT_CODE } from "./system/process-exit-lifecycle.ts";
 export { SystemClock } from "./system/system-clock.ts";
 export { UuidV7IdGenerator } from "./system/uuid-v7-id-generator.ts";

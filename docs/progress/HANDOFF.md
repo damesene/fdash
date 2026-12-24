@@ -48,8 +48,8 @@ below is done, fold what still matters into STATUS.md and delete this file.
   - **Moves, copies and resumed jobs never lose a file** (C-142, docs/architecture/file-jobs.md).
 - The desktop app on Windows: the first CI-built installer took over 1 GB and its core crashed at
   start (cause never found; the log file of `windows-support.md` would show it). The owner tried the
-  bundled app on 2026-12-23: it works and is much smaller. Whether that was the installer or the
-  unpacked app is not known, so do not count the installer as tested.
+  bundled app on 2026-12-23: it works and is much smaller. It was installed with the
+  installer (398 MB, 300 files of the core; seen on the workstation 2026-12-24).
 - CI was green on the last push before the squash, which has the same content as the squashed `dev`:
   check the first run after the force-push too.
 - Core benchmark baseline for the later Node vs Rust comparison: `docs/benchmarks.md`,
