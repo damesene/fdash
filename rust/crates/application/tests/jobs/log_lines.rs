@@ -4,7 +4,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fdash_application::RestartJobs as _;
-use fdash_application::ports::{Held, JobLogEntry, LogLevel, WorkerEvent, WorkerLogLine};
+use fdash_application::ports::{
+    Held, JobLogEntry, LogLevel, WaitingLines, WorkerEvent, WorkerLogLine,
+};
 use fdash_domain::{Job, JobStatus};
 use fdash_json::{Json, JsonObject};
 use futures_util::FutureExt as _;
@@ -26,7 +28,7 @@ fn say(test: &TestJobs, job: &Job, number: usize, memory: &Arc<AtomicUsize>) {
         fields: JsonObject::default(),
         held: Held::new(memory, 1),
     };
-    test.worker(job).emit(WorkerEvent::Log(line));
+    test.worker(job).log(line);
 }
 
 fn stored(test: &TestJobs, job: &Job) -> Vec<String> {
@@ -126,7 +128,10 @@ fn lines_of_a_worker_that_a_restart_stops_are_stored() {
         fields: JsonObject::default(),
         held: Held::default(),
     };
-    test.worker(&job).last_events.push(WorkerEvent::Log(last));
+    let waiting = WaitingLines::default();
+    assert!(waiting.push(last));
+    let last = WorkerEvent::Log(waiting);
+    test.worker(&job).last_events.push(last);
     test.run(test.coordinator.interrupt_running());
     assert_eq!(stored(&test, &job), lines(1..=2));
     assert_eq!(test.status(&job), JobStatus::Interrupted);
@@ -149,7 +154,8 @@ fn the_fields_of_a_line_never_replace_the_job_id_in_the_log_of_the_server() {
         fields,
         held: Held::default(),
     };
-    test.emit(&job, WorkerEvent::Log(line));
+    test.worker(&job).log(line);
+    test.tasks.settle();
     let record = test.logger.records.all().pop().unwrap();
     assert_eq!(
         (&*record.message, record.level),

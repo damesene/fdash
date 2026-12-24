@@ -9,7 +9,6 @@ use futures_util::future::{join, join_all};
 
 use super::coordination::Coordination;
 use super::running_job::Worker;
-use super::worker_events::Handler;
 use crate::ports::WorkerEvent;
 
 impl Coordination {
@@ -101,13 +100,10 @@ impl Coordination {
     async fn stop_worker(&self, id: &JobId, worker: &Worker) -> bool {
         worker.events.claim();
         let handle_last = async {
-            while let Some(reported) = worker.events.next_claimed().await {
-                self.record_lines(id, reported.lines).await;
-                let Some(event) = reported.event else {
-                    continue;
-                };
+            while let Some(event) = worker.events.next_claimed().await {
                 match event {
                     WorkerEvent::StepsDone(steps) => self.record_steps(id, &steps).await,
+                    WorkerEvent::Log(lines) => self.record_lines(id, lines.take()).await,
                     WorkerEvent::StepsIntended { batch, steps } => {
                         self.record_intents(id, &*worker.handle, batch, &steps)
                             .await;
@@ -126,8 +122,6 @@ impl Coordination {
             }
             has_ended
         };
-        let stopped = join(stop, handle_last);
-        let events = &worker.events;
-        events.collect_during(Handler::Claimer, stopped).await.0
+        join(stop, handle_last).await.0
     }
 }

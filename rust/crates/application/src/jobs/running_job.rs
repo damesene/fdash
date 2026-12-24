@@ -9,7 +9,7 @@ use futures_util::future::BoxFuture;
 use super::coordination::Coordination;
 use super::job_rules::{Slot, WorkerExit, outcome_of, settle};
 use super::plugin_steps::with_output;
-use super::worker_events::{Handler, Reported, WorkerEvents};
+use super::worker_events::WorkerEvents;
 use crate::ports::{
     ExitStatus, LeftFiles, WorkerEvent, WorkerExitReason, WorkerHandle, WorkerLogLine,
     WorkerResult, error_field,
@@ -42,11 +42,7 @@ impl Coordination {
         id: JobId,
         events: Arc<WorkerEvents>,
     ) -> BoxFuture<'static, ()> {
-        async move {
-            let handled = self.handle_events(&id, &events);
-            events.collect_during(Handler::Listener, handled).await;
-        }
-        .boxed()
+        async move { self.handle_events(&id, &events).await }.boxed()
     }
 
     async fn handle_events(self: &Arc<Self>, id: &JobId, events: &Arc<WorkerEvents>) {
@@ -57,18 +53,12 @@ impl Coordination {
                 return;
             }
             // The pool promises an exit; without one the job would run for ever.
-            let reported = events.take().unwrap_or_else(|| Reported {
-                lines: Vec::new(),
-                event: Some(WorkerEvent::Exited {
-                    reason: WorkerExitReason::Crashed,
-                    status: ExitStatus::Unknown,
-                    left_files: Vec::new(),
-                }),
+            let event = events.take().unwrap_or(WorkerEvent::Exited {
+                reason: WorkerExitReason::Crashed,
+                status: ExitStatus::Unknown,
+                left_files: Vec::new(),
             });
-            self.record_lines(id, reported.lines).await;
-            if let Some(event) = reported.event {
-                self.apply(id, event).await;
-            }
+            self.apply(id, event).await;
             drop(turn);
         }
     }
@@ -90,14 +80,14 @@ impl Coordination {
                     self.publish_progress(&job);
                 }
             }
-            // Lines come beside the events.
-            WorkerEvent::StepStarted { .. } | WorkerEvent::Log(_) => {}
+            WorkerEvent::StepStarted { .. } => {}
             WorkerEvent::StepsDone(steps) => self.record_steps(id, &steps).await,
             WorkerEvent::StepsIntended { batch, steps } => {
                 if let Some(worker) = self.worker_of(id) {
                     self.record_intents(id, &*worker, batch, &steps).await;
                 }
             }
+            WorkerEvent::Log(lines) => self.record_lines(id, lines.take()).await,
             WorkerEvent::Question(question) => self.ask(id, question).await,
             WorkerEvent::Result(result) => {
                 if let Some(running) = self.state().running_mut(id) {
@@ -154,9 +144,6 @@ impl Coordination {
     /// Stores log lines, together because each time costs a write to the disk, and says them in the server's log.
     /// They count in the memory of the worker's link until they are stored.
     pub(super) async fn record_lines(&self, id: &JobId, lines: Vec<WorkerLogLine>) {
-        if lines.is_empty() {
-            return;
-        }
         let mut entries = Vec::with_capacity(lines.len());
         let mut held = Vec::with_capacity(lines.len());
         for line in lines {

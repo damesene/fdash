@@ -14,7 +14,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::{
     ExitStatus, Held, IncomingStream, JobLogEntry, LeftFiles, PluginHostSpec, RecordedStepPage,
-    RecordedStepPageRequest,
+    RecordedStepPageRequest, WaitingLines,
 };
 use crate::plugins::PluginTaskOutput;
 use crate::{JobAnswer, JobQuestion};
@@ -53,8 +53,9 @@ pub enum WorkerEvent {
     Question(JobQuestion),
     /// The file of a download job begins; its bytes come on this stream (ADR-0033).
     Download(Box<dyn IncomingStream>),
-    /// A plugin can write lines faster than they are stored.
-    Log(WorkerLogLine),
+    /// There are lines to take. It comes only for the first that waits, because a plugin can write them faster than
+    /// they are stored.
+    Log(WaitingLines),
     Result(WorkerResult),
     /// Always the last event of a worker.
     Exited {

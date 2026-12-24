@@ -238,9 +238,13 @@ async fn a_log_line_counts_until_it_is_stored() {
     worker
         .process
         .say_counted(r#"{"type":"heartbeat","ts":1}"#, &memory);
-    let events = worker.events().await;
+    let mut events = worker.events().await;
+    let Some(WorkerEvent::Log(lines)) = events.pop() else {
+        panic!("{events:?}");
+    };
+    let lines = lines.take();
     assert_eq!(memory.load(Ordering::Relaxed), 1);
-    drop(events);
+    drop(lines);
     assert_eq!(memory.load(Ordering::Relaxed), 0);
 }
 
@@ -262,7 +266,7 @@ async fn checked_events_are_passed_on_and_the_exit_comes_after_the_result() {
     assert_event!(Some(progress), WorkerEvent::Progress(progress) if progress.bytes_done == 1);
     assert_event!(Some(started), WorkerEvent::StepStarted { step_ref, current: None } if step_ref.as_str() == "0:a");
     assert_event!(Some(done), WorkerEvent::StepsDone(steps) if steps.len() == 1);
-    assert_event!(Some(log), WorkerEvent::Log(line) if line.entry.level == LogLevel::Warn && line.entry.ts == 1);
+    assert_event!(Some(log), WorkerEvent::Log(lines) if matches!(&*lines.take(), [line] if line.entry.level == LogLevel::Warn && line.entry.ts == 1));
     let expected = JobResult {
         items_skipped: Some(1),
         ..JobResult::default()
@@ -510,9 +514,10 @@ async fn a_log_line_is_handed_on_with_its_fields() {
         .process
         .say(r#"{"type":"log","level":"warn","message":"careful","fields":{"n":1}}"#);
     let mut events = worker.events().await;
-    let Some(WorkerEvent::Log(line)) = events.pop() else {
+    let Some(WorkerEvent::Log(lines)) = events.pop() else {
         panic!("{events:?}");
     };
+    let line = lines.take().pop().expect("a line");
     assert_eq!(line.entry.message.to_string_lossy(), "careful");
     assert_eq!(Json::Object(line.fields).to_text(), r#"{"n":1}"#);
 }

@@ -36,6 +36,7 @@ mod url_signer;
 mod user_data_store;
 mod user_settings_repository;
 mod vfs_provider;
+mod waiting_lines;
 mod worker_pool;
 
 pub use access_policy::{AccessAction, AccessPolicy, AccessResource};
@@ -100,6 +101,7 @@ pub use vfs_provider::{
     ByteRange, ListOptions, OpenedContent, OpenedFile, ReadOptions, RenameOptions, VfsProvider,
     WriteOptions,
 };
+pub use waiting_lines::WaitingLines;
 pub use worker_pool::{
     DownloadLaunch, JobSearch, NoRecordedSteps, OrphanCleanup, PlanPlugin, PlanPluginsLaunch,
     PluginTaskLaunch, RecordedStepSource, StartedWorker, StepOutput, WorkerEvent, WorkerExitReason,

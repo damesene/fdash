@@ -266,11 +266,11 @@ impl SupervisedWorker {
             message: message.message,
         };
         let fields = message.fields.unwrap_or_default();
-        self.link.emit(WorkerEvent::Log(WorkerLogLine {
+        self.link.log(WorkerLogLine {
             entry,
             fields,
             held,
-        }));
+        });
     }
 
     fn hand_on(&self, file: Option<Box<dyn IncomingStream>>) {

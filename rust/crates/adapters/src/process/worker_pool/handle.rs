@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use fdash_application::JobAnswer;
-use fdash_application::ports::{StartedWorker, WorkerEvent, WorkerHandle};
+use fdash_application::ports::{
+    StartedWorker, WaitingLines, WorkerEvent, WorkerHandle, WorkerLogLine,
+};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use tokio::time::timeout;
 
@@ -25,12 +27,19 @@ pub(super) enum Command {
 pub(super) struct WorkerLink {
     pub commands: UnboundedReceiver<Command>,
     pub events: UnboundedSender<WorkerEvent>,
+    lines: WaitingLines,
 }
 
 impl WorkerLink {
     /// Sends an event; a caller that dropped its receiver misses it.
     pub(super) fn emit(&self, event: WorkerEvent) {
         drop(self.events.send(event));
+    }
+
+    pub(super) fn log(&self, line: WorkerLogLine) {
+        if self.lines.push(line) {
+            self.emit(WorkerEvent::Log(self.lines.clone()));
+        }
     }
 
     /// The next command. Never returns once the caller has dropped its handle.
@@ -52,6 +61,7 @@ pub(super) fn worker_channel() -> (StartedWorker, WorkerLink) {
     let link = WorkerLink {
         commands,
         events: send_event,
+        lines: WaitingLines::default(),
     };
     (started, link)
 }
