@@ -23,7 +23,7 @@ function setup(caseSensitive = true) {
 
 describe("a job whose worker is killed at any point", () => {
   for (const killed of KILL_CASES) {
-    const { name, operations, caseSensitive, retryKeeps: _, ...options } = killed;
+    const { name, operations, caseSensitive, ...options } = killed;
     const setupAll = () => setup(caseSensitive);
 
     it(`loses nothing in a retry: ${name}`, async () => {
@@ -82,7 +82,7 @@ describe("a job whose worker is killed at any point", () => {
         "/backup/one": "file FIRST",
       });
       const [media, backup] = env.all;
-      (id === "media" ? media : backup)?.seedFile(path, "newer", 70_000);
+      (id === "media" ? media : backup)?.editFile(path, "newer", 70_000);
       expect(await job.retry()).toBe("started");
       expect(await job.run()).toMatchObject({ status: "succeeded", result: { itemsSkipped: 1 } });
       const other = id === "media" ? "/backup/one" : "/media/one";

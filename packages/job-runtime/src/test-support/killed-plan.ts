@@ -20,10 +20,7 @@ import {
   createPlan,
   createPlanJob,
   domainError,
-  type IntendedStep,
-  isPartialFileFor,
   type JobId,
-  type JobStep,
   type Operation,
   OWNER_IDENTITY,
   type Plan,
@@ -41,6 +38,8 @@ export interface KillableEnv {
   readonly clock: Clock;
   readonly roots: RootRegistry;
   readonly all: readonly VfsProvider[];
+  /** Reads what {@link treeOf} answers another way, for real folders without their providers. */
+  readonly tree?: () => Record<string, string>;
 }
 
 /** Where the worker is killed: around its `at`-th change of a file or folder (from 1). */
@@ -72,9 +71,16 @@ export class KillableJob {
   #jobId = "job-1" as JobId;
   #plan: Plan;
   readonly #answer: ConflictResolution | undefined;
-  readonly #stored = new Map<StepRef, JobStep | IntendedStep>();
+  /** Holds what the workers recorded, and carries out retries. */
+  readonly #deps: ReturnType<typeof jobTestDeps>;
+  #attempt = 0;
+  /** Temporary files the worker announced. */
+  #partials: VfsPath[] = [];
   #changes = 0;
   #kill: Kill | undefined;
+  /** The change right before which the user cancels, and what tells the worker of it. */
+  #cancelAt: number | undefined;
+  #cancel: () => void = () => undefined;
   #dead = false;
 
   constructor(
@@ -83,6 +89,7 @@ export class KillableJob {
     options: { readonly policy?: ConflictPolicy; readonly answer?: ConflictResolution } = {},
   ) {
     this.#env = env;
+    this.#deps = jobTestDeps(env.clock);
     this.#plan = createPlan({
       id: "plan-1" as PlanId,
       title: "Test",
@@ -99,10 +106,15 @@ export class KillableJob {
     return this.#changes;
   }
 
-  /** Runs one worker; `undefined` when it was killed. */
-  async run(kill?: Kill): Promise<ExecutionOutcome | undefined> {
+  /**
+   * Runs one worker; `undefined` when it was killed. `cancelAt`: the job is cancelled right before that
+   * change (by the user, or by a server that restarts).
+   */
+  async run(kill?: Kill, cancelAt?: number): Promise<ExecutionOutcome | undefined> {
+    this.#attempt += 1;
     this.#changes = 0;
     this.#kill = kill;
+    this.#cancelAt = cancelAt;
     this.#dead = false;
     try {
       const outcome = await this.#execute();
@@ -113,7 +125,7 @@ export class KillableJob {
     } finally {
       this.#dead = false;
       this.#kill = undefined;
-      for (const vfs of this.#env.all) await removePartials(vfs, vfs.root, this.#jobId);
+      await this.#removePartials();
     }
   }
 
@@ -123,14 +135,10 @@ export class KillableJob {
    * everything, `refused` when its plan cannot start in the middle (a later step needs an earlier one).
    */
   async retry(): Promise<"started" | "nothingLeft" | "refused"> {
-    const deps = jobTestDeps(this.#env.clock);
+    const deps = this.#deps;
     const failed = createPlanJob({ id: this.#jobId, ownerId: OWNER_IDENTITY.id, plan: this.#plan, now: 1 });
     const error = domainError("WORKER_CRASHED", "Killed");
     unwrap(await deps.jobs.save({ ...failed, status: "failed", error }));
-    for (const step of this.#stored.values()) {
-      if ("intent" in step) unwrap(await deps.jobs.saveIntents(failed.id, [step]));
-      else unwrap(await deps.jobs.saveSteps(failed.id, [step]));
-    }
     const useCases = createUseCases({
       ...deps,
       roots: this.#env.roots,
@@ -148,26 +156,36 @@ export class KillableJob {
     }
     const { job } = retried.value;
     if (job.plan === undefined) throw new Error("A retry without a plan");
-    this.#jobId = `${this.#jobId}-again` as JobId;
+    this.#jobId = job.id;
     this.#plan = job.plan;
-    this.#stored.clear();
-    for (const step of deps.jobs.intentsOf(job.id)) this.#stored.set(step.ref, step);
     return "started";
   }
 
-  #execute(): Promise<ExecutionOutcome> {
-    const reports = this.#reports();
-    return executePlan({
+  async #execute(): Promise<ExecutionOutcome> {
+    const { reports, arrive } = this.#reports();
+    const signal = {
+      aborted: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    };
+    this.#cancel = () => {
+      signal.aborted = true;
+      reports.cancel();
+    };
+    const outcome = await executePlan({
       jobId: this.#jobId,
       plan: this.#plan,
       roots: this.#env.roots,
-      recordedSteps: this.#recorded(),
-      signal: { aborted: false, addEventListener: () => undefined, removeEventListener: () => undefined },
+      recordedSteps: await this.#recorded(),
+      continues: this.#attempt > 1,
+      signal,
       reporter: {
         progress: () => undefined,
-        stepStarted: () => undefined,
+        stepStarted: (_ref, _current, partial) => {
+          if (partial !== undefined) this.#partials.push(partial);
+        },
         stepDone: (step) => reports.ended(step),
-        stepsIntended: (steps) => reports.intended(steps),
+        stepsIntended: (steps, options) => reports.intended(steps, options),
         ask: async (): Promise<ConflictAnswer | undefined> => {
           reports.flush();
           return this.#answer === undefined
@@ -179,46 +197,55 @@ export class KillableJob {
       clock: this.#env.clock,
       verifyChecksum: true,
     });
+    // A worker that ends by itself still tells everything.
+    reports.flush();
+    await arrive();
+    return outcome;
   }
 
-  #recorded(): Map<StepRef, RecordedOutcome> {
-    const recorded = new Map<StepRef, RecordedOutcome>();
-    for (const step of this.#stored.values()) {
-      if ("intent" in step) {
-        recorded.set(step.ref, { status: "started", target: step.target, intent: step.intent });
-      } else if (step.status !== "failed") recorded.set(step.ref, { status: step.status });
-    }
-    return recorded;
+  async #recorded(): Promise<Map<StepRef, RecordedOutcome>> {
+    const { steps } = unwrap(await this.#deps.jobs.recordedSteps(this.#jobId, { limit: 1_000_000 }));
+    return new Map(steps.map((step) => [step.ref, step]));
   }
 
-  #reports(): StepReports {
+  #reports(): { readonly reports: StepReports; readonly arrive: () => Promise<void> } {
     let unconfirmed: WorkerToSupervisor[] = [];
+    const arrive = async () => {
+      const received = unconfirmed;
+      unconfirmed = [];
+      for (const one of received) await this.#store(one);
+    };
     const reports = new StepReports((message) => {
       unconfirmed.push(message);
       if (message.type !== "stepsIntended") return;
-      const received = unconfirmed;
-      unconfirmed = [];
-      queueMicrotask(() => {
-        for (const one of received) this.#store(one);
-        reports.recorded(message.batch);
-      });
+      void arrive().then(() => reports.recorded(message.batch));
     });
-    return reports;
+    return { reports, arrive };
   }
 
-  #store(message: WorkerToSupervisor): void {
+  async #store(message: WorkerToSupervisor): Promise<void> {
     if (message.type === "stepsDone") {
-      for (const dto of message.steps) {
-        const step = unwrap(stepFromDto(dto));
-        if (step.status !== "failed") this.#stored.set(step.ref, step);
-      }
+      const steps = message.steps.map((dto) => unwrap(stepFromDto(dto)));
+      unwrap(await this.#deps.jobs.saveSteps(this.#jobId, steps));
     }
     if (message.type === "stepsIntended") {
-      for (const dto of message.steps) {
-        const step = unwrap(intendedStepFromDto(dto));
-        this.#stored.set(step.ref, step);
-      }
+      const steps = message.steps.map((dto) => unwrap(intendedStepFromDto(dto)));
+      unwrap(await this.#deps.jobs.saveIntents(this.#jobId, steps));
     }
+  }
+
+  /** As the server does when a worker ended: only what was announced, so nothing else may be left. */
+  async #removePartials(): Promise<void> {
+    const partials = this.#partials;
+    this.#partials = [];
+    // The server's own removals are no changes of the worker.
+    const changes = this.#changes;
+    for (const partial of partials) {
+      const vfs = this.#env.all.find(({ root }) => root.rootId === partial.rootId);
+      const removed = await vfs?.remove(partial, { recursive: false });
+      if (removed?.ok === false && removed.error.code !== "NOT_FOUND") throw new Error(removed.error.message);
+    }
+    this.#changes = changes;
   }
 
   #watch(vfs: VfsProvider): void {
@@ -239,6 +266,7 @@ export class KillableJob {
       methods[name] = async (...args) => {
         if (this.#dead) throw new Killed();
         this.#changes += 1;
+        if (this.#cancelAt === this.#changes) this.#cancel();
         const killed = this.#kill?.at === this.#changes;
         if (killed && this.#kill?.when === "before") return this.#die();
         const result = await real(...args);
@@ -253,12 +281,9 @@ export class KillableJob {
   }
 }
 
-async function removePartials(vfs: VfsProvider, dir: VfsPath, jobId: JobId): Promise<void> {
-  const listed = unwrap(await vfs.list(dir));
-  for (const entry of listed.entries) {
-    if (entry.kind === "directory") await removePartials(vfs, entry.path, jobId);
-    else if (isPartialFileFor(entry.path, jobId)) unwrap(await vfs.remove(entry.path, { recursive: false }));
-  }
+/** What the roots of `env` hold. */
+export async function filesOf(env: KillableEnv): Promise<Record<string, string>> {
+  return env.tree?.() ?? treeOf(env.all);
 }
 
 /** Every item of the roots by path, with the content of files. */

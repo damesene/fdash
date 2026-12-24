@@ -80,8 +80,13 @@ function retryCalls(many: Many): Calls[] {
     ),
     domainCalls(
       "buildRetryPlan",
-      many("retries", (maker) => [plan(maker), maker.list(3, () => maker.random.below(3))] as const),
-      ([value, done]) => domain.buildRetryPlan(value, "plan-4" as domain.PlanId, new Set(done)),
+      many("retries", (maker) => plan(maker)),
+      (value) => domain.buildRetryPlan(value, "plan-4" as domain.PlanId),
+    ),
+    domainCalls(
+      "remainingPlan",
+      many("remaining", (maker) => [plan(maker), maker.list(3, () => maker.random.below(3))] as const),
+      ([value, ended]) => domain.remainingPlan(value, new Set(ended)),
     ),
     domainCalls(
       "markRetried",

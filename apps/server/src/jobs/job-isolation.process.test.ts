@@ -24,7 +24,7 @@ import {
   type PlanId,
   unwrap,
 } from "@fdash-app/domain";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { freezeProcess } from "../test-support/freeze-process.ts";
 import {
   createIsolationCore,
@@ -221,6 +221,8 @@ describe("jobs in real worker processes", () => {
           resolve(name);
         }
       });
+      // Also when the test fails first: a watcher of a deleted folder reports errors without end.
+      onTestFinished(() => watcher.close());
     });
     unwrap(
       await core.useCases.answerJob.execute(OWNER_IDENTITY, id, {

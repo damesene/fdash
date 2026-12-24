@@ -20,10 +20,11 @@ import {
 import { ConflictResolver } from "./conflict-resolver.ts";
 import { FolderMarkers } from "./folder-markers.ts";
 import { FolderViews } from "./folder-views.ts";
+import { KeptSources } from "./kept-sources.ts";
 import { ProgressTracker } from "./progress-tracker.ts";
 import { StepWindow } from "./step-window.ts";
 import { TargetNames } from "./target-names.ts";
-import type { ExecutionInput, UserQuestion } from "./types.ts";
+import type { ExecutionInput, IntendOptions, UserQuestion } from "./types.ts";
 
 /** Shared state of one plan execution: providers, step numbering, progress, skips and warnings. */
 export class ExecutionState {
@@ -38,10 +39,14 @@ export class ExecutionState {
   readonly views: FolderViews;
   /** Marks the folder an operation writes into while its source is walked. */
   readonly markers: FolderMarkers;
+  /** Items nothing may delete or replace, because an earlier step did not take them. */
+  readonly kept: KeptSources;
   readonly warnings: string[] = [];
   /** Operations whose folder could not be checked against its target in the scan phase. */
   readonly unmarked = new Set<number>();
   itemsSkipped = 0;
+  /** Steps recorded as done whose result is gone. */
+  readonly #repeated = new Set<StepRef>();
   #seq = 0;
 
   constructor(input: ExecutionInput) {
@@ -50,6 +55,7 @@ export class ExecutionState {
     this.window = new StepWindow(this);
     this.views = new FolderViews(this);
     this.markers = new FolderMarkers(this);
+    this.kept = new KeptSources(input.plan, input.continues ? input.recordedSteps : undefined);
     this.conflicts = new ConflictResolver(this);
     this.names = new TargetNames({
       provider: (path) => this.provider(path),
@@ -93,14 +99,22 @@ export class ExecutionState {
     return this.input.signal.aborted ? err(domainError("CANCELLED", "The job was cancelled")) : ok();
   }
 
-  /** What an earlier attempt recorded about a step, if any. */
+  /** What an earlier attempt recorded about a step, if any that still counts. */
   recorded(ref: StepRef): RecordedOutcome | undefined {
-    return this.input.recordedSteps.get(ref);
+    return this.#repeated.has(ref) ? undefined : this.input.recordedSteps.get(ref);
   }
 
-  /** Records steps before they begin (brief 7.4); a cancelled job goes on to `checkCancelled`. */
-  async intend(steps: readonly IntendedStep[]): Promise<void> {
-    await this.input.reporter.stepsIntended(steps);
+  /** The result of a step recorded as done is gone, so it is decided and done afresh. */
+  repeat(ref: StepRef): void {
+    this.#repeated.add(ref);
+  }
+
+  /**
+   * Records steps before they begin (brief 7.4). A cancelled job is not kept waiting and records nothing,
+   * so ask `checkCancelled` next; what changes files after a cancel too says so (`evenIfCancelled`).
+   */
+  async intend(steps: readonly IntendedStep[], options?: IntendOptions): Promise<void> {
+    await this.input.reporter.stepsIntended(steps, options);
   }
 
   /** Asks the user, after the steps decided before ran: the answer may take long. */
@@ -146,15 +160,19 @@ export class ExecutionState {
     return folder.child(unwrap(parseEntryName(partialFileName(this.input.jobId, seq))));
   }
 
+  /** `kept`: skipped by the job itself, not by the conflict policy, so its source must stay. */
   finishStep(
     seq: number,
     operationIndex: number,
     ref: StepRef,
-    status: JobStepStatus,
+    end: JobStepStatus | "kept",
     paths: { readonly source?: VfsPath; readonly target?: VfsPath },
     bytes = 0,
   ): void {
+    const status = end === "kept" ? "skipped" : end;
     if (status === "skipped") this.itemsSkipped += 1;
+    if (end === "kept") this.kept.keep(ref);
+    if (end === "skipped") this.kept.skipped(ref);
     const step: JobStep = {
       seq,
       operationIndex,
@@ -186,6 +204,20 @@ export class ExecutionState {
       ...(paths.source === undefined ? {} : { source: paths.source }),
       ...(paths.target === undefined ? {} : { target: paths.target }),
     });
+  }
+
+  /**
+   * Whether `path` holds an item an earlier step did not take (`KeptSources`), so that it must stay; then the
+   * user is told. Ask before anything deletes or replaces it.
+   */
+  mustKeep(path: VfsPath): boolean {
+    const kept = this.kept.has(path);
+    if (kept)
+      this.warn(
+        "Kept, because an earlier step left it or an item in it alone, or its copy was changed or removed",
+        path,
+      );
+    return kept;
   }
 
   warn(message: string, path: VfsPath): void {

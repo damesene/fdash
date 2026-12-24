@@ -348,3 +348,18 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Cost of change later:** low (two schema entries, two handlers, one protocol version).
 
 - **Decided (owner delegation 2026-12-22): A.** Both messages removed, worker protocol 8.
+
+## OQ-16: A retry keeps the conflict policy the user chose
+
+- **What and why:** brief 5.4 (owner decision 2026-12-21) turns the policies `ask` and `rename` into `skip`
+  in a retry, so that items the failed run had finished are not asked about or copied twice. A retry
+  now has the records of every step the failed job began or ended and never repeats an ended one, so
+  that reason is mostly gone. The cost of `skip` stays: a file the failed job had not reached is left
+  out when its name is taken, where the user had chosen a numbered name or to be asked.
+- **Options:**
+  - A. A retry keeps the policy of the failed job; brief 5.4 is reworded.
+  - B. As now: `ask` and `rename` become `skip`; skipped items are counted and never deleted later.
+- **Recommendation:** A, confidence medium-high: it does what the user chose. A step that was begun and
+  cannot be proven would get a numbered name or a question, never a loss.
+- **Default without an answer:** B (the brief as it is).
+- **Cost of change later:** low (one domain function, its tests and one brief sentence).

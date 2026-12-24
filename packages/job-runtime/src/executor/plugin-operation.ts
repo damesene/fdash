@@ -1,20 +1,16 @@
-import { type ByteSource, ByteSourceError, type VfsProvider } from "@fdash-app/application";
+import type { VfsProvider } from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
-  type Entry,
   type EntryName,
   err,
   ok,
   type Result,
-  type StepRef,
-  stepIntent,
-  stepLanded,
   stepRef,
   type VfsPath,
 } from "@fdash-app/domain";
-import { counted } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
+import { outsideOutputs, PluginOutput } from "./plugin-output.ts";
 import type { OperationIo, OutputSink, PluginOperationStep } from "./types.ts";
 
 type OutputKind = "file" | "directory";
@@ -59,18 +55,6 @@ export async function runPluginOperation(
   state.finishStep(seq, index, ref, "done", paths);
   state.progress.addItems(1);
   return ok();
-}
-
-/** An output file about to be written. */
-interface StartedOutput {
-  readonly ref: StepRef;
-  readonly seq: number;
-  readonly partial?: VfsPath;
-  /** The file as it will be, without its size. */
-  readonly source: Entry;
-  readonly to: VfsPath;
-  readonly overwrite: boolean;
-  readonly existing: Entry | undefined;
 }
 
 /** The declared outputs of one running operation: the only places its plugin may write. */
@@ -142,98 +126,21 @@ class OutputScope {
     path: VfsPath,
     mtimeMs: number | undefined,
   ): Promise<Result<OutputSink | undefined, DomainError>> {
-    const state = this.#state;
     const scope = this.#scopeOf(path, false);
     if (!scope.ok) return scope;
+    if (path.name === undefined) return err(outsideOutputs(path));
     const ref = stepRef(this.#index, scope.value);
-    const recorded = await this.#recorded(ref);
-    if (recorded !== undefined) {
-      if (recorded === "skipped") state.itemsSkipped += 1;
-      state.progress.addItems(1);
-      return ok(undefined);
-    }
+    const output = new PluginOutput(this.#state, {
+      index: this.#index,
+      pluginId: this.#operation.pluginId,
+      ref,
+      path,
+      mtimeMs,
+    });
     const parent = path.parent();
-    if (parent !== undefined && this.#kind === "directory") {
-      const made = await this.#ensureFolder(parent);
-      if (!made.ok) return made;
-    }
-    if (path.name === undefined) return err(outside(path));
-    // A file name the target cannot store is asked about before its bytes come (G45).
-    const named = await state.names.decide(path, path);
-    if (!named.ok) return named;
-    const target = named.value.action === "write" ? named.value.to : undefined;
-    const name = target?.name;
-    if (target === undefined || name === undefined) {
-      const { seq } = state.startStep(ref, path);
-      state.finishStep(seq, this.#index, ref, "skipped", { target: path });
-      state.progress.addItems(1);
-      return ok(undefined);
-    }
-    const source: Entry = {
-      path: target,
-      name,
-      kind: "file",
-      // Set on the file too, so a resumed job recognises it.
-      mtimeMs: Math.floor(mtimeMs ?? state.input.clock.now()),
-      isHidden: false,
-    };
-    const decision = await state.conflicts.decide(source, target, "content");
-    if (!decision.ok) return decision;
-    if (decision.value.action === "skip") {
-      const { seq } = state.startStep(ref, path);
-      state.finishStep(seq, this.#index, ref, "skipped", { target });
-      state.progress.addItems(1);
-      return ok(undefined);
-    }
-    const { to, overwrite, existing } = decision.value;
-    const started = state.startStep(ref, path, to);
-    return ok((data) => this.#write({ ref, ...started, source, to, overwrite, existing }, data));
-  }
-
-  /** How an earlier attempt ended this output, also when it could not report it any more. */
-  async #recorded(ref: StepRef): Promise<"done" | "skipped" | undefined> {
-    const recorded = this.#state.recorded(ref);
-    if (recorded?.status !== "started") return recorded?.status;
-    const written = await this.#state.stat(recorded.target);
-    return written.ok && stepLanded(recorded.intent, written.value, undefined) ? "done" : undefined;
-  }
-
-  async #write(
-    { ref, seq, partial, source, to, overwrite, existing }: StartedOutput,
-    data: Parameters<OutputSink>[0],
-  ): Promise<Result<void, DomainError>> {
-    const state = this.#state;
-    const provider = state.provider(to);
-    const fail = (error: DomainError): Result<void, DomainError> => {
-      state.failStep(seq, this.#index, ref, error, { target: to });
-      return err(error);
-    };
-    if (!provider.ok) return fail(provider.error);
-    if (partial === undefined) return fail(outside(to));
-    let bytes = 0;
-    await provider.value.remove(partial, { recursive: false });
-    const written = await provider.value.write(
-      partial,
-      counted(failingAsPluginError(data, this.#operation.pluginId), state.input.signal, (count) => {
-        bytes += count;
-        state.progress.addBytes(count);
-      }),
-      { overwrite: false, signal: state.input.signal, mtimeMs: source.mtimeMs },
+    return output.begin(async () =>
+      parent !== undefined && this.#kind === "directory" ? this.#ensureFolder(parent) : ok(),
     );
-    if (written.ok) {
-      // Recorded only now, when the size is known: nothing is at the target before the rename.
-      const intent = stepIntent({ ...source, size: bytes }, existing);
-      await state.intend([{ operationIndex: this.#index, ref, source: source.path, target: to, intent }]);
-    }
-    const ready = written.ok ? state.checkCancelled() : written;
-    const renamed = ready.ok ? await provider.value.rename(partial, to, { overwrite }) : ready;
-    if (!renamed.ok) {
-      await provider.value.remove(partial, { recursive: false });
-      return fail(renamed.error);
-    }
-    state.finishStep(seq, this.#index, ref, "done", { target: to }, bytes);
-    state.progress.addItems(1);
-    return ok();
   }
 
   /**
@@ -249,7 +156,7 @@ class OutputScope {
       const relative = output.relativeSegments(path);
       if (relative !== undefined && (folder || relative.length > 0)) return ok(relative);
     }
-    return err(outside(path));
+    return err(outsideOutputs(path));
   }
 
   /** Creates `folder` and its missing parents up to (and including) its output. */
@@ -281,25 +188,4 @@ class OutputScope {
     this.#folders.add(folder.toString());
     return ok();
   }
-}
-
-/** Bytes whose failure is the plugin's: any error ends the file as a `PLUGIN_ERROR`. */
-async function* failingAsPluginError(data: ByteSource, pluginId: string): ByteSource {
-  try {
-    yield* data;
-  } catch (error) {
-    if (error instanceof ByteSourceError) throw error;
-    throw new ByteSourceError(
-      domainError("PLUGIN_ERROR", "The plugin failed while writing the file", {
-        pluginId,
-        reason: error instanceof Error ? error.message : String(error),
-      }),
-    );
-  }
-}
-
-function outside(path: VfsPath): DomainError {
-  return domainError("PERMISSION_DENIED", "The operation may write only its declared outputs", {
-    path: path.toString(),
-  });
 }

@@ -3,6 +3,7 @@ import {
   domainError,
   type Entry,
   err,
+  isSameItem,
   isUnchanged,
   itemMark,
   ok,
@@ -74,17 +75,23 @@ export async function putInPlace(
   return placed;
 }
 
+/** Two items as they were when their contents were found to be the same. */
+export interface ComparedItems {
+  readonly source: Entry;
+  readonly copy: Entry;
+}
+
 /**
  * Removes the source of a move that copied, as the last step. It is kept when it is the copy itself
  * (two mounts lead to one item, `CYCLE`), when it changed since the copy began, or when the copy
- * differs. `compared` is a copy made by an earlier attempt, as it was when its contents were found to
- * be those of the source.
+ * differs. `compared`: for a copy made by an earlier attempt, both items as they were when their
+ * contents were found to be the same.
  */
 export async function removeCopiedSource(
   state: ExecutionState,
   entry: Entry,
   target: VfsPath,
-  compared?: Entry,
+  compared?: ComparedItems,
 ): Promise<Result<void, DomainError>> {
   const source = await state.stat(entry.path);
   if (!source.ok) return source;
@@ -114,22 +121,23 @@ export async function removeCopiedSource(
 
 /**
  * The copy has the same size, and the same checksum when configured. One made by an earlier attempt
- * must hold the same whatever the setting: it was `compared` before, and is again when it changed
- * since.
+ * must hold the same whatever the setting: it was `compared` before, and is again when one of the
+ * two changed or was replaced since.
  */
 async function verifyCopy(
   state: ExecutionState,
   source: Entry,
   copy: Entry,
-  compared: Entry | undefined,
+  compared: ComparedItems | undefined,
 ): Promise<Result<void, DomainError>> {
   if (compared === undefined) {
     if (source.kind !== "file") return ok();
     if (source.size === copy.size && !state.input.verifyChecksum) return ok();
-  } else if (compared.identity === copy.identity && isUnchanged(itemMark(compared), copy)) return ok();
+  } else if (isSameItem(compared.source, source) && isSameItem(compared.copy, copy)) return ok();
   const same = await sameContents(state, source, copy);
   if (!same.ok) return same;
-  return same.value
+  if (same.value.unreadable !== undefined) return err(same.value.unreadable);
+  return same.value.same
     ? ok()
     : err(
         domainError("IO_ERROR", "The copy differs from the source; the source was kept", {

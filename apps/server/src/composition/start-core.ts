@@ -8,8 +8,10 @@ import {
   findWorkerOrphans,
   heartbeatIntervalFor,
   InProcessEventBus,
+  killLeftoverPluginHosts,
   killProcessGroup,
   LocalRootRegistry,
+  PluginHostOwner,
   ProcessExitLifecycle,
   SingleUserIdentityProvider,
   SYSTEM_POOL_TIMERS,
@@ -138,6 +140,8 @@ export async function startCore(options: StartCoreOptions): Promise<StartCoreRes
     clock,
     logger: logger.child({ component: "renditions" }),
   });
+  const hostOwner = await PluginHostOwner.ofFolder(stateDir);
+  if (hostOwner !== undefined) void endLeftoverHosts(hostOwner, paths.pluginHostEntry, logger);
   const pluginWiring: PluginWiringOptions = {
     configDir: stateDir,
     builtinDir: paths.builtinPluginsDir,
@@ -157,6 +161,7 @@ export async function startCore(options: StartCoreOptions): Promise<StartCoreRes
     trustedWorkerPlugins: await trustedWorkerPlugins(paths.builtinPluginsDir),
     renderTimeoutMs: config.renditions.renderTimeoutSeconds * 1000,
     renditionCache,
+    ...(hostOwner === undefined ? {} : { hostOwner }),
   };
   const workerEntry = paths.workerEntry;
   const pool = new ForkWorkerPool({
@@ -253,6 +258,13 @@ export async function startCore(options: StartCoreOptions): Promise<StartCoreRes
       shutdown,
     },
   };
+}
+
+/** Kills the hosts a server that was killed left on this data folder. Nothing waits for it. */
+async function endLeftoverHosts(owner: PluginHostOwner, hostEntry: string, logger: Logger): Promise<void> {
+  for (const pid of await killLeftoverPluginHosts(owner, hostEntry)) {
+    logger.warn("Killed a plugin host left over from a previous run", { pid });
+  }
 }
 
 /** Maintenance, idle plugin hosts and unused mounts, swept in the background (unref'd timers). */

@@ -3,7 +3,6 @@ import {
   type DomainError,
   domainError,
   err,
-  type IntendedStep,
   type Job,
   type JobId,
   markRetried,
@@ -15,6 +14,7 @@ import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { JobSaver } from "./job-saver.ts";
+import { asPrepared } from "./prepared-retries.ts";
 
 export interface JobDraftsDeps {
   readonly jobs: JobRepository;
@@ -97,15 +97,11 @@ export class JobDrafts {
   }
 
   /**
-   * A failed job's retry (`JobScheduler.retry`): marks the failed job `retriedAs`, then saves and
-   * queues the new job with the steps it carries over; when the new job cannot be saved the mark is
-   * taken back.
+   * A failed job's retry (`JobScheduler.retry`): gives the new job the steps the failed one
+   * recorded, marks the failed job `retriedAs`, then queues the new one. When one of these fails, the
+   * new job is removed and the failed one stays unmarked.
    */
-  async retry(
-    failedId: JobId,
-    retry: Job,
-    carried: readonly IntendedStep[],
-  ): Promise<Result<Job, DomainError>> {
+  async retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>> {
     const current = this.#host.current(failedId);
     const failed = current === undefined ? await this.#saver.load(failedId) : ok(current);
     if (!failed.ok) return failed;
@@ -117,19 +113,20 @@ export class JobDrafts {
     if ((await this.#deps.jobs.get(retry.id)).ok) {
       return err(domainError("CONFLICT", "A job with this id exists", { jobId: retry.id }));
     }
-    const savedMark = await this.#saver.save(marked.value);
-    if (!savedMark.ok) return savedMark;
+    // Not a job that can run before it has every step: a server stopped here must not start it.
+    const prepared = await this.#deps.jobs.save(asPrepared(retry));
+    if (!prepared.ok) return prepared;
+    const given = await this.#deps.jobs.copyRecordedSteps(failedId, retry.id);
+    const savedMark = given.ok ? await this.#saver.save(marked.value) : given;
+    if (!savedMark.ok) {
+      await this.#deps.jobs.delete(retry.id);
+      return savedMark;
+    }
     const saved = await this.#saver.save(retry);
     if (!saved.ok) {
+      await this.#deps.jobs.delete(retry.id);
       await this.#saver.save(failed.value);
       return saved;
-    }
-    const kept = carried.length === 0 ? ok() : await this.#deps.jobs.saveIntents(retry.id, carried);
-    if (!kept.ok) {
-      await this.#deps.jobs.delete(retry.id);
-      this.#deps.events.publish({ type: "job.removed", jobId: retry.id, ownerId: retry.ownerId });
-      await this.#saver.save(failed.value);
-      return kept;
     }
     await this.#host.enqueue(retry);
     return ok(this.#host.current(retry.id) ?? retry);

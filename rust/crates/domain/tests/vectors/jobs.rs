@@ -71,11 +71,11 @@ fn answer(function: &str, input: &Json) -> Json {
             materialize_template(&template(draft), plan_id("plan-3"), &path(target)).json()
         }
         "checkRetryable" => check_retryable(&job(input)).cloned().json(),
-        "buildRetryPlan" => {
-            let [failed, done] = arguments(input);
-            let done = items(done).iter().map(index).collect();
-            let retry = build_retry_plan(&plan(failed), plan_id("plan-4"));
-            remaining_plan(&retry, &done).json()
+        "buildRetryPlan" => build_retry_plan(&plan(input), plan_id("plan-4")).json(),
+        "remainingPlan" => {
+            let [retry, ended] = arguments(input);
+            let ended = items(ended).iter().map(index).collect();
+            remaining_plan(&plan(retry), &ended).json()
         }
         "markRetried" => mark_retried(&job(input), job_id("job-2")).json(),
         _ => panic!("unknown function {function}"),
