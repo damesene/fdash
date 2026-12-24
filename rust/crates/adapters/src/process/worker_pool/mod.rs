@@ -12,6 +12,7 @@ mod recorded_steps;
 mod start_job;
 mod stop;
 mod supervised_worker;
+mod turns;
 mod waiting_worker;
 mod write_files;
 
@@ -20,14 +21,15 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use fdash_application::ports::{
-    LeftFiles, OrphanCleanup, ProcessSpec, StartedProcess, StartedWorker, WorkerPool,
+    JobSearch, LeftFiles, OrphanCleanup, ProcessSpec, StartedProcess, StartedWorker, WorkerPool,
     WorkerStartRequest,
 };
 use fdash_contracts::WorkerRoot;
-use fdash_domain::{DomainError, Job, JobId, RootId, VfsPath};
+use fdash_domain::{DomainError, Job, RootId, VfsPath};
 use fdash_json::Json;
 use futures_util::FutureExt as _;
 use futures_util::future::BoxFuture;
+use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 pub use options::{
@@ -36,14 +38,18 @@ pub use options::{
 };
 
 use cleanup_worker::{cleanup_job, run_cleanup_worker};
-use cleanups::{CleanupWork, Cleanups, grouped_by_roots, search_of};
+use cleanups::{CleanupWork, Cleanups, SearchGroup, search_of, second_search_of};
 use handle::worker_channel;
 use start_job::roots_of;
 use supervised_worker::SupervisedWorker;
+use turns::{Turn, Turns};
 use waiting_worker::{Gate, start_when_open};
 
 /// Marks a worker's command line so orphans are found by job id, never by PID alone.
 pub const WORKER_JOB_ARG: &str = "--fdash-job=";
+
+/// How many second searches run at a time: a small NAS has to serve its users meanwhile.
+const MAX_SECOND_SEARCHES: usize = 2;
 
 /// Starts one worker process per job and supervises it (brief 7.1, 7.3, 7.4; ADR-0007): checks every
 /// message, enforces the heartbeat timeout and the cancel escalation (cancel, SIGTERM after the grace
@@ -56,6 +62,7 @@ pub const WORKER_JOB_ARG: &str = "--fdash-job=";
 pub struct ProcessWorkerPool {
     options: Arc<WorkerPoolOptions>,
     cleanups: Cleanups,
+    searches: Turns,
 }
 
 impl ProcessWorkerPool {
@@ -63,6 +70,7 @@ impl ProcessWorkerPool {
         Self {
             options: Arc::new(options),
             cleanups: Cleanups::default(),
+            searches: Turns::new(MAX_SECOND_SEARCHES),
         }
     }
 
@@ -73,8 +81,13 @@ impl ProcessWorkerPool {
 
     /// Removes partial files in a cleanup worker, whether or not somebody waits for the answer, which
     /// is whether it did all of `work`; `None` when there is nothing it could reach. A job of `work`
-    /// starts no worker meanwhile.
-    fn remove_partials(&self, name: &str, work: &[CleanupWork]) -> Option<JoinHandle<bool>> {
+    /// starts no worker meanwhile, also while the cleanup still waits for its `turn`.
+    fn remove_partials(
+        &self,
+        name: &str,
+        work: &[CleanupWork],
+        turn: Option<oneshot::Receiver<Turn>>,
+    ) -> Option<JoinHandle<bool>> {
         let mut seen = HashSet::new();
         let roots: Vec<WorkerRoot> = work
             .iter()
@@ -94,6 +107,10 @@ impl ProcessWorkerPool {
             .hold(work.iter().map(|work| work.job_id.clone()));
         Some(tokio::spawn(async move {
             let _running = running;
+            let _turn = match turn {
+                Some(turn) => turn.await.ok(),
+                None => None,
+            };
             run_cleanup_worker(&options, job).await
         }))
     }
@@ -145,38 +162,27 @@ impl WorkerPool for ProcessWorkerPool {
                 self.options.logger.warn(message, [("pid", pid.into())]);
             }
         }
-        let search = self.remove_partials("cleanup", &search_of(jobs));
+        let search = self.remove_partials("cleanup", &search_of(jobs), None);
         OrphanCleanup {
             searched: ended_well(search).boxed(),
         }
     }
 
-    /// One worker for all jobs that use the same roots, so a disk that hangs stops no other search.
-    fn search_again(&self, jobs: &[Job]) -> BoxFuture<'static, Vec<JobId>> {
-        let mut work = search_of(jobs);
-        for work in &mut work {
-            work.unbounded = true;
-        }
-        let groups = grouped_by_roots(work, |root| self.is_configured(root));
-        let searches: Vec<_> = (0..)
-            .zip(groups)
-            .map(|(index, work): (u32, _)| {
-                let search = self.remove_partials(&format!("cleanup-again-{index}"), &work);
-                (work, search)
-            })
-            .collect();
-        let mut ids: Vec<JobId> = jobs.iter().map(|job| job.id.clone()).collect();
-        let finished = async move {
-            for (work, search) in searches {
-                if !ended_well(search).await {
-                    let unfinished: HashSet<&JobId> =
-                        work.iter().map(|work| &work.job_id).collect();
-                    ids.retain(|id| !unfinished.contains(id));
-                }
+    /// One worker for all jobs that use the same roots, so a disk that hangs stops no other search for
+    /// good.
+    fn search_again(&self, jobs: &[Job]) -> Vec<JobSearch> {
+        let groups = second_search_of(jobs, |root| self.is_configured(root));
+        let searches = (0..).zip(groups).map(|(index, group): (u32, _)| {
+            let SearchGroup { roots, work } = group;
+            // Without a root there is nothing to look at, so nothing to wait for.
+            let turn = (!roots.is_empty()).then(|| self.searches.ask(roots));
+            let search = self.remove_partials(&format!("cleanup-again-{index}"), &work, turn);
+            JobSearch {
+                job_ids: work.into_iter().map(|work| work.job_id).collect(),
+                searched: ended_well(search).boxed(),
             }
-            ids
-        };
-        finished.boxed()
+        });
+        searches.collect()
     }
 
     /// In a worker of its own, so a disk that still hangs holds up no other resumed job.
@@ -204,6 +210,6 @@ impl WorkerPool for ProcessWorkerPool {
             let files = ("files", Json::List(unreachable));
             self.options.logger.warn(message, [files]);
         }
-        ended_well(self.remove_partials("cleanup-left", &work)).boxed()
+        ended_well(self.remove_partials("cleanup-left", &work, None)).boxed()
     }
 }

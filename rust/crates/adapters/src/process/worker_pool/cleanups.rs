@@ -39,27 +39,41 @@ pub(super) fn search_of(jobs: &[Job]) -> Vec<CleanupWork> {
     work.filter(|work| !work.places.is_empty()).collect()
 }
 
-/// The jobs that use the same reachable roots together, so a disk that hangs stops no other search.
-/// Places in roots that cannot be reached are left out, and so is their job when it has no others.
-pub(super) fn grouped_by_roots(
-    work: Vec<CleanupWork>,
+/// Jobs whose files are searched for in the same roots.
+#[derive(Debug)]
+pub(super) struct SearchGroup {
+    /// In order, each once; none when no root of the jobs can be reached.
+    pub roots: Vec<String>,
+    pub work: Vec<CleanupWork>,
+}
+
+/// The second search for the partial files of `jobs`, without a limit: the jobs that use the same
+/// reachable roots together, so a disk that hangs stops no other search. Each job is in one group.
+pub(super) fn second_search_of(
+    jobs: &[Job],
     is_reachable: impl Fn(&RootId) -> bool,
-) -> Vec<Vec<CleanupWork>> {
-    let mut groups: Vec<Vec<CleanupWork>> = Vec::new();
+) -> Vec<SearchGroup> {
+    let mut groups: Vec<SearchGroup> = Vec::new();
     let mut known: HashMap<Vec<String>, usize> = HashMap::new();
-    for mut work in work {
-        work.places
-            .retain(|place| is_reachable(place.dir.root_id()));
+    for job in jobs {
+        let mut places = partial_file_places(job);
+        places.retain(|place| is_reachable(place.dir.root_id()));
+        let work = CleanupWork {
+            job_id: job.id.clone(),
+            places,
+            files: Vec::new(),
+            unbounded: true,
+        };
         let mut roots: Vec<String> = work.roots().map(ToString::to_string).collect();
         roots.sort();
         roots.dedup();
-        if roots.is_empty() {
-            continue;
-        }
-        let index = *known.entry(roots).or_insert(groups.len());
+        let index = *known.entry(roots.clone()).or_insert(groups.len());
         match groups.get_mut(index) {
-            Some(group) => group.push(work),
-            None => groups.push(vec![work]),
+            Some(group) => group.work.push(work),
+            None => groups.push(SearchGroup {
+                roots,
+                work: vec![work],
+            }),
         }
     }
     groups

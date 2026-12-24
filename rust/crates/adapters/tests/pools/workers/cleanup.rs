@@ -4,10 +4,11 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use fdash_application::ports::{
-    ExitStatus, KillSignal, LeftFiles, WorkerEvent, WorkerExitReason, WorkerPool as _, WorkerResult,
+    ExitStatus, JobSearch, KillSignal, LeftFiles, WorkerEvent, WorkerExitReason, WorkerPool as _,
+    WorkerResult,
 };
 use fdash_application::testing::test_path;
-use fdash_domain::{Job, JobId, JobPhase, Operation};
+use fdash_domain::{JobPhase, Operation};
 use fdash_json::Json;
 
 use super::harness::{Setup, copy, plan_job, request};
@@ -137,58 +138,95 @@ async fn files_left_in_a_root_that_is_no_longer_configured_start_no_worker() {
     assert!(setup.launcher.specs.is_empty());
 }
 
-/// A copy to a root of each job, as `search_again` gets them.
-fn copy_to(id: &str, target: &str) -> Job {
-    let operation = Operation::Copy {
-        from: test_path("/media/a.txt"),
-        to: test_path(target),
-    };
-    plan_job(id, vec![operation])
+fn copy_between(from: &str, to: &str) -> Operation {
+    Operation::Copy {
+        from: test_path(from),
+        to: test_path(to),
+    }
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_second_search_has_no_limit_and_one_worker_for_each_set_of_roots() {
     let setup = Setup::new();
+    let copy_to = |id, to| plan_job(id, vec![copy_between("/media/a.txt", to)]);
     let jobs = [
         setup.job.clone(),
         copy_to("job-2", "/usb/a.txt"),
         copy_to("job-3", "/media/b.txt"),
         copy_to("job-4", "/unplugged/a.txt"),
     ];
-    let play = async {
-        settle().await;
-        let [healthy, dead] = setup
+    let searches = setup.pool.search_again(&jobs);
+    let ids = |search: &JobSearch| search.job_ids.iter().map(ToString::to_string).collect();
+    let ids: Vec<Vec<String>> = searches.iter().map(ids).collect();
+    let expected = [vec!["job-1", "job-3"], vec!["job-2"], vec!["job-4"]];
+    assert_eq!(ids, expected);
+    let [healthy_search, dead_search, unplugged] = searches.try_into().expect("three searches");
+    settle().await;
+    let processes = setup.launcher.processes.all();
+    let [healthy, dead] = processes.try_into().expect("two workers");
+    healthy.ready();
+    settle().await;
+    let [start] = healthy.messages().try_into().expect("one message");
+    for part in [r#""jobId":"job-1""#, r#""jobId":"job-3""#] {
+        assert!(start.contains(part), "{part} in {start}");
+    }
+    assert_eq!(start.matches(r#""unbounded":true"#).count(), 2, "{start}");
+    assert!(!start.contains("usb"), "{start}");
+    healthy.say(r#"{"type":"result","status":"succeeded"}"#);
+    healthy.exit(ExitStatus::Code(0));
+    // Told while the other one still hangs.
+    assert!(healthy_search.searched.await);
+    // Nothing of a root that is no longer configured can be reached, so its search is over.
+    assert!(unplugged.searched.await);
+    dead.exit(ExitStatus::Signal("SIGKILL".to_owned()));
+    assert!(!dead_search.searched.await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn two_second_searches_run_at_a_time_and_never_two_on_the_same_root() {
+    let setup = Setup::new();
+    let on_media = copy_between("/media/a.txt", "/media/b.txt");
+    let on_usb = copy_between("/usb/a.txt", "/usb/b.txt");
+    let both = plan_job("job-1", vec![on_media.clone(), on_usb.clone()]);
+    let jobs = [
+        plan_job("job-2", vec![on_media]),
+        plan_job("job-3", vec![on_usb]),
+        both.clone(),
+    ];
+    let searches = setup.pool.search_again(&jobs);
+    let [on_media, on_usb, on_both] = searches.try_into().expect("three searches");
+    // A job whose search still waits begins only after it.
+    let started = setup.pool.start(request(&both)).expect("the job starts");
+    settle().await;
+    assert_eq!(setup.launcher.specs.len(), 2);
+    let killed = || ExitStatus::Signal("SIGKILL".to_owned());
+    let cleaner_of = |name: &str| {
+        let specs = setup.launcher.specs.all();
+        let index = specs.iter().position(|spec| spec.args[0].contains(name));
+        setup
             .launcher
             .processes
             .all()
-            .try_into()
-            .expect("two workers");
-        let specs = setup.launcher.specs.all();
-        assert_ne!(specs[0].args, specs[1].args);
-        healthy.ready();
-        settle().await;
-        let [start] = healthy.messages().try_into().expect("one message");
-        for part in [r#""jobId":"job-1""#, r#""jobId":"job-3""#] {
-            assert!(start.contains(part), "{part} in {start}");
-        }
-        assert_eq!(start.matches(r#""unbounded":true"#).count(), 2, "{start}");
-        assert!(!start.contains("usb"), "{start}");
-        healthy.say(r#"{"type":"result","status":"succeeded"}"#);
-        healthy.exit(ExitStatus::Code(0));
-        settle().await;
-        // The job of the disk that hangs is still held back, the others are not.
-        for job in [&jobs[2], &jobs[1]] {
-            let started = setup.pool.start(request(job)).expect("the job starts");
-            settle().await;
-            assert_eq!(setup.launcher.specs.len(), 3);
-            started.handle.kill().await;
-        }
-        dead.exit(ExitStatus::Signal("SIGKILL".to_owned()));
+            .remove(index.expect("a worker"))
     };
-    let (searched, ()) = tokio::join!(setup.pool.search_again(&jobs), play);
-    // Nothing of a root that is no longer configured can be reached, so its search is over.
-    let searched: Vec<_> = searched.iter().map(JobId::as_str).collect();
-    assert_eq!(searched, ["job-1", "job-3", "job-4"]);
+    cleaner_of("cleanup-again-1").exit(killed());
+    assert!(!on_usb.searched.await);
+    settle().await;
+    // The other one still uses a root the last one needs.
+    assert_eq!(setup.launcher.specs.len(), 2);
+    cleaner_of("cleanup-again-0").exit(killed());
+    assert!(!on_media.searched.await);
+    settle().await;
+    assert_eq!(setup.launcher.specs.len(), 3);
+    let cleaner = cleaner_of("cleanup-again-2");
+    cleaner.say(r#"{"type":"result","status":"succeeded"}"#);
+    cleaner.exit(ExitStatus::Code(0));
+    assert!(on_both.searched.await);
+    settle().await;
+    let last = setup.launcher.specs.all().pop().expect("a worker");
+    assert_eq!(setup.launcher.specs.len(), 4);
+    assert_eq!(last.args, ["--fdash-job=job-1"]);
+    started.handle.kill().await;
 }
 
 #[tokio::test(start_paused = true)]

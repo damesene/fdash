@@ -202,6 +202,22 @@ impl fmt::Debug for OrphanCleanup {
     }
 }
 
+/// One of the searches that `search_again` began. It goes on whether or not anybody waits for it.
+pub struct JobSearch {
+    pub job_ids: Vec<JobId>,
+    /// Ends with the search, with whether it looked everywhere and removed all it found.
+    pub searched: BoxFuture<'static, bool>,
+}
+
+impl fmt::Debug for JobSearch {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("JobSearch")
+            .field("job_ids", &self.job_ids)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Starts and controls job worker processes. Process mechanics only: no queueing, no limits, no
 /// status changes and no persistence (those belong to `JobCoordinator`, ADR-0007).
 ///
@@ -240,10 +256,11 @@ pub trait WorkerPool: fmt::Debug + Send + Sync {
     async fn cleanup_orphans(&self, jobs: &[Job]) -> OrphanCleanup;
 
     /// Searches once more for temporary files of jobs whose search did not end, now without a limit on
-    /// the entries it looks at. Answers the jobs of which it looked everywhere and removed all it found:
-    /// a root that does not answer only holds up the jobs that use it. One of `jobs` that runs again
-    /// waits for its search, from this call on and not only once the answer is polled.
-    fn search_again(&self, jobs: &[Job]) -> BoxFuture<'static, Vec<JobId>>;
+    /// the entries it looks at. Answers at once, with every job in exactly one of the searches: those that
+    /// use the same roots share one, so a root that does not answer only holds up the jobs that use it.
+    /// Only a few run at a time, never two that share a root; the others wait for their turn. One of
+    /// `jobs` that runs again waits for its search, from this call on.
+    fn search_again(&self, jobs: &[Job]) -> Vec<JobSearch>;
 
     /// Removes temporary files that stayed after jobs of an earlier run had ended, in a worker process.
     /// Only a job they belong to that runs again waits for it, from this call on and not only once the

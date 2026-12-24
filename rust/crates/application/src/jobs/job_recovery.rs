@@ -11,7 +11,7 @@ use futures_util::FutureExt as _;
 
 use super::coordination::Coordination;
 use super::job_rules::{cannot_run_reason, job_error};
-use crate::ports::{JobListFilter, JobOwner, error_field};
+use crate::ports::{JobListFilter, JobOwner, JobSearch, error_field};
 
 impl Coordination {
     /// Jobs left active by a previous run become interrupted (a plugin task whose plugin was removed
@@ -109,7 +109,11 @@ impl Coordination {
         };
         self.deps.tasks.spawn(end_marks.boxed());
         if !again.is_empty() {
-            self.search_again(&again);
+            for search in self.deps.pool.search_again(&again) {
+                self.deps
+                    .tasks
+                    .spawn(Arc::clone(self).end_marks_of(search).boxed());
+            }
         }
     }
 
@@ -126,26 +130,16 @@ impl Coordination {
         jobs
     }
 
-    /// Searches the folders of `jobs` in the background. The pool knows them when this returns, so one
-    /// that is queued waits for it.
-    fn search_again(self: &Arc<Self>, again: &[Job]) {
-        let mut left: Vec<_> = again.iter().map(|job| job.id.clone()).collect();
-        let searching = self.deps.pool.search_again(again);
-        let jobs = Arc::clone(self);
-        let end_marks = async move {
-            let searched = searching.await;
-            left.retain(|id| !searched.contains(id));
-            if !left.is_empty() {
-                let left = left.iter().map(|id| Json::from(id.as_str())).collect();
-                let message = "Folders of these jobs are searched again at the next start";
-                let fields = [("jobIds", Json::List(left))];
-                jobs.deps.logger.warn(message, fields);
-            }
-            if !searched.is_empty() {
-                jobs.note_marks(jobs.deps.jobs.clear_unsearched(&searched).await);
-            }
-        };
-        self.deps.tasks.spawn(end_marks.boxed());
+    /// The marks of a search end with it, whatever the others do.
+    async fn end_marks_of(self: Arc<Self>, search: JobSearch) {
+        let JobSearch { job_ids, searched } = search;
+        if searched.await {
+            return self.note_marks(self.deps.jobs.clear_unsearched(&job_ids).await);
+        }
+        let ids = job_ids.iter().map(|id| Json::from(id.as_str())).collect();
+        let message = "Folders of these jobs are searched again at the next start";
+        let fields = [("jobIds", Json::List(ids))];
+        self.deps.logger.warn(message, fields);
     }
 
     fn note_marks(&self, done: Result<(), DomainError>) {
