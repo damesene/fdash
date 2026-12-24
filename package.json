@@ -6,10 +6,11 @@
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "engines": {
-    "node": ">=26.0.0"
+    "node": ">=26.15.0"
   },
   "scripts": {
     "check": "node tooling/check/run-check.mjs",
+    "check:rust": "node tooling/rust/check.mjs",
     "check:module-removal": "node tooling/check/module-removal.mjs",
     "typecheck": "tsc -b",
     "lint": "pnpm run lint:biome && pnpm run lint:eslint",
@@ -26,10 +27,11 @@
     "test:perf": "vitest run --config vitest.perf.config.ts",
     "test:conformance": "node --conditions=@fdash-app/source tooling/conformance/src/cli.ts",
     "build": "tsc -b && turbo run build",
-    "dev": "turbo run dev",
+    "dev": "node --conditions=@fdash-app/source tooling/dev/src/dev.ts",
     "format": "biome check --write .",
     "icons": "node tooling/icon/generate-icons.mjs",
     "gen:plugin-runtime": "node tooling/wit-codegen/src/cli.ts",
+    "gen:rust-contracts": "node --conditions=@fdash-app/source tooling/rust-codegen/src/cli.ts",
     "release:check-tag": "node tooling/release/src/cli.ts check-tag",
     "release:notes": "node tooling/release/src/cli.ts notes",
     "build:e2e": "pnpm --filter @fdash-app/web --filter @fdash-app/plugin-checksum --filter @fdash-app/plugin-archive-zip --filter @fdash-app/plugin-text-viewer --filter @fdash-app/plugin-image-viewer --filter @fdash-app/plugin-pdf-viewer --filter @fdash-app/plugin-renditions build && tsc -b apps/worker apps/plugin-host",
@@ -44,6 +46,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
+    "@electron/fuses": "1.8.0",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "dependency-cruiser": "18.9.1",

@@ -1,6 +1,7 @@
 // Fixture (Windows): reports the window of this process's console. It asks Windows itself through
 // node:ffi: starting PowerShell for it took too long on a busy CI runner.
 import { dlopen } from "node:ffi";
+import { sendLast } from "./parent-link.mjs";
 
 const { functions: kernel32 } = dlopen("kernel32.dll", {
   GetConsoleWindow: { return: "pointer", arguments: [] },
@@ -19,4 +20,4 @@ const report = {
   kind: name.toString("utf16le", 0, length * 2),
   visible: user32.IsWindowVisible(window) !== 0,
 };
-process.send(report, () => process.disconnect());
+sendLast(report);

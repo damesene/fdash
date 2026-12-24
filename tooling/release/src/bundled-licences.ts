@@ -48,7 +48,7 @@ export async function bundledLicences(folders: Iterable<string>): Promise<string
   const sections = [...packages].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, section]) => section);
   return [
     "# Licenses of the bundled packages\n",
-    "The server, the desktop app, the worker and the plugin host (`apps/*/dist`) contain these packages.\n",
+    "The programs that run on Node (`apps/*/dist`) contain these packages.\n",
     ...sections,
   ].join("\n");
 }

@@ -1,0 +1,2338 @@
+{
+  "schema": "fdash-bench-matrix/1",
+  "mode": "full",
+  "startedAt": "2026-12-24T11:39:14.218Z",
+  "finishedAt": "2026-12-24T11:47:01.506Z",
+  "cores": [
+    {
+      "id": "node",
+      "title": "Node core",
+      "runtime": "bundle",
+      "start": {
+        "command": ["C:\\Program Files\\nvm4w\\nodejs\\node.exe", "apps/server/dist/main.js"],
+        "worker": [
+          "C:\\Program Files\\nvm4w\\nodejs\\node.exe",
+          "<repository>\\.test-tmp\\bench\\work-runtime\\apps\\worker\\dist\\main.js"
+        ],
+        "cwd": "<repository>\\.test-tmp\\bench\\work-runtime",
+        "extraEnv": {}
+      }
+    },
+    {
+      "id": "rust",
+      "title": "Rust core, Rust worker",
+      "runtime": "rust-release",
+      "start": {
+        "command": ["<repository>\\rust\\target\\ship\\release\\fdash-server.exe"],
+        "worker": ["<repository>\\rust\\target\\ship\\release\\fdash-server.exe"],
+        "cwd": "<repository>\\.test-tmp\\bench\\work-runtime",
+        "extraEnv": {
+          "FDASH_APP_DIR": "<repository>\\.test-tmp\\bench\\work-runtime",
+          "FDASH_NODE": "C:\\Program Files\\nvm4w\\nodejs\\node.exe",
+          "FDASH_VALIDATE_RESPONSES": "1"
+        }
+      }
+    },
+    {
+      "id": "rust-unvalidated",
+      "title": "Rust core, Rust worker, no response validation",
+      "runtime": "rust-release",
+      "start": {
+        "command": ["<repository>\\rust\\target\\ship\\release\\fdash-server.exe"],
+        "worker": ["<repository>\\rust\\target\\ship\\release\\fdash-server.exe"],
+        "cwd": "<repository>\\.test-tmp\\bench\\work-runtime",
+        "extraEnv": {
+          "FDASH_APP_DIR": "<repository>\\.test-tmp\\bench\\work-runtime",
+          "FDASH_NODE": "C:\\Program Files\\nvm4w\\nodejs\\node.exe",
+          "FDASH_VALIDATE_RESPONSES": "0"
+        }
+      }
+    }
+  ],
+  "order": [
+    ["node", "rust", "rust-unvalidated"],
+    ["rust", "rust-unvalidated", "node"],
+    ["rust-unvalidated", "node", "rust"]
+  ],
+  "rustBinary": {
+    "path": "<repository>\\rust\\target\\ship\\release\\fdash-server.exe",
+    "bytes": 17336320,
+    "sha256": "9ee7fb692d17be7c1237f9fd71caeb0190ab3e1d85ea4b4b5866093d2dc695b3"
+  },
+  "rows": [
+    {
+      "scenario": "list-small",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 74.66879999998491,
+          "min": 68.82209999999031,
+          "max": 98.91539999999804,
+          "samples": 9
+        },
+        "rust": {
+          "median": 37.10429999997723,
+          "min": 35.94009999994887,
+          "max": 46.732499999998254,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 26.1304999999993,
+          "min": 25.29820000001928,
+          "max": 34.9256999999925,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "bytes",
+      "unit": "B",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1597857,
+          "min": 1597857,
+          "max": 1597857,
+          "samples": 9
+        },
+        "rust": {
+          "median": 1597857,
+          "min": 1597857,
+          "max": 1597857,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 1597857,
+          "min": 1597857,
+          "max": 1597857,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 188,
+          "min": 156,
+          "max": 218,
+          "samples": 9
+        },
+        "rust": {
+          "median": 78,
+          "min": 31,
+          "max": 78,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 63,
+          "min": 32,
+          "max": 78,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 146.9453125,
+          "min": 146.703125,
+          "max": 159.4140625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 9.1796875,
+          "min": 6.76171875,
+          "max": 13.16796875,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 3.81640625,
+          "min": 3.75,
+          "max": 3.9140625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 146.9453125,
+          "min": 146.703125,
+          "max": 159.4140625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 9.1796875,
+          "min": 6.76171875,
+          "max": 13.16796875,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 3.81640625,
+          "min": 3.75,
+          "max": 3.9140625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 86.0625,
+          "min": 85.9375,
+          "max": 88.23046875,
+          "samples": 3
+        },
+        "rust": {
+          "median": 3.49609375,
+          "min": 3.42578125,
+          "max": 3.5390625,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 3.2265625,
+          "min": 3.1953125,
+          "max": 3.296875,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 146.9453125,
+          "min": 146.703125,
+          "max": 159.4140625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 4.03125,
+          "min": 3.76953125,
+          "max": 4.05078125,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 3.75,
+          "min": 3.5390625,
+          "max": 3.9140625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 146.10546875,
+          "min": 145.859375,
+          "max": 158.57421875,
+          "samples": 3
+        },
+        "rust": {
+          "median": 8.34765625,
+          "min": 5.93359375,
+          "max": 12.33203125,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 2.96484375,
+          "min": 2.91796875,
+          "max": 3.08203125,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "peak memory of conhost.exe",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0.83984375,
+          "min": 0.83984375,
+          "max": 0.84375,
+          "samples": 3
+        },
+        "rust": {
+          "median": 0.83203125,
+          "min": 0.828125,
+          "max": 0.8359375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 0.83203125,
+          "min": 0.83203125,
+          "max": 0.8515625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "most processes of conhost.exe",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 562,
+          "min": 547,
+          "max": 563,
+          "samples": 3
+        },
+        "rust": {
+          "median": 234,
+          "min": 187,
+          "max": 235,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 203,
+          "min": 157,
+          "max": 218,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "CPU of conhost.exe, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 3
+        },
+        "rust": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 605.8122000000003,
+          "min": 580.079299999983,
+          "max": 631.0086999999985,
+          "samples": 9
+        },
+        "rust": {
+          "median": 405.6823999999906,
+          "min": 398.55749999999534,
+          "max": 423.2753999999841,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 276.1860999999917,
+          "min": 272.56789999999455,
+          "max": 285.0151000000187,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "bytes",
+      "unit": "B",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 16177857,
+          "min": 16177857,
+          "max": 16177857,
+          "samples": 9
+        },
+        "rust": {
+          "median": 16177857,
+          "min": 16177857,
+          "max": 16177857,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 16177857,
+          "min": 16177857,
+          "max": 16177857,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 1656,
+          "min": 1578,
+          "max": 1891,
+          "samples": 9
+        },
+        "rust": {
+          "median": 890,
+          "min": 812,
+          "max": 922,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 781,
+          "min": 750,
+          "max": 828,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 401.26953125,
+          "min": 400.47265625,
+          "max": 524.7890625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 128.0078125,
+          "min": 126.6328125,
+          "max": 128.515625,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 40.80078125,
+          "min": 38.703125,
+          "max": 44.58203125,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 401.26953125,
+          "min": 400.47265625,
+          "max": 524.7890625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 128.0078125,
+          "min": 126.6328125,
+          "max": 128.515625,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 40.80078125,
+          "min": 38.703125,
+          "max": 44.58203125,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 280.7109375,
+          "min": 265.2578125,
+          "max": 281.53125,
+          "samples": 3
+        },
+        "rust": {
+          "median": 4.87109375,
+          "min": 4.70703125,
+          "max": 5.12109375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 4.609375,
+          "min": 4.25390625,
+          "max": 4.76953125,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 401.26953125,
+          "min": 400.47265625,
+          "max": 524.7890625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 6.265625,
+          "min": 6.1015625,
+          "max": 6.33984375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 4.87890625,
+          "min": 4.67578125,
+          "max": 5.12109375,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 400.42578125,
+          "min": 399.6328125,
+          "max": 523.94921875,
+          "samples": 3
+        },
+        "rust": {
+          "median": 127.171875,
+          "min": 125.80078125,
+          "max": 127.6875,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 39.94921875,
+          "min": 37.87109375,
+          "max": 43.75,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "peak memory of conhost.exe",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0.83984375,
+          "min": 0.83984375,
+          "max": 0.84375,
+          "samples": 3
+        },
+        "rust": {
+          "median": 0.83203125,
+          "min": 0.828125,
+          "max": 0.8359375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 0.83203125,
+          "min": 0.83203125,
+          "max": 0.8515625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "most processes of conhost.exe",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 5156,
+          "min": 5000,
+          "max": 5266,
+          "samples": 3
+        },
+        "rust": {
+          "median": 2656,
+          "min": 2578,
+          "max": 2688,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 2328,
+          "min": 2297,
+          "max": 2391,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "CPU of conhost.exe, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 3
+        },
+        "rust": {
+          "median": 0,
+          "min": 0,
+          "max": 16,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 0,
+          "min": 0,
+          "max": 16,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 611.7920999999624,
+          "min": 593.0785000000033,
+          "max": 664.5967999999993,
+          "samples": 9
+        },
+        "rust": {
+          "median": 398.7553000000189,
+          "min": 391.1676999999909,
+          "max": 410.9816999999457,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 273.8426000000036,
+          "min": 270.3778999999922,
+          "max": 286.5842999999877,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "bytes",
+      "unit": "B",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 16177857,
+          "min": 16177857,
+          "max": 16177857,
+          "samples": 9
+        },
+        "rust": {
+          "median": 16177857,
+          "min": 16177857,
+          "max": 16177857,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 16177857,
+          "min": 16177857,
+          "max": 16177857,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 1688,
+          "min": 1500,
+          "max": 1890,
+          "samples": 9
+        },
+        "rust": {
+          "median": 860,
+          "min": 828,
+          "max": 953,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 750,
+          "min": 656,
+          "max": 813,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 473.9609375,
+          "min": 427.35546875,
+          "max": 480.42578125,
+          "samples": 3
+        },
+        "rust": {
+          "median": 132.04296875,
+          "min": 131.6328125,
+          "max": 132.23828125,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 42.5625,
+          "min": 39.08203125,
+          "max": 45.5390625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 473.9609375,
+          "min": 427.35546875,
+          "max": 480.42578125,
+          "samples": 3
+        },
+        "rust": {
+          "median": 132.04296875,
+          "min": 131.6328125,
+          "max": 132.23828125,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 42.5625,
+          "min": 39.08203125,
+          "max": 45.5390625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 349.4609375,
+          "min": 344.875,
+          "max": 442.4453125,
+          "samples": 3
+        },
+        "rust": {
+          "median": 6.4765625,
+          "min": 6.4609375,
+          "max": 6.77734375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 4.88671875,
+          "min": 4.7890625,
+          "max": 5.0859375,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 387.1953125,
+          "min": 385.40234375,
+          "max": 455.4140625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 6.8671875,
+          "min": 6.265625,
+          "max": 7.03125,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 5.3359375,
+          "min": 5.296875,
+          "max": 5.390625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 473.1171875,
+          "min": 426.515625,
+          "max": 479.5859375,
+          "samples": 3
+        },
+        "rust": {
+          "median": 131.20703125,
+          "min": 130.80078125,
+          "max": 131.41015625,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 41.73046875,
+          "min": 38.25,
+          "max": 44.6875,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "peak memory of conhost.exe",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0.83984375,
+          "min": 0.83984375,
+          "max": 0.84375,
+          "samples": 3
+        },
+        "rust": {
+          "median": 0.83203125,
+          "min": 0.828125,
+          "max": 0.8359375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 0.83203125,
+          "min": 0.83203125,
+          "max": 0.8515625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "most processes of conhost.exe",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 5031,
+          "min": 4906,
+          "max": 5250,
+          "samples": 3
+        },
+        "rust": {
+          "median": 2578,
+          "min": 2547,
+          "max": 2671,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 2156,
+          "min": 2156,
+          "max": 2312,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "CPU of conhost.exe, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 3
+        },
+        "rust": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 15,
+          "min": 0,
+          "max": 15,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 772.8875000000116,
+          "min": 696.8126999999986,
+          "max": 805.2099999999919,
+          "samples": 9
+        },
+        "rust": {
+          "median": 532.9406999999774,
+          "min": 508.35310000000754,
+          "max": 559.0283000000054,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 416.4182000000146,
+          "min": 379.4230999999854,
+          "max": 430.66379999998026,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "bytes",
+      "unit": "B",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 16177857,
+          "min": 16177857,
+          "max": 16177857,
+          "samples": 9
+        },
+        "rust": {
+          "median": 16177857,
+          "min": 16177857,
+          "max": 16177857,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 16177857,
+          "min": 16177857,
+          "max": 16177857,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "pages",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 9
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 1687,
+          "min": 1593,
+          "max": 1844,
+          "samples": 9
+        },
+        "rust": {
+          "median": 891,
+          "min": 844,
+          "max": 938,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 766,
+          "min": 703,
+          "max": 781,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 477.0859375,
+          "min": 464.3671875,
+          "max": 486.9765625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 132.421875,
+          "min": 132.1796875,
+          "max": 132.4921875,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 42,
+          "min": 38.23046875,
+          "max": 44.95703125,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 477.0859375,
+          "min": 464.3671875,
+          "max": 486.9765625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 132.421875,
+          "min": 132.1796875,
+          "max": 132.4921875,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 42,
+          "min": 38.23046875,
+          "max": 44.95703125,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 456.484375,
+          "min": 443.87109375,
+          "max": 457.33984375,
+          "samples": 3
+        },
+        "rust": {
+          "median": 6.7109375,
+          "min": 6.671875,
+          "max": 6.7109375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 5.3125,
+          "min": 5.05078125,
+          "max": 5.3125,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 430.87109375,
+          "min": 382.78515625,
+          "max": 461.6640625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 7.32421875,
+          "min": 7.28125,
+          "max": 7.33203125,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 5.62109375,
+          "min": 5.49609375,
+          "max": 5.91015625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 476.2421875,
+          "min": 463.52734375,
+          "max": 486.13671875,
+          "samples": 3
+        },
+        "rust": {
+          "median": 131.58984375,
+          "min": 131.34375,
+          "max": 131.6640625,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 41.16796875,
+          "min": 37.37890625,
+          "max": 44.125,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "peak memory of conhost.exe",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0.83984375,
+          "min": 0.83984375,
+          "max": 0.84375,
+          "samples": 3
+        },
+        "rust": {
+          "median": 0.83203125,
+          "min": 0.828125,
+          "max": 0.8359375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 0.83203125,
+          "min": 0.83203125,
+          "max": 0.8515625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "most processes of conhost.exe",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 5046,
+          "min": 4844,
+          "max": 5265,
+          "samples": 3
+        },
+        "rust": {
+          "median": 2657,
+          "min": 2656,
+          "max": 2687,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 2313,
+          "min": 2187,
+          "max": 2328,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "CPU of conhost.exe, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 3
+        },
+        "rust": {
+          "median": 0,
+          "min": 0,
+          "max": 15,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 492.3278000000282,
+          "min": 469.7520000000077,
+          "max": 558.8347999999969,
+          "samples": 9
+        },
+        "rust": {
+          "median": 218.05949999997392,
+          "min": 215.28029999999853,
+          "max": 219.86580000001413,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 217.6296999999904,
+          "min": 215.2889000000141,
+          "max": 219.66559999997844,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "bytes",
+      "unit": "B",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1857,
+          "min": 1857,
+          "max": 1857,
+          "samples": 9
+        },
+        "rust": {
+          "median": 1857,
+          "min": 1857,
+          "max": 1857,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 1857,
+          "min": 1857,
+          "max": 1857,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "matches",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 11,
+          "min": 11,
+          "max": 11,
+          "samples": 9
+        },
+        "rust": {
+          "median": 11,
+          "min": 11,
+          "max": 11,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 11,
+          "min": 11,
+          "max": 11,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 1578,
+          "min": 1437,
+          "max": 1641,
+          "samples": 9
+        },
+        "rust": {
+          "median": 718,
+          "min": 640,
+          "max": 735,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 734,
+          "min": 672,
+          "max": 750,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 440.859375,
+          "min": 440.59765625,
+          "max": 443.6640625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 38.3671875,
+          "min": 38.265625,
+          "max": 39.91796875,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 38.85546875,
+          "min": 37.015625,
+          "max": 45.828125,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 440.859375,
+          "min": 440.59765625,
+          "max": 443.6640625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 38.3671875,
+          "min": 38.265625,
+          "max": 39.91796875,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 38.85546875,
+          "min": 37.015625,
+          "max": 45.828125,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 380.08984375,
+          "min": 377.88671875,
+          "max": 391.28125,
+          "samples": 3
+        },
+        "rust": {
+          "median": 6.796875,
+          "min": 6.72265625,
+          "max": 7.1953125,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 5.39453125,
+          "min": 5.37890625,
+          "max": 5.41796875,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 440.859375,
+          "min": 389.703125,
+          "max": 443.6640625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 6.98828125,
+          "min": 6.859375,
+          "max": 7.13671875,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 5.51953125,
+          "min": 5.2734375,
+          "max": 5.84375,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 440.015625,
+          "min": 439.7578125,
+          "max": 442.82421875,
+          "samples": 3
+        },
+        "rust": {
+          "median": 37.53125,
+          "min": 37.43359375,
+          "max": 39.08984375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 38.00390625,
+          "min": 36.18359375,
+          "max": 44.99609375,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "peak memory of conhost.exe",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0.83984375,
+          "min": 0.83984375,
+          "max": 0.84375,
+          "samples": 3
+        },
+        "rust": {
+          "median": 0.83203125,
+          "min": 0.828125,
+          "max": 0.8359375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 0.83203125,
+          "min": 0.83203125,
+          "max": 0.8515625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "most processes of conhost.exe",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 4719,
+          "min": 4515,
+          "max": 4797,
+          "samples": 3
+        },
+        "rust": {
+          "median": 2156,
+          "min": 2015,
+          "max": 2188,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 2141,
+          "min": 2141,
+          "max": 2172,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "CPU of conhost.exe, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 3
+        },
+        "rust": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 0,
+          "min": 0,
+          "max": 16,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 12291.286399999983,
+          "min": 12203.688199999975,
+          "max": 12403.755999999994,
+          "samples": 9
+        },
+        "rust": {
+          "median": 1042.6227000000072,
+          "min": 1032.7480000000214,
+          "max": 1157.9429000000237,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 1025.0586000000185,
+          "min": 1016.3375999999989,
+          "max": 1066.066599999991,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "submitMs",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 197.80139999999665,
+          "min": 189.70699999999488,
+          "max": 216.4835000000312,
+          "samples": 9
+        },
+        "rust": {
+          "median": 147.13180000000284,
+          "min": 142.17680000001565,
+          "max": 155.70899999997346,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 150.6634999999951,
+          "min": 143.1357999999891,
+          "max": 177.51469999999972,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "jobsPerSecond",
+      "unit": "1/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 16.271689837119105,
+          "min": 16.12414820156089,
+          "max": 16.388488194904916,
+          "samples": 9
+        },
+        "rust": {
+          "median": 191.82394551739438,
+          "min": 172.72008835668487,
+          "max": 193.65808503138797,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 195.11079659250348,
+          "min": 187.6055398415087,
+          "max": 196.78500529745256,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "eventsPerSecond",
+      "unit": "1/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 97.63013902271463,
+          "min": 96.74488920936534,
+          "max": 98.33092916942948,
+          "samples": 9
+        },
+        "rust": {
+          "median": 1150.943673104366,
+          "min": 1036.3205301401092,
+          "max": 1161.9485101883279,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 1170.664779555021,
+          "min": 1125.633239049052,
+          "max": 1180.7100317847155,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 16281,
+          "min": 15969,
+          "max": 16813,
+          "samples": 9
+        },
+        "rust": {
+          "median": 2219,
+          "min": 1812,
+          "max": 2547,
+          "samples": 9
+        },
+        "rust-unvalidated": {
+          "median": 1969,
+          "min": 1719,
+          "max": 2406,
+          "samples": 9
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 132.33203125,
+          "min": 131.15234375,
+          "max": 133.796875,
+          "samples": 3
+        },
+        "rust": {
+          "median": 14.3359375,
+          "min": 14.01171875,
+          "max": 14.66015625,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 14.578125,
+          "min": 13.875,
+          "max": 14.87109375,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 132.33203125,
+          "min": 131.15234375,
+          "max": 133.796875,
+          "samples": 3
+        },
+        "rust": {
+          "median": 14.3359375,
+          "min": 14.01171875,
+          "max": 14.66015625,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 14.578125,
+          "min": 13.875,
+          "max": 14.87109375,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 53.5,
+          "min": 52.4375,
+          "max": 54.015625,
+          "samples": 3
+        },
+        "rust": {
+          "median": 9.1015625,
+          "min": 8.8203125,
+          "max": 9.28125,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 7.73046875,
+          "min": 7.53515625,
+          "max": 7.9296875,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 81.26953125,
+          "min": 80.05078125,
+          "max": 82.71875,
+          "samples": 3
+        },
+        "rust": {
+          "median": 10.2734375,
+          "min": 9.99609375,
+          "max": 10.5703125,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 9.5,
+          "min": 8.85546875,
+          "max": 9.81640625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 80.44921875,
+          "min": 79.2265625,
+          "max": 81.8984375,
+          "samples": 3
+        },
+        "rust": {
+          "median": 11.6484375,
+          "min": 11.35546875,
+          "max": 11.96484375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 10.87109375,
+          "min": 10.25390625,
+          "max": 11.19140625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory of conhost.exe",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0.8203125,
+          "min": 0.8203125,
+          "max": 0.82421875,
+          "samples": 3
+        },
+        "rust": {
+          "median": 0.8359375,
+          "min": 0.828125,
+          "max": 0.83984375,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 0.83984375,
+          "min": 0.83984375,
+          "max": 0.8515625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory of worker",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 51.4296875,
+          "min": 51.32421875,
+          "max": 51.46484375,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1.8984375,
+          "min": 1.87890625,
+          "max": 1.9453125,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 3.60546875,
+          "min": 1.87109375,
+          "max": 3.765625,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "most processes of conhost.exe",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "most processes of worker",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "samples": 3
+        },
+        "rust": {
+          "median": 2,
+          "min": 1,
+          "max": 2,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 4390,
+          "min": 3813,
+          "max": 4437,
+          "samples": 3
+        },
+        "rust": {
+          "median": 2360,
+          "min": 2281,
+          "max": 2438,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 2157,
+          "min": 1766,
+          "max": 2422,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "CPU of conhost.exe, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 125,
+          "min": 110,
+          "max": 157,
+          "samples": 3
+        },
+        "rust": {
+          "median": 125,
+          "min": 94,
+          "max": 140,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 125,
+          "min": 94,
+          "max": 141,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "CPU of worker, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 32860,
+          "min": 32279,
+          "max": 33278,
+          "samples": 3
+        },
+        "rust": {
+          "median": 135,
+          "min": 90,
+          "max": 230,
+          "samples": 3
+        },
+        "rust-unvalidated": {
+          "median": 151,
+          "min": 75,
+          "max": 183,
+          "samples": 3
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory of starting-or-exiting",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": "-",
+        "rust": {
+          "median": 0.671875,
+          "min": 0.671875,
+          "max": 0.671875,
+          "samples": 1
+        },
+        "rust-unvalidated": {
+          "median": 0.32421875,
+          "min": 0.32421875,
+          "max": 0.32421875,
+          "samples": 1
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "most processes of starting-or-exiting",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": "-",
+        "rust": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 1
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 1
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "CPU of starting-or-exiting, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": "-",
+        "rust": {
+          "median": 45,
+          "min": 45,
+          "max": 45,
+          "samples": 1
+        },
+        "rust-unvalidated": {
+          "median": 31,
+          "min": 31,
+          "max": 31,
+          "samples": 1
+        }
+      }
+    }
+  ],
+  "problems": []
+}

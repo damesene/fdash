@@ -31,8 +31,7 @@ import { checkedPlan } from "./plan-checks.ts";
  * a plugin plan whose inputs are gone fails here with the reason). The failed job stays in the history
  * marked `retriedAs`. The new job gets every step the failed one recorded and goes on after them as a
  * resumed job does: nothing that ended is done again, and what was begun is finished only with the
- * same proof. The conflict policy follows domain `retryConflictPolicy` (`ask` and `rename` become
- * `skip`).
+ * same proof. It keeps the conflict policy of the failed job.
  *
  * Idempotent per failed job: a job retried already, also by a request at the same moment, answers the
  * job its retry created.

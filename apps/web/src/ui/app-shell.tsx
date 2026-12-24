@@ -31,7 +31,7 @@ export function AppShell({
   onReload,
 }: AppShellProps) {
   const shellState = useShell({ store, navigation, platform, deviceSettings, dragEnvironment });
-  const { t, workspace, shape, layout, data, settingsQuery, settings, save, roots, jobs } = shellState;
+  const { t, workspace, shape, layout, data, settingsQuery, settings, roots, jobs } = shellState;
   const { collator, signals, modules, views, tabDefaults, surface, corner, menus, questions } = shellState;
   const { setQuestions, hasDraft, formatters, actionBar, picker, notices, clipboard, dialogs } = shellState;
   const { files, inlineEditor, shell, registry, run, keymap, longPress, listEvents, hold, drag } = shellState;
@@ -148,7 +148,7 @@ export function AppShell({
         dialogs={dialogs}
         settings={settings}
         deviceSettings={shape.deviceSettings}
-        saving={save.isPending}
+        saving={data.saving}
         info={menus.info}
         formats={formatters}
         onInfoClose={() => menus.setInfo(null)}

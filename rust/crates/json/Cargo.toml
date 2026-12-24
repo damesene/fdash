@@ -1,0 +1,15 @@
+[package]
+name = "fdash-json"
+description = "JSON values and texts with the meaning JavaScript gives them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "Apache-2.0"
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+ryu-js.workspace = true
+
+[lints]
+workspace = true

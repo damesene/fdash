@@ -33,6 +33,7 @@ use fdash::plugin::types::{
 };
 use fdash::plugin::{bytes, files};
 use serde_json::{Value, json};
+use std::cell::Cell;
 
 struct Plugin;
 
@@ -118,21 +119,21 @@ fn report(title: Option<&str>, columns: &[(&str, &str, ColumnKind)], rows: Value
 }
 
 impl lifecycle::Guest for Plugin {
-    fn hello(_hello: HostHello) -> Result<HelloReply, PluginError> {
+    async fn hello(_hello: HostHello) -> Result<HelloReply, PluginError> {
         Ok(HelloReply { sdk_version: "0.1.0".into(), requires: vec![], uses: vec![] })
     }
 
-    fn activate(_activation: Activation) -> Result<(), PluginError> {
+    async fn activate(_activation: Activation) -> Result<(), PluginError> {
         Ok(())
     }
 
-    fn deactivate() -> Result<(), PluginError> {
+    async fn deactivate() -> Result<(), PluginError> {
         Ok(())
     }
 }
 
 impl commands::Guest for Plugin {
-    fn invoke(_call: CallInfo, request: CommandRequest) -> Result<Action, PluginError> {
+    async fn invoke(_call: CallInfo, request: CommandRequest) -> Result<Action, PluginError> {
         let name = request.command_id.split_once('.').map_or("", |(_, name)| name);
         match name {
             "echo" => Ok(Action::ShowMessage(Message {
@@ -161,11 +162,11 @@ impl commands::Guest for Plugin {
     }
 }
 
-fn read_all(call: &CallInfo, path: &VfsPath) -> Result<u64, PluginError> {
-    let stream = files::read(call.id, path, None, None)?;
+async fn read_all(call: &CallInfo, path: &VfsPath) -> Result<u64, PluginError> {
+    let stream = files::read(call.id, path.clone(), None, None).await?;
     let mut size = 0u64;
     loop {
-        let chunk = bytes::read(stream, 65_536)?;
+        let chunk = bytes::read(stream, 65_536).await?;
         if chunk.is_empty() {
             return Ok(size);
         }
@@ -185,19 +186,19 @@ fn progress(call: &CallInfo, done: u64, total: u64, current: Option<String>) {
     job::progress(call.id, &update);
 }
 
-fn hash(call: &CallInfo, selection: &[VfsPath]) -> Result<TaskResult, PluginError> {
+async fn hash(call: &CallInfo, selection: &[VfsPath]) -> Result<TaskResult, PluginError> {
     let total = selection.len() as u64;
     let mut rows = vec![];
     for (done, path) in selection.iter().enumerate() {
         progress(call, done as u64, total, Some(name_of(path)));
-        rows.push(json!({ "name": name_of(path), "size": read_all(call, path)? }));
+        rows.push(json!({ "name": name_of(path), "size": read_all(call, path).await? }));
     }
     progress(call, total, total, None);
     let columns = [("name", "Name", ColumnKind::Text), ("size", "Size", ColumnKind::Number)];
     Ok(report(Some("Sizes"), &columns, Value::Array(rows)))
 }
 
-fn ask(call: &CallInfo) -> Result<TaskResult, PluginError> {
+async fn ask(call: &CallInfo) -> Result<TaskResult, PluginError> {
     let question = Question {
         title: "Pick".into(),
         message: "Which one?".into(),
@@ -205,38 +206,47 @@ fn ask(call: &CallInfo) -> Result<TaskResult, PluginError> {
         default_choice: None,
         form: None,
     };
-    let answer = job::ask(call.id, &question)?;
+    let answer = job::ask(call.id, question).await?;
     Ok(report(None, &[("choice", "Choice", ColumnKind::Text)], json!([{ "choice": answer.choice }])))
 }
 
-fn count_runs(call: &CallInfo) -> Result<TaskResult, PluginError> {
-    let previous = kv::get(call.id, KvScope::User, "runs")?;
-    let runs = previous.and_then(|text| text.parse::<u64>().ok()).unwrap_or(0) + 1;
-    kv::set(call.id, KvScope::User, "runs", &runs.to_string())?;
+thread_local! {
+    /// The highest count given out by this process.
+    static LAST_RUN: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Calls run side by side: another one may have read the same stored count while this one waited for it, so the count
+/// is raised in one step without waiting.
+async fn count_runs(call: &CallInfo) -> Result<TaskResult, PluginError> {
+    let previous = kv::get(call.id, KvScope::User, "runs".into()).await?;
+    let stored = previous.and_then(|text| text.parse::<u64>().ok()).unwrap_or(0);
+    let runs = LAST_RUN.get().max(stored) + 1;
+    LAST_RUN.set(runs);
+    kv::set(call.id, KvScope::User, "runs".into(), runs.to_string()).await?;
     Ok(report(None, &[("runs", "Runs", ColumnKind::Number)], json!([{ "runs": runs }])))
 }
 
 impl tasks::Guest for Plugin {
-    fn run(call: CallInfo, request: TaskRequest) -> Result<TaskResult, PluginError> {
+    async fn run(call: CallInfo, request: TaskRequest) -> Result<TaskResult, PluginError> {
         let input: Value = serde_json::from_str(&request.input).map_err(|e| error(ErrorCode::InvalidInput, e.to_string()))?;
         let selection = match input["selection"].as_array() {
             Some(items) => items.iter().map(path_from).collect::<Result<Vec<_>, _>>()?,
             None => vec![],
         };
         match request.task_id.as_str() {
-            "hash" => hash(&call, &selection),
+            "hash" => hash(&call, &selection).await,
             "plan" => {
                 let at = selection.first().ok_or_else(|| error(ErrorCode::InvalidInput, "nothing selected"))?;
                 let path =
                     VfsPath { root_id: at.root_id.clone(), mounts: vec![], segments: vec![PathSegment::Text("from-task".into())] };
                 Ok(TaskResult { plan: Some(mkdir_plan("Create from-task", path)), report: None })
             }
-            "ask" => ask(&call),
-            "kv" => count_runs(&call),
+            "ask" => ask(&call).await,
+            "kv" => count_runs(&call).await,
             "crash" => panic!("crash requested"),
             "hang" => hang(),
             "escape" => {
-                files::stat(call.id, &VfsPath { root_id: "secret".into(), mounts: vec![], segments: vec![] })?;
+                files::stat(call.id, VfsPath { root_id: "secret".into(), mounts: vec![], segments: vec![] }).await?;
                 Ok(TaskResult { plan: None, report: None })
             }
             _ => Err(error(ErrorCode::NotFound, "unknown task")),

@@ -1,0 +1,264 @@
+//! Counterpart of `packages/core-api/src/wire/plan-dto.ts`.
+//!
+//! A `writeFile` operation travels as its size and SHA-256 digest only (P-13): its content reaches the
+//! worker on a binary stream and is given to [`plan_from_dto`] by operation index. The stored
+//! `plan_json` column keeps the content.
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+
+use fdash_contracts as dto;
+use fdash_domain::{
+    DomainError, DomainErrorCode, FileContent, Operation, Plan, PlanId, PlanOrigin, PluginOperation,
+};
+use fdash_json::Json;
+use sha2::{Digest as _, Sha256};
+
+use super::path_dto::{
+    from_path_dto, from_segment_dto, paths_from_dto, plain_text, to_path_dto, to_segment_dto,
+};
+use super::values::{conflict_policy_from_dto, conflict_policy_to_dto};
+
+/// `WriteFile` contents of a plan by operation index (the bytes the wire form leaves out).
+pub type WriteFileContents = HashMap<usize, FileContent>;
+
+/// The SHA-256 digest of `writeFile` content as lower-case hex digits, the form plans on the wire have.
+pub fn write_file_digest(content: &FileContent) -> &str {
+    content.digest(|bytes| {
+        Sha256::digest(bytes)
+            .iter()
+            .fold(String::with_capacity(64), |mut hex, byte| {
+                // Writing to a `String` cannot fail.
+                let _ = write!(hex, "{byte:02x}");
+                hex
+            })
+    })
+}
+
+/// `expires_at` is set for a plan that waits in the plan store.
+pub fn plan_to_dto(plan: &Plan, expires_at: Option<u64>) -> dto::PlanDto {
+    dto::PlanDto {
+        id: plan.id.to_string(),
+        title: plan.title.clone(),
+        origin: match &plan.origin {
+            PlanOrigin::Core => dto::PlanOrigin::Core,
+            PlanOrigin::Plugin { plugin_id } => dto::PlanOrigin::Plugin(dto::PlanOriginPlugin {
+                plugin_id: plugin_id.as_str().into(),
+            }),
+        },
+        operations: plan.operations.iter().map(operation_to_dto).collect(),
+        conflict_policy: conflict_policy_to_dto(plan.conflict_policy),
+        requires_confirmation: plan.requires_confirmation(),
+        expires_at,
+    }
+}
+
+/// A wire plan as a domain plan; whether it needs confirmation follows from the origin and operations
+/// again. Each `writeFile` operation needs its content in `contents`, of the size and digest the plan
+/// names.
+pub fn plan_from_dto(
+    plan: &dto::PlanDto,
+    contents: &WriteFileContents,
+) -> Result<Plan, DomainError> {
+    let operations = plan.operations.iter().enumerate();
+    Ok(Plan {
+        operations: operations
+            .map(|(index, operation)| operation_from_dto(operation, contents.get(&index)))
+            .collect::<Result<_, _>>()?,
+        id: PlanId::parse(&plan.id)?,
+        title: plan.title.clone(),
+        origin: match &plan.origin {
+            dto::PlanOrigin::Core => PlanOrigin::Core,
+            dto::PlanOrigin::Plugin(plugin) => PlanOrigin::Plugin {
+                plugin_id: plain_text(&plugin.plugin_id)?,
+            },
+        },
+        conflict_policy: conflict_policy_from_dto(plan.conflict_policy),
+    })
+}
+
+pub fn operation_to_dto(operation: &Operation) -> dto::OperationDto {
+    use dto::OperationDto as Dto;
+    match operation {
+        Operation::Mkdir { path } => Dto::Mkdir(dto::OperationMkdir {
+            path: to_path_dto(path),
+        }),
+        Operation::Delete { path } => Dto::Delete(dto::OperationDelete {
+            path: to_path_dto(path),
+        }),
+        Operation::Copy { from, to } => Dto::Copy(dto::OperationCopy {
+            from: to_path_dto(from),
+            to: to_path_dto(to),
+        }),
+        Operation::Move { from, to } => Dto::Move(dto::OperationMove {
+            from: to_path_dto(from),
+            to: to_path_dto(to),
+        }),
+        Operation::Rename { path, new_name } => Dto::Rename(dto::OperationRename {
+            path: to_path_dto(path),
+            new_name: to_segment_dto(new_name),
+        }),
+        Operation::WriteFile { path, content } => Dto::WriteFile(dto::OperationWriteFile {
+            path: to_path_dto(path),
+            size: super::count_to_dto(content.len()),
+            sha256: write_file_digest(content).to_owned(),
+        }),
+        Operation::Plugin(operation) => Dto::PluginOperation(dto::OperationPluginOperation {
+            plugin_id: operation.plugin_id.as_str().into(),
+            operation_id: operation.operation_id.as_str().into(),
+            input: operation.input.clone(),
+            inputs: operation.inputs.iter().map(to_path_dto).collect(),
+            declared_outputs: operation.declared_outputs.iter().map(to_path_dto).collect(),
+        }),
+    }
+}
+
+/// A wire operation as a domain one; a `writeFile` operation needs `content` that fits it.
+pub fn operation_from_dto(
+    operation: &dto::OperationDto,
+    content: Option<&FileContent>,
+) -> Result<Operation, DomainError> {
+    use dto::OperationDto as Dto;
+    Ok(match operation {
+        Dto::Mkdir(mkdir) => Operation::Mkdir {
+            path: from_path_dto(&mkdir.path)?,
+        },
+        Dto::Delete(delete) => Operation::Delete {
+            path: from_path_dto(&delete.path)?,
+        },
+        Dto::Copy(copy) => Operation::Copy {
+            from: from_path_dto(&copy.from)?,
+            to: from_path_dto(&copy.to)?,
+        },
+        Dto::Move(moved) => Operation::Move {
+            from: from_path_dto(&moved.from)?,
+            to: from_path_dto(&moved.to)?,
+        },
+        Dto::Rename(rename) => Operation::Rename {
+            path: from_path_dto(&rename.path)?,
+            new_name: from_segment_dto(&rename.new_name)?,
+        },
+        Dto::WriteFile(write) => Operation::WriteFile {
+            path: from_path_dto(&write.path)?,
+            content: checked_content(write, content)?.clone(),
+        },
+        Dto::PluginOperation(plugin) => Operation::Plugin(PluginOperation {
+            plugin_id: plain_text(&plugin.plugin_id)?,
+            operation_id: plain_text(&plugin.operation_id)?,
+            input: plugin.input.clone(),
+            inputs: paths_from_dto(&plugin.inputs)?,
+            declared_outputs: paths_from_dto(&plugin.declared_outputs)?,
+        }),
+    })
+}
+
+fn checked_content<'a>(
+    write: &dto::OperationWriteFile,
+    content: Option<&'a FileContent>,
+) -> Result<&'a FileContent, DomainError> {
+    let refused = |message| DomainError::new(DomainErrorCode::ProtocolError, message);
+    let content =
+        content.ok_or_else(|| refused("The content of a writeFile operation is missing"))?;
+    let size = super::count_to_dto(content.len());
+    if size == write.size && write_file_digest(content) == write.sha256 {
+        return Ok(content);
+    }
+    let bytes = |size| Json::Number(super::numbers::size_to_dto(size));
+    Err(
+        refused("The content of a writeFile operation does not match its digest").with_details([
+            ("expectedSize", bytes(write.size)),
+            ("actualSize", bytes(size)),
+        ]),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use fdash_contracts::{Contract as _, PlanDto, Wire as _};
+    use fdash_domain::{
+        ConflictPolicy, DomainErrorCode, FileContent, Operation, Plan, PlanId, PlanOrigin,
+        PluginOperation, VfsPath,
+    };
+    use fdash_json::Json;
+
+    use super::{WriteFileContents, plan_from_dto, plan_to_dto};
+
+    const NFO: &[u8] = b"<movie><title>Alien</title></movie>";
+
+    fn at(text: &str) -> VfsPath {
+        VfsPath::parse_text(text).unwrap()
+    }
+
+    /// A plan with an operation of every type; the content is that of operation 1.
+    fn plan() -> Plan {
+        let (from, to) = (at("/media/a"), at("/media/b"));
+        Plan {
+            id: PlanId::parse("plan-1").unwrap(),
+            title: "Organize".into(),
+            origin: PlanOrigin::Plugin {
+                plugin_id: "movies".to_owned(),
+            },
+            operations: vec![
+                Operation::Mkdir { path: to.clone() },
+                Operation::WriteFile {
+                    path: at("/media/b/movie.nfo"),
+                    content: FileContent::new(NFO),
+                },
+                Operation::Copy {
+                    from: from.clone(),
+                    to: to.clone(),
+                },
+                Operation::Move {
+                    from: from.clone(),
+                    to: to.clone(),
+                },
+                Operation::Rename {
+                    path: from.clone(),
+                    new_name: to.name().unwrap().clone(),
+                },
+                Operation::Delete { path: from.clone() },
+                Operation::Plugin(PluginOperation {
+                    plugin_id: "archive-zip".to_owned(),
+                    operation_id: "pack".to_owned(),
+                    input: Json::parse(r#"{"level":9}"#).unwrap(),
+                    inputs: vec![from],
+                    declared_outputs: vec![to],
+                }),
+            ],
+            conflict_policy: ConflictPolicy::Skip,
+        }
+    }
+
+    #[test]
+    fn a_content_travels_as_its_size_and_digest() {
+        let dto = plan_to_dto(&plan(), Some(5));
+        assert_eq!(
+            dto.operations[1].to_json_text(),
+            "{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"b\",\"movie.nfo\"]},\
+             \"size\":35,\"sha256\":\"b4e3d013870b53f85b4dc97f8c597729040e8b4ed7cc0f1ad35d62960570839a\"}"
+        );
+        assert!(dto.requires_confirmation);
+        assert_eq!(PlanDto::parse(dto.to_json()), Ok(dto));
+    }
+
+    #[test]
+    fn the_plan_is_made_again_with_the_contents_received() {
+        let contents = WriteFileContents::from([(1, FileContent::new(NFO))]);
+        let rebuilt = plan_from_dto(&plan_to_dto(&plan(), None), &contents);
+        assert_eq!(rebuilt, Ok(plan()));
+    }
+
+    #[test]
+    fn a_content_that_does_not_fit_is_a_protocol_error() {
+        let aliens = NFO.to_ascii_uppercase();
+        for contents in [
+            WriteFileContents::new(),
+            WriteFileContents::from([(1, FileContent::new(&NFO[1..]))]),
+            WriteFileContents::from([(1, FileContent::new(aliens))]),
+            WriteFileContents::from([(0, FileContent::new(NFO))]),
+        ] {
+            let refused = plan_from_dto(&plan_to_dto(&plan(), None), &contents);
+            assert_eq!(refused.unwrap_err().code, DomainErrorCode::ProtocolError);
+        }
+    }
+}

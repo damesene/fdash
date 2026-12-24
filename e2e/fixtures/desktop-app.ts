@@ -1,6 +1,7 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
+import { FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { _electron, type ElectronApplication, type Page } from "@playwright/test";
 
 /** The roots of the desktop app's test: a folder of 10,000 files first (shown at start) and a work root. */
@@ -65,4 +66,26 @@ export async function launchDesktopApp(
 export function desktopExecutable(metadata: Readonly<Record<string, unknown>>): string | undefined {
   const value = metadata.desktopExecutable;
   return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+/** Which of Electron's fuses that let its executable act as Node are off in `executable`. */
+export async function nodeFusesOff(executable: string): Promise<string[]> {
+  const wire = await getCurrentFuseWire(executable);
+  const names = ["RunAsNode", "EnableNodeOptionsEnvironmentVariable"] as const;
+  // The executable says it with the character `0`.
+  return names.filter((name) => Number(wire[FuseV1Options[name]]) === 0x30);
+}
+
+/** The entries of the desktop log (`<data>/logs/fdash.log`), oldest first. */
+export function desktopLog(dataDir: string): Record<string, unknown>[] {
+  const lines = readFileSync(join(dataDir, "logs", "fdash.log"), "utf8")
+    .trimEnd()
+    .split("\n");
+  return lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
+/** The process ids of the cores the app has started, oldest first, as each logged it. */
+export function corePids(dataDir: string): number[] {
+  const starts = desktopLog(dataDir).filter(({ msg }) => msg === "fdash desktop core started");
+  return starts.map(({ pid }) => Number(pid));
 }

@@ -20,7 +20,7 @@ const EXIT_GRACE_MS = 2_000;
 
 const transport = connectToParent();
 if (transport === undefined) {
-  console.error("fdash worker must be started by the fdash server (no IPC channel)");
+  console.error("fdash worker must be started by the fdash server (no link)");
   process.exit(64);
 }
 

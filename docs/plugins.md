@@ -73,6 +73,34 @@ A plugin reads files only through fdash and writes only by returning plans or th
 operation's declared outputs. A WebAssembly plugin
 runs in the same processes with the same limits (see [WebAssembly plugins](#webassembly-plugins)).
 
+### What a plugin's process can do
+
+The limits above are Node's permission model, and Node calls it a seat belt, not a boundary against
+hostile code. A JavaScript plugin runs with the rights of the user fdash runs as, so **install only
+plugins you trust**.
+
+- Node: plugins need Node 26.15.0 or newer. On an older one, whose permission model has known gaps, the host loads
+  no plugin and says so.
+- SQLite: there is no `node:sqlite` in a plugin's process, not even for a database in memory
+  (`ERR_UNKNOWN_BUILTIN_MODULE`). Until Node 26.15.1 it opened any file past the permission model. Keep data with
+  `ctx.kv` instead.
+- What the permission model does not cover, fdash takes away before a plugin is loaded; a call throws an error
+  with the code `ERR_ACCESS_DENIED`:
+  - signals: `process.kill` and what lies under it (`process._kill`, `process._debugProcess`), and
+    `os.setPriority`. `process.exit` still ends the plugin's own process;
+  - `v8.setFlagsFromString`, because some flags make V8 write files wherever they say;
+  - `process.binding` and `process._linkedBinding`. In the desktop app with the Node core, whose plugins run on Electron's Node, the
+    latter leads to modules that start programs and move files.
+
+  This is hardening inside the JavaScript realm the plugin shares with its host, no security boundary: it stops a
+  plugin that tries, not one that finds a flaw in Node, V8 or Electron.
+- A worker thread has a `process` of its own, with all of these but the V8 flags. Only fdash's renditions plugin
+  may start threads (see `wasm.threads` below), so only its code could use that.
+- A link inside a plugin's folder is followed when the plugin reads it, wherever it leads. A plugin cannot
+  create one, and fdash refuses packages with links, so only a link you put there yourself matters.
+- A WebAssembly plugin has none of these calls: it reaches only what it imports, the host interfaces of
+  `fdash:plugin`.
+
 ## The package
 
 ```
@@ -667,7 +695,7 @@ world plugin {
 }
 ```
 
-**Building with Rust** (`wit-bindgen` 0.49, the target `wasm32-unknown-unknown`, `wasm-tools`):
+**Building with Rust** (`wit-bindgen` 0.64.1, the target `wasm32-unknown-unknown`, `wasm-tools`):
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -691,8 +719,10 @@ The template's `npm run package` packs it like any file under `dist/`.
 - WIT types as the bindings of its language. `json` values are JSON text (parse and serialise them
   yourself), 64-bit integers are integers (fdash refuses values above 2^53 on the wire), paths are
   the flat `vfs-path` with `path-segment` names, never OS paths.
-- Host calls are ordinary synchronous calls; fdash suspends the component while the core answers
-  (JSPI). Bytes come through `bytes.read` and `bytes.write` on stream ids, as for JavaScript.
+- Functions are asynchronous (`async func` in the WIT, `async fn` and `.await` in Rust): the ones you
+  export, and every host call with a result. Work that goes on after the answer, such as the bytes of
+  `vfs.read`, is a task of its own (`wit_bindgen::spawn_local`, feature `async-spawn`). Bytes come
+  through `bytes.read` and `bytes.write` on stream ids, as for JavaScript.
 - Expected failures are the `err` case of a result: return `plugin-error { code, message, details }`
   and fdash shows the message; a failed host call returns its `plugin-error`.
 - No WASI: build for `wasm32-unknown-unknown`. A component importing anything outside
@@ -701,8 +731,8 @@ The template's `npm run package` packs it like any file under `dist/`.
 
 **Limits and differences:**
 
-- One call at a time per component instance; further calls wait (a JavaScript plugin may overlap
-  calls).
+- Calls overlap wherever they wait, as in a JavaScript plugin: between reading a stored value and
+  writing it back another call may run. Code that does not wait runs alone, and holds up the others.
 - A trap (a Rust panic, `unreachable`, out-of-bounds memory) ends the plugin process: fdash counts
   it as a crash, restarts the host after a backoff and disables the plugin after repeated crashes,
   and a task fails with reason `crashed`. Return errors instead of panicking.

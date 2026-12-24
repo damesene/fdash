@@ -1,4 +1,5 @@
-/** Types of bundle-runtime.mjs for its TypeScript users (tooling/bench, tooling/architecture). */
+/** Types of bundle-runtime.mjs for its TypeScript users (tooling/bench, tooling/conformance, tooling/architecture). */
+export declare const PLUGIN_HOST_ENTRY: string;
 export declare const FORKED_ENTRIES: readonly string[];
 export declare const SERVER_ENTRIES: readonly string[];
 export declare function bundleRuntime(options: {

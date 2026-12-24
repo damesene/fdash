@@ -100,7 +100,7 @@ export default {
       },
       commands: {
         invoke(_call, request) {
-          const name = request.commandId.slice("tasks.".length);
+          const name = request.commandId.slice(request.commandId.indexOf(".") + 1);
           if (!name.startsWith("start-")) return commands[name](request);
           const taskId = name.slice("start-".length);
           return {

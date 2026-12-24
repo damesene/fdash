@@ -2,29 +2,30 @@
 // (`.github/workflows/release.yml`, job desktop-build, runs this script; docs/releasing.md
 // "Desktop line"), so a local package has the size and content of the released one:
 //
-// 1. `pnpm build` with `VITE_FDASH_BUILD` = the root version (the core the app embeds);
-// 2. `stage-desktop.mjs` into apps/desktop/stage (bundled runtime files outside app.asar);
+// 1. what `pnpm build` does, with `VITE_FDASH_BUILD` = the root version (the core the app embeds) and into an
+//    empty `apps/web/dist`: Turbo puts a cached build beside the files of an older one, which would ship too;
+// 2. `stage-desktop.mjs` into apps/desktop/stage: the release build of the core and the bundled runtime
+//    files outside app.asar;
 // 3. electron-builder with the given targets, unsigned, into apps/desktop/release;
-// 4. the AppImage against its size budget, when one was built.
+// 4. every package against its size budget.
 //
 // Run from the repo root after `pnpm install`: `pnpm --filter @fdash-app/desktop package:local -- --linux AppImage deb`.
 //
 // Usage: node tooling/desktop/package-desktop.mjs [--skip-build] <electron-builder targets>...
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { extname, join, resolve } from "node:path";
 import { emptyOutputFolder } from "../release/src/output-folder.ts";
 
 /**
- * The AppImage's budget in bytes: 149 MB when measured on 2026-12-23 (Electron, the core, the
- * built-in plugins with wasm-vips). A dependency tree
- * that slips back in is caught earlier, by the staging's `check-stage`.
+ * The budgets of the packages in MB of 1,000,000 bytes, about 10 % over the sizes measured on 2026-12-24
+ * (docs/releasing.md "Sizes"). A dependency tree that slips back in is caught earlier, by the staging's `check-stage`.
  */
-const APPIMAGE_BUDGET = 170 * 1024 * 1024;
+const BUDGETS_MB = { ".AppImage": 220, ".deb": 172, ".exe": 183, ".7z": 153 };
 
 const args = process.argv.slice(2);
 const skipBuild = args.includes("--skip-build");
-const targets = args.filter((arg) => arg !== "--skip-build" && arg !== "--");
+const targets = args.filter((arg) => !["--skip-build", "--"].includes(arg));
 if (!existsSync("pnpm-workspace.yaml")) {
   console.error("Run from the repository root.");
   process.exit(2);
@@ -41,7 +42,12 @@ function run(command, commandArgs, options = {}) {
   execFileSync(command, commandArgs, { stdio: "inherit", shell, ...options });
 }
 
-if (!skipBuild) run("pnpm", ["build"], { env: { ...process.env, VITE_FDASH_BUILD: coreVersion } });
+if (!skipBuild) {
+  // Before the emptying: it leaves its notes in the web build's folder.
+  run("pnpm", ["exec", "tsc", "-b"]);
+  await emptyOutputFolder("apps/web/dist", resolve("."));
+  run("pnpm", ["exec", "turbo", "run", "build"], { env: { ...process.env, VITE_FDASH_BUILD: coreVersion } });
+}
 run(process.execPath, ["tooling/desktop/stage-desktop.mjs", "apps/desktop/stage"]);
 const release = await emptyOutputFolder("apps/desktop/release", resolve("."));
 run(
@@ -50,12 +56,13 @@ run(
   { cwd: "apps/desktop", env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false" } },
 );
 
-for (const name of readdirSync(release).filter((file) => file.endsWith(".AppImage"))) {
-  const size = statSync(join(release, name)).size;
-  const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  console.log(`${name}: ${megabytes(size)} (budget ${megabytes(APPIMAGE_BUDGET)})`);
-  if (size > APPIMAGE_BUDGET) {
-    console.error(`${name} is over its size budget (docs/releasing.md "Desktop line")`);
-    process.exit(1);
+const packages = readdirSync(release).filter((name) => Object.hasOwn(BUDGETS_MB, extname(name)));
+for (const name of packages) {
+  const megabytes = statSync(join(release, name)).size / 1_000_000;
+  const budget = BUDGETS_MB[extname(name)];
+  console.log(`${name}: ${megabytes.toFixed(1)} MB (budget ${budget} MB)`);
+  if (megabytes > budget) {
+    console.error(`${name} is over its size budget (docs/releasing.md "Sizes")`);
+    process.exitCode = 1;
   }
 }

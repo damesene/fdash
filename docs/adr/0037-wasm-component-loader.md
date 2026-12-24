@@ -39,7 +39,7 @@ folder, no writes, no workers, no child processes).
    guest export an async export, so a component calls `kv.get` or `bytes.read` synchronously while
    the glue suspends on the host's promise (`WebAssembly.Suspending` and `WebAssembly.promising`,
    on by default in Node 26). One-way imports (`log.write`, `job.progress`, `bytes.cancel`,
-   `bytes.abort`) are synchronous. jco runs one export of an instance at a time; later calls wait.
+   `bytes.abort`) are synchronous. jco runs one export of an instance at a time; later calls wait. (Of synchronous components, as they were then. Since the amendment of ADR-0023 of 2026-12-24 the functions are asynchronous and calls overlap.)
 4. **Values are converted with generated tables.** `tooling/wit-codegen` also emits
    `COMPONENT_TYPES`, `COMPONENT_IMPORTS` and `COMPONENT_EXPORTS` (`plugin-runtime-component*.ts`
    in `@fdash-app/contracts`, under `pluginRuntime`): every record, enum and variant and every function

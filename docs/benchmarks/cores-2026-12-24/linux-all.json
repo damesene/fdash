@@ -1,0 +1,4183 @@
+{
+  "schema": "fdash-bench-matrix/1",
+  "mode": "full",
+  "startedAt": "2026-12-24T12:10:49.053Z",
+  "finishedAt": "2026-12-24T12:20:55.823Z",
+  "cores": [
+    {
+      "id": "node",
+      "title": "Node core",
+      "runtime": "bundle",
+      "start": {
+        "command": ["/usr/local/bin/node", "apps/server/dist/main.js"],
+        "worker": ["/usr/local/bin/node", "/bench/work-runtime/apps/worker/dist/main.js"],
+        "cwd": "/bench/work-runtime",
+        "extraEnv": {}
+      }
+    },
+    {
+      "id": "rust-unvalidated",
+      "title": "Rust core, Rust worker, no response validation",
+      "runtime": "rust-release",
+      "start": {
+        "command": ["/app/rust/target/ship/release/fdash-server"],
+        "worker": ["/app/rust/target/ship/release/fdash-server"],
+        "cwd": "/bench/work-runtime",
+        "extraEnv": {
+          "FDASH_APP_DIR": "/bench/work-runtime",
+          "FDASH_NODE": "/usr/local/bin/node",
+          "FDASH_VALIDATE_RESPONSES": "0"
+        }
+      }
+    }
+  ],
+  "order": [["node", "rust-unvalidated"], ["rust-unvalidated", "node"]],
+  "rustBinary": {
+    "path": "/app/rust/target/ship/release/fdash-server",
+    "bytes": 16007016,
+    "sha256": "2761efd0b68d3b10102c995b0163a0bd76986f1d24353673c733986219a6ef00"
+  },
+  "rows": [
+    {
+      "scenario": "cold-start",
+      "measure": "healthMs",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 174.52723150000065,
+          "min": 170.04985999997007,
+          "max": 187.8006409999998,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 36.51206549999188,
+          "min": 35.28685000000405,
+          "max": 39.62024499999825,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "cold-start",
+      "measure": "firstListingMs",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 587.4369145000001,
+          "min": 573.0989229999832,
+          "max": 628.0339949999998,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 66.0747815000068,
+          "min": 63.46727699995972,
+          "max": 71.83006500004558,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "cold-start",
+      "measure": "stopMs",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 17.746013000006315,
+          "min": 17.288835000013933,
+          "max": 17.941561999963596,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 13.679328500002157,
+          "min": 13.579874000017298,
+          "max": 13.870286000019405,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "cold-start",
+      "measure": "processes",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "cold-start",
+      "measure": "pssMiB",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 125.58447265625,
+          "min": 125.453125,
+          "max": 127.51171875,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 18.80517578125,
+          "min": 18.6640625,
+          "max": 20.736328125,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "cold-start",
+      "measure": "rssMiB",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 151.38671875,
+          "min": 151.09765625,
+          "max": 153.21875,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 20.4765625,
+          "min": 20.36328125,
+          "max": 22.42578125,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "worker-start",
+      "measure": "firstMessageMs",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 40.73002600003383,
+          "min": 37.722225999999864,
+          "max": 43.6944910000002,
+          "samples": 40
+        },
+        "rust-unvalidated": {
+          "median": 2.8615690000005998,
+          "min": 2.647224999993341,
+          "max": 3.1895439999643713,
+          "samples": 40
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 386.1163250000109,
+          "min": 378.5964050000184,
+          "max": 408.5716080000275,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 11.752842499990948,
+          "min": 11.052847999962978,
+          "max": 12.7314100000076,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "bytes",
+      "unit": "B",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1707857,
+          "min": 1707857,
+          "max": 1707857,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 1707857,
+          "min": 1707857,
+          "max": 1707857,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 540,
+          "min": 520,
+          "max": 600,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 10,
+          "min": 10,
+          "max": 20,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 175.1171875,
+          "min": 174.626953125,
+          "max": 175.607421875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 19.26904296875,
+          "min": 19.1552734375,
+          "max": 19.3828125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 175.1171875,
+          "min": 174.626953125,
+          "max": 175.607421875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 19.26904296875,
+          "min": 19.1552734375,
+          "max": 19.3828125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 127.48046875,
+          "min": 127.275390625,
+          "max": 127.685546875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 18.68310546875,
+          "min": 18.6171875,
+          "max": 18.7490234375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 175.1171875,
+          "min": 174.626953125,
+          "max": 175.607421875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 19.26904296875,
+          "min": 19.1552734375,
+          "max": 19.3828125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 175.1171875,
+          "min": 174.626953125,
+          "max": 175.607421875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 19.26904296875,
+          "min": 19.1552734375,
+          "max": 19.3828125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-small",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1660,
+          "min": 1660,
+          "max": 1660,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 35,
+          "min": 30,
+          "max": 40,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 3822.1622384999973,
+          "min": 3811.3653030000023,
+          "max": 3876.394675000003,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 127.62944100002642,
+          "min": 122.45594399998663,
+          "max": 136.48505999997724,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "bytes",
+      "unit": "B",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 17277857,
+          "min": 17277857,
+          "max": 17277857,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 17277857,
+          "min": 17277857,
+          "max": 17277857,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 5355,
+          "min": 5300,
+          "max": 5430,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 130,
+          "min": 120,
+          "max": 150,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 430.08984375,
+          "min": 415.310546875,
+          "max": 444.869140625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 96.11474609375,
+          "min": 93.06640625,
+          "max": 99.1630859375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 430.08984375,
+          "min": 415.310546875,
+          "max": 444.869140625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 96.11474609375,
+          "min": 93.06640625,
+          "max": 99.1630859375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 305.8359375,
+          "min": 290.912109375,
+          "max": 320.759765625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 44.89990234375,
+          "min": 44.8271484375,
+          "max": 44.97265625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 416.587890625,
+          "min": 388.306640625,
+          "max": 444.869140625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 84.12060546875,
+          "min": 83.9677734375,
+          "max": 84.2734375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 430.08984375,
+          "min": 415.310546875,
+          "max": 444.869140625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 96.11474609375,
+          "min": 93.06640625,
+          "max": 99.1630859375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 16100,
+          "min": 16070,
+          "max": 16130,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 395,
+          "min": 380,
+          "max": 410,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 3867.245611500013,
+          "min": 3825.197890000003,
+          "max": 3920.685188000003,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 123.84130000000005,
+          "min": 116.5110290000157,
+          "max": 131.2718659999955,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "bytes",
+      "unit": "B",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 17277857,
+          "min": 17277857,
+          "max": 17277857,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 17277857,
+          "min": 17277857,
+          "max": 17277857,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 5360,
+          "min": 5270,
+          "max": 5480,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 130,
+          "min": 120,
+          "max": 150,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 488.498046875,
+          "min": 470.611328125,
+          "max": 506.384765625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 118.62060546875,
+          "min": 118.6162109375,
+          "max": 118.625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 488.498046875,
+          "min": 470.611328125,
+          "max": 506.384765625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 118.62060546875,
+          "min": 118.6162109375,
+          "max": 118.625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 380.771484375,
+          "min": 352.951171875,
+          "max": 408.591796875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 84.14794921875,
+          "min": 84.08984375,
+          "max": 84.2060546875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 421.419921875,
+          "min": 372.228515625,
+          "max": 470.611328125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 84.33935546875,
+          "min": 84.3359375,
+          "max": 84.3427734375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 488.498046875,
+          "min": 470.611328125,
+          "max": 506.384765625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 118.62060546875,
+          "min": 118.6162109375,
+          "max": 118.625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-first-page",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 16105,
+          "min": 16010,
+          "max": 16200,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 390,
+          "min": 390,
+          "max": 390,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 3989.032156499994,
+          "min": 3925.9947329999995,
+          "max": 3997.7009659999967,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 305.54664149999735,
+          "min": 263.1528269999835,
+          "max": 309.5817349999852,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "bytes",
+      "unit": "B",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 17277857,
+          "min": 17277857,
+          "max": 17277857,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 17277857,
+          "min": 17277857,
+          "max": 17277857,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "pages",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 5315,
+          "min": 5210,
+          "max": 5380,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 130,
+          "min": 120,
+          "max": 150,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 581.275390625,
+          "min": 577.994140625,
+          "max": 584.556640625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 114.72802734375,
+          "min": 110.7568359375,
+          "max": 118.69921875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 581.275390625,
+          "min": 577.994140625,
+          "max": 584.556640625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 114.72802734375,
+          "min": 110.7568359375,
+          "max": 118.69921875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 377.11328125,
+          "min": 355.974609375,
+          "max": 398.251953125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 84.27490234375,
+          "min": 84.1796875,
+          "max": 84.3701171875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 516.470703125,
+          "min": 509.853515625,
+          "max": 523.087890625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 15.79248046875,
+          "min": 15.6669921875,
+          "max": 15.91796875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 581.275390625,
+          "min": 577.994140625,
+          "max": 584.556640625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 114.72802734375,
+          "min": 110.7568359375,
+          "max": 118.69921875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-paged",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 15930,
+          "min": 15780,
+          "max": 16080,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 400,
+          "min": 400,
+          "max": 400,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 3661.172126500016,
+          "min": 3612.2622129999945,
+          "max": 3720.539363000018,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 75.272907999999,
+          "min": 74.18963199999416,
+          "max": 76.23233099997742,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "bytes",
+      "unit": "B",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1978,
+          "min": 1978,
+          "max": 1978,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 1978,
+          "min": 1978,
+          "max": 1978,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "matches",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 11,
+          "min": 11,
+          "max": 11,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 11,
+          "min": 11,
+          "max": 11,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 5100,
+          "min": 5010,
+          "max": 5170,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 75,
+          "min": 70,
+          "max": 90,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 464.2421875,
+          "min": 414.029296875,
+          "max": 514.455078125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 50.50341796875,
+          "min": 50.41796875,
+          "max": 50.5888671875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 464.2421875,
+          "min": 414.029296875,
+          "max": 514.455078125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 50.50341796875,
+          "min": 50.41796875,
+          "max": 50.5888671875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 401.33203125,
+          "min": 388.634765625,
+          "max": 414.029296875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 25.00537109375,
+          "min": 24.9921875,
+          "max": 25.0185546875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 442.416015625,
+          "min": 370.376953125,
+          "max": 514.455078125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 25.20263671875,
+          "min": 25.11328125,
+          "max": 25.2919921875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 464.2421875,
+          "min": 414.029296875,
+          "max": 514.455078125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 50.50341796875,
+          "min": 50.41796875,
+          "max": 50.5888671875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-filter",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 15295,
+          "min": 15170,
+          "max": 15420,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 230,
+          "min": 230,
+          "max": 230,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "list-large-sorted",
+      "measure": "status",
+      "unit": "",
+      "level": "summary",
+      "cells": {
+        "node": "not supported",
+        "rust-unvalidated": "not supported"
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 2781.721109499995,
+          "min": 2764.778496999992,
+          "max": 2880.744473999992,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 1329.8615359999967,
+          "min": 1325.9040549999918,
+          "max": 1341.0347360000014,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "planMs",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 2.1926669999884325,
+          "min": 1.9932569999946281,
+          "max": 2.3141489999979967,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 0.9359199999744305,
+          "min": 0.8949389999906998,
+          "max": 1.156492000009166,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "filesPerSecond",
+      "unit": "1/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 3594.8993303257776,
+          "min": 3471.3248919695843,
+          "max": 3616.926278488786,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 7519.591150870221,
+          "min": 7456.9283938369135,
+          "max": 7542.023845760138,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 3545,
+          "min": 3480,
+          "max": 3680,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 2370,
+          "min": 2360,
+          "max": 2380,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 493.08203125,
+          "min": 423.01171875,
+          "max": 563.15234375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 38.43701171875,
+          "min": 37.5078125,
+          "max": 39.3662109375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 493.08203125,
+          "min": 423.01171875,
+          "max": 563.15234375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 38.43701171875,
+          "min": 37.5078125,
+          "max": 39.3662109375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 386.8095703125,
+          "min": 315.400390625,
+          "max": 458.21875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 28.31396484375,
+          "min": 28.29296875,
+          "max": 28.3349609375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 260.9072265625,
+          "min": 249.447265625,
+          "max": 272.3671875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 19.25341796875,
+          "min": 19.2099609375,
+          "max": 19.296875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 387.1962890625,
+          "min": 315.607421875,
+          "max": 458.78515625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 28.56591796875,
+          "min": 28.359375,
+          "max": 28.7724609375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "peak memory of worker",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 113.994140625,
+          "min": 112.419921875,
+          "max": 115.568359375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 11.5751953125,
+          "min": 11.568359375,
+          "max": 11.58203125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "most processes of worker",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 2195,
+          "min": 2060,
+          "max": 2330,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 3240,
+          "min": 3240,
+          "max": 3240,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-small-files",
+      "measure": "CPU of worker, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 8215,
+          "min": 8180,
+          "max": 8250,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 3805,
+          "min": 3800,
+          "max": 3810,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 2001.822434000016,
+          "min": 1818.7467400000023,
+          "max": 2718.6682460000156,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 440.14229749998776,
+          "min": 436.1754110000329,
+          "max": 452.91165699998965,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "mibPerSecond",
+      "unit": "MiB/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1023.3024690910297,
+          "min": 753.3100086828279,
+          "max": 1126.0501283427716,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 4653.045473292577,
+          "min": 4521.853143647497,
+          "max": 4695.358675319379,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 2255,
+          "min": 2080,
+          "max": 3020,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 440,
+          "min": 440,
+          "max": 460,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 325.14453125,
+          "min": 278.5732421875,
+          "max": 371.7158203125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 23.2578125,
+          "min": 22.8271484375,
+          "max": 23.6884765625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 325.14453125,
+          "min": 278.5732421875,
+          "max": 371.7158203125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 23.2578125,
+          "min": 22.8271484375,
+          "max": 23.6884765625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 224.9365234375,
+          "min": 177.451171875,
+          "max": 272.421875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 18.98779296875,
+          "min": 18.70703125,
+          "max": 19.2685546875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 173.7646484375,
+          "min": 168.34765625,
+          "max": 179.181640625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.62255859375,
+          "min": 17.4765625,
+          "max": 17.7685546875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 225.8232421875,
+          "min": 179.181640625,
+          "max": 272.46484375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 19.03857421875,
+          "min": 18.80859375,
+          "max": 19.2685546875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "peak memory of worker",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 106.76123046875,
+          "min": 106.7294921875,
+          "max": 106.79296875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 5.486328125,
+          "min": 5.404296875,
+          "max": 5.568359375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "most processes of worker",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 65,
+          "min": 40,
+          "max": 90,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 25,
+          "min": 20,
+          "max": 30,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "copy-big-file",
+      "measure": "CPU of worker, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 7050,
+          "min": 6860,
+          "max": 7240,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1135,
+          "min": 1110,
+          "max": 1160,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 60.542197000009764,
+          "min": 59.22658899999806,
+          "max": 62.27016800001729,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 5.316381500000716,
+          "min": 5.127936000004411,
+          "max": 6.487773999979254,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "planMs",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 2.0398390000264044,
+          "min": 1.9125349999958416,
+          "max": 2.4381549999816343,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 1.1288129999884404,
+          "min": 1.030592000024626,
+          "max": 1.298758999997517,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "filesPerSecond",
+      "unit": "1/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 165174.68978259893,
+          "min": 160590.5415253934,
+          "max": 168843.08498671648,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 1881003.6081342348,
+          "min": 1541360.7194134656,
+          "max": 1950102.3413691977,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 65,
+          "min": 50,
+          "max": 90,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 5,
+          "min": 0,
+          "max": 20,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 203.39111328125,
+          "min": 199.7529296875,
+          "max": 207.029296875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.92529296875,
+          "min": 17.7734375,
+          "max": 18.0771484375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 203.39111328125,
+          "min": 199.7529296875,
+          "max": 207.029296875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.92529296875,
+          "min": 17.7734375,
+          "max": 18.0771484375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 174.2060546875,
+          "min": 169.08984375,
+          "max": 179.322265625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.78466796875,
+          "min": 17.640625,
+          "max": 17.9287109375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 174.2041015625,
+          "min": 169.45703125,
+          "max": 178.951171875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.86474609375,
+          "min": 17.65234375,
+          "max": 18.0771484375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 174.3896484375,
+          "min": 169.45703125,
+          "max": 179.322265625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.92529296875,
+          "min": 17.7734375,
+          "max": 18.0771484375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "peak memory of worker",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 36.18701171875,
+          "min": 35.1845703125,
+          "max": 37.189453125,
+          "samples": 2
+        },
+        "rust-unvalidated": "-"
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "most processes of worker",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": "-"
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 25,
+          "min": 20,
+          "max": 30,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 10,
+          "min": 10,
+          "max": 10,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-within-root",
+      "measure": "CPU of worker, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 90,
+          "min": 80,
+          "max": 100,
+          "samples": 2
+        },
+        "rust-unvalidated": "-"
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 61.149063499993645,
+          "min": 60.49265800000285,
+          "max": 63.760755000053905,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 5.002922000028775,
+          "min": 4.8086699999985285,
+          "max": 5.148889000003692,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "planMs",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1.990105000018957,
+          "min": 1.8906600000336766,
+          "max": 2.6698409999953583,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 1.0472719999816036,
+          "min": 0.9540220000199042,
+          "max": 1.2524720000219531,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "filesPerSecond",
+      "unit": "1/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 163534.83742519259,
+          "min": 156836.28589390992,
+          "max": 165309.31737202767,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 1998881.7085134608,
+          "min": 1942166.5528219447,
+          "max": 2079577.0972021497,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 70,
+          "min": 50,
+          "max": 80,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 10,
+          "min": 0,
+          "max": 20,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 202.54248046875,
+          "min": 198.923828125,
+          "max": 206.1611328125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.99951171875,
+          "min": 17.84765625,
+          "max": 18.1513671875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 202.54248046875,
+          "min": 198.923828125,
+          "max": 206.1611328125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.99951171875,
+          "min": 17.84765625,
+          "max": 18.1513671875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 174.2275390625,
+          "min": 169.4609375,
+          "max": 178.994140625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.87060546875,
+          "min": 17.65625,
+          "max": 18.0849609375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 174.3720703125,
+          "min": 169.71484375,
+          "max": 179.029296875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.70263671875,
+          "min": 17.609375,
+          "max": 17.7958984375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 174.3720703125,
+          "min": 169.71484375,
+          "max": 179.029296875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.99951171875,
+          "min": 17.84765625,
+          "max": 18.1513671875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "peak memory of worker",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 34.99658203125,
+          "min": 34.0791015625,
+          "max": 35.9140625,
+          "samples": 2
+        },
+        "rust-unvalidated": "-"
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "most processes of worker",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": "-"
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 20,
+          "min": 20,
+          "max": 20,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 15,
+          "min": 10,
+          "max": 20,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "move-across-roots",
+      "measure": "CPU of worker, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 75,
+          "min": 70,
+          "max": 80,
+          "samples": 2
+        },
+        "rust-unvalidated": "-"
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 424.1286630000104,
+          "min": 416.3257659999945,
+          "max": 431.92354500002693,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 113.12934700000915,
+          "min": 107.72528499999316,
+          "max": 125.42526399996132,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "planMs",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1.8780600000027334,
+          "min": 1.7113259999314323,
+          "max": 2.2418880000477657,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 0.8795444999996107,
+          "min": 0.7021789999562316,
+          "max": 0.976710999966599,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "filesPerSecond",
+      "unit": "1/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 23578.8641929422,
+          "min": 23152.245613281804,
+          "max": 24019.651956876798,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 88394.56862936448,
+          "min": 79728.7538498072,
+          "max": 92828.7170463335,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 530,
+          "min": 510,
+          "max": 550,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 110,
+          "min": 100,
+          "max": 120,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 257.73388671875,
+          "min": 252.9267578125,
+          "max": 262.541015625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 28.64599609375,
+          "min": 28.4482421875,
+          "max": 28.84375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 257.73388671875,
+          "min": 252.9267578125,
+          "max": 262.541015625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 28.64599609375,
+          "min": 28.4482421875,
+          "max": 28.84375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 174.3916015625,
+          "min": 169.75,
+          "max": 179.033203125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 17.83349609375,
+          "min": 17.6875,
+          "max": 17.9794921875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 174.4501953125,
+          "min": 169.8125,
+          "max": 179.087890625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 18.05615234375,
+          "min": 17.88671875,
+          "max": 18.2255859375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 174.4501953125,
+          "min": 169.8125,
+          "max": 179.087890625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 18.05615234375,
+          "min": 17.88671875,
+          "max": 18.2255859375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "peak memory of worker",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 91.0224609375,
+          "min": 90.98828125,
+          "max": 91.056640625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 11.38525390625,
+          "min": 11.3388671875,
+          "max": 11.431640625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "most processes of worker",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 20,
+          "min": 20,
+          "max": 20,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 10,
+          "min": 10,
+          "max": 10,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "delete-small-files",
+      "measure": "CPU of worker, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1350,
+          "min": 1340,
+          "max": 1360,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 140,
+          "min": 100,
+          "max": 180,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 5010.256525500008,
+          "min": 4980.855631000013,
+          "max": 5069.620033000014,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 5131.3864535000175,
+          "min": 5081.850313999981,
+          "max": 5314.785226999957,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "mibPerSecond",
+      "unit": "MiB/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 204.38085193124346,
+          "min": 201.98752437745017,
+          "max": 205.5871673185617,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 199.5562350687042,
+          "min": 192.6700621500031,
+          "max": 201.50140927586634,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 7285,
+          "min": 7250,
+          "max": 7320,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 7160,
+          "min": 7100,
+          "max": 7300,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 365.5341796875,
+          "min": 360.873046875,
+          "max": 370.1953125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 167.90478515625,
+          "min": 166.9892578125,
+          "max": 168.8203125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 233.2861328125,
+          "min": 228.8017578125,
+          "max": 237.7705078125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 22.501953125,
+          "min": 22.283203125,
+          "max": 22.720703125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 201.91259765625,
+          "min": 197.337890625,
+          "max": 206.4873046875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 59.11669921875,
+          "min": 59.005859375,
+          "max": 59.2275390625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 201.62353515625,
+          "min": 197.015625,
+          "max": 206.2314453125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 59.33349609375,
+          "min": 59.2744140625,
+          "max": 59.392578125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 168.9228515625,
+          "min": 164.056640625,
+          "max": 173.7890625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 20.09521484375,
+          "min": 19.8740234375,
+          "max": 20.31640625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "peak memory of plugin-host",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 33.14111328125,
+          "min": 32.7880859375,
+          "max": 33.494140625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 39.23828125,
+          "min": 38.9580078125,
+          "max": 39.5185546875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "peak memory of worker",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 71.607421875,
+          "min": 71.15625,
+          "max": 72.05859375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 5.23291015625,
+          "min": 5.2275390625,
+          "max": 5.23828125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "peak memory of plugin-sandbox",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 106.40771484375,
+          "min": 105.8525390625,
+          "max": 106.962890625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 112.61474609375,
+          "min": 111.5732421875,
+          "max": 113.65625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "most processes of plugin-host",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "most processes of worker",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "most processes of plugin-sandbox",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 50,
+          "min": 50,
+          "max": 50,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 30,
+          "min": 30,
+          "max": 30,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "CPU of plugin-host, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "CPU of worker, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 5190,
+          "min": 5150,
+          "max": 5230,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 4335,
+          "min": 4330,
+          "max": 4340,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "checksum-big-file",
+      "measure": "CPU of plugin-sandbox, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 16275,
+          "min": 16260,
+          "max": 16290,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 16935,
+          "min": 16840,
+          "max": 17030,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 440.1738999999943,
+          "min": 431.2632159999339,
+          "max": 446.62564100002055,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 277.03659800000605,
+          "min": 275.0606689999695,
+          "max": 278.1874350000289,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "firstByteMs",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 4.54294149998168,
+          "min": 4.310475999955088,
+          "max": 4.859811999951489,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 1.6180119999917224,
+          "min": 1.5566019999678247,
+          "max": 1.724660000007134,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "mibPerSecond",
+      "unit": "MiB/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 2326.359199850288,
+          "min": 2292.747898905233,
+          "max": 2374.419987630378,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 3696.266578364156,
+          "min": 3680.9714284899087,
+          "max": 3722.8150564852785,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 820,
+          "min": 800,
+          "max": 900,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 390,
+          "min": 380,
+          "max": 400,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 243.04541015625,
+          "min": 240.80078125,
+          "max": 245.2900390625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 60.21044921875,
+          "min": 60.1572265625,
+          "max": 60.263671875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 209.90625,
+          "min": 207.306640625,
+          "max": 212.505859375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 20.97216796875,
+          "min": 20.7451171875,
+          "max": 21.19921875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 197.63720703125,
+          "min": 196.67578125,
+          "max": 198.5986328125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 60.21044921875,
+          "min": 60.1572265625,
+          "max": 60.263671875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 243.04541015625,
+          "min": 240.80078125,
+          "max": 245.2900390625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 59.91552734375,
+          "min": 59.673828125,
+          "max": 60.1572265625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 209.90625,
+          "min": 207.306640625,
+          "max": 212.505859375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 20.97216796875,
+          "min": 20.7451171875,
+          "max": 21.19921875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "peak memory of plugin-host",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 33.13916015625,
+          "min": 32.7841796875,
+          "max": 33.494140625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 39.23828125,
+          "min": 38.9580078125,
+          "max": 39.5185546875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "most processes of plugin-host",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 2550,
+          "min": 2520,
+          "max": 2580,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1170,
+          "min": 1160,
+          "max": 1180,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "download-big-file",
+      "measure": "CPU of plugin-host, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 717.3283415000187,
+          "min": 698.5477560000145,
+          "max": 799.4573229999805,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 137.35347800000454,
+          "min": 135.86146300000837,
+          "max": 138.5900959999999,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "mibPerSecond",
+      "unit": "MiB/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 713.7597009251234,
+          "min": 640.4344362982494,
+          "max": 732.9491729123662,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 3727.6234021045,
+          "min": 3694.3476826800115,
+          "max": 3768.5447270648665,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 1080,
+          "min": 1030,
+          "max": 1100,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 205,
+          "min": 200,
+          "max": 210,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 222.44287109375,
+          "min": 219.275390625,
+          "max": 225.6103515625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 66.25146484375,
+          "min": 65.646484375,
+          "max": 66.8564453125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 189.3037109375,
+          "min": 185.78125,
+          "max": 192.826171875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 27.01318359375,
+          "min": 26.1279296875,
+          "max": 27.8984375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 221.88037109375,
+          "min": 218.572265625,
+          "max": 225.1884765625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 62.12646484375,
+          "min": 60.8759765625,
+          "max": 63.376953125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 217.9248046875,
+          "min": 214.8896484375,
+          "max": 220.9599609375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 63.78662109375,
+          "min": 62.982421875,
+          "max": 64.5908203125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 189.3037109375,
+          "min": 185.78125,
+          "max": 192.826171875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 27.01318359375,
+          "min": 26.1279296875,
+          "max": 27.8984375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "peak memory of plugin-host",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 33.13916015625,
+          "min": 32.7841796875,
+          "max": 33.494140625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 39.23828125,
+          "min": 38.9580078125,
+          "max": 39.5185546875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "most processes of plugin-host",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 3205,
+          "min": 3190,
+          "max": 3220,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 615,
+          "min": 610,
+          "max": 620,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-put",
+      "measure": "CPU of plugin-host, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 25,
+          "min": 20,
+          "max": 30,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 729.9228739999817,
+          "min": 723.3745200000121,
+          "max": 820.9012909999874,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 140.1457459999947,
+          "min": 139.82351800001925,
+          "max": 169.16480100003537,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "mibPerSecond",
+      "unit": "MiB/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 701.444181043835,
+          "min": 623.7047080000364,
+          "max": 707.7937995382964,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 3653.3464623847885,
+          "min": 3026.634364674321,
+          "max": 3661.7588179974814,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 1060,
+          "min": 1030,
+          "max": 1150,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 210,
+          "min": 200,
+          "max": 230,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 220.4091796875,
+          "min": 217.4951171875,
+          "max": 223.3232421875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 63.77490234375,
+          "min": 62.935546875,
+          "max": 64.6142578125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 191.78076171875,
+          "min": 188.3779296875,
+          "max": 195.18359375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 26.77294921875,
+          "min": 26.6982421875,
+          "max": 26.84765625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 219.1728515625,
+          "min": 216.5732421875,
+          "max": 221.7724609375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 62.23779296875,
+          "min": 59.861328125,
+          "max": 64.6142578125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 220.4091796875,
+          "min": 217.4951171875,
+          "max": 223.3232421875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 59.76416015625,
+          "min": 59.6318359375,
+          "max": 59.896484375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 191.78076171875,
+          "min": 188.3779296875,
+          "max": 195.18359375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 26.77294921875,
+          "min": 26.6982421875,
+          "max": 26.84765625,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "peak memory of plugin-host",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 28.62841796875,
+          "min": 28.1396484375,
+          "max": 29.1171875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 37.669921875,
+          "min": 36.3818359375,
+          "max": 38.9580078125,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "most processes of plugin-host",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 3225,
+          "min": 3210,
+          "max": 3240,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 635,
+          "min": 620,
+          "max": 650,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "upload-job",
+      "measure": "CPU of plugin-host, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 20,
+          "min": 20,
+          "max": 20,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "ms",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 5723.455233000015,
+          "min": 5666.503323000012,
+          "max": 5757.193602000014,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 372.25735049997456,
+          "min": 361.78535999997985,
+          "max": 384.5090670000063,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "submitMs",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 312.076258499932,
+          "min": 298.93975700001465,
+          "max": 334.7984099999885,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 156.14639300000272,
+          "min": 146.56857599999057,
+          "max": 162.7969939999748,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "jobsPerSecond",
+      "unit": "1/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 34.94393112679303,
+          "min": 34.73914789499544,
+          "max": 35.29513504178343,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 537.3227921444709,
+          "min": 520.1437811608139,
+          "max": 552.81396682279,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "eventsPerSecond",
+      "unit": "1/s",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 209.66358676075822,
+          "min": 208.4348873699726,
+          "max": 211.7708102507006,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 3223.936752866826,
+          "min": 3120.8626869648833,
+          "max": 3316.88380093674,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "CPU per repetition",
+      "unit": "ms",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 12870,
+          "min": 12820,
+          "max": 12990,
+          "samples": 6
+        },
+        "rust-unvalidated": {
+          "median": 1045,
+          "min": 1010,
+          "max": 1070,
+          "samples": 6
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 320.85302734375,
+          "min": 316.482421875,
+          "max": 325.2236328125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 67.76318359375,
+          "min": 66.80859375,
+          "max": 68.7177734375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory without plugin processes",
+      "unit": "MiB",
+      "level": "summary",
+      "cells": {
+        "node": {
+          "median": 297.60888671875,
+          "min": 292.6748046875,
+          "max": 302.54296875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 33.212890625,
+          "min": 32.5283203125,
+          "max": 33.8974609375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "idle memory before",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 239.279296875,
+          "min": 235.4892578125,
+          "max": 243.0693359375,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 62.20947265625,
+          "min": 62.0380859375,
+          "max": 62.380859375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "idle memory after",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 267.8994140625,
+          "min": 263.1416015625,
+          "max": 272.6572265625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 60.47314453125,
+          "min": 58.541015625,
+          "max": 62.4052734375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory of server",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 239.27099609375,
+          "min": 234.0244140625,
+          "max": 244.517578125,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 28.58935546875,
+          "min": 28.2919921875,
+          "max": 28.88671875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory of plugin-host",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 28.62841796875,
+          "min": 28.1396484375,
+          "max": 29.1171875,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 34.6513671875,
+          "min": 34.3818359375,
+          "max": 34.9208984375,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory of worker",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 65.13427734375,
+          "min": 64.681640625,
+          "max": 65.5869140625,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 4.94189453125,
+          "min": 4.2783203125,
+          "max": 5.60546875,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "peak memory of starting-or-exiting",
+      "unit": "MiB",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "most processes of server",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "most processes of plugin-host",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "most processes of worker",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 2,
+          "min": 2,
+          "max": 2,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1.5,
+          "min": 1,
+          "max": 2,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "most processes of starting-or-exiting",
+      "unit": "count",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1,
+          "min": 1,
+          "max": 1,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "CPU of server, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 2470,
+          "min": 2440,
+          "max": 2500,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 1855,
+          "min": 1820,
+          "max": 1890,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "CPU of plugin-host, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "CPU of worker, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 6300,
+          "min": 6230,
+          "max": 6370,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        }
+      }
+    },
+    {
+      "scenario": "many-jobs",
+      "measure": "CPU of starting-or-exiting, all repetitions",
+      "unit": "ms",
+      "level": "detail",
+      "cells": {
+        "node": {
+          "median": 210,
+          "min": 210,
+          "max": 210,
+          "samples": 2
+        },
+        "rust-unvalidated": {
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "samples": 2
+        }
+      }
+    }
+  ],
+  "problems": []
+}

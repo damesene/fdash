@@ -1,17 +1,12 @@
-import { ListPluginsResponseSchema } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { type TestedCore, useTestedCore } from "../harness/core.ts";
-import { runCommand, sendCommand } from "../harness/plugins.ts";
+import { pluginOf, runCommand, sendCommand } from "../harness/plugins.ts";
 import { inMedia, refusal } from "../harness/requests.ts";
 
 const answerOf = async (core: TestedCore, name: string) =>
   (await runCommand(core, "message", `tasks.${name}`)).text;
 
-async function statusOf(core: TestedCore, id: string) {
-  const response = await core.request("/plugins");
-  const { plugins } = ListPluginsResponseSchema.parse(await response.json());
-  return plugins.find((plugin) => plugin.id === id)?.status;
-}
+const statusOf = async (core: TestedCore, id: string) => (await pluginOf(core, id))?.status;
 
 describe("a plugin's process", { timeout: 60_000 }, () => {
   const core = useTestedCore({ plugins: true, settings: { plugins: { callTimeoutSeconds: 2 } } });

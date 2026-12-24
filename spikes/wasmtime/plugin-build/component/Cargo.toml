@@ -1,0 +1,12 @@
+# Makes a component of a core module that `wit-bindgen` built, so that nobody has to install `wasm-tools`.
+[workspace]
+
+[package]
+name = "fdash-make-component"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[dependencies]
+wit-component = "0.264.0"

@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import { useState } from "react";
 import { failureText } from "../errors/error-text.ts";
 import type { SettingsDraft } from "../settings/settings-draft.ts";
-import type { SettingsPatch, useSaveSettings } from "../settings/use-settings.ts";
+import type { SaveSettings, SettingsPatch } from "../settings/use-settings.ts";
 import type { PostMessage } from "./use-status-messages.ts";
 
 /** A page the settings dialog gives way to; it comes back with its edits when the page closes. */
@@ -26,7 +26,7 @@ export type ShellDialog = "settings" | "about" | SettingsPage;
  */
 export function useShellDialogActions(options: {
   readonly t: TFunction;
-  readonly save: ReturnType<typeof useSaveSettings>;
+  readonly save: SaveSettings;
   readonly saveDeviceSettings: (settings: DeviceSettings) => void;
   readonly setNotice: PostMessage;
   /** Choosing files (the plugins page's package) and the desktop app's version (About). */
@@ -49,7 +49,7 @@ export function useShellDialogActions(options: {
       setNotice(t("settings.saved"));
       return;
     }
-    save.mutate(patch, {
+    save(patch, {
       onSuccess: ({ outcome }) => {
         closeSettings();
         setNotice(outcome === "saved" ? t("settings.saved") : t("settings.conflictRetried"));
@@ -60,7 +60,7 @@ export function useShellDialogActions(options: {
 
   /** Stores a page's settings, then closes it with its notice (or says why it could not). */
   const savePage = (patch: SettingsPatch, saved: string) => {
-    save.mutate(patch, {
+    save(patch, {
       onSuccess: ({ outcome }) => {
         closePage();
         setNotice(outcome === "saved" ? saved : t("settings.conflictRetried"));

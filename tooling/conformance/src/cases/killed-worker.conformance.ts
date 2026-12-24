@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isRunning, useTestedCore } from "../harness/core.ts";
+import { useTestedCore } from "../harness/core.ts";
 import { runCommand } from "../harness/plugins.ts";
+import { isRunning } from "../harness/processes.ts";
 import { getJob } from "../harness/requests.ts";
 
 /** The system kills a worker when memory runs out, and its plugin in an endless loop does not hear of it. */

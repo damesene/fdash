@@ -8,7 +8,8 @@ import { runPlan } from "../test-support/execute-plan.ts";
 import { type LocalRoots, localRoots } from "../test-support/local-plan.ts";
 
 /** What a job may ask of the disk for one small file, on real folders. */
-describe("filesystem calls of a job", () => {
+// The calls are counted, not timed: on a busy machine a case took over the usual 5 s.
+describe("filesystem calls of a job", { timeout: 30_000 }, () => {
   let local: LocalRoots | undefined;
 
   afterEach(() => {

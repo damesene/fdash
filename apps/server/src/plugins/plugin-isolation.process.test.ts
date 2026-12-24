@@ -82,7 +82,6 @@ describe.each(TEST_PLUGIN_RUNTIMES)("%s plugins in real host processes", (runtim
       OWNER_IDENTITY,
     );
   const echoed = { type: "showMessage", level: "info", text: "selected 0" };
-  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   it("keeps the server, the API and a running job working while a plugin hangs", async () => {
     const core = await start();
@@ -111,12 +110,17 @@ describe.each(TEST_PLUGIN_RUNTIMES)("%s plugins in real host processes", (runtim
     for (let crash = 1; crash <= 3; crash += 1) {
       const crashed = await call(core, "crashy", "crash");
       expect(crashed.ok).toBe(false);
-      await sleep(200);
-      if (crash < 3) expect(unwrap(await call(core, "crashy", "echo"))).toEqual(echoed);
+      if (crash === 3) break;
+      // The call is answered before the process has ended, and the next start waits for the backoff.
+      await expect.poll(() => core.pluginHosts.isActive("crashy"), { timeout: 10_000 }).toBe(false);
+      await expect
+        .poll(() => call(core, "crashy", "echo"), { timeout: 10_000 })
+        .toMatchObject({ ok: true, value: echoed });
     }
-    const [crashy] = (await plugins()).filter((plugin) => plugin.id === "crashy");
-    expect(crashy).toMatchObject({ status: "autoDisabled" });
-    expect(crashy?.reason).toMatch(/^Disabled after 3 failures within 10 minutes/);
+    const crashy = async () => (await plugins()).find((plugin) => plugin.id === "crashy");
+    // The end of the process is counted, and the change stored, after the call was answered.
+    await expect.poll(async () => (await crashy())?.status, { timeout: 10_000 }).toBe("autoDisabled");
+    expect((await crashy())?.reason).toMatch(/^Disabled after 3 failures within 10 minutes/);
     const refused = await call(core, "crashy", "echo");
     expect(refused.ok ? undefined : refused.error.code).toBe("PLUGIN_ERROR");
     expect(unwrap(await call(core, "steady", "echo"))).toEqual(echoed);

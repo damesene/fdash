@@ -28,18 +28,18 @@ interface kv {
     user,
   }
 
-  get: func(call: call-id, scope: kv-scope, key: string) -> result<option<json>, plugin-error>;
-  set: func(call: call-id, scope: kv-scope, key: string, value: json) -> result<_, plugin-error>;
-  delete: func(call: call-id, scope: kv-scope, key: string) -> result<_, plugin-error>;
+  get: async func(call: call-id, scope: kv-scope, key: string) -> result<option<json>, plugin-error>;
+  set: async func(call: call-id, scope: kv-scope, key: string, value: json) -> result<_, plugin-error>;
+  delete: async func(call: call-id, scope: kv-scope, key: string) -> result<_, plugin-error>;
   /// Keys in the scope, sorted, optionally only those starting with `prefix`.
-  %list: func(call: call-id, scope: kv-scope, prefix: option<string>) -> result<list<string>, plugin-error>;
+  %list: async func(call: call-id, scope: kv-scope, prefix: option<string>) -> result<list<string>, plugin-error>;
 }
 
 /// The plugin's settings (manifest `contributes.settings`), secrets included; server side only.
 interface settings {
   use types.{call-id, json, plugin-error};
 
-  get: func(call: call-id) -> result<json, plugin-error>;
+  get: async func(call: call-id) -> result<json, plugin-error>;
 }
 
 /// The file a VFS provider opened (plugin host and plan jobs). It is read at any offset through
@@ -48,7 +48,7 @@ interface source {
   use types.{call-id, mount-id, plugin-error, stream-id};
 
   /// Up to `length` bytes from `offset` on a new stream; fewer only at the end of the file.
-  read: func(call: call-id, mount: mount-id, offset: u64, length: u64) -> result<stream-id, plugin-error>;
+  read: async func(call: call-id, mount: mount-id, offset: u64, length: u64) -> result<stream-id, plugin-error>;
 }
 
 /// Read-only files: anything the plugin's `fs` permission allows in a task, only the inputs (and
@@ -56,10 +56,10 @@ interface source {
 interface files {
   use types.{call-id, entry, listing, plugin-error, stream-id, vfs-path};
 
-  stat: func(call: call-id, path: vfs-path) -> result<entry, plugin-error>;
-  list-dir: func(call: call-id, path: vfs-path, cursor: option<string>) -> result<listing, plugin-error>;
+  stat: async func(call: call-id, path: vfs-path) -> result<entry, plugin-error>;
+  list-dir: async func(call: call-id, path: vfs-path, cursor: option<string>) -> result<listing, plugin-error>;
   /// The file's bytes from `offset` (default 0), at most `length` (default: to the end).
-  read: func(call: call-id, path: vfs-path, offset: option<u64>, length: option<u64>) -> result<stream-id, plugin-error>;
+  read: async func(call: call-id, path: vfs-path, offset: option<u64>, length: option<u64>) -> result<stream-id, plugin-error>;
 }
 
 /// Writing the declared outputs of a plugin operation (plan jobs only).
@@ -74,10 +74,10 @@ interface outputs {
   }
 
   /// Creates a directory below a directory output.
-  mkdir: func(call: call-id, path: vfs-path) -> result<_, plugin-error>;
+  mkdir: async func(call: call-id, path: vfs-path) -> result<_, plugin-error>;
   /// Starts one output file. `stream` is a stream the plugin opened with `bytes.open` for this
   /// call; the core writes it into a partial file and resolves conflicts first.
-  begin: func(call: call-id, path: vfs-path, %stream: stream-id, mtime-ms: option<time-ms>) -> result<output-decision, plugin-error>;
+  begin: async func(call: call-id, path: vfs-path, %stream: stream-id, mtime-ms: option<time-ms>) -> result<output-decision, plugin-error>;
 }
 
 /// Progress and questions of a task or an operation (jobs only).
@@ -122,7 +122,7 @@ interface job {
   /// One-way; the host throttles and doubles as the heartbeat.
   progress: func(call: call-id, update: progress-update);
   /// Fails with `cancelled` when the job is cancelled while waiting.
-  ask: func(call: call-id, question: question) -> result<answer, plugin-error>;
+  ask: async func(call: call-id, question: question) -> result<answer, plugin-error>;
 }
 
 /// HTTP for tasks, limited to the manifest's `permissions.network` hosts.
@@ -154,7 +154,7 @@ interface http {
     body: stream-id,
   }
 
-  fetch: func(call: call-id, request: http-request) -> result<http-response, plugin-error>;
+  fetch: async func(call: call-id, request: http-request) -> result<http-response, plugin-error>;
 }
 
 /// @local
@@ -165,15 +165,15 @@ interface bytes {
   use types.{call-id, plugin-error, stream-id};
 
   /// Opens an outgoing stream for the call `call` (a `vfs.read` result, an output, a request body).
-  open: func(call: call-id) -> result<stream-id, plugin-error>;
+  open: async func(call: call-id) -> result<stream-id, plugin-error>;
   /// The next chunk of an incoming stream, at most `max-bytes`; empty at the end.
-  read: func(%stream: stream-id, max-bytes: u32) -> result<list<u8>, plugin-error>;
+  read: async func(%stream: stream-id, max-bytes: u32) -> result<list<u8>, plugin-error>;
   /// Stops reading an incoming stream; its remaining bytes are dropped.
   cancel: func(%stream: stream-id);
   /// Appends to an outgoing stream; waits while the reader is behind.
-  write: func(%stream: stream-id, data: list<u8>) -> result<_, plugin-error>;
+  write: async func(%stream: stream-id, data: list<u8>) -> result<_, plugin-error>;
   /// Ends an outgoing stream normally.
-  finish: func(%stream: stream-id) -> result<_, plugin-error>;
+  finish: async func(%stream: stream-id) -> result<_, plugin-error>;
   /// Ends an outgoing stream as failed.
   abort: func(%stream: stream-id);
 }

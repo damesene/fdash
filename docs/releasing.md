@@ -22,7 +22,8 @@ headers and the web bundle carries as its build id; About shows it as the core v
 outside a release keep their own ids (CI the commit SHA, the preview `git describe`, a plain
 `docker build` `dev`).
 
-The server code in the image and in the desktop app is the `tsc` output bundled into one file per
+Both lines ship the core in Rust, the release build of `rust/`, and nothing of the core on Node, which stays in the
+repository for now. The plugin host and the desktop app's main process are the `tsc` output bundled into one file per
 process (docs/architecture.md "Runtime bundles"), not minified; the web bundle is minified by
 Vite; nothing is obfuscated.
 
@@ -33,8 +34,23 @@ Published only when the owner publishes a release, never when the draft is creat
 - Docker Hub `damson/fdash`
 - GHCR `ghcr.io/fdash-app/fdash`
 
-Each for `linux/amd64` and `linux/arm64` (arm64 built under QEMU emulation, so the publish job
-takes much longer than CI's image build), with SBOM and provenance attestations. Tags:
+Each for `linux/amd64` and `linux/arm64`, with SBOM and provenance attestations. It is what
+`docker build .` makes. The Node in it, that of the base image, runs plugin hosts and the health check.
+
+`.github/workflows/image.yml` builds each platform on a GitHub runner of that kind (`ubuntu-24.04-arm` for arm64,
+[free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)) and
+runs `tooling/docker/check-image.sh` there. Nothing is compiled or checked under emulation. To publish, the
+checked layers are pushed to GHCR by digest, without a tag; only when both platforms are there,
+`tooling/docker/publish-tags.sh` joins them under the tags and copies them to Docker Hub.
+
+A push to `dev`, or to a branch `ci/<name>`, that touches the core (`rust/`), the image or its check is a dry run:
+both platforms are built and checked as for a tag, and nothing is pushed.
+
+The size budgets stand in `check-image.sh`, one per platform, for the unpacked size (the bytes of `docker export`). Docker's
+own figure is the compressed size on some versions. When a new base image exceeds one, set it anew from the
+size that the dry run prints for both platforms.
+
+Tags:
 
 | Release                     | Image tags               |
 | --------------------------- | ------------------------ |
@@ -81,8 +97,8 @@ publish.
    git push origin v0.9.0
    ```
 
-7. The **Release** workflow builds the image for amd64, runs `tooling/docker/check-image.sh` on it
-   (size budget, licence texts, hardened start, PUID/PGID, `--user`, clean stop; the image's
+7. The **Release** workflow builds the image for amd64 and arm64, runs `tooling/docker/check-image.sh` on both
+   (size budget, licence texts, hardened start, jobs, a plugin, PUID/PGID, `--user`, clean stop; the image's
    staging already checked the build id and the licence texts with `release check-stage`) and then creates a **draft**
    release `fdash 0.9.0` (marked pre-release when the version has a `-`). If the image check
    fails, no draft appears: fix, delete the tag (`git push origin :v0.9.0`, `git tag -d v0.9.0`)
@@ -92,8 +108,23 @@ publish.
    grouped into Features, Fixes and Other changes, then the API version and the image names. Edit
    them: they are a draft written from commit subjects.
 9. **Publish** the release. That starts the `publish-image` job: it checks the tag against
-   `package.json` again, builds amd64 and arm64, pushes both registries with the tags above and
-   syncs the Docker Hub overview.
+   `package.json` again, builds and checks amd64 and arm64 again, publishes them in both registries with the
+   tags above and syncs the Docker Hub overview. When one platform fails, no tag appears: run the failed jobs again.
+
+### Building the image by hand
+
+`docker build -t fdash:local .` builds the image for this machine, `tooling/docker/check-image.sh fdash:local` checks it.
+The arm64 image on an amd64 machine, slow because everything runs under emulation:
+
+```sh
+docker run --privileged --rm tonistiigi/binfmt --install arm64   # until the next restart
+docker build --platform linux/arm64 -t fdash:arm64 .
+tooling/docker/check-image.sh fdash:arm64
+```
+
+`pnpm build:rust` builds the same executable for this machine, on Windows with the C runtime linked in,
+into `rust/target/ship/release`. The licence texts of its crates come from `cargo-about` 0.9.3 with
+`rust/about.toml`; the image build and the packaging of the desktop app run it.
 
 ## Verifying the published image
 
@@ -104,8 +135,8 @@ docker run --rm --entrypoint node damson/fdash:0.9.0 -e "console.log(process.env
 docker buildx imagetools inspect ghcr.io/fdash-app/fdash:0.9.0   # lists linux/amd64 and linux/arm64
 ```
 
-`check-image.sh` takes an optional second argument, a file to append a Markdown summary to. On an
-arm64 host, the same `check-image.sh` run verifies the arm64 image.
+`check-image.sh` takes an optional second argument, a file to append a Markdown summary to. It checks
+the image of the platform that Docker pulled; with emulation set up, also one of another platform.
 
 ## Desktop line
 
@@ -115,12 +146,13 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
 
 1. Set `version` in `apps/desktop/package.json`, commit, push, wait for CI.
 2. Tag and push: `git tag desktop-v0.1.0 && git push origin desktop-v0.1.0`.
-3. The workflow's `desktop-build` job checks the tag and builds on three runners, unsigned:
-   Linux (AppImage and deb), macOS (dmg) and Windows (NSIS, **experimental**: `continue-on-error`,
+3. The workflow's `desktop-build` job checks the tag and builds on two runners, unsigned:
+   Linux (AppImage and deb) and Windows (NSIS, **experimental**: for a tag `continue-on-error`,
    a failed Windows build is left out of the draft). Each build installs the workspace and runs
-   `tooling/desktop/package-desktop.mjs`: it builds, stages the bundled runtime
+   `tooling/desktop/package-desktop.mjs`: it builds, stages the core and the bundled runtime
    (`tooling/desktop/stage-desktop.mjs`, as the Docker image does) and runs electron-builder (`apps/desktop/electron-builder.config.cjs`,
-   app id `io.github.fdash-app.fdash`).
+   app id `io.github.fdash-app.fdash`). Then it tests the unpacked app: plugins cannot leave their sandbox on the Node
+   it brings, and the desktop end-to-end tests pass.
 4. `desktop-draft` creates a **draft pre-release** "fdash desktop <version> (preview)" with the
    files and generated notes that name the embedded core version
    (`node tooling/release/src/cli.ts notes desktop-v<version> --to HEAD` previews them).
@@ -129,9 +161,13 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
 
 Files are named `fdash-desktop-<desktop>-core-<core>-<os>-<arch>.<ext>`, for example
 `fdash-desktop-0.1.0-core-0.9.0-linux-x64.AppImage` (`<arch>` in Node's names: `x64`, `arm64`;
-each runner builds its own architecture, so macOS on `macos-latest` gives `arm64`).
+each runner builds its own architecture).
 
-To build locally, after `pnpm install`:
+A push to `dev`, or to a branch `ci/<name>`, that touches the core, the app or its packaging is a dry run: the same job on
+both systems, with the files as workflow artifacts and no release. In a dry run a failure on Windows fails the run.
+
+To build locally, after `pnpm install` and with the Rust toolchain (`cargo-about` is built into `.test-tmp/cargo-about` the
+first time):
 
 ```sh
 pnpm --filter @fdash-app/desktop package:local --linux AppImage deb
@@ -139,30 +175,83 @@ pnpm --filter @fdash-app/desktop package:local --linux AppImage deb
 
 It runs `tooling/desktop/package-desktop.mjs`, the same script as the workflow: `pnpm build` with
 `VITE_FDASH_BUILD` set to the root version (otherwise the app suggests a reload on every start, and
-the staging's `check-stage` refuses the tree), the staging, electron-builder, and the AppImage's
-size budget (170 MB; 149 MB measured before the runtime was bundled). On Windows, `--win dir` makes
+the staging's `check-stage` refuses the tree), the release build of the core, the staging, electron-builder, and the
+size budgets below. On Windows, `--win dir` makes
 only the unpacked app (`win-unpacked/fdash.exe`), no installer. Output in
 `apps/desktop/release/`; `FDASH_DESKTOP_EXECUTABLE=apps/desktop/release/linux-unpacked/fdash-desktop
 xvfb-run -a pnpm test:e2e:desktop` tests the packaged app.
 
-The macOS job runs on `macos-latest`, which public repositories get for free. In the first dry run
-(run 51370655728) no macOS runner picked the job up for 15 minutes and it ended as cancelled
-without a step; the workflow itself had no error. `timeout-minutes` counts only from the job's
-start, not its time in the queue: re-run the job when this happens.
+### Source map of the web app
+
+The desktop packages leave out the source map of the web build (`apps/web/dist/assets/*.js.map`, 5.4 MB); the Docker
+images keep it. To read a stack trace of a released app, build the map again from its tag: check out
+`desktop-v<version>`, `pnpm install --frozen-lockfile`, then `VITE_FDASH_BUILD=<root version> pnpm build`. It belongs to the
+release when the script beside it has the same name (`index-<hash>.js`) as in the app's `resources/core/apps/web/dist/assets`.
+
+The Linux files need glibc 2.34 or newer (Ubuntu 22.04, Debian 12, RHEL 9): the core is linked on Ubuntu 24.04, and Electron
+itself needs 2.25. So the runner of the workflow is `ubuntu-24.04`, not `ubuntu-latest`.
+
+### Sizes
+
+Measured on 2026-12-24, in MB of 1,000,000 bytes. "Before" is the last build with the Node core.
+
+| What                       | Before       | Now   | Budget | Where the budget is                   |
+| -------------------------- | ------------ | ----- | ------ | ------------------------------------- |
+| AppImage                   | 141.4        | 199.4 | 220    | `tooling/desktop/package-desktop.mjs` |
+| deb                        | 112.7        | 154.7 | 172    | the same                              |
+| Windows installer          | 134.0        | 166.2 | 183    | the same                              |
+| Windows as a 7z archive    | 110.7        | 139.1 | 153    | the same                              |
+| App unpacked, Linux        | 321.4        | 491.1 |        |                                       |
+| App unpacked, Windows      | 410.1        | 527.9 |        |                                       |
+| `resources/core`, Linux    | 23.2         | 38.9  | 50     | `tooling/release/src/staged-shape.ts` |
+| `resources/core`, Windows  | 23.2         | 40.3  | 50     | the same                              |
+| `/app` of the image, amd64 | 30.3         | 44.2  | 50     | the same                              |
+| Image unpacked, amd64      | 287.1        | 301.0 | 320    | `tooling/docker/check-image.sh`       |
+| Image unpacked, arm64      | not measured | 321   | 340    | the same                              |
+
+The Node for plugins makes most of the difference (ADR-0041): 153.9 MB unpacked on Linux and 100.7 MB on Windows. The
+installer is that of the runs 51632910940 and 51640048615 on GitHub. A 7z archive is not released; it is
+what a machine can measure on which no part of an installer may run, as electron-builder does to make the uninstaller.
+
+### Node of the desktop app
+
+The package brings the official Node for JavaScript plugins (ADR-0041), staged by
+`tooling/desktop/stage-node.mjs`. Its version is the one in `.node-version`. To change it:
+
+1. Write the version into `.node-version`. CI and the desktop app follow it; `pnpm check` fails until step 2 is done.
+2. Take `SHASUMS256.txt` and `SHASUMS256.txt.sig` from `https://nodejs.org/dist/v<version>/`, check the signature
+   (`gpg --verify`, keys from https://github.com/nodejs/release-keys) and copy the lines of `linux-x64.tar.gz` and
+   `win-x64.zip` into `tooling/desktop/node-files.sha256`.
+3. Run `pnpm test:conformance --core rust --node <the new executable> intruder` on both systems.
+
+The Linux package also brings Debian's `libatomic.so.1`, pinned in `stage-node.mjs`; staging it needs `dpkg-deb`.
+
+### Runners and signing
 
 desktop-v0.1.0 is built on Electron 46.0.0-beta.7 and published as a **pre-release** (owner
 decision 2026-12-23); say so in its notes and move to a stable 46.x when it exists.
 
-**Unsigned files.** The macOS dmg is signed ad hoc (`identity: "-"` in the electron-builder
+**Unsigned files.** Windows SmartScreen warns about the unsigned installer (More info, Run anyway).
+
+**macOS.** The first release has no macOS package (owner, 2026-12-24), so the workflow does not build one; the `mac`
+settings of `electron-builder.config.cjs` stay. A dmg needs a core that runs
+on macOS, which the Rust core does not yet. After that, to bring it back:
+
+- in `release.yml`, a matrix entry of `desktop-build` (`os: macos`, `runner: macos-latest`, `targets: --mac dmg`,
+  `experimental: false`), `fdash-desktop-*.dmg` among its uploaded files and `*.dmg` in the check of `desktop-draft`;
+- in the README, the download and how to open an app that is not notarised (below).
+
+In two dry runs (the first was 51370655728) no macOS runner picked the job up and it ended as cancelled without a step, which
+marks the whole run as failed. `timeout-minutes` counts only from the job's start, not its time in the queue. `macos-latest`
+builds for `arm64`. The dmg is signed ad hoc (`identity: "-"` in the electron-builder
 config, no hardened runtime, no notarisation): without any signature, Apple Silicon reports a
 downloaded app as "damaged" with no way past it; with the ad-hoc signature Gatekeeper only warns.
 Users open it the first time with a right click on the app, Open (on macOS 15 and later: open it
 once, then System Settings, Privacy & Security, Open Anyway), or remove the quarantine flag:
 `xattr -dr com.apple.quarantine /Applications/fdash.app`. This could not be verified on the Linux
-build machine; check it on a Mac before publishing the draft. Windows SmartScreen warns about the
-unsigned installer (More info, Run anyway).
+build machine; check it on a Mac before publishing the draft.
 
-Not covered yet: signing with a developer identity and notarisation, Electron fuses (M6-28),
+Not covered yet: signing with a developer identity and notarisation, the other Electron fuses (M6-28),
 auto-update, and builds for a second architecture per OS.
 
 ## Before the first release (owner)

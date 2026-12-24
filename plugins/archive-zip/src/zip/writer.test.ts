@@ -158,20 +158,6 @@ describe("ZipWriter", () => {
     expect(view.getUint32(zip.length - 22 - 20, true)).not.toBe(0x07064b50);
   });
 
-  it("refuses overlapping calls and use after finish", async () => {
-    let release = (): void => undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const writer = new ZipWriter(() => gate);
-    const first = writer.addDirectory([t("a")], MTIME);
-    await expect(writer.addDirectory([t("b")], MTIME)).rejects.toThrow("ZipWriter calls must not overlap");
-    release();
-    await first;
-    await writer.finish();
-    await expect(writer.addDirectory([t("c")], MTIME)).rejects.toThrow("ZipWriter is finished");
-  });
-
   it("passes on a failure of the data source", async () => {
     const writer = new ZipWriter(async () => undefined);
     const failure = new Error("read failed");

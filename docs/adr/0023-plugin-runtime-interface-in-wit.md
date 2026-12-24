@@ -48,21 +48,21 @@ signatures and type bodies with the generator's model, and builds a Rust guest w
 
 **Conventions** (the generator rejects anything else with the file and line):
 
-| WIT                          | JSON on the wire and TypeScript                                                                                                                                                                                                                      |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| names                        | kebab-case WIT becomes camelCase for fields, parameters, functions, enum values and variant tags; PascalCase for types. Names that are WIT keywords are written `%name`.                                                                             |
-| `bool`, `string`, `f64`      | boolean, string, number. `f32` and `char` are rejected.                                                                                                                                                                                              |
-| `u8` to `u32`, `s8` to `s32` | integer with the type's range.                                                                                                                                                                                                                       |
-| `u64`, `s64`                 | a JSON number and TypeScript `number`, limited to the safe integers (`z.int()`); sizes and offsets above 2^53 are refused at the boundary. The Wasm loader converts to and from `bigint`.                                                            |
-| `record`                     | object; an `option<T>` field may be absent (`field?: T`), `null` is not accepted for it. Unknown fields are stripped, so added fields stay compatible on the wire.                                                                                   |
-| `enum`                       | string union of the camelCase case names.                                                                                                                                                                                                            |
-| `variant`                    | `{ tag, val }` (`val` absent for a case without payload): the shape `jco` gives JavaScript and Rust's adjacently tagged serde form.                                                                                                                  |
-| `option<T>` outside a field  | `T` or `null` (results, list elements, payloads). `option<option<T>>` is rejected.                                                                                                                                                                   |
-| `list<T>`                    | array. `list<u8>` (bytes) only in `@local` interfaces; elsewhere a `stream-id`.                                                                                                                                                                      |
-| `type json = string`         | the one special alias: an embedded JSON value on the wire and in TypeScript (`JsonValue`), JSON text inside a Wasm component.                                                                                                                        |
-| functions                    | a request returns `result<T, plugin-error>` or `result<_, plugin-error>` (`null` result); a function with no result is a one-way notification. Any other return type is rejected.                                                                    |
-| parameters                   | named parameters on the wire (`params` lists their order); positional in TypeScript, a trailing `option` parameter is optional.                                                                                                                      |
-| rejected                     | `tuple`, `flags`, `resource`, `own`, `borrow`, `future`, `stream`, `async`, feature gates (`@since`, `@unstable`), recursive types (WIT has none), `result` outside a return type, the same type name in two interfaces (TypeScript names are flat). |
+| WIT                          | JSON on the wire and TypeScript                                                                                                                                                                                                                                                                                                        |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| names                        | kebab-case WIT becomes camelCase for fields, parameters, functions, enum values and variant tags; PascalCase for types. Names that are WIT keywords are written `%name`.                                                                                                                                                               |
+| `bool`, `string`, `f64`      | boolean, string, number. `f32` and `char` are rejected.                                                                                                                                                                                                                                                                                |
+| `u8` to `u32`, `s8` to `s32` | integer with the type's range.                                                                                                                                                                                                                                                                                                         |
+| `u64`, `s64`                 | a JSON number and TypeScript `number`, limited to the safe integers (`z.int()`); sizes and offsets above 2^53 are refused at the boundary. The Wasm loader converts to and from `bigint`.                                                                                                                                              |
+| `record`                     | object; an `option<T>` field may be absent (`field?: T`), `null` is not accepted for it. Unknown fields are stripped, so added fields stay compatible on the wire.                                                                                                                                                                     |
+| `enum`                       | string union of the camelCase case names.                                                                                                                                                                                                                                                                                              |
+| `variant`                    | `{ tag, val }` (`val` absent for a case without payload): the shape `jco` gives JavaScript and Rust's adjacently tagged serde form.                                                                                                                                                                                                    |
+| `option<T>` outside a field  | `T` or `null` (results, list elements, payloads). `option<option<T>>` is rejected.                                                                                                                                                                                                                                                     |
+| `list<T>`                    | array. `list<u8>` (bytes) only in `@local` interfaces; elsewhere a `stream-id`.                                                                                                                                                                                                                                                        |
+| `type json = string`         | the one special alias: an embedded JSON value on the wire and in TypeScript (`JsonValue`), JSON text inside a Wasm component.                                                                                                                                                                                                          |
+| functions                    | a request returns `result<T, plugin-error>` or `result<_, plugin-error>` (`null` result); a function with no result is a one-way notification. Any other return type is rejected. **`async func`** (amendment 2026-12-24): every guest function, and every host function with a result; a host function without one is a plain `func`. |
+| parameters                   | named parameters on the wire (`params` lists their order); positional in TypeScript, a trailing `option` parameter is optional.                                                                                                                                                                                                        |
+| rejected                     | `tuple`, `flags`, `resource`, `own`, `borrow`, `future`, `stream`, feature gates (`@since`, `@unstable`), recursive types (WIT has none), `result` outside a return type, the same type name in two interfaces (TypeScript names are flat).                                                                                            |
 
 WIT has no value constraints (patterns, lengths): they stay in the core's own contracts, checked
 where the runtime DTOs are mapped to domain types. Docs (`///`) become TSDoc.
@@ -98,11 +98,33 @@ are ids). `tooling/architecture/src/plugin-sdk-neutral.test.ts` walks every file
 SDK entry points and fails on Node module imports, `Buffer`, `NodeJS.*`, `EventEmitter` and Node
 stream classes.
 
-**Wasm execution** (for the loader, after the JavaScript host): guest exports are synchronous in a
-component; host imports are asynchronous in Node. The loader runs `jco transpile` output with
-JSPI (`WebAssembly.Suspending` and `WebAssembly.promising` exist in Node 26), so a component waits
-on host calls without async in WIT; it converts `bigint`, enum and tag names, `json` text and
-`undefined` options with the generated tables.
+**Wasm execution.** The functions of the WIT are asynchronous, so the calls of one component run side
+by side and each waits for the host on its own (amendment below). The loader in Node (ADR-0037)
+converts `bigint`, enum and tag names, `json` text and `undefined` options with the generated tables.
+
+## Amendment 2026-12-24: asynchronous functions
+
+Until then the WIT had synchronous functions, and the loader in Node suspended the component while a
+host call was pending. A component did one thing at a time, and a provider hung on a read larger than
+the link's buffers and on an archive inside an archive (ADR-0042 "Asynchronous calls"). Now:
+
+- **Every guest function is `async func`**, also `events.deliver`, which answers nothing: its body may
+  wait like any other. **A host function is `async func` exactly when it has a result.** One without
+  (`log.write`, `job.progress`, `bytes.cancel`, `bytes.abort`) has nothing to wait for. `wit-codegen`
+  refuses anything else with the file and line.
+- **Nothing changes for JavaScript plugins, the SDK and the wire.** The generated TypeScript answered
+  with promises before; `pnpm gen:plugin-runtime` and `pnpm gen:rust-contracts` write the same bytes.
+- **The plugin host in Node needed no change**: jco runs asynchronous components. Its process tests pass
+  with the test plugin built from the new WIT, and a provider that hung on both cases now passes them
+  there too (`spikes/wasmtime/tests/concurrent-calls.test.ts`).
+- **What changes is how a component behaves.** Its calls overlap wherever they wait, as those of a
+  JavaScript plugin always did. A component that reads a value, waits and writes it back must expect
+  another call in between; the test plugin's run counter had to be changed for that reason.
+- **The package version stays 0.5.0.** It is the SDK's version (tested), so a new one would stop every
+  plugin with `"sdk": "^0.5.0"`, of which the JavaScript ones are not concerned at all. No component
+  outside this repository exists. By the rule above ("within a package version nothing changes
+  shape") this is an exception, possible only before the first release. A component built before still
+  runs in Node, because it carries its own types; the trial's host in wasmtime refuses it.
 
 ## Alternatives considered
 
@@ -118,7 +140,7 @@ on host calls without async in WIT; it converts `bigint`, enum and tag names, `j
 - Fine-grained resources and handles (`resource mount { list, stat, read }`): natural in WIT, but
   every method becomes a round trip through the canonical ABI and the spike measured typed records
   three times slower than one coarse call; mounts and streams are ids instead.
-- WASI preview 3 `stream<u8>` and `async func`: the future native form of streams and waiting, not
+- WASI preview 3 `stream<u8>` (and, until the amendment above, `async func`): the future native form of streams and waiting, not
   yet supported by the pinned toolchains; the `bytes` interface and JSPI can be replaced by them in a
   later package version.
 - One generic `handle(message) -> messages` export: trivially stable, but gives up typed bindings
@@ -139,3 +161,7 @@ on host calls without async in WIT; it converts `bigint`, enum and tag names, `j
   `runtime-paths.ts` converts both ways losslessly.
 - A host keeps every supported package version's interfaces when the API evolves; the SDK stays
   `0.x` and `experimental` until fdash v1 (ADR-0020).
+
+Note 2026-12-24: "CI has no Rust" in "Parser" is no longer true: CI builds the Rust core. It still has neither the target
+`wasm32-unknown-unknown` nor `wasm-tools`, so the cross-check stays local, and the decision for an own parser stands for
+its other two reasons.

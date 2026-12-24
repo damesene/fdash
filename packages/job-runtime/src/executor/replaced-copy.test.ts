@@ -72,17 +72,11 @@ const KILLS: readonly (readonly [string, Kill])[] = [
 const MOVE: Operation = { type: "move", from: p("/media/a.txt"), to: p("/backup/a.txt") };
 const BOTH = { "/media/a.txt": "file ORIGINAL", "/backup/a.txt": "file USERFILE" };
 
-/** What the job leaves: a retry skips where the job itself would give a new name. */
+/** What the job leaves, resumed or retried. */
 const LEFT = {
-  skip: { resume: BOTH, retry: BOTH },
-  rename: {
-    resume: { "/backup/a.txt": "file USERFILE", "/backup/a (2).txt": "file ORIGINAL" },
-    retry: BOTH,
-  },
-  overwrite: {
-    resume: { "/backup/a.txt": "file ORIGINAL" },
-    retry: { "/backup/a.txt": "file ORIGINAL" },
-  },
+  skip: BOTH,
+  rename: { "/backup/a.txt": "file USERFILE", "/backup/a (2).txt": "file ORIGINAL" },
+  overwrite: { "/backup/a.txt": "file ORIGINAL" },
 } as const;
 
 describe.each(PLACES)("a file of the user's at the target of a killed move, %s", (_place, setup) => {
@@ -100,7 +94,7 @@ describe.each(PLACES)("a file of the user's at the target of a killed move, %s",
             if (how === "retry") expect(await job.retry()).toBe("started");
             const outcome = await job.run();
             expect(outcome?.status).toBe("succeeded");
-            const left = LEFT[policy][how];
+            const left = LEFT[policy];
             expect(await treeOf(env.all)).toEqual(left);
             expect(outcome?.result.itemsSkipped ?? 0).toBe(left === BOTH ? 1 : 0);
             env.remove();

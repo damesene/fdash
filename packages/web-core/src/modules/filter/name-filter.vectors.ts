@@ -1,8 +1,8 @@
 /**
- * The name filter's specification as test vectors: `[display name, query, matches]`. The same file
- * exists in `packages/domain/src` (the server's rule) and in
- * `packages/web-core/src/modules/filter` (the client's); `tooling/architecture/src/name-filter-vectors.test.ts`
- * keeps the two identical, so both sides filter alike without sharing code.
+ * The name filter's specification as test vectors: `[display name, query, matches]`, a copy of
+ * `rust/vectors/name-filter.json`. The core and the filter module of the browser follow the same list, so
+ * both filter alike without sharing code; `tooling/architecture/src/name-filter-vectors.test.ts` keeps
+ * the copies equal.
  */
 export const NAME_FILTER_VECTORS: readonly (readonly [string, string, boolean])[] = [
   // A query without spaces: any substring, case and diacritics ignored.

@@ -9,11 +9,20 @@
         "tooling/rust/*.{mjs,d.mts}",
         "tooling/startup/*.mjs",
         "tooling/desktop/*.mjs",
+        "rust/crates/*/tests/fixtures/**/*.{js,mjs}",
         "vitest.conformance.config.ts"
       ]
     },
     "tooling/conformance": {
-      "entry": ["src/cases/**/*.conformance.ts", "plugins/*/server.js"]
+      "entry": [
+        "src/{cases,fault-cases}/**/*.conformance.ts",
+        "plugins/*/server.js",
+        "plugins/*/ui/*.js",
+        "plugins/intruder/unrestricted.js"
+      ]
+    },
+    "tooling/dev": {
+      "entry": ["src/leash.ts"]
     },
     "packages/adapters-node": {
       "entry": ["test-fixtures/*.mjs"]
@@ -36,5 +45,6 @@
       "ignoreDependencies": ["wasm-vips"]
     }
   },
+  "ignoreBinaries": ["dpkg-deb"],
   "ignore": ["spikes/**"]
 }

@@ -1,0 +1,34 @@
+# Processes of the Rust core
+
+Part of the [architecture overview](../architecture.md). The rules are in ADR-0014 (amendment of 2026-12-24)
+and ADR-0040; the format in `packages/contracts/src/ipc/link-frames.ts`.
+
+A child is linked to the process that started it by its stdin (from the parent) and its stdout (to the parent).
+Its stderr is the log. Job workers, plugin hosts, the plugin sandboxes of a worker, and the core of the desktop app
+under Electron all have this link.
+
+| Part                                            | What it does                                                                                                                                                                                                     |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fdash-contracts`, `ipc/link_frames.rs`         | Encoder and decoder of the frames, checked with the TypeScript ones by the same vectors                                                                                                                          |
+| `fdash-os`, `process/`                          | Starts a child with exactly its handles, waits and kills; `parent_link` takes the two ends in a child                                                                                                            |
+| `fdash-adapters`, `process/link_writer.rs`      | One thread writes: messages and credit first, then frames of streams, at most two under way for each                                                                                                             |
+| `fdash-adapters`, `process/link_reader.rs`      | One thread reads and never stops for a slow reader; short parts are copied, so none keeps the memory of a whole read                                                                                             |
+| `fdash-adapters`, `process/incoming_streams.rs` | Keeps what a reader has not taken, at most 2 MiB for each stream, and grants credit as it reads. Above 256 MiB for all streams together, each part and each stream counted with a fixed cost, the link is broken |
+| `adapters-node`, `process/framed-transport.ts`  | The Node side, for plugin processes and for the Rust worker under the Node core                                                                                                                                  |
+| `apps/desktop`, `shared/core-link/`             | The desktop app's side, which may not import `adapters-node`                                                                                                                                                     |
+
+- **A broken link.** Bytes that are no frame, a frame out of order, a length over its limit, a message that is not
+  JSON or more bytes than allowed arrive as `LinkEvent::Invalid`, once, before `Disconnected`. The pools of
+  workers and plugin hosts then kill the process and report a protocol error. A child ends itself.
+- **Slow readers.** At most 100 answers of a plugin process that are streams (files of an archive, renditions) are read
+  at a time (`plugins/open_reads.rs`); more wait for one to end, at most as long as their call may take. So readers that are
+  only slow stay below the limit of the link.
+- **A link that ends alone.** A plugin process that goes on for 2 s after its link has ended, without having been asked to stop, is
+  killed and counts as crashed. A worker is ended by its heartbeat.
+- **A job that no message can carry** (over 64 MiB) fails with `UNSUPPORTED` before its worker gets anything of it.
+- **Node's thread pool.** `connectToParent` uses stdin and stdout as sockets of the event loop, so a plugin that keeps the pool
+  busy is still reached and heard.
+- **Printing in a child.** After `parent_link` or `connectToParent` its stdin is empty and its stdout is its stderr.
+- **The end.** Closing sends what was sent before, then a `close` frame, then ends the pipe. A child ends with its link.
+- **Measuring.** `cargo run --release -p fdash-adapters --example link_speed -- <link_peer>` shows start time, message
+  times and throughput; by hand only, on a quiet machine.

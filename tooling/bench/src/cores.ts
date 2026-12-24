@@ -5,6 +5,26 @@ import type { Runtime } from "./result-schema.ts";
 /** How one core is started, apart from the port the suite chooses. */
 export type CoreStart = Omit<Extract<TargetSpec, { kind: "start" }>, "kind" | "port">;
 
+/**
+ * The Rust core with some of the plugins as WebAssembly: run by Node (jco), and by another program in
+ * Node's place (wasmtime). Beside `rust`, whose plugins are JavaScript, they tell the gain of the
+ * rewrite from the gain of the runtime. Not in a comparison unless asked for.
+ */
+export const WASM_CORE_IDS = ["rust-wasm-node", "rust-wasm-host"] as const;
+
+/** Where the WebAssembly plugins and what runs them are; which are needed depends on the core. */
+export interface WasmPlugins {
+  /** Plugin packages, a folder per id, that take the place of the built-in ones of the same id. */
+  readonly plugins: string | undefined;
+  /** Started like Node for every plugin process. */
+  readonly host: string | undefined;
+  /** Where that program keeps compiled plugins; emptied before a start that is to be the first. */
+  readonly cache: string | undefined;
+}
+
+/** The built-in plugins with the WebAssembly ones in their place, beside the bundle. */
+export const wasmPluginsFolder = (bundle: string): string => `${bundle}-wasm-plugins`;
+
 /** One core of a comparison (`--matrix`). */
 export interface ComparedCore {
   readonly id: string;
@@ -37,7 +57,12 @@ export function nodeCore(folder: string): CoreStart {
  * A core by its id. `bundle` holds the Node core as it ships; the Rust core takes the plugins, the
  * plugin host and the Node worker from the same folder, and runs them with the same Node.
  */
-export function comparedCore(id: string, bundle: string, rustBinary: string): ComparedCore {
+export function comparedCore(
+  id: string,
+  bundle: string,
+  rustBinary: string,
+  wasm?: WasmPlugins,
+): ComparedCore {
   const node = nodeCore(bundle);
   if (id === "node") return { id, title: "Node core", runtime: "bundle", start: node };
   const rust = (validated: boolean, worker?: string): CoreStart => ({
@@ -52,6 +77,12 @@ export function comparedCore(id: string, bundle: string, rustBinary: string): Co
     },
   });
   const runtime = "rust-release";
+  const withWasm = (host?: string): CoreStart => {
+    if (wasm?.plugins === undefined) throw new Error(`the core '${id}' needs --wasm-plugins`);
+    const start = rust(true);
+    const extraEnv = { ...start.extraEnv, FDASH_BUILTIN_PLUGINS_DIR: wasmPluginsFolder(bundle) };
+    return { ...start, extraEnv: host === undefined ? extraEnv : { ...extraEnv, FDASH_NODE: host } };
+  };
   switch (id) {
     case "rust-node-worker":
       return { id, title: "Rust core, Node worker", runtime, start: rust(true, join(bundle, WORKER_ENTRY)) };
@@ -59,7 +90,19 @@ export function comparedCore(id: string, bundle: string, rustBinary: string): Co
       return { id, title: "Rust core, Rust worker", runtime, start: rust(true) };
     case "rust-unvalidated":
       return { id, title: "Rust core, Rust worker, no response validation", runtime, start: rust(false) };
+    case "rust-wasm-node":
+      return { id, title: "Rust core, plugins as Wasm in Node", runtime, start: withWasm() };
+    case "rust-wasm-host": {
+      if (wasm?.host === undefined) throw new Error(`the core '${id}' needs --wasm-host`);
+      const start = withWasm(wasm.host);
+      return {
+        id,
+        title: "Rust core, plugins as Wasm in wasmtime",
+        runtime,
+        start: wasm.cache === undefined ? start : { ...start, compiledPlugins: wasm.cache },
+      };
+    }
     default:
-      throw new Error(`--cores takes ${CORE_IDS.join(", ")}, got '${id}'`);
+      throw new Error(`--cores takes ${[...CORE_IDS, ...WASM_CORE_IDS].join(", ")}, got '${id}'`);
   }
 }

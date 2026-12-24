@@ -1,0 +1,95 @@
+["WsClientMessageSchema",{"type":"hello","apiVersion":"0","lastSeq":624487985,"startId":" "}]
+["WsClientMessageSchema",{"paths":[],"type":"mounts.inUse"},{"type":"mounts.inUse","paths":[]}]
+["WsClientMessageSchema",{"type":"hello","apiVersion":" -"}]
+["WsClientMessageSchema",{"type":"hello","apiVersion":null,"lastSeq":1069217630},null,[["apiVersion","Invalid input: expected string, received null"]]]
+["WsClientMessageSchema",{"type":"hello","apiVersion":"/\u0000 0","startId":"/0"}]
+["WsClientMessageSchema",{"type":"hello","apiVersion":"/Z -00","lastSeq":0,"startId":" "}]
+["WsClientMessageSchema",{"type":1e+300,"apiVersion":"a-00a-","lastSeq":1.5,"x-other":"7"},null,[["type","Invalid discriminator value. Expected 'hello' | 'mounts.inUse'"]]]
+["WsClientMessageSchema",{"type":"mounts.inUse","paths":[{"segments":["-\u0000\udcff \udc80",{"bytes":"YWI=","another":1},""]},{"segments":[]},{"mount":{"source":{"segments":[" ","- ",1e+300],"mount":{"é\ud800":false,"providerId":"6-0-.noty\udc80"},"rootId":"6-09\n"},"providerId":"7e-v--y.a"},"rootId":"9vfdlleref"}]},null,[["paths.0.rootId","Invalid input: expected string, received undefined"],["paths.0.segments.1","Unrecognized key: \"another\""],["paths.0.segments.2","Too small: expected string to have >=1 characters"],["paths.1.rootId","Invalid input: expected string, received undefined"],["paths.2.mount.source.rootId","Invalid string: must match pattern /^[a-z0-9][a-z0-9_-]{0,31}$/"],["paths.2.mount.source.mount.source","Invalid input: expected object, received undefined"],["paths.2.mount.source.mount.providerId","Invalid string: must match pattern /^[a-z0-9][a-z0-9-]{0,63}\\.[a-z0-9][a-z0-9-]{0,63}$/"],["paths.2.mount.source.mount","Unrecognized key: \"é�\""],["paths.2.mount.source.segments.2","Invalid input"],["paths.2.segments","Invalid input: expected array, received undefined"]]]
+["WsClientMessageSchema",{"type":"hello","apiVersion":"0a/- ","lastSeq":59200962,"startId":"/"}]
+["WsClientMessageSchema",{"type":"mounts.inUse","paths":[]}]
+["WsClientMessageSchema",{"paths":[{"rootId":"p--9-_","mount":{"providerId":"4yvv5d9.4w","source":{"rootId":"6-\n09","mount":{"source":{"rootId":"51zd--","segments":[]},"providerId":"-0-.noty"},"segments":["\" \udcffa\udc80😀",""," 中﻿\u0000"]}},"segments":null,"another":1},{"rootId":"f","segments":[]}],"type":"x"},null,[["type","Invalid discriminator value. Expected 'hello' | 'mounts.inUse'"]]]
+["WsClientMessageSchema",{"type":"hello","apiVersion":"a﻿","lastSeq":3170208,"other":1.5},null,[["","Unrecognized key: \"other\""]]]
+["WsClientMessageSchema",{"type":"hello","apiVersion":"0\udc80-\udcff\"","startId":"0"}]
+["WsClientMessageSchema",{"type":"hello","apiVersion":"\udcff/  aZ"}]
+["WsClientMessageSchema",{"type":"hello","apiVersion":"0","lastSeq":0,"startId":"Z- /a"}]
+["WsClientMessageSchema",{"type":"hello","apiVersion":"-","lastSeq":107643712032,"startId":"é﻿0"}]
+["WsClientMessageSchema",{"type":"","paths":[{"rootId":{},"mount":{"source":-9007199254740992,"providerId":"ll.9l-62w"},"segments":[{"bytes":"YQ"},"Z",{"bytes":""}]}]},null,[["type","Invalid discriminator value. Expected 'hello' | 'mounts.inUse'"]]]
+["WsClientMessageSchema",{"type":"hello","apiVersion":"\ud800\"﻿中\udc80\udc80","lastSeq":1375494768}]
+["WsClientMessageSchema",{"apiVersion":0,"lastSeq":7269789,"startId":1e+300},null,[["type","Invalid discriminator value. Expected 'hello' | 'mounts.inUse'"]]]
+["WsClientMessageSchema",{"type":"mounts.inUse","paths":[{"rootId":"88-9r8o_-h","mount":{"source":{"rootId":"88-9r8o_-h","mount":{"source":{"segments":[],"rootId":"9vfdlleref"},"providerId":"9vf0struct.b2nm"},"segments":[" Za","中"]},"providerId":"gs--u-837-3.f0wzppj9-"},"segments":[{"bytes":"YWJj"},"a---","aaa-00"]},{"rootId":"g__72ou8---","mount":{"providerId":"7-fd-x-w.x","source":{"rootId":"2w-_-","mount":{"source":{"segments":[],"rootId":"7_5--b0_"},"providerId":"9c---mp-2.1c"},"segments":["\u0000-\u0000","é/\na😀","Z-a"]}},"segments":[{"bytes":""},"-aZ-Z ","/"]},{"rootId":"88-9r8o_-h","mount":{"source":{"segments":[],"mount":{"providerId":"9c---mp-2.1c","source":{"rootId":"88-9r8o_-h","segments":[]}},"rootId":"9i_ul-_3"},"providerId":"o9-i-.4--4"},"segments":[]}]},null,[["paths.1.segments.0.bytes","Too small: expected string to have >=1 characters"]]]
+["WsClientMessageSchema",{"type":"hello","apiVersion":" a  ","lastSeq":0.5,"startId":"a"},null,[["lastSeq","Invalid input: expected int, received number"]]]
+["WsClientMessageSchema","7",null,[["","Invalid input: expected object, received string"]]]
+["WsClientMessageSchema",-1,null,[["","Invalid input: expected object, received number"]]]
+["WsEnvelopeSchema",{"payload":"😀","version":0,"type":"0","seq":0},null,[["version","Too small: expected number to be >0"]]]
+["WsEnvelopeSchema",{"seq":3,"type":"0 /0","version":129,"payload":{}}]
+["WsEnvelopeSchema",{"seq":8840,"type":"-/Z0 ","version":1738077408256,"payload":1e+300}]
+["WsEnvelopeSchema",{"seq":0,"type":"a0/-0Z","version":9859933392,"payload":true}]
+["WsEnvelopeSchema",{"seq":22,"type":"/ a0/Z","version":0,"payload":[null]},null,[["version","Too small: expected number to be >0"]]]
+["WsEnvelopeSchema",{"seq":11619805855744,"type":"\udc80/- ﻿","version":1579967990,"payload":"\udc80"}]
+["WsEnvelopeSchema",{"seq":34964756971520,"type":"aé﻿a\u0000","version":1039228,"payload":-1}]
+["WsEnvelopeSchema",{"seq":363,"type":"\ud800 😀中﻿","version":70848109,"payload":0}]
+["WsEnvelopeSchema",{"seq":3503,"type":"\"\udc80\u0000é","version":1112286,"payload":""}]
+["WsEnvelopeSchema",{"seq":68295297957888,"type":"\"\"é","version":19685486520,"payload":false}]
+["WsEnvelopeSchema",{"seq":21,"type":"00 Z00","version":0,"payload":"7"},null,[["version","Too small: expected number to be >0"]]]
+["WsEnvelopeSchema",{"seq":0,"type":"  /","version":155705464717312,"payload":"😀"}]
+["WsEnvelopeSchema",{"seq":5643837,"type":" é\udcff\n","version":127,"payload":{"x":1}}]
+["WsEnvelopeSchema",{"payload":"\udc80","version":81,"type":"00/ ","seq":5888340},{"seq":5888340,"type":"00/ ","version":81,"payload":"\udc80"}]
+["WsEnvelopeSchema",{"payload":null,"type":"","seq":0},null,[["version","Invalid input: expected number, received undefined"]]]
+["WsEnvelopeSchema",{"another":1,"payload":null,"version":2002423576,"type":"0 --","seq":1},{"seq":1,"type":"0 --","version":2002423576,"payload":null}]
+["WsEnvelopeSchema",{"seq":12,"type":"/","version":0,"payload":9007199254740992},null,[["version","Too small: expected number to be >0"]]]
+["WsEnvelopeSchema",{"seq":56708789,"type":"a","version":3123655,"payload":[]}]
+["WsEnvelopeSchema",{"seq":4334108416000,"type":"-é","version":0},null,[["version","Too small: expected number to be >0"],["payload","Invalid input: expected nonoptional, received undefined"]]]
+["WsEnvelopeSchema",{"seq":401372,"type":"\n","version":"\udc80","payload":{"x":1},"another":1},null,[["version","Invalid input: expected number, received string"]]]
+["WsEnvelopeSchema",{"payload":true,"version":195,"type":"é0","seq":2645779218},{"seq":2645779218,"type":"é0","version":195,"payload":true}]
+["WsEnvelopeSchema",{"seq":11887703776,"type":"0","version":72278980800,"payload":"7"}]
+["WsEnvelopeSchema",{"seq":53827812,"type":"//ZZ","version":596092849,"payload":null}]
+["WsEnvelopeSchema",{"seq":-1,"type":"\"-","version":0.5,"payload":1.5},null,[["seq","Too small: expected number to be >=0"],["version","Invalid input: expected int, received number"]]]
+["WsHelloSchema",{"type":"hello","apiVersion":"﻿Z","lastSeq":194,"startId":"-aZZ"}]
+["WsHelloSchema",{"type":"hello","apiVersion":"/a /Z/","lastSeq":0,"other":false},null,[["","Unrecognized key: \"other\""]]]
+["WsHelloSchema",{"7":-9007199254740992,"apiVersion":"0  ","type":"hello"},null,[["","Unrecognized key: \"7\""]]]
+["WsHelloSchema",{"apiVersion":" ","startId":"/ZZ0a ","x-other":1e+300},null,[["type","Invalid input: expected \"hello\""],["","Unrecognized key: \"x-other\""]]]
+["WsHelloSchema",{"lastSeq":7165256,"apiVersion":"\"","type":"hello"},{"type":"hello","apiVersion":"\"","lastSeq":7165256}]
+["WsHelloSchema",{"type":"hello","apiVersion":"-"}]
+["WsHelloSchema",{"type":"hello","apiVersion":"😀é\\","lastSeq":4211689772}]
+["WsHelloSchema",{"apiVersion":"--","lastSeq":1,"startId":"//"},null,[["type","Invalid input: expected \"hello\""]]]
+["WsHelloSchema",{"type":"hello","apiVersion":"Z","startId":"-Z  a "}]
+["WsHelloSchema",{"startId":"","apiVersion":"Z","type":"hello"},{"type":"hello","apiVersion":"Z","startId":""}]
+["WsHelloSchema",{"type":"hello","apiVersion":" Z0a","lastSeq":0,"startId":"Z0  /0"}]
+["WsHelloSchema",{"another":1,"startId":"0 😀 ","apiVersion":"\" é\udc80","type":"hello"},null,[["","Unrecognized key: \"another\""]]]
+["WsHelloSchema",{"lastSeq":24519745667072,"apiVersion":"中\ud800","type":"hello"},{"type":"hello","apiVersion":"中\ud800","lastSeq":24519745667072}]
+["WsHelloSchema",{"another":1,"apiVersion":"a","type":"hello"},null,[["","Unrecognized key: \"another\""]]]
+["WsHelloSchema",{"startId":"-//// ","apiVersion":"-0","type":"hello"},{"type":"hello","apiVersion":"-0","startId":"-//// "}]
+["WsHelloSchema",{"type":"hello","apiVersion":"\udc80","lastSeq":84936357,"another":1},null,[["","Unrecognized key: \"another\""]]]
+["WsHelloSchema",{"type":"hello","apiVersion":"a","lastSeq":451317190784,"startId":"\ud800\"é"}]
+["WsHelloSchema",{"lastSeq":6300,"apiVersion":"0 ","type":"hello"},{"type":"hello","apiVersion":"0 ","lastSeq":6300}]
+["WsHelloSchema",{"type":"hello","apiVersion":"a/- "}]
+["WsHelloSchema",{"7":0,"type":"hello","apiVersion":"Z/a-"},null,[["","Unrecognized key: \"7\""]]]
+["WsHelloSchema",{"type":"hello","apiVersion":"\\"}]
+["WsHelloSchema",{"startId":"/a ","apiVersion":"\"","type":"hello"},{"type":"hello","apiVersion":"\"","startId":"/a "}]
+["WsHelloSchema",{"type":"hello","apiVersion":"\"a\\-\"\u0000","startId":""},null,[["startId","Too small: expected string to have >=1 characters"]]]
+["WsHelloSchema",{"type":"hello","apiVersion":"/-","startId":"\"中-//\n","another":1},null,[["","Unrecognized key: \"another\""]]]
+["WsServerMessageSchema",{"payload":{"roots":[{"rootId":"9i_ul-_3","mount":{"providerId":"63.j1655","source":{"rootId":"b-3q36b_","mount":{"source":{"rootId":"t8","segments":[]},"providerId":"3.zbi-2x-"},"segments":[]}},"segments":[{"bytes":"YWI="},{"bytes":"YWJj"},{"bytes":"YR=="}]}],"reason":"pluginUnavailable"},"version":1,"type":"mounts.closed","seq":143},{"seq":143,"type":"mounts.closed","version":1,"payload":{"roots":[{"rootId":"9i_ul-_3","mount":{"source":{"rootId":"b-3q36b_","mount":{"source":{"rootId":"t8","segments":[]},"providerId":"3.zbi-2x-"},"segments":[]},"providerId":"63.j1655"},"segments":[{"bytes":"YWI="},{"bytes":"YWJj"},{"bytes":"YR=="}]}],"reason":"pluginUnavailable"}}]
+["WsServerMessageSchema",{"type":"job.progress","version":1,"payload":{"progress":{"phase":"scanning","waiting":true,"bytesDone":487844.9705810547,"bytesTotal":0,"itemsDone":3,"itemsTotal":0,"currentItem":{"rootId":"4-__3-_","segments":[{"bytes":"YQ=="},"/-aZ a "]}},"id":"wde--aZ_6_9"}},null,[["seq","Invalid input: expected number, received undefined"]]]
+["WsServerMessageSchema",{"seq":5152650137600,"type":"job.removed","version":1,"payload":{"id":"_2-"}}]
+["WsServerMessageSchema",[],null,[["","Invalid input: expected object, received array"]]]
+["WsServerMessageSchema",{"seq":100,"type":"settings.changed","version":1,"payload":{"revision":54}}]
+["WsServerMessageSchema",{"seq":7574,"type":"resync","version":1,"payload":{}}]
+["WsServerMessageSchema",{"payload":{"revision":0},"version":1,"type":"settings.changed","seq":0},{"seq":0,"type":"settings.changed","version":1,"payload":{"revision":0}}]
+["WsServerMessageSchema",{"seq":2469289627648,"type":{},"version":1,"payload":{"id":-9007199254740992,"question":{"questionId":" ","kind":"conflict","source":"7","sourceSize":5.308690834790468,"targetMtimeMs":1.5}}},null,[["type","Invalid discriminator value. Expected 'welcome' | 'resync' | 'job.updated' | 'job.removed' | 'job.progress' | 'job.question' | 'plugins.changed' | 'settings.changed' | 'userData.changed' | 'system.restart' | 'mounts.closed'"]]]
+["WsServerMessageSchema",{"seq":0,"type":"job.question","version":1,"payload":{"id":"ct07R-Ch_-_","question":{"targetMtimeMs":207153716810,"targetSize":0,"target":{"rootId":"6b","segments":["/"]},"source":{"segments":[],"rootId":"g__72ou8---"},"kind":"conflict","questionId":"/"}}},{"seq":0,"type":"job.question","version":1,"payload":{"id":"ct07R-Ch_-_","question":{"questionId":"/","kind":"conflict","source":{"rootId":"g__72ou8---","segments":[]},"target":{"rootId":"6b","segments":["/"]},"targetSize":0,"targetMtimeMs":207153716810}}}]
+["WsServerMessageSchema",{"payload":{"state":{"status":"scheduled","mode":"afterJobs","requestedAt":26789680349184,"pendingChanges":true,"runningJobs":0,"startId":"\udcff"}},"version":1,"type":"system.restart","seq":-1},null,[["seq","Too small: expected number to be >=0"]]]
+["WsServerMessageSchema",{"seq":1,"type":"mounts.closed","version":1,"payload":{"reason":"pluginUnavailable","roots":[{"rootId":"b-3q36b_","mount":{"source":{"rootId":"b-3q😀36b_","segments":[]},"providerId":"8-19rc-m07.b-409w----4"},"segments":[]},"7"]},"another":1},null,[["payload.roots.0.mount.source.rootId","Invalid string: must match pattern /^[a-z0-9][a-z0-9_-]{0,31}$/"],["payload.roots.1","Invalid input: expected object, received string"]]]
+["WsServerMessageSchema",{"payload":{"é\ud800":1.5,"revision":3511239520256,"id":"","key":"Z"},"version":1,"type":"userData.changed","seq":375432789},null,[["payload.id","Invalid string: must match pattern /^[A-Za-z0-9_-]{1,64}$/"]]]
+["WsServerMessageSchema",{"seq":0,"type":"job.removed","version":1,"payload":{"id":"-dU_-N-I"}}]
+["WsServerMessageSchema",{"seq":true,"type":"job.question","version":1,"payload":{"id":"-2_-xuO_","question":{"defaultChoice":"/-a-","choices":[{"label":"Z ","id":"00\udcff"},0,{"id":"0a0","label":"éé\udc80"},{"id":"0ZZ ","label":"中aa😀\\"},{"id":"a","label":"\"\udc80"},{"id":"Z ﻿é","label":"- Z"},{"label":"Z","id":"\ud800a/"},{"id":"\ud800","label":"\\😀中 -😀Z\\ 中中﻿ \"\u0000\"\u0000/\udc80é\u0000Z\\é\\😀\"😀Z\ud800 Z \u0000 \udcff-é中 é﻿aé\udcff\"\\\udc80\n\udc80/\n😀é\udcff 0\ud800- 😀﻿😀-\udc80-\"😀a\"﻿\udcff\u0000 \u0000\udc80é😀Z\n\\\\\"é ﻿\udcff中/Z\n\ud800 \ud800é中﻿é﻿\udcff/a𐃿é\udc80\\𐃿\u0000a\\aé-\ud800é\udc80﻿ é\udcff中é \\﻿\n\n\"a\u0000\\\udc80é﻿\\😀\\\n\ud800\ud800\"😀Zé \nZ/Z\udc800\udc80\\Z中\udc80😀0 中😀\ud800\u00000a𐃿a Z\udc80﻿Z\udc80\"\udc80\u0000\\\\/中中\"\ud800\n\\/\\\udc80"},{"label":"/\n é","id":"😀\udc800Z\ud800\né\n﻿\u0000\udc80\"a \udcff中/-éaé\n \u0000a//﻿\\😀😀éé中\udcff ﻿\udc80\"é中Z-Z/\n\u0000éé/\\\udc80\ud800\n\\\ud800 \n -"},{"id":"\n\\\udcff\udc80Z\\\ud800中中\"0éZé\udcfféa😀\udcff- Z\n\ud800\n- \u0000Z/中/é\n\u0000 \\é- ﻿\\-Za😀 /\u0000 \udcff\n\n \\éé0-","label":"/-Z0/-/","another":1}],"message":"0Z","title":"0","kind":"choice","questionId":[null]}}},null,[["seq","Invalid input: expected number, received boolean"],["payload.question.questionId","Invalid input: expected string, received array"],["payload.question.choices.1","Invalid input: expected object, received number"],["payload.question.choices.7.label","Too big: expected string to have <=200 characters"],["payload.question.choices.8.id","Too big: expected string to have <=64 characters"],["payload.question.choices.9.id","Too big: expected string to have <=64 characters"]]]
+["WsServerMessageSchema",-1,null,[["","Invalid input: expected object, received number"]]]
+["WsServerMessageSchema",9007199254740992,null,[["","Invalid input: expected object, received number"]]]
+["WsServerMessageSchema",{"seq":141167760128,"type":"system.restart","version":1,"payload":{"state":{"status":"idle","pendingChanges":false,"runningJobs":97767,"startId":"-// a"}}}]
+["WsServerMessageSchema",{"payload":{"revision":231448299},"version":1,"type":"settings.changed","seq":52},{"seq":52,"type":"settings.changed","version":1,"payload":{"revision":231448299}}]
+["WsServerMessageSchema",{"seq":21,"type":"job.removed","version":1,"payload":{"7":0,"id":"na\nme"}},null,[["payload.id","Invalid string: must match pattern /^[A-Za-z0-9_-]{1,64}$/"]]]
+["WsServerMessageSchema",{"seq":-1,"type":"job.removed","version":1,"payload":{"x-other":0},"é\ud800":{}},null,[["seq","Too small: expected number to be >=0"],["payload.id","Invalid input: expected string, received undefined"]]]
+["WsServerMessageSchema",{"seq":1,"type":"job.removed","version":1,"payload":{"id":"ct07R-Ch_-_"}}]
+["WsServerMessageSchema",{"payload":{},"version":1,"type":"plugins.changed","seq":8497960714240},{"seq":8497960714240,"type":"plugins.changed","version":1,"payload":{}}]
+["WsServerMessageSchema",{"seq":8666004498432,"type":"plugins.changed","version":1,"another":1},null,[["payload","Invalid input: expected object, received undefined"]]]
+["WsServerMessageSchema",{"seq":-1,"type":"system.restart","version":1,"payload":"😀","another":1},null,[["seq","Too small: expected number to be >=0"],["payload","Invalid input: expected object, received string"]]]

@@ -1,8 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 import { CONFIG_DIR, E2E_PORT, SMOKE_ROOT, WORK_ROOT } from "./e2e/fixtures/run-folders.ts";
+import { SERVER_CORE } from "./e2e/fixtures/server-core.ts";
 
 /** `pnpm test:e2e:parallel` builds once for all its parts and sets this. */
-const BUILD = process.env.FDASH_E2E_BUILT === "1" ? "" : "pnpm build:e2e && ";
+const BUILDS = process.env.FDASH_E2E_BUILT === "1" ? [] : ["pnpm build:e2e", SERVER_CORE.build];
+/** Its result is empty or ends with `&&`. */
+const BUILD = BUILDS.flatMap((build) => (build === undefined ? [] : [`${build} && `])).join("");
 
 /** End-to-end tests in Chromium only: desktop and one Android profile (decisions-log, Q6). */
 export default defineConfig({
@@ -37,10 +40,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // The server runs from source; its workers and plugin processes run the built entries
+    // The server is that of `SERVER_CORE`; its workers and plugin processes run the built entries
     // (`apps/worker/dist`, `apps/plugin-host/dist`), the built-in plugins their bundles. The
     // supervisor starts it again after a controlled restart (exit code 75, brief 8.4).
-    command: `node e2e/fixtures/make-e2e-root.mjs "${SMOKE_ROOT}" "${CONFIG_DIR}" "${WORK_ROOT}" && ${BUILD}node --conditions=@fdash-app/source apps/server/src/dev/supervise.ts -- node --conditions=@fdash-app/source apps/server/src/main.ts`,
+    command: `node e2e/fixtures/make-e2e-root.mjs "${SMOKE_ROOT}" "${CONFIG_DIR}" "${WORK_ROOT}" && ${BUILD}node tooling/dev/src/supervise.ts ${SERVER_CORE.command}`,
     url: `http://127.0.0.1:${E2E_PORT}/api/v1/health`,
     reuseExistingServer: false,
     timeout: 120_000,
@@ -50,6 +53,7 @@ export default defineConfig({
       FDASH_ROOTS: `media=${SMOKE_ROOT},archive=${SMOKE_ROOT}:ro,work=${WORK_ROOT}:rw:windows`,
       FDASH_WEB_DIR: "apps/web/dist",
       FDASH_LOG_LEVEL: "warn",
+      ...SERVER_CORE.env,
     },
   },
 });

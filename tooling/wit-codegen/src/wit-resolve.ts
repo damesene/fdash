@@ -136,6 +136,21 @@ function funcResult(result: AstType | null, context: TypeContext): FuncDef["resu
   return { ok: ok === null || ok === undefined ? null : resolveType(ok, context) };
 }
 
+/** A function is `async` exactly where its caller or its body may wait (ADR-0023). */
+function checkAsync(
+  func: AstItem & { readonly kind: "func" },
+  role: InterfaceRole | undefined,
+  reject: (message: string) => never,
+): void {
+  if (role === "export" && !func.async) reject("a plugin's functions are async func");
+  if (role === "import" && func.async !== (func.result !== null))
+    reject(
+      func.async
+        ? "without a result nobody waits; write func"
+        : "a host function with a result is async func",
+    );
+}
+
 function sortTypes(types: Map<string, TypeDef>): TypeDef[] {
   const sorted: TypeDef[] = [];
   const state = new Map<string, "visiting" | "done">();
@@ -221,6 +236,7 @@ export function resolveWit(files: readonly AstFile[], worldNames: WorldNames): W
         params,
         result: funcResult(item.result, { ...context, where }),
       });
+      checkAsync(item, full.get(iface.name), (message) => fail(file, item.line, `${where}: ${message}`));
     }
     const role: InterfaceRole = full.get(iface.name) ?? "types";
     if (funcs.length > 0 && role === "types")

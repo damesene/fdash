@@ -1,7 +1,7 @@
 export { FakeArchiveProviderFactory } from "./fake-archive-provider-factory.ts";
 export { FakeClock } from "./fake-clock.ts";
 export { FakeIdentityProvider } from "./fake-identity-provider.ts";
-export { FakeFileWatcher, FakeJobScheduler, FakeWorker, FakeWorkerPool } from "./fake-job-control.ts";
+export { FakeJobScheduler, FakeWorker, FakeWorkerPool } from "./fake-job-control.ts";
 export { FixedAccessPolicy } from "./fixed-access-policy.ts";
 export { InMemoryJobRepository, recordedStepsOf } from "./in-memory-job-repository.ts";
 export { InMemoryPlanStore } from "./in-memory-plan-store.ts";

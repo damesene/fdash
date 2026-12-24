@@ -65,8 +65,8 @@ are one domain rule, `isWindowsDeviceName`, used by `NameRules` and by the adapt
 
 **Retry of a failed job** (owner decision 2026-12-21): `failed` stays terminal. `RetryJob`
 (`POST /jobs/:id/retry`, API 1.1) builds a new plan job from the failed job's plan (domain
-`job-retry.ts`: `buildRetryPlan`, the whole plan under a new id; `retryConflictPolicy` turns `ask`
-and `rename` into `skip`; `overwrite`, `overwriteIfNewer` and `skip` stay), checks the operations
+`job-retry.ts`: `buildRetryPlan`, the whole plan under a new id, with the conflict
+policy the user chose), checks the operations
 that have not ended like a submitted plan (a plugin plan whose plugin or inputs are gone fails with
 the reason) and hands the job to `JobScheduler.retry`. That stores it as `interrupted` with a
 `notResumable` reason, copies the steps of the failed job to it in transactions of 5,000, marks the

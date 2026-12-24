@@ -14,6 +14,8 @@ export interface BenchContext {
   readonly sizes: Sizes;
   /** Random bytes that fixtures and uploads repeat. */
   readonly pattern: Buffer;
+  /** Where the core keeps compiled plugins, when it does: emptied, the next start of a plugin is a first one. */
+  readonly compiledPlugins: string | undefined;
   /** Longest wait for one job. */
   readonly jobTimeoutMs: number;
   /**
@@ -76,6 +78,12 @@ export const FIXTURES = {
   bigCopy: "big-copy.bin",
   bigRead: "big-read.bin",
   jobSources: "job-sources",
+  photos: "photos",
+  tiny: "tiny.png",
+  listedZip: "listed.zip",
+  packSource: "pack-source",
+  packedZip: "packed.zip",
+  unpacked: "packed",
   work: "work",
 } as const;
 

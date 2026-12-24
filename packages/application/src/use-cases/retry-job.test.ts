@@ -97,8 +97,7 @@ describe("retrying a failed job", () => {
     expect(retried.job).toMatchObject({ kind: "plan", status: "running", attempt: 2 });
     expect(retried.job.label).toEqual(job.label);
     expect(retried.job.plan?.operations).toEqual([copyA]);
-    // `ask` would ask about every item the failed run copied already.
-    expect(retried.job.plan?.conflictPolicy).toBe("skip");
+    expect(retried.job.plan?.conflictPolicy).toBe("ask");
     expect(pool.workers.map((worker) => worker.request.job.id)).toEqual([retried.job.id]);
     const old = unwrap(await deps.jobs.get(job.id));
     expect(old).toMatchObject({ status: "failed", retriedAs: retried.job.id, error: job.error });

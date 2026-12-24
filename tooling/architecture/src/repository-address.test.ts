@@ -36,7 +36,8 @@ function textFiles(dir: string): string[] {
 
 const files = textFiles(".");
 
-describe("the repository address", () => {
+// It reads every file of the repository: over 5 s on a busy machine.
+describe("the repository address", { timeout: 60_000 }, () => {
   it("reads the files that carry it", () => {
     expect(files).toEqual(
       expect.arrayContaining([

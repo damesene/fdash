@@ -8,6 +8,8 @@ packages:
   - tooling/release
   - tooling/bench
   - tooling/conformance
+  - tooling/dev
+  - tooling/rust-codegen
 # Build scripts of dependencies run only when listed here. electron-builder depends on the Squirrel
 # installer for Windows, whose script fdash never needs (Windows builds use NSIS); Electron itself
 # has no install script (it downloads its binary on first use).

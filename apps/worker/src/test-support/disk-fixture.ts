@@ -10,6 +10,7 @@ import { promisify } from "node:util";
  * `stopAt=<name>&stopped=<file>` holds the worker before the rename from or to a file of that name
  * (`stopAfter`: after it), so a test can end it at a known step: it writes its pid to the file and goes
  * on when that is gone. A worker that starts while the file is there is never held.
+ * `stopAtCall=<n>` holds it before its nth call on a path below `dir` or a write to a file there.
  *
  * - `forbidden`: they throw, so a job that succeeds made none;
  * - `slow`: each takes 3 ms;
@@ -162,5 +163,40 @@ if (stopAt !== null && !existsSync(stopped)) {
       if (after) await holdLater(from, to);
     },
   });
+}
+const stopAtCall = Number(parameters.get("stopAtCall"));
+if (stopAtCall > 0 && !existsSync(stopped)) {
+  const { writeFileSync } = fs;
+  let seen = 0;
+  const begin = (): boolean => {
+    seen += 1;
+    if (seen === stopAtCall) writeFileSync(stopped, String(process.pid));
+    return seen >= stopAtCall && existsSync(stopped);
+  };
+  const isBelow = (path: unknown) => String(path).startsWith(dir);
+  const later =
+    (call: Call): Call =>
+    async (...args) => {
+      if (begin()) while (existsSync(stopped)) await new Promise((resolve) => setTimeout(resolve, 10));
+      return call(...args);
+    };
+  const promises = fs.promises as unknown as Record<string, Call>;
+  for (const name of ["lstat", "mkdir", "open", "readdir", "rename", "rmdir", "stat", "unlink"]) {
+    const now = calls[`${name}Sync`];
+    const real = promises[name];
+    if (now === undefined || real === undefined) throw new Error(`No call ${name}`);
+    const waiting = later(real);
+    calls[`${name}Sync`] = (...args) => {
+      if (isBelow(args[0]) && begin()) while (existsSync(stopped)) Atomics.wait(sleeper, 0, 0, 10);
+      return now(...args);
+    };
+    promises[name] = async (...args) => {
+      if (!isBelow(args[0])) return real(...args);
+      const answer = await waiting(...args);
+      if (name !== "open") return answer;
+      const handle = answer as fs.promises.FileHandle;
+      return Object.assign(handle, { write: later(handle.write.bind(handle) as Call) });
+    };
+  }
 }
 syncBuiltinESMExports();

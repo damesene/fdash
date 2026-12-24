@@ -1,0 +1,26 @@
+# The checksum plugin in Rust, for the trial of ADR-0042: the same commands, task and report as
+# plugins/checksum. Built by ../plugin-build/build-plugins.mjs.
+[workspace]
+
+[package]
+name = "fdash-checksum-trial"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+base64 = "0.23.1"
+serde_json = "1"
+sha2 = { version = "0.11.3", default-features = false }
+wit-bindgen = "0.64.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+panic = "abort"
+codegen-units = 1

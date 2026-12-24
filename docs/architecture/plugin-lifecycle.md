@@ -46,8 +46,8 @@ A restart follows the pure state model
 - **Coming back.** `main.ts` wires `ProcessExitLifecycle` with the shutdown of a signal (HTTP and
   WebSocket, mounts, plugin hosts, the database). In Docker the restart policy starts the
   container again (`tooling/docker/check-image.sh` checks it); in development and e2e the
-  supervisor `apps/server/src/dev/supervise.ts` starts the server again on exit code 75 (`pnpm dev`
-  also restarts it on a source change, replacing `node --watch`, which would wait for a change).
+  supervisor `tooling/dev/src/supervise.ts` starts the server again on exit code 75 (`pnpm dev`
+  also builds the core on a source change and restarts it after a good build).
 - **File types page** (OQ-11, owner decision 2026-12-22). "File types…" next to "Plugins…" in
   the settings opens a read-only page (`ui/file-types-dialog.tsx`, same give-way-and-come-back
   pattern as the plugins page): every file type of the enabled plugins as a ui-kit `InfoCard`

@@ -27,6 +27,21 @@ Part of the [architecture overview](../architecture.md).
   validation of every message (an invalid one kills the host as `protocolError`).
   `plugin-process-limits.process.test.ts` proves a host whose manifest lists hosts and a task's
   sandbox reach no listener, and that both end as crashed over the heap limit.
+  `intruder.conformance.ts` tries every known way to read, write, connect, start and signal from a real host
+  and a real sandbox, against both cores.
+  **What the permission model leaves.** Two things a plugin's process starts without, by flags both cores pass with
+  `--permission` (`permissionArgs`): SQLite, which opened files by itself until Node 26.15.1
+  (`--no-experimental-sqlite`), and the right to change V8's flags, some of which write files
+  (`--freeze-flags-after-init`; Electron ignores it). The rest `withhold` (`apps/plugin-host/src/withheld.ts`)
+  replaces for good before the plugin is loaded, also in the exports of the built-in modules: `process.kill`,
+  `_kill` and `_debugProcess`, `os.setPriority`, `v8.setFlagsFromString`, `process.binding` and
+  `process._linkedBinding`, which in Electron leads to native modules that start programs; and it switches off
+  Electron's reading of `.asar` archives, which asks for no right either. The host keeps the original of one
+  only to end its own process, bound to a pid read before. It loads no plugin on a Node older than
+  `MINIMUM_NODE` (`node-version.ts`). This is hardening in the realm the plugin shares
+  with the host, no security boundary; `docs/plugins.md` ("What a plugin's process can do") names what is left.
+  Electron runs plugins only under the Node core; the packaged desktop app brings a plain Node (ADR-0041).
+  A separate user, seccomp or namespaces are not used (decisions log, 2026-12-24).
   **Memory recycling** (ADR-0034 follow-up d): once no call or lease of a host runs, the
   coordinator reads `PluginHostPool.memoryUsage` (the host's resident set; adapters-node
   `processResidentBytes`: `/proc/<pid>/status` on Linux, `ps` on other POSIX systems,
@@ -39,9 +54,11 @@ Part of the [architecture overview](../architecture.md).
   owner on its command line, `--fdash-host-of=<device>:<inode>:<server pid>` of the data folder, and is
   killed only when the folder is this server's and its parent is no longer the server that started it: a
   host of another instance, or of a server that still runs, is never hit.
-  A worker that is killed or runs out of memory ends no sandbox. On Linux the server then does it, by the
-  same rule: a sandbox names its job and worker, `--fdash-sandbox-of=<job>:<worker pid>`, and is killed
-  alone, never by the number of the worker's process group, which may be another one's by then.
+  A worker that is killed or runs out of memory ends no sandbox. The Rust core ends what is left of the
+  group (on Windows the job object) of every process it started once that has ended, on Linux before it
+  collects the process, as long as the group's number cannot be another one's. The Node core does it on
+  Linux by the rule for hosts: a sandbox names its job and worker, `--fdash-sandbox-of=<job>:<worker pid>`,
+  and is killed alone, never by the number of the worker's process group, which may be another one's by then.
 - **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
   context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
   the plugin's SDK version and its required and used capabilities. The coordinator refuses an
@@ -51,7 +68,10 @@ Part of the [architecture overview](../architecture.md).
   operation sandbox alike (M5-5), so a plugin its host refuses runs no task or operation either. Both sides use `RuntimePeer`
   (adapters-node) over the generated runtime interface (M5 layer 3), so every message is validated
   on both ends. A plugin process ends itself with SIGKILL (also when plugin code calls
-  `process.exit`), because a normal exit can hang on the pending read of the binary pipe.
+  `process.exit`), because under the Node core a normal exit can hang on the pending read of the binary pipe.
+- **Output of a plugin.** `console.log` and `process.stdout` of a plugin go to the stderr of the Rust core, never into
+  the link, which is the process's stdin and stdout ([Rust processes](rust-processes.md)). A plugin that writes to
+  descriptor 1 itself ends its own process as `protocolError`; the reason is in the core's log.
 - **API.** `GET /plugins`, `POST /plugins/:id/enable` and `POST /plugins/:id/disable` (idempotent,
   access-checked by `ListPlugins`, `EnablePlugin` and `DisablePlugin`); disabling stops the
   plugin's work (`stopPluginWork`, see [Mounted roots and plugin operations](mounted-roots.md)).
