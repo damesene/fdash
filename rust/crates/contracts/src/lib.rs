@@ -33,8 +33,8 @@ pub use http::{
     HttpMethod, RevisionRule, Route, Streaming, decode_query, parse_revision_tag, revision_tag,
 };
 pub use ipc::{
-    FrameDecoder, FrameEvent, FrameRangeError, announced_worker_protocol_version,
-    encode_frame_header, incompatible_worker_protocol_details, next_stream_id,
+    LinkFrameDecoder, LinkFrameEncoder, LinkFrameEvent, LinkFrameKind,
+    announced_worker_protocol_version, incompatible_worker_protocol_details, next_stream_id,
 };
 pub use plugins::{
     CategorySource, CategoryWarning, RefusedUrl, RuntimeMethod, allowed_url,

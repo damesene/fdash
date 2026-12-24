@@ -1,17 +1,17 @@
 import { z } from "zod";
 import { BYTE_FRAME_MAX_BYTES, BYTE_FRAME_WINDOW } from "./desktop-channel.ts";
-import { MAX_STREAM_ID } from "./framing.ts";
+import { MAX_STREAM_ID } from "./link-frames.ts";
 
 /**
  * The link between the desktop app and a native core (ADR-0041, docs/progress/rust-desktop.md): JSON
- * messages over Node's IPC channel and byte streams over two pipes (`framing.ts`). One link serves
- * every window. The messages of a window's channel (`desktop-channel.ts`) pass through as text.
+ * messages and byte streams in the frames of `link-frames.ts`, over the core's stdin and stdout. One link
+ * serves every window. The messages of a window's channel (`desktop-channel.ts`) pass through as text.
  *
  * Byte streams have credit: a sender has at most {@link LINK_STREAM_WINDOW_BYTES} of a stream unread
- * at the receiver, which grants more with `stream.credit` as its reader takes bytes. So the pipe is
- * never paused, and a stopped reader holds up its own stream only. More unread bytes than that
- * are a protocol error that ends the link. A stream is announced by the message that names its id, before
- * or after its first frame.
+ * at the receiver, which grants more with `stream.credit` as its reader takes bytes. So a stopped reader
+ * holds up its own stream only. More unread bytes than that are a protocol error that ends the link. This
+ * credit is stricter than that of the frames, which never holds up a stream here. A stream is announced by
+ * the message that names its id, before or after its first frame.
  */
 
 /** Unread bytes a sender may have on one stream (1 MiB). */

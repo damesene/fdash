@@ -3,11 +3,12 @@
 use std::ffi::OsStr;
 
 use fdash_contracts::{
-    CategorySource, FrameDecoder, FrameEvent, Json, USER_DATA_DEFINITIONS, UserDataDefinition,
-    VfsPathDto, Wire, announced_worker_protocol_version, check_when, command_category_warnings,
-    decode_query, encode_frame_header, format_when_error, incompatible_worker_protocol_details,
-    network_allows, newer_manifest_version, next_stream_id, parse_plugin_manifest,
-    parse_revision_tag, plugin_host_args, plugin_runtime, revision_tag,
+    CategorySource, Json, LINK_ABORT, LINK_CLOSE, LINK_CREDIT, LINK_DATA, LINK_END, LINK_MESSAGE,
+    LinkFrameDecoder, LinkFrameEncoder, LinkFrameEvent, LinkFrameKind, USER_DATA_DEFINITIONS,
+    UserDataDefinition, VfsPathDto, Wire, announced_worker_protocol_version, check_when,
+    command_category_warnings, decode_query, format_when_error,
+    incompatible_worker_protocol_details, network_allows, newer_manifest_version, next_stream_id,
+    parse_plugin_manifest, parse_revision_tag, plugin_host_args, plugin_runtime, revision_tag,
 };
 
 use crate::calls::replay;
@@ -80,17 +81,28 @@ fn answer(name: &str, input: &Json) -> Json {
                 Err(problem) => problem.to_json(),
             }
         }
-        "encodeFrameHeader" => {
-            let [id, length] = numbers(input)[..] else {
-                panic!("not a pair")
+        "LinkFrameEncoder" => {
+            let [kind, stream, length] = items(input) else {
+                panic!("not three")
             };
-            match encode_frame_header(id, length) {
+            let kind = match read_number::<u64>(kind) {
+                LINK_MESSAGE => LinkFrameKind::Message,
+                LINK_DATA => LinkFrameKind::Data,
+                LINK_END => LinkFrameKind::End,
+                LINK_ABORT => LinkFrameKind::Abort,
+                LINK_CREDIT => LinkFrameKind::Credit,
+                LINK_CLOSE => LinkFrameKind::Close,
+                kind => panic!("no kind {kind}"),
+            };
+            let [stream, length] = [stream, length].map(read_number::<u32>);
+            let length = usize::try_from(length).expect("a length");
+            match LinkFrameEncoder::default().header(kind, stream, length) {
                 Ok(header) => header.map(u64::from).to_vec().to_json(),
-                Err(error) => error.to_string().to_json(),
+                Err(error) => error.to_json(),
             }
         }
         "nextStreamId" => u64::from(next_stream_id(read_number(input))).to_json(),
-        "FrameDecoder" => frame_events(input),
+        "LinkFrameDecoder" => frame_events(input),
         _ => panic!("no function {name}"),
     }
 }
@@ -159,33 +171,32 @@ fn category_warnings(input: &Json) -> Json {
 }
 
 fn frame_events(input: &Json) -> Json {
-    let mut decoder = FrameDecoder::default();
+    let bytes = |bytes: &[u8]| {
+        let bytes = bytes.iter().map(|byte| u64::from(*byte));
+        bytes.collect::<Vec<_>>().to_json()
+    };
+    let number = |number: u32| u64::from(number).to_json();
+    let mut decoder = LinkFrameDecoder::default();
     let mut events = Vec::new();
     for chunk in items(input) {
         let chunk: Vec<u8> = numbers(chunk);
         let mut rest = chunk.as_slice();
         while let Some(event) = decoder.next(&mut rest) {
-            assert_eq!(
-                decoder.failed(),
-                matches!(event, FrameEvent::Invalid { .. })
-            );
             events.push(Json::List(match event {
-                FrameEvent::Data { stream_id, bytes } => {
-                    let bytes = bytes
-                        .iter()
-                        .map(|byte| u64::from(*byte))
-                        .collect::<Vec<_>>();
-                    vec![
-                        "data".into(),
-                        u64::from(stream_id).to_json(),
-                        bytes.to_json(),
-                    ]
+                LinkFrameEvent::Message { bytes: part, last } => {
+                    vec!["message".into(), bytes(part), Json::Bool(last)]
                 }
-                FrameEvent::End { stream_id } => vec!["end".into(), u64::from(stream_id).to_json()],
-                FrameEvent::Abort { stream_id } => {
-                    vec!["abort".into(), u64::from(stream_id).to_json()]
+                LinkFrameEvent::Data {
+                    stream,
+                    bytes: part,
+                } => vec!["data".into(), number(stream), bytes(part)],
+                LinkFrameEvent::End { stream } => vec!["end".into(), number(stream)],
+                LinkFrameEvent::Abort { stream } => vec!["abort".into(), number(stream)],
+                LinkFrameEvent::Credit { stream, bytes } => {
+                    vec!["credit".into(), number(stream), number(bytes)]
                 }
-                FrameEvent::Invalid { reason } => vec!["invalid".into(), reason.to_json()],
+                LinkFrameEvent::Close => vec!["close".into()],
+                LinkFrameEvent::Invalid { reason } => vec!["invalid".into(), reason.to_json()],
             }));
         }
     }

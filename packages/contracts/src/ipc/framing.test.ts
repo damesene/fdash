@@ -7,9 +7,8 @@ import {
   FrameDecoder,
   type FrameSink,
   MAX_FRAME_PAYLOAD,
-  MAX_STREAM_ID,
-  nextStreamId,
 } from "./framing.ts";
+import { MAX_STREAM_ID } from "./link-frames.ts";
 
 type Event =
   | { readonly type: "data"; readonly id: number; readonly bytes: number[] }
@@ -68,15 +67,6 @@ describe("frame header", () => {
     expect(() => encodeFrameHeader(MAX_STREAM_ID + 1, 1)).toThrow(RangeError);
     expect(() => encodeFrameHeader(1, MAX_FRAME_PAYLOAD + 1)).toThrow(RangeError);
     expect(() => encodeFrameHeader(1, -1)).toThrow(RangeError);
-  });
-});
-
-describe("stream ids", () => {
-  it("run from 1 and wrap past the highest id to 1, never 0 or the abort marker", () => {
-    expect(nextStreamId(1)).toBe(2);
-    expect(nextStreamId(MAX_STREAM_ID - 1)).toBe(MAX_STREAM_ID);
-    expect(nextStreamId(MAX_STREAM_ID)).toBe(1);
-    expect(MAX_STREAM_ID).toBeLessThan(FRAME_ABORT);
   });
 });
 

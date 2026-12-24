@@ -10,5 +10,3 @@ pub const FRAME_HEADER_BYTES: u64 = 8;
 pub const MAX_BUFFERED_BYTES: u64 = 8_388_608;
 
 pub const MAX_FRAME_PAYLOAD: u64 = 1_048_576;
-
-pub const MAX_STREAM_ID: u64 = 4_294_967_294;

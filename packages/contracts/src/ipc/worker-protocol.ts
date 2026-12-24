@@ -19,7 +19,7 @@ import { JobProgressSchema, JobQuestionSchema, JobResultSchema } from "../jobs.t
 import { PlanSchema } from "../plans.ts";
 
 /**
- * Messages between the server (supervisor side) and a job worker process over the IPC channel.
+ * Messages between the server (supervisor side) and a job worker process over their link.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
 export const WORKER_PROTOCOL_VERSION = 15;
