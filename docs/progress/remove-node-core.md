@@ -226,6 +226,29 @@ new plugins have the same tests as the old ones.
 - ends ADR-0040: it lists differences from a core that no longer exists. Proposed: accept it as it is, as the record of why Rust behaves so,
   and move the rules that stay (heartbeat, limits of the JSON reader, HTTP of plugins) to the topic files.
 
+**Found later (2026-12-24), for step 10a.** A search for names of the removed parts found these as well; the documents were
+not read in full.
+
+| Document                                                                                                | What becomes false                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ADR-0002                                                                                                | `child_process.fork`, `ForkProcessLauncher`, the fork IPC and its probes; "`spawn` with a custom pipe protocol: more code with no gain" contradicts the new link. Amended by ADR-0043 |
+| ADR-0003                                                                                                | The probe and the measurement name `fork-process-launcher.test.ts` and `ForkPluginHostPool`                                                                                           |
+| ADR-0004                                                                                                | `core-api/src/wire/path-dto.ts`, `adapters-node`, `LocalVfsProvider`; the race it accepts, which Rust closes (ADR-0040, 3)                                                            |
+| ADR-0011, 0012, 0015 to 0018, 0025, 0026, 0033, 0034, 0037                                              | Names of packages, adapters, files and tests only                                                                                                                                     |
+| ADR-0041                                                                                                | Point 1 and "`spawn` with an `ipc` entry", if `rust/stdio-link` changes the desktop link too **(unverified)**                                                                         |
+| `folder-downloads.md`, `mounted-roots.md`, `plugin-commands.md`, `plugin-lifecycle.md`, `renditions.md` | Names of packages and adapters; `plugin-lifecycle.md` also `apps/server/src/dev/supervise.ts`                                                                                         |
+| `releasing.md`, `THIRD-PARTY-NOTICES.md`                                                                | macOS: the dmg job, its signing and bundle id; the row of Electron                                                                                                                    |
+| `windows-support.md`, `milestones.md`                                                                   | History: the audit and its findings are about files of the Node core. Mark them as such                                                                                               |
+| `HANDOFF.md`, `STATUS.md`                                                                               | Next work on the Node core, the check of the dmg                                                                                                                                      |
+| `rust-plan.md`, `rust-desktop.md`                                                                       | "its TypeScript code and tests are the specification", "While both cores exist". Mark them as finished plans                                                                          |
+| `rust/vectors/README.md`                                                                                | Read once against the final state                                                                                                                                                     |
+| `spikes/electron/README.md`                                                                             | Describes the two probes that section 2 deletes                                                                                                                                       |
+| Comments in `tooling/wit-codegen`, `wit-rust-guest`, `wasm-test-plugin`                                 | "CI has no Rust", false already today (the READMEs are corrected)                                                                                                                     |
+
+ADRs in which only names are old are not edited one by one. Proposed instead, one sentence in `docs/adr/README.md` at the removal:
+"ADRs from before ADR-0043 name packages, files and tests of the Node core; `domain`, `application`, `core-api`, `adapters-node` and
+`job-runtime` are today the crates `fdash-domain`, `fdash-application`, `fdash-core-api`, `fdash-adapters` and `fdash-job-runtime`."
+
 **The brief** is not changed here. Proposed wording, for the owner's approval; lines of `docs/brief.md`:
 
 | Line               | Today                                                                        | Proposed                                                                                                                                                                                                  |
