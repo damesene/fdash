@@ -14,6 +14,9 @@ import { single } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
 import { invalidTarget, renameTo } from "./item-steps.ts";
 import { remainingOf } from "./resumed-step.ts";
+import { hasContent } from "./same-contents.ts";
+import { lookUp } from "./scanner.ts";
+import { makeTemporary } from "./temporary-file.ts";
 
 /** Creates a folder; one that already exists as a folder counts as done (a resumed job). */
 export async function makeDirectory(
@@ -57,7 +60,7 @@ export async function renameItem(
   const source = await state.stat(path);
   const recorded = state.recorded(ref);
   if (recorded?.status === "started") {
-    const remaining = await remainingOf(state, "move", recorded, source);
+    const remaining = await remainingOf(state, recorded, source);
     if (remaining.ok && remaining.value.kind === "done") {
       const { seq } = state.startStep(ref, path);
       state.finishStep(seq, index, ref, "done", { source: path, target: recorded.target });
@@ -123,16 +126,20 @@ export async function deleteItem(
   return ok();
 }
 
-async function deleteTree(state: ExecutionState, path: VfsPath): Promise<Result<void, DomainError>> {
+async function deleteTree(
+  state: ExecutionState,
+  path: VfsPath,
+  listed?: Entry,
+): Promise<Result<void, DomainError>> {
   const cancelled = state.checkCancelled();
   if (!cancelled.ok) return cancelled;
-  const entry = await state.stat(path);
+  const entry = await lookUp(state, path, listed);
   if (!entry.ok) return entry.error.code === "NOT_FOUND" ? ok() : entry;
   if (entry.value.kind === "directory") {
     const children = await state.list(path);
     if (!children.ok) return children;
     for (const child of children.value) {
-      const deleted = await deleteTree(state, child.path);
+      const deleted = await deleteTree(state, child.path, child);
       if (!deleted.ok) return deleted;
     }
   }
@@ -156,7 +163,12 @@ export async function writeSmallFile(
   const recorded = state.recorded(ref);
   if (recorded?.status === "started") {
     const written = await state.stat(recorded.target);
-    if (written.ok && stepLanded(recorded.intent, written.value, undefined)) {
+    const same =
+      written.ok && stepLanded(recorded.intent, written.value, undefined)
+        ? await hasContent(state, written.value, content)
+        : ok(false);
+    if (!same.ok) return same;
+    if (same.value) {
       const { seq } = state.startStep(ref, path);
       return endWrite(state, index, ref, seq, recorded.target, content.byteLength);
     }
@@ -187,12 +199,13 @@ export async function writeSmallFile(
   const provider = state.provider(target);
   if (!provider.ok) return provider;
   if (partial === undefined) return { ok: false, error: invalidTarget(target) };
-  await provider.value.remove(partial, { recursive: false });
-  const written = await provider.value.write(partial, single(content), {
-    overwrite: false,
-    signal: state.input.signal,
-    mtimeMs: file.mtimeMs,
-  });
+  const written = await makeTemporary(provider.value, partial, () =>
+    provider.value.write(partial, single(content), {
+      overwrite: false,
+      signal: state.input.signal,
+      mtimeMs: file.mtimeMs,
+    }),
+  );
   const renamed = written.ok ? await provider.value.rename(partial, target, { overwrite }) : written;
   if (!renamed.ok) {
     await provider.value.remove(partial, { recursive: false });

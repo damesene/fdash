@@ -37,6 +37,7 @@ const JOBS_DEFAULTS = {
   cancelGraceSeconds: 5,
   heartbeatTimeoutSeconds: 15,
   verifyCrossDeviceMoveWithChecksum: false,
+  synchronousFileCalls: true,
 } as const;
 const PLANS_DEFAULTS = {
   ttlMinutes: 30,
@@ -96,6 +97,11 @@ export const FdashConfigSchema = z.strictObject({
       cancelGraceSeconds: positiveInt.default(JOBS_DEFAULTS.cancelGraceSeconds),
       heartbeatTimeoutSeconds: positiveInt.default(JOBS_DEFAULTS.heartbeatTimeoutSeconds),
       verifyCrossDeviceMoveWithChecksum: z.boolean().default(JOBS_DEFAULTS.verifyCrossDeviceMoveWithChecksum),
+      /**
+       * Job workers call the filesystem synchronously for metadata and small files, which makes jobs
+       * on many small files several times faster (ADR-0039). `false` makes every call asynchronous.
+       */
+      synchronousFileCalls: z.boolean().default(JOBS_DEFAULTS.synchronousFileCalls),
     })
     .default(JOBS_DEFAULTS),
   plans: z

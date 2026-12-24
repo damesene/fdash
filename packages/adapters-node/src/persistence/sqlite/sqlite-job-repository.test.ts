@@ -23,7 +23,7 @@ import {
 } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
-import { MIGRATIONS } from "./migrations.ts";
+import { MIGRATIONS, RECORDED_STEP_SQL } from "./migrations.ts";
 import { SqliteDatabase } from "./sqlite-database.ts";
 import { MAX_LOG_LINES_PER_JOB, SqliteJobRepository } from "./sqlite-job-repository.ts";
 
@@ -108,6 +108,22 @@ describe("SqliteJobRepository", () => {
     });
   });
 
+  it("keeps the files a job left behind after the job is removed, until they are forgotten", async () => {
+    unwrap(await repository.save(planJob("j1")));
+    const files = [p("/media/out/.fdash-partial-j1-1"), p("/media/out/.fdash-partial-j1-2")];
+    unwrap(await repository.saveLeftFiles({ jobId: "j1" as JobId, files }));
+    unwrap(await repository.saveLeftFiles({ jobId: "j2" as JobId, files: files.slice(0, 1) }));
+    unwrap(await repository.delete("j1" as JobId));
+    const paths = async () =>
+      unwrap(await repository.leftFiles()).map((left) => [left.jobId, left.files.map(String)]);
+    expect(await paths()).toEqual([
+      ["j1", files.map(String)],
+      ["j2", files.slice(0, 1).map(String)],
+    ]);
+    unwrap(await repository.forgetLeftFiles(["j1" as JobId]));
+    expect((await paths()).map(([id]) => id)).toEqual(["j2"]);
+  });
+
   it("updates a job in place and filters lists by owner and status, newest first", async () => {
     unwrap(await repository.save(planJob("j1", alice, 1)));
     unwrap(await repository.save(planJob("j2", bob, 2)));
@@ -145,7 +161,7 @@ describe("SqliteJobRepository", () => {
     const plan = db.connection
       .prepare(
         `EXPLAIN QUERY PLAN SELECT ref FROM job_steps
-           WHERE job_id = ? AND status IN ('started', 'done', 'skipped') AND ref > ? ORDER BY ref LIMIT ?`,
+           WHERE job_id = ? AND ${RECORDED_STEP_SQL} AND ref > ? ORDER BY ref LIMIT ?`,
       )
       .all("big", "", 10)
       .map((row) => String(row.detail));
@@ -234,6 +250,21 @@ describe("SqliteJobRepository", () => {
     const [damaged] = unwrap(await repository.recordedSteps(job.id, { limit: 10 })).steps;
     const same: Entry = { path: target, name: byteName, isHidden: false, ...intent.source };
     expect(damaged?.status === "started" && stepLanded(damaged.intent, same, undefined)).toBe(false);
+
+    // A step that failed keeps it for a retry, and shows as failed.
+    unwrap(await repository.saveIntents(job.id, [intended]));
+    const failed: JobStep = {
+      seq: 1,
+      operationIndex: 0,
+      ref,
+      status: "failed",
+      bytes: 0,
+      target,
+      errorCode: "PERMISSION_DENIED",
+    };
+    unwrap(await repository.saveSteps(job.id, [failed]));
+    expect(unwrap(await repository.recordedSteps(job.id, { limit: 10 }))).toEqual(begun);
+    expect(unwrap(await repository.steps(job.id))).toEqual([failed]);
 
     const done: JobStep = { seq: 1, operationIndex: 0, ref, status: "done", bytes: 10, target };
     unwrap(await repository.saveSteps(job.id, [done]));

@@ -22,6 +22,12 @@ export interface Tally {
   partly: boolean;
 }
 
+/**
+ * Records a step again whose source turned out to have changed since it was recorded, so that a
+ * resumed job recognises what the step puts at the target. Call it before that.
+ */
+export type AmendIntent = (source: Entry) => Promise<Result<void, DomainError>>;
+
 /** A step on one file or link, with everything decided, ready to run. */
 export interface PreparedStep {
   readonly operationIndex: number;
@@ -33,7 +39,7 @@ export interface PreparedStep {
   /** The folder the step belongs to. */
   readonly tally: Tally;
   /** `partial` is the temporary file next to the target, absent when the target is a root. */
-  run(partial: VfsPath | undefined): Promise<Result<StepEnd, DomainError>>;
+  run(partial: VfsPath | undefined, amend: AmendIntent): Promise<Result<StepEnd, DomainError>>;
   /** Removes the source of a `copied` step once the copy is on disk; only a move has it. */
   finish?(): Promise<Result<void, DomainError>>;
 }
@@ -128,7 +134,10 @@ export class StepWindow {
     const cancelled = this.#host.checkCancelled();
     if (!cancelled.ok) return cancelled;
     const { seq, partial } = this.#host.startStep(step.ref, step.source.path, step.target);
-    const end = await step.run(partial);
+    const end = await step.run(partial, async (source) => {
+      await this.#host.intend([intendedStep({ ...step, source })]);
+      return this.#host.checkCancelled();
+    });
     if (!end.ok) return this.#fail({ step, seq }, end.error);
     if (end.value === "copied" && step.finish !== undefined) copied.push({ step, seq });
     else this.#end({ step, seq }, end.value);
@@ -184,7 +193,7 @@ export class StepWindow {
 }
 
 /** What is recorded of a prepared step before it runs. */
-function intendedStep(step: PreparedStep): IntendedStep {
+function intendedStep(step: Omit<PreparedStep, "run" | "finish">): IntendedStep {
   return {
     operationIndex: step.operationIndex,
     ref: step.ref,

@@ -89,6 +89,7 @@ export class ExecutionState {
     do {
       const page = await provider.value.list(path, {
         signal: this.input.signal,
+        childCounts: false,
         ...(cursor === undefined ? {} : { cursor }),
       });
       if (!page.ok) return page;

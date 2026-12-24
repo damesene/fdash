@@ -212,7 +212,8 @@ const UNREADABLE_INTENT: StepIntent = { source: { kind: "other", mtimeMs: Number
  */
 export function recordedStepFromRow(row: Record<string, unknown>): RecordedStep {
   const ref = String(row.ref) as StepRef;
-  if (row.status !== "started") return { ref, status: row.status === "skipped" ? "skipped" : "done" };
+  if (row.status === "done" || row.status === "skipped") return { ref, status: row.status };
+  // Begun, or failed with its intent kept: what it did has to be looked up.
   return {
     ref,
     status: "started",

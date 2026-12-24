@@ -1,10 +1,10 @@
-import type { Stats } from "node:fs";
-import { lstat } from "node:fs/promises";
+import type { BigIntStats } from "node:fs";
+import type { FsCalls } from "./fs-calls.ts";
 
 /** `lstat` of `path`, or `undefined` when it cannot be read (missing, denied, ...). */
-export async function lstatOrUndefined(path: Buffer): Promise<Stats | undefined> {
+export async function lstatOrUndefined(fs: FsCalls, path: Buffer): Promise<BigIntStats | undefined> {
   try {
-    return await lstat(path);
+    return await fs.lstat(path);
   } catch {
     return undefined;
   }

@@ -68,6 +68,10 @@ export async function createIsolationCore(
   dir: string,
   options: {
     readonly heartbeatTimeoutMs?: number;
+    /** Whether workers call the filesystem synchronously, as they do by default. */
+    readonly synchronousFileCalls?: boolean;
+    /** Extra Node options of the workers, for tests that make a disk slow or hang. */
+    readonly workerArgs?: readonly string[];
     /** Built-in plugins for the plugin isolation tests; none by default. */
     readonly builtinPluginsDir?: string;
     readonly pluginCallTimeoutMs?: number;
@@ -137,7 +141,7 @@ export async function createIsolationCore(
     pool: new ForkWorkerPool({
       launcher: new ForkProcessLauncher(),
       workerEntry: WORKER_ENTRY,
-      runtimeArgs: [...CHILD_RUNTIME_ARGS],
+      runtimeArgs: [...CHILD_RUNTIME_ARGS, ...(options.workerArgs ?? [])],
       describeRoot: (rootId) => roots.describeForWorker(rootId),
       roots,
       logger,
@@ -148,6 +152,7 @@ export async function createIsolationCore(
       cancelGraceMs: 1_000,
       killGraceMs: 500,
       verifyCrossDeviceMoveWithChecksum: false,
+      synchronousFileCalls: options.synchronousFileCalls ?? true,
       findOrphans: (jobIds) => findWorkerOrphans(WORKER_ENTRY, WORKER_JOB_ARG, jobIds),
       killPid: killProcessGroup,
       pluginTasks: pluginTaskOptions(pluginWiring),

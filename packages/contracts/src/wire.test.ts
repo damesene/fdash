@@ -273,6 +273,7 @@ describe("worker IPC protocol", () => {
         verifyCrossDeviceMoveWithChecksum: false,
       },
       heartbeatIntervalMs: 2000,
+      synchronousFileCalls: true,
     };
     expect(SupervisorToWorkerSchema.safeParse(start).success).toBe(true);
     expect(SupervisorToWorkerSchema.safeParse({ ...start, protocolVersion: 99 }).success).toBe(false);
@@ -309,6 +310,7 @@ describe("worker IPC protocol", () => {
         hello: { hostVersion: "1.0.0", sdkVersions: ["0.1.0"], capabilities: ["tasks"] },
       },
       heartbeatIntervalMs: 2000,
+      synchronousFileCalls: true,
     };
     expect(SupervisorToWorkerSchema.safeParse(task).success).toBe(true);
     // Protocol 7: the hosts of the manifest's network permission travel with every task.
