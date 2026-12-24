@@ -40,7 +40,7 @@ describe("emptyOutputFolder", () => {
     expect(await readdir(stage)).toEqual([]);
   });
 
-  it.each([".", "apps", "apps/desktop", "packages/domain", "apps/desktop/stage-old"])(
+  it.each([".", "apps", "apps/desktop", "packages/contracts", "apps/desktop/stage-old"])(
     "refuses %s of the repository and leaves it alone",
     async (path) => {
       const folder = await folderWithFile(join(repo, path));

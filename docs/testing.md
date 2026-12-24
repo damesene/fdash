@@ -41,7 +41,7 @@ Windows"; never to hide a failure.
 
 | Suite        | What it covers                                                         | Needs                        |
 | ------------ | ---------------------------------------------------------------------- | ---------------------------- |
-| `unit`       | domain, application, contracts, web-core, plugin-sdk, rules            | nothing                      |
+| `unit`       | contracts, web-core, plugin-sdk, the rules of the repository           | nothing                      |
 | `web`        | apps/web and ui-kit in a simulated DOM                                 | happy-dom                    |
 | `node`       | plugin host, desktop main process and plugins in one process           | temp dirs                    |
 | `process`    | files named `*.process.test.ts`: real plugin host processes            | `tsc -b` first               |
@@ -90,8 +90,7 @@ removed since, answered, and `fixed-files.test.ts` holds their checksums. `rust/
 when a rule changes on purpose. Never edit a vector by hand.
 
 A vector says that something differs, not which rule broke. The rules of the domain therefore stand as
-examples in `rust/crates/domain/tests/examples/`, one file per `packages/domain/src/*.test.ts` and with the same
-names; properties are in `tests/properties/`, limits of very many items in `tests/limits.rs`. A new rule gets
+examples in `rust/crates/domain/tests/examples/`, one file for each part of the domain; properties are in `tests/properties/`, limits of very many items in `tests/limits.rs`. A new rule gets
 an example, not only a vector.
 
 The tests of the process link (`rust/crates/adapters/tests/link/`) run real children: the Node programs of

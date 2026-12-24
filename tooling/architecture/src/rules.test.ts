@@ -8,7 +8,6 @@ import {
   BUILT_IN_MODULES,
   buildForbiddenRules,
   NO_NODE_BUILTINS,
-  NO_THIRD_PARTY,
   PACKAGE_KEYS,
   PACKAGE_RULES,
   type PackageKey,
@@ -61,20 +60,6 @@ function buildCases(): Case[] {
       rule: "no-node-builtins",
     });
   }
-  for (const key of NO_THIRD_PARTY) {
-    cases.push(
-      {
-        file: `${dirOf(key)}/src/library.ts`,
-        content: `import pad from "left-pad";\nexport const used = pad;\n`,
-        rule: "no-third-party-in-core",
-      },
-      {
-        file: `${dirOf(key)}/src/library.test.ts`,
-        content: `import pad from "left-pad";\nexport const used = pad;\n`,
-        rule: undefined,
-      },
-    );
-  }
   cases.push(
     {
       file: "packages/contracts/src/library.ts",
@@ -122,8 +107,8 @@ function buildCases(): Case[] {
       rule: undefined,
     },
     {
-      file: "packages/application/src/deep.ts",
-      content: importFrom("packages/application/src/deep.ts", "packages/domain/src/internal.ts"),
+      file: "packages/web-core/src/deep.ts",
+      content: importFrom("packages/web-core/src/deep.ts", "packages/contracts/src/internal.ts"),
       rule: "no-deep-imports",
     },
     {
@@ -155,12 +140,12 @@ function buildCases(): Case[] {
       rule: undefined,
     },
     {
-      file: "packages/domain/src/cycle-a.ts",
+      file: "packages/contracts/src/cycle-a.ts",
       content: `import { b } from "./cycle-b.ts";\nexport const a = () => b;\n`,
       rule: "no-circular",
     },
     {
-      file: "packages/domain/src/cycle-b.ts",
+      file: "packages/contracts/src/cycle-b.ts",
       content: `import { a } from "./cycle-a.ts";\nexport const b = () => a;\n`,
       rule: null,
     },
@@ -202,7 +187,7 @@ function buildCases(): Case[] {
       rule: "modules-isolated",
     },
     {
-      file: "packages/domain/src/unresolvable.ts",
+      file: "packages/contracts/src/unresolvable.ts",
       content: `import { gone } from "./missing.ts";\nexport const used = gone;\n`,
       rule: "not-to-unresolvable",
     },
@@ -235,8 +220,7 @@ function scaffold(root: string, cases: readonly Case[]): void {
     write(root, `${dirOf(key)}/src/index.ts`, "export const marker = 1;\n");
   }
   write(root, "plugins/beta/src/index.ts", "export const marker = 1;\n");
-  write(root, "packages/domain/src/internal.ts", "export const marker = 1;\n");
-  write(root, "packages/application/src/testing/index.ts", "export const marker = 1;\n");
+  write(root, "packages/contracts/src/internal.ts", "export const marker = 1;\n");
   write(root, "packages/web-core/src/testing/index.ts", "export const marker = 1;\n");
   write(root, "packages/ui-kit/src/theme.css", '@import "tailwindcss";\n');
   for (const dir of ["apps/web", "packages/web-core", "packages/contracts"]) {
