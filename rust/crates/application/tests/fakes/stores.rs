@@ -218,10 +218,7 @@ fn a_form_waits_for_its_owner_until_it_is_answered_too_old_or_one_too_many() {
             owner_id: user(owner),
             plugin_id: "acme".to_owned(),
             title: "t".into(),
-            schema: FormSchema {
-                properties: Record::default(),
-                required: Vec::new(),
-            },
+            schema: FormSchema::default(),
             values: Record::default(),
             submit_command: "acme.go".to_owned(),
             context: None,
