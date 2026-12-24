@@ -267,27 +267,23 @@ in `AGENTS.md`.
 
 ## 9. Package
 
-Both variants built on 2026-12-24 from the same sources, in MB of 1,000,000 bytes:
+Both variants built on 2026-12-24 from the same sources, in MB of 1,000,000 bytes, without the source map of the web
+build (it was 5.4 MB in either tree, and the Windows tree with the Rust core was over its limit with it):
 
-| Part                         | Node core | Rust core | Limit                  |
-| ---------------------------- | --------- | --------- | ---------------------- |
-| `fdash-server`, Linux        | none      | 15.7      |                        |
-| `fdash-server.exe`           | none      | 17.1      |                        |
-| `resources/core`, Linux      | 28.6      | 44.1      | 45.0                   |
-| `resources/core`, Windows    | 28.6      | **45.4**  | 45.0                   |
-| Whole app, unpacked, Linux   | 326.8     | 342.3     |                        |
-| Whole app, unpacked, Windows | 415.5     | 432.3     |                        |
-| AppImage                     | 142.8     | 149.1     | 178.3 (170 MiB)        |
-| deb                          | 113.9     | 119.0     |                        |
-| Windows as a 7z archive      | 111.8     | 115.9     | (the installer: below) |
+| Part                         | Node core | Rust core | Limit           |
+| ---------------------------- | --------- | --------- | --------------- |
+| `fdash-server`, Linux        | none      | 15.9      |                 |
+| `fdash-server.exe`           | none      | 17.3      |                 |
+| `resources/core`, Linux      | 23.2      | 38.9      | 45.0            |
+| `resources/core`, Windows    | 23.2      | 40.2      | 45.0            |
+| Whole app, unpacked, Linux   | 321.4     | 337.1     |                 |
+| Whole app, unpacked, Windows | 410.1     | 427.1     |                 |
+| AppImage                     | 141.4     | 147.8     | 178.3 (170 MiB) |
+| deb                          | 112.7     | 117.8     |                 |
+| Windows as a 7z archive      | 110.7     | 114.9     |                 |
 
 The Rust core makes the app larger: the executable is bigger than the two bundles it replaces (about 2 MB) and brings
 1.8 MB of licence texts.
-
-**Open: the Windows tree is 0.4 MB over the staging's budget** (`MAX_BYTES`, `staged-shape.ts`), so
-`package-desktop.mjs --rust-core` ends with an error there, in the release workflow's dry run too. The budget was not
-raised. The largest thing that is not needed to run is the web build's source map (5.4 MB, `sourcemap: true` in
-`apps/web/vite.config.ts`), in both variants and in the images; leaving it out of the staged tree would solve it.
 
 How it is packaged:
 
@@ -344,7 +340,7 @@ package I.
    under the same page, a killed app leaves no process, and the core's process tree listens on no port.
    Found by it on Linux: Node's `spawn` hands every descriptor of Electron without `CLOEXEC` to the core (profile files, sockets, the
    debugging port of a test run), so the core closes all but its streams and the link before it does anything else.
-8. **Done on 2026-12-24**, but for the size of the Windows tree (section 9). Staging, packaging, release workflow, sizes. The packaged
+8. **Done on 2026-12-24** (sizes in section 9). Staging, packaging, release workflow, sizes. The packaged
    app passes `e2e/electron` with both cores on Windows (unpacked) and Linux (unpacked, and the content of the AppImage).
 9. Measurement and report.
 
