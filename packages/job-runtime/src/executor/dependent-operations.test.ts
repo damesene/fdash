@@ -142,7 +142,7 @@ describe.each(["resume", "retry"] as const)("operations that rely on earlier one
       status: "succeeded",
       result: {
         itemsSkipped: 2,
-        warnings: ["Kept, because an item in it was skipped before: /media/a.txt"],
+        warnings: ["Kept, because an item in it was not copied or its copy changed: /media/a.txt"],
       },
     });
   });
@@ -156,7 +156,7 @@ describe("an item the job itself could not take, in an undisturbed run", () => {
     return env;
   }
   const skipped = (path: string) => `Skipped a link whose target is outside the target's root: ${path}`;
-  const kept = (path: string) => `Kept, because an item in it was skipped before: ${path}`;
+  const kept = (path: string) => `Kept, because an item in it was not copied or its copy changed: ${path}`;
   const run = async (env: Awaited<ReturnType<typeof withLink>>, operations: Operation[]) =>
     new KillableJob(env, operations, { policy: "overwrite" }).run();
 

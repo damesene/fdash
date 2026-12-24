@@ -1,6 +1,7 @@
 import {
   type DomainError,
   domainError,
+  endedOutcome,
   err,
   type IntendedStep,
   isTerminal,
@@ -8,8 +9,10 @@ import {
   type JobId,
   type JobStep,
   ok,
+  parseStepRef,
   type RecordedStep,
   type Result,
+  type StepIntent,
   type StepRef,
   type VfsPath,
 } from "@fdash-app/domain";
@@ -26,9 +29,12 @@ import type { RecordedStepSource } from "../ports/worker-pool.ts";
 
 const MAX_LOGS_PER_JOB = 1000;
 
+/** A step as it ended (with what it was about to do, see `endedOutcome`), or one that began. */
+type StoredStep = (JobStep & { readonly intent?: StepIntent }) | IntendedStep;
+
 export class InMemoryJobRepository implements JobRepository {
   readonly #jobs = new Map<JobId, Job>();
-  readonly #steps = new Map<JobId, Map<StepRef, JobStep | IntendedStep>>();
+  readonly #steps = new Map<JobId, Map<StepRef, StoredStep>>();
   readonly #logs = new Map<JobId, JobLogEntry[]>();
   readonly #left = new Map<JobId, readonly VfsPath[]>();
   readonly #reports = new Map<JobId, JobReport>();
@@ -59,13 +65,17 @@ export class InMemoryJobRepository implements JobRepository {
     return this.#record(jobId, steps);
   }
 
-  #record(jobId: JobId, steps: readonly (JobStep | IntendedStep)[]): Result<void, DomainError> {
-    const byRef = this.#steps.get(jobId) ?? new Map<StepRef, JobStep | IntendedStep>();
+  #record(jobId: JobId, steps: readonly StoredStep[]): Result<void, DomainError> {
+    const byRef = this.#steps.get(jobId) ?? new Map<StepRef, StoredStep>();
     for (const step of steps) {
       const before = byRef.get(step.ref);
-      // A failed step keeps what it was about to do.
-      const failed = "status" in step && step.status === "failed";
-      byRef.set(step.ref, failed && before !== undefined && "intent" in before ? before : step);
+      const begun = before !== undefined && !("status" in before) ? before : undefined;
+      if (begun === undefined || !("status" in step)) byRef.set(step.ref, step);
+      // A failed step keeps what it was about to do, and so does one without a source item.
+      else if (step.status === "failed") byRef.set(step.ref, begun);
+      else if (step.status === "done" && step.source === undefined)
+        byRef.set(step.ref, { ...step, intent: begun.intent });
+      else byRef.set(step.ref, step);
     }
     this.#steps.set(jobId, byRef);
     return ok();
@@ -78,11 +88,13 @@ export class InMemoryJobRepository implements JobRepository {
     const { after } = page;
     const steps = [...(this.#steps.get(jobId)?.values() ?? [])]
       .flatMap((step): RecordedStep[] => {
-        if ("intent" in step)
+        if (!("status" in step))
           return [{ ref: step.ref, status: "started", target: step.target, intent: step.intent }];
-        return step.status === "failed" ? [] : [{ ref: step.ref, status: step.status }];
+        const outcome = endedOutcome(step, step.intent);
+        return outcome === undefined ? [] : [{ ref: step.ref, ...outcome }];
       })
       .filter((step) => after === undefined || step.ref > after)
+      .filter((step) => page.wholeOperations !== true || parseStepRef(step.ref)?.relative.length === 0)
       .sort((a, b) => (a.ref < b.ref ? -1 : 1));
     return ok({ steps: steps.slice(0, page.limit), more: steps.length > page.limit });
   }
@@ -90,7 +102,7 @@ export class InMemoryJobRepository implements JobRepository {
   async copyRecordedSteps(from: JobId, to: JobId): Promise<Result<void, DomainError>> {
     return this.#record(
       to,
-      this.stepsOf(from).filter((step) => "intent" in step || step.status !== "failed"),
+      this.stepsOf(from).filter((step) => !("status" in step) || step.status !== "failed"),
     );
   }
 
@@ -150,7 +162,7 @@ export class InMemoryJobRepository implements JobRepository {
   }
 
   /** Test helper: what is recorded of a job's steps, those begun as their intents. */
-  stepsOf(jobId: JobId): readonly (JobStep | IntendedStep)[] {
+  stepsOf(jobId: JobId): readonly StoredStep[] {
     return [...(this.#steps.get(jobId)?.values() ?? [])];
   }
 

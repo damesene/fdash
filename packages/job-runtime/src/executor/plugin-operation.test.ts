@@ -4,6 +4,7 @@ import {
   type ConflictPolicy,
   createPlan,
   domainError,
+  endedOutcome,
   err,
   type JobId,
   type JobStep,
@@ -108,7 +109,13 @@ async function run(
     ...(runner === undefined ? {} : { plugins: runner }),
     ...(options.mounts === undefined ? {} : { mounts: options.mounts }),
   });
-  return { outcome, steps, partials, intended: [...recorded.values()] };
+  // What a store answers a continued job when every report arrived.
+  const ended = steps.flatMap((step): RecordedStep[] => {
+    const begun = recorded.get(step.ref);
+    const kept = endedOutcome(step, begun?.status === "started" ? begun.intent : undefined);
+    return kept === undefined ? [] : [{ ref: step.ref, ...kept }];
+  });
+  return { outcome, steps, partials, intended: [...recorded.values()], ended };
 }
 
 const unpack = (to = "/media/out"): Operation => ({
@@ -178,6 +185,38 @@ describe("plugin operations in the executor", () => {
       expect(env.media.readText("/new/a (2).txt")).toBe(policy === "rename" ? "aa" : undefined);
       // The archive stays when one of its files was skipped.
       expect(env.media.readText("/in.zip")).toBe(archive);
+    });
+  });
+
+  describe("whose outputs were changed before the job went on", () => {
+    const operations = [unpack("/media/new"), { type: "delete", path: p("/media/in.zip") } as const];
+
+    async function unpacked() {
+      const env = setup();
+      const first = await run(env, [unpack("/media/new")], fakeRunner().runner);
+      expect(first.outcome.status).toBe("succeeded");
+      return { env, recorded: first.ended };
+    }
+
+    it("writes an output that is gone again before what it was made from is deleted", async () => {
+      const { env, recorded } = await unpacked();
+      unwrap(await env.media.remove(p("/media/new/a.txt"), { recursive: false }));
+      const { outcome, steps } = await run(env, operations, fakeRunner().runner, { recorded });
+      expect(outcome).toEqual({ status: "succeeded", result: {} });
+      expect(env.media.readText("/new/a.txt")).toBe("aa");
+      expect(steps.map((step) => String(step.ref))).toEqual(["0:a.txt", "0:", "1:"]);
+      expect(env.media.readText("/in.zip")).toBeUndefined();
+    });
+
+    it("keeps what an edited output was made from", async () => {
+      const { env, recorded } = await unpacked();
+      env.media.editFile("/new/a.txt", "MY NOTES", 50_000);
+      const { runner, runs } = fakeRunner();
+      const { outcome } = await run(env, operations, runner, { recorded });
+      expect(outcome).toMatchObject({ status: "succeeded", result: { itemsSkipped: 1 } });
+      expect(runs).toHaveLength(0);
+      expect(env.media.readText("/new/a.txt")).toBe("MY NOTES");
+      expect(env.media.readText("/in.zip")).toBe("zip bytes");
     });
   });
 

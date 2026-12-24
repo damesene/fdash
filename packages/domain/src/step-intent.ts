@@ -1,5 +1,5 @@
 import type { Entry, EntryKind } from "./entry.ts";
-import type { StepRef } from "./job-step.ts";
+import type { JobStep, StepRef } from "./job-step.ts";
 import type { VfsPath } from "./vfs-path.ts";
 
 /** What an item looked like at one moment, enough to recognise it later at another path. */
@@ -48,13 +48,36 @@ export interface IntendedStep {
   readonly intent: StepIntent;
 }
 
-/** What earlier attempts of a job recorded about one step. */
+/**
+ * What earlier attempts of a job recorded about one step. Of a step that is done: `target`, where its
+ * result went (a delete has none), and `intent`, only when the step had no source item its result
+ * could be compared with (an output of a plugin, a written file).
+ */
 export type RecordedOutcome =
-  | { readonly status: "done" }
+  | { readonly status: "done"; readonly target?: VfsPath; readonly intent?: StepIntent }
   | { readonly status: "skipped" }
   | { readonly status: "started"; readonly target: VfsPath; readonly intent: StepIntent };
 
 export type RecordedStep = { readonly ref: StepRef } & RecordedOutcome;
+
+/**
+ * What stays recorded of a step that ended, `begun` as it was recorded before; `undefined` when
+ * nothing does. A failed step counts as begun, because it may have changed something.
+ */
+export function endedOutcome(step: JobStep, begun: StepIntent | undefined): RecordedOutcome | undefined {
+  const { status, source, target } = step;
+  if (status === "skipped") return { status };
+  if (status === "failed") {
+    return begun === undefined || target === undefined
+      ? undefined
+      : { status: "started", target, intent: begun };
+  }
+  return {
+    status,
+    ...(target === undefined ? {} : { target }),
+    ...(source !== undefined || begun === undefined ? {} : { intent: begun }),
+  };
+}
 
 /**
  * Modification times are equal within this: FAT keeps two seconds, and setting a time through
@@ -117,6 +140,29 @@ export function wasRenamed(intent: StepIntent, target: Entry, source: Entry | un
   return born === undefined || target.born === undefined
     ? isUnchanged(intent.source, target)
     : born === target.born;
+}
+
+/**
+ * Whether a file or link still looks like the item it was copied from: kind, size and time, for a
+ * link its target. An edit that keeps the size and the time does not show.
+ */
+export function looksCopied(source: Entry, copy: Entry): boolean {
+  const target = source.symlink?.target;
+  if (source.kind === "symlink" && copy.kind === "symlink") {
+    return target === undefined || copy.symlink?.target?.equals(target) === true;
+  }
+  return looksLike(itemMark(source), copy);
+}
+
+/**
+ * Whether `entry` is another item than the marked one, not the same one changed: its number or its
+ * creation time differs. Where neither is known this answers false.
+ */
+export function isOtherItem({ identity, born }: ItemMark, entry: Entry): boolean {
+  return (
+    (identity !== undefined && entry.identity !== undefined && identity !== entry.identity) ||
+    (born !== undefined && entry.born !== undefined && born !== entry.born)
+  );
 }
 
 /** Whether `entry` is certainly another item that got the file number of the marked one. */

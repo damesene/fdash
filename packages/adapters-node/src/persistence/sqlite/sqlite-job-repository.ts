@@ -36,6 +36,7 @@ import { forgetLeftFiles, readLeftFiles, saveLeftFiles } from "./left-files.ts";
 import { migrate, RECORDED_STEP_SQL } from "./migrations.ts";
 import type { SqliteDatabase } from "./sqlite-database.ts";
 import { intentToColumn } from "./step-intent-codec.ts";
+import { SAVE_INTENT_SQL, SAVE_STEP_SQL } from "./step-sql.ts";
 
 /** Log lines kept per job; older lines are dropped. */
 export const MAX_LOG_LINES_PER_JOB = 1000;
@@ -140,14 +141,7 @@ export class SqliteJobRepository implements JobRepository {
 
   async saveSteps(jobId: JobId, steps: readonly JobStep[]): Promise<Result<void, DomainError>> {
     return this.#run(() => {
-      const insert = this.#db.connection.prepare(
-        `INSERT INTO job_steps (job_id, seq, ref, operation_index, source, target, status, bytes, error_code)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (job_id, ref) DO UPDATE SET seq = excluded.seq, source = excluded.source,
-           target = excluded.target, status = excluded.status, bytes = excluded.bytes,
-           error_code = excluded.error_code,
-           intent_json = CASE excluded.status WHEN 'failed' THEN intent_json ELSE NULL END`,
-      );
+      const insert = this.#db.connection.prepare(SAVE_STEP_SQL);
       this.#db.transaction(() => {
         for (const step of steps) {
           insert.run(
@@ -168,13 +162,7 @@ export class SqliteJobRepository implements JobRepository {
 
   async saveIntents(jobId: JobId, steps: readonly IntendedStep[]): Promise<Result<void, DomainError>> {
     return this.#run(() => {
-      const insert = this.#db.connection.prepare(
-        `INSERT INTO job_steps (job_id, seq, ref, operation_index, source, target, status, bytes, intent_json)
-         VALUES (?, 0, ?, ?, ?, ?, 'started', 0, ?)
-         ON CONFLICT (job_id, ref) DO UPDATE SET seq = 0, source = excluded.source,
-           target = excluded.target, status = 'started', bytes = 0, error_code = NULL,
-           intent_json = excluded.intent_json`,
-      );
+      const insert = this.#db.connection.prepare(SAVE_INTENT_SQL);
       this.#db.transaction(() => {
         for (const step of steps) {
           insert.run(
@@ -205,6 +193,7 @@ export class SqliteJobRepository implements JobRepository {
         .prepare(
           `SELECT ref, status, target, intent_json FROM job_steps
            WHERE job_id = ? AND ${RECORDED_STEP_SQL} AND ref > ?
+             ${page.wholeOperations === true ? "AND ref = operation_index || ':'" : ""}
            ORDER BY ref LIMIT ?`,
         )
         .all(jobId, page.after ?? "", limit + 1),

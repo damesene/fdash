@@ -101,22 +101,24 @@ export async function renameItem(
 /**
  * Deletes an item and everything below it, one item at a time so it can be cancelled and shows
  * progress; links are removed, never followed. Permanent in v1. A missing item counts as done.
- * One that an earlier step skipped stays (`KeptSources`).
+ * One that an earlier step did not take stays (`KeptSources`).
  * `afterOthers`: a step of another kind ran before, and it must be recorded as ended before its
- * result may be deleted (a resumed job would look for it).
+ * result may be deleted (a resumed job would look for it). Answers whether the delete was `recorded`
+ * before it began, which stores the reports of the steps before too.
  */
 export async function deleteItem(
   state: ExecutionState,
   index: number,
   path: VfsPath,
   afterOthers: boolean,
-): Promise<Result<void, DomainError>> {
+): Promise<Result<{ readonly recorded: boolean }, DomainError>> {
   const ref = stepRef(index, []);
-  if (state.mustKeep(path)) {
+  // One that is gone already was deleted by an attempt that could not report it.
+  if (state.kept.has(path) && !(await isMissing(state, path)) && state.mustKeep(path)) {
     const { seq } = state.startStep(ref, path);
     state.finishStep(seq, index, ref, "kept", { source: path });
     state.progress.addItems(1);
-    return ok();
+    return ok({ recorded: false });
   }
   const source = afterOthers ? await state.stat(path) : undefined;
   if (source?.ok === true) {
@@ -130,7 +132,12 @@ export async function deleteItem(
     return deleted;
   }
   state.finishStep(seq, index, ref, "done", { source: path });
-  return ok();
+  return ok({ recorded: source?.ok === true });
+}
+
+async function isMissing(state: ExecutionState, path: VfsPath): Promise<boolean> {
+  const found = await state.stat(path);
+  return !found.ok && found.error.code === "NOT_FOUND";
 }
 
 async function deleteTree(

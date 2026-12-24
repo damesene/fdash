@@ -22,7 +22,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 12;
+export const WORKER_PROTOCOL_VERSION = 13;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -81,7 +81,14 @@ const StepIntentSchema = z.object({
 
 /** What earlier attempts recorded about a step (domain `RecordedStep`). */
 export const WorkerRecordedStepSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("done"), ref: z.string().min(1) }),
+  z.object({
+    status: z.literal("done"),
+    ref: z.string().min(1),
+    /** Where the result went, so the worker can see whether it is still there. */
+    target: VfsPathSchema.optional(),
+    /** Only of a step without a source item (a plugin's output). */
+    intent: StepIntentSchema.optional(),
+  }),
   z.object({ status: z.literal("skipped"), ref: z.string().min(1) }),
   z.object({
     status: z.literal("started"),

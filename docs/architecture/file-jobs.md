@@ -63,19 +63,21 @@ kind, size, time, identity and creation time of the source, and `lookalike` when
 like it) as `stepsIntended`, and waits for `intentsRecorded`, sent when SQLite has it. Steps that ended
 go out before new intents, on the same ordered channel, so what a step did is stored before a later
 one uses its names again (`one` renamed to `three`, then `two` to `one`). A delete after another kind
-of step is recorded the same way, because it may remove that step's result.
+of step is recorded the same way, because it may remove that step's result; deletes before it that
+recorded nothing (a missing item) do not change that.
 
 A resumed job reads the recorded steps first (`remainingOf`):
 
 | Recorded  | Found                                                       | Result                                                    |
 | --------- | ----------------------------------------------------------- | --------------------------------------------------------- |
-| `done`    | not looked at                                               | done                                                      |
+| `done`    | see "Finished steps are looked at again"                    | done, or made again                                       |
 | `skipped` | not looked at                                               | skipped again and counted; the folder around it stays     |
 | `started` | source gone, target proves the step                         | done                                                      |
 | `started` | source gone, target proves nothing                          | `NOT_FOUND`: the file was lost for another reason         |
 | `started` | source unchanged, the same contents at the target           | a copy is done; a move removes the source                 |
 | `started` | folder at the target                                        | its contents go into it, also when it has a numbered name |
 | `started` | another item at the source, the source itself at the target | done; a later step may have put the other one there       |
+| `started` | a move: another item at the source, its copy at the target  | done; the new item stays, with a warning                  |
 | `started` | the folder itself at the target (another case of its name)  | renamed afresh                                            |
 | `started` | anything else                                               | decided and done afresh                                   |
 | nothing   | source gone                                                 | `NOT_FOUND`                                               |
@@ -118,8 +120,8 @@ A retry (`RetryJob`) goes on like a resume, as a new job. It runs the whole plan
 under the same operation numbers, with a copy of all its recorded steps
 (`JobRepository.copyRecordedSteps`, made before its worker can start) and the next `attempt`:
 
-- A step recorded as `done` or `skipped` is never done again, also when its source's path holds an item
-  again. A later operation may have put that item there or may need the result as it is.
+- A step recorded as `skipped` is never done again, nor is one recorded as `done` whose result is still
+  what the job made or was used by a later step.
 - What the failed job began is judged by the table above. A step that failed keeps its intent for this
   (schema version 8): a source that could not be removed is removed then.
 - `ask` and `rename` become `skip` (brief 5.4), so a file that cannot be proven stays at both places
@@ -128,8 +130,28 @@ under the same operation numbers, with a copy of all its recorded steps
 Moves that a version before schema 7 left half finished have no such records: resumed, they still fail
 with `NOT_FOUND` when a file was moved but not reported. The file is at its target; start the rest again.
 
+### Finished steps are looked at again
+
+Between two attempts the user may remove, move or edit what the first one made. So a resumed or retried
+job checks its `done` steps once, before the scan (`checkDoneSteps`):
+
+- A copy, a plugin's output, a folder or a written file that is gone is made again, if its source is
+  still there. A copied folder is compared as a whole, so an item put into the source since is copied too.
+- A copy or an output that is there but differs (kind, size, time, a link's target) is left alone, and its
+  source is kept (see "A skipped item stays"). So is the source of a copy that a later step moved on when
+  it is no longer there.
+- Nothing is made again, and nothing kept, when a later recorded step of the job deleted or replaced the
+  result, or took or replaced the source (`LaterChanges`).
+- A move or a rename has no source left, a delete no result: they stay done.
+
+A `done` step therefore keeps its target, and one without a source item (a plugin's output, a written
+file) its intent too. The check uses the listings of the folders once more than eight items of one are
+looked up (`FoundItems`), and only a continued job runs it. The server reads only the steps of whole
+operations for a retry.
+
 A folder of a whole operation is recorded as `emptied` before its source folder is removed, and as
 `done` after it. Steps of a folder that was moved with one rename are that one step.
+A folder that kept a skipped item ends as `done` too, because a later operation may take what stayed.
 
 A controlled restart and a shutdown (`docker stop`) ask each worker to stop first
 (`WorkerHandle.stop`, at most 2 s, then SIGKILL) and store the steps it still reports.
@@ -145,8 +167,8 @@ way. Which skipped items count depends on the attempt:
 - **In every attempt:** what the job itself could not take, with a warning: a link that leads out of
   the target's root, an item that is not a file, folder or link (step end `kept`, recorded as
   `skipped`). Nobody chose that.
-- **After an earlier attempt** (a resume or a retry, `ExecutionInput.continues`): every item whose step
-  was skipped, in this attempt or an earlier one. Files changed between the attempts, so what was
+- **After an earlier attempt** (a resume or a retry, `ExecutionInput.continues`): every item whose copy
+  was changed since, and every item whose step was skipped, in this attempt or an earlier one. Files changed between the attempts, so what was
   skipped may exist nowhere else.
 
 What the user's conflict policy, answer or skipped name leaves out in a first, undisturbed run is what
@@ -154,8 +176,9 @@ the plan says: with the policy `skip`, a copy that is skipped and a later delete
 the source, although the target holds another file. Resumed or retried, the same plan keeps it.
 
 Limits: an item a later step moved elsewhere is not followed, nor is the same item named through
-another root or a link. A `writeFile` names no source, so its skip protects nothing. A copy recorded as
-`done` that the user removed or changed before the next attempt is not looked at again.
+another root or a link. A `writeFile` names no source, so its skip protects nothing. An edit of a finished
+copy that keeps its size and its time (within 2 s) is not seen. When a plan copies a copy and deletes both
+sources, a lost second copy is not made again from the first source.
 
 ## Groups of steps
 
@@ -220,6 +243,9 @@ decides per call:
   the kernel keeps until its call returns ends, and its job fails, only when the disk answers.
 - `ForkProcessLauncher` tells a worker's end only after its last messages (at most 2 seconds later):
   Node reports the exit first when the server was busy, and those messages name partial files.
+- What a failed step could not remove itself is removed after its worker ended, in the same way.
+- The start after a server stop searches the target folders of every interrupted job, plugin outputs
+  included, also when an earlier start did not finish that.
 - Partial files that could not be removed by then are recorded (`job_left_files`, also when the job is
   removed from the history or its worker was stopped for a restart). The next start removes them by their exact paths, without a look at the
   rest of their folders, in a cleanup worker of its own, and forgets them only when that succeeded.
@@ -232,6 +258,7 @@ None of the guarantees above depends on the mode.
 
 `packages/job-runtime/src/executor/`: `overlapping-roots`, `folder-views`, `meeting-names`,
 `resumed-plan`, `replaced-copy` (the user's file at the target of a killed step),
+`changed-results` (the user removes, moves or edits a finished result after every kill of those plans),
 `dependent-operations` (later operations that rely on a step the kill or the user's file prevented), `step-order`, `fewer-calls`, and `killed-plan`, which kills the worker before and after every single
 change of 13 plans, resumes (also after a second kill) and expects the files of an undisturbed run;
 the same with a retry in place of the resume; `killed-plan-local`, both on real folders with

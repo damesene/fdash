@@ -183,11 +183,14 @@ export {
   satisfiesRange,
 } from "./semver.ts";
 export {
+  endedOutcome,
   type IntendedStep,
   type ItemMark,
+  isOtherItem,
   isSameItem,
   isUnchanged,
   itemMark,
+  looksCopied,
   type RecordedOutcome,
   type RecordedStep,
   type StepIntent,

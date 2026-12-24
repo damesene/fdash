@@ -20,10 +20,8 @@ import {
   createPlan,
   createPlanJob,
   domainError,
-  type IntendedStep,
   isPartialFileFor,
   type JobId,
-  type JobStep,
   type Operation,
   OWNER_IDENTITY,
   type Plan,
@@ -72,7 +70,8 @@ export class KillableJob {
   #jobId = "job-1" as JobId;
   #plan: Plan;
   readonly #answer: ConflictResolution | undefined;
-  readonly #stored = new Map<StepRef, JobStep | IntendedStep>();
+  /** Holds what the workers recorded, and carries out retries. */
+  readonly #deps: ReturnType<typeof jobTestDeps>;
   #attempt = 0;
   #changes = 0;
   #kill: Kill | undefined;
@@ -84,6 +83,7 @@ export class KillableJob {
     options: { readonly policy?: ConflictPolicy; readonly answer?: ConflictResolution } = {},
   ) {
     this.#env = env;
+    this.#deps = jobTestDeps(env.clock);
     this.#plan = createPlan({
       id: "plan-1" as PlanId,
       title: "Test",
@@ -125,14 +125,10 @@ export class KillableJob {
    * everything, `refused` when its plan cannot start in the middle (a later step needs an earlier one).
    */
   async retry(): Promise<"started" | "nothingLeft" | "refused"> {
-    const deps = jobTestDeps(this.#env.clock);
+    const deps = this.#deps;
     const failed = createPlanJob({ id: this.#jobId, ownerId: OWNER_IDENTITY.id, plan: this.#plan, now: 1 });
     const error = domainError("WORKER_CRASHED", "Killed");
     unwrap(await deps.jobs.save({ ...failed, status: "failed", error }));
-    for (const step of this.#stored.values()) {
-      if ("intent" in step) unwrap(await deps.jobs.saveIntents(failed.id, [step]));
-      else unwrap(await deps.jobs.saveSteps(failed.id, [step]));
-    }
     const useCases = createUseCases({
       ...deps,
       roots: this.#env.roots,
@@ -150,20 +146,18 @@ export class KillableJob {
     }
     const { job } = retried.value;
     if (job.plan === undefined) throw new Error("A retry without a plan");
-    this.#jobId = `${this.#jobId}-again` as JobId;
+    this.#jobId = job.id;
     this.#plan = job.plan;
-    this.#stored.clear();
-    for (const step of deps.jobs.stepsOf(job.id)) this.#stored.set(step.ref, step);
     return "started";
   }
 
-  #execute(): Promise<ExecutionOutcome> {
-    const reports = this.#reports();
-    return executePlan({
+  async #execute(): Promise<ExecutionOutcome> {
+    const { reports, arrive } = this.#reports();
+    const outcome = await executePlan({
       jobId: this.#jobId,
       plan: this.#plan,
       roots: this.#env.roots,
-      recordedSteps: this.#recorded(),
+      recordedSteps: await this.#recorded(),
       continues: this.#attempt > 1,
       signal: { aborted: false, addEventListener: () => undefined, removeEventListener: () => undefined },
       reporter: {
@@ -182,45 +176,40 @@ export class KillableJob {
       clock: this.#env.clock,
       verifyChecksum: true,
     });
+    // A worker that ends by itself still tells everything.
+    reports.flush();
+    await arrive();
+    return outcome;
   }
 
-  #recorded(): Map<StepRef, RecordedOutcome> {
-    const recorded = new Map<StepRef, RecordedOutcome>();
-    for (const step of this.#stored.values()) {
-      if ("intent" in step) {
-        recorded.set(step.ref, { status: "started", target: step.target, intent: step.intent });
-      } else if (step.status !== "failed") recorded.set(step.ref, { status: step.status });
-    }
-    return recorded;
+  async #recorded(): Promise<Map<StepRef, RecordedOutcome>> {
+    const { steps } = unwrap(await this.#deps.jobs.recordedSteps(this.#jobId, { limit: 1_000_000 }));
+    return new Map(steps.map((step) => [step.ref, step]));
   }
 
-  #reports(): StepReports {
+  #reports(): { readonly reports: StepReports; readonly arrive: () => Promise<void> } {
     let unconfirmed: WorkerToSupervisor[] = [];
+    const arrive = async () => {
+      const received = unconfirmed;
+      unconfirmed = [];
+      for (const one of received) await this.#store(one);
+    };
     const reports = new StepReports((message) => {
       unconfirmed.push(message);
       if (message.type !== "stepsIntended") return;
-      const received = unconfirmed;
-      unconfirmed = [];
-      queueMicrotask(() => {
-        for (const one of received) this.#store(one);
-        reports.recorded(message.batch);
-      });
+      void arrive().then(() => reports.recorded(message.batch));
     });
-    return reports;
+    return { reports, arrive };
   }
 
-  #store(message: WorkerToSupervisor): void {
+  async #store(message: WorkerToSupervisor): Promise<void> {
     if (message.type === "stepsDone") {
-      for (const dto of message.steps) {
-        const step = unwrap(stepFromDto(dto));
-        if (step.status !== "failed") this.#stored.set(step.ref, step);
-      }
+      const steps = message.steps.map((dto) => unwrap(stepFromDto(dto)));
+      unwrap(await this.#deps.jobs.saveSteps(this.#jobId, steps));
     }
     if (message.type === "stepsIntended") {
-      for (const dto of message.steps) {
-        const step = unwrap(intendedStepFromDto(dto));
-        this.#stored.set(step.ref, step);
-      }
+      const steps = message.steps.map((dto) => unwrap(intendedStepFromDto(dto)));
+      unwrap(await this.#deps.jobs.saveIntents(this.#jobId, steps));
     }
   }
 

@@ -20,7 +20,7 @@ import {
   type VfsPath,
   wasRenamed,
 } from "@fdash-app/domain";
-import { forEachRecordedStep } from "../jobs/recorded-steps.ts";
+import { forEachRecordedOperation } from "../jobs/recorded-steps.ts";
 import type { JobDeps, JobView } from "./job-deps.ts";
 import { ownJob } from "./job-queries.ts";
 import { checkedPlan } from "./plan-checks.ts";
@@ -92,9 +92,9 @@ export class RetryJob {
    */
   async #endedOperations(id: JobId, plan: Plan): Promise<Result<ReadonlySet<number>, DomainError>> {
     const recorded = new Map<StepRef, RecordedOutcome>();
-    const walked = await forEachRecordedStep(this.#deps.jobs, id, (step) => {
-      // Only the step of a whole operation (`<index>:`) tells that all of it was done.
-      if (step.ref.endsWith(":")) recorded.set(step.ref, step);
+    // Only the step of a whole operation tells that all of it was done.
+    const walked = await forEachRecordedOperation(this.#deps.jobs, id, (step) => {
+      recorded.set(step.ref, step);
     });
     if (!walked.ok) return walked;
     const ended = new Set<number>();

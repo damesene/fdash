@@ -45,6 +45,8 @@ export class ExecutionState {
   /** Operations whose folder could not be checked against its target in the scan phase. */
   readonly unmarked = new Set<number>();
   itemsSkipped = 0;
+  /** Steps recorded as done whose result is gone. */
+  readonly #repeated = new Set<StepRef>();
   #seq = 0;
 
   constructor(input: ExecutionInput) {
@@ -109,9 +111,14 @@ export class ExecutionState {
     return this.input.signal.aborted ? err(domainError("CANCELLED", "The job was cancelled")) : ok();
   }
 
-  /** What an earlier attempt recorded about a step, if any. */
+  /** What an earlier attempt recorded about a step, if any that still counts. */
   recorded(ref: StepRef): RecordedOutcome | undefined {
-    return this.input.recordedSteps.get(ref);
+    return this.#repeated.has(ref) ? undefined : this.input.recordedSteps.get(ref);
+  }
+
+  /** The result of a step recorded as done is gone, so it is decided and done afresh. */
+  repeat(ref: StepRef): void {
+    this.#repeated.add(ref);
   }
 
   /** Records steps before they begin (brief 7.4); a cancelled job goes on to `checkCancelled`. */
@@ -209,12 +216,12 @@ export class ExecutionState {
   }
 
   /**
-   * Whether `path` holds an item that was skipped before, so that it must stay as it is; then the
+   * Whether `path` holds an item an earlier step did not take (`KeptSources`), so that it must stay; then the
    * user is told. Ask before anything deletes or replaces it.
    */
   mustKeep(path: VfsPath): boolean {
     const kept = this.kept.has(path);
-    if (kept) this.warn("Kept, because an item in it was skipped before", path);
+    if (kept) this.warn("Kept, because an item in it was not copied or its copy changed", path);
     return kept;
   }
 

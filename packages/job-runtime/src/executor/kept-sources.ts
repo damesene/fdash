@@ -9,8 +9,8 @@ import {
 } from "@fdash-app/domain";
 
 /**
- * Items left where they are because their step was skipped: the copy, the move or the archive a later
- * operation relies on was not made. Such an item may be the only one left, so nothing deletes or
+ * Items left where they are because their step was skipped, or because its result is no longer what the
+ * job made: the copy, the move or the archive a later operation relies on does not exist. Such an item may be the only one left, so nothing deletes or
  * replaces it.
  *
  * In a first attempt these are the items the job itself could not take (`keep`); one skipped by the

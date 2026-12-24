@@ -26,6 +26,8 @@ export interface JobListFilter {
 
 /** Where a page of recorded steps starts and how long it is (keyset paging, F-07). */
 export interface RecordedStepPageRequest {
+  /** Only the steps of whole operations (`<index>:`), not those of the items in them. */
+  readonly wholeOperations?: true;
   /** The last ref of the previous page; absent for the first page. */
   readonly after?: StepRef;
   /** Most steps in the page (at least 1). */

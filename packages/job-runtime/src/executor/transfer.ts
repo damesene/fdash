@@ -192,7 +192,7 @@ async function transferContents(
   entry: Entry,
   target: VfsPath,
 ): Promise<Result<void, DomainError>> {
-  const { state, index, mode } = work;
+  const { state, mode } = work;
   const children = await state.list(entry.path);
   if (!children.ok) return children;
   const tally: Tally = { partly: false };
@@ -208,15 +208,18 @@ async function transferContents(
   const ran = await state.window.run();
   if (!ran.ok) return ran;
   state.progress.addItems(1);
+  const whole = item.relative.length === 0;
+  // Before the operation counts as ended: until then the server knows which temporary file stands.
+  const unproven = mode === "move" ? work.marker?.refusal() : undefined;
+  if (whole) await work.marker?.remove();
   if (tally.partly) {
     item.tally.partly = true;
+    // Ended all the same: a later operation may take the folder with what stayed in it.
+    if (whole) endWhole(work, item, target);
     return ok();
   }
   // No folder took the marker, so nothing shows that this one is not the target under another path.
-  const unproven = mode === "move" ? work.marker?.refusal() : undefined;
   if (unproven !== undefined) return err(unproven);
-  const whole = item.relative.length === 0;
-  if (whole) await work.marker?.remove();
   if (mode === "move") {
     // The folder of a whole operation is not found again by listing one above it.
     if (whole) {
@@ -229,11 +232,14 @@ async function transferContents(
     const removed = provider.ok ? await provider.value.remove(entry.path, { recursive: false }) : provider;
     if (!removed.ok) return removed;
   }
-  if (whole) {
-    const { seq } = state.startStep(item.ref, item.from);
-    state.finishStep(seq, index, item.ref, "done", { source: item.from, target });
-  }
+  if (whole) endWhole(work, item, target);
   return ok();
+}
+
+/** Records that all of an operation on a folder was done, so a continued job need not find it again. */
+function endWhole({ state, index }: Transfer, item: Item, target: VfsPath): void {
+  const { seq } = state.startStep(item.ref, item.from);
+  state.finishStep(seq, index, item.ref, "done", { source: item.from, target });
 }
 
 /** One rename of the whole folder; false when it must be walked instead (another device or mount). */

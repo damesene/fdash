@@ -149,6 +149,13 @@ export class InMemoryVfs implements VfsProvider {
     return this;
   }
 
+  /** Changes a file in place: it stays the same item, where `seedFile` puts a new one. */
+  editFile(pathText: string, content: string, mtimeMs = this.#clock.now()): void {
+    const node = this.#resolve(this.#parse(pathText));
+    if (!node.ok || node.value.kind !== "file") throw new Error("editFile: no such file");
+    Object.assign(node.value, { content: encodeUtf8(content), mtimeMs });
+  }
+
   /** Gives the item at `pathText` the `identity` of a removed one, as filesystems reuse file numbers. */
   reuseIdentity(pathText: string, identity: string): void {
     const node = this.#resolve(this.#parse(pathText));

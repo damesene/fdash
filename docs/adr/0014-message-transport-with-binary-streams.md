@@ -93,6 +93,9 @@ docs/architecture/file-jobs.md describes the rules.
 
 Worker protocol 11 (2026-12-23): `start` carries `synchronousFileCalls` (ADR-0039).
 
+Worker protocol 13 (2026-12-24): a recorded step that is `done` carries its `target` and, without a source
+item, its `intent`, so the worker sees whether the result is still there.
+
 Worker protocol 12 (2026-12-24): each job of a `cleanup` carries `files`, partial files to remove by
 their exact paths.
 

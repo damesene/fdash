@@ -1,4 +1,12 @@
-import { type DomainError, type Entry, err, ok, type Result, type VfsPath } from "@fdash-app/domain";
+import {
+  type DomainError,
+  type Entry,
+  err,
+  isOtherItem,
+  ok,
+  type Result,
+  type VfsPath,
+} from "@fdash-app/domain";
 import { single } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
 import { removeCopiedSource } from "./file-copy.ts";
@@ -22,12 +30,24 @@ export async function finishResumed(
   remaining: Remaining,
 ): Promise<Result<void, DomainError> | undefined> {
   const { target } = started;
+  // A copy takes what is at the source now.
+  if (remaining.kind === "done" && remaining.other === true && mode === "copy") return undefined;
+  let other = remaining.kind === "done" && remaining.other === true;
   if (remaining.kind === "compare") {
     const same = await sameContents(state, remaining.source, remaining.copy);
     if (!same.ok) return same;
-    if (!same.value.same) return undefined;
+    if (!same.value.same) {
+      // A new item of the same size and time under the old name does not replace what was taken.
+      if (mode === "copy" || !isOtherItem(started.intent.source, remaining.source)) return undefined;
+      other = true;
+    }
   }
-  if (remaining.kind === "done" || (remaining.kind === "compare" && mode === "copy")) {
+  if (other) {
+    item.tally.partly = true;
+    state.kept.keep(item.ref);
+    state.warn("Left alone, because it is a new item under the name of one already taken", item.from);
+  }
+  if (other || remaining.kind === "done" || (remaining.kind === "compare" && mode === "copy")) {
     const { seq } = state.startStep(item.ref, item.from);
     const bytes = started.intent.source.size ?? 0;
     if (source.ok) state.progress.addBytes(bytes);

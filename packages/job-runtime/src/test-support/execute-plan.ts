@@ -2,6 +2,7 @@ import type { Clock, ConflictAnswer, RootRegistry } from "@fdash-app/application
 import {
   type ConflictPolicy,
   createPlan,
+  endedOutcome,
   type IntendedStep,
   type JobId,
   type JobStep,
@@ -80,9 +81,9 @@ export async function runPlan(
           return;
         }
         steps.push(step);
-        if (step.status === "done" || step.status === "skipped") {
-          recorded.set(step.ref, { ref: step.ref, status: step.status });
-        }
+        const before = recorded.get(step.ref);
+        const outcome = endedOutcome(step, before?.status === "started" ? before.intent : undefined);
+        if (outcome !== undefined) recorded.set(step.ref, { ref: step.ref, ...outcome });
       },
       stepsIntended: async (begun) => {
         if (cut) return;
