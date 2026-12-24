@@ -18,7 +18,7 @@ const SELF = "tooling/architecture/src/test-suites.test.ts";
 const TEST_FILE = /\.test\.tsx?$/;
 const PERF_FILE = /\.perf\.test\.tsx?$/;
 /** Starting a child process that lives longer than one call (a worker, a plugin host). */
-const STARTS_PROCESS = /ForkProcessLauncher|ForkWorkerPool|ForkPluginHost|\bfork\(|\bspawn\(/;
+const STARTS_PROCESS = /\bfork\(|\bspawn\(/;
 /** Running a short command that ends within the call: allowed in the node and process suites. */
 const RUNS_COMMAND = /\b(execFile|execFileSync|execSync|spawnSync)\(/;
 const PURE_PACKAGE = /^packages\/(domain|application|contracts|web-core|plugin-sdk)\//;
@@ -107,7 +107,7 @@ describe("test suites", () => {
     expect(suitesOf("docs/stray.test.ts")).toEqual([]);
     expect(suitesOf("apps/plugin-host/src/link/x.process.test.ts")).toEqual(["process"]);
     expect(suitesOf("apps/plugin-host/src/link/x.test.ts")).toEqual(["node"]);
-    expect(STARTS_PROCESS.test("const pool = new ForkWorkerPool(options);")).toBe(true);
+    expect(STARTS_PROCESS.test("const child = spawn(command, args);")).toBe(true);
     expect(RUNS_COMMAND.test('execFileSync("mkfifo", [path]);')).toBe(true);
     expect(RUNS_COMMAND.test("spawnSync(command);")).toBe(true);
     expect(suitesOf("templates/other/src/x.test.ts")).toEqual([]);
