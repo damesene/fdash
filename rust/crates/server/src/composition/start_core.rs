@@ -128,7 +128,7 @@ pub(crate) async fn start_core(
         clock: Arc::clone(&clock),
         events: events.clone(),
         ids,
-        jobs: Arc::new(SqliteJobRepository::new(database)),
+        jobs: Arc::new(SqliteJobRepository::new(database, Arc::clone(&logger))),
         lifecycle: Arc::new(lifecycle),
         logger: Arc::clone(&logger),
         plans: Arc::new(plan_store(&instance, &clock)),

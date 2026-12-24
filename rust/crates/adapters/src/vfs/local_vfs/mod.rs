@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use fdash_application::ports::{
-    BlockingVfs, ByteReader, Clock, ListOptions, OpenedContent, ReadOptions, RenameOptions,
-    WriteOptions,
+    BlockingVfs, ByteReader, Clock, FileWriter, ListOptions, OpenedContent, ReadOptions,
+    RenameOptions, WriteOptions,
 };
 use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, VfsPath};
 use fdash_os::fs::{Folder, Stats};
@@ -135,6 +135,14 @@ impl BlockingVfs for LocalVfs {
         options: &WriteOptions,
     ) -> Result<(), DomainError> {
         self.write_file(path, data, options)
+    }
+
+    fn create(
+        self: Arc<Self>,
+        path: &VfsPath,
+        options: &WriteOptions,
+    ) -> Result<Box<dyn FileWriter>, DomainError> {
+        Ok(Box::new(self.new_file(path, options)?))
     }
 
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {

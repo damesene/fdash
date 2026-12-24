@@ -24,6 +24,15 @@ pub trait ByteReader: fmt::Debug + Send {
     fn read(&mut self, buffer: &mut [u8]) -> Result<usize, DomainError>;
 }
 
+/// A new file that is written piece by piece, for a caller whose data comes from somewhere it must not
+/// wait for (ADR-0040, 1). Dropped before [`FileWriter::finish`] succeeded, also after a failure, it
+/// removes what it wrote. Every call and the drop may wait for the disk.
+pub trait FileWriter: fmt::Debug + Send {
+    fn write(&mut self, bytes: &[u8]) -> Result<(), DomainError>;
+    /// Closes the file, complete under its name.
+    fn finish(self: Box<Self>) -> Result<(), DomainError>;
+}
+
 /// Reads bytes held in memory.
 #[derive(Debug, Clone)]
 pub struct BytesReader(Bytes);

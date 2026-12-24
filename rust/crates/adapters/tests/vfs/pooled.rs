@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use fdash_application::ports::{
-    ByteSource, OpenedContent, ReadOptions, RootRegistry as _, VfsProvider, WriteOptions,
+    ByteSource, CancelSource, OpenedContent, ReadOptions, RootRegistry as _, VfsProvider,
+    WriteOptions,
 };
 use fdash_application::testing::test_path;
 use fdash_domain::{DomainError, DomainErrorCode as Code};
@@ -85,6 +86,110 @@ async fn a_write_that_nobody_waits_for_any_more_removes_its_part() {
     };
     let limit = Duration::from_secs(20);
     tokio::time::timeout(limit, removed).await.unwrap();
+}
+
+/// Data that begins and then neither goes on nor ends.
+fn stalled() -> ByteSource {
+    let first = stream::iter([Ok(Bytes::from_static(b"part"))]);
+    first.chain(stream::pending()).boxed()
+}
+
+/// Waits until the root holds so many items.
+async fn until_items(folder: &TestFolder, count: usize) {
+    let reached = async {
+        while folder.names("root").len() != count {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    };
+    let limit = Duration::from_secs(20);
+    tokio::time::timeout(limit, reached).await.unwrap();
+}
+
+/// More than the root has threads.
+const MANY: usize = 40;
+
+#[tokio::test]
+async fn clients_that_send_nothing_more_hold_up_nobody_else() {
+    let (folder, vfs) = setup();
+    let uploads: Vec<_> = (0..MANY)
+        .map(|index| {
+            let vfs = Arc::clone(&vfs);
+            tokio::spawn(async move {
+                let path = test_path(&format!("/media/{index}"));
+                vfs.write(&path, &mut stalled(), WriteOptions::default())
+                    .await
+            })
+        })
+        .collect();
+    until_items(&folder, MANY + 1).await;
+    let mut data = source(vec![Ok(Bytes::from_static(b"new"))]);
+    let path = test_path("/media/docs/new");
+    let others = async {
+        vfs.write(&path, &mut data, WriteOptions::default()).await?;
+        vfs.stat(&path).await
+    };
+    let limit = Duration::from_secs(20);
+    let written = tokio::time::timeout(limit, others).await.unwrap();
+    assert_eq!(written.unwrap().size, Some(3));
+    for upload in uploads {
+        upload.abort();
+    }
+    until_items(&folder, 1).await;
+}
+
+#[tokio::test]
+async fn clients_that_read_nothing_more_hold_up_nobody_else() {
+    let (folder, vfs) = setup();
+    folder.file("root/large", &"x".repeat(1_000_000));
+    let path = test_path("/media/large");
+    let mut downloads = Vec::new();
+    for _ in 0..MANY {
+        let content = vfs.read(&path, ReadOptions::default()).await.unwrap();
+        let mut data = content.data;
+        data.next().await.unwrap().unwrap();
+        downloads.push(data);
+    }
+    let limit = Duration::from_secs(20);
+    let stat = tokio::time::timeout(limit, vfs.stat(&path)).await.unwrap();
+    assert_eq!(stat.unwrap().size, Some(1_000_000));
+}
+
+#[tokio::test]
+async fn a_cancelled_write_waits_for_no_more_data_and_leaves_nothing_behind() {
+    let (folder, vfs) = setup();
+    let source = CancelSource::new();
+    let options = WriteOptions {
+        signal: Some(source.signal()),
+        ..WriteOptions::default()
+    };
+    let path = test_path("/media/new");
+    let mut data = stalled();
+    let cancel = async {
+        until_items(&folder, 2).await;
+        source.cancel();
+    };
+    let both = future::join(vfs.write(&path, &mut data, options), cancel);
+    let limit = Duration::from_secs(20);
+    let (written, ()) = tokio::time::timeout(limit, both).await.unwrap();
+    assert_eq!(code(written), Some(Code::Cancelled));
+    assert_eq!(folder.names("root"), ["docs"]);
+}
+
+#[test]
+fn a_shutdown_removes_the_part_of_a_write() {
+    let (folder, vfs) = setup();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .unwrap();
+    runtime.spawn(async move {
+        let path = test_path("/media/new");
+        vfs.write(&path, &mut stalled(), WriteOptions::default())
+            .await
+    });
+    runtime.block_on(until_items(&folder, 2));
+    drop(runtime);
+    assert_eq!(folder.names("root"), ["docs"]);
 }
 
 #[tokio::test]

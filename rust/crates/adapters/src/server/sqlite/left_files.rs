@@ -5,6 +5,8 @@ use fdash_application::ports::LeftFiles;
 use fdash_domain::{JobId, VfsPath};
 use rusqlite::Connection;
 
+use super::job_list::{known_kinds, known_statuses};
+
 pub(super) fn save_left_files(connection: &Connection, left: &LeftFiles) -> rusqlite::Result<()> {
     let mut insert = connection
         .prepare_cached("INSERT OR IGNORE INTO job_left_files (job_id, path) VALUES (?1, ?2)")?;
@@ -14,10 +16,16 @@ pub(super) fn save_left_files(connection: &Connection, left: &LeftFiles) -> rusq
     Ok(())
 }
 
-/// A path or an id that cannot be read is left out: nothing could be removed for it.
+/// A path or an id that cannot be read is left out: nothing could be removed for it. So are the files of
+/// a job this build does not know: only the build that does can tell whether they are still needed.
 pub(super) fn read_left_files(connection: &Connection) -> rusqlite::Result<Vec<LeftFiles>> {
-    let mut select = connection
-        .prepare_cached("SELECT job_id, path FROM job_left_files ORDER BY job_id, path")?;
+    let (kinds, statuses) = (known_kinds(), known_statuses());
+    let mut select = connection.prepare_cached(&format!(
+        "SELECT job_id, path FROM job_left_files
+         WHERE job_id NOT IN
+           (SELECT id FROM jobs WHERE kind NOT IN ({kinds}) OR status NOT IN ({statuses}))
+         ORDER BY job_id, path"
+    ))?;
     let rows = select.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
     let mut jobs: Vec<LeftFiles> = Vec::new();
     for row in rows {
