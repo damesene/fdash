@@ -9,6 +9,8 @@ use fdash_domain::JobId;
 pub enum Mode {
     /// Without arguments.
     Server,
+    /// With `desktop` alone, as the desktop app starts its core (ADR-0041).
+    Desktop,
     /// With `--fdash-job=<id>` alone, as the pools of both cores start a worker. The id stands in the
     /// arguments so that the next start of the server can find a worker left behind.
     Worker { job_id: JobId },
@@ -16,6 +18,7 @@ pub enum Mode {
 
 /// `WORKER_JOB_ARG` of the Node core.
 const JOB_ARGUMENT: &str = "--fdash-job=";
+const DESKTOP_ARGUMENT: &str = "desktop";
 
 impl Mode {
     /// Fails with a text for the person who started it.
@@ -32,6 +35,7 @@ impl Mode {
         };
         match arguments {
             [] => Ok(Self::Server),
+            [argument] if argument == DESKTOP_ARGUMENT => Ok(Self::Desktop),
             [argument] => {
                 let id = argument
                     .to_str()
@@ -58,8 +62,9 @@ mod tests {
     }
 
     #[test]
-    fn is_a_server_without_arguments_and_a_worker_with_a_job() {
+    fn is_what_the_arguments_ask_for() {
         assert_eq!(mode(&[]), Some(Mode::Server));
+        assert_eq!(mode(&["desktop"]), Some(Mode::Desktop));
         let job_id = JobId::parse("job-1").unwrap();
         assert_eq!(mode(&["--fdash-job=job-1"]), Some(Mode::Worker { job_id }));
     }
@@ -70,6 +75,7 @@ mod tests {
             &["--fdash-job="][..],
             &["--help"],
             &["worker"],
+            &["desktop", "more"],
             &["--fdash-job=job-1", "more"],
         ] {
             assert_eq!(mode(arguments), None, "{arguments:?}");

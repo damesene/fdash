@@ -1,6 +1,8 @@
-//! Counterpart of `apps/server` and `apps/worker`: one executable with the modes server and worker.
+//! Counterpart of `apps/server`, `apps/worker` and `apps/desktop/src/core`: one executable with a mode for
+//! each.
 
 mod composition;
+mod desktop;
 mod environment;
 mod http;
 mod mode;
@@ -28,6 +30,7 @@ pub fn run(arguments: &[OsString], environment: &Environment) -> ExitCode {
     }
     match Mode::from_arguments(arguments) {
         Ok(Mode::Server) => composition::run_server(environment),
+        Ok(Mode::Desktop) => desktop::run_desktop(environment),
         Ok(Mode::Worker { .. }) => worker::run_worker(environment),
         Err(error) => fail(EXIT_USAGE, &error),
     }
