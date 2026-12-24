@@ -238,8 +238,12 @@ open a folder, look up, list, open, create exclusively, rename, link, remove, sy
   file-jobs.md stay.
 - **Listings** run as one task: read the names, look each up relative to the folder, count children
   within today's budget, look at cancel between entries. When the first 64 lookups average over 1 ms
-  (a network disk), the rest is split among 4 tasks, as many as Node's thread pool runs. A listing
-  returns the whole folder with `complete: true`, as Node's does.
+  (a network disk), or the folder has 2,000 items or more, the rest is split among 4 threads, as many
+  as Node's thread pool runs. On Windows an item is looked up by name without opening it
+  (`NtQueryInformationByName`, `ItemLooks`), and opened only when it is a reparse point or the
+  filesystem answers no such question (a network share). The size and times in the folder's own
+  record are never used: NTFS updates them late (hard links, open files, folders with new items). A
+  listing returns the whole folder with `complete: true`, as Node's does.
 - **Copies** read and write in chunks of at most 1 MiB with SHA-256 where Node computes it. No
   `copy_file_range`, reflink or `CopyFileEx`: ways of particular file systems are out of scope, also after
   the comparison (owner, 2026-12-24).

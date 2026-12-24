@@ -5,6 +5,7 @@
 
 mod file;
 mod file_time;
+mod item_looks;
 mod link_walk;
 #[cfg(target_os = "linux")]
 mod linux;
@@ -15,9 +16,10 @@ mod windows;
 
 pub use file::File;
 pub use file_time::FileTime;
+pub use item_looks::ItemLooks;
 #[cfg(target_os = "linux")]
 pub use linux::{Folder, Root};
 pub use resolve_error::ResolveError;
-pub use stats::{ItemKind, Stats};
+pub use stats::{ItemKind, ItemLook, Stats};
 #[cfg(windows)]
 pub use windows::{Folder, Root};

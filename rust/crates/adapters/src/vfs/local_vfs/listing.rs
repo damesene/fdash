@@ -2,15 +2,14 @@
 //! `entry-from-stats.ts`.
 
 use std::ffi::{OsStr, OsString};
-use std::sync::Mutex;
-use std::sync::PoisonError;
+use std::panic::resume_unwind;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use fdash_application::ports::{CancelSignal, ListOptions};
 use fdash_domain::{
     DirectoryListing, DomainError, DomainErrorCode, Entry, EntryKind, EntryName, Symlink, VfsPath,
 };
-use fdash_os::fs::{Folder, ItemKind, Root, Stats};
+use fdash_os::fs::{ItemKind, ItemLook, ItemLooks, Root, Stats};
 
 use super::super::awake_disk::DiskUse;
 use super::super::fs_error::{fs_error, path_error};
@@ -25,7 +24,15 @@ const PROBED_ITEMS: usize = 64;
 /// Slower than this for each item, as on a network disk, the rest is looked up by several threads.
 const SLOW_LOOKUP_MS: i64 = 1;
 /// As many as Node's thread pool has.
-const SLOW_DISK_THREADS: usize = 4;
+const LOOKUP_THREADS: usize = 4;
+/// Of so many items several threads look up the rest also on a fast disk; fewer are not worth starting
+/// them.
+const MANY_ITEMS: usize = 2_000;
+/// Looked up by several threads as one watched call: on a disk that is not slow it takes about a
+/// second at the most, far less than the supervisor waits.
+const WATCHED_ITEMS: usize = 4_096;
+/// What a thread takes at a time.
+const TAKEN_ITEMS: usize = 16;
 
 /// A folder that is listed.
 struct Listed<'a> {
@@ -33,6 +40,7 @@ struct Listed<'a> {
     root: &'a Root,
     dir: &'a VfsPath,
     place: &'a Place,
+    items: ItemLooks<'a>,
     signal: Option<&'a CancelSignal>,
 }
 
@@ -56,6 +64,7 @@ impl LocalVfs {
             root: &root,
             dir,
             place: &place,
+            items: ItemLooks::new(&place.folder),
             signal: options.signal.as_ref(),
         };
         let mut entries = listed.entries(&names)?;
@@ -72,7 +81,7 @@ impl LocalVfs {
         let Some(name) = path.name() else {
             let stats = self.stats_of_root()?;
             return Ok(with_identity(
-                self.entry(path.clone(), &stats, None),
+                self.entry(path.clone(), &stats.look(), None),
                 &stats,
             ));
         };
@@ -87,7 +96,7 @@ impl LocalVfs {
                 self.link_target(&root, path)
             }),
         });
-        let entry = self.entry(path.clone(), &stats, link);
+        let entry = self.entry(path.clone(), &stats.look(), link);
         Ok(with_identity(entry, &stats))
     }
 
@@ -98,8 +107,8 @@ impl LocalVfs {
         Some(self.root.with_segments(names.collect::<Option<Vec<_>>>()?))
     }
 
-    fn entry(&self, path: VfsPath, stats: &Stats, symlink: Option<Symlink>) -> Entry {
-        let kind = match stats.kind {
+    fn entry(&self, path: VfsPath, look: &ItemLook, symlink: Option<Symlink>) -> Entry {
+        let kind = match look.kind {
             ItemKind::File => EntryKind::File,
             ItemKind::Folder => EntryKind::Directory,
             ItemKind::Link => EntryKind::Symlink,
@@ -107,12 +116,12 @@ impl LocalVfs {
         };
         Entry {
             kind,
-            size: (kind == EntryKind::File).then_some(stats.size),
-            mtime_ms: stats.modified.floor_ms(),
+            size: (kind == EntryKind::File).then_some(look.size),
+            mtime_ms: look.modified.floor_ms(),
             mode: self
                 .capabilities
                 .supports_posix_permissions
-                .then_some(stats.mode),
+                .then_some(look.mode),
             is_hidden: path.name().is_some_and(EntryName::is_hidden),
             symlink,
             child_count: None,
@@ -140,10 +149,17 @@ impl Listed<'_> {
         let mut entries = self.look_up_each(probed)?;
         let took = self.vfs.clock.now() - started;
         let is_slow = took > SLOW_LOOKUP_MS * i64::try_from(probed.len()).unwrap_or(i64::MAX);
-        if is_slow && !rest.is_empty() {
+        if is_slow {
+            // Not watched: nobody knows how long it takes.
             entries.extend(self.look_up_side_by_side(rest)?);
-        } else {
+        } else if names.len() < MANY_ITEMS {
             entries.extend(self.look_up_each(rest)?);
+        } else {
+            let (disk, key) = (&self.vfs.disk, &self.place.key);
+            for part in rest.chunks(WATCHED_ITEMS) {
+                let look = || self.look_up_side_by_side(part);
+                entries.extend(disk.call(DiskUse::Metadata, key, look)?);
+            }
         }
         Ok(entries)
     }
@@ -160,27 +176,36 @@ impl Listed<'_> {
         Ok(entries)
     }
 
-    /// Nothing here is watched: only one thread of a job may be, and it waits for these.
+    /// The single calls are not watched: only one thread of a job may be, and it waits for these.
     fn look_up_side_by_side(&self, names: &[OsString]) -> Result<Vec<Entry>, DomainError> {
-        let next = AtomicUsize::new(0);
-        let found = Mutex::new(Ok(Vec::with_capacity(names.len())));
+        let taken = AtomicUsize::new(0);
         let work = || {
-            while let Some(name) = names.get(next.fetch_add(1, Ordering::Relaxed)) {
-                let entry = self.look_up(name, &|look| look());
-                let mut found = found.lock().unwrap_or_else(PoisonError::into_inner);
-                match (&mut *found, entry) {
-                    (Ok(entries), Ok(entry)) => entries.extend(entry),
-                    (Ok(_), Err(error)) => *found = Err(error),
-                    (Err(_), _) => return,
+            let mut entries = Vec::with_capacity(names.len() / LOOKUP_THREADS);
+            loop {
+                let from = taken.fetch_add(TAKEN_ITEMS, Ordering::Relaxed);
+                let Some(rest) = names.get(from..).filter(|rest| !rest.is_empty()) else {
+                    return Ok(entries);
+                };
+                for name in rest.iter().take(TAKEN_ITEMS) {
+                    let entry = self.look_up(name, &|look| look());
+                    // The other threads need not go on.
+                    let entry = entry.inspect_err(|_| {
+                        taken.fetch_max(names.len(), Ordering::Relaxed);
+                    });
+                    entries.extend(entry?);
                 }
             }
         };
         std::thread::scope(|scope| {
-            for _ in 0..SLOW_DISK_THREADS {
-                scope.spawn(work);
+            let threads = names.len().div_ceil(TAKEN_ITEMS).min(LOOKUP_THREADS);
+            let threads: Vec<_> = (0..threads).map(|_| scope.spawn(work)).collect();
+            let mut entries = Vec::with_capacity(names.len());
+            for thread in threads {
+                let found = thread.join().unwrap_or_else(|panic| resume_unwind(panic));
+                entries.extend(found?);
             }
-        });
-        found.into_inner().unwrap_or_else(PoisonError::into_inner)
+            Ok(entries)
+        })
     }
 
     /// The entry of one item; none when it was removed since its name was read.
@@ -191,16 +216,15 @@ impl Listed<'_> {
     ) -> Result<Option<Entry>, DomainError> {
         self.check_signal()?;
         let path = self.dir.child(&entry_name(name)?);
-        let folder: &Folder = &self.place.folder;
         let found = call(&|| {
-            let stats = folder.stats_of(name)?;
-            let link = (stats.kind == ItemKind::Link).then(|| Symlink {
+            let look = self.items.look(name)?;
+            let link = (look.kind == ItemKind::Link).then(|| Symlink {
                 target: self.vfs.link_target(self.root, &path),
             });
-            Ok((stats, link))
+            Ok((look, link))
         });
         match found {
-            Ok((stats, link)) => Ok(Some(self.vfs.entry(path, &stats, link))),
+            Ok((look, link)) => Ok(Some(self.vfs.entry(path, &look, link))),
             Err(error) => match fs_error(&error, &path) {
                 error if error.code == DomainErrorCode::NotFound => Ok(None),
                 error => Err(error),
@@ -209,7 +233,7 @@ impl Listed<'_> {
     }
 }
 
-type Found = std::io::Result<(Stats, Option<Symlink>)>;
+type Found = std::io::Result<(ItemLook, Option<Symlink>)>;
 
 fn with_identity(entry: Entry, stats: &Stats) -> Entry {
     let (born, born_uncertain) = born_of(stats);

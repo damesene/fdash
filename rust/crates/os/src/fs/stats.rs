@@ -32,7 +32,26 @@ pub struct Stats {
     pub inode: u64,
 }
 
+/// What a listing tells about an item. Nothing in it shows whether two items are one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemLook {
+    pub kind: ItemKind,
+    pub size: u64,
+    pub modified: FileTime,
+    /// Permission bits; 0 on Windows.
+    pub mode: u32,
+}
+
 impl Stats {
+    pub fn look(&self) -> ItemLook {
+        ItemLook {
+            kind: self.kind,
+            size: self.size,
+            modified: self.modified,
+            mode: self.mode,
+        }
+    }
+
     /// Whether both are one item, and the filesystem can tell.
     pub fn is_same_item(&self, other: &Self) -> bool {
         self.inode != 0 && self.inode == other.inode && self.device == other.device

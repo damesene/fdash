@@ -6,6 +6,7 @@ use std::os::windows::ffi::OsStrExt as _;
 use std::os::windows::io::{AsRawHandle, RawHandle};
 use std::path::Path;
 
+use windows_sys::Wdk::Storage::FileSystem::FILE_STAT_INFORMATION;
 use windows_sys::Win32::Foundation::{ERROR_INVALID_PARAMETER, FILETIME};
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
@@ -14,7 +15,7 @@ use windows_sys::Win32::Storage::FileSystem::{
     GetFileType, WIN32_FIND_DATAW,
 };
 
-use crate::fs::{FileTime, ItemKind, Stats};
+use crate::fs::{FileTime, ItemKind, ItemLook, Stats};
 use crate::process::succeeded;
 
 const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
@@ -51,6 +52,17 @@ pub(in crate::fs) fn stats_of_open(item: &impl AsRawHandle) -> io::Result<Stats>
         links: found.nNumberOfLinks.into(),
         device: found.dwVolumeSerialNumber.into(),
         inode: joined(found.nFileIndexHigh, found.nFileIndexLow),
+    })
+}
+
+/// What a query by name answered; none for a reparse point, which only an opened handle tells for sure.
+pub(super) fn look_of(found: &FILE_STAT_INFORMATION) -> Option<ItemLook> {
+    let is_reparse_point = found.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT != 0;
+    (!is_reparse_point).then(|| ItemLook {
+        kind: kind_of(found.FileAttributes, 0),
+        size: found.EndOfFile.cast_unsigned(),
+        modified: time_of(found.LastWriteTime),
+        mode: 0,
     })
 }
 

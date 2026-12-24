@@ -1,11 +1,13 @@
 //! Counterpart of the listings in `packages/adapters-node/src/vfs/local-vfs-provider.test.ts`.
 
+use std::fs::{self, OpenOptions};
+use std::io::Write as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use fdash_application::ports::{BlockingVfs as _, CancelSource, Clock, ListOptions};
 use fdash_application::testing::test_path;
-use fdash_domain::{DomainErrorCode as Code, EntryKind};
+use fdash_domain::{DomainErrorCode as Code, Entry, EntryKind};
 
 use crate::folder::{TestFolder, code, list, names_of};
 
@@ -61,6 +63,100 @@ fn lists_names_in_the_order_of_their_utf_16_units() {
     }
     let names = names_of(&list(&folder.root(), "/media/names"));
     assert_eq!(names, ["C", "b", "\u{e9}", "\u{1f600}", "\u{ff5e}"]);
+}
+
+/// Cancels when it is read for the second time: after the first items of a listing were looked up.
+#[derive(Debug, Default)]
+struct CancellingClock {
+    reads: AtomicI64,
+    source: CancelSource,
+}
+
+impl Clock for CancellingClock {
+    fn now(&self) -> i64 {
+        if self.reads.fetch_add(1, Ordering::Relaxed) == 1 {
+            self.source.cancel();
+        }
+        0
+    }
+}
+
+/// NTFS writes the size and the times into the folder late, so they must not be taken from there: for a
+/// file changed by its other name, one that is still open, and a folder with a new item.
+#[test]
+fn lists_sizes_and_times_that_the_folder_does_not_have_yet() {
+    let folder = TestFolder::new();
+    folder.file("root/items/linked", "12345");
+    folder.folder("root/items/sub");
+    folder.folder("elsewhere");
+    let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+    let set_old = |path: &str| {
+        let mut options = OpenOptions::new();
+        options.write(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt as _;
+            // FILE_WRITE_ATTRIBUTES, FILE_FLAG_BACKUP_SEMANTICS: also for a folder.
+            options.access_mode(0x100).custom_flags(0x0200_0000);
+        }
+        #[cfg(unix)]
+        if folder.path(path).is_dir() {
+            options.write(false).read(true);
+        }
+        let item = options.open(folder.path(path)).unwrap();
+        item.set_modified(old).unwrap();
+    };
+    set_old("root/items/linked");
+    set_old("root/items/sub");
+    let other_name = folder.path("elsewhere/other");
+    fs::hard_link(folder.path("root/items/linked"), &other_name).unwrap();
+
+    let mut changed = OpenOptions::new().append(true).open(other_name).unwrap();
+    changed.write_all(b"67890").unwrap();
+    drop(changed);
+    folder.file("root/items/sub/new", "");
+    let mut growing = fs::File::create(folder.path("root/items/growing")).unwrap();
+    growing.write_all(&[1; 5_000]).unwrap();
+
+    let vfs = folder.root();
+    // First the listing: opening an item brings its record in the folder up to date.
+    let listed = list(&vfs, "/media/items");
+    let of = |entry: &Entry| (entry.path.name().unwrap().to_string(), entry.size);
+    let expected = [
+        ("growing".into(), Some(5_000)),
+        ("linked".into(), Some(10)),
+        ("sub".into(), None),
+    ];
+    assert_eq!(listed.iter().map(of).collect::<Vec<_>>(), expected);
+    for entry in listed {
+        assert!(entry.mtime_ms > 1_000_000_000, "{}", entry.path);
+        assert_eq!(entry.mtime_ms, vfs.stat(&entry.path).unwrap().mtime_ms);
+    }
+    drop(growing);
+}
+
+/// More items than several threads look up as one watched call.
+#[test]
+fn lists_a_folder_of_many_items_completely_and_can_be_cancelled_meanwhile() {
+    let folder = TestFolder::new();
+    folder.folder("root/many");
+    let names: Vec<_> = (0..4_500).map(|index| format!("{index:04}")).collect();
+    for (name, size) in names.iter().zip((0..10).cycle()) {
+        fs::write(folder.path("root/many").join(name), vec![0; size]).unwrap();
+    }
+    let entries = list(&folder.root(), "/media/many");
+    assert_eq!(names_of(&entries), names);
+    let sizes = entries.iter().map(|entry| entry.size.unwrap());
+    assert!(sizes.eq((0..10).cycle().take(names.len())));
+
+    let clock = Arc::new(CancellingClock::default());
+    let options = ListOptions {
+        signal: Some(clock.source.signal()),
+        ..ListOptions::default()
+    };
+    let vfs = folder.root_with(clock, |_| ());
+    let listed = vfs.list(&test_path("/media/many"), &options);
+    assert_eq!(code(listed), Some(Code::Cancelled));
 }
 
 #[test]

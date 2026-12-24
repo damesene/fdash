@@ -11,7 +11,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use fdash_os::fs::{FileTime, Folder, ItemKind, ResolveError, Root};
+use fdash_os::fs::{FileTime, Folder, ItemKind, ItemLooks, ResolveError, Root};
 use tempfile::TempDir;
 
 fn names(of: &[&str]) -> Vec<OsString> {
@@ -209,4 +209,27 @@ fn identities_and_times_are_those_of_node() {
         stats.links
     );
     assert_eq!(String::from_utf8(said.stdout).unwrap().trim(), ours);
+}
+
+#[test]
+fn a_quick_look_tells_the_same_as_an_opened_item() {
+    let dir = TempDir::new().unwrap();
+    let elsewhere = TempDir::new().unwrap();
+    fs::write(dir.path().join("file"), "content").unwrap();
+    fs::create_dir(dir.path().join("folder")).unwrap();
+    link_folder(elsewhere.path(), &dir.path().join("link"));
+    let folder = folder_of(&dir);
+    let looks = ItemLooks::new(&folder);
+    let kinds = [
+        ("file", ItemKind::File),
+        ("folder", ItemKind::Folder),
+        ("link", ItemKind::Link),
+    ];
+    for (name, kind) in kinds {
+        let look = looks.look(OsStr::new(name)).unwrap();
+        assert_eq!(look.kind, kind);
+        assert_eq!(look, folder.stats_of(OsStr::new(name)).unwrap().look());
+    }
+    let missing = looks.look(OsStr::new("missing")).unwrap_err();
+    assert_eq!(missing.kind(), ErrorKind::NotFound);
 }
