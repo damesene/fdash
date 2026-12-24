@@ -12,6 +12,7 @@ use fdash_json::{Json, from_integer};
 use futures_util::{StreamExt as _, stream};
 
 use super::UseCaseDeps;
+use crate::list_all_entries;
 use crate::ports::{
     AccessAction, ByteSource, CancelSignal, ListOptions, RenameOptions, VfsProvider, WriteOptions,
 };
@@ -185,11 +186,15 @@ impl UploadFile {
             }
             swept.insert(dir.clone());
         }
-        let Ok(listing) = provider.list(dir, ListOptions::default()).await else {
+        let options = ListOptions {
+            child_counts: false,
+            ..ListOptions::default()
+        };
+        let Ok(entries) = list_all_entries(&**provider, dir, options).await else {
             return;
         };
         let now = self.deps.clock.now();
-        for entry in listing.entries {
+        for entry in entries {
             let is_leftover = entry.kind == EntryKind::File
                 && now - entry.mtime_ms > STALE_UPLOAD_MS
                 && entry.path.name().is_some_and(|name| {
