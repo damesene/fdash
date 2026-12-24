@@ -93,7 +93,8 @@ impl Disk {
     /// Makes a file that only takes a number, and answers its time.
     fn fill(&self, name: &str) -> SystemTime {
         let file = self.file.with_file_name(format!("filler-{name}"));
-        fs::write(&file, "").unwrap();
+        // Not empty: Windows keeps the time of an empty file that is written empty again.
+        fs::write(&file, "x").unwrap();
         fs::metadata(&file).unwrap().modified().unwrap()
     }
 
