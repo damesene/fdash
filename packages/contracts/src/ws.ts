@@ -27,8 +27,6 @@ export const WsHelloSchema = z.strictObject({
 
 export const WsClientMessageSchema = z.discriminatedUnion("type", [
   WsHelloSchema,
-  z.object({ type: z.literal("watch"), paths: z.array(VfsPathSchema).max(200) }),
-  z.object({ type: z.literal("unwatch"), paths: z.array(VfsPathSchema).max(200) }),
   /**
    * The paths this client's tabs show, sent whenever the set of mounts among them changes. Keeps
    * those mounts open; a disconnect releases them (after the idle grace period).
@@ -84,7 +82,6 @@ export const WsServerMessageSchema = z.discriminatedUnion("type", [
   envelope("job.removed", z.object({ id: IdSchema })),
   envelope("job.progress", z.object({ id: IdSchema, progress: JobProgressSchema })),
   envelope("job.question", z.object({ id: IdSchema, question: JobQuestionSchema })),
-  envelope("fs.changed", z.object({ path: VfsPathSchema })),
   envelope("plugins.changed", z.object({})),
   envelope("settings.changed", z.object({ revision: z.int().nonnegative() })),
   /** A saved tab set was stored (with its new `revision`) or deleted (no `revision`): reload the list. */

@@ -235,9 +235,9 @@ fn numbers_the_events_its_user_may_see_and_skips_the_others() {
 #[test]
 fn closes_on_a_message_before_hello_a_second_hello_or_an_invalid_message() {
     let hello = hello();
-    let unwatch = r#"{"type":"unwatch","paths":[]}"#;
+    let in_use = r#"{"type":"mounts.inUse","paths":[]}"#;
     let cases: [(&[Option<&str>], _); 5] = [
-        (&[Some(unwatch)], "Expected hello"),
+        (&[Some(in_use)], "Expected hello"),
         (&[Some(&hello), Some(&hello)], "hello was already sent"),
         (&[Some("42")], "Invalid message"),
         (&[Some("{")], "Invalid message"),

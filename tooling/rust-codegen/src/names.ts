@@ -14,7 +14,7 @@ function words(name: string): string[] {
     .filter((word) => word !== "");
 }
 
-/** `fs.changed` to `FsChanged`. */
+/** `job.updated` to `JobUpdated`. */
 export function typeName(name: string): string {
   const text = words(name)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())

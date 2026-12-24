@@ -310,28 +310,18 @@ pub static HOST_TO_FRAME_FILE_SHOW_SCHEMA: Schema = Schema::Object { others: Oth
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostToFrameEvent {
-    pub name: HostToFrameEventName,
     pub payload: Json,
 }
 
-wire_object!(HostToFrameEvent = HOST_TO_FRAME_EVENT_SCHEMA, ["type" = Literal::Text("event")], {
-    required name "name",
+wire_object!(HostToFrameEvent = HOST_TO_FRAME_EVENT_SCHEMA, ["type" = Literal::Text("event"), "name" = Literal::Text("selection.changed")], {
     required payload "payload",
 });
 
 pub static HOST_TO_FRAME_EVENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("event")]) },
-    Field { name: "name", required: true, schema: &HOST_TO_FRAME_EVENT_NAME_SCHEMA },
+    Field { name: "name", required: true, schema: &Schema::Values(&[Literal::Text("selection.changed")]) },
     Field { name: "payload", required: true, schema: &Schema::Json },
 ] };
-
-wire_values!(
-HostToFrameEventName = HOST_TO_FRAME_EVENT_NAME_SCHEMA {
-    FsChanged = "fs.changed",
-    SelectionChanged = "selection.changed",
-});
-
-pub static HOST_TO_FRAME_EVENT_NAME_SCHEMA: Schema = Schema::Values(&[Literal::Text("fs.changed"), Literal::Text("selection.changed")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostToFrameRpcResult {

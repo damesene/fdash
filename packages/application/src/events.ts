@@ -4,9 +4,9 @@ import type { RestartView } from "./restart.ts";
 
 /**
  * Events the core publishes. The transport forwards each only to the clients allowed to see it
- * (G23): job, settings and per-user data events to their owner's connections, `fs.changed` to
- * connections watching that folder, `mounts.closed` to connections that hold one of the roots in
- * use, and `plugins.changed` and `system.restart` to everyone.
+ * (G23): job, settings and per-user data events to their owner's connections, `mounts.closed` to
+ * connections that hold one of the roots in use, and `plugins.changed` and `system.restart` to
+ * everyone.
  */
 export type CoreEvent =
   /** `holdReason`: a queued job waits because a restart is scheduled (brief 11.11). */
@@ -25,8 +25,6 @@ export type CoreEvent =
       readonly ownerId: UserId;
       readonly question: JobQuestion;
     }
-  /** Something changed inside a watched directory (debounced by the watcher adapter). */
-  | { readonly type: "fs.changed"; readonly path: VfsPath }
   | { readonly type: "plugins.changed" }
   | { readonly type: "settings.changed"; readonly userId: UserId; readonly revision: number }
   /**

@@ -76,7 +76,7 @@ function patch(jobs: readonly JobDto[], id: string, change: (job: JobDto) => Job
   return jobs.some((job) => job.id === id) ? jobs.map((job) => (job.id === id ? change(job) : job)) : jobs;
 }
 
-/** A job that ended, so listings may have changed (refreshed until file watching arrives in M4). */
+/** A job that ended, so listings may have changed (they are reloaded then). */
 export function isFinished(job: JobDto): boolean {
   return job.status === "succeeded" || job.status === "failed" || job.status === "cancelled";
 }

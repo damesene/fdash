@@ -156,7 +156,7 @@ Not needed:
 
 - **images:** thumbnails are made by the renditions plugin in Node. The core only keeps the files and
   their index;
-- **a file watcher:** the port has no implementation today;
+- **a file watcher:** no core watches folders (OQ-17);
 - **`tracing`:** the `Logger` port is implemented directly and writes the JSON lines of today's log;
 - **another allocator:** the system's. Trying `mimalloc` is a measurement of its own.
 

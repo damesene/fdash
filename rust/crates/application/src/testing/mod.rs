@@ -24,7 +24,6 @@ mod transport;
 mod tree;
 mod user_data;
 mod vfs;
-mod watcher;
 mod worker_pool;
 
 use fdash_domain::VfsPath;
@@ -54,7 +53,6 @@ pub use transport::{InMemoryTransport, transport_pair};
 pub use tree::CreationTimes;
 pub use user_data::InMemoryUserDataStore;
 pub use vfs::{Identities, InMemoryVfs};
-pub use watcher::FakeFileWatcher;
 pub use worker_pool::{FakeSearch, FakeWorker, FakeWorkerPool};
 
 /// A path from its text form (`/media/a/b`).

@@ -13,46 +13,14 @@ pub const WS_PAYLOAD_VERSIONS: &[(&str, i64)] = &[
 #[derive(Debug, Clone, PartialEq)]
 pub enum WsClientMessage {
     Hello(WsHello),
-    Watch(WsClientMessageWatch),
-    Unwatch(WsClientMessageUnwatch),
     MountsInUse(WsClientMessageMountsInUse),
 }
 
-wire_tagged!(WsClientMessage = WS_CLIENT_MESSAGE_SCHEMA, "type", [], [Hello: [Literal::Text("hello")], Watch: [Literal::Text("watch")], Unwatch: [Literal::Text("unwatch")], MountsInUse: [Literal::Text("mounts.inUse")]]);
+wire_tagged!(WsClientMessage = WS_CLIENT_MESSAGE_SCHEMA, "type", [], [Hello: [Literal::Text("hello")], MountsInUse: [Literal::Text("mounts.inUse")]]);
 
 pub static WS_CLIENT_MESSAGE_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("hello")], schema: &WS_HELLO_SCHEMA },
-    TaggedOption { values: &[Literal::Text("watch")], schema: &WS_CLIENT_MESSAGE_WATCH_SCHEMA },
-    TaggedOption { values: &[Literal::Text("unwatch")], schema: &WS_CLIENT_MESSAGE_UNWATCH_SCHEMA },
     TaggedOption { values: &[Literal::Text("mounts.inUse")], schema: &WS_CLIENT_MESSAGE_MOUNTS_IN_USE_SCHEMA },
-] };
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct WsClientMessageWatch {
-    pub paths: Vec<common::VfsPathDto>,
-}
-
-wire_object!(WsClientMessageWatch = WS_CLIENT_MESSAGE_WATCH_SCHEMA, ["type" = Literal::Text("watch")], {
-    required paths "paths",
-});
-
-pub static WS_CLIENT_MESSAGE_WATCH_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("watch")]) },
-    Field { name: "paths", required: true, schema: &Schema::List { item: &common::VFS_PATH_SCHEMA, checks: &[LengthCheck { bound: Bound::Max, limit: 200, message: None }] } },
-] };
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct WsClientMessageUnwatch {
-    pub paths: Vec<common::VfsPathDto>,
-}
-
-wire_object!(WsClientMessageUnwatch = WS_CLIENT_MESSAGE_UNWATCH_SCHEMA, ["type" = Literal::Text("unwatch")], {
-    required paths "paths",
-});
-
-pub static WS_CLIENT_MESSAGE_UNWATCH_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("unwatch")]) },
-    Field { name: "paths", required: true, schema: &Schema::List { item: &common::VFS_PATH_SCHEMA, checks: &[LengthCheck { bound: Bound::Max, limit: 200, message: None }] } },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -122,7 +90,6 @@ pub enum WsServerMessage {
     JobRemoved(WsServerMessageJobRemoved),
     JobProgress(WsServerMessageJobProgress),
     JobQuestion(WsServerMessageJobQuestion),
-    FsChanged(WsServerMessageFsChanged),
     PluginsChanged(WsServerMessagePluginsChanged),
     SettingsChanged(WsServerMessageSettingsChanged),
     UserDataChanged(WsServerMessageUserDataChanged),
@@ -130,7 +97,7 @@ pub enum WsServerMessage {
     MountsClosed(WsServerMessageMountsClosed),
 }
 
-wire_tagged!(WsServerMessage = WS_SERVER_MESSAGE_SCHEMA, "type", [], [Welcome: [Literal::Text("welcome")], Resync: [Literal::Text("resync")], JobUpdated: [Literal::Text("job.updated")], JobRemoved: [Literal::Text("job.removed")], JobProgress: [Literal::Text("job.progress")], JobQuestion: [Literal::Text("job.question")], FsChanged: [Literal::Text("fs.changed")], PluginsChanged: [Literal::Text("plugins.changed")], SettingsChanged: [Literal::Text("settings.changed")], UserDataChanged: [Literal::Text("userData.changed")], SystemRestart: [Literal::Text("system.restart")], MountsClosed: [Literal::Text("mounts.closed")]]);
+wire_tagged!(WsServerMessage = WS_SERVER_MESSAGE_SCHEMA, "type", [], [Welcome: [Literal::Text("welcome")], Resync: [Literal::Text("resync")], JobUpdated: [Literal::Text("job.updated")], JobRemoved: [Literal::Text("job.removed")], JobProgress: [Literal::Text("job.progress")], JobQuestion: [Literal::Text("job.question")], PluginsChanged: [Literal::Text("plugins.changed")], SettingsChanged: [Literal::Text("settings.changed")], UserDataChanged: [Literal::Text("userData.changed")], SystemRestart: [Literal::Text("system.restart")], MountsClosed: [Literal::Text("mounts.closed")]]);
 
 pub static WS_SERVER_MESSAGE_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("welcome")], schema: &WS_SERVER_MESSAGE_WELCOME_SCHEMA },
@@ -139,7 +106,6 @@ pub static WS_SERVER_MESSAGE_SCHEMA: Schema = Schema::Tagged { tag: "type", opti
     TaggedOption { values: &[Literal::Text("job.removed")], schema: &WS_SERVER_MESSAGE_JOB_REMOVED_SCHEMA },
     TaggedOption { values: &[Literal::Text("job.progress")], schema: &WS_SERVER_MESSAGE_JOB_PROGRESS_SCHEMA },
     TaggedOption { values: &[Literal::Text("job.question")], schema: &WS_SERVER_MESSAGE_JOB_QUESTION_SCHEMA },
-    TaggedOption { values: &[Literal::Text("fs.changed")], schema: &WS_SERVER_MESSAGE_FS_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("plugins.changed")], schema: &WS_SERVER_MESSAGE_PLUGINS_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("settings.changed")], schema: &WS_SERVER_MESSAGE_SETTINGS_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("userData.changed")], schema: &WS_SERVER_MESSAGE_USER_DATA_CHANGED_SCHEMA },
@@ -340,37 +306,6 @@ wire_object!(WsServerMessageJobQuestionPayload = WS_SERVER_MESSAGE_JOB_QUESTION_
 pub static WS_SERVER_MESSAGE_JOB_QUESTION_PAYLOAD_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "id", required: true, schema: &common::ID_SCHEMA },
     Field { name: "question", required: true, schema: &jobs::JOB_QUESTION_SCHEMA },
-] };
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct WsServerMessageFsChanged {
-    pub seq: u64,
-    pub payload: WsServerMessageFsChangedPayload,
-}
-
-wire_object!(WsServerMessageFsChanged = WS_SERVER_MESSAGE_FS_CHANGED_SCHEMA, ["type" = Literal::Text("fs.changed"), "version" = Literal::Number(1.0)], {
-    required seq "seq",
-    required payload "payload",
-});
-
-pub static WS_SERVER_MESSAGE_FS_CHANGED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "seq", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
-    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("fs.changed")]) },
-    Field { name: "version", required: true, schema: &Schema::Values(&[Literal::Number(1.0)]) },
-    Field { name: "payload", required: true, schema: &WS_SERVER_MESSAGE_FS_CHANGED_PAYLOAD_SCHEMA },
-] };
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct WsServerMessageFsChangedPayload {
-    pub path: common::VfsPathDto,
-}
-
-wire_object!(WsServerMessageFsChangedPayload = WS_SERVER_MESSAGE_FS_CHANGED_PAYLOAD_SCHEMA, [], {
-    required path "path",
-});
-
-pub static WS_SERVER_MESSAGE_FS_CHANGED_PAYLOAD_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "path", required: true, schema: &common::VFS_PATH_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

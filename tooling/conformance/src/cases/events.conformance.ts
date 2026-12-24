@@ -55,15 +55,15 @@ describe("the event stream", () => {
 
   it("takes every message of a client without an answer", async () => {
     const client = await EventClient.welcomed(core());
-    for (const type of ["watch", "unwatch", "mounts.inUse"]) client.send({ type, paths: [inMedia()] });
-    const plan = await makePlan(core(), "mkdir", { parent: inMedia(), name: "watched" });
+    client.send({ type: "mounts.inUse", paths: [inMedia()] });
+    const plan = await makePlan(core(), "mkdir", { parent: inMedia(), name: "in-use" });
     const { id } = await submit(core(), plan.id);
     await client.next("job.updated", ({ payload: { job } }) => job.id === id && job.status === "succeeded");
     client.close();
   });
 
   it("closes a connection that does not begin with a hello", async () => {
-    const messages = ["no json", "{}", JSON.stringify({ type: "watch", paths: [] })];
+    const messages = ["no json", "{}", JSON.stringify({ type: "mounts.inUse", paths: [] })];
     for (const message of messages) {
       const client = await EventClient.connect(core());
       client.sendText(message);

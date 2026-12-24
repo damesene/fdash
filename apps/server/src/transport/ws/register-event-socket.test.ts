@@ -177,7 +177,6 @@ describe("WS /api/v1/events", () => {
       payload: { apiVersion: API_VERSION, build: "build-7", startId: "start-1", resumed: false },
     });
     source.publish({ type: "job.updated", job: job("someone-elses", "other" as UserId) });
-    source.publish({ type: "fs.changed", path: unwrap(VfsPath.parseText("/media/secret")) });
     source.publish({ type: "settings.changed", userId: "other" as UserId, revision: 9 });
     source.publish({ type: "job.updated", job: job("mine", OWNER) });
     source.publish({ type: "settings.changed", userId: OWNER, revision: 3 });
@@ -204,10 +203,10 @@ describe("WS /api/v1/events", () => {
   it("closes a connection that does not start with a valid hello, and stops its events", async () => {
     const silent = await connect();
     expect(await inbox(silent).closed).toBe(1008);
-    const watcher = await connect();
-    const watcherInbox = inbox(watcher);
-    watcher.send(JSON.stringify({ type: "watch", paths: [] }));
-    expect(await watcherInbox.closed).toBe(1008);
+    const early = await connect();
+    const earlyInbox = inbox(early);
+    early.send(JSON.stringify({ type: "mounts.inUse", paths: [] }));
+    expect(await earlyInbox.closed).toBe(1008);
     const garbled = await connect();
     const garbledInbox = inbox(garbled);
     garbled.send("{not json");

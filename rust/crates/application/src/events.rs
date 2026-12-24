@@ -7,9 +7,8 @@ use fdash_domain::{Job, JobId, JobProgress, UserId, VfsPath, text_enum};
 use crate::{JobQuestion, RestartView};
 
 /// Events the core publishes. The transport forwards each only to the clients allowed to see it
-/// (G23): job, settings and per-user data events to their owner's connections, `FilesChanged` to
-/// connections watching that folder, `MountsClosed` to connections that hold one of the roots in
-/// use, and `PluginsChanged` and `Restart` to everyone.
+/// (G23): job, settings and per-user data events to their owner's connections, `MountsClosed` to
+/// connections that hold one of the roots in use, and `PluginsChanged` and `Restart` to everyone.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CoreEvent {
     JobUpdated {
@@ -31,10 +30,6 @@ pub enum CoreEvent {
         job_id: JobId,
         owner_id: UserId,
         question: JobQuestion,
-    },
-    /// Something changed inside a watched directory (debounced by the watcher adapter).
-    FilesChanged {
-        path: VfsPath,
     },
     PluginsChanged,
     SettingsChanged {

@@ -66,3 +66,8 @@ events, and a payload could not evolve without breaking old clients.
 - Clients read a server message in two steps (`readWsServerFrame`, G34): the envelope first, so an
   unknown event type is skipped with its `seq`; a known type in a newer payload `version` makes the
   client reload its state. Server payloads are `z.object`, so added fields are tolerated.
+
+## Amendment 2026-12-24
+
+`fs.changed` and the client messages `watch` and `unwatch` are removed (OQ-17): no core ever watched folders. A client
+that still sends one is disconnected like after any invalid message, so the API version is 6.0.0.

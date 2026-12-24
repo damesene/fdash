@@ -27,9 +27,7 @@ map_values!(reason_to_dto: MountsClosedReason => WsServerMessageMountsClosedPayl
 /// user must not see it (G23): job, settings and per-user data events go only to their owner.
 ///
 /// `mounts.closed` goes to a connection only with the closed mounts its tabs show (`mounts_in_use`, from
-/// `mounts.inUse`); `plugins.changed` and `system.restart` go to everyone. Not forwarded yet:
-/// `fs.changed` (needs the per-connection `watch` set with a read check); sending it to everyone would
-/// reveal paths in roots a user cannot read.
+/// `mounts.inUse`); `plugins.changed` and `system.restart` go to everyone.
 pub(super) fn route_event(
     event: &CoreEvent,
     seq: u64,
@@ -111,14 +109,13 @@ pub(super) fn route_event(
             let payload = WsServerMessageSystemRestartPayload { state };
             WsServerMessage::SystemRestart(WsServerMessageSystemRestart { seq, payload })
         }
-        // Someone else's, or not forwarded.
+        // Someone else's.
         CoreEvent::JobUpdated { .. }
         | CoreEvent::JobRemoved { .. }
         | CoreEvent::JobProgress { .. }
         | CoreEvent::JobQuestion { .. }
         | CoreEvent::SettingsChanged { .. }
-        | CoreEvent::UserDataChanged { .. }
-        | CoreEvent::FilesChanged { .. } => return None,
+        | CoreEvent::UserDataChanged { .. } => return None,
     };
     Some(message)
 }

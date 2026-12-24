@@ -83,8 +83,7 @@ export class EventSession {
       this.#close("Expected hello");
       return;
     }
-    if (parsed.data.type === "mounts.inUse") this.#useMounts(parsed.data.paths);
-    // `watch` and `unwatch` take effect with file watching.
+    this.#useMounts(parsed.data.paths);
   }
 
   /** The connection ended: its mounts are released and its events stop. */

@@ -137,7 +137,7 @@ async fn closes_a_connection_that_breaks_the_protocol_and_stops_its_events() {
     let server = server().await;
     let too_long = " ".repeat(64 * 1024 + 1);
     for (kind, message, code) in [
-        (TEXT, r#"{"type":"watch","paths":[]}"#, 1008),
+        (TEXT, r#"{"type":"mounts.inUse","paths":[]}"#, 1008),
         (TEXT, "{not json", 1008),
         (BINARY, HELLO, 1008),
         (TEXT, &too_long, 1009),

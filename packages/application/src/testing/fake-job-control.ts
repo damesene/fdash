@@ -9,10 +9,8 @@ import {
   ok,
   type Plan,
   type Result,
-  type VfsPath,
 } from "@fdash-app/domain";
 import type { JobAnswer } from "../jobs.ts";
-import type { FileWatcher, Unsubscribe } from "../ports/file-watcher.ts";
 import type { JobRepository, LeftFiles } from "../ports/job-repository.ts";
 import type { JobScheduler, LiveJob } from "../ports/job-scheduler.ts";
 import type {
@@ -224,33 +222,5 @@ export class FakeWorkerPool implements WorkerPool {
 
   workerFor(jobId: JobId): FakeWorker | undefined {
     return this.workers.find((worker) => worker.request.job.id === jobId);
-  }
-}
-
-/** Records watches; `trigger` simulates a change in a watched directory. */
-export class FakeFileWatcher implements FileWatcher {
-  readonly #listeners = new Map<string, Set<(dir: VfsPath) => void>>();
-
-  watch(dir: VfsPath, onChange: (dir: VfsPath) => void): Unsubscribe {
-    const key = dir.toString();
-    const set = this.#listeners.get(key) ?? new Set();
-    set.add(onChange);
-    this.#listeners.set(key, set);
-    return () => {
-      set.delete(onChange);
-      if (set.size === 0) {
-        this.#listeners.delete(key);
-      }
-    };
-  }
-
-  watched(): readonly string[] {
-    return [...this.#listeners.keys()];
-  }
-
-  trigger(dir: VfsPath): void {
-    for (const listener of this.#listeners.get(dir.toString()) ?? []) {
-      listener(dir);
-    }
   }
 }

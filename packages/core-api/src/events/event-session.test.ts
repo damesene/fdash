@@ -71,7 +71,7 @@ describe("event session", () => {
   });
 
   it("closes on a message before hello, a second hello or an invalid message", async () => {
-    for (const messages of [[{ type: "unwatch", paths: [] }], [HELLO, HELLO], [42]]) {
+    for (const messages of [[{ type: "mounts.inUse", paths: [] }], [HELLO, HELLO], [42]]) {
       const { session, closed, events } = await openSession();
       for (const message of messages) session.receive(message);
       expect(closed).toHaveLength(1);

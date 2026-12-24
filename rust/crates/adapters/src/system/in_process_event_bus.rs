@@ -107,7 +107,6 @@ fn event_type(event: &CoreEvent) -> &'static str {
         CoreEvent::JobRemoved { .. } => "job.removed",
         CoreEvent::JobProgress { .. } => "job.progress",
         CoreEvent::JobQuestion { .. } => "job.question",
-        CoreEvent::FilesChanged { .. } => "fs.changed",
         CoreEvent::PluginsChanged => "plugins.changed",
         CoreEvent::SettingsChanged { .. } => "settings.changed",
         CoreEvent::UserDataChanged { .. } => "userData.changed",

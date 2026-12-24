@@ -103,8 +103,6 @@ impl EventSession {
             (WsClientMessage::Hello(hello), false) => self.welcome(hello.last_seq.is_some()),
             (_, false) => self.shared.close("Expected hello"),
             (WsClientMessage::MountsInUse(message), true) => self.shared.use_mounts(&message.paths),
-            // They take effect with file watching.
-            (WsClientMessage::Watch(_) | WsClientMessage::Unwatch(_), true) => {}
         }
     }
 

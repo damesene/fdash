@@ -380,6 +380,9 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   for large folders is open (review G32). A client that meets an unknown event skips it, so adding it later is easy.
 - **Default without an answer:** B (nothing changes).
 - **Cost of change later:** low for A now or later; medium for building it.
+- **Decided 2026-12-24: A.** The messages, the core event, the port and its fakes are gone (API 6.0.0). Listings are
+  reloaded after jobs, on reconnect and when the window gets focus. Real watching can come back later as
+  a feature of its own. The frame message `event` keeps `selection.changed`, which is not about watching.
 
 ## OQ-18: Overwrites that Windows refuses at random
 
