@@ -308,12 +308,12 @@ describe("JobCoordinator", () => {
       }
     });
 
-    it("ends for each job by itself: one whose folder does not answer keeps only its own mark", async () => {
+    it("ends for each job by itself: one that never ends keeps only its own mark", async () => {
       const { jobs, pool, coordinator } = setup();
       const [dead, other] = [job([copy()]), job([copy()])];
       for (const one of [dead, other]) unwrap(await jobs.save({ ...one, status: "succeeded" }));
       unwrap(await jobs.markUnsearched([dead.id, other.id]));
-      pool.unreachable.add(dead.id);
+      pool.hanging.add(dead.id);
       unwrap(await coordinator.start());
       await coordinator.idle();
       expect(unwrap(await jobs.unsearchedJobs())).toEqual([dead.id]);

@@ -70,12 +70,12 @@ async function removePartialFiles(deps: JobRecoveryDeps, interrupted: readonly J
     if (complete && ids.length > 0) note(await jobs.clearUnsearched(ids));
   });
   if (again.length === 0) return;
-  void pool.searchAgain(again).then(async (done) => {
-    const jobIds = again.map(({ id }) => id).filter((id) => !done.includes(id));
-    if (jobIds.length > 0)
-      logger.warn("Folders of these jobs are searched again at the next start", { jobIds });
-    if (done.length > 0) note(await jobs.clearUnsearched(done));
-  });
+  for (const { jobIds, searched: ended } of pool.searchAgain(again)) {
+    void ended.then(async (complete) => {
+      if (complete) note(await jobs.clearUnsearched(jobIds));
+      else logger.warn("Folders of these jobs are searched again at the next start", { jobIds });
+    });
+  }
 }
 
 /**

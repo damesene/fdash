@@ -16,6 +16,7 @@ import type { FileWatcher, Unsubscribe } from "../ports/file-watcher.ts";
 import type { JobRepository, LeftFiles } from "../ports/job-repository.ts";
 import type { JobScheduler, LiveJob } from "../ports/job-scheduler.ts";
 import type {
+  JobSearch,
   OrphanCleanup,
   WorkerEvent,
   WorkerHandle,
@@ -178,8 +179,8 @@ export class FakeWorkerPool implements WorkerPool {
   readonly secondSearches: (readonly Job[])[] = [];
   /** What a search for temporary files answers, and when: `false` when it was cut off. */
   searched: Promise<boolean> = Promise.resolve(true);
-  /** Jobs whose folders do not answer a second search. */
-  readonly unreachable = new Set<JobId>();
+  /** Jobs whose second search does not end. */
+  readonly hanging = new Set<JobId>();
   readonly leftCleanups: (readonly LeftFiles[])[] = [];
   /** Whether `removeLeftFiles` succeeds; not when the disk still hangs. */
   removesLeftFiles = true;
@@ -203,10 +204,13 @@ export class FakeWorkerPool implements WorkerPool {
     return { searched: this.searched };
   }
 
-  async searchAgain(jobs: readonly Job[]): Promise<readonly JobId[]> {
+  /** One group for each job. */
+  searchAgain(jobs: readonly Job[]): readonly JobSearch[] {
     this.secondSearches.push(jobs);
-    const searched = await this.searched;
-    return searched ? jobs.map(({ id }) => id).filter((id) => !this.unreachable.has(id)) : [];
+    return jobs.map(({ id }) => ({
+      jobIds: [id],
+      searched: this.hanging.has(id) ? new Promise(() => undefined) : this.searched,
+    }));
   }
 
   async removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean> {

@@ -1,4 +1,5 @@
 import type {
+  JobSearch,
   LeftFiles,
   ManagedProcess,
   OrphanCleanup,
@@ -25,6 +26,7 @@ import { runCleanupWorker } from "./cleanup-worker.ts";
 import { GatedWorker } from "./gated-worker.ts";
 import { type PartialFilePlace, partialFilePlaces } from "./orphan-cleanup.ts";
 import { SupervisedWorker } from "./supervised-worker.ts";
+import { Turns } from "./turns.ts";
 import type { ForkWorkerPoolOptions } from "./worker-pool-options.ts";
 
 /** Longest interval between a worker's heartbeats. */
@@ -45,6 +47,9 @@ export function heartbeatIntervalFor(timeoutMs: number): number {
  * does not hold the resumed jobs for long.
  */
 export const DEFAULT_CLEANUP_TIME_LIMIT_MS = 5 * 60_000;
+
+/** How many second searches run at a time: a small NAS has to serve its users meanwhile. */
+const MAX_SECOND_SEARCHES = 2;
 
 /** What a cleanup worker removes for one job: partial files it searches for, and known ones. */
 interface CleanupWork {
@@ -70,6 +75,7 @@ export class ForkWorkerPool implements WorkerPool {
   readonly #options: ForkWorkerPoolOptions;
   /** Until when each job's old partial files are being removed after a start (P-8). */
   readonly #cleanups = new Map<string, Promise<unknown>>();
+  readonly #searches = new Turns(MAX_SECOND_SEARCHES);
 
   constructor(options: ForkWorkerPoolOptions) {
     this.#options = options;
@@ -162,23 +168,24 @@ export class ForkWorkerPool implements WorkerPool {
     return { searched: this.#removePartials("cleanup", searchOf(jobs)) ?? Promise.resolve(true) };
   }
 
-  /** One worker for all jobs that use the same roots, so a disk that hangs stops no other search. */
-  async searchAgain(jobs: readonly Job[]): Promise<readonly JobId[]> {
+  /** One worker for all jobs that use the same roots, so a disk that hangs stops no other search for good. */
+  searchAgain(jobs: readonly Job[]): readonly JobSearch[] {
     const groups = new Map<string, CleanupWork[]>();
-    for (const { jobId, places, files } of searchOf(jobs)) {
-      const reachable = places.filter(({ dir }) => this.#options.describeRoot(dir.rootId) !== undefined);
-      const roots = [...new Set(reachable.map(({ dir }) => dir.rootId))].sort().join("/");
-      const work: CleanupWork = { jobId, places: reachable, files, unbounded: true };
+    for (const job of jobs) {
+      const configured = ({ dir }: PartialFilePlace) => this.#options.describeRoot(dir.rootId) !== undefined;
+      const places = partialFilePlaces(job).filter(configured);
+      const roots = [...new Set(places.map(({ dir }) => dir.rootId))].sort().join("/");
+      const work: CleanupWork = { jobId: job.id, places, files: [], unbounded: true };
       groups.set(roots, [...(groups.get(roots) ?? []), work]);
     }
-    const unfinished = new Set<JobId>();
-    await Promise.all(
-      [...groups.values()].map(async (work, index) => {
-        if ((await this.#removePartials(`cleanup-again-${index}`, work)) === false)
-          for (const { jobId } of work) unfinished.add(jobId);
-      }),
-    );
-    return jobs.map(({ id }) => id).filter((id) => !unfinished.has(id));
+    return [...groups].map(([roots, work], index) => {
+      const search = async () => (await this.#removePartials(`cleanup-again-${index}`, work)) ?? true;
+      // Without a root there is nothing to look at, so nothing to wait for.
+      const searched = roots === "" ? Promise.resolve(true) : this.#searches.run(search);
+      const jobIds = work.map(({ jobId }) => jobId);
+      for (const jobId of jobIds) this.#hold(jobId, searched);
+      return { jobIds, searched };
+    });
   }
 
   /** In a worker of its own, so a disk that still hangs holds up no other resumed job. */
