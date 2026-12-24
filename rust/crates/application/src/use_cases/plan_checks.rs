@@ -12,17 +12,43 @@ use futures_util::{StreamExt as _, stream};
 
 use super::UseCaseDeps;
 use crate::mounts::RootResolver;
-use crate::ports::AccessAction;
+use crate::ports::{AccessAction, AccessPolicy, AccessResource, PluginRegistry};
 
-/// A plan checked like a submitted one: access, validation with the roots and plugins, paths.
+/// What checking a plan needs. The use cases have it in `UseCaseDeps`; the tasks of plugins are part of
+/// the job coordinator, which `UseCaseDeps` holds.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PlanChecks<'a> {
+    pub(crate) access: &'a dyn AccessPolicy,
+    pub(crate) resolver: &'a RootResolver,
+    pub(crate) plugins: &'a dyn PluginRegistry,
+    /// Largest content a `writeFile` step may carry (`jobs.maxWriteFileBytes`).
+    pub(crate) max_write_file_bytes: u64,
+}
+
+/// [`check_plan`] with what the use cases have.
 pub(crate) async fn checked_plan(
     deps: &UseCaseDeps,
     identity: &UserIdentity,
     plan: Plan,
 ) -> Result<Arc<Plan>, DomainError> {
-    check_access(deps, identity, &plan).await?;
-    validate_with_roots(deps, &plan).await?;
-    check_paths(&deps.resolver, &plan).await?;
+    let checks = PlanChecks {
+        access: &*deps.access,
+        resolver: &deps.resolver,
+        plugins: &*deps.plugins,
+        max_write_file_bytes: deps.limits.max_write_file_bytes,
+    };
+    check_plan(checks, identity, plan).await
+}
+
+/// A plan checked like a submitted one: access, validation with the roots and plugins, paths.
+pub(crate) async fn check_plan(
+    checks: PlanChecks<'_>,
+    identity: &UserIdentity,
+    plan: Plan,
+) -> Result<Arc<Plan>, DomainError> {
+    check_access(checks.access, identity, &plan).await?;
+    validate_with_roots(checks, &plan).await?;
+    check_paths(checks.resolver, &plan).await?;
     Ok(Arc::new(plan))
 }
 
@@ -30,7 +56,7 @@ pub(crate) async fn checked_plan(
 /// The checks run together; the first refusal is returned. (A batch call on the policy is left for
 /// per-path rules, G28: v1 allows everything.)
 async fn check_access(
-    deps: &UseCaseDeps,
+    access: &dyn AccessPolicy,
     identity: &UserIdentity,
     plan: &Plan,
 ) -> Result<(), DomainError> {
@@ -48,26 +74,26 @@ async fn check_access(
     }
     let checks = requests
         .iter()
-        .map(|(action, path)| deps.check_path(identity, *action, path));
+        .map(|(action, path)| access.check(identity, *action, AccessResource::Path(path.clone())));
     join_all(checks).await.into_iter().collect()
 }
 
 /// Pure validation (domain `validate_plan`) with the capabilities of every root the plan touches and,
 /// for plugin operations, the output kinds the enabled plugins declare.
-async fn validate_with_roots(deps: &UseCaseDeps, plan: &Plan) -> Result<(), DomainError> {
+async fn validate_with_roots(checks: PlanChecks<'_>, plan: &Plan) -> Result<(), DomainError> {
     let mut roots = HashMap::new();
     for operation in &plan.operations {
         let writes = operation.writes();
         for path in operation.sources().iter().chain(&*writes) {
             if !roots.contains_key(path.root_key()) {
-                let root = deps.resolver.root(path).await?;
+                let root = checks.resolver.root(path).await?;
                 roots.insert(path.root_key().clone(), root.capabilities);
             }
         }
     }
     let is_plugin = |operation: &Operation| matches!(operation, Operation::Plugin(_));
     let declared = if plan.operations.iter().any(is_plugin) {
-        deps.plugins.operations().await?
+        checks.plugins.operations().await?
     } else {
         Vec::new()
     };
@@ -81,7 +107,7 @@ async fn validate_with_roots(deps: &UseCaseDeps, plan: &Plan) -> Result<(), Doma
     let context = PlanValidationContext {
         roots: &roots,
         plugin_output_kind: &|plugin, operation| outputs.get(&(plugin, operation)).copied(),
-        max_write_file_bytes: deps.limits.max_write_file_bytes,
+        max_write_file_bytes: checks.max_write_file_bytes,
     };
     validate_plan(plan, &context)
 }
