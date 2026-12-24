@@ -16,7 +16,7 @@ pub fn byte_source(bytes: impl Into<Bytes>) -> ByteSource {
     stream::iter([Ok(bytes.into())]).boxed()
 }
 
-/// A stream of bytes for blocking code: the job worker has no async runtime (ADR-0040, 1). The
+/// A stream of bytes for blocking code: the threads of a job wait blocking (ADR-0040, 1). The
 /// caller owns the buffer, so a copy of a large file uses one.
 pub trait ByteReader: fmt::Debug + Send {
     /// Fills the start of `buffer` and answers how many bytes; 0 only at the end (or for an empty

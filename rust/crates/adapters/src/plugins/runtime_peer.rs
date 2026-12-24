@@ -24,7 +24,8 @@ mod code {
     pub(super) const CANCELLED: i64 = -32_800;
 }
 
-pub(super) fn runtime_error(code: ErrorCode, message: impl Into<WireText>) -> PluginError {
+/// A failure as plugin code sees it.
+pub fn runtime_error(code: ErrorCode, message: impl Into<WireText>) -> PluginError {
     PluginError {
         code,
         message: message.into(),
