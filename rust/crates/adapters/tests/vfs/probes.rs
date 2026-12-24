@@ -4,7 +4,7 @@
 use fdash_application::ports::RootRegistry as _;
 use fdash_domain::{NameCharset, NameRules, RootCapabilities};
 
-use crate::folder::TestFolder;
+use crate::folder::{TestFolder, open};
 
 fn probed(folder: &TestFolder, path: &str, writable: bool) -> RootCapabilities {
     let registry = folder.registry(&[("media", path, writable)]);
@@ -46,4 +46,20 @@ fn finds_out_whether_case_counts_only_by_looking_when_it_may_not_write() {
     for path in ["digits", "missing"] {
         assert_eq!(probed(&folder, path, false).case_sensitive, cfg!(unix));
     }
+}
+
+#[test]
+fn a_root_declared_as_a_windows_share_refuses_its_names_also_on_linux() {
+    let folder = TestFolder::new();
+    let mut root = folder.config("media", "root", true);
+    root.windows_names = Some(true);
+    let registry = open(&[root]);
+    let root = registry.list().first().unwrap();
+    let rules = root.capabilities.name_rules.unwrap();
+    assert_eq!(rules.charset, NameCharset::Windows);
+    // The rest stays as the disk answered it.
+    assert_eq!(
+        (rules.requires_utf8, rules.max_length),
+        (cfg!(windows), 255)
+    );
 }

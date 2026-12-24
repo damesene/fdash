@@ -25,6 +25,7 @@ describe("FdashConfigSchema", () => {
         idleShutdownMinutes: 5,
         callTimeoutSeconds: 5,
         maxHeapMegabytes: 256,
+        maxWasmMegabytes: 512,
         recycleAboveMegabytes: 600,
       },
       renditions: { cacheMegabytes: 1024, renderTimeoutSeconds: 15 },

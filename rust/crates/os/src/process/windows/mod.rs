@@ -17,6 +17,7 @@ use super::{ChildSpec, ExitStatus, LinkEnds, Signal};
 use job::Job;
 use std::os::windows::io::{AsRawHandle, OwnedHandle};
 
+pub(super) use job::limit_own_memory;
 pub use pipe::PipeEnd;
 
 const SIGKILL: i32 = 9;

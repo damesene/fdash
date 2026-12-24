@@ -55,7 +55,9 @@ import {
 import { SYSTEM_POOL_TIMERS } from "./system-pool-timers.ts";
 import type { PoolTimers } from "./worker-pool-options.ts";
 
-const fixtures = fileURLToPath(new URL("../../test-fixtures/", import.meta.url));
+const sharedFixtures = fileURLToPath(
+  new URL("../../../../rust/crates/adapters/tests/fixtures/", import.meta.url),
+);
 
 class ManualTimers implements PoolTimers {
   readonly pending = new Map<number, { at: number; callback: () => void }>();
@@ -903,7 +905,7 @@ describe("ForkWorkerPool with a real process", () => {
     const media = new InMemoryVfs({ rootId: "media" as never, clock: new FakeClock(1) }).seedDir("/out");
     const pool = new ForkWorkerPool({
       launcher: new ForkProcessLauncher(),
-      workerEntry: join(fixtures, "oom-worker.mjs"),
+      workerEntry: join(sharedFixtures, "oom-worker.mjs"),
       // A small heap: the blow-up ends in V8's out-of-memory abort within a second.
       runtimeArgs: ["--max-old-space-size=48"],
       env: { FDASH_PROTOCOL_VERSION: String(WORKER_PROTOCOL_VERSION) },

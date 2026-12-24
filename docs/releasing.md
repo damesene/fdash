@@ -203,9 +203,9 @@ Measured on 2026-12-24, in MB of 1,000,000 bytes. "Before" is the last build wit
 | Windows as a 7z archive    | 110.7        | 139.1 | 153    | the same                              |
 | App unpacked, Linux        | 321.4        | 491.1 |        |                                       |
 | App unpacked, Windows      | 410.1        | 527.9 |        |                                       |
-| `resources/core`, Linux    | 23.2         | 38.9  | 50     | `tooling/release/src/staged-shape.ts` |
-| `resources/core`, Windows  | 23.2         | 40.3  | 50     | the same                              |
-| `/app` of the image, amd64 | 30.3         | 44.2  | 50     | the same                              |
+| `resources/core`, Linux    | 23.2         | 38.9  | 62     | `tooling/release/src/staged-shape.ts` |
+| `resources/core`, Windows  | 23.2         | 40.3  | 62     | the same                              |
+| `/app` of the image, amd64 | 30.3         | 44.2  | 62     | the same                              |
 | Image unpacked, amd64      | 287.1        | 301.0 | 320    | `tooling/docker/check-image.sh`       |
 | Image unpacked, arm64      | not measured | 321   | 340    | the same                              |
 

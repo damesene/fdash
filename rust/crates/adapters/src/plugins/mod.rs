@@ -4,6 +4,8 @@ mod asset_reader;
 #[cfg(test)]
 mod builtin_manifests;
 mod claimed_streams;
+mod compiled_plugins;
+mod compiler_process;
 mod discovery;
 mod guest_calls;
 mod host_calls;
@@ -24,8 +26,11 @@ mod stream_bytes;
 mod svg_icon;
 mod url_signer;
 mod vfs_calls;
+mod wasm_program;
 
 pub use asset_reader::FsPluginAssetReader;
+pub use compiled_plugins::{CompileFor, CompiledPlugins, PluginCompiler, WasmPlugins};
+pub use compiler_process::COMPILER_ARGUMENT;
 pub use discovery::FsPluginDiscovery;
 pub use host_calls::{GuestMethod, HostCall};
 pub use host_pool::{
@@ -40,3 +45,4 @@ pub use plugin_process::{
 pub use runtime_peer::runtime_error;
 pub use stream_bytes::{StreamReader, send_bytes};
 pub use url_signer::{RotatingUrlSigner, URL_KEY_ROTATION_MS};
+pub use wasm_program::{WasmPluginArgs, WasmProgram};

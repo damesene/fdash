@@ -98,9 +98,11 @@ examples in `rust/crates/domain/tests/examples/`, one file per `packages/domain/
 names; properties are in `tests/properties/`, limits of very many items in `tests/limits.rs`. A new rule gets
 an example, not only a vector.
 
-The tests of the process link (`rust/crates/adapters/tests/link/`) run real children: the fixtures of
-`packages/adapters-node`, today's plugin host and a Rust peer. They need `node` in the path and the
-output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the type build.
+The tests of the process link (`rust/crates/adapters/tests/link/`) run real children: the Node programs of
+`rust/crates/adapters/tests/fixtures/` from their sources, today's plugin host and a Rust peer. They need `node` in the path
+and the output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the type build. A test that starts built Node code
+calls `assert_built` (`tests/support/node_build.rs`) first, which says when the build is missing, older than its sources or has type
+errors. That code counts as an input of `pnpm check:rust` (`NODE_INPUTS` in `tooling/rust/check.mjs`).
 
 `FDASH_TEST_WORKER_ENTRY` names another job worker for the process tests of `apps/server`: the executable
 `fdash-server` of the Rust core, so that they run unchanged with the Node server and the Rust worker.
@@ -133,8 +135,7 @@ HTTP and WebSocket, so the same case proves the Node core and the Rust core alik
 - `--core node --worker rust`: the same server with the Rust worker.
 
 `--node <executable>` runs the plugins, and the Node core, on another Node than the suite: for a new version of
-Node, the oldest one allowed, or with `--core node --node electron` the Electron on which the desktop app with the Node core
-runs plugins (without the case that needs no limits). CI runs the Rust core also with the oldest one.
+Node or the oldest one allowed. CI runs the Rust core also with the oldest one.
 
 `--packaged <resources folder>` takes `fdash-server` and the Node of a packaged desktop app
 (`apps/desktop/release/linux-unpacked/resources`), with the plugins of the suite. The dry runs of the release workflow run the
@@ -154,15 +155,16 @@ proposes it, because the routes of the core make only one kind of plan each.
 
 What the cases prove about real plugin processes:
 
-| Cases                | What they prove                                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------------- |
-| `intruder`           | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox |
-| `plugin-isolation`   | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)               |
-| `builtin-renditions` | The shipped renditions plugin; worker threads for it alone, and only while its package is unchanged     |
-| `plugin-package`     | The template with the packed SDK, built as an author does, installed over the API, run and removed      |
-| `bundled-host`       | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                          |
-| `movie-organizer`    | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job |
-| `plugin-pages`       | A page's files, reading one file with a token, refused tokens; the columns a plugin computes            |
+| Cases                | What they prove                                                                                                                                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `intruder`           | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
+| `plugin-tasks`       | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds)                                                                                        |
+| `plugin-isolation`   | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
+| `builtin-renditions` | The shipped renditions plugin; worker threads for it alone, and only while its package is unchanged                                                                                                      |
+| `plugin-package`     | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
+| `bundled-host`       | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                                                                                                                           |
+| `movie-organizer`    | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
+| `plugin-pages`       | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
 
 A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe
 without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.
@@ -182,7 +184,8 @@ resumed or retried. They take longer, so CI runs them in a job of their own, for
   `disk-faults`, which the command builds into `rust/target/disk-faults` (`src/rust-executables.ts`, the only place
   that may).
 - `disk.holdAt(point)` holds the worker before or after the rename of a file, or at its nth file call. The test then
-  kills it, or its server and it, so a kill comes at a known step and never after a time.
+  kills it, or its server and it, so a kill comes at a known step and never after a time. A cleanup worker, which
+  a start of the server runs beside the jobs, is never held at a call.
 - `killed-retries.conformance.ts` kills the worker of copies and moves before and after chosen files and expects that a
   retry with `ask` or `rename` ends like an undisturbed run: no second number, no second question.
 - `random-kills.conformance.ts` draws jobs (copy or move, policy, devices, files that are there already) and kills
@@ -366,8 +369,8 @@ Authelia images and is run by hand, not in CI.
 Both the image and the desktop app are staged by `tooling/docker/stage-runtime.mjs`, which ends
 with `node tooling/release/src/cli.ts check-stage <folder> --core-version <version>`: it fails when
 a licence text is missing, the web build's id (`apps/web/dist/build.json`) is not the core's
-version, or the tree is not a few hundred plain files (500 files or more, over 50 MB, any link,
-any `node_modules` folder, no core or plugin host, a part of the Node core). Its rules
+version, or the tree is not a few hundred plain files (500 files or more, over 62 MB, any link,
+any `node_modules` folder, no core or one over 33 MB, no plugin host, a part of the Node core). Its rules
 (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the LGPL
 source link names the bundled wasm-vips version.
 
@@ -393,13 +396,12 @@ reload (the web build matches the core; meaningful against a packaged app), and 
 process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
 `xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the
 Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
-locally after changing apps/desktop, the fetch transport or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
+locally after changing apps/desktop, the core's side of its link or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
 command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
 `desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
 the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: plugins run on the Node it brings, and its own executable does not act as Node when asked to.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
-From the repository the app runs the Rust core, which the command builds with cargo first; `FDASH_DESKTOP_CORE=node` runs
-the same tests with the Node core. A packaged app has the Rust core only.
+From the repository the app runs cargo's debug build of the core, which the command makes first.
 
 `xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the
 Electron spike did: medians of spawn to the first window, to the roots list and to the first rows
@@ -411,10 +413,7 @@ compares two packaged apps in alternating runs with fresh data: start, large lis
 a copy, and memory split into core and Electron (Windows and Linux); results in docs/progress/rust-desktop.md
 "Measurement".
 
-The desktop app's core side has ordinary tests: both ends of the `fdash:` scheme and the window
-server over Node message ports (node suite) and the core process under plain Node
-(`core-main.process.test.ts`, with `apps/desktop/test-fixtures/node-core.mjs` standing in for
-Electron's `parentPort`). For the Rust core, the relay runs against a fake core
+The link has ordinary tests: the relay runs against a fake core
 (`link-relay.test.ts`, `test-support/fake-core.ts`), and `rust/crates/server/tests/desktop.rs` lets the app's own
 `CoreProcess` start the real executable from plain Node (`tests/fixtures/desktop-app.mjs`): a listing, events, a
 restart with exit code 75, a crash and the end; `desktop-requests.mjs` asks over the scheme for content, a plugin's page,
@@ -534,6 +533,13 @@ Content-Security-Policy violations (`securitypolicyviolation`, reported on the c
 script, page object `CspViolations`) and fails the test when there is one: the whole suite runs
 the built app under its production policy. A test that provokes a violation on purpose checks it
 and calls `csp.forget()`.
+
+**Service worker.** `playwright.config.ts` blocks the app's service worker (`serviceWorkers: "block"`):
+it takes the page over at some moment after the load, and Playwright advises blocking workers where
+requests seem to miss `page.route`. In CI on 2026-12-24 a save reached the core although a test held its
+path, and the trace did not list the request; the worker is the likely cause, not a proven one (the race
+could not be reproduced). The specs of the installable app (`pwa*.spec.ts`) allow the worker with
+`test.use({ serviceWorkers: "allow" })`.
 
 Specs named `desktop-*.spec.ts` run only on `desktop-chromium`, `mobile-*.spec.ts` only on
 `android-chromium` (Pixel 7 with real touch); the others run on both.

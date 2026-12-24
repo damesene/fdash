@@ -31,12 +31,7 @@
       "entry": ["src/test-support/isolation-server.ts"]
     },
     "apps/desktop": {
-      "entry": [
-        "src/core/core-main.ts",
-        "src/preload/preload.cts",
-        "test-fixtures/*.mjs",
-        "packaging/bootstrap.cjs"
-      ]
+      "entry": ["src/preload/preload.cts", "packaging/bootstrap.cjs"]
     },
     "apps/web": {
       "entry": ["src/infrastructure/service-worker/service-worker.ts"]

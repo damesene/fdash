@@ -1,3 +1,27 @@
+["CompiledPluginSchema",{"file":"Z","key":"ecaf7d29d38022e8223fc6a2d04efea61f2b0f3f02fd11c3be1bec15a2a6daa1"}]
+["CompiledPluginSchema",{"file":" ","key":"2befd539a18ea7b5bb1aed818e0331d80c1208bdeb63a5aabac9d66ddf487fc9"}]
+["CompiledPluginSchema",{"file":"- 中","key":"ea1fdb762ea1acbdf6cb7dba45c343dcfcbe0a163b399d3d8c7ebaa4a032b2a2"}]
+["CompiledPluginSchema",{"file":" ","key":[null]},null,[["key","Invalid input: expected string, received array"]]]
+["CompiledPluginSchema",{"file":" Z","key":"21dbad5b2ffc1bf45b6e3a7ee4abdee6872cca6dec1f3a6d067fcfd31cbbd883"}]
+["CompiledPluginSchema",{"key":"896c2aa0d58abe989afdef79c01b220dfe955f0e21cca7dceddeca13fa76fc79","file":"Z --  "},{"file":"Z --  ","key":"896c2aa0d58abe989afdef79c01b220dfe955f0e21cca7dceddeca13fa76fc79"}]
+["CompiledPluginSchema",{"other":null,"key":"c2b0ef2e2ec68e1a338ba7adfbbf32b06dc2caebea8a7abaa35e3dda3c1eb502"},null,[["file","Invalid input: expected string, received undefined"]]]
+["CompiledPluginSchema",{"key":"02ff9cad34acf3834cb9162c37d3c72aa81fbd5f6c7ebae1aade11dc9a6ad200","file":-9007199254740992},null,[["file","Invalid input: expected string, received number"]]]
+["CompiledPluginSchema",{"file":"a","key":"de8a683ec8b3110c231c03b9f1a1ced7c8e258167faedcb2cce9dc1f9aea9e37"}]
+["CompiledPluginSchema",{"key":"28b588fcd182a98e71b1bdac3c6d95ac038440ecd7d3d0b48a220c39caf638da","file":"\ud800\\中 -"},{"file":"\ud800\\中 -","key":"28b588fcd182a98e71b1bdac3c6d95ac038440ecd7d3d0b48a220c39caf638da"}]
+["CompiledPluginSchema",{"key":"7","file":"0/a 0-"},null,[["key","Invalid string: must match pattern /^[0-9a-f]{64}$/"]]]
+["CompiledPluginSchema",true,null,[["","Invalid input: expected object, received boolean"]]]
+["CompiledPluginSchema",{"file":"Z","key":"91cc0c62e2f626903223d0aadbc621afab012a07fba70ec944c621b00f2c8bfd"}]
+["CompiledPluginSchema",{"file":" ","key":"aebe052b99420e3cb9d917a20f2bb2aca989067f82bd68b5e60b276e83c25ebb"}]
+["CompiledPluginSchema",{"key":"c2b0ef2e2ec68e1a338ba7adfbbf32b06dc2caebea8a7abaa35e3dda3c1eb502","file":"/"},{"file":"/","key":"c2b0ef2e2ec68e1a338ba7adfbbf32b06dc2caebea8a7abaa35e3dda3c1eb502"}]
+["CompiledPluginSchema",{"7":1.5,"key":"d9085beeac5e73ff2d98cb9ef41cb64b19da4d777aaee950f6449cc55cc3aadd","file":"\""},{"file":"\"","key":"d9085beeac5e73ff2d98cb9ef41cb64b19da4d777aaee950f6449cc55cc3aadd"}]
+["CompiledPluginSchema",{"file":"/","key":"28b588fcd182a98e71b1bdac3c6d95ac038440ecd7d3d0b48a220c39caf638da"}]
+["CompiledPluginSchema",{"file":"0","key":"a9d3eab6ce40bfa3a7f8a9ce3fd5daac22b60c21d0c5fef031e9ac392cd024c8"}]
+["CompiledPluginSchema",{"file":"0"},null,[["key","Invalid input: expected string, received undefined"]]]
+["CompiledPluginSchema",{"file":"aa Z "},null,[["key","Invalid input: expected string, received undefined"]]]
+["CompiledPluginSchema",{"file":"00 /-","key":"d9085beeac5e73ff2d98cb9ef41cb64b19da4d777aaee950f6449cc55cc3aadd"}]
+["CompiledPluginSchema",{"file":"a\u0000","key":"a9d3eab6ce40bfa3a7f8a9ce3fd5daac22b60c21d0c5fef031e9ac392cd024c8"}]
+["CompiledPluginSchema",{"file":"😀\udc80/\u0000","key":"7ea90dfd4961b9e212f1de6ac9c62a0fff28cb3d8eb181faca6130eae4379de9"}]
+["CompiledPluginSchema",{"file":" 0a/--","key":null,"another":1},null,[["key","Invalid input: expected string, received null"]]]
 ["PluginRpcCancelParamsSchema",{"id":590038564}]
 ["PluginRpcCancelParamsSchema",{"id":3337794420}]
 ["PluginRpcCancelParamsSchema",{"id":558924111}]

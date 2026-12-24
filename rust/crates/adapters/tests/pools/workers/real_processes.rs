@@ -18,26 +18,27 @@ use fdash_domain::JobId;
 use fdash_os::process::resident_bytes;
 
 use super::harness::{copy, media, options, plan_job, request};
-use crate::fake_process::assert_event;
+use crate::fake_process::{assert_event, run_alone};
 
 /// Longer than any case takes, also on a busy machine.
-const LIMIT: Duration = Duration::from_secs(60);
+pub(super) const LIMIT: Duration = Duration::from_secs(60);
 
-fn fixture(name: &str) -> String {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../packages/adapters-node");
-    let file = std::path::absolute(root.join("test-fixtures").join(name)).expect("a path");
+pub(super) fn fixture(name: &str) -> String {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let file = std::path::absolute(root.join(name)).expect("a path");
     let file: PathBuf = file.components().collect();
     let file = std::fs::canonicalize(file).expect("the fixture exists");
     let text = file.to_str().expect("a readable path");
     text.strip_prefix(r"\\?\").unwrap_or(text).to_owned()
 }
 
-fn launcher() -> ChildProcessLauncher {
+pub(super) fn launcher() -> ChildProcessLauncher {
     ChildProcessLauncher::new("node".into(), std::env::vars_os().collect())
 }
 
 #[tokio::test]
-async fn a_worker_that_runs_out_of_memory_is_a_crash_without_harm_to_this_process() {
+#[ignore = "what the next test runs to have its memory for itself, not a test"]
+async fn a_worker_runs_out_of_memory() {
     let logger = Arc::new(RecordingLogger::default());
     let roots = InMemoryRootRegistry::new([media()]);
     let pool = ProcessWorkerPool::new(WorkerPoolOptions {
@@ -85,6 +86,13 @@ async fn a_worker_that_runs_out_of_memory_is_a_crash_without_harm_to_this_proces
     assert!(after.saturating_sub(before) < 32 << 20);
 }
 
+#[test]
+fn a_worker_that_runs_out_of_memory_is_a_crash_without_harm_to_this_process() {
+    let output = run_alone("workers::real_processes::a_worker_runs_out_of_memory");
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{errors}");
+}
+
 #[tokio::test]
 async fn an_orphan_is_found_by_its_entry_and_its_job_and_killed() {
     let entry = fixture("echo-child.mjs");
@@ -100,7 +108,7 @@ async fn an_orphan_is_found_by_its_entry_and_its_job_and_killed() {
     };
     let mut started = launcher().spawn(&spec).expect("the process starts");
     let first = started.events.recv().await;
-    assert!(matches!(first, Some(LinkEvent::Message(_))), "{first:?}");
+    assert!(matches!(first, Some(LinkEvent::Message(..))), "{first:?}");
     let jobs = |id: &str| [JobId::parse(id).expect("an id")].into_iter().collect();
     let orphans = RunningOrphans::new(entry);
     assert_eq!(orphans.kill_workers(jobs("another")).await, [0; 0]);

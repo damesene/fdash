@@ -1,16 +1,21 @@
 //! Start, handshake, crash and stop of plugin hosts.
 
-use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use fdash_adapters::plugins::{CompileFor, PluginHostPoolOptions};
 use fdash_application::plugins::PluginRuntime;
 use fdash_application::ports::{
     ExitStatus, KillSignal, LogLevel, PluginHelloAnswer, PluginHostEvent, PluginHostExitReason,
     PluginHostPool as _, PluginHostSpec, ProcessPermissions, Program,
 };
+use fdash_application::testing::Recording;
+use fdash_json::JsonObject;
 
 use super::harness::{Hosts, echo, json, log, object, reason, spec, text, well_behaved};
-use crate::fake_process::{advance, seconds, settle};
+use crate::fake_compiler::FakeCompiler;
+use crate::fake_process::{FakeProcess, advance, seconds, settle};
 
 fn exited(plugin_id: &str, reason: PluginHostExitReason) -> PluginHostEvent {
     PluginHostEvent::Exited {
@@ -44,6 +49,73 @@ async fn a_host_starts_under_the_permission_model_and_its_answer_is_passed_on() 
         }),
     };
     assert_eq!(spec.program, expected);
+}
+
+/// ADR-0042.
+#[tokio::test(start_paused = true)]
+async fn a_web_assembly_plugin_starts_in_the_executable_of_this_core() {
+    let heard = Recording::default();
+    let methods = heard.clone();
+    let (hosts, compiler) = with_compiler(FakeCompiler::default(), move |host, message| {
+        methods.push(text(message, "method"));
+        well_behaved(host, message);
+    });
+    let wasm = wasm();
+    hosts.pool.activate(&wasm).await.expect("it starts");
+    hosts.pool.activate(&echo()).await.expect("it starts");
+    let [first, second] = hosts.launcher.specs.all().try_into().expect("two hosts");
+    assert_eq!(first.program, Program::Executable("/app/fdash".to_owned()));
+    let expected = [
+        "--fdash-plugin=echo",
+        "--plugin-dir=/app/plugins/echo",
+        "--plugin-entry=plugin.wasm",
+        "--wasm-memory-megabytes=64",
+    ];
+    assert_eq!(first.args, expected);
+    assert_eq!(first.env, []);
+    assert!(matches!(second.program, Program::Node { .. }));
+    let expected = ("echo".to_owned(), CompileFor::Use);
+    assert_eq!(compiler.asked.all(), [expected]);
+    let hello = "lifecycle.hello";
+    assert_eq!(heard.all(), ["$/compiled", hello, hello]);
+}
+
+fn wasm() -> PluginHostSpec {
+    PluginHostSpec {
+        runtime: PluginRuntime::Wasm,
+        server_entry: "plugin.wasm".to_owned(),
+        ..echo()
+    }
+}
+
+fn with_compiler(
+    compiler: FakeCompiler,
+    plugin: impl Fn(&Arc<FakeProcess>, &JsonObject) + Send + Sync + 'static,
+) -> (Hosts, FakeCompiler) {
+    let wasm = Some(compiler.plugins());
+    let change = |options| PluginHostPoolOptions { wasm, ..options };
+    (Hosts::with_options(plugin, change), compiler)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_web_assembly_plugin_that_does_not_compile_starts_no_host() {
+    let (hosts, _) = with_compiler(FakeCompiler::failing(), well_behaved);
+    assert_eq!(reason(hosts.pool.activate(&wasm()).await), "loadFailed");
+    assert_eq!(hosts.launcher.specs.all().len(), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn preparing_a_plugin_compiles_it_and_starts_nothing() {
+    let (hosts, compiler) = with_compiler(FakeCompiler::default(), well_behaved);
+    hosts.pool.prepare(&wasm()).await.expect("it compiles");
+    hosts
+        .pool
+        .prepare(&echo())
+        .await
+        .expect("there is nothing to do");
+    let expected = ("echo".to_owned(), CompileFor::Later);
+    assert_eq!(compiler.asked.all(), [expected]);
+    assert_eq!(hosts.launcher.specs.all().len(), 0);
 }
 
 /// ADR-0037.
@@ -117,6 +189,94 @@ async fn a_message_that_is_not_the_protocol_is_told_once() {
     assert_eq!(hosts.events().await, expected);
     let signals = hosts.host().signals.all();
     assert_eq!(signals.first(), Some(&KillSignal::Kill));
+}
+
+/// Its answers would fill the memory of the core.
+#[tokio::test(start_paused = true)]
+async fn a_host_that_does_not_read_what_it_is_told_is_ended() {
+    let hosts = Hosts::new();
+    hosts.pool.activate(&echo()).await.expect("it starts");
+    let host = hosts.host();
+    let request = r#"{"jsonrpc":"2.0","id":1,"method":"nothing.here","params":{}}"#;
+    host.unread_bytes.store(256 << 20, Ordering::SeqCst);
+    host.say(request);
+    assert_eq!(hosts.events().await, []);
+    host.unread_bytes.store((256 << 20) + 1, Ordering::SeqCst);
+    host.say(request);
+    host.say(request);
+    let message =
+        "The plugin process broke its link, so it was ended: It does not read what it is told";
+    let said = PluginHostEvent::Log {
+        plugin_id: "echo".to_owned(),
+        level: LogLevel::Error,
+        message: message.into(),
+    };
+    let expected = [said, exited("echo", PluginHostExitReason::ProtocolError)];
+    assert_eq!(hosts.events().await, expected);
+}
+
+/// It asks much at once, then it neither reads nor sends anything.
+#[tokio::test(start_paused = true)]
+async fn a_silent_host_that_does_not_read_its_answers_is_ended() {
+    let hosts = Hosts::with(|host, message| {
+        if text(message, "method") != "commands.invoke" {
+            return well_behaved(host, message);
+        }
+        let call = json(object(object(message, "params"), "call"), "id");
+        for id in 9001..9004 {
+            let params = format!(r#"{{"call":{call},"scope":"user","key":"late"}}"#);
+            host.say(&format!(
+                r#"{{"jsonrpc":"2.0","id":{id},"method":"kv.get","params":{params}}}"#
+            ));
+        }
+        host.unread_per_message.store(100 << 20, Ordering::SeqCst);
+    });
+    hosts.pool.activate(&echo()).await.expect("it starts");
+    let checks = async {
+        settle().await;
+        assert_eq!(hosts.store.0.all().len(), 3);
+        assert_eq!(hosts.events().await, []);
+        advance(seconds(1)).await;
+        let heard = hosts.events().await;
+        let end = exited("echo", PluginHostExitReason::ProtocolError);
+        assert_eq!(heard.last(), Some(&end), "{heard:?}");
+    };
+    let (answer, ()) = tokio::join!(hosts.command("any"), checks);
+    assert_eq!(reason(answer), "protocolError");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_counts_until_it_is_answered_and_an_announced_stream_until_it_is_dropped() {
+    let memory = Arc::<AtomicUsize>::default();
+    let counted = Arc::clone(&memory);
+    let hosts = Hosts::with(move |host, message| {
+        if text(message, "method") != "commands.invoke" {
+            return well_behaved(host, message);
+        }
+        let call = json(object(object(message, "params"), "call"), "id");
+        for (id, key) in [(9001, "last"), (9002, "stuck")] {
+            let params = format!(r#"{{"call":{call},"scope":"user","key":"{key}"}}"#);
+            let request =
+                format!(r#"{{"jsonrpc":"2.0","id":{id},"method":"kv.get","params":{params}}}"#);
+            host.say_counted(&request, &counted);
+        }
+        let params = format!(r#"{{"call":{call},"stream":1}}"#);
+        let announced = format!(r#"{{"jsonrpc":"2.0","method":"$/stream","params":{params}}}"#);
+        host.say_counted(&announced, &counted);
+    });
+    hosts.pool.activate(&echo()).await.expect("it starts");
+    let command = hosts.command("any");
+    let checks = async {
+        settle().await;
+        assert_eq!(memory.load(Ordering::SeqCst), 2);
+        drop(hosts.host().open_stream());
+        settle().await;
+        assert_eq!(memory.load(Ordering::SeqCst), 2);
+    };
+    let (answer, ()) = tokio::join!(command, checks);
+    assert_eq!(reason(answer), "timeout");
+    settle().await;
+    assert_eq!(memory.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test(start_paused = true)]

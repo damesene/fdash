@@ -9,6 +9,7 @@ use fdash_application::ports::{Clock, Logger, ProcessLauncher, Program, RootRegi
 use fdash_contracts::WorkerRoot;
 use fdash_domain::RootId;
 
+use crate::plugins::WasmPlugins;
 use crate::process::orphan_workers::OrphanWorkers;
 
 #[derive(Debug, Clone)]
@@ -71,6 +72,8 @@ impl Default for WorkerLimits {
 pub struct WorkerPluginOptions {
     /// The plugin process entry (`apps/plugin-host/dist/main.js`).
     pub sandbox_entry: String,
+    /// Runs WebAssembly plugins; without it they run in Node too.
+    pub wasm: Option<WasmPlugins>,
     pub runtime_args: Vec<String>,
     /// Locations the sandbox's own code needs to read (the application folder).
     pub read_paths: Vec<String>,

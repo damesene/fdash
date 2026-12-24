@@ -29,7 +29,7 @@ const EXIT_GRACE: Duration = Duration::from_secs(2);
 /// Runs the job the server sends. Returning ends the process and every thread of it, also one that
 /// hangs in a file call.
 pub(crate) fn run_worker(environment: &Environment, job_id: JobId) -> ExitCode {
-    let faults = match DiskFaults::asked_for(environment) {
+    let faults = match DiskFaults::asked_for(environment, &job_id) {
         Ok(faults) => faults,
         Err(reason) => return fail(EXIT_USAGE, &reason),
     };

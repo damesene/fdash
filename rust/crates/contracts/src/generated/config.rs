@@ -8,6 +8,8 @@ pub const CONFIG_VERSION: u64 = 1;
 
 pub const DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES: u64 = 256;
 
+pub const DEFAULT_PLUGIN_MAX_WASM_MEGABYTES: u64 = 512;
+
 pub const DEFAULT_PLUGIN_RECYCLE_ABOVE_MEGABYTES: u64 = 600;
 
 pub const MAX_WRITE_FILE_KILOBYTES: u64 = 1_024;
@@ -30,7 +32,7 @@ wire_object!(FdashConfig = FDASH_CONFIG_SCHEMA, ["version" = Literal::Number(1.0
     or_default jobs "jobs" (r#"{"maxConcurrent":4,"maxConcurrentPerRoot":2,"fastLaneSlots":2,"retentionDays":30,"draftExpiryHours":24,"cancelGraceSeconds":5,"heartbeatTimeoutSeconds":15,"verifyCrossDeviceMoveWithChecksum":false,"synchronousFileCalls":true}"#),
     or_default plans "plans" (r#"{"ttlMinutes":30,"maxPerUser":50,"maxTotalMegabytes":50,"maxWriteFileKilobytes":1024}"#),
     or_default uploads "uploads" (r#"{"maxFileMegabytes":4096}"#),
-    or_default plugins "plugins" (r#"{"idleShutdownMinutes":5,"callTimeoutSeconds":5,"maxHeapMegabytes":256,"recycleAboveMegabytes":600}"#),
+    or_default plugins "plugins" (r#"{"idleShutdownMinutes":5,"callTimeoutSeconds":5,"maxHeapMegabytes":256,"maxWasmMegabytes":512,"recycleAboveMegabytes":600}"#),
     or_default renditions "renditions" (r#"{"cacheMegabytes":1024,"renderTimeoutSeconds":15}"#),
 });
 
@@ -156,6 +158,7 @@ pub struct FdashConfigPlugins {
     pub idle_shutdown_minutes: u64,
     pub call_timeout_seconds: u64,
     pub max_heap_megabytes: u64,
+    pub max_wasm_megabytes: u64,
     pub recycle_above_megabytes: u64,
 }
 
@@ -163,6 +166,7 @@ wire_object!(FdashConfigPlugins = FDASH_CONFIG_PLUGINS_SCHEMA, [], {
     or_default idle_shutdown_minutes "idleShutdownMinutes" ("5"),
     or_default call_timeout_seconds "callTimeoutSeconds" ("5"),
     or_default max_heap_megabytes "maxHeapMegabytes" ("256"),
+    or_default max_wasm_megabytes "maxWasmMegabytes" ("512"),
     or_default recycle_above_megabytes "recycleAboveMegabytes" ("600"),
 });
 
@@ -170,6 +174,7 @@ pub static FDASH_CONFIG_PLUGINS_SCHEMA: Schema = Schema::Object { others: OtherF
     Field { name: "idleShutdownMinutes", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
     Field { name: "callTimeoutSeconds", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
     Field { name: "maxHeapMegabytes", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 32.0, inclusive: true }] } },
+    Field { name: "maxWasmMegabytes", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 32.0, inclusive: true }, NumberCheck { bound: Bound::Max, limit: 4_096.0, inclusive: true }] } },
     Field { name: "recycleAboveMegabytes", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 64.0, inclusive: true }] } },
 ] };
 

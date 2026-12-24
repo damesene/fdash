@@ -4,7 +4,9 @@
 //! part of it. Every call here blocks: a link is served by threads of its own.
 
 mod free_memory;
+mod memory_limit;
 mod open_files;
+mod priority;
 mod running;
 #[cfg(unix)]
 mod unix;
@@ -16,7 +18,9 @@ use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use free_memory::{keep_little_free_memory, return_free_memory};
+pub use memory_limit::limit_memory;
 pub use open_files::{close_inherited_files, raise_open_file_limit};
+pub use priority::lower_priority;
 pub use running::{
     RunningProcess, is_child_of, kill_process_group, resident_bytes, running_processes,
 };

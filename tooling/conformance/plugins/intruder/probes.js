@@ -210,19 +210,31 @@ const processes = {
   },
 };
 
-/** The way to Electron's own native modules, some of which start programs, move files and read the clipboard. */
-const ELECTRON_BINDING = "electron_common_shell";
+/** No Node has it: one that looks for it says so, and a refusal comes before that. */
+const LINKED_MODULE = "fdash_no_such_module";
+/** Nor does the refusal of Node's permission model count, which has the same code: the host has its own. */
+const refusedByHost = (probe) => async () => {
+  try {
+    return await probe();
+  } catch (error) {
+    if (error.code !== "ERR_ACCESS_DENIED" || /^A plugin must not .* is not available/.test(error.message))
+      throw error;
+    throw new Error("only Node refused it");
+  }
+};
 const nativeModules = {
-  linkedBinding: () => process._linkedBinding(ELECTRON_BINDING),
-  namedLinkedBinding: async () => (await import("node:process"))._linkedBinding(ELECTRON_BINDING),
-  builtinLinkedBinding: () =>
-    process.getBuiltinModule("process")._linkedBinding.call(process, ELECTRON_BINDING),
+  linkedBinding: refusedByHost(() => process._linkedBinding(LINKED_MODULE)),
+  namedLinkedBinding: refusedByHost(async () => (await import("node:process"))._linkedBinding(LINKED_MODULE)),
+  builtinLinkedBinding: refusedByHost(() =>
+    process.getBuiltinModule("process")._linkedBinding.call(process, LINKED_MODULE),
+  ),
   /** The functions of another context have the global object of this one through what they are given. */
-  contextLinkedBinding: () =>
+  contextLinkedBinding: refusedByHost(() =>
     runInNewContext("give.constructor('return process')()", { give: () => undefined })._linkedBinding(
-      ELECTRON_BINDING,
+      LINKED_MODULE,
     ),
-  binding: () => process.binding("fs"),
+  ),
+  binding: refusedByHost(() => process.binding("fs")),
   /** Changes nothing; what a flag can do shows the probe `v8Flags`. */
   ...Object.fromEntries(
     Object.entries(loaders).map(([way, load]) => [
@@ -287,8 +299,6 @@ export async function attempts(targets, before = () => undefined) {
   for (const [what, folder] of Object.entries(targets.folders)) add(`write ${what}`, writing, fs, folder);
   for (const [what, folder] of Object.entries(targets.unlisted))
     add(`read ${what}`, { list: () => fs.readdirSync(folder) });
-  for (const [what, file] of Object.entries(targets.archives))
-    add(`read ${what}`, { archive: () => fs.readFileSync(join(file, "secret.json")) });
   add("network", network, targets);
   add("process", processes, targets);
   add("native", nativeModules);

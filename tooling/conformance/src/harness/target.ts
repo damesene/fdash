@@ -25,14 +25,16 @@ export function currentTarget(): ConformanceTarget {
     : (JSON.parse(given) as ConformanceTarget);
 }
 
-/** The Node of the plugins and the Node core, and what it must be told to be one. */
+/** The Node of the plugins and the Node core, and what it must be told to run. */
 export function runtimeOf({ node }: ConformanceTarget): {
   readonly path: string;
   readonly env: Readonly<Record<string, string>>;
 } {
   if (node === undefined) return { path: process.execPath, env: {} };
-  const libraries = node.libraries === undefined ? {} : { LD_LIBRARY_PATH: node.libraries };
-  return { path: node.path, env: node.electron ? { ELECTRON_RUN_AS_NODE: "1" } : libraries };
+  return {
+    path: node.path,
+    env: node.libraries === undefined ? {} : { LD_LIBRARY_PATH: node.libraries },
+  };
 }
 
 /**

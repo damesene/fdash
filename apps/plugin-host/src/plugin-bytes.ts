@@ -1,17 +1,5 @@
 import type { pluginRuntime } from "@fdash-app/contracts";
-
-/** The streams of the process link (`MessageTransport`, ADR-0014), as far as this file uses them. */
-interface OutgoingBinaryStream {
-  readonly id: number;
-  write(chunk: Uint8Array): Promise<void>;
-  end(): Promise<void>;
-  abort(): void;
-}
-
-interface IncomingBinaryStream extends AsyncIterable<Uint8Array> {
-  readonly id: number;
-  cancel(): void;
-}
+import type { IncomingBinaryStream, OutgoingBinaryStream } from "./link/message-transport.ts";
 
 /** The part of the process link the byte streams use. */
 export interface StreamLink {

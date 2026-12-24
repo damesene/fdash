@@ -1,5 +1,6 @@
 //! Counterpart of `packages/adapters-node/src/plugins/plugin-host-process.ts`.
 
+mod compiled;
 mod host_imports;
 mod job_calls;
 mod link;
@@ -82,7 +83,8 @@ struct State {
     mounts: HashMap<u64, Arc<dyn MountSource>>,
     /// Callers of the guest calls still running, by call id; host imports act for them.
     callers: HashMap<u64, UserId>,
-    broke_protocol: bool,
+    /// How the process broke the protocol; it is ended for that.
+    broken: Option<String>,
     stop_requested: bool,
 }
 
@@ -252,10 +254,8 @@ impl PluginProcess {
             failure(self.plugin_id(), message, "protocolError")
         })?;
         let stream: Box<dyn IncomingStream> = Box::new(PermittedStream::new(stream, permit));
-        Ok(Answered {
-            value,
-            stream: Some(stream),
-        })
+        let stream = Some(stream);
+        Ok(Answered { value, stream })
     }
 
     /// Sends a guest call that acts for `caller`, who is remembered until the second value is dropped.
@@ -266,6 +266,7 @@ impl PluginProcess {
     ) -> (GuestCall<'_, M>, RunningCall<'_>) {
         let call = self.0.peer.start(|id| {
             self.0.state().callers.insert(id, caller.id.clone());
+            self.0.streams.call_started(id);
             params(CallInfo {
                 id,
                 caller: to_runtime_caller(caller),
@@ -314,12 +315,9 @@ impl PluginProcess {
     }
 
     fn check_running(&self) -> Result<(), DomainError> {
+        let message = "The plugin host is not running";
         match self.0.end_reason() {
-            Some(_) => Err(failure(
-                self.plugin_id(),
-                "The plugin host is not running",
-                "stopped",
-            )),
+            Some(_) => Err(failure(self.plugin_id(), message, "stopped")),
             None => Ok(()),
         }
     }
@@ -332,8 +330,10 @@ impl PluginProcess {
     fn ended_or(&self, failed: impl FnOnce() -> DomainError) -> DomainError {
         match self.0.end_reason() {
             Some(reason) => {
-                let message = "The plugin host ended during the call";
-                failure(self.plugin_id(), message, reason.as_str())
+                let ended = || "The plugin host ended during the call".to_owned();
+                let broke = |problem| format!("The plugin broke the protocol: {problem}");
+                let message = self.protocol_problem().map_or_else(ended, broke);
+                failure(self.plugin_id(), &message, reason.as_str())
             }
             None => failed(),
         }

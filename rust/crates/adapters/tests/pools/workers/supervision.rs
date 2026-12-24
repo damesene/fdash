@@ -1,7 +1,7 @@
 //! What a worker is sent, and what its messages become.
 
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use fdash_application::ports::{
@@ -79,7 +79,7 @@ async fn the_content_of_new_files_goes_on_streams_and_never_in_a_message() {
     let mut start = String::new();
     for event in worker.process.received() {
         match event {
-            LinkEvent::Message(message) => start = message.to_text(),
+            LinkEvent::Message(message, _) => start = message.to_text(),
             LinkEvent::Stream(mut stream) => {
                 let mut content = Vec::new();
                 while let Some(chunk) = stream.next().await {
@@ -229,6 +229,26 @@ async fn a_page_that_cannot_be_read_fails_the_job_and_kills_the_worker() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_log_line_counts_until_it_is_stored() {
+    let setup = Setup::new();
+    let mut worker = setup.start();
+    let memory = Arc::<AtomicUsize>::default();
+    let line = r#"{"type":"log","level":"info","message":"again"}"#;
+    worker.process.say_counted(line, &memory);
+    worker
+        .process
+        .say_counted(r#"{"type":"heartbeat","ts":1}"#, &memory);
+    let mut events = worker.events().await;
+    let Some(WorkerEvent::Log(lines)) = events.pop() else {
+        panic!("{events:?}");
+    };
+    let lines = lines.take();
+    assert_eq!(memory.load(Ordering::Relaxed), 1);
+    drop(lines);
+    assert_eq!(memory.load(Ordering::Relaxed), 0);
+}
+
+#[tokio::test(start_paused = true)]
 async fn checked_events_are_passed_on_and_the_exit_comes_after_the_result() {
     let setup = Setup::new();
     let mut worker = setup.start();
@@ -246,7 +266,7 @@ async fn checked_events_are_passed_on_and_the_exit_comes_after_the_result() {
     assert_event!(Some(progress), WorkerEvent::Progress(progress) if progress.bytes_done == 1);
     assert_event!(Some(started), WorkerEvent::StepStarted { step_ref, current: None } if step_ref.as_str() == "0:a");
     assert_event!(Some(done), WorkerEvent::StepsDone(steps) if steps.len() == 1);
-    assert_event!(Some(log), WorkerEvent::Log(entry) if entry.level == LogLevel::Warn && entry.ts == 1);
+    assert_event!(Some(log), WorkerEvent::Log(lines) if matches!(&*lines.take(), [line] if line.entry.level == LogLevel::Warn && line.entry.ts == 1));
     let expected = JobResult {
         items_skipped: Some(1),
         ..JobResult::default()
@@ -487,17 +507,19 @@ async fn a_second_ready_is_a_protocol_error() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_log_fields_of_a_worker_never_replace_the_job_id() {
+async fn a_log_line_is_handed_on_with_its_fields() {
     let setup = Setup::new();
-    let worker = setup.start();
-    worker.process.say(
-        r#"{"type":"log","level":"warn","message":"careful","fields":{"jobId":"forged","n":1}}"#,
-    );
-    settle().await;
-    let record = setup.logger.records.all().pop().expect("a record");
-    assert_eq!(record.message, "careful");
-    let fields = Json::Object(record.fields).to_text();
-    assert_eq!(fields, r#"{"jobId":"job-1","n":1}"#);
+    let mut worker = setup.start();
+    worker
+        .process
+        .say(r#"{"type":"log","level":"warn","message":"careful","fields":{"n":1}}"#);
+    let mut events = worker.events().await;
+    let Some(WorkerEvent::Log(lines)) = events.pop() else {
+        panic!("{events:?}");
+    };
+    let line = lines.take().pop().expect("a line");
+    assert_eq!(line.entry.message.to_string_lossy(), "careful");
+    assert_eq!(Json::Object(line.fields).to_text(), r#"{"n":1}"#);
 }
 
 #[tokio::test(start_paused = true)]

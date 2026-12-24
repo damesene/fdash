@@ -55,6 +55,16 @@ impl DiskFaults {
         values.faults()
     }
 
+    /// The same disk for a worker that is no job's: it is never held at a call. A cleanup may start late
+    /// enough to take the hold meant for the job, which waits for it and would then run to its end.
+    #[must_use]
+    pub fn without_call_stop(self) -> Self {
+        Self {
+            call_stop: None,
+            ..self
+        }
+    }
+
     /// Whether the root at `os_path` is on a device of its own.
     pub(super) fn is_apart(&self, os_path: &Path) -> bool {
         self.apart.as_deref() == Some(os_path)
@@ -227,16 +237,35 @@ pub(super) fn rest(time: Duration) {
     thread::sleep(time);
 }
 
+/// False only when it is certainly gone: a held worker must not go on because the question failed.
 #[expect(clippy::disallowed_methods, reason = "asks for the switch of a test")]
 pub(super) fn is_there(file: &Path) -> bool {
-    fs::exists(file).unwrap_or(false)
+    fs::exists(file).unwrap_or(true)
 }
 
 #[cfg(test)]
 mod tests {
     use std::path::Path;
 
-    use super::{DiskFaults, DiskUse, is_below};
+    use super::{DiskFaults, DiskUse, is_below, is_there};
+
+    #[test]
+    fn a_switch_is_off_only_when_it_is_certainly_gone() {
+        let folder = tempfile::tempdir().unwrap();
+        assert!(!is_there(&folder.path().join("held")));
+        // No system can look for this name, so the question fails.
+        assert!(is_there(Path::new("held\0")));
+    }
+
+    #[test]
+    fn a_worker_that_is_no_jobs_is_not_held_at_a_call() {
+        let folder = tempfile::tempdir().unwrap();
+        let stopped = folder.path().join("held");
+        let given = [("stopAtCall", "1"), ("stopped", stopped.to_str().unwrap())];
+        let job = faults(&given).unwrap();
+        assert!(job.call_stop.is_some());
+        assert!(job.without_call_stop().call_stop.is_none());
+    }
 
     fn faults(parameters: &[(&str, &str)]) -> Result<DiskFaults, String> {
         let owned = parameters.iter().copied();

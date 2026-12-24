@@ -20,7 +20,10 @@ export type StopPoint =
 export interface WorkerDisk {
   /** What the disk does for the workers that start from now on; nothing without faults. */
   setFaults(faults?: DiskFaults): Promise<void>;
-  /** Holds the next worker at `point`. The workers after it are not held, until this is called again. */
+  /**
+   * Holds the next worker at `point`; at an nth file call only the worker of a job, never a cleanup. The
+   * workers after it are not held, until this is called again.
+   */
   holdAt(point: StopPoint, faults?: DiskFaults): Promise<void>;
   /** The process id of the worker once it is held. */
   untilHeld(): Promise<number>;

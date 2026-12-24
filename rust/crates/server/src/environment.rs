@@ -27,6 +27,8 @@ pub struct Installation {
     /// The Node executable that runs plugin hosts and sandboxes: `FDASH_NODE`, else `node`. A name alone
     /// is looked up in `PATH` here, because a job worker, which starts sandboxes, gets no `PATH`.
     pub node: PathBuf,
+    /// This executable, which also runs WebAssembly plugins (ADR-0042).
+    pub executable: PathBuf,
     /// What runs a job: this executable, which is its own worker. `FDASH_WORKER_ENTRY` names another
     /// one or the script of the Node core's.
     pub worker: PathBuf,
@@ -134,7 +136,8 @@ impl Environment {
             web_dir: given("FDASH_WEB_DIR")?,
             version: version.to_string_lossy().into_owned(),
             app_dir,
-            worker: given("FDASH_WORKER_ENTRY")?.unwrap_or(executable),
+            worker: given("FDASH_WORKER_ENTRY")?.unwrap_or_else(|| executable.clone()),
+            executable,
         })
     }
 }

@@ -87,7 +87,7 @@ pub(super) async fn run_cleanup_worker(options: &WorkerPoolOptions, job: WorkerJ
             }
             event = events.recv() => {
                 let message = match event {
-                    Some(LinkEvent::Message(message)) => message,
+                    Some(LinkEvent::Message(message, _)) => message,
                     Some(LinkEvent::Exited(_)) | None => return succeeded,
                     Some(LinkEvent::Invalid(problem)) => {
                         kill(&format!("The cleanup worker broke its link: {problem}"));

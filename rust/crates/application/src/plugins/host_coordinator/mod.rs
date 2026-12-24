@@ -3,6 +3,7 @@
 mod activation;
 mod failures;
 mod memory;
+mod prepare;
 mod slots;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};

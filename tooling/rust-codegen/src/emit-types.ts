@@ -10,6 +10,16 @@ interface Use {
 
 type ObjectNode = Extract<Node, { kind: "object" }>;
 
+/** Types with a secret in them: no log may show it, so their `Debug` prints the name alone. */
+const SECRET_TYPES: ReadonlySet<string> = new Set(["CompiledPlugin"]);
+
+const secretDebug = (type: string) =>
+  `impl std::fmt::Debug for ${type} {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("${type}(..)")
+    }
+}`;
+
 /** Writes the types and schema tables of one Rust module. */
 export class ModuleTypes {
   readonly #registry: Registry;
@@ -187,7 +197,9 @@ export class ModuleTypes {
     const macro = members.length === 0 ? "wire_empty" : "wire_object";
     const fields = members.length === 0 ? "" : `, {${body(codec)}}`;
     return [
-      `#[derive(Debug, Clone, PartialEq)]\npub struct ${type} {${body(members)}}`,
+      SECRET_TYPES.has(type)
+        ? `#[derive(Clone, PartialEq)]\npub struct ${type} {${body(members)}}\n\n${secretDebug(type)}`
+        : `#[derive(Debug, Clone, PartialEq)]\npub struct ${type} {${body(members)}}`,
       `${macro}!(${type} = ${table}, [${constants}]${fields});`,
       `pub static ${table}: Schema = Schema::Object { others: OtherFields::${others}, fields: &[${body(rows)}] };`,
     ].join("\n\n");

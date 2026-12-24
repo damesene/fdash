@@ -7,7 +7,7 @@ use fdash_application::plugins::{
     PluginStoreCaller, PluginStoreRequest, PluginTaskOutput, StoreScope,
 };
 use fdash_application::ports::{
-    DownloadLaunch, ManagedProcess, PlanPlugin, PlanPluginsLaunch, PluginHostSpec,
+    DownloadLaunch, Held, ManagedProcess, PlanPlugin, PlanPluginsLaunch, PluginHostSpec,
     PluginTaskLaunch, StepOutput,
 };
 use fdash_contracts::plugin_runtime::KvScope;
@@ -15,13 +15,14 @@ use fdash_contracts::{
     self as dto, SupervisorToWorker, SupervisorToWorkerStoreResult,
     SupervisorToWorkerStoreResultError, Wire as _, WorkerJob, WorkerJobDownload,
     WorkerJobDownloadOperation, WorkerJobPluginTask, WorkerJobPluginTaskTask, WorkerPluginCode,
-    WorkerPluginCodeOperationOutputsValue, WorkerPluginSandbox, WorkerRoot,
-    WorkerToSupervisorStoreRequest,
+    WorkerPluginCodeOperationOutputsValue, WorkerPluginSandbox, WorkerPluginSandboxWasm,
+    WorkerRoot, WorkerToSupervisorStoreRequest,
 };
 use fdash_core_api::wire::{to_path_dto, to_segment_dto};
 use fdash_domain::{DomainError, DomainErrorCode, Job, JobTask, PluginId};
 use fdash_json::{Json, WireText};
 
+use super::compiled_forms::CompiledForms;
 use super::options::WorkerPluginOptions;
 use crate::plugins::mapping::{
     from_runtime_plan, from_runtime_report, to_runtime_caller, to_runtime_error,
@@ -48,11 +49,18 @@ pub(super) fn sandbox(options: &WorkerPluginOptions) -> WorkerPluginSandbox {
         entry: options.sandbox_entry.as_str().into(),
         runtime_args: texts(&options.runtime_args),
         read_paths: texts(&options.read_paths),
+        wasm: options.wasm.as_ref().map(|wasm| WorkerPluginSandboxWasm {
+            executable: wasm.program.executable.as_str().into(),
+            max_megabytes: wasm.program.max_megabytes,
+        }),
     }
 }
 
 /// The code of the plugins that a job's mounts and plugin operations need.
-pub(super) fn plugin_code(launch: &PlanPluginsLaunch) -> Vec<WorkerPluginCode> {
+pub(super) fn plugin_code(
+    launch: &PlanPluginsLaunch,
+    compiled: &CompiledForms,
+) -> Vec<WorkerPluginCode> {
     let code = |plugin: &PlanPlugin| {
         let outputs = plugin.operation_outputs.iter();
         let outputs = outputs.map(|(id, output)| (id.as_str(), output_kind(*output)));
@@ -60,13 +68,13 @@ pub(super) fn plugin_code(launch: &PlanPluginsLaunch) -> Vec<WorkerPluginCode> {
         WorkerPluginCode {
             operation_outputs: Some(outputs.collect()),
             providers: Some(providers.map(|id| id.as_str().into()).collect()),
-            ..code_of(&plugin.plugin)
+            ..code_of(&plugin.plugin, compiled)
         }
     };
     launch.plugins.iter().map(code).collect()
 }
 
-fn code_of(plugin: &PluginHostSpec) -> WorkerPluginCode {
+fn code_of(plugin: &PluginHostSpec, compiled: &CompiledForms) -> WorkerPluginCode {
     WorkerPluginCode {
         id: plugin.plugin_id.as_str().into(),
         version: plugin.version.as_str().into(),
@@ -74,6 +82,7 @@ fn code_of(plugin: &PluginHostSpec) -> WorkerPluginCode {
         server_entry: plugin.server_entry.as_str().into(),
         operation_outputs: None,
         providers: None,
+        compiled: compiled.get(&plugin.plugin_id).cloned(),
     }
 }
 
@@ -91,6 +100,7 @@ pub(super) fn task_job(
     launch: &PluginTaskLaunch,
     roots: Vec<WorkerRoot>,
     options: &WorkerPluginOptions,
+    compiled: &CompiledForms,
 ) -> WorkerJob {
     WorkerJob::PluginTask(WorkerJobPluginTask {
         id: job.id.to_string(),
@@ -100,7 +110,7 @@ pub(super) fn task_job(
             task_name: task.task_name.as_str().into(),
             input: task.input.clone(),
         },
-        plugin: code_of(&launch.plugin),
+        plugin: code_of(&launch.plugin, compiled),
         caller: to_runtime_caller(&launch.caller),
         roots,
         network: texts(&launch.network),
@@ -114,6 +124,7 @@ pub(super) fn download_job(
     launch: &DownloadLaunch,
     roots: Vec<WorkerRoot>,
     options: &WorkerPluginOptions,
+    compiled: &CompiledForms,
 ) -> WorkerJob {
     let run = &launch.run;
     WorkerJob::Download(WorkerJobDownload {
@@ -126,7 +137,7 @@ pub(super) fn download_job(
         },
         file_name: to_segment_dto(&run.file_name),
         roots,
-        plugins: plugin_code(&launch.plugins),
+        plugins: plugin_code(&launch.plugins, compiled),
         sandbox: sandbox(options),
         hello: hello!(WorkerJobDownloadHello, options),
         caller: to_runtime_caller(&launch.plugins.caller),
@@ -138,6 +149,7 @@ pub(super) fn download_job(
 pub(super) fn serve_store_request(
     job: &Job,
     message: WorkerToSupervisorStoreRequest,
+    held: Held,
     options: Option<&WorkerPluginOptions>,
     process: Arc<dyn ManagedProcess>,
 ) -> Result<(), DomainError> {
@@ -162,6 +174,7 @@ pub(super) fn serve_store_request(
             error,
         });
         process.send(answer.to_json_text());
+        drop(held);
     });
     Ok(())
 }

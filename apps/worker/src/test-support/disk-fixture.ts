@@ -10,7 +10,8 @@ import { promisify } from "node:util";
  * `stopAt=<name>&stopped=<file>` holds the worker before the rename from or to a file of that name
  * (`stopAfter`: after it), so a test can end it at a known step: it writes its pid to the file and goes
  * on when that is gone. A worker that starts while the file is there is never held.
- * `stopAtCall=<n>` holds it before its nth call on a path below `dir` or a write to a file there.
+ * `stopAtCall=<n>` holds it before its nth call on a path below `dir` or a write to a file there. Never a
+ * cleanup worker: one that starts late would take the hold meant for the job, which waits for it.
  *
  * - `forbidden`: they throw, so a job that succeeds made none;
  * - `slow`: each takes 3 ms;
@@ -165,7 +166,8 @@ if (stopAt !== null && !existsSync(stopped)) {
   });
 }
 const stopAtCall = Number(parameters.get("stopAtCall"));
-if (stopAtCall > 0 && !existsSync(stopped)) {
+const isCleanup = process.argv.some((argument) => argument.startsWith("--fdash-job=cleanup"));
+if (stopAtCall > 0 && !isCleanup && !existsSync(stopped)) {
   const { writeFileSync } = fs;
   let seen = 0;
   const begin = (): boolean => {

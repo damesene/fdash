@@ -1,0 +1,75 @@
+import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { JobDto } from "@fdash-app/contracts";
+import { beforeAll, describe, expect, it } from "vitest";
+import { useTestedCore } from "../harness/core.ts";
+import { addPlugin, carryOut, copyInto, reportOf, runCommand } from "../harness/plugins.ts";
+import { change, inMedia, jobIn, succeeded } from "../harness/requests.ts";
+
+const TASKS = ["hash", "plan", "ask", "kv", "crash", "hang", "escape"];
+const commands = TASKS.map((task) => `task-${task}`);
+
+/** The tasks of a WebAssembly plugin in a real sandbox; those in JavaScript are in `plugin-tasks`. */
+describe("a WebAssembly plugin's task", { timeout: 60_000 }, () => {
+  const core = useTestedCore({
+    plugins: true,
+    async prepare({ plugins }) {
+      await addPlugin(plugins, "component", "wasm", { commands });
+      await addPlugin(plugins, "blind", "wasm", { commands, fs: "none" });
+    },
+  });
+  const start = async (task: string, files = ["a.txt"], plugin = "component"): Promise<JobDto> => {
+    const selection = files.map((name) => inMedia(name));
+    return (await runCommand(core(), "task", `${plugin}.task-${task}`, selection)).job;
+  };
+  const ended = (job: JobDto) => jobIn(core(), job.id, "succeeded", "failed");
+  const rowsOf = async (job: JobDto) => {
+    succeeded(await ended(job));
+    return (await reportOf(core(), job.id)).rows;
+  };
+
+  beforeAll(async () => {
+    await writeFile(join(core().media, "a.txt"), "hello");
+    await writeFile(join(core().media, "b.txt"), "bbb");
+  });
+
+  it("reads files as streams and leaves a report", async () => {
+    const job = await start("hash", ["a.txt", "b.txt"]);
+    expect(await rowsOf(job)).toEqual([
+      { name: "a.txt", size: 5 },
+      { name: "b.txt", size: 3 },
+    ]);
+    expect((await ended(job)).progress).toMatchObject({ itemsDone: 2, itemsTotal: 2 });
+  });
+
+  it("proposes a plan, asks, and keeps data from one run to the next", async () => {
+    const planned = await ended(await start("plan"));
+    expect(await readdir(core().media)).not.toContain("from-task");
+    await carryOut(core(), planned.result?.planId ?? "");
+    expect(await readdir(core().media)).toContain("from-task");
+
+    const asking = await jobIn(core(), (await start("ask")).id, "waitingInput", "failed");
+    expect(asking.question).toMatchObject({ kind: "choice", title: "Pick" });
+    const choice = { questionId: asking.question?.questionId, choice: "b" };
+    expect((await change(core(), "POST", `/jobs/${asking.id}/answer`, choice)).status).toBe(200);
+    expect(await rowsOf(asking)).toEqual([{ choice: "b" }]);
+
+    for (const runs of [1, 2]) expect(await rowsOf(await start("kv"))).toEqual([{ runs }]);
+  });
+
+  it("that crashes or hangs holds up no other job", async () => {
+    const hanging = await start("hang");
+    await jobIn(core(), hanging.id, "running");
+    const { error } = await ended(await start("crash"));
+    expect(error).toMatchObject({ code: "PLUGIN_ERROR", details: { reason: "crashed" } });
+    await mkdir(join(core().media, "beside"));
+    await copyInto(core(), inMedia("b.txt"), "beside");
+    expect((await change(core(), "POST", `/jobs/${hanging.id}/cancel`)).status).toBe(200);
+    await jobIn(core(), hanging.id, "cancelled");
+  });
+
+  it("reads nothing it was not given", async () => {
+    for (const job of [await start("escape"), await start("hash", ["a.txt"], "blind")])
+      expect((await ended(job)).error).toMatchObject({ details: { reason: "permissionDenied" } });
+  });
+});

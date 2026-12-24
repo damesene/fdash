@@ -50,6 +50,19 @@ impl StepRef {
             .is_some_and(|(_, relative)| relative.is_empty())
     }
 
+    /// Whether it names an item below the one `folder` names, in the same operation.
+    pub fn is_below(&self, folder: &Self) -> bool {
+        let Some(rest) = self.0.strip_prefix(folder.as_str()) else {
+            return false;
+        };
+        // The ref of a whole operation ends with its colon.
+        if folder.0.ends_with(':') {
+            !rest.is_empty()
+        } else {
+            rest.starts_with('/')
+        }
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }

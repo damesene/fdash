@@ -9,8 +9,8 @@ import { ExecutableCopies } from "./executable-copies.ts";
 
 const SUPERVISE = fileURLToPath(new URL("./supervise.ts", import.meta.url));
 const TEMP = fileURLToPath(new URL("../../../.test-tmp/", import.meta.url));
-/** Says its process id and runs until it is ended; `argv[1]` is what it does besides. */
-const server = (besides = "") => `console.log(process.pid); setInterval(() => {}, 1000); ${besides}`;
+/** Does what `besides` says, then says its process id (so it is ready by then) and runs until it is ended. */
+const server = (besides = "") => `${besides}; console.log(process.pid); setInterval(() => {}, 1000);`;
 
 let supervisor: ChildProcess | undefined;
 const servers: number[] = [];

@@ -96,6 +96,7 @@ pub(crate) async fn start_core(
         state_dir,
         builtin_dir: &installation.builtin_plugins_dir,
         host_entry: text(&installation.plugin_host_entry)?,
+        executable: text(&installation.executable)?,
         host_read_paths: vec![text(&installation.app_dir)?],
         version: installation.version.clone(),
         launcher: Arc::clone(&launcher),

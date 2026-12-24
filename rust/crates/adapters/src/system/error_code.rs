@@ -19,6 +19,8 @@ fn system_code(number: i32) -> Option<&'static str> {
         23 => "ENFILE",
         24 => "EMFILE",
         40 => "ELOOP",
+        // A disk that stores names as Unicode refuses one that is none.
+        84 => "EILSEQ",
         _ => return None,
     })
 }

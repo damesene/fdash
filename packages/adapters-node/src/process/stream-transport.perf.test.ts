@@ -22,14 +22,16 @@ import { ForkProcessLauncher } from "./fork-process-launcher.ts";
  * are timings, and its functional tests share the same process helpers.
  */
 
-const fixture = fileURLToPath(new URL("../../test-fixtures/binary-peer.mjs", import.meta.url));
+const fixture = fileURLToPath(
+  new URL("../../../../rust/crates/adapters/tests/fixtures/binary-peer.mjs", import.meta.url),
+);
 const rawFixture = fileURLToPath(new URL("../../test-fixtures/raw-pipe.mjs", import.meta.url));
 const launcher = new ForkProcessLauncher();
 const started: ManagedProcess[] = [];
 const CHUNK = 1 << 20;
 // Content pattern: 64 KiB segment n holds the byte n % 251. Every chunk sent is a view of one
 // buffer made once (as the bare-pipe baseline sends one buffer), so the timing measures the
-// transport and not the allocation of a fresh MiB per chunk. Same code in test-fixtures/binary-peer.mjs.
+// transport and not the allocation of a fresh MiB per chunk. Same code in binary-peer.mjs.
 const SEGMENT = 1 << 16;
 const PER_CHUNK = CHUNK / SEGMENT;
 const PATTERN = Buffer.alloc((251 + PER_CHUNK) * SEGMENT);
@@ -120,7 +122,7 @@ function spawn(): ManagedProcess {
     entry: fixture,
     permissions: {
       // The repository: the transport reads the framing from `@fdash-app/contracts` and its zod.
-      fsRead: [join(fixture, "../../../..")],
+      fsRead: [join(fixture, "../../../../../..")],
       fsWrite: [],
       allowNetwork: false,
       allowChildProcess: false,

@@ -6,7 +6,7 @@ use std::time::Duration;
 use fdash_application::ports::{LinkEvents, MessageTransport, OutgoingStream};
 use fdash_os::process::parent_link;
 
-use super::stream_transport::StreamTransport;
+use super::stream_transport::{Peer, StreamTransport};
 
 /// The child's side of the link that a launcher set up.
 #[derive(Debug)]
@@ -15,7 +15,7 @@ pub struct ParentTransport(StreamTransport);
 /// Takes the link to the parent, which is this process's stdin and stdout. Call it first in `main`: what the
 /// process prints from then on goes to its stderr. Fails when the process was not started with a link.
 pub fn connect_to_parent() -> io::Result<(ParentTransport, LinkEvents)> {
-    let (transport, events) = StreamTransport::start(parent_link()?)?;
+    let (transport, events) = StreamTransport::start(parent_link()?, Peer::Parent)?;
     Ok((ParentTransport(transport), events))
 }
 

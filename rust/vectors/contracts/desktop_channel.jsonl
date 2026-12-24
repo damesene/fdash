@@ -1,36 +1,3 @@
-["ByteChannelFrameSchema",{"type":"head","status":357,"headers":[]}]
-["ByteChannelFrameSchema","x",null,[["","Invalid input: expected object, received string"]]]
-["ByteChannelFrameSchema",{"type":"cancel","another":1},{"type":"cancel"}]
-["ByteChannelFrameSchema",{"type":"head","status":100},null,[["headers","Invalid input: expected array, received undefined"]]]
-["ByteChannelFrameSchema",{"type":"head","status":328,"headers":[]}]
-["ByteChannelFrameSchema",{"type":"cancel"}]
-["ByteChannelFrameSchema",{"type":"head","status":600,"headers":[["𐃿-0😀","-00aZ"]],"x-other":"😀"},null,[["status","Too big: expected number to be <=599"]]]
-["ByteChannelFrameSchema",{"type":"error","message":"","another":1},{"type":"error","message":""}]
-["ByteChannelFrameSchema",{"type":"end"}]
-["ByteChannelFrameSchema",{"type":"head","status":599.5,"headers":[["aaZ0","\n"],["00/aZZ -/ ZZ/Z-/Z/a  a--Z00/-Z/ /Z0Zaa/0 / 0--  0/ -Z -0 aa0-/Z-Z-/ZZ/0/Z/0-0 aZ0/0 --Z-a-00 a0 aZ/  - //  /a//--Z  ZZ--0Z aaZaa ZaZ00aZZ0 /a -a  / a/-0Z// Z/ -- 0Z  --0-0-00/ Z-- /-0aZ--0 aa a-a  a0 aa  -/Z 0ZZ aaZaaZZ-Z/ZZ-/-aa0///-- /Z  Z0 0Z /-aZ-0- a","0a"],null],"another":1},null,[["status","Invalid input: expected int, received number"],["headers.2","Invalid input: expected tuple, received null"]]]
-["ByteChannelFrameSchema",{"type":"head","status":100,"headers":[["-a/ a/ /0Z-/-Zaa0a000  a0aZ/  0/0  Z-- 0 -Z - a/000Za 0Z0/0a/// /-/0-Z0--a0 0a/a-0-  Zaa/Z aZZ0-/0-Z0-0Z0ZaaZ--a0-Z00 a0/aZ0-  Z Z -ZZ---0 /0-a0Za --- //Z/Z00 /-0aZ- - /a-Z/a/ a/Z// 0ZZ0 Zaaa-/Z//0 -Z-0Z-00ZZZ0 aa-0Zaa0/0-0a/ -0/ Za00 ZZ-0 Za/0/  /  /a 0a-","Z00 "],["﻿﻿\ud800😀/\u0000﻿\\/\ud800\"0\ud800𐂀﻿Z\udc80\u0000 é-中中-\"Z﻿Z \udcff- a😀\udcff\n\"a😀\udcff\ud800中\\    😀\udcff ﻿ 中\udcff\"\\é \"\udc80\udc80\ud800\néaé\n  \udc80é﻿\n﻿\n中é\néé\\😀 \"﻿\u0000éZ-Z Z\"/😀😀\u0000\"\ud800ZéZ\u0000\n\" 𐃿﻿\udcff\ud8000   \"-\u0000/\ud800😀Z\udc80//  \udc80 \naa\na中中a\"中\ud800\n/\"\n\ud800--中\"é-é\udcfféé\udc80-\ud800a﻿\n\u00000\udcff\"é﻿中-a\n﻿中0/ \udc80é\udcff﻿\udc80éé\"😀😀﻿a/-﻿-0\"\n\u0000\"a\u0000﻿-é-\\中😀﻿﻿ a\\\\\udc80 \udc80a ﻿\ud800 中- é Z/é0\\Z\u0000\n a\"\nZ/é\udcff\"é/\n\\","é \udc80--"],["\\0","aa "]]},null,[["headers.1.0","Too big: expected string to have <=256 characters"]]]
-["ByteChannelFrameSchema",{"frames":16,"type":"credit"},{"type":"credit","frames":16}]
-["ByteChannelFrameSchema",{"type":"error","message":"Z0-"}]
-["ByteChannelFrameSchema",{"type":"error","message":"aZ"}]
-["ByteChannelFrameSchema",-9007199254740992,null,[["","Invalid input: expected object, received number"]]]
-["ByteChannelFrameSchema",{},null,[["type","Invalid discriminator value. Expected 'head' | 'end' | 'credit' | 'cancel' | 'error'"]]]
-["ByteChannelFrameSchema",9007199254740992,null,[["","Invalid input: expected object, received number"]]]
-["ByteChannelFrameSchema",{"type":"credit","frames":941,"another":1},{"type":"credit","frames":941}]
-["ByteChannelFrameSchema",null,null,[["","Invalid input: expected object, received null"]]]
-["CoreControlMessageSchema",{"type":"shutdown"}]
-["CoreControlMessageSchema",{"another":1,"windowId":"0 Z-Z","type":"window"},{"type":"window","windowId":"0 Z-Z"}]
-["CoreControlMessageSchema",{"type":"scheme","request":{"body":false,"headers":[[null],["0\ud800Zé\udcff\"\u0000é 0\"  \udc80\n\\\ud800\"0\udcff中😀\n﻿\udcff0\u0000\udcff\udc80 \ud800中é- -\u0000é/ // \\0\\ aé-\\-0Z﻿﻿  \udc80中Z\udcff\udc80😀é0\udcff//中😀 中 \ud800Z\u0000\udc80\udcfféé0﻿\udcff0﻿\u0000 \\/-\\中\udc80中\u0000 \\-\n/0\n \ud800\\é\"  \n \u0000Z\\😀 \udcff aéZé \" -\udcff\ud800\ud800﻿😀 \\0\udc800  /\n 😀0-\\0ZZ\udcff\\é\ud800/﻿😀Z\"\udcff /\udc80 a中é00/éé\u0000\u0000/\"😀a\u0000﻿  \u0000a\u0000é\n-0aé ﻿é𐂀\\\u0000😀﻿a\udc80a ﻿\udc80中-a﻿\ud800é😀\udcff\udc80\ud800\\é/é\ud800/\ud800\n\"\udc80中 😀\ud800éé \udcffé\\\u0000 \n\udc80﻿😀\n-Z","\ud800😀"],0],"url":[null],"method":"\u0000\udcff","type":"request"}},null,[["request.url","Invalid input: expected string, received array"],["request.headers.0","Too small: expected array to have >=2 items"],["request.headers.1.0","Too big: expected string to have <=256 characters"],["request.headers.2","Invalid input: expected tuple, received number"]]]
-["CoreControlMessageSchema",true,null,[["","Invalid input: expected object, received boolean"]]]
-["CoreControlMessageSchema",{"type":"window","windowId":"/","other":"x"},{"type":"window","windowId":"/"}]
-["CoreControlMessageSchema",{"windowId":"\ud800ZéZé\n\udcff"},null,[["type","Invalid discriminator value. Expected 'window' | 'scheme' | 'shutdown'"]]]
-["CoreControlMessageSchema",{"windowId":"𐂀中","type":1e+300},null,[["type","Invalid discriminator value. Expected 'window' | 'scheme' | 'shutdown'"]]]
-["CoreControlMessageSchema",{"type":"window","windowId":"-00Z"}]
-["CoreControlMessageSchema",{},null,[["type","Invalid discriminator value. Expected 'window' | 'scheme' | 'shutdown'"]]]
-["CoreControlMessageSchema",{"windowId":" ﻿éé\udcff\n \nZ \ud800-\ud800 \ud800\\/00中aé﻿\"\udcff\"0\\\udcff 中/0\n Zé😀\n\né\\\u00000éé0//﻿Zéaéé\u0000 \"\\\\  ","type":"window"},null,[["windowId","Too big: expected string to have <=64 characters"]]]
-["CoreControlMessageSchema",{"type":"scheme","request":""},null,[["request","Invalid input: expected object, received string"]]]
-["CoreControlMessageSchema",{"type":"window","windowId":"﻿"}]
-["CoreControlMessageSchema",{"type":false},null,[["type","Invalid discriminator value. Expected 'window' | 'scheme' | 'shutdown'"]]]
-["CoreControlMessageSchema",{"type":[],"windowId":"a\ud800"},null,[["type","Invalid discriminator value. Expected 'window' | 'scheme' | 'shutdown'"]]]
 ["CoreStatusMessageSchema",{"type":"ready","version":"0"}]
 ["CoreStatusMessageSchema",{"version":" a-aa","type":"ready"},{"type":"ready","version":" a-aa"}]
 ["CoreStatusMessageSchema",true,null,[["","Invalid input: expected object, received boolean"]]]
@@ -149,27 +116,3 @@
 ["DesktopWindowControlsSchema",{"color":"#fCCeFD","symbolColor":"#3CB07F"}]
 ["DesktopWindowControlsSchema",{"color":"#58cAC8","symbolColor":"#AfD3AD"}]
 ["DesktopWindowControlsSchema",{"é\ud800":1.5,"color":"#EA\nBAdb"},null,[["color","Invalid string: must match pattern /^#[0-9a-fA-F]{6}$/"],["symbolColor","Invalid input: expected string, received undefined"],["","Unrecognized key: \"é�\""]]]
-["SchemeRequestSchema",{"body":false,"headers":[["/Z--0Za  aa/ZZa00/Z -/ a-/-  00-0Z0Z0/-aa-a00a/ /-Z 0-0-Z Zaaa-0-0-/a-/--ZZaa00///   Z000/ -/aa Z Z/00 0a/-//0-  a/--Za0 a//-aa- aZ - a/a - 000 Za0-/ 0a/-0/-00 0/ /---00 0   --00- / /0/aaZ000Z-/a/---a /a -/--0aa- 0Z-Z a-/ 00Z-- -aa 0/  /-a -Z 0   Z0-a-- 0a","中"]],"url":"","method":"\n中/é﻿-","type":"request"},{"type":"request","method":"\n中/é﻿-","url":"","headers":[["/Z--0Za  aa/ZZa00/Z -/ a-/-  00-0Z0Z0/-aa-a00a/ /-Z 0-0-Z Zaaa-0-0-/a-/--ZZaa00///   Z000/ -/aa Z Z/00 0a/-//0-  a/--Za0 a//-aa- aZ - a/a - 000 Za0-/ 0a/-0/-00 0/ /---00 0   --00- / /0/aaZ000Z-/a/---a /a -/--0aa- 0Z-Z a-/ 00Z-- -aa 0/  /-a -Z 0   Z0-a-- 0a","中"]],"body":false}]
-["SchemeRequestSchema",{"body":false,"headers":[["","0"]],"url":"","method":"\u00000é","type":"request"},{"type":"request","method":"\u00000é","url":"","headers":[["","0"]],"body":false}]
-["SchemeRequestSchema",{"type":"request","method":"--0","url":"","headers":[],"body":true}]
-["SchemeRequestSchema",{"type":"request","url":" / a/","headers":[["-/\n\udc80Z ","aa0 a-",null],["😀"]],"body":true},null,[["method","Invalid input: expected string, received undefined"],["headers.0","Too big: expected array to have <=2 items"],["headers.1","Too small: expected array to have >=2 items"]]]
-["SchemeRequestSchema",{"type":"request","method":"\udcff﻿\"é\"","url":"","headers":[["\udc80é \udc800中a中\udcff-\"é😀😀\udcffZ/\\\u0000\udcff 0 é\\\ud800 -😀\"- éa中\u0000é\udc80\"Zé\\/ \udc80﻿-﻿\udc80/a中a \udcff0😀/a \udcff﻿/\\\"\"\n-é﻿\udc80﻿中 中a\n\"éZé\u0000é😀 /\udc80\udc80/中-éa\u0000中\u0000\udcffé﻿\" \ud800 \ud800\n\udcff\udc80\ud800a-\udc80\udc80Zé﻿﻿é0\n\ud800\n\udc80\udc80\udc80 -\\--中\udc80\u0000 中a 中\udcffé﻿\u0000a\ud800aé\\\udc80-﻿\"\n 0\\éé\ud800\ud8000\u0000﻿-\udc80é-  \\😀中中😀\udc80/a﻿\udcff中\\ \n﻿\u0000\" Z中\\﻿\udc80😀\\aa\udc80\ud800\n-Z/\n\\Zé/Z\udcff Z-é \udc80﻿éé\"\ud800é\" 中\\\nZa中/\udc800 \\a\ud800\\a/😀é\n\udc80 /-\udc80😀","é0é0\udcff"],["-0- -Z","\\\n"]],"body":false},null,[["headers.0.0","Too big: expected string to have <=256 characters"]]]
-["SchemeRequestSchema",{"type":"request","method":" Z-Z0a","url":"","headers":[["Z-0","é"],["﻿\\中aZ"," a\udcffa\"\u0000"],["","é\udc80"]],"body":true}]
-["SchemeRequestSchema",{"type":"request","method":"﻿aa","url":"\naé","headers":[],"body":false}]
-["SchemeRequestSchema","\udc80",null,[["","Invalid input: expected object, received string"]]]
-["SchemeRequestSchema",{"type":"request","method":"/-","url":"\ud800-😀\u0000﻿","headers":[["Z\"",""],["Z0a ","Z\u0000\"0\udc80\n"]],"body":true}]
-["SchemeRequestSchema",{"body":true,"headers":[["é \\ 中","é0﻿é/"]],"url":"--ZZa ","method":" a/ /-","type":"request"},{"type":"request","method":" a/ /-","url":"--ZZa ","headers":[["é \\ 中","é0﻿é/"]],"body":true}]
-["SchemeRequestSchema",{"type":"request","method":"0","url":"","headers":[["x","-/-"],["a","\ud800éa-\udcff-"],["","/"]],"body":true}]
-["SchemeRequestSchema",{"body":true,"headers":[["-a Z- --a -/Z-aaa0 00a Z 0///ZZa--Z-a- ZZ0-a0Z/0Z00 /0aaZ- - 0- 0-Z a00-Z//a/---Z-00-/-0/Za-0Z --0 -/a-/ZaZ--0aa /-a--  0Z-0/aa0a/-00- a00 Z/-/a/0aZ  /--a/Z/ -0a  Z- ZZZ0/Z0 /ZaZ-a-0 --0Z --Z/a  --aZa/a0-00Za0-///00-Z/0/Z/// /a-//ZZ/ZaZ-0/ Z Z- -0Za-Z- -/-/",true],[9007199254740992]],"url":"a","type":"request"},null,[["method","Invalid input: expected string, received undefined"],["headers.0.0","Too big: expected string to have <=256 characters"],["headers.0.1","Invalid input: expected string, received boolean"],["headers.1","Too small: expected array to have >=2 items"]]]
-["SchemeRequestSchema",{"body":false,"headers":[[" ","ZaZaa"]],"url":"-😀\\","method":"\ud800","type":"request"},{"type":"request","method":"\ud800","url":"-😀\\","headers":[[" ","ZaZaa"]],"body":false}]
-["SchemeRequestSchema",{"type":"request","method":"/ZZ--Za0Z /-Z/-0","url":" \\é","headers":[[" \n\udcff0 ","中😀"],["","\udc80\n-0"],["Z/aaa/","a"]],"body":false}]
-["SchemeRequestSchema",{"method":"a","url":"a","headers":[[" ","Z- -"],["- Z Z"," a0"],null],"body":false},null,[["type","Invalid input: expected \"request\""],["headers.2","Invalid input: expected tuple, received null"]]]
-["SchemeRequestSchema",{"type":"request","method":"0-a/","url":"\u0000","headers":[["a"],["/Za- 0","Z"],["\n\"","0a中-"]],"body":true},null,[["headers.0","Too small: expected array to have >=2 items"]]]
-["SchemeRequestSchema",{"type":"request","method":" ","url":" 0\u0000﻿0","headers":[["﻿\udcff \n","é/-"]],"body":true}]
-["SchemeRequestSchema",{"type":"request","method":"Z- /0","url":"ZZ  ","headers":[["Z中中","aaa0"],["/aZ  0a-// aa /0aZZ-0Z0-a0a/a/ /-/Za/ZZZ a/0/-Z  Z/ /0Z /-Z Z-aa Z  0-- Z-/Z/0 a00aZ-/ZZ0 -00Z0ZZ0Z a/Z0Z- Z-0Za  -//0Z---/aZ a-a  a/00aa /-//-a/Z-// 0 Z- Z/ZZZ   /a-0Z aa-0a/ZZa// ZZaZa- aZ // /Z / /00Z 00Z//0 Zaa0/0- /  ZZa   -ZZa0 --aZ-Z  / Z 0 -//Za0Z/","/"],[{"x":1},""]],"body":false},null,[["headers.2.0","Invalid input: expected string, received object"]]]
-["SchemeRequestSchema",{"type":"request","method":"a\udcff\udcff","url":"a","headers":[["0/ a a 0Z -  a-0 a-/aaZ-/-000/a / 0 Z--ZZa0// 0Z///0Z0Z0/0a Z/a/0Z -/-Z0 -a-Z//aaZa ZZaZZ-Z--00ZZZ0aZ--0--Z-Z0 - --/aa- //a-0/ 0a/ /Z0a /Z /aa - Za ZZ//Z-ZZ-/Z00- Z aa/a a/Z///-0/--0aa0 -aZ  0/a- aa/-/0 -Z0a0/ /-0//  -0-/a0/0-///0a0Z0-0/ //-0 -0 - 0 /0-0/Z","0"]],"body":true}]
-["SchemeRequestSchema",1e+300,null,[["","Invalid input: expected object, received number"]]]
-["SchemeRequestSchema",{"type":"request","method":"Z","url":"a/Z0/a","headers":[["","\n﻿"],["a Z-a","aa0Za0"],["Z","﻿-"]],"body":true}]
-["SchemeRequestSchema",{"body":true,"headers":[],"url":" ","method":"a","type":"request"},{"type":"request","method":"a","url":" ","headers":[],"body":true}]
-["SchemeRequestSchema",[],null,[["","Invalid input: expected object, received array"]]]
-["SchemeRequestSchema",{"type":"😀","method":[null],"url":"","body":true},null,[["type","Invalid input: expected \"request\""],["method","Invalid input: expected string, received array"],["headers","Invalid input: expected array, received undefined"]]]

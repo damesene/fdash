@@ -3,6 +3,7 @@
 use fdash_application::ports::ExitStatus;
 use fdash_json::Json;
 
+use super::processes::until_gone;
 use super::{executable, fixture, peers, run, rust_peer, spec, start};
 
 #[test]
@@ -60,8 +61,8 @@ fn a_message_that_was_waited_for_arrives_although_the_child_ends_at_once() {
         let mut child = start(&spec(executable(rust_peer())));
         child.of_type("ready").await;
         child.send(r#"{"type":"vanish"}"#);
-        // Time for the child to end before anything is read.
-        std::thread::sleep(std::time::Duration::from_millis(300));
+        // The child has ended before anything is read.
+        until_gone(child.started.process.pid()).await;
         child.of_type("last").await;
         assert_eq!(child.exit().await, ExitStatus::Code(0));
     });

@@ -3,17 +3,20 @@ import { join } from "node:path";
 import { PlanSchema } from "@fdash-app/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
-import { carryOut, copyInto, reportOf, runCommand } from "../harness/plugins.ts";
+import { addPlugin, carryOut, copyInto, PLUGIN_RUNTIMES, reportOf, runCommand } from "../harness/plugins.ts";
 import { change, inMedia, jobIn, refusal } from "../harness/requests.ts";
 
-describe("a plugin's task", { timeout: 60_000 }, () => {
-  const core = useTestedCore({ plugins: true });
+describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (runtime) => {
+  const core = useTestedCore({
+    plugins: true,
+    prepare: ({ plugins }) => addPlugin(plugins, "twin", runtime),
+  });
   const start = async (task: string, ...files: string[]) =>
     (
       await runCommand(
         core(),
         "task",
-        `tasks.start-${task}`,
+        `twin.start-${task}`,
         files.map((name) => inMedia(name)),
       )
     ).job;
@@ -46,7 +49,7 @@ describe("a plugin's task", { timeout: 60_000 }, () => {
     await refusal(await core().request(`/jobs/${job.id}/report`), 404, "NOT_FOUND");
     const planned = await core().request(`/plans/${result?.planId}`);
     const plan = PlanSchema.parse(await planned.json());
-    expect(plan.origin).toEqual({ kind: "plugin", pluginId: "tasks" });
+    expect(plan.origin).toEqual({ kind: "plugin", pluginId: "twin" });
     expect(await readdir(core().media)).not.toContain("from-task");
     await carryOut(core(), plan.id);
     expect(await readdir(core().media)).toContain("from-task");

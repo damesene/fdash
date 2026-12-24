@@ -4,12 +4,13 @@ use std::process::Command;
 
 use fdash_json::Json;
 
-use super::{example, file};
+use super::{FIXTURES, assert_built, example, file};
 
 #[test]
 fn the_desktop_app_and_a_rust_core_share_a_link_with_credit() {
+    assert_built(&["packages/contracts", "apps/desktop"]);
     let output = Command::new("node")
-        .arg(file("rust/crates/adapters/tests/fixtures/desktop-app.mjs"))
+        .arg(file(&format!("{FIXTURES}/desktop-app.mjs")))
         .arg(example("desktop_peer"))
         .output()
         .expect("node runs");

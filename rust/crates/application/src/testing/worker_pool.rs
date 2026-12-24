@@ -14,8 +14,8 @@ use super::recording::lock;
 use super::tasks::others_first;
 use crate::JobAnswer;
 use crate::ports::{
-    ExitStatus, JobSearch, LeftFiles, OrphanCleanup, StartedWorker, WorkerEvent, WorkerExitReason,
-    WorkerHandle, WorkerPool, WorkerStartRequest,
+    ExitStatus, JobSearch, LeftFiles, OrphanCleanup, StartedWorker, WaitingLines, WorkerEvent,
+    WorkerExitReason, WorkerHandle, WorkerLogLine, WorkerPool, WorkerStartRequest,
 };
 
 /// A worker started by [`FakeWorkerPool`]; the test drives it by emitting events.
@@ -30,6 +30,7 @@ pub struct FakeWorker {
     pub last_events: Recording<WorkerEvent>,
     /// Set while it hangs in the kernel: it is still there after it was killed.
     pub stuck: AtomicBool,
+    lines: WaitingLines,
     stopped: AtomicBool,
     killed: AtomicBool,
     events: Mutex<Option<mpsc::UnboundedSender<WorkerEvent>>>,
@@ -46,6 +47,13 @@ impl FakeWorker {
         }
         if is_last {
             *events = None;
+        }
+    }
+
+    /// Says a line of the job's log.
+    pub fn log(&self, line: WorkerLogLine) {
+        if self.lines.push(line) {
+            self.emit(WorkerEvent::Log(self.lines.clone()));
         }
     }
 
@@ -185,6 +193,7 @@ impl WorkerPool for FakeWorkerPool {
             recorded_batches: Recording::default(),
             last_events: Recording::default(),
             stuck: AtomicBool::default(),
+            lines: WaitingLines::default(),
             stopped: AtomicBool::default(),
             killed: AtomicBool::default(),
             events: Mutex::new(Some(sender)),

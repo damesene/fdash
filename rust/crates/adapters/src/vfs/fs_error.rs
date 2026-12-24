@@ -62,3 +62,39 @@ pub(super) fn resolve_error(error: &ResolveError, path: &VfsPath) -> DomainError
         ResolveError::Io(error) => fs_error(error, path),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use fdash_application::testing::test_path;
+    use fdash_domain::DomainErrorCode;
+
+    use super::{create_error, fs_error};
+
+    #[test]
+    fn a_refused_argument_is_a_wrong_name_only_where_a_name_is_made() {
+        let refused = io::Error::from(io::ErrorKind::InvalidInput);
+        let path = test_path("/media/a");
+        let created = create_error(&refused, &path);
+        assert_eq!(created.code, DomainErrorCode::InvalidName);
+        assert_eq!(fs_error(&refused, &path).code, DomainErrorCode::IoError);
+    }
+
+    #[test]
+    fn a_name_that_exists_is_told_the_same_where_a_name_is_made() {
+        let exists = io::Error::from(io::ErrorKind::AlreadyExists);
+        let path = test_path("/media/a");
+        assert_eq!(create_error(&exists, &path), fs_error(&exists, &path));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn names_the_filesystem_cannot_store_are_wrong_names() {
+        for code in [36, 84] {
+            let error = io::Error::from_raw_os_error(code);
+            let told = fs_error(&error, &test_path("/media/a"));
+            assert_eq!(told.code, DomainErrorCode::InvalidName);
+        }
+    }
+}

@@ -18,7 +18,7 @@ fn a_worker_says_that_it_is_ready_and_ends_when_the_supervisor_disconnects() {
         })
         .expect("it starts");
     let mut next = || worker.events.blocking_recv();
-    let Some(LinkEvent::Message(ready)) = next() else {
+    let Some(LinkEvent::Message(ready, _)) = next() else {
         panic!("a worker begins with a message");
     };
     assert_eq!(

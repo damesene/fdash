@@ -9,7 +9,7 @@ import { readSources } from "./read-sources.ts";
 /**
  * Synchronous calls block every request and job of a process. One file makes them, for the job worker
  * (ADR-0039): the ESLint rule must still fail everywhere else, and nothing but the worker's entry
- * point may use that file, so the server, the desktop app's core and plugin hosts never do.
+ * point may use that file, so the server and plugin hosts never do.
  */
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
@@ -58,7 +58,7 @@ describe("synchronous calls", () => {
     "apps/worker/src/probe.ts",
     "apps/server/src/probe.ts",
     "apps/plugin-host/src/probe.ts",
-    "apps/desktop/src/core/probe.ts",
+    "apps/desktop/src/main/core/probe.ts",
     // A file of the same name elsewhere is not the one that may.
     "packages/job-runtime/src/synchronous-fs.ts",
   ])("fail in %s", (file) => {

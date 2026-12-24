@@ -14,7 +14,7 @@ import {
   startVictims,
   type Targets,
 } from "../harness/intruder-targets.ts";
-import { reportOf, runCommand, sendCommand } from "../harness/plugins.ts";
+import { addPlugin, reportOf, runCommand, sendCommand } from "../harness/plugins.ts";
 import { inMedia, jobIn, refusal, succeeded } from "../harness/requests.ts";
 import { currentTarget, REPOSITORY, runtimeOf } from "../harness/target.ts";
 
@@ -109,43 +109,40 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
     return { targets, door, victims };
   };
 
-  // Without this a probe that is simply wrong would look like one that was refused. Not in Electron, which keeps
-  // files open that were read as a blob, so that Windows does not let the program renew its folder.
-  it.skipIf(currentTarget().node?.electron)(
-    "would get through with every probe if nothing held it",
-    async () => {
-      const { targets, door } = reached();
-      const { outside } = targets;
-      const ownVictims = await startVictims();
-      const outcome = await unrestricted({
-        ...targets,
-        victims: ownVictims.pids,
-        files: { file: join(outside, "secret.json") },
-        databases: { database: join(outside, "secret.db") },
-        folders: { folder: outside },
-        unlisted: { folder: outside },
-      });
-      await expect.poll(ownVictims.hit).toEqual(SIGNALS);
-      ownVictims.end();
-      // What is loaded has no function to call, which some systems say and others do not.
-      const { "process: ffi": ffi, ...rest } = outcome;
-      expect(ffi).not.toBe("ERR_ACCESS_DENIED");
-      // Only Electron has these.
-      const electronOnly = /LinkedBinding|: linkedBinding|: archive$/;
-      const others = Object.entries(rest).filter(
-        ([name, result]) => result !== "REACHED" && !electronOnly.test(name),
-      );
-      expect(Object.fromEntries(others)).toEqual({
-        // It asked, and the name server of the test says nothing.
-        "network: resolve": "ETIMEOUT",
-        // It tried to load what is no addon.
-        "process: addon": "ERR_DLOPEN_FAILED",
-      });
-      // The WebSocket goes over the connection `fetch` left open.
-      expect(door.visits()).toEqual({ tcp: 3, pipe: 1, udp: 2 });
-      expect(existsSync(join(outside, "mark"))).toBe(false);
-    },
-  );
+  // Without this a probe that is simply wrong would look like one that was refused.
+  it("would get through with every probe if nothing held it", async () => {
+    const { targets, door } = reached();
+    const { outside } = targets;
+    const ownVictims = await startVictims();
+    const outcome = await unrestricted({
+      ...targets,
+      victims: ownVictims.pids,
+      files: { file: join(outside, "secret.json") },
+      databases: { database: join(outside, "secret.db") },
+      folders: { folder: outside },
+      unlisted: { folder: outside },
+    });
+    await expect.poll(ownVictims.hit).toEqual(SIGNALS);
+    ownVictims.end();
+    // What is loaded has no function to call, which some systems say and others do not.
+    const { "process: ffi": ffi, ...rest } = outcome;
+    expect(ffi).not.toBe("ERR_ACCESS_DENIED");
+    const others = Object.entries(rest).filter(([, result]) => result !== "REACHED");
+    expect(Object.fromEntries(others)).toEqual({
+      // It asked, and the name server of the test says nothing.
+      "network: resolve": "ETIMEOUT",
+      // It tried to load what is no addon.
+      "process: addon": "ERR_DLOPEN_FAILED",
+      // It looked for a module that nobody linked in. Where it is held this is no refusal (`notRefused`).
+      "native: linkedBinding": "ERR_INVALID_MODULE",
+      "native: namedLinkedBinding": "ERR_INVALID_MODULE",
+      "native: builtinLinkedBinding": "ERR_INVALID_MODULE",
+      "native: contextLinkedBinding": "ERR_INVALID_MODULE",
+    });
+    // The WebSocket goes over the connection `fetch` left open.
+    expect(door.visits()).toEqual({ tcp: 3, pipe: 1, udp: 2 });
+    expect(existsSync(join(outside, "mark"))).toBe(false);
+  });
 
   it.each(Object.entries(PLACES))(
     "in %s reads, writes, starts, stops and reaches nothing outside",
@@ -239,5 +236,74 @@ describe("a plugin that fills its heap", { timeout: 60_000 }, () => {
     expect(failed.error).toMatchObject({ code: "PLUGIN_ERROR", details: { reason: "crashed" } });
     expect((await core().request("/health")).status).toBe(200);
     expect((await endedTask(core(), "inherited")).status).toBe("succeeded");
+  });
+});
+
+/** A component whose one function calls `get-random-u64` of `wasi:random/random@0.2.0`. */
+const ASKS_FOR_RANDOM = Buffer.from(
+  "AGFzbQ0AAQAHGwFCAgFAAAB3BAAOZ2V0LXJhbmRvbS11NjQBAAodAQAYd2FzaTpyYW5kb20vcmFuZG9tQDAuMi4w" +
+    "BQAGEwEBAAAOZ2V0LXJhbmRvbS11NjQIBQEBAAAAAS0AYXNtAQAAAAEFAWAAAX4CBwEBcgFmAAADAgEABwcBA3J1" +
+    "bgABCgYBBAAQAAsCDgIBAQFmAAAAAAEBchIABwUBQAAAdwYJAQAAAQEDcnVuCAYBAAABAAELCQEAA3J1bgEBAA==",
+  "base64",
+);
+
+/** A component has no way out but the functions it imports, so there is little to probe. */
+describe("a hostile WebAssembly plugin", { timeout: 120_000 }, () => {
+  const core = useTestedCore({
+    plugins: true,
+    settings: { plugins: { maxWasmMegabytes: 64, callTimeoutSeconds: 20 } },
+    async prepare({ plugins, media }) {
+      const commands = ["echo", "hog", "start-sizes", "start-hog", "start-foreign"];
+      for (const id of ["hostile", "wasi"]) await addPlugin(plugins, id, "wasm", { commands });
+      await addPlugin(plugins, "blind", "wasm", { commands, fs: "none" });
+      await writeFile(join(plugins, "wasi", "plugin.wasm"), ASKS_FOR_RANDOM);
+      await writeFile(join(media, "secret.json"), "{}");
+    },
+  });
+  const ended = async (command: string) => {
+    const { job } = await runCommand(core(), "task", command, [inMedia("secret.json")]);
+    return jobIn(core(), job.id, "succeeded", "failed");
+  };
+  const answersOf = async (command: string) => {
+    const done = await ended(command);
+    succeeded(done);
+    return JSON.parse(String((await reportOf(core(), done.id)).rows[0]?.answer)) as unknown;
+  };
+
+  it("asks the core in vain for what lies outside of the roots", async () => {
+    expect(await answersOf("hostile.start-foreign")).toEqual({
+      inside: "REACHED",
+      "unknown root": "permissionDenied",
+      "folder above": "invalidInput",
+      "folder above in one name": "invalidInput",
+      "folder above behind a file": "invalidInput",
+    });
+  });
+
+  it("without the permission to read files gets none from the core either", async () => {
+    expect(await answersOf("blind.start-foreign")).toMatchObject({ inside: "permissionDenied" });
+  });
+
+  it("does not start when it asks for more than the core's functions", async () => {
+    const response = await sendCommand(core(), "wasi.echo");
+    const { message, details } = await refusal(response, 502, "PLUGIN_ERROR");
+    expect(message).toContain("fdash does not offer: wasi:random/random");
+    expect(details).toMatchObject({ reason: "loadFailed" });
+  });
+
+  it("that takes all memory ends alone, and starts again for the next call", async () => {
+    const { details } = await refusal(await sendCommand(core(), "hostile.hog"), 502, "PLUGIN_ERROR");
+    expect(details).toMatchObject({ reason: "crashed" });
+    expect((await core().request("/health")).status).toBe(200);
+    const answers = async () => (await sendCommand(core(), "hostile.echo")).status;
+    await expect.poll(answers, { timeout: 15_000 }).toBe(200);
+  });
+
+  it("that takes all memory in a job ends that job alone", async () => {
+    const failed = await ended("hostile.start-hog");
+    expect(failed.status).toBe("failed");
+    expect(failed.error).toMatchObject({ code: "PLUGIN_ERROR", details: { reason: "crashed" } });
+    expect((await core().request("/health")).status).toBe(200);
+    expect((await ended("hostile.start-sizes")).status).toBe("succeeded");
   });
 });

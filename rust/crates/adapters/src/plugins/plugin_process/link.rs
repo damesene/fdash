@@ -3,7 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use fdash_application::ports::{KillSignal, LinkEvent, LinkEvents, LogLevel, PluginHostExitReason};
+use fdash_application::ports::{
+    Held, KillSignal, LinkEvent, LinkEvents, LogLevel, PluginHostExitReason,
+};
 use fdash_contracts::plugin_runtime::{self as runtime, ErrorCode, LogWriteParams};
 use fdash_json::{Json, WireText};
 use futures_util::StreamExt as _;
@@ -20,6 +22,9 @@ const MAX_LOG_UNITS: usize = 4_000;
 /// How long a process may go on after its link has ended without anybody asking for it. It is of no use any more,
 /// and a well-behaved one ends itself at once.
 const UNLINKED_GRACE: Duration = Duration::from_secs(2);
+/// Most bytes of messages that a plugin has not read, answers to its own requests above all.
+const MOST_UNREAD_BYTES: usize = 256 << 20;
+const NOT_PROTOCOL: &str = "A message is not a JSON-RPC envelope";
 
 /// Takes what arrives until the process has ended. The imports it serves run in this task too, so they
 /// begin in the order the plugin called them.
@@ -29,25 +34,28 @@ pub(super) async fn run(shared: Arc<Shared>, mut events: LinkEvents) {
     loop {
         tokio::select! {
             event = events.recv() => match event {
-                Some(LinkEvent::Message(message)) => {
-                    if let Some((id, call)) = receive(&shared, message) {
+                Some(LinkEvent::Message(message, held)) => {
+                    if let Some((id, call, held)) = receive(&shared, message, held) {
                         let served = serve(Arc::clone(&shared), call);
-                        serving.push(async move { (id, served.await) });
+                        serving.push(async move { (id, served.await, held) });
                     }
                 }
                 Some(LinkEvent::Stream(stream)) => shared.streams.arrive(stream),
                 Some(LinkEvent::Invalid(problem)) => {
-                    log_error(&shared, format!("The plugin process broke its link, so it was ended: {problem}"));
-                    broke_protocol(&shared);
+                    broke_link(&shared, &problem);
                 }
                 Some(LinkEvent::Disconnected) => unlinked = Some(Instant::now() + UNLINKED_GRACE),
                 Some(LinkEvent::Exited(_)) | None => break,
             },
-            Some((id, answer)) = serving.next() => shared.peer.reply(id, answer),
+            Some((id, answer, _held)) = serving.next() => shared.peer.reply(id, answer),
             () = async { sleep_until(unlinked.unwrap_or_else(Instant::now)).await }, if unlinked.is_some() => {
                 unlinked = None;
                 end_unlinked(&shared);
             }
+        }
+        // Whatever happened may have told the process something; it need not send anything itself for that.
+        if shared.process.waiting_bytes() > MOST_UNREAD_BYTES {
+            broke_link(&shared, "It does not read what it is told");
         }
     }
     end(&shared);
@@ -55,14 +63,14 @@ pub(super) async fn run(shared: Arc<Shared>, mut events: LinkEvents) {
     while serving.next().await.is_some() {}
 }
 
-/// A request to serve, or nothing when the message is dealt with.
-fn receive(shared: &Shared, message: Json) -> Option<(u64, HostCall)> {
+/// A request to serve, or nothing when the message is dealt with. What the message holds stays with what is left of it.
+fn receive(shared: &Shared, message: Json, held: Held) -> Option<(u64, HostCall, Held)> {
     match shared.peer.receive(message) {
         Received::Settled => {}
-        Received::Stream { call, stream } => shared.streams.announced(call, stream),
-        Received::Call { id: Some(id), call } => return Some((id, call)),
+        Received::Stream { call, stream } => shared.streams.announced(call, stream, held),
+        Received::Call { id: Some(id), call } => return Some((id, call, held)),
         Received::Call { id: None, call } => hear(shared, call),
-        Received::NotProtocol => broke_protocol(shared),
+        Received::NotProtocol => broke_protocol(shared, NOT_PROTOCOL),
     }
     None
 }
@@ -84,8 +92,20 @@ fn log_error(shared: &Shared, message: String) {
     });
 }
 
-fn broke_protocol(shared: &Shared) {
-    shared.state().broke_protocol = true;
+/// Says it once: more may be waiting that breaks the link too.
+fn broke_link(shared: &Shared, problem: &str) {
+    if shared.state().broken.is_none() {
+        let message = format!("The plugin process broke its link, so it was ended: {problem}");
+        log_error(shared, message);
+    }
+    broke_protocol(shared, problem);
+}
+
+/// The first problem is the reason.
+fn broke_protocol(shared: &Shared, problem: &str) {
+    let mut state = shared.state();
+    state.broken.get_or_insert_with(|| problem.to_owned());
+    drop(state);
     shared.process.kill(KillSignal::Kill);
 }
 
@@ -117,7 +137,7 @@ fn end(shared: &Shared) {
     let reason = {
         let mut state = shared.state();
         state.mounts.clear();
-        if state.broke_protocol {
+        if state.broken.is_some() {
             PluginHostExitReason::ProtocolError
         } else if state.stop_requested {
             PluginHostExitReason::Stopped

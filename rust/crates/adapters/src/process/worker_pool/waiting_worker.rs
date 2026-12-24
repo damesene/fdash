@@ -4,6 +4,7 @@ use fdash_application::ports::{ExitStatus, WorkerEvent, WorkerExitReason, Worker
 use fdash_domain::{DomainError, JobProgress};
 use tokio::sync::watch;
 
+use super::compiled_forms::CompiledForms;
 use super::handle::{Command, WorkerLink};
 use super::supervised_worker::SupervisedWorker;
 
@@ -30,18 +31,19 @@ impl Gate {
 
 /// Starts a job's worker only when `opened` returns (P-8): a job resumed while a cleanup worker still
 /// removes its old partial files must not write partial files of the same names meanwhile, and none
-/// starts beside its worker from a previous run ([`super::LeftoverWorkers`]). Until then
+/// starts beside its worker from a previous run ([`super::LeftoverWorkers`]). A job with WebAssembly plugins
+/// also waits until they are compiled, which `opened` answers. Until then
 /// a cancel or a kill ends the job at once without a process, with the events a worker would send
-/// (a cancelled result and `Exited`, or `Exited` alone). Meanwhile the job reports progress that is
+/// (a cancelled result and `Exited`, or `Exited` alone). An error of `opened` fails the job in the same way. Meanwhile the job reports progress that is
 /// `waiting`, so a client shows that it waits instead of a stalled scan (R-B1).
 pub(super) async fn start_when_open(
-    opened: impl Future<Output = ()>,
+    opened: impl Future<Output = Result<CompiledForms, DomainError>>,
     mut worker: SupervisedWorker,
 ) {
     tokio::pin!(opened);
     let link = worker.link();
     let mut told = false;
-    loop {
+    let compiled = loop {
         tokio::select! {
             biased;
             command = WorkerLink::command(&mut link.commands) => match command {
@@ -50,7 +52,7 @@ pub(super) async fn start_when_open(
                 Command::Stop | Command::Kill => return end(link, None, WorkerExitReason::Crashed),
                 Command::Answer(_) | Command::IntentsRecorded { .. } => {}
             },
-            () = &mut opened => break,
+            compiled = &mut opened => break compiled,
             () = std::future::ready(()), if !told => {
                 told = true;
                 link.emit(WorkerEvent::Progress(JobProgress {
@@ -59,8 +61,12 @@ pub(super) async fn start_when_open(
                 }));
             }
         }
-    }
-    match worker.spawn() {
+    };
+    let started = compiled.and_then(|compiled| {
+        worker.use_compiled(compiled);
+        worker.spawn()
+    });
+    match started {
         Ok(process) => worker.supervise(process).await,
         Err(error) => end(
             worker.link(),

@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   ClearFinishedJobsResponseSchema,
@@ -9,7 +9,7 @@ import {
 } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
-import { change, getJob, inMedia, jobIn, makePlan, refusal, submit } from "../harness/requests.ts";
+import { answer, change, getJob, inMedia, jobIn, makePlan, refusal, submit } from "../harness/requests.ts";
 
 describe("plans", () => {
   const core = useTestedCore();
@@ -37,6 +37,24 @@ describe("plans", () => {
       const response = await change(core(), "POST", "/plans/mkdir", { parent: inMedia(), name });
       expect(response.status, name).toBe(400);
     }
+  });
+
+  it("make a tree of folders, once for each key, and none where a file is", async () => {
+    const parent = inMedia("out");
+    const headers = { [IDEMPOTENCY_KEY_HEADER]: "folders-0001" };
+    await mkdir(join(core().media, "out"));
+    await writeFile(join(core().media, "out", "a.txt"), "");
+    const tree = (folders: string[][]) =>
+      change(core(), "POST", "/plans/folders", { parent, folders }, headers);
+    const first = PlanSchema.parse(await (await tree([["x", "y"], ["z"]])).json());
+    expect(first.operations).toEqual(
+      [["x"], ["z"], ["x", "y"]].map((path) => ({ type: "mkdir", path: inMedia("out", ...path) })),
+    );
+    const again = PlanSchema.parse(await (await tree([["x", "y"], ["z"]])).json());
+    expect(again.id).toBe(first.id);
+    const other = (folders: string[][]) => change(core(), "POST", "/plans/folders", { parent, folders });
+    await refusal(await other([["a.txt"]]), 409, "ALREADY_EXISTS");
+    await refusal(await other([[]]), 400, "VALIDATION_ERROR");
   });
 });
 
@@ -122,6 +140,54 @@ describe("jobs", () => {
     expect((await change(core(), "POST", `/jobs/drafts/${draft.id}/paste`, target)).status).toBe(200);
     await jobIn(core(), draft.id, "succeeded");
     expect(await readdir(file("pasted"))).toEqual(["a.txt"]);
+  });
+
+  it("start once from a draft that took more files, as a paste or by themselves", async () => {
+    await folder("drafts", { "a.txt": "a", "b.txt": "b" });
+    const post = (path: string, body: unknown, headers = {}) =>
+      change(core(), "POST", `/jobs/drafts${path}`, body, headers);
+    for (const action of ["paste", "start"]) {
+      await folder(action);
+      const created = await post("", { kind: "copy", sources: [inMedia("drafts", "a.txt")] });
+      const { id } = JobSchema.parse(await created.json());
+      const more = { sources: [inMedia("drafts", "b.txt"), inMedia("drafts", "a.txt")] };
+      const added = JobSchema.parse(await (await post(`/${id}/add`, more)).json());
+      expect(added.draft).toMatchObject({ sources: { length: 2 } });
+      const target = { targetDir: inMedia(action), conflictPolicy: "ask" };
+      const send = () => post(`/${id}/${action}`, target, { [IDEMPOTENCY_KEY_HEADER]: `${action}-0001` });
+      const first = JobSchema.parse(await (await send()).json());
+      expect(first).toMatchObject({ id, plan: { conflictPolicy: "ask", operations: { length: 2 } } });
+      expect(JobSchema.parse(await (await send()).json())).toEqual(first);
+      await refusal(await post(`/${id}/${action}`, target), 409, "INVALID_TRANSITION");
+      await jobIn(core(), id, "succeeded");
+      expect((await readdir(file(action))).sort()).toEqual(["a.txt", "b.txt"]);
+      await refusal(await post(`/unknown/${action}`, target), 404, "NOT_FOUND");
+    }
+  });
+
+  it("that failed run again as another job, once", async () => {
+    await folder("lost", { "a.txt": "back" });
+    await folder("found", { "a.txt": "old" });
+    const plan = await makePlan(core(), "transfer", transfer("copy", "lost", "found"));
+    const { id } = await submit(core(), plan.id);
+    // What it copies goes away while it asks.
+    const asking = await jobIn(core(), id, "waitingInput");
+    await rename(file("lost", "a.txt"), file("lost", "b.txt"));
+    expect((await answer(core(), asking, "overwrite")).status).toBe(200);
+    await jobIn(core(), id, "failed");
+    await rename(file("lost", "b.txt"), file("lost", "a.txt"));
+    const again = async (headers = {}) =>
+      JobSchema.parse(await (await change(core(), "POST", `/jobs/${id}/retry`, undefined, headers)).json());
+    const key = { [IDEMPOTENCY_KEY_HEADER]: "retry-0001" };
+    const first = await again(key);
+    expect(first.id).not.toBe(id);
+    expect(await again(key)).toEqual(first);
+    await answer(core(), await jobIn(core(), first.id, "waitingInput"), "overwrite");
+    await jobIn(core(), first.id, "succeeded");
+    // A repeat without a key gets the same retry.
+    expect((await again()).id).toBe(first.id);
+    expect(await getJob(core(), id)).toMatchObject({ status: "failed", retriedAs: first.id });
+    expect(await readFile(file("found", "a.txt"), "utf8")).toBe("back");
   });
 
   it("are listed by status and leave the list when they are discarded or cleared", async () => {

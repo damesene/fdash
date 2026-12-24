@@ -3,6 +3,7 @@
 mod child_environment;
 mod credited_link;
 mod incoming_streams;
+mod link_memory;
 mod link_reader;
 mod link_writer;
 mod node_program;
@@ -27,6 +28,6 @@ pub use partial_files::{
 };
 pub use process_launcher::ChildProcessLauncher;
 pub use worker_pool::{
-    ProcessWorkerPool, SandboxHello, WORKER_JOB_ARG, WorkerLimits, WorkerPluginOptions,
+    CLEANUP_ID, ProcessWorkerPool, SandboxHello, WORKER_JOB_ARG, WorkerLimits, WorkerPluginOptions,
     WorkerPoolOptions, WorkerRoots, heartbeat_interval_for,
 };

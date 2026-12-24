@@ -56,14 +56,11 @@ export const PACKAGE_RULES: Readonly<Record<PackageKey, PackageRule>> = {
     allowed: ["domain", "application", "contracts", "core-api", "adapters-node"],
   },
   worker: { dir: "apps/worker", allowed: ["domain", "contracts", "adapters-node", "job-runtime"] },
-  "plugin-host": { dir: "apps/plugin-host", allowed: ["contracts", "adapters-node"] },
+  "plugin-host": { dir: "apps/plugin-host", allowed: ["contracts"] },
   web: { dir: "apps/web", allowed: ["web-core", "ui-kit", "contracts"] },
-  // The desktop app (ADR-0006): its core process wires the server's core composition (through
-  // `ENTRY_ONLY`); the web UI is the apps/web build it loads, never imported.
-  desktop: {
-    dir: "apps/desktop",
-    allowed: ["domain", "application", "contracts", "core-api", "server"],
-  },
+  // The desktop app (ADR-0041): it starts the core as a process of its own, so a crash of the core cannot
+  // close the windows; the web UI is the apps/web build it loads. It imports neither.
+  desktop: { dir: "apps/desktop", allowed: ["contracts"] },
   plugins: { dir: "plugins/[^/]+", allowed: ["plugin-sdk"] },
   "plugin-template": { dir: "templates/plugin", allowed: ["plugin-sdk"] },
 };
@@ -91,18 +88,7 @@ export const ENTRY_ONLY: readonly {
   readonly to: PackageKey;
   /** The one entry point, relative to the target's directory. */
   readonly entry: string;
-}[] = [
-  { from: ["adapters-node", "job-runtime"], to: "core-api", entry: "src/wire/index.ts" },
-  // The desktop app reuses the server's core composition and fetch transport, nothing else of it.
-  { from: ["desktop"], to: "server", entry: "src/core-host.ts" },
-];
-
-/**
- * The Electron main process (and the preload and the code they share) of the desktop app: never
- * the core, which runs in its own utility process (ADR-0006), so a crash of the core cannot close
- * the windows.
- */
-export const DESKTOP_MAIN_PROCESS = "^apps/desktop/src/(main|preload|shared)/";
+}[] = [{ from: ["adapters-node", "job-runtime"], to: "core-api", entry: "src/wire/index.ts" }];
 
 /** Node built-ins with I/O that plugin code must never import (section 14.1). */
 export const PLUGIN_FORBIDDEN_BUILTINS = [
@@ -205,16 +191,6 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
       }),
     ),
     {
-      name: "desktop-main-no-core",
-      comment: "The desktop app's main process never loads the core: it runs in a utility process (ADR-0006)",
-      severity: "error",
-      // A test may join both sides (the scheme's two ends over an in-memory channel).
-      from: { path: DESKTOP_MAIN_PROCESS, pathNot: TEST_FILE },
-      to: {
-        path: `^(${["core-api", "adapters-node", "job-runtime", "server", "application", "domain"].map((key) => PACKAGE_RULES[key as PackageKey].dir).join("|")}|apps/desktop/src/core)/`,
-      },
-    },
-    {
       name: "web-core-no-react",
       comment: "web-core is frontend logic without React",
       severity: "error",
@@ -282,8 +258,6 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
           // The SDK's build entry `@fdash-app/plugin-sdk/vite`, for plugin page builds (ADR-0035).
           "^packages/plugin-sdk/vite/index\\.(js|d\\.ts)$",
           "^packages/adapters-node/src/server\\.ts$",
-          // The server's core composition for the desktop app (`ENTRY_ONLY`).
-          "^apps/server/src/core-host\\.ts$",
           // The wire codecs of core-api, for the Node adapters and the job runtime (`ENTRY_ONLY`).
           "^packages/core-api/src/wire/index\\.ts$",
           // In-memory fakes for tests (AGENTS.md "Allowed imports").

@@ -4,10 +4,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use fdash_application::ports::Logger;
+use fdash_application::ports::{Logger, PluginRegistry as _};
 use fdash_os::process::{keep_little_free_memory, return_free_memory};
 use tokio::task::{JoinSet, spawn_blocking};
-use tokio::time::{Instant, MissedTickBehavior, interval_at};
+use tokio::time::{Instant, MissedTickBehavior, interval_at, sleep_until};
 
 use super::core::Core;
 
@@ -20,6 +20,10 @@ const MOUNT_SWEEP: Duration = Duration::from_secs(15);
 /// Memory that is no longer used goes back to the system this often, so a server that listed one very large
 /// folder does not stay large.
 const MEMORY_RETURN: Duration = Duration::from_secs(10);
+
+/// Enabled WebAssembly plugins are compiled this long after the start, when the first requests are answered
+/// (ADR-0042).
+const PLUGIN_PREPARATION: Duration = Duration::from_secs(2);
 
 /// Starts the timers. They end when the answer is dropped.
 pub(super) fn start_timers(core: &Arc<Core>, logger: &Arc<dyn Logger>) -> JoinSet<()> {
@@ -58,6 +62,14 @@ pub(super) fn start_timers(core: &Arc<Core>, logger: &Arc<dyn Logger>) -> JoinSe
             async move { drop(mounts.sweep().await) }
         },
     ));
+    let prepared = Arc::clone(core);
+    timers.spawn(async move {
+        sleep_until(start + PLUGIN_PREPARATION).await;
+        let plugins = prepared.plugins.list().await.unwrap_or_default();
+        let enabled = plugins.iter().filter(|view| view.plugin.is_active());
+        let ids: Vec<_> = enabled.map(|view| view.plugin.id.to_string()).collect();
+        prepared.plugin_hosts.prepare(&ids).await;
+    });
     keep_little_free_memory();
     timers.spawn(every(
         MEMORY_RETURN,

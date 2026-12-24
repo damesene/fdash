@@ -20,21 +20,13 @@ async fn attack(
         .await
 }
 
-#[tokio::test]
-async fn what_a_plugin_writes_into_the_link_ends_its_process_alone() {
+/// Each attack ends the hostile plugin's process for this problem, and nothing else.
+async fn assert_each_ends_its_process_alone(attacks: &[(&str, &str)]) {
     let (pool, _) = pool();
     let events = listen(&pool);
     pool.activate(&mirror()).await.expect("it starts");
     let hostile = fixture("hostile", "hostile-plugin");
-    for (id, problem) in [
-        ("text", "Bytes that are no frame of the link"),
-        ("flood", "Bytes that are no frame of the link"),
-        ("oldFrame", "Frame 0 where frame 1 was to come"),
-        ("tooLong", "Frame of kind 1 with length 4294967295"),
-        ("notJson", "not JSON"),
-        ("forged", "Frame 1 where frame 2 was to come"),
-        ("halfFrame", "not UTF-8"),
-    ] {
+    for (id, problem) in attacks {
         let before = events.all().len();
         pool.activate(&hostile).await.expect("it starts again");
         assert_eq!(reason(attack(&pool, id).await), "protocolError", "{id}");
@@ -58,6 +50,31 @@ async fn what_a_plugin_writes_into_the_link_ends_its_process_alone() {
         // The other plugin never notices.
         call(&pool, command("write")).await.expect("an answer");
     }
+}
+
+#[tokio::test]
+async fn what_a_plugin_writes_into_the_link_ends_its_process_alone() {
+    assert_each_ends_its_process_alone(&[
+        ("text", "Bytes that are no frame of the link"),
+        ("flood", "Bytes that are no frame of the link"),
+        ("oldFrame", "Frame 0 where frame 1 was to come"),
+        ("tooLong", "Frame of kind 1 with length 4294967295"),
+        ("notJson", "not JSON"),
+        ("forged", "Frame 1 where frame 2 was to come"),
+        ("halfFrame", "not UTF-8"),
+    ])
+    .await;
+}
+
+// Tests of their own, because a link waits before it refuses.
+#[tokio::test]
+async fn announcing_streams_of_unknown_calls_ends_a_process_alone() {
+    assert_each_ends_its_process_alone(&[("announcements", "not handled yet")]).await;
+}
+
+#[tokio::test]
+async fn announcing_streams_of_a_running_call_ends_a_process_alone() {
+    assert_each_ends_its_process_alone(&[("announcementsOfOne", "not handled yet")]).await;
 }
 
 #[tokio::test]

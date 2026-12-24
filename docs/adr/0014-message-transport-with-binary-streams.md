@@ -150,7 +150,13 @@ vectors. The port `MessageTransport` and the messages do not change.
   `--allow-net`.
 - **Memory of the receiver.** Credit limits the bytes of one stream. The Rust core also limits what all streams of a
   link cost it (256 MiB, with a fixed cost for each part and stream), and reads at most 100 streams of a plugin's
-  answers at a time, so that only a hostile process reaches that limit.
+  answers at a time, so that only a hostile process reaches that limit. The messages of a child count into the same
+  256 MiB until they are handled: a request until it is answered, an announced stream id (`$/stream`) until the
+  stream is taken or dropped, a log line of a job until it is stored or dropped. A full link is not read for as long as
+  what it holds gets less, so a child that sends much is slowed down; after 10 s without any progress the child is
+  ended. A single message whose values alone are estimated at more than 256 MiB is refused at once as too large. A
+  plugin process that leaves more than 256 MiB of messages to it unread is ended too. Messages of a parent have no
+  such limit, because a plan may be large.
 - **Consequence:** a finished sender that ends while nobody reads its stream can leave at most 2 MiB behind; for
   more it waits for its reader.
 - The Node core keeps the link described above for its Node children until it leaves the repository, and

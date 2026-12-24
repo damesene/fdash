@@ -100,11 +100,8 @@ The TypeScript code was the specification of the Rust core. After the removal th
 
 ### Where the Node core is
 
-In the history of `dev`, which is not rewritten from here on. The last commit with both cores is
-
-> **To fill in at the removal:** `<hash of the last commit with both cores>`
-
-The first commit that deletes a part of the Node core fills this in. Until then `24d138d2`, the squashed Rust core, has both.
+In the history of `dev`, which is not rewritten from here on. The last commit with both cores complete is `1c6ef6ee`; the one
+after it removes the desktop app's part of the Node core. `24d138d2`, the squashed Rust core, has both as well.
 
 ## Alternatives considered
 

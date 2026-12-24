@@ -15,13 +15,12 @@ import {
   type WebContents,
 } from "electron";
 import { createAppWindow } from "./app-window.ts";
-import { chooseCore } from "./core/choose-core.ts";
+import { coreExecutable } from "./core/core-executable.ts";
 import { CoreProcess } from "./core/core-process.ts";
 import { nativeCoreLauncher } from "./core/native-core.ts";
 import { readPackagedVersion } from "./core/packaged-version.ts";
 import { pluginNode } from "./core/plugin-node.ts";
 import type { LaunchCore } from "./core/running-core.ts";
-import { launchUtilityCore } from "./core/utility-core.ts";
 import { DesktopLog, errorFields } from "./logging/desktop-log.ts";
 import { failureDetail } from "./logging/failure-report.ts";
 import { RotatingLogFile } from "./logging/rotating-log-file.ts";
@@ -158,14 +157,11 @@ async function start(): Promise<void> {
   app.on("window-all-closed", () => app.quit());
 }
 
-/** How the chosen core starts. */
+/** How the core starts. */
 function coreLauncher(): LaunchCore {
   const { env, platform } = process;
-  const choice = chooseCore({ env, packaged: app.isPackaged, appDir, platform });
-  log.info("The core of this app", { core: choice.kind });
-  if (choice.kind === "node") return launchUtilityCore;
   return nativeCoreLauncher({
-    executable: choice.executable,
+    executable: coreExecutable({ env, packaged: app.isPackaged, appDir, platform }),
     homeDir: homedir(),
     node: pluginNode({ env, platform, resources: app.isPackaged ? process.resourcesPath : undefined }),
     env,

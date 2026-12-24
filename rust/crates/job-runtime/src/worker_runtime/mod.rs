@@ -140,7 +140,7 @@ pub fn run_worker(
     };
     let exit = loop {
         let next = match events.blocking_recv() {
-            Some(LinkEvent::Message(message)) => worker.handle(message),
+            Some(LinkEvent::Message(message, _)) => worker.handle(message),
             Some(LinkEvent::Stream(stream)) => {
                 worker.context.streams.offer(stream);
                 ControlFlow::Continue(())

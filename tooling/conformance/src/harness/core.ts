@@ -74,6 +74,7 @@ export interface TestRoot {
   readonly folder?: string;
   /** Declares that the root takes only names Windows does. */
   readonly windowsNames?: boolean;
+  readonly readOnly?: boolean;
 }
 
 const PLUGINS = join(REPOSITORY, "tooling/conformance/plugins");
@@ -124,7 +125,10 @@ export async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
     ...env,
     FDASH_VERSION: TEST_VERSION,
     FDASH_ROOTS: roots
-      .map(({ id, dir, windowsNames }) => `${id}=${dir}:rw${windowsNames === true ? ":windows" : ""}`)
+      .map(
+        ({ id, dir, windowsNames, readOnly }) =>
+          `${id}=${dir}:${readOnly === true ? "ro" : "rw"}${windowsNames === true ? ":windows" : ""}`,
+      )
       .join(","),
     ...(worker === undefined ? {} : { FDASH_WORKER_ENTRY: worker.entry }),
     ...(setup.web === undefined ? {} : { FDASH_WEB_DIR: webFolder }),

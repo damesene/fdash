@@ -4,13 +4,13 @@
 use std::sync::Arc;
 
 use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
-use fdash_json::{Json, from_integer};
+use fdash_json::{Json, WireText, from_integer};
 use futures_util::FutureExt as _;
 
 use super::slots::{Activation, Phase, SlotId};
 use super::{End, Hosts, stopped};
 use crate::plugins::incompatibility;
-use crate::ports::{Activate, PluginGuestCall, PluginHostSpec};
+use crate::ports::{Activate, HOST_UNAVAILABLE, PluginGuestCall, PluginHostSpec};
 
 impl Hosts {
     /// The start of the plugin's host to wait for, begun when nobody did; `None` when it runs.
@@ -59,7 +59,8 @@ impl Hosts {
         let hello = match self.deps.pool.activate(&spec).await {
             Ok(hello) => hello,
             Err(error) => {
-                if self.slots().take_if(plugin_id, |taken| taken.id == slot) {
+                let is_current = self.slots().take_if(plugin_id, |taken| taken.id == slot);
+                if is_current && is_of_the_plugin(&error) {
                     self.failed(plugin_id, &error.message).await;
                 }
                 return Err(error);
@@ -98,7 +99,9 @@ impl Hosts {
         if let Err(error) = activated {
             if self.slots().stop_if(plugin_id, |taken| taken.id == slot) {
                 self.end(plugin_id, End::Kill).await;
-                self.failed(plugin_id, &error.message).await;
+                if is_of_the_plugin(&error) {
+                    self.failed(plugin_id, &error.message).await;
+                }
             }
             return Err(error);
         }
@@ -124,6 +127,14 @@ impl Hosts {
         }
         stopped(plugin_id, "The plugin was stopped while it started")
     }
+}
+
+/// Whether a failed start counts against the plugin: not when fdash could not start its host or was told to stop it.
+fn is_of_the_plugin(error: &DomainError) -> bool {
+    let details = error.details.as_ref();
+    let reason = details.and_then(|details| details.get("reason")?.as_text());
+    let reason = reason.map(WireText::to_string_lossy);
+    !matches!(reason.as_deref(), Some(HOST_UNAVAILABLE | "stopped"))
 }
 
 /// The activation event (brief 8.4) a call starts its plugin with: `onCommand:<id>`, ...

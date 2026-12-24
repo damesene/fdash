@@ -6,9 +6,10 @@ use std::ptr;
 
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-    SetInformationJobObject, TerminateJobObject,
+    JOB_OBJECT_LIMIT_PROCESS_MEMORY, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject,
 };
+use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
 use super::succeeded;
 
@@ -19,7 +20,14 @@ const KILLED_EXIT_CODE: u32 = 1;
 pub(super) struct Job(OwnedHandle);
 
 impl Job {
+    /// Ends its processes with the last handle to it.
     pub(super) fn new() -> io::Result<Self> {
+        let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        Self::with(&limits)
+    }
+
+    fn with(limits: &JOBOBJECT_EXTENDED_LIMIT_INFORMATION) -> io::Result<Self> {
         // SAFETY: both arguments may be null: default security, no name.
         let job = unsafe { CreateJobObjectW(ptr::null(), ptr::null()) };
         if job.is_null() {
@@ -27,15 +35,13 @@ impl Job {
         }
         // SAFETY: the call made the handle, and nothing else owns it.
         let job = unsafe { OwnedHandle::from_raw_handle(job) };
-        let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        let size = u32::try_from(size_of_val(&limits)).map_err(io::Error::other)?;
+        let size = u32::try_from(size_of_val(limits)).map_err(io::Error::other)?;
         // SAFETY: the pointer and the size are those of `limits`, whose type belongs to the class.
         succeeded(unsafe {
             SetInformationJobObject(
                 job.as_raw_handle(),
                 JobObjectExtendedLimitInformation,
-                (&raw const limits).cast(),
+                ptr::from_ref(limits).cast(),
                 size,
             )
         })?;
@@ -53,4 +59,14 @@ impl Job {
         // SAFETY: the handle is open.
         succeeded(unsafe { TerminateJobObject(self.0.as_raw_handle(), KILLED_EXIT_CODE) })
     }
+}
+
+/// Limits what this process commits. The limit belongs to the process from now on, so the handle may close.
+pub(in crate::process) fn limit_own_memory(bytes: usize) -> io::Result<()> {
+    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+    limits.ProcessMemoryLimit = bytes;
+    let job = Job::with(&limits)?;
+    // SAFETY: the job is open, and the handle of the own process is always valid.
+    succeeded(unsafe { AssignProcessToJobObject(job.0.as_raw_handle(), GetCurrentProcess()) })
 }

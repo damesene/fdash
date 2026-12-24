@@ -20,7 +20,8 @@ const WITHHELD: readonly (readonly [object: object, name: string, refusal: strin
   [os, "setPriority", "A plugin must not change priorities: os.setPriority is not available."],
   // V8 writes files of its own (`--trace-turbo-path`), and some flags switch its safety off.
   [v8, "setFlagsFromString", "A plugin must not change V8: v8.setFlagsFromString is not available."],
-  // Electron links its own native modules here, which start programs and move files, and asks for no right.
+  // Both lead to native modules without asking for a right: Node's own, and those linked into the Node that runs
+  // plugins, which need not be a build of ours.
   [process, "_linkedBinding", "A plugin must not load native code: process._linkedBinding is not available."],
   [process, "binding", "A plugin must not load native code: process.binding is not available."],
 ];
@@ -49,9 +50,6 @@ export function withhold(): () => void {
       writable: false,
     });
   }
-  // Electron's `fs` opens `.asar` archives by itself, past the permission model, unless this says no.
-  // Its own code sets this for a moment, so that must not throw.
-  fix(process, "noAsar", { get: () => true, set: () => undefined });
   // The named exports of the built-in modules are copies.
   syncBuiltinESMExports();
   return () => {

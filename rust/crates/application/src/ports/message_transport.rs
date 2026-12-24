@@ -1,6 +1,8 @@
 //! Counterpart of `packages/application/src/ports/message-transport.ts`.
 
 use std::fmt;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -72,9 +74,30 @@ pub trait MessageTransport: fmt::Debug + Send + Sync {
 /// What arrives on a link, in order. Waited for with `recv` or `blocking_recv`.
 pub type LinkEvents = mpsc::UnboundedReceiver<LinkEvent>;
 
+/// The memory that something from the other side counts against the limit of its link, until this is dropped. Whoever
+/// takes a message keeps it as long as the message, or what came of it, waits to be handled.
+#[derive(Debug, Default)]
+pub struct Held(Option<(Arc<AtomicUsize>, usize)>);
+
+impl Held {
+    /// Adds `bytes` to `memory`.
+    pub fn new(memory: &Arc<AtomicUsize>, bytes: usize) -> Self {
+        memory.fetch_add(bytes, Ordering::Relaxed);
+        Self(Some((Arc::clone(memory), bytes)))
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        if let Some((memory, bytes)) = &self.0 {
+            memory.fetch_sub(*bytes, Ordering::Relaxed);
+        }
+    }
+}
+
 #[derive(Debug)]
 pub enum LinkEvent {
-    Message(Json),
+    Message(Json, Held),
     /// The peer opened a stream. It must be read or dropped: the peer waits until its bytes are taken.
     Stream(Box<dyn IncomingStream>),
     /// What came is not what a link carries, for example the output of a program that writes past its link;

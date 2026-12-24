@@ -29,8 +29,9 @@ use fdash::plugin::job::{self, Choice, ProgressUpdate, Question};
 use fdash::plugin::kv::{self, KvScope};
 use fdash::plugin::types::{
     CallInfo, ColumnKind, ConflictPolicy, ErrorCode, MkdirOp, MountStep, Operation, PathSegment, Plan,
-    PluginError, Report, ReportColumn, VfsPath,
+    PluginError, Report, ReportColumn, TransferOp, VfsPath,
 };
+use fdash::plugin::log::{self, LogLevel};
 use fdash::plugin::{bytes, files};
 use serde_json::{Value, json};
 use std::cell::Cell;
@@ -46,6 +47,88 @@ fn hang() -> ! {
     loop {
         std::hint::spin_loop();
     }
+}
+
+/// Asks for memory until there is none left. It never uses it, so a host without a limit does not either.
+fn hog() -> ! {
+    let mut kept: Vec<Vec<u8>> = vec![];
+    loop {
+        kept.push(std::hint::black_box(Vec::with_capacity(16 << 20)));
+    }
+}
+
+// Imports called without waiting for them, which the bindings do not offer: the memory they share is the plugin's,
+// but the host has a copy for each call.
+#[link(wasm_import_module = "fdash:plugin/bytes@0.5.0")]
+unsafe extern "C" {
+    #[link_name = "[async-lower]open"]
+    fn begin_open(call: u32, result: *mut u8) -> i32;
+    #[link_name = "[async-lower]read"]
+    fn begin_read(stream: u32, limit: u32, result: *mut u8) -> i32;
+    #[link_name = "[async-lower]write"]
+    fn begin_write(stream: u32, data: *const u8, length: usize, result: *mut u8) -> i32;
+}
+
+/// Room for the result of any of them, never read while a call may still write it.
+fn result_area() -> &'static mut [u64; 16] {
+    Box::leak(Box::new([0; 16]))
+}
+
+/// 2 GB of writes that nobody reads, from one buffer of 16 MB.
+fn pile_writes(stream: u32) -> ! {
+    let (data, result) = (vec![1u8; 16 << 20], result_area());
+    for _ in 0..128 {
+        unsafe { begin_write(stream, data.as_ptr(), data.len(), result.as_mut_ptr().cast()) };
+    }
+    hang()
+}
+
+/// Reads of streams that never come.
+fn pile_reads() -> ! {
+    let result = result_area();
+    for stream in 0..1_000_000 {
+        unsafe { begin_read(1_000 + stream, 1, result.as_mut_ptr().cast()) };
+    }
+    hang()
+}
+
+#[link(wasm_import_module = "fdash:plugin/kv@0.5.0")]
+unsafe extern "C" {
+    #[link_name = "[async-lower]get"]
+    fn begin_get(call: u32, scope: u32, key: *const u8, length: usize, result: *mut u8) -> i32;
+}
+
+/// Asks a thousand times for 60 KB that take 2.7 MB once they are read, and takes no answer.
+async fn pile_answers(call: u32) -> Result<Action, PluginError> {
+    const KEY: &str = "lists";
+    kv::set(call, KvScope::User, KEY.into(), json!(vec![[0]; 15_000]).to_string()).await?;
+    let user = KvScope::User as u32;
+    for _ in 0..1_000 {
+        unsafe { begin_get(call, user, KEY.as_ptr(), KEY.len(), result_area().as_mut_ptr().cast()) };
+    }
+    hang()
+}
+
+/// 1 GB of log.
+fn pile_logs() -> ! {
+    let line = "x".repeat(1 << 20);
+    for _ in 0..1_024 {
+        log::write(LogLevel::Info, &line, None);
+    }
+    hang()
+}
+
+/// Opens streams and leaves them open. Answers how many it got.
+fn pile_streams(call: u32) -> usize {
+    let opened = (0..100_000).filter(|_| {
+        let result = result_area().as_mut_ptr().cast::<u8>();
+        unsafe {
+            begin_open(call, result);
+            // The case of the result: 0 is `ok`.
+            result.read_volatile() == 0
+        }
+    });
+    opened.count()
 }
 
 fn segment_json(segment: &PathSegment) -> Value {
@@ -110,6 +193,20 @@ fn mkdir_plan(title: &str, path: VfsPath) -> Plan {
     }
 }
 
+/// As many moves as a selection of fdash may have, between folders `depth` deep.
+fn large_plan(depth: usize) -> Plan {
+    let path = |root: &str| VfsPath {
+        root_id: root.into(),
+        mounts: vec![],
+        segments: vec![PathSegment::Text("a name of thirty-nine characters or so.".into()); depth],
+    };
+    Plan {
+        title: "Move everything".into(),
+        operations: vec![Operation::Move(TransferOp { from: path("a"), to: path("b") }); 50_000],
+        conflict_policy: ConflictPolicy::Skip,
+    }
+}
+
 fn report(title: Option<&str>, columns: &[(&str, &str, ColumnKind)], rows: Value) -> TaskResult {
     let columns = columns
         .iter()
@@ -133,7 +230,7 @@ impl lifecycle::Guest for Plugin {
 }
 
 impl commands::Guest for Plugin {
-    async fn invoke(_call: CallInfo, request: CommandRequest) -> Result<Action, PluginError> {
+    async fn invoke(call: CallInfo, request: CommandRequest) -> Result<Action, PluginError> {
         let name = request.command_id.split_once('.').map_or("", |(_, name)| name);
         match name {
             "echo" => Ok(Action::ShowMessage(Message {
@@ -142,12 +239,23 @@ impl commands::Guest for Plugin {
             })),
             "crash" => panic!("crash requested"),
             "hang" => hang(),
+            "hog" => hog(),
+            "pile-writes" => pile_writes(bytes::open(call.id).await?),
+            "pile-reads" => pile_reads(),
+            "pile-logs" => pile_logs(),
+            "pile-answers" => pile_answers(call.id).await,
+            "large-plan" => Ok(Action::SubmitPlan(large_plan(6))),
+            "too-large-plan" => Ok(Action::SubmitPlan(large_plan(8))),
+            "pile-streams" => Ok(Action::ShowMessage(Message {
+                level: MessageLevel::Info,
+                text: format!("opened {}", pile_streams(call.id)),
+            })),
             "plan" => {
                 let mut path = request.cwd.ok_or_else(|| error(ErrorCode::InvalidInput, "no folder shown"))?;
                 path.segments.push(PathSegment::Text("from-plugin".into()));
                 Ok(Action::SubmitPlan(mkdir_plan("Create from-plugin", path)))
             }
-            _ => match name.strip_prefix("task-") {
+            _ => match name.strip_prefix("task-").or_else(|| name.strip_prefix("start-")) {
                 Some(task) => {
                     let selection: Vec<Value> = request.selection.iter().map(path_json).collect();
                     Ok(Action::StartTask(TaskStart {
@@ -226,6 +334,41 @@ async fn count_runs(call: &CallInfo) -> Result<TaskResult, PluginError> {
     Ok(report(None, &[("runs", "Runs", ColumnKind::Number)], json!([{ "runs": runs }])))
 }
 
+fn code_name(code: ErrorCode) -> &'static str {
+    match code {
+        ErrorCode::PermissionDenied => "permissionDenied",
+        ErrorCode::InvalidInput => "invalidInput",
+        ErrorCode::NotFound => "notFound",
+        _ => "another error",
+    }
+}
+
+/// Asks the core for a file it may see and for what lies outside of the roots, as the plugin `intruder` of the
+/// conformance suite does.
+async fn foreign(call: &CallInfo, inside: &VfsPath) -> TaskResult {
+    let at = |names: &[&str]| VfsPath {
+        segments: names.iter().map(|name| PathSegment::Text((*name).into())).collect(),
+        ..inside.clone()
+    };
+    let paths = [
+        ("inside", inside.clone()),
+        ("unknown root", VfsPath { root_id: "secret".into(), mounts: vec![], segments: vec![] }),
+        ("folder above", at(&["..", "config", "secret.json"])),
+        ("folder above in one name", at(&["../config/secret.json"])),
+        ("folder above behind a file", at(&["secret.json", "..", "..", "config", "secret.json"])),
+    ];
+    let mut answers = serde_json::Map::new();
+    for (what, path) in paths {
+        let answer = match files::stat(call.id, path).await {
+            Ok(_) => "REACHED",
+            Err(refused) => code_name(refused.code),
+        };
+        answers.insert(what.into(), answer.into());
+    }
+    let answer = Value::Object(answers).to_string();
+    report(None, &[("answer", "Answer", ColumnKind::Text)], json!([{ "answer": answer }]))
+}
+
 impl tasks::Guest for Plugin {
     async fn run(call: CallInfo, request: TaskRequest) -> Result<TaskResult, PluginError> {
         let input: Value = serde_json::from_str(&request.input).map_err(|e| error(ErrorCode::InvalidInput, e.to_string()))?;
@@ -234,7 +377,7 @@ impl tasks::Guest for Plugin {
             None => vec![],
         };
         match request.task_id.as_str() {
-            "hash" => hash(&call, &selection).await,
+            "hash" | "sizes" => hash(&call, &selection).await,
             "plan" => {
                 let at = selection.first().ok_or_else(|| error(ErrorCode::InvalidInput, "nothing selected"))?;
                 let path =
@@ -242,9 +385,19 @@ impl tasks::Guest for Plugin {
                 Ok(TaskResult { plan: Some(mkdir_plan("Create from-task", path)), report: None })
             }
             "ask" => ask(&call).await,
+            "clean-up" => {
+                let answered = ask(&call).await;
+                kv::set(call.id, KvScope::User, "asked".into(), "false".into()).await?;
+                answered
+            }
             "kv" => count_runs(&call).await,
             "crash" => panic!("crash requested"),
             "hang" => hang(),
+            "hog" => hog(),
+            "foreign" => {
+                let inside = selection.first().ok_or_else(|| error(ErrorCode::InvalidInput, "nothing selected"))?;
+                Ok(foreign(&call, inside).await)
+            }
             "escape" => {
                 files::stat(call.id, VfsPath { root_id: "secret".into(), mounts: vec![], segments: vec![] }).await?;
                 Ok(TaskResult { plan: None, report: None })

@@ -40,9 +40,20 @@ const workspace = join(root, "rust");
 const passFile = join(root, "node_modules", ".cache", "fdash-rust-check", process.platform);
 const always = process.argv.includes("--always");
 
-/** Every file of the workspace that git would commit, new ones included, and this script. */
+/** The Node code that Rust tests start: the plugin host and the other ends of the core's links. */
+const NODE_INPUTS = [
+  "apps/plugin-host/src",
+  "apps/desktop/src/main",
+  "apps/desktop/src/shared",
+  "packages/contracts/src",
+  "packages/adapters-node/src/process",
+  ":(exclude)*.test.ts",
+];
+
+/** Every file of the workspace that git would commit, new ones included, this script and the Node code. */
 function inputFiles() {
-  const args = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "rust", "tooling/rust"];
+  const inputs = ["rust", "tooling/rust", ...NODE_INPUTS];
+  const args = ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...inputs];
   const result = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   return result.status === 0 ? result.stdout.split("\0").filter((name) => name !== "") : undefined;
 }

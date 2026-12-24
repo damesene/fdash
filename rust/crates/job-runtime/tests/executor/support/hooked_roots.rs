@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use fdash_application::ports::{
     BlockingRoots, BlockingVfs, ByteReader, FileWriter, ListOptions, OpenedContent, ReadOptions,
@@ -62,6 +62,7 @@ pub(crate) struct HookedRoots {
     hook: Arc<Hook>,
     change_entry: Arc<ChangeEntry>,
     are_apart: bool,
+    hides_devices: Arc<AtomicBool>,
     knows_same_entries: bool,
     syncs: bool,
     /// Bytes read from files.
@@ -87,6 +88,7 @@ impl HookedRoots {
             hook: Arc::new(hook),
             change_entry: Arc::new(|_| ()),
             are_apart: false,
+            hides_devices: Arc::default(),
             knows_same_entries: true,
             syncs: true,
             bytes_read: Arc::default(),
@@ -105,6 +107,12 @@ impl HookedRoots {
     /// Two folders of one disk answer like roots on two disks: no rename leads across.
     pub(crate) fn apart(mut self) -> Self {
         self.are_apart = true;
+        self
+    }
+
+    /// While `hides` is set no device can be read, so no two paths are known to be on one.
+    pub(crate) fn hiding_devices(mut self, hides: &Arc<AtomicBool>) -> Self {
+        self.hides_devices = Arc::clone(hides);
         self
     }
 
@@ -145,7 +153,10 @@ impl BlockingRoots for HookedRoots {
     }
 
     fn same_device(&self, a: &VfsPath, b: &VfsPath) -> bool {
-        (!self.are_apart || a.root_id() == b.root_id()) && self.inner.same_device(a, b)
+        let is_hidden = self.hides_devices.load(Ordering::Relaxed);
+        (!self.are_apart || a.root_id() == b.root_id())
+            && !is_hidden
+            && self.inner.same_device(a, b)
     }
 
     fn same_entry(&self, a: &VfsPath, b: &VfsPath) -> Result<bool, DomainError> {
