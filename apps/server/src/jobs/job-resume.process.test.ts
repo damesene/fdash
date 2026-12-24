@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -50,6 +51,9 @@ const FILES = 140;
 const HELD = 96;
 const LAST = FILES - 1;
 const SERVER_FIXTURE = fileURLToPath(new URL("../test-support/isolation-plan-server.ts", import.meta.url));
+
+/** Of its own for every job: a start ends the workers of its jobs, also those of a second run of this file. */
+const newJobId = () => `job-${randomUUID()}` as JobId;
 
 describe("a job cut off in the middle", () => {
   let dir: TempDir;
@@ -158,7 +162,7 @@ describe("a job cut off in the middle", () => {
     operations: readonly Operation[],
     policy: ConflictPolicy,
   ) {
-    const id = "job-crashed" as JobId;
+    const id = newJobId();
     const plan = planOf(operations, policy);
     const job = createPlanJob({ id, ownerId: OWNER_IDENTITY.id, plan, now: Date.now() });
     unwrap(await core.coordinator.submit(job));
@@ -310,7 +314,7 @@ describe("a job cut off in the middle", () => {
     seed(FILES);
     const { core } = await start(true, holdingAt());
     const job = createPlanJob({
-      id: "job-restarted" as JobId,
+      id: newJobId(),
       ownerId: OWNER_IDENTITY.id,
       plan: planOf(eachFile("move", FILES), "ask"),
       now: Date.now(),
