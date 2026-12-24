@@ -135,19 +135,30 @@ jobs:
         run: pnpm run test:conformance --core rust job-isolation overlapping-roots
 
   startup:
-    name: Startup time
+    name: Startup time (${{ matrix.core }} core)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The Rust core is measured as it ships, and nothing caches its release build.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [node, rust]
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+      CARGO_INCREMENTAL: 0
+      CARGO_DENY_VERSION: 0.22.3
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/chromium
+      - uses: ./.github/actions/rust
+        if: matrix.core == 'rust'
       - run: pnpm run typecheck
       - run: pnpm --filter @fdash-app/web build
       # Median of 5 cold starts to health, to the first 10,000-entry listing and to its first file
       # drawn in the web app, against budgets (docs/testing.md "Startup measurement"); the numbers
       # go to the job summary.
-      - run: pnpm run measure:startup
+      - run: pnpm run measure:startup --core ${{ matrix.core }}
 
   e2e:
     name: End-to-end (${{ matrix.core }} core, ${{ matrix.project }} ${{ matrix.shard }})
@@ -175,7 +186,7 @@ jobs:
       # In a step of its own, so a build without a cache does not count as the start of the server.
       - name: Build the Rust core
         if: matrix.core == 'rust'
-        run: cargo build --locked --package fdash-server --manifest-path rust/Cargo.toml
+        run: node tooling/rust/cargo.mjs
       # The web server command of playwright.config.ts builds the web bundle and the worker.
       - run: pnpm exec playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
       # Also when the job was cancelled (a timeout): that is when traces matter most.
@@ -226,7 +237,8 @@ jobs:
     name: Windows
     # The suites and a start of the desktop app on Windows (docs/progress/windows-support.md).
     runs-on: windows-latest
-    timeout-minutes: 45
+    # Without a cache the Rust core is built from nothing.
+    timeout-minutes: 60
     permissions:
       contents: read
     defaults:
@@ -236,6 +248,9 @@ jobs:
       # Vitest prints every failure again at the end; the github-actions reporter also annotates
       # the failing lines and writes a summary of the run to the job page.
       VITEST_REPORTERS: --reporter=default --reporter=github-actions
+      RUSTUP_TOOLCHAIN: 1.100.1
+      CARGO_INCREMENTAL: 0
+      CARGO_DENY_VERSION: 0.22.3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -266,14 +281,25 @@ jobs:
       - name: Tests (process)
         if: ${{ !cancelled() }}
         run: pnpm exec vitest run --project process $VITEST_REPORTERS
-      # Smoke start of the desktop app built from the repository: Electron starts the core in its
-      # utility process, the page lists a folder and a copy job runs in a forked worker
+      # Smoke start of the desktop app built from the repository, once with each core: Electron starts
+      # the core in a process of its own, the page lists a folder and a copy job runs in a worker
       # (e2e/electron, docs/testing.md "Desktop app"). Windows runners have a desktop session, so
       # no display server is needed.
       - name: Build the desktop app
         if: ${{ !cancelled() }}
         run: pnpm build
-      - name: Desktop app smoke start
+      - name: Desktop app smoke start (Node core)
+        if: ${{ !cancelled() }}
+        env:
+          FDASH_DESKTOP_CORE: node
+        run: pnpm test:e2e:desktop
+      - uses: ./.github/actions/rust
+        if: ${{ !cancelled() }}
+      # In a step of its own, so the time of a build without a cache is seen as such.
+      - name: Build the Rust core
+        if: ${{ !cancelled() }}
+        run: node tooling/rust/cargo.mjs
+      - name: Desktop app smoke start (Rust core)
         if: ${{ !cancelled() }}
         run: pnpm test:e2e:desktop
       - name: Desktop app log
