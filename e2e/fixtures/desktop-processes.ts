@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, readlinkSync } from "node:fs";
  * The processes of the desktop app as the system lists them, for the specs that end one of them and look at what is
  * left (Linux from `/proc`, Windows through PowerShell).
  */
-export interface SystemProcess {
+interface SystemProcess {
   readonly pid: number;
   readonly parent: number;
 }
