@@ -13,8 +13,8 @@ use crate::vfs_path::VfsPath;
 /// Format (version 1, versioned with the SQLite schema that stores it in `job_steps`):
 /// `<operationIndex>:<segment>/<segment>`, each segment in canonical text form ([`encode_segment`]).
 /// So the ref is Unicode for any name (bytes that are not UTF-8 are `%XX`) and unambiguous (a `/`
-/// inside a name is `%2F`).
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+/// inside a name is `%2F`). Refs are ordered as the store orders them, by the bytes of their text.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StepRef(String);
 
 impl StepRef {

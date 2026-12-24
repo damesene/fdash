@@ -465,9 +465,11 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "bytes",
+ "fdash-application",
  "fdash-domain",
  "fdash-json",
  "futures-util",
+ "proptest",
  "tokio",
 ]
 

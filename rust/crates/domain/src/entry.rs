@@ -1,6 +1,5 @@
 //! Counterpart of `packages/domain/src/entry.ts`.
 
-use crate::entry_name::EntryName;
 use crate::vfs_path::VfsPath;
 
 text_enum! {
@@ -12,11 +11,11 @@ text_enum! {
     }
 }
 
-/// A file, directory, symlink or other item in a listing.
+/// A file, directory, symlink or other item in a listing. Its name is the last segment of its path; in
+/// TypeScript the root directory has an empty one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub path: VfsPath,
-    pub name: EntryName,
     pub kind: EntryKind,
     /// Size in bytes; absent for directories and when unknown.
     pub size: Option<u64>,

@@ -1,3 +1,33 @@
 //! Counterpart of `packages/application/src/index.ts`.
 
+mod events;
+mod instance_config;
+mod job_view;
+pub mod mounts;
+pub mod plugins;
 pub mod ports;
+mod questions;
+mod restart;
+mod settings;
+#[cfg(any(test, feature = "testing"))]
+#[expect(
+    clippy::expect_used,
+    clippy::missing_panics_doc,
+    reason = "a test ends where its own setup is wrong"
+)]
+pub mod testing;
+
+pub use events::{CoreEvent, MountsClosedReason};
+pub use instance_config::{InstanceConfig, JobsConfig, PlansConfig, PluginsConfig, UploadsConfig};
+pub use job_view::JobView;
+pub use questions::{
+    Answer, Choice, ChoiceQuestion, ConflictQuestion, InvalidNameQuestion, JobAnswer, JobQuestion,
+    Question,
+};
+pub use restart::{
+    RestartControl, RestartJobs, RestartMode, RestartState, RestartView, RunningJobsListener,
+};
+pub use settings::{
+    ActionBarOrder, DateFormat, HomeFolderChange, NewTabLocation, Revisioned, SizeFormat, Sort,
+    SortDirection, SortKey, Theme, UserSettings, UserSettingsPatch, ViewMode,
+};

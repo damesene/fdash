@@ -6,7 +6,7 @@ use fdash_json::Json;
 use crate::calls::replay;
 use crate::files::text;
 use crate::read::{
-    arguments, count, field, flag, index, integer, name, names, nullable, option, path, value,
+    arguments, count, field, flag, index, integer, names, nullable, option, path, value,
 };
 use crate::write::{ToJson, object, optional, set, some};
 
@@ -46,7 +46,6 @@ fn entry(json: &Json) -> Entry {
     let mark = mark(json);
     Entry {
         path: path(field(json, "path")),
-        name: name(field(json, "name")),
         kind: mark.kind,
         size: mark.size,
         mtime_ms: mark.mtime_ms,

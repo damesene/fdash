@@ -1,6 +1,8 @@
 //! No counterpart: the string literal unions and branded strings of TypeScript.
 
-/// An enum whose values are texts in messages, stored data and on the wire.
+/// An enum whose values are texts in messages, stored data and on the wire. `fdash-application` uses
+/// it too.
+#[macro_export]
 macro_rules! text_enum {
     ($(#[$meta:meta])* $name:ident { $($(#[$variant_meta:meta])* $variant:ident = $text:literal,)+ }) => {
         $(#[$meta])*

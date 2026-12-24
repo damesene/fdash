@@ -20,5 +20,13 @@ fdash-json.workspace = true
 futures-util.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 
+[[test]]
+name = "fakes"
+required-features = ["testing"]
+
+[dev-dependencies]
+fdash-application = { workspace = true, features = ["testing"] }
+proptest.workspace = true
+
 [lints]
 workspace = true

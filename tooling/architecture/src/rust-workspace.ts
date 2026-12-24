@@ -32,6 +32,8 @@ export const RUST_CRATES: readonly CrateRule[] = [
   crate("application", {
     workspace: ["domain", "json"],
     thirdParty: ["async-trait", "bytes", "futures-util", "tokio"],
+    // Itself: its integration tests use the fakes of its feature `testing`.
+    development: ["fdash-application", "proptest"],
   }),
   crate("core-api", {
     workspace: ["application", "contracts", "domain", "json"],
