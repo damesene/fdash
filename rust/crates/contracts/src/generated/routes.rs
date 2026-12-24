@@ -3,7 +3,7 @@
 
 use crate::http::{HttpMethod, RevisionRule, Route, Streaming};
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema, TextCheck};
-use crate::text::WireText;
+use fdash_json::WireText;
 use super::{common, entries, jobs, plans, plugin_dto, plugin_settings_dto, rendition_routes, route, settings, system, user_data_wire};
 
 text_enum!(

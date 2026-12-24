@@ -22,25 +22,25 @@ const crate = (folder: string, rule: Partial<Omit<CrateRule, "folder">>): CrateR
 
 /** Allowed dependencies. Changing a line here is changing the plan: give the reason there. */
 export const RUST_CRATES: readonly CrateRule[] = [
+  crate("json", { thirdParty: ["ryu-js"] }),
   crate("domain", {
+    workspace: ["json"],
     thirdParty: ["thiserror", "unicode-normalization"],
-    development: ["proptest", "serde_json"],
+    development: ["proptest"],
   }),
-  crate("contracts", {
-    thirdParty: ["regress", "ryu-js", "url"],
-  }),
+  crate("contracts", { workspace: ["json"], thirdParty: ["regress", "url"] }),
   crate("application", {
-    workspace: ["domain"],
+    workspace: ["domain", "json"],
     thirdParty: ["async-trait", "futures-util", "tokio"],
   }),
   crate("core-api", {
-    workspace: ["application", "contracts", "domain"],
+    workspace: ["application", "contracts", "domain", "json"],
     thirdParty: ["futures-util", "serde_json"],
     development: ["insta"],
   }),
   crate("os", { thirdParty: ["libc", "rustix", "windows-sys"], development: ["tempfile"] }),
   crate("adapters", {
-    workspace: ["application", "contracts", "core-api", "domain", "os"],
+    workspace: ["application", "contracts", "core-api", "domain", "json", "os"],
     thirdParty: [
       "base64",
       "bytes",
@@ -58,12 +58,12 @@ export const RUST_CRATES: readonly CrateRule[] = [
     development: ["tempfile"],
   }),
   crate("job-runtime", {
-    workspace: ["adapters", "application", "contracts", "core-api", "domain", "os"],
+    workspace: ["adapters", "application", "contracts", "core-api", "domain", "json", "os"],
     thirdParty: ["sha2"],
     development: ["tempfile"],
   }),
   crate("server", {
-    workspace: ["adapters", "application", "contracts", "core-api", "domain", "job-runtime", "os"],
+    workspace: ["adapters", "application", "contracts", "core-api", "domain", "job-runtime", "json", "os"],
     thirdParty: ["axum", "http-body-util", "httpdate", "percent-encoding", "tokio"],
     development: ["tempfile"],
   }),
@@ -71,8 +71,8 @@ export const RUST_CRATES: readonly CrateRule[] = [
 
 /** The one crate that may hold `unsafe` code, and so repeats the lint table (ADR-0040, 6). */
 const UNSAFE_CRATE = "os";
-/** The one crate under Apache-2.0, as its TypeScript counterpart (ADR-0030). */
-const APACHE_CRATE = "contracts";
+/** Crates under Apache-2.0: `contracts` as its TypeScript counterpart, and what it needs (ADR-0030). */
+const APACHE_CRATES = ["contracts", "json"];
 const MAX_LINES = 300;
 const EM_DASH = "\u2014";
 
@@ -129,7 +129,7 @@ export function manifestViolations(folder: string, manifest: string, workspace: 
 }
 
 function licenceViolations(folder: string, manifest: string): string[] {
-  const expected = folder === APACHE_CRATE ? 'license = "Apache-2.0"' : "license.workspace = true";
+  const expected = APACHE_CRATES.includes(folder) ? 'license = "Apache-2.0"' : "license.workspace = true";
   return tomlSections(manifest).get("package")?.includes(expected) === true
     ? []
     : [`${folder}: expected ${expected}`];

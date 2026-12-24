@@ -2,8 +2,9 @@
 
 use std::fmt;
 
-use super::{Json, JsonObject};
+use crate::object::JsonObject;
 use crate::text::WireText;
+use crate::value::Json;
 
 /// Deepest nesting of lists and objects that is read. JavaScript has no limit of its own; no message
 /// of fdash comes near this one, and it keeps the stack bounded (ADR-0040, 8).
@@ -23,7 +24,7 @@ impl fmt::Display for JsonError {
 
 impl std::error::Error for JsonError {}
 
-pub(super) fn parse(text: &str) -> Result<Json, JsonError> {
+pub(crate) fn parse(text: &str) -> Result<Json, JsonError> {
     let mut parser = Parser {
         text,
         at: 0,

@@ -1,10 +1,9 @@
 //! No counterpart: the plain types that fields of the generated types have.
 
+use fdash_json::{Json, JsonSink, Record, WireText, to_integer};
+
 use super::{ReadError, Wire};
-use crate::json::{Json, JsonSink, Record};
-use crate::number;
 use crate::schema::WebUrl;
-use crate::text::WireText;
 
 /// The `null` of a method without a result.
 impl Wire for () {
@@ -95,11 +94,9 @@ impl Wire for f64 {
 
 impl Wire for i64 {
     fn read(json: Json) -> Result<Self, ReadError> {
-        json.as_number()
-            .and_then(number::to_integer)
-            .ok_or(ReadError {
-                expected: "a whole number",
-            })
+        json.as_number().and_then(to_integer).ok_or(ReadError {
+            expected: "a whole number",
+        })
     }
 
     fn write<S: JsonSink>(&self, sink: &mut S) {

@@ -2,11 +2,11 @@
 
 use std::collections::HashSet;
 
-use crate::json::{Json, JsonObject};
-
 /// The parameters of a query string without its `?`, as the JSON object its route's schema checks.
 /// `None` when an escape does not decode to UTF-8 (a wrongly encoded path must not name another
 /// file) or a key comes twice. A `+` is a plus sign.
+use fdash_json::{Json, JsonObject};
+
 pub fn decode_query(query: &str) -> Option<JsonObject> {
     let mut keys = HashSet::new();
     query

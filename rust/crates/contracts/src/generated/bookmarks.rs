@@ -3,8 +3,8 @@
 
 use crate::codec::normalize;
 use crate::schema::{Bound, Field, LengthCheck, OtherFields, Schema, TextCheck};
-use crate::text::WireText;
 use crate::user_data::{UserDataDefinition, UserDataShape};
+use fdash_json::WireText;
 use super::common;
 
 pub static BOOKMARKS_DATA: UserDataDefinition = UserDataDefinition {

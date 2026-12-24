@@ -1,10 +1,10 @@
 //! Counterpart of the functions in `packages/contracts/src/ipc/worker-protocol.ts`.
 
-use crate::json::{Json, JsonObject};
-
 /// The `protocolVersion` in a peer's first message, which has the type `kind` (`ready` from the
 /// worker, `start` from the supervisor). Read before the message is checked, so that a peer of
 /// another version is told so. `None` for any other message.
+use fdash_json::{Json, JsonObject};
+
 pub fn announced_worker_protocol_version<'a>(message: &'a Json, kind: &str) -> Option<&'a Json> {
     let message = message.as_object()?;
     let is_kind = message

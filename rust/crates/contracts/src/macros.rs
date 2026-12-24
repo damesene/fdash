@@ -52,12 +52,12 @@ macro_rules! wire_object {
         }
 
         impl $crate::codec::Wire for $type {
-            fn read(json: $crate::json::Json) -> Result<Self, $crate::codec::ReadError> {
+            fn read(json: $crate::Json) -> Result<Self, $crate::codec::ReadError> {
                 let mut fields = $crate::codec::Fields::of(json)?;
                 Ok(Self { $($field: read_field!(fields, $kind $name $($extra $($more)*)?)),* })
             }
 
-            fn write<S: $crate::json::JsonSink>(&self, sink: &mut S) {
+            fn write<S: $crate::JsonSink>(&self, sink: &mut S) {
                 sink.begin_object();
                 $(write_field!(sink, constant $constant, $value);)*
                 $(write_field!(sink, $kind $name $($extra $($more)*)?, self.$field);)*
@@ -75,11 +75,11 @@ macro_rules! wire_empty {
         }
 
         impl $crate::codec::Wire for $type {
-            fn read(json: $crate::json::Json) -> Result<Self, $crate::codec::ReadError> {
+            fn read(json: $crate::Json) -> Result<Self, $crate::codec::ReadError> {
                 $crate::codec::Fields::of(json).map(|_| Self {})
             }
 
-            fn write<S: $crate::json::JsonSink>(&self, sink: &mut S) {
+            fn write<S: $crate::JsonSink>(&self, sink: &mut S) {
                 sink.begin_object();
                 $(write_field!(sink, constant $constant, $value);)*
                 sink.end_object();
@@ -123,14 +123,14 @@ macro_rules! wire_values {
         }
 
         impl $crate::codec::Wire for $type {
-            fn read(json: $crate::json::Json) -> Result<Self, $crate::codec::ReadError> {
+            fn read(json: $crate::Json) -> Result<Self, $crate::codec::ReadError> {
                 json.as_text()
                     .and_then(|text| text.as_str())
                     .and_then(Self::from_text)
                     .ok_or($crate::codec::ReadError { expected: stringify!($type) })
             }
 
-            fn write<S: $crate::json::JsonSink>(&self, sink: &mut S) {
+            fn write<S: $crate::JsonSink>(&self, sink: &mut S) {
                 sink.str(self.as_str());
             }
         }
@@ -145,7 +145,7 @@ macro_rules! wire_union {
         }
 
         impl $crate::codec::Wire for $type {
-            fn read(json: $crate::json::Json) -> Result<Self, $crate::codec::ReadError> {
+            fn read(json: $crate::Json) -> Result<Self, $crate::codec::ReadError> {
                 let mut options = Self::options();
                 $(
                     if options.next().is_some_and(|option| option.accepts(&json)) {
@@ -155,7 +155,7 @@ macro_rules! wire_union {
                 Err($crate::codec::ReadError { expected: stringify!($type) })
             }
 
-            fn write<S: $crate::json::JsonSink>(&self, sink: &mut S) {
+            fn write<S: $crate::JsonSink>(&self, sink: &mut S) {
                 match self { $(Self::$variant(value) => value.write(sink)),* }
             }
         }
@@ -183,7 +183,7 @@ macro_rules! wire_tagged {
         }
 
         impl $crate::codec::Wire for $type {
-            fn read(json: $crate::json::Json) -> Result<Self, $crate::codec::ReadError> {
+            fn read(json: $crate::Json) -> Result<Self, $crate::codec::ReadError> {
                 $(
                     if <$empty as $crate::codec::Contract>::SCHEMA.accepts(&json) {
                         return Ok(Self::$unit);
@@ -197,7 +197,7 @@ macro_rules! wire_tagged {
                 Err($crate::codec::ReadError { expected: stringify!($type) })
             }
 
-            fn write<S: $crate::json::JsonSink>(&self, sink: &mut S) {
+            fn write<S: $crate::JsonSink>(&self, sink: &mut S) {
                 match self {
                     $(Self::$unit => $empty {}.write(sink),)*
                     $(Self::$variant(value) => value.write(sink),)*

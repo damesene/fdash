@@ -1,9 +1,9 @@
 //! Counterpart of zod's string formats and length checks.
 
+use fdash_json::{Json, WireText};
+
 use super::message::{Subject, out_of_range};
 use super::{Bound, LengthCheck, TextFormat, WebUrl};
-use crate::json::Json;
-use crate::text::WireText;
 
 /// The issue of a text that is not of its format.
 pub(super) fn format_issue(format: TextFormat, text: &WireText) -> Option<&'static str> {

@@ -1,6 +1,6 @@
 //! How JavaScript reads and writes JSON.
 
-use fdash_contracts::{Json, MAX_JSON_DEPTH};
+use fdash_json::{Json, MAX_JSON_DEPTH};
 
 use crate::files::{folder, lines, text};
 

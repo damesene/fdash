@@ -5,7 +5,8 @@ use std::fs;
 
 use fdash_contracts::{Issue, Json, Normalize, Schema, Wire, parse_with};
 
-use crate::files::{folder, lines, same, text};
+use crate::calls::same;
+use crate::files::{folder, lines, text};
 use crate::generated::{PATTERNS, SCHEMAS};
 
 /// Reads the value as the schema's type and writes it again, both ways a type is written.

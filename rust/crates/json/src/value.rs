@@ -1,14 +1,9 @@
 //! No counterpart: the JSON values of JavaScript, which `serde_json` cannot hold (lone surrogates).
 
-mod object;
-mod parse;
-mod write;
-
-pub use object::{JsonObject, Record};
-pub use parse::{JsonError, MAX_JSON_DEPTH};
-pub use write::{JsonSink, TextSink, ValueSink};
-
+use crate::object::JsonObject;
+use crate::parse::{self, JsonError};
 use crate::text::WireText;
+use crate::write::{JsonSink, TextSink};
 
 /// A JSON value with the meaning JavaScript gives it: numbers are `f64`, text is [`WireText`], a
 /// key appears once.
@@ -36,7 +31,8 @@ impl Json {
         sink.finish()
     }
 
-    pub(crate) fn write_to<S: JsonSink>(&self, sink: &mut S) {
+    /// Writes the value to `sink`.
+    pub fn write_to<S: JsonSink>(&self, sink: &mut S) {
         match self {
             Self::Null => sink.null(),
             Self::Bool(value) => sink.bool(*value),
@@ -85,5 +81,23 @@ impl Json {
 impl From<&str> for Json {
     fn from(text: &str) -> Self {
         Self::Text(text.into())
+    }
+}
+
+impl From<String> for Json {
+    fn from(text: String) -> Self {
+        Self::Text(text.into())
+    }
+}
+
+impl From<WireText> for Json {
+    fn from(text: WireText) -> Self {
+        Self::Text(text)
+    }
+}
+
+impl From<u32> for Json {
+    fn from(number: u32) -> Self {
+        Self::Number(number.into())
     }
 }

@@ -1,5 +1,7 @@
 //! Counterpart of zod's parsing (`zod/v4/core/schemas.js`), for the issues only.
 
+use fdash_json::{Json, JsonObject, MAX_SAFE_INTEGER, WireText, to_integer};
+
 use super::checker::{Checker, Severity, Step};
 use super::message::{
     Subject, number_text, out_of_range, unrecognized, wrong_tag, wrong_type, wrong_value,
@@ -9,9 +11,6 @@ use super::{
     Bound, Field, Issue, LengthCheck, Literal, NumberCheck, OtherFields, Schema, TaggedOption,
     TextCheck, TextFormat,
 };
-use crate::json::{Json, JsonObject};
-use crate::number::{MAX_SAFE_INTEGER, to_integer};
-use crate::text::WireText;
 
 pub(super) fn issues(schema: &'static Schema, value: Option<&Json>) -> Vec<Issue> {
     let mut checker = Checker::new();

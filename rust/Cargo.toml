@@ -19,6 +19,7 @@ fdash-contracts = { path = "crates/contracts" }
 fdash-core-api = { path = "crates/core-api" }
 fdash-domain = { path = "crates/domain" }
 fdash-job-runtime = { path = "crates/job-runtime" }
+fdash-json = { path = "crates/json" }
 fdash-os = { path = "crates/os" }
 
 async-trait = "0.1.92"

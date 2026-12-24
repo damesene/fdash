@@ -10,35 +10,12 @@ use fdash_contracts::{
     parse_revision_tag, plugin_host_args, plugin_runtime, revision_tag,
 };
 
-use crate::files::{folder, lines, same, text};
+use crate::calls::replay;
+use crate::files::text;
 
 #[test]
 fn the_functions_answer_as_in_typescript() {
-    let mut wrong = Vec::new();
-    let cases = lines(&folder("contract-functions.jsonl"));
-    for case in &cases {
-        let [name, input, expected] = case.as_slice() else {
-            panic!("not a call: {case:?}");
-        };
-        let output = answer(&text(name), input);
-        if !same(&output, expected) {
-            wrong.push(format!(
-                "{} {}\n  {}\n  {}",
-                text(name),
-                input.to_text(),
-                output.to_text(),
-                expected.to_text()
-            ));
-        }
-    }
-    println!("{} calls", cases.len());
-    assert!(
-        wrong.is_empty(),
-        "{} of {} differ:\n{}",
-        wrong.len(),
-        cases.len(),
-        wrong[..wrong.len().min(12)].join("\n")
-    );
+    replay("contract-functions.jsonl", answer);
 }
 
 fn answer(name: &str, input: &Json) -> Json {

@@ -1,8 +1,9 @@
 //! Counterpart of `packages/contracts/src/user-data`.
 
+use fdash_json::Json;
+
 use crate::codec::Normalize;
 use crate::generated::DEFAULT_MAX_USER_DATA_VALUE_BYTES;
-use crate::json::Json;
 use crate::schema::Schema;
 
 /// How the values of a key are stored (ADR-0032).

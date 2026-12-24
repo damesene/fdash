@@ -148,6 +148,11 @@ impl fmt::Debug for WireText {
     }
 }
 
+/// White space as `\s` and `trim` of JavaScript know it: U+FEFF is, U+0085 is not.
+pub fn is_space(character: char) -> bool {
+    character == '\u{feff}' || (character.is_whitespace() && character != '\u{85}')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

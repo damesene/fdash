@@ -1,6 +1,7 @@
 import { GENERATED_FOLDER, type GeneratedFile, generateContracts } from "./generate.ts";
 import { Registry } from "./registry.ts";
 import { contractFunctionVectors } from "./vectors/contract-functions.ts";
+import { domainVectors } from "./vectors/domain/domain-vectors.ts";
 import { jsonVectors } from "./vectors/json-vectors.ts";
 import { patternTexts } from "./vectors/pattern-texts.ts";
 import { schemaList, schemaVectors } from "./vectors/schema-vectors.ts";
@@ -20,5 +21,6 @@ export async function generateAll(valuesPerSchema = VALUES_PER_SCHEMA): Promise<
     ...schemaVectors(registry, patterns, valuesPerSchema),
     jsonVectors(valuesPerSchema * 10),
     contractFunctionVectors(registry, patterns, valuesPerSchema * 5),
+    ...domainVectors(valuesPerSchema * 4),
   ];
 }

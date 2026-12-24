@@ -15,6 +15,7 @@ fdash-application.workspace = true
 fdash-contracts.workspace = true
 fdash-core-api.workspace = true
 fdash-domain.workspace = true
+fdash-json.workspace = true
 fdash-job-runtime.workspace = true
 fdash-os.workspace = true
 http-body-util.workspace = true

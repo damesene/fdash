@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use super::Json;
 use crate::text::WireText;
+use crate::value::Json;
 
 /// Values by key in JavaScript's order: keys that are array indices first, ascending, then the others as
 /// they came. A key that comes twice keeps its first place and its last value. The key `__proto__` is

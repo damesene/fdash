@@ -3,7 +3,7 @@
 
 use crate::plugins::RuntimeMethod;
 use crate::schema::{Bound, Field, NumberCheck, OtherFields, Schema};
-use crate::text::WireText;
+use fdash_json::WireText;
 use super::{plugin_runtime_host_methods, plugin_runtime_schemas};
 
 pub static GUEST_METHODS: &[RuntimeMethod] = &[

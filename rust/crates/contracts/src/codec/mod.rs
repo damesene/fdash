@@ -4,9 +4,9 @@ mod values;
 
 use std::fmt;
 
-use crate::json::{Json, JsonSink, TextSink, ValueSink};
+use fdash_json::{Json, JsonSink, TextSink, ValueSink, WireText};
+
 use crate::schema::{Issue, Literal, Schema};
-use crate::text::WireText;
 
 /// A value that its schema accepted does not fit the generated type: a bug in the generator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -32,9 +32,10 @@ that is not in this list is a bug.
 4. **A killed process takes its children with it on Windows** (a job object per child). Node kills
    the child alone, whose own children end when their link closes. Linux keeps process groups.
 5. **One executable** with the modes `server` and `worker`, instead of two entries.
-6. **One more crate than layers:** `fdash-os` holds all `unsafe` code (system calls, starting
-   processes) behind a safe interface. It supports Linux and Windows only; the Node core also runs on
-   macOS (owner, 2026-12-24: out of scope for now).
+6. **Two more crates than layers.** `fdash-json` has what the JavaScript language gives the Node core:
+   text that may hold a lone surrogate, JSON values, numbers as text. `fdash-os` holds all `unsafe` code
+   (system calls, starting processes) behind a safe interface. It supports Linux and Windows only; the
+   Node core also runs on macOS (owner, 2026-12-24: out of scope for now).
 7. **Responses are not validated at runtime in release builds.** Node checks each response against its
    schema. In Rust the response types are generated from the same schemas; debug builds and tests
    validate, and `FDASH_VALIDATE_RESPONSES=1` turns it on. The comparison reports both, and compares
@@ -43,6 +44,9 @@ that is not in this list is a bug.
    limit of its own, and in Rust a deep value could exhaust the stack. A key `__proto__` is dropped
    when a text is read. In the texts of issues a lone surrogate is U+FFFD, and a URL with a
    lone surrogate is refused where `z.url()` accepts it.
+9. **The version of Unicode** is that of the compiler (18 in Rust 1.100), not of ICU in Node (17 in Node
+   26). Letters and marks new in it are lower-cased and split into words by the Rust core only. Every
+   character of Unicode 17 is treated alike (compared one by one on 2026-12-24).
 
 ## Alternatives considered
 

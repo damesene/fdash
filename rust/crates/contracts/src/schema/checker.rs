@@ -1,7 +1,8 @@
 //! No counterpart: the state of a check, zod's `payload` with its path and issues.
 
+use fdash_json::WireText;
+
 use super::Issue;
-use crate::text::WireText;
 
 /// How an issue affects what zod does next with the value and with those around it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

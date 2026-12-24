@@ -1,8 +1,9 @@
 //! Counterpart of the functions in `packages/contracts/src/plugins/manifest.ts`.
 
+use fdash_json::Json;
+
 use crate::codec::Contract;
 use crate::generated::{MANIFEST_EXTENSION_PREFIX, PLUGIN_MANIFEST_VERSION, PluginManifest};
-use crate::json::Json;
 use crate::schema::Issue;
 
 /// Checks a manifest as read from `manifest.json`; unknown fields need the prefix `x-`. Readers look

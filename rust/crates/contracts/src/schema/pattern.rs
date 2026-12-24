@@ -4,9 +4,9 @@ use std::sync::OnceLock;
 
 use regress::Regex;
 
-use crate::text::WireText;
-
 /// A regular expression with ECMAScript's meaning, compiled on first use.
+use fdash_json::WireText;
+
 #[derive(Debug)]
 pub struct Pattern {
     source: &'static str,

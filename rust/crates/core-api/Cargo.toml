@@ -12,6 +12,7 @@ publish.workspace = true
 fdash-application.workspace = true
 fdash-contracts.workspace = true
 fdash-domain.workspace = true
+fdash-json.workspace = true
 futures-util.workspace = true
 serde_json.workspace = true
 

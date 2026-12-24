@@ -16,7 +16,6 @@ const RUNTIME = /^plugin_runtime_/;
 const IMPORTS: readonly (readonly [string, readonly string[]])[] = [
   ["crate::codec", ["Contract", "Fields", "ReadError", "Wire", "normalize"]],
   ["crate::http", ["HttpMethod", "RevisionRule", "Route", "Streaming"]],
-  ["crate::json", ["Json", "JsonSink", "Record"]],
   ["crate::plugins", ["RuntimeMethod"]],
   [
     "crate::schema",
@@ -35,8 +34,8 @@ const IMPORTS: readonly (readonly [string, readonly string[]])[] = [
       "WebUrl",
     ],
   ],
-  ["crate::text", ["WireText"]],
   ["crate::user_data", ["UserDataDefinition", "UserDataShape"]],
+  ["fdash_json", ["Json", "JsonSink", "Record", "WireText"]],
 ];
 
 /** Every Rust file made from the contracts. Written so that it reads well; rustfmt skips it. */

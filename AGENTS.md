@@ -220,7 +220,8 @@ Additional rules:
   under the heavy lock; docs/benchmarks.md). Not in
   `pnpm check`; `--smoke` runs in the process suite; `--compare a.json b.json` compares two cores.
 - `pnpm dev`: server, worker build watch and web dev server together.
-- `pnpm gen:rust-contracts`: regenerate the Rust types, schema tables and vectors from the zod contracts;
+- `pnpm gen:rust-contracts`: regenerate the Rust types, schema tables and vectors from the zod contracts
+  and the domain;
   `pnpm check` fails while they are stale.
 - `pnpm format`: apply Biome formatting.
 - `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`

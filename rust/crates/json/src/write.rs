@@ -2,8 +2,9 @@
 
 use std::fmt::Write as _;
 
-use super::Json;
+use crate::number::number_text;
 use crate::text::WireText;
+use crate::value::Json;
 
 /// Where a value is written, piece by piece: as text, or as a [`Json`] value for validation.
 pub trait JsonSink {
@@ -127,8 +128,7 @@ impl JsonSink for TextSink {
             return self.null();
         }
         self.separate();
-        self.text
-            .push_str(ryu_js::Buffer::new().format_finite(value));
+        self.text.push_str(&number_text(value));
     }
 
     fn integer(&mut self, value: i64) {

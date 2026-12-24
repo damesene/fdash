@@ -3,8 +3,8 @@
 
 use crate::codec::normalize;
 use crate::schema::{Bound, Field, LengthCheck, OtherFields, Pattern, Schema, TextCheck};
-use crate::text::WireText;
 use crate::user_data::{UserDataDefinition, UserDataShape};
+use fdash_json::WireText;
 
 pub static FOLDER_DOWNLOAD_DATA: UserDataDefinition = UserDataDefinition {
     key: "folder-download",

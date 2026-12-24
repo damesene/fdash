@@ -9,11 +9,11 @@ mod web_url;
 
 use std::fmt;
 
+use fdash_json::Json;
+
 pub(crate) use message::number_text;
 pub use pattern::Pattern;
 pub use web_url::WebUrl;
-
-use crate::json::Json;
 
 /// The rules for one JSON value. [`Schema::check`] applies them as zod does.
 #[derive(Debug)]

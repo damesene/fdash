@@ -9,7 +9,9 @@
 
 #[rustfmt::skip]
 mod generated;
+#[path = "../../../json/tests/vectors/calls.rs"]
+mod calls;
+#[path = "../../../json/tests/vectors/files.rs"]
 mod files;
 mod functions;
-mod json;
 mod schemas;

@@ -1,8 +1,8 @@
 //! Counterpart of zod's English messages (`zod/v4/locales/en.js`).
 
+use fdash_json::{Json, JsonSink, TextSink, WireText};
+
 use super::{Bound, Literal};
-use crate::json::{Json, JsonSink, TextSink};
-use crate::text::WireText;
 
 /// What is measured by a limit.
 #[derive(Debug, Clone, Copy)]

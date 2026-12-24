@@ -1,9 +1,10 @@
 //! Counterpart of `packages/contracts/src/plugins/runtime-paths.ts`: the wire path nests its mounts,
 //! the plugin runtime has them in a flat list (ADR-0023). Shape only, without loss both ways.
 
+use fdash_json::WireText;
+
 use crate::generated::plugin_runtime::{self, MountStep, VfsPath};
 use crate::generated::{MountDto, PathSegmentBytes, PathSegmentDto, VfsPathDto};
-use crate::text::WireText;
 
 impl From<PathSegmentDto> for plugin_runtime::PathSegment {
     fn from(segment: PathSegmentDto) -> Self {

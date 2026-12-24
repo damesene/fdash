@@ -17,13 +17,15 @@ mod codec;
 mod generated;
 mod http;
 mod ipc;
-mod json;
-mod number;
 mod plugins;
 mod schema;
-mod text;
 mod user_data;
 mod when;
+
+pub use fdash_json::{
+    Json, JsonError, JsonObject, JsonSink, MAX_JSON_DEPTH, MAX_SAFE_INTEGER, Record, TextSink,
+    Units, ValueSink, WireText,
+};
 
 pub use codec::{Contract, Normalize, ReadError, Wire, normalize, parse_with};
 pub use generated::*;
@@ -34,10 +36,6 @@ pub use ipc::{
     FrameDecoder, FrameEvent, FrameRangeError, announced_worker_protocol_version,
     encode_frame_header, incompatible_worker_protocol_details, next_stream_id,
 };
-pub use json::{
-    Json, JsonError, JsonObject, JsonSink, MAX_JSON_DEPTH, Record, TextSink, ValueSink,
-};
-pub use number::MAX_SAFE_INTEGER;
 pub use plugins::{
     CategorySource, CategoryWarning, RuntimeMethod, command_category_warnings, network_allows,
     newer_manifest_version, parse_plugin_manifest, plugin_host_args,
@@ -46,6 +44,5 @@ pub use schema::{
     Bound, Field, Issue, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema,
     TaggedOption, TextCheck, TextFormat, WebUrl,
 };
-pub use text::{Units, WireText};
 pub use user_data::{UserDataDefinition, UserDataShape};
 pub use when::{WhenSyntaxError, check_when, format_when_error};

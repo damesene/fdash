@@ -24,18 +24,23 @@ arrives this way is ported by the owner of the package it touches.
 
 Everything is in `rust/`, so TypeScript tools ignore one folder.
 
-| Crate               | Node counterpart             | May depend on (workspace)                                       | Third party                                                                                                          |
-| ------------------- | ---------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `fdash-domain`      | `domain`                     | nothing                                                         | `thiserror`, `unicode-normalization`                                                                                 |
-| `fdash-contracts`   | `contracts`                  | nothing                                                         | `regress`, `ryu-js`, `url`                                                                                           |
-| `fdash-application` | `application`                | domain                                                          | `async-trait`, `futures-util`, `tokio` with the feature `sync` only                                                  |
-| `fdash-core-api`    | `core-api`                   | domain, application, contracts                                  | `serde_json`, `futures-util`                                                                                         |
-| `fdash-os`          | none (ADR-0040, 6)           | nothing                                                         | `rustix`, `windows-sys`, `libc`                                                                                      |
-| `fdash-adapters`    | `adapters-node`              | domain, application, contracts, core-api (`wire`), os           | `tokio`, `rusqlite`, `serde-saphyr`, `ureq`, `rustls`, `sha2`, `hmac`, `base64`, `uuid`, `flate2`, `semver`, `bytes` |
-| `fdash-job-runtime` | `job-runtime`                | domain, application, contracts, core-api (`wire`), adapters, os | `sha2`                                                                                                               |
-| `fdash-server`      | `apps/server`, `apps/worker` | all                                                             | `axum`, `tokio`, `http-body-util`, `percent-encoding`, `httpdate`                                                    |
+| Crate               | Node counterpart             | May depend on (workspace)                                             | Third party                                                                                                          |
+| ------------------- | ---------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `fdash-json`        | none (ADR-0040, 6)           | nothing                                                               | `ryu-js`                                                                                                             |
+| `fdash-domain`      | `domain`                     | json                                                                  | `thiserror`, `unicode-normalization`                                                                                 |
+| `fdash-contracts`   | `contracts`                  | json                                                                  | `regress`, `url`                                                                                                     |
+| `fdash-application` | `application`                | domain, json                                                          | `async-trait`, `futures-util`, `tokio` with the feature `sync` only                                                  |
+| `fdash-core-api`    | `core-api`                   | domain, application, contracts, json                                  | `serde_json`, `futures-util`                                                                                         |
+| `fdash-os`          | none (ADR-0040, 6)           | nothing                                                               | `rustix`, `windows-sys`, `libc`                                                                                      |
+| `fdash-adapters`    | `adapters-node`              | domain, application, contracts, core-api (`wire`), json, os           | `tokio`, `rusqlite`, `serde-saphyr`, `ureq`, `rustls`, `sha2`, `hmac`, `base64`, `uuid`, `flate2`, `semver`, `bytes` |
+| `fdash-job-runtime` | `job-runtime`                | domain, application, contracts, core-api (`wire`), adapters, json, os | `sha2`                                                                                                               |
+| `fdash-server`      | `apps/server`, `apps/worker` | all                                                                   | `axum`, `tokio`, `http-body-util`, `percent-encoding`, `httpdate`                                                    |
 
-Development only: `proptest`, `tempfile`, `insta`, and `serde_json` in `fdash-domain`, to read the vectors. The in-memory fakes of the ports are in
+`fdash-json` holds JavaScript's texts and JSON values. Without it the domain, which may not know the
+contracts, would need a second model of the plugin input, error details and form values it carries, and a
+conversion at each boundary. It is no layer and has no I/O.
+
+Development only: `proptest`, `tempfile` and `insta`. The in-memory fakes of the ports are in
 `fdash-application` behind the feature `testing`.
 
 - `fdash_adapters::server` holds the persistence adapters. `fdash-job-runtime` must not name it (one
@@ -95,7 +100,7 @@ it. The check gives zod's issues (path, message, order), so the wire keeps
 100 % of the vectors, and the crate meets it.
 
 **No serde for messages** (a change made in step 2). The first plan was serde types over `serde_json`. The
-crate has its own JSON value, reader and writer (`json/`, about 450 lines) and a small trait `Wire` with
+crate has its own JSON value, reader and writer (the crate `fdash-json`) and a small trait `Wire` with
 two generic writers (text, value) instead, because:
 
 - `serde_json` neither reads nor writes a lone surrogate (`"\udc80"`), which a peer may send in any
@@ -269,7 +274,9 @@ these rules from the foundation, on `rust-core` only.
 
 1. **Vectors.** TypeScript writes inputs and results to `rust/vectors/**/*.jsonl`, a test keeps them fresh,
    Rust reads them: contract validation, path parsing and text form, name rules and suggested names,
-   numbered names, name filter, plan validation, query decoding, ranges, resume decisions.
+   numbered names, name filter, plan validation, query decoding, ranges, resume decisions, job
+   changes, drafts and templates, uploads, downloads, forms. When a function gets new vectors, change
+   its conditions by hand and see that the test fails: random inputs miss rare cases.
 2. **Conformance suite.** `tooling/conformance`, Vitest over HTTP and WebSocket against a started core:
    `pnpm test:conformance --core node|rust`. Every case runs against both. A case that only one core
    passes is a bug in one of them or a line in ADR-0040.
@@ -310,7 +317,9 @@ In this order, each a commit that passes `pnpm check`:
 2. **`fdash-contracts` complete:** generator, validator, vectors at 100 %, `WireText` in both
    directions, the route table (method, path, limits, mutating) of all 63 routes, and the functions of
    the contracts that a core calls. Those only the web client or plugins call are not ported.
-3. **`fdash-domain` complete:** `DomainError`, paths, names, plans, jobs, steps, all services.
+3. **`fdash-domain` complete:** `DomainError`, paths, names, plans, jobs, steps, all services. A name is
+   its bytes; the lone surrogates of TypeScript exist only in its text form. `carriedSteps` and
+   `parseStepRef` of `perf/fs-calls` follow with the merge of that branch.
 4. **Ports:** every interface of `packages/application/src/ports/` as a trait, plus `BlockingVfs` and
    `TaskSpawner`, with the promises of the TypeScript comments. Async ports use `async-trait`, because
    they are used as `Arc<dyn Port>`. Fakes of all of them behind `testing`.
