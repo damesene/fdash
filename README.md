@@ -203,6 +203,8 @@ plugins:
 renditions:
   cacheMegabytes: 1024 # thumbnails kept in <config>/cache/renditions, oldest used go first
   renderTimeoutSeconds: 15
+desktop: # only the desktop app reads this
+  drives: true # every drive of the machine is a root too, after the roots above
 ```
 
 Roots may overlap: one may be a folder of another, or two mounts may show the same folder. fdash
@@ -215,6 +217,14 @@ each file, writes it to disk, checks it and only then removes the source, becaus
 not rename across mounts; one mount with several roots below it makes such a move instant. Prefer the
 pool itself as the root: a pool that puts new files on another disk than the one you also mount can
 split a folder between the disks when you move it through both.
+
+The desktop app reads the same file (`core/fdash.yaml` in its data folder, `%APPDATA%\fdash` on Windows). It
+also shows every drive: `C:\` as the root `c`, on Linux `/` as `filesystem`. To make a drive read-only or give it
+another name, list it as a root with the same path; `desktop.drives: false` leaves only your roots. A server never adds
+roots.
+
+A folder that you list with `writable: false` can still be changed through its drive: `D:\Media` is also `/d/Media`. To
+protect it, list the whole drive (`D:\`) with `writable: false`, or set `desktop.drives: false`.
 
 Environment variables override single keys, which is convenient in Compose:
 
