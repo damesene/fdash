@@ -92,6 +92,8 @@ that is not in this list is a bug.
     printed. At most 100 streamed answers of a plugin process are read at a time, a plugin process that goes on without its
     link is killed after 2 s, and a job over 64 MiB fails before it starts; the Node core has none of these
     limits.
+20. **On Windows a file that another program holds for a moment is replaced once it is free.** A rename that
+    may replace is tried again for about 1.3 s after a sharing violation. In a root Node fails at once.
 
 ## Alternatives considered
 
@@ -105,7 +107,7 @@ that is not in this list is a bug.
 
 ## Consequences
 
-- Shared black-box tests cannot tell the cores apart except for points 2 and 4, which have their own
+- Shared black-box tests cannot tell the cores apart except for points 2, 4 and 19, which have their own
   tests.
 - Points 3 and 4 are stronger than in Node; point 7 is work the Rust core does not do. The comparison
   names all three.

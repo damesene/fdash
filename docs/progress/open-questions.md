@@ -380,3 +380,30 @@ recommendation with confidence, the default used if unanswered, and how hard it 
   for large folders is open (review G32). A client that meets an unknown event skips it, so adding it later is easy.
 - **Default without an answer:** B (nothing changes).
 - **Cost of change later:** low for A now or later; medium for building it.
+
+## OQ-18: Overwrites that Windows refuses at random
+
+- **What and why:** on Windows the rename that puts a new file over the old one is rarely refused with error 5
+  (access denied). The step fails with `PERMISSION_DENIED`; the old file stays as it was. Measured on
+  2026-12-24 on NTFS (Windows 11) by overwriting one small file again and again:
+  - 6 refusals in about 11 minutes, roughly one in tens of thousands of overwrites.
+  - Two of them still lasted after 20 seconds of tries with pauses, when the measurement stopped.
+  - Windows named only `System` (process 4) as a user of the old file. The file was not read-only and
+    could be opened to be deleted.
+  - In the one case where it was tried, all five forms of a replacing rename were refused, but moving the old
+    file aside and the new one into the free name worked at once.
+  - The cause is not proven. It is not a program that holds the file without sharing it: that gives error 32,
+    which is tried again (ADR-0040, 20). The Node core has no answer to it either.
+- **Options:**
+  - A. Report the error, as now. Replacing stays one step; the user can retry the job.
+  - B. After error 5 on a file that is not read-only, move the old file aside, put the new one in its place and
+    remove the old one. A crash in between leaves the name empty and the old content under a temporary
+    name, and the old file cannot go back when another program takes the name meanwhile. No cleanup may
+    remove that temporary file.
+- **Recommendation:** of the agent that measured: B with those safeguards, because the gap opens only where the
+  overwrite would fail otherwise. The coordinating agent prefers A: the failure is rare and honest, and B gives up
+  the promise that a file is replaced in one step. Confidence low: nothing shows how often it happens
+  outside this measurement.
+- **Default without an answer:** A.
+- **Cost of change later:** low to medium: one place (`Located::rename`), plus the cleanup of partial files and tests
+  that end a worker between the renames.

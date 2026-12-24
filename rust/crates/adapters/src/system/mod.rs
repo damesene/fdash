@@ -20,6 +20,7 @@ pub use in_process_event_bus::{InProcessEventBus, Subscription};
 pub use json_logger::{JsonLogger, JsonLoggerOptions, LogThreshold};
 pub use process_exit_lifecycle::{ProcessExitLifecycle, RESTART_EXIT_CODE, Shutdown};
 pub use rename_with_retry::rename_with_retry;
+pub(crate) use rename_with_retry::retry_while_held;
 pub use single_user_identity_provider::SingleUserIdentityProvider;
 pub use system_clock::SystemClock;
 pub use task_spawner::TokioTaskSpawner;

@@ -13,6 +13,7 @@ use super::super::fs_error::{fs_error, path_error, resolve_error};
 use super::super::platform_names::{os_name, os_names};
 use super::super::watched_root::WatchedRoot;
 use super::LocalVfs;
+use crate::system::retry_while_held;
 
 /// An open folder, and the names that led to it: by these the disk's answers are remembered.
 #[derive(Debug, Clone)]
@@ -48,11 +49,20 @@ impl Located {
         self.call(disk, DiskUse::Change, Folder::remove_file)
     }
 
+    /// Every rename in a root and between roots. One that may `replace` waits a moment for a file that
+    /// another program holds; the pauses are outside the calls, which alone the heartbeat watches.
     pub(super) fn rename(&self, disk: &WatchedRoot, to: &Self, replace: bool) -> io::Result<()> {
-        disk.rename([&self.name, &to.name], || {
+        let rename = || {
             self.call(disk, DiskUse::Change, |folder, name| {
                 folder.rename(name, &to.place.folder, &to.name, replace)
             })
+        };
+        disk.rename([&self.name, &to.name], || {
+            if replace {
+                retry_while_held(rename)
+            } else {
+                rename()
+            }
         })
     }
 

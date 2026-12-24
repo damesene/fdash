@@ -48,7 +48,6 @@ fn is_the_same_however_it_is_asked() {
 fn is_kept_by_a_copy() {
     let folder = TestFolder::new();
     let vfs = folder.root();
-    let path = test_path("/media/copy");
     for ms in [
         1_700_000_000_001,
         1_700_000_000_123,
@@ -58,11 +57,26 @@ fn is_kept_by_a_copy() {
         -86_400_000,
         -1_234_567_891,
     ] {
+        let path = test_path(&format!("/media/copy{ms}"));
         let options = WriteOptions {
             mtime_ms: Some(ms),
-            ..overwriting(true)
+            ..WriteOptions::default()
         };
         vfs.write(&path, &mut data("content"), &options).unwrap();
         assert_eq!(vfs.stat(&path).unwrap().mtime_ms, ms);
     }
+}
+
+#[test]
+fn is_kept_by_a_copy_that_replaces_a_file() {
+    let folder = TestFolder::new();
+    let vfs = folder.root();
+    let path = test_path("/media/docs/a.txt");
+    let options = WriteOptions {
+        mtime_ms: Some(-1_500),
+        ..overwriting(true)
+    };
+    vfs.write(&path, &mut data("content"), &options).unwrap();
+    assert_eq!(folder.text("root/docs/a.txt"), "content");
+    assert_eq!(vfs.stat(&path).unwrap().mtime_ms, -1_500);
 }

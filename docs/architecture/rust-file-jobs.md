@@ -27,6 +27,18 @@ No call holds a folder open for the next one: a disk mounted meanwhile is used a
 most 32 folders open and knows the others again by their device and inode, so a deep tree does not need
 as many open files as it has levels.
 
+## A target that another program holds
+
+On Windows a program (a virus scanner, an editor) can have a file open and refuse that it is replaced. Every
+rename in a root and between roots goes through `Located::rename`, for copies, moves and uploads. One that may
+replace is tried again after a sharing violation, for about 1.3 s (`retry_while_held`); then the error is
+told and the old file is as it was. A rename that may not replace is never repeated.
+
+Error 5 (access denied) is told at once: a read-only file and a missing permission last. Windows also gave it, about
+once in tens of thousands of quick overwrites of a new file on NTFS, while it named only `System` as a user
+of the target. That lasted for over 20 seconds, so waiting is no cure. The cause in Windows is not known. This is a known
+limit: the step fails with `PERMISSION_DENIED` and the old file stays as it was (OQ-18).
+
 ## A disk that hangs or sleeps
 
 A job's file calls block its thread, not the heartbeat. `FileCallWatch` marks where each call begins and ends;
