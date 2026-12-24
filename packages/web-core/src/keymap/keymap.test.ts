@@ -65,6 +65,7 @@ describe("chords", () => {
     expect(characterOf(press("Digit8", { key: "*", ctrlKey: true }))).toBeNull();
     expect(characterOf(press("KeyA", { key: "a" }))).toBeNull();
     expect(buildKeymap(DEFAULT_DESKTOP_KEYMAP).commandFor("*")).toBe("selection.invert");
+    expect(buildKeymap(DEFAULT_DESKTOP_KEYMAP).commandFor("/")).toBe("selection.clear");
   });
 
   it("tell typing (type to filter) apart from shortcuts", () => {

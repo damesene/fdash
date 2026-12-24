@@ -103,7 +103,7 @@ test("selects with Insert, Space, Shift+arrows and Ctrl+A", async ({ page }) => 
   await expect(app.left.selectedRows).toHaveCount(9);
 });
 
-test("Escape in the list keeps the marked items", async ({ page }) => {
+test("Escape in the list keeps the marked items, / unmarks them and opens no filter", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
   await app.press("Insert", "Insert");
@@ -112,6 +112,14 @@ test("Escape in the list keeps the marked items", async ({ page }) => {
   // The next key is handled after Escape, so the marks below are those it left.
   await app.press("Insert");
   await app.left.expectSelected(["Documents", "Movies", "Music"]);
+  for (const key of ["/", "NumpadDivide"]) {
+    await app.press(key);
+    await app.left.expectSelected([]);
+    // With nothing marked it does nothing; the keys after it still reach the list, not a filter.
+    await app.press(key, "Home", "ArrowDown", "Insert", "Insert");
+    await app.left.expectSelected(["Documents", "Movies"]);
+    await expect(app.left.rows).toHaveCount(9);
+  }
 });
 
 test("inverts the selection with *, the typed character on any layout", async ({ page }) => {

@@ -40,8 +40,23 @@ describe("what a key press does", () => {
     expect(press("NumpadMultiply", "*", "page")).toEqual({ kind: "command", commandId: "selection.invert" });
   });
 
-  it("types * and every other character in a text field (the filter input), taking no key", () => {
+  it("clears the selection with / in a file list, from the numpad or wherever the layout has it", () => {
+    const clear = { kind: "command", commandId: "selection.clear" };
+    expect(press("Slash", "/")).toEqual(clear);
+    expect(press("NumpadDivide", "/")).toEqual(clear);
+    // Czech: Shift and the key right of P.
+    expect(press("BracketLeft", "/", "list", { shiftKey: true })).toEqual(clear);
+    expect(press("", "/")).toEqual(clear);
+    expect(press("Slash", "/", "page")).toEqual(clear);
+    // Never typed text, which would open the filter, also while the command could not run.
+    expect(press("Slash", "/", "list", {}, keymap, () => false)).toEqual(clear);
+    expect(press("Slash", "/", "control")).toEqual({ kind: "ignore" });
+  });
+
+  it("types *, / and every other character in a text field (the filter input), taking no key", () => {
     expect(press("NumpadMultiply", "*", "text")).toEqual({ kind: "ignore" });
+    expect(press("NumpadDivide", "/", "text")).toEqual({ kind: "ignore" });
+    expect(press("", "/", "text")).toEqual({ kind: "ignore" });
     expect(press("KeyA", "a", "text")).toEqual({ kind: "ignore" });
   });
 
@@ -71,7 +86,7 @@ describe("what a key press does", () => {
   });
 
   it("keeps the marks on Escape, unless stored settings bind Clear selection to it", () => {
-    expect(keymap.chordsOf("selection.clear")).toEqual([]);
+    expect(keymap.commandFor("Escape")).not.toBe("selection.clear");
     const stored = buildKeymap(DEFAULT_DESKTOP_KEYMAP, { "selection.clear": ["Escape"] });
     expect(press("Escape", "Escape", "list", {}, stored)).toEqual({
       kind: "command",

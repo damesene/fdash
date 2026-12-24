@@ -187,7 +187,7 @@ test("items the filter hides are unmarked and stay unmarked when it is cleared",
   await app.left.expectSelected(["alpha.txt", "notes.txt"]);
 });
 
-test("Select all and * act on the rows shown; * in the input is typed", async ({ page }) => {
+test("Select all and * act on the rows shown; * and / in the input are typed", async ({ page }) => {
   const { app, filter } = await openFilterFolder(page);
   await filter.typeInList("my");
   await app.press("ArrowDown");
@@ -206,7 +206,8 @@ test("Select all and * act on the rows shown; * in the input is typed", async ({
   await app.left.list.focus();
   await filter.typeInList("txt");
   await filter.input.press("*");
-  await filter.expectQuery("txt*");
+  await filter.input.press("/");
+  await filter.expectQuery("txt*/");
   await expect(app.left.rows).toHaveCount(0);
 });
 
