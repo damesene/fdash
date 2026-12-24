@@ -6,8 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use wasmtime::component::Val;
 use wasmtime::{Result, ensure};
 
-/// How much a plugin may pass in one call.
-pub(crate) const MAX_CALL_BYTES: usize = 64 << 20;
+/// How much the values of one call may take, or those of an answer, as wasmtime counts them: a plan of 50,000 moves
+/// between deep folders needs up to 160 MB of it, for a message of 58 MB.
+pub(crate) const MAX_CALL_BYTES: usize = 256 << 20;
 /// How much it may pass in all calls that wait at one time.
 const MAX_WAITING_BYTES: usize = 64 << 20;
 

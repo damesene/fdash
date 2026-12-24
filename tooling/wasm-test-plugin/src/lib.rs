@@ -29,7 +29,7 @@ use fdash::plugin::job::{self, Choice, ProgressUpdate, Question};
 use fdash::plugin::kv::{self, KvScope};
 use fdash::plugin::types::{
     CallInfo, ColumnKind, ConflictPolicy, ErrorCode, MkdirOp, MountStep, Operation, PathSegment, Plan,
-    PluginError, Report, ReportColumn, VfsPath,
+    PluginError, Report, ReportColumn, TransferOp, VfsPath,
 };
 use fdash::plugin::log::{self, LogLevel};
 use fdash::plugin::{bytes, files};
@@ -176,6 +176,20 @@ fn mkdir_plan(title: &str, path: VfsPath) -> Plan {
     }
 }
 
+/// As many moves as a selection of fdash may have, between folders so deep that the plan nearly fills a message.
+fn largest_plan() -> Plan {
+    let path = |root: &str| VfsPath {
+        root_id: root.into(),
+        mounts: vec![],
+        segments: vec![PathSegment::Text("a name of thirty-nine characters or so.".into()); 8],
+    };
+    Plan {
+        title: "Move everything".into(),
+        operations: vec![Operation::Move(TransferOp { from: path("a"), to: path("b") }); 50_000],
+        conflict_policy: ConflictPolicy::Skip,
+    }
+}
+
 fn report(title: Option<&str>, columns: &[(&str, &str, ColumnKind)], rows: Value) -> TaskResult {
     let columns = columns
         .iter()
@@ -212,6 +226,7 @@ impl commands::Guest for Plugin {
             "pile-writes" => pile_writes(bytes::open(call.id).await?),
             "pile-reads" => pile_reads(),
             "pile-logs" => pile_logs(),
+            "largest-plan" => Ok(Action::SubmitPlan(largest_plan())),
             "pile-streams" => Ok(Action::ShowMessage(Message {
                 level: MessageLevel::Info,
                 text: format!("opened {}", pile_streams(call.id)),

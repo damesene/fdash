@@ -322,6 +322,17 @@ async fn calls_that_a_plugin_does_not_wait_for_take_little_memory() {
 }
 
 #[tokio::test]
+async fn a_plan_of_the_largest_selection_passes() {
+    let hosts = hosts(512);
+    hosts.pool.activate(&plugin()).await.expect("it starts");
+    let answer = hosts.command("largest-plan", PATIENCE).await;
+    let Ok(PluginAction::SubmitPlan(plan)) = answer else {
+        panic!("{:?}", answer.map(|_| "another action"));
+    };
+    assert_eq!(plan.operations.len(), 50_000);
+}
+
+#[tokio::test]
 async fn a_plugin_has_only_so_many_open_streams() {
     let hosts = hosts(64);
     let (answer, most) = measured(&hosts, "pile-streams").await;
