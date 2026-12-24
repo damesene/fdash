@@ -1,8 +1,11 @@
 //! No counterpart: the compiled forms of WebAssembly plugins (ADR-0042). V8 compiles while a plugin runs.
 
+mod files;
+mod refusal;
+
 use std::collections::HashMap;
 use std::fmt::{self, Write as _};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
@@ -10,18 +13,22 @@ use bytes::Bytes;
 use fdash_application::ports::{Logger, PluginHostSpec, ProcessLauncher};
 use fdash_contracts::CompiledPlugin;
 use fdash_domain::{DomainError, DomainErrorCode};
+use fdash_json::Json;
 use fdash_os::compiled_plugin::{CacheKey, FileKey};
 use sha2::{Digest as _, Sha256};
-use tokio::sync::OnceCell;
+use tokio::sync::{OnceCell, Semaphore};
 
 use super::compiler_process::compile;
 use super::random_bytes::random_bytes;
-use super::wasm_program::{WasmProgram, entry_file};
-use crate::server::StateFile;
-use crate::system::{error_code, run_blocking};
+use super::wasm_program::WasmProgram;
+use files::{Checked, Found, empty, look, read, write};
+pub(super) use refusal::CompileFailure;
+use refusal::Refusal;
 
 /// As wasmtime names such files.
 const EXTENSION: &str = "cwasm";
+/// How many plugins are compiled at one time: each may take gigabytes, and all processors.
+const MAX_COMPILERS: usize = 2;
 
 /// Who waits for a compiled plugin.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,7 +43,8 @@ pub enum CompileFor {
 #[async_trait]
 pub trait PluginCompiler: fmt::Debug + Send + Sync {
     /// The compiled form of the plugin's entry, made now unless it is there. Fails with `PLUGIN_ERROR` and
-    /// `details.reason: "loadFailed"`, as a plugin whose entry cannot be loaded.
+    /// `details.reason: "loadFailed"`, as a plugin whose entry cannot be loaded, or, when it is not the plugin's
+    /// fault, with `HOST_UNAVAILABLE`.
     async fn compiled(
         &self,
         plugin: &PluginHostSpec,
@@ -86,16 +94,16 @@ struct Shared {
     logger: Arc<dyn Logger>,
     key: CacheKey,
     emptied: OnceCell<()>,
+    compilers: Semaphore,
     /// One for each component that was asked for, so none is compiled twice at a time.
-    turns: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    components: Mutex<HashMap<String, Arc<tokio::sync::Mutex<Component>>>>,
 }
 
-/// What stands under the name of a component.
-enum Found {
-    Nothing,
-    Compiled,
-    /// Not what this process wrote.
-    Changed,
+/// What is known of a component.
+#[derive(Debug, Default)]
+struct Component {
+    checked: Option<Checked>,
+    refusal: Option<Refusal>,
 }
 
 impl CompiledPlugins {
@@ -116,7 +124,8 @@ impl CompiledPlugins {
             logger,
             key: CacheKey::new(random_bytes()),
             emptied: OnceCell::new(),
-            turns: Mutex::default(),
+            compilers: Semaphore::new(MAX_COMPILERS),
+            components: Mutex::default(),
         }))
     }
 }
@@ -144,32 +153,79 @@ impl Shared {
         plugin: &PluginHostSpec,
         purpose: CompileFor,
     ) -> Result<CompiledPlugin, DomainError> {
-        let failed = |why: String| not_loaded(&plugin.plugin_id, &why);
-        self.emptied.get_or_init(|| self.empty()).await;
-        let component = read(plugin).await.map_err(failed)?;
-        let name = self.name_of(&component);
-        let _turn = self.turn(&name).lock_owned().await;
-        let file = self.folder.join(&name);
-        let key = self.key.of_file(&name);
-        let fields = [("pluginId", plugin.plugin_id.as_str().into())];
-        let found = look(file.clone(), key.clone()).await.map_err(failed)?;
-        if !matches!(found, Found::Compiled) {
-            if matches!(found, Found::Changed) {
+        let id = plugin.plugin_id.as_str();
+        self.emptied
+            .get_or_init(|| empty(self.folder.clone()))
+            .await;
+        let source = read(plugin).await;
+        let source = source.map_err(|why| CompileFailure::Component(why).error(id))?;
+        let name = self.name_of(&source);
+        let mut component = self.component(&name).lock_owned().await;
+        if let Some(refusal) = component.refusal.as_ref().filter(|refusal| refusal.holds()) {
+            return Err(refusal.error(id));
+        }
+        component.refusal = None;
+        let made = self.made(id, &name, source, &mut component, purpose).await;
+        made.map_err(|failure| {
+            let error = failure.error(id);
+            component.refusal = Some(Refusal::new(failure));
+            error
+        })
+    }
+
+    /// Finds or makes the file of a component.
+    async fn made(
+        &self,
+        plugin_id: &str,
+        name: &str,
+        source: Bytes,
+        component: &mut Component,
+        purpose: CompileFor,
+    ) -> Result<CompiledPlugin, CompileFailure> {
+        let file = self.folder.join(name);
+        let key = self.key.of_file(name);
+        let fields = [("pluginId", plugin_id.into())];
+        let looked = look(file.clone(), key.clone(), component.checked).await;
+        let (found, checked) = looked.map_err(CompileFailure::Machine)?;
+        component.checked = checked;
+        match found {
+            Found::Compiled => {}
+            Found::Nothing => self.compile(source, &file, &key, purpose, fields).await?,
+            Found::Changed => {
                 let message =
                     "A compiled plugin was changed by another program; compiling it again";
                 self.logger.warn(message, fields.clone());
+                self.compile(source, &file, &key, purpose, fields).await?;
             }
-            let background = purpose == CompileFor::Later;
-            let compiled = compile(&*self.launcher, &self.executable, component, background);
-            let compiled = compiled.await.map_err(failed)?;
-            let written = write(file.clone(), key.clone(), compiled).await;
-            written.map_err(failed)?;
-            self.logger.info("Compiled a plugin", fields);
+            Found::Unreadable(code) => {
+                let message = "A compiled plugin cannot be read; compiling it again";
+                let [id] = fields.clone();
+                self.logger.warn(message, [id, ("code", code.into())]);
+                self.compile(source, &file, &key, purpose, fields).await?;
+            }
         }
         Ok(CompiledPlugin {
             file: (&*file.to_string_lossy()).into(),
             key: key.to_hex(),
         })
+    }
+
+    async fn compile(
+        &self,
+        source: Bytes,
+        file: &Path,
+        key: &FileKey,
+        purpose: CompileFor,
+        fields: [(&'static str, Json); 1],
+    ) -> Result<(), CompileFailure> {
+        // It is never closed.
+        let _one_of_few = self.compilers.acquire().await;
+        let background = purpose == CompileFor::Later;
+        let compiled = compile(&*self.launcher, &self.executable, source, background).await?;
+        let written = write(file.to_owned(), key.clone(), compiled).await;
+        written.map_err(CompileFailure::Machine)?;
+        self.logger.info("Compiled a plugin", fields);
+        Ok(())
     }
 
     fn name_of(&self, component: &[u8]) -> String {
@@ -184,75 +240,9 @@ impl Shared {
         format!("{text}.{EXTENSION}")
     }
 
-    fn turn(&self, name: &str) -> Arc<tokio::sync::Mutex<()>> {
-        let mut turns = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
-        Arc::clone(turns.entry(name.to_owned()).or_default())
-    }
-
-    /// A file that cannot be removed takes only space: without this run's key nothing loads it.
-    async fn empty(&self) {
-        let folder = self.folder.clone();
-        let emptied = run_blocking(move || {
-            remove_files(&folder);
-            Ok(())
-        });
-        drop(emptied.await);
-    }
-}
-
-fn not_loaded(plugin_id: &str, why: &str) -> DomainError {
-    let message = format!("The server entry failed to load: {why}");
-    DomainError::new(DomainErrorCode::PluginError, message).with_details([
-        ("pluginId", plugin_id.into()),
-        ("reason", "loadFailed".into()),
-    ])
-}
-
-/// Runs file work on a thread for it. Its errors are texts.
-async fn on_disk<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> Result<T, String> {
-    let done = run_blocking(move || Ok(work())).await;
-    done.map_err(|error| error.message)?
-}
-
-#[expect(clippy::disallowed_methods, reason = "runs in run_blocking")]
-async fn read(plugin: &PluginHostSpec) -> Result<Bytes, String> {
-    let file = entry_file(&plugin.location, &plugin.server_entry);
-    on_disk(move || match std::fs::read(file) {
-        Ok(component) => Ok(component.into()),
-        Err(error) => Err(format!("its file cannot be read ({})", error_code(&error))),
-    })
-    .await
-}
-
-#[expect(clippy::disallowed_methods, reason = "runs in run_blocking")]
-async fn look(file: PathBuf, key: FileKey) -> Result<Found, String> {
-    on_disk(move || {
-        Ok(match std::fs::read(file) {
-            Ok(bytes) if key.open(&bytes).is_some() => Found::Compiled,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Found::Nothing,
-            Ok(_) | Err(_) => Found::Changed,
-        })
-    })
-    .await
-}
-
-async fn write(file: PathBuf, key: FileKey, compiled: Vec<u8>) -> Result<(), String> {
-    on_disk(move || {
-        let sealed = [&key.seal(&compiled)[..], &compiled].concat();
-        let written = StateFile::new(file).replace(&sealed);
-        written.map_err(|error| {
-            let code = error_code(&error);
-            format!("its compiled form cannot be written ({code})")
-        })
-    })
-    .await
-}
-
-#[expect(clippy::disallowed_methods, reason = "runs in run_blocking")]
-fn remove_files(folder: &std::path::Path) {
-    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-        let _kept = std::fs::remove_file(entry.path());
+    fn component(&self, name: &str) -> Arc<tokio::sync::Mutex<Component>> {
+        let components = self.components.lock();
+        let mut components = components.unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(components.entry(name.to_owned()).or_default())
     }
 }

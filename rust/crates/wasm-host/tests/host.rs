@@ -8,6 +8,7 @@
 )]
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -39,16 +40,17 @@ struct Core {
     plugin: JoinHandle<Ended>,
 }
 
-/// The plugin's link when the core reads nothing.
+/// The plugin's link when the core reads nothing, with the bytes that wait in it.
 #[derive(Debug)]
-struct Unread(InMemoryTransport);
+struct Unread(InMemoryTransport, AtomicUsize);
 
 impl MessageTransport for Unread {
     fn send(&self, message: String) -> bool {
+        self.1.fetch_add(message.len(), Ordering::Relaxed);
         self.0.send(message)
     }
     fn waiting_bytes(&self) -> usize {
-        1 << 30
+        self.1.load(Ordering::Relaxed)
     }
     fn wait_until_sent(&self) -> bool {
         self.0.wait_until_sent()
@@ -274,6 +276,20 @@ fn a_cancelled_call_ends_its_wait() {
     );
 }
 
+/// It is told once: what it asks after that may be cleaning up.
+#[test]
+fn a_cancelled_call_can_clean_up() {
+    let core = Core::ready();
+    core.call("tasks.run", &task("clean-up", ""));
+    core.next_with("job.ask");
+    core.say(r#"{"jsonrpc":"2.0","method":"$/cancel","params":{"id":7}}"#);
+    let asked = core.next();
+    assert!(asked.contains(r#""method":"kv.set""#), "{asked}");
+    core.say(r#"{"jsonrpc":"2.0","id":2,"result":null}"#);
+    let answer = core.next();
+    assert!(answer.contains(r#""message":"Cancelled""#), "{answer}");
+}
+
 #[test]
 fn a_file_is_read_in_the_pieces_the_plugin_asks_for() {
     let core = Core::ready();
@@ -426,11 +442,14 @@ fn a_plugin_gets_no_more_memory_than_its_limit() {
     );
 }
 
+/// It would log 1 GB.
 #[test]
 fn a_plugin_that_floods_the_core_ends() {
-    let core = Core::start(MEMORY, test_plugin(), |link| Arc::new(Unread(link)));
+    let core = Core::start(MEMORY, test_plugin(), |link| {
+        Arc::new(Unread(link, AtomicUsize::new(0)))
+    });
     core.answer("lifecycle.hello", &hello("test"));
-    core.call("tasks.run", &task("hash", FILE));
+    core.call("commands.invoke", &command("pile-logs"));
     let reason = "the plugin sends messages faster than fdash reads them";
     assert_eq!(core.ended(), Ended::Trapped(reason.to_owned()));
 }

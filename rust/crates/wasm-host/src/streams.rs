@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use bytes::Bytes;
 use fdash_application::ports::{IncomingStream, MessageTransport, OutgoingStream};
 use fdash_contracts::plugin_runtime::{ErrorCode, PluginError};
-use tokio::sync::{Mutex as Turn, oneshot};
+use tokio::sync::{Mutex as Turn, Notify, oneshot};
 
 use crate::peer::failure;
 
@@ -17,8 +17,38 @@ const MAX_UNWANTED: usize = 1_024;
 const MAX_WRITING: usize = 1_024;
 
 /// A stream being read, and what of its last piece the plugin has not taken yet. Calls take turns.
-type Reading = Arc<Turn<(Box<dyn IncomingStream>, Bytes)>>;
-type Writing = Arc<Turn<Option<Box<dyn OutgoingStream>>>>;
+type Reading = Arc<InUse<(Box<dyn IncomingStream>, Bytes)>>;
+type Writing = Arc<InUse<Option<Box<dyn OutgoingStream>>>>;
+
+/// A stream that can be given up while a call waits for it.
+#[derive(Debug)]
+struct InUse<T> {
+    stream: Turn<T>,
+    given_up: Notify,
+}
+
+impl<T> InUse<T> {
+    fn new(stream: T) -> Arc<Self> {
+        let (stream, given_up) = (Turn::new(stream), Notify::new());
+        Arc::new(Self { stream, given_up })
+    }
+
+    /// Ends the calls that wait; the last of them drops the stream.
+    fn give_up(&self) {
+        self.given_up.notify_waiters();
+    }
+
+    async fn unless_given_up<R>(
+        &self,
+        work: impl Future<Output = Result<R, PluginError>>,
+    ) -> Result<R, PluginError> {
+        tokio::select! {
+            biased;
+            () = self.given_up.notified() => Err(failed("The stream was given up")),
+            done = work => done,
+        }
+    }
+}
 
 #[derive(Debug, Default)]
 struct State {
@@ -59,7 +89,7 @@ impl Streams {
         if state.unwanted.remove(&id) {
             return;
         }
-        let stream = Arc::new(Turn::new((stream, Bytes::new())));
+        let stream = InUse::new((stream, Bytes::new()));
         if let Some(awaited) = state.awaited.remove(&id) {
             // The plugin may have given up the read.
             let _heard = awaited.send(Arc::clone(&stream));
@@ -69,8 +99,19 @@ impl Streams {
 
     /// Up to `limit` bytes, at least one; none at the end.
     pub(crate) async fn read(&self, id: u32, limit: usize) -> Result<Bytes, PluginError> {
-        let stream = self.incoming(id).await?;
-        let mut stream = stream.lock().await;
+        let reading = self.incoming(id).await?;
+        reading
+            .unless_given_up(self.next_of(id, &reading, limit))
+            .await
+    }
+
+    async fn next_of(
+        &self,
+        id: u32,
+        reading: &InUse<(Box<dyn IncomingStream>, Bytes)>,
+        limit: usize,
+    ) -> Result<Bytes, PluginError> {
+        let mut stream = reading.stream.lock().await;
         let (source, rest) = &mut *stream;
         if rest.is_empty() {
             match source.next().await {
@@ -114,7 +155,9 @@ impl Streams {
     pub(crate) fn cancel(&self, id: u32) {
         let mut state = self.state();
         state.awaited.remove(&id);
-        if state.reading.remove(&id).is_none() && state.unwanted.len() < MAX_UNWANTED {
+        if let Some(stream) = state.reading.remove(&id) {
+            stream.give_up();
+        } else if state.unwanted.len() < MAX_UNWANTED {
             state.unwanted.insert(id);
         }
     }
@@ -127,7 +170,7 @@ impl Streams {
         }
         let stream = self.link.open_stream();
         let id = stream.id();
-        let stream = Arc::new(Turn::new(Some(stream)));
+        let stream = InUse::new(Some(stream));
         state.writing.insert(id, stream);
         Ok(id)
     }
@@ -141,17 +184,20 @@ impl Streams {
     }
 
     pub(crate) async fn write(&self, id: u32, data: Bytes) -> Result<(), PluginError> {
-        let stream = self.outgoing(id)?;
-        match &mut *stream.lock().await {
-            Some(stream) => stream.write(data).await.map_err(|error| failed(&error)),
-            None => Err(failed("The stream has ended")),
-        }
+        let writing = self.outgoing(id)?;
+        let write = async {
+            match &mut *writing.stream.lock().await {
+                Some(stream) => stream.write(data).await.map_err(|error| failed(&error)),
+                None => Err(failed("The stream has ended")),
+            }
+        };
+        writing.unless_given_up(write).await
     }
 
     pub(crate) async fn finish(&self, id: u32) -> Result<(), PluginError> {
         let stream = self.outgoing(id)?;
         self.state().writing.remove(&id);
-        let stream = stream.lock().await.take();
+        let stream = stream.stream.lock().await.take();
         match stream {
             Some(stream) => stream.end().await.map_err(|error| failed(&error)),
             None => Err(failed("The stream has ended")),
@@ -160,7 +206,9 @@ impl Streams {
 
     /// A stream dropped before its end fails for its reader.
     pub(crate) fn abort(&self, id: u32) {
-        self.state().writing.remove(&id);
+        if let Some(stream) = self.state().writing.remove(&id) {
+            stream.give_up();
+        }
     }
 }
 
@@ -190,6 +238,30 @@ mod tests {
         wanted.write(Bytes::from("kept")).await.unwrap();
         assert_eq!(streams.read(wanted.id(), 3).await.unwrap(), "kep");
         assert_eq!(streams.read(wanted.id(), 3).await.unwrap(), "t");
+    }
+
+    #[tokio::test]
+    async fn a_stream_given_up_ends_the_call_that_waits_for_it() {
+        let [(core, _unread), (plugin, mut arriving)] = transport_pair();
+        let streams = Streams::new(Arc::new(plugin));
+        let incoming = core.open_stream();
+        let Ok(LinkEvent::Stream(arrived)) = arriving.try_recv() else {
+            panic!("no stream");
+        };
+        streams.arrived(arrived);
+        let mut read = Box::pin(streams.read(incoming.id(), 1));
+        assert!((&mut read).now_or_never().is_none());
+        streams.cancel(incoming.id());
+        let given_up = read.now_or_never().expect("it ends").unwrap_err();
+        assert_eq!(given_up.code, ErrorCode::IoError);
+
+        // Nobody reads it, so it takes only so much.
+        let id = streams.open().unwrap();
+        let write = async { while streams.write(id, vec![0; 1 << 20].into()).await.is_ok() {} };
+        let mut write = Box::pin(write);
+        assert!((&mut write).now_or_never().is_none());
+        streams.abort(id);
+        assert!(write.now_or_never().is_some());
     }
 
     #[test]

@@ -21,10 +21,16 @@ pub const PLUGIN_RPC_ERRORS: &[(&str, i64)] = &[
 pub const PLUGIN_RPC_STREAM: &str = "$/stream";
 
 /// `CompiledPluginSchema`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct CompiledPlugin {
     pub file: WireText,
     pub key: String,
+}
+
+impl std::fmt::Debug for CompiledPlugin {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("CompiledPlugin(..)")
+    }
 }
 
 wire_object!(CompiledPlugin = COMPILED_PLUGIN_SCHEMA, [], {

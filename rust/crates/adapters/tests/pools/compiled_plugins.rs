@@ -9,8 +9,8 @@ use bytes::Bytes;
 use fdash_adapters::plugins::{CompileFor, CompiledPlugins, PluginCompiler as _};
 use fdash_application::plugins::PluginRuntime;
 use fdash_application::ports::{
-    ExitStatus, IncomingStream, KillSignal, LinkEvent, PluginHostSpec, ProcessLauncher,
-    ProcessSpec, Program, StartedProcess,
+    ExitStatus, HOST_UNAVAILABLE, IncomingStream, KillSignal, LinkEvent, PluginHostSpec,
+    ProcessLauncher, ProcessSpec, Program, StartedProcess,
 };
 use fdash_application::testing::{Recording, RecordingLogger};
 use fdash_contracts::CompiledPlugin;
@@ -170,12 +170,26 @@ fn content(compiled: &CompiledPlugin) -> Option<Vec<u8>> {
     key.open(&bytes).map(<[u8]>::to_vec)
 }
 
+/// What the plugin is told to be the matter with it.
 fn message_of(result: Result<CompiledPlugin, DomainError>) -> String {
+    message(result, DomainErrorCode::PluginError, "loadFailed")
+}
+
+/// What is the matter with the machine.
+fn trouble_of(result: Result<CompiledPlugin, DomainError>) -> String {
+    message(result, DomainErrorCode::IoError, HOST_UNAVAILABLE)
+}
+
+fn message(
+    result: Result<CompiledPlugin, DomainError>,
+    code: DomainErrorCode,
+    reason: &str,
+) -> String {
     let error = result.expect_err("it fails");
-    assert_eq!(error.code, DomainErrorCode::PluginError);
+    assert_eq!(error.code, code);
     let details = error.details.expect("details");
-    let reason = details.get("reason").expect("a reason").to_text();
-    assert_eq!(reason, r#""loadFailed""#);
+    let told = details.get("reason").expect("a reason").to_text();
+    assert_eq!(told, format!("\"{reason}\""));
     error.message
 }
 
@@ -196,6 +210,8 @@ async fn a_component_is_compiled_once_whoever_asks() {
     assert_eq!(spec.program, Program::Executable("/app/fdash".to_owned()));
     assert_eq!(spec.args, ["--fdash-compile-plugin"]);
     assert_eq!(spec.env, []);
+
+    assert_eq!(format!("{first:?}"), "CompiledPlugin(..)");
 
     let other = setup.plugin("b");
     let other = setup.plugins.compiled(&other, CompileFor::Later).await;
@@ -275,15 +291,62 @@ async fn a_changed_plugin_is_another_component() {
     );
 }
 
-#[tokio::test]
-async fn a_compiler_that_crashes_fails_this_try_only() {
+/// The system may have ended it for lack of memory.
+#[tokio::test(start_paused = true)]
+async fn a_compiler_that_crashes_is_tried_again_after_a_minute() {
     let setup = Setup::new(Compiler::Crashes);
-    assert_eq!(
-        message_of(setup.compiled("a").await),
-        "The server entry failed to load: The compiler crashed (exit code 134)"
-    );
+    let crashed = "fdash could not compile the plugin: The compiler crashed (exit code 134)";
+    assert_eq!(trouble_of(setup.compiled("a").await), crashed);
     *setup.launcher.compiler.lock().expect("no panic") = Compiler::Works;
+    assert_eq!(
+        trouble_of(setup.compiled("a").await),
+        format!("{crashed}. It is not tried again within a minute")
+    );
+    assert_eq!(setup.compiled_times(), 1);
+    tokio::time::advance(Duration::from_mins(1)).await;
     assert!(content(&setup.compiled("a").await.expect("it compiles")).is_some());
+}
+
+/// A folder in the place of the file refuses the write as a full disk does.
+#[tokio::test(start_paused = true)]
+async fn a_compiled_form_that_cannot_be_written_is_not_the_fault_of_the_plugin() {
+    let setup = Setup::new(Compiler::Works);
+    let first = setup.compiled("a").await.expect("it compiles");
+    fs::remove_file(file(&first)).expect("a file");
+    fs::create_dir(file(&first)).expect("a folder");
+    fs::write(file(&first).join("in the way"), "").expect("a file");
+    let trouble = trouble_of(setup.compiled("a").await);
+    let expected = "fdash could not compile the plugin: its compiled form cannot be written (";
+    assert!(trouble.starts_with(expected), "{trouble}");
+    assert!(!setup.messages().contains(&AGAIN.to_owned()));
+    fs::remove_dir_all(file(&first)).expect("a folder");
+    tokio::time::advance(Duration::from_mins(1)).await;
+    setup.compiled("a").await.expect("it compiles");
+}
+
+/// The whole file is read again only when it changed; the process that loads it checks it anyway.
+#[tokio::test(start_paused = true)]
+async fn an_unchanged_file_is_not_read_again() {
+    let setup = Setup::new(Compiler::Works);
+    let first = setup.compiled("a").await.expect("it compiles");
+    for _ in 0..2 {
+        tokio::time::advance(Duration::from_secs(3)).await;
+        setup.compiled("a").await.expect("it is there");
+    }
+    let path = file(&first);
+    let modified = fs::metadata(&path).and_then(|about| about.modified());
+    let mut bytes = fs::read(&path).expect("a file");
+    *bytes.last_mut().expect("bytes") ^= 1;
+    fs::write(&path, &bytes).expect("a file");
+    let changed = fs::File::options().write(true).open(&path);
+    let changed = changed.expect("a file");
+    changed
+        .set_modified(modified.expect("a time"))
+        .expect("the time of before");
+    drop(changed);
+    setup.compiled("a").await.expect("it looks the same");
+    assert_eq!(setup.compiled_times(), 1);
+    assert_eq!(content(&first), None);
 }
 
 #[tokio::test]
@@ -293,6 +356,14 @@ async fn a_component_that_is_none_is_told_to_the_caller() {
         message_of(setup.compiled("a").await),
         "The server entry failed to load: no component"
     );
+    let again = message_of(setup.compiled("a").await);
+    let expected = "The server entry failed to load: no component. It is not tried again until the plugin changes or fdash restarts";
+    assert_eq!(again, expected);
+    assert_eq!(setup.compiled_times(), 1);
+    *setup.launcher.compiler.lock().expect("no panic") = Compiler::Works;
+    let entry = setup.folder.path().join("a/dist/server.wasm");
+    fs::write(entry, "a component").expect("a file");
+    setup.compiled("a").await.expect("it compiles");
 }
 
 #[tokio::test(start_paused = true)]
@@ -306,6 +377,8 @@ async fn a_compiler_that_hangs_is_killed() {
     assert!(start.elapsed() >= Duration::from_mins(5));
     let process = setup.launcher.launcher.processes.all().remove(0);
     assert_eq!(process.signals.all(), [KillSignal::Kill]);
+    assert!(message_of(setup.compiled("a").await).contains("not tried again"));
+    assert_eq!(setup.compiled_times(), 1);
 }
 
 /// Waits for what another task does.

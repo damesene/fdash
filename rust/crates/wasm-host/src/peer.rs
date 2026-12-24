@@ -63,8 +63,8 @@ struct State {
     pending: HashMap<u64, Pending>,
     /// Calls of the core that are not answered yet.
     running: HashSet<u64>,
-    /// Those of them that nobody waits for any more.
-    cancelled: HashSet<u64>,
+    /// Those of them that nobody waits for any more and whose plugin has not been told yet.
+    untold: HashSet<u64>,
 }
 
 /// The plugin's side of the runtime interface on the process link (ADR-0023): JSON-RPC 2.0 with named
@@ -156,18 +156,22 @@ impl Peer {
         Received::Call(GuestCall { id, method, params })
     }
 
-    /// Nobody waits for the answer of call `id`: what it asked the core ends at once.
+    /// Nobody waits for the answer of call `id`. A component has no other way to learn that than a request that
+    /// fails: what it asks now, or else the next thing. After that it is served as before, for what it has to clean up.
     fn cancel(&self, id: u64) {
         let ended: Vec<Pending> = {
             let mut state = self.state();
             if !state.running.contains(&id) {
                 return;
             }
-            state.cancelled.insert(id);
             let ended = state
                 .pending
                 .extract_if(|_, request| request.acts_for == Some(id));
-            ended.map(|(_, request)| request).collect()
+            let ended: Vec<_> = ended.map(|(_, request)| request).collect();
+            if ended.is_empty() {
+                state.untold.insert(id);
+            }
+            ended
         };
         for request in ended {
             // The plugin may have given up the wait.
@@ -199,7 +203,7 @@ impl Peer {
         {
             let mut state = self.state();
             state.running.remove(&id);
-            state.cancelled.remove(&id);
+            state.untold.remove(&id);
         }
         match answer {
             Ok(result) if schema.accepts(&result) => {
@@ -237,7 +241,7 @@ impl Peer {
             .send(PluginRpcNotification { method, params }.to_json_text());
     }
 
-    /// Asks the core. The end of the call it is for ends the wait.
+    /// Asks the core. A cancel of the call it is for ends the wait.
     pub(crate) async fn request(
         &self,
         method: &'static RuntimeMethod,
@@ -249,7 +253,7 @@ impl Peer {
         let (answer, answered) = oneshot::channel();
         let id = {
             let mut state = self.state();
-            if acts_for.is_some_and(|call| state.cancelled.contains(&call)) {
+            if acts_for.is_some_and(|call| state.untold.remove(&call)) {
                 return cancelled();
             }
             state.last_id = state.last_id.checked_add(1).unwrap_or(1);
@@ -286,4 +290,35 @@ fn error_of(error: PluginRpcFailureError) -> PluginError {
     let data = error.data.filter(|_| error.code == rpc_codes::PLUGIN_ERROR);
     data.and_then(|data| PluginError::parse(data).ok())
         .unwrap_or_else(|| failure(ErrorCode::PluginError, error.message))
+}
+
+#[cfg(test)]
+mod tests {
+    use fdash_application::testing::transport_pair;
+    use futures_util::FutureExt as _;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn a_cancelled_call_that_asks_nothing_is_told_by_its_next_request() {
+        let [_core, (plugin, _)] = transport_pair();
+        let peer = Peer::new(Arc::new(plugin));
+        let say = |text: &str| peer.receive(Json::parse(text).unwrap());
+        let call = r#"{"id":7,"caller":{"userId":"owner","displayName":"Owner"}}"#;
+        let request = r#"{"taskId":"a","input":null}"#;
+        let called = say(&format!(
+            r#"{{"jsonrpc":"2.0","id":7,"method":"tasks.run","params":{{"call":{call},"request":{request}}}}}"#
+        ));
+        assert!(matches!(called, Received::Call(_)), "{called:?}");
+        say(r#"{"jsonrpc":"2.0","method":"$/cancel","params":{"id":7}}"#);
+        let method = &fdash_contracts::plugin_runtime::HOST_METHODS[0];
+        let asks = |call: i64| {
+            let call = Json::Number(fdash_json::from_integer(call));
+            peer.request(method, [("call", call)].into_iter().collect())
+        };
+        assert!(asks(8).now_or_never().is_none(), "another call goes on");
+        let told = asks(7).now_or_never().expect("it is told").unwrap_err();
+        assert_eq!(told.code, ErrorCode::Cancelled);
+        assert!(asks(7).now_or_never().is_none(), "it can clean up");
+    }
 }

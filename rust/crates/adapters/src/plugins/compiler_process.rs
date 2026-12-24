@@ -9,7 +9,10 @@ use fdash_application::ports::{
     ProcessSpec, Program, StartedProcess,
 };
 use fdash_contracts::{CompileAnswer, CompileRequest, Contract as _, Wire as _};
+use fdash_os::compiled_plugin::SEAL_BYTES;
 use tokio::time::timeout;
+
+use super::compiled_plugins::CompileFailure::{self, Component, Machine};
 
 /// The argument that makes the core's executable a compiler.
 pub const COMPILER_ARGUMENT: &str = "--fdash-compile-plugin";
@@ -30,29 +33,33 @@ impl Drop for Ending {
     }
 }
 
-/// Compiles a component in a process of its own, which gets it over its link and has no other input. Fails
-/// with a text for the plugin's author.
+/// Compiles a component in a process of its own, which gets it over its link and has no other input. Before the
+/// compiled bytes there is room for their seal.
 pub(super) async fn compile(
     launcher: &dyn ProcessLauncher,
     executable: &str,
     component: Bytes,
     background: bool,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>, CompileFailure> {
     let started = launcher.spawn(&ProcessSpec {
         program: Program::Executable(executable.to_owned()),
         args: vec![COMPILER_ARGUMENT.to_owned()],
         env: Vec::new(),
         same_group: false,
     });
-    let StartedProcess { process, events } =
-        started.map_err(|error| format!("The compiler could not be started: {}", error.message))?;
+    let StartedProcess { process, events } = started.map_err(|error| {
+        Machine(format!(
+            "The compiler could not be started: {}",
+            error.message
+        ))
+    })?;
     let _ending = Ending(Arc::clone(&process));
     let answer = async {
         ask(&*process, component, background).await;
         answer(events).await
     };
     let in_time = timeout(COMPILE_LIMIT, answer).await;
-    in_time.unwrap_or_else(|_| Err("The compiler did not finish in time".to_owned()))
+    in_time.unwrap_or_else(|_| Err(Component("The compiler did not finish in time".to_owned())))
 }
 
 /// Fails only with the link; then the answer says how the process ended.
@@ -72,20 +79,20 @@ async fn ask(process: &dyn ManagedProcess, mut component: Bytes, background: boo
     let _closed = stream.end().await;
 }
 
-async fn answer(mut events: LinkEvents) -> Result<Vec<u8>, String> {
+async fn answer(mut events: LinkEvents) -> Result<Vec<u8>, CompileFailure> {
     let (mut named, mut stream) = (None, None);
     loop {
         match events.recv().await {
             Some(LinkEvent::Message(message, ..)) => match CompileAnswer::parse(message) {
                 Ok(CompileAnswer::Compiled(compiled)) => named = Some(compiled.stream),
                 Ok(CompileAnswer::Failed(failed)) => {
-                    return Err(failed.reason.to_string_lossy().into_owned());
+                    return Err(Component(failed.reason.to_string_lossy().into_owned()));
                 }
-                Err(_) => return Err("The compiler answered something else".to_owned()),
+                Err(_) => return Err(Machine("The compiler answered something else".to_owned())),
             },
             Some(LinkEvent::Stream(arrived)) => stream = Some(arrived),
             Some(LinkEvent::Invalid(problem)) => {
-                return Err(format!("The compiler broke its link: {problem}"));
+                return Err(Machine(format!("The compiler broke its link: {problem}")));
             }
             // How it ended follows.
             Some(LinkEvent::Disconnected) => {}
@@ -98,21 +105,21 @@ async fn answer(mut events: LinkEvents) -> Result<Vec<u8>, String> {
     }
 }
 
-fn ended(status: &ExitStatus) -> String {
+fn ended(status: &ExitStatus) -> CompileFailure {
     let how = match status {
         ExitStatus::Code(code) => format!("exit code {code}"),
         ExitStatus::Signal(signal) => signal.clone(),
         ExitStatus::Unknown => "for an unknown reason".to_owned(),
     };
-    format!("The compiler crashed ({how})")
+    Machine(format!("The compiler crashed ({how})"))
 }
 
-async fn read(mut stream: Box<dyn IncomingStream>) -> Result<Vec<u8>, String> {
-    let mut compiled = Vec::new();
+async fn read(mut stream: Box<dyn IncomingStream>) -> Result<Vec<u8>, CompileFailure> {
+    let mut compiled = vec![0; SEAL_BYTES];
     while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|error| format!("The compiler crashed ({error})"))?;
+        let chunk = chunk.map_err(|error| Machine(format!("The compiler crashed ({error})")))?;
         if compiled.len() + chunk.len() > MAX_COMPILED_BYTES {
-            return Err("The compiled plugin is too large".to_owned());
+            return Err(Component("The compiled plugin is too large".to_owned()));
         }
         compiled.extend_from_slice(&chunk);
     }

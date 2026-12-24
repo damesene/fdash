@@ -5,11 +5,13 @@
 //! HMAC-SHA256 of its bytes, with a key that only the running server has and gives to the plugin's process.
 
 use std::fmt::{self, Write as _};
+use std::io::{self, Read};
 
 use hmac::{Hmac, KeyInit as _, Mac as _};
 use sha2::Sha256;
 
-const MAC_BYTES: usize = 32;
+/// What stands in the file before the compiled bytes.
+pub const SEAL_BYTES: usize = 32;
 const KEY_BYTES: usize = 32;
 
 /// The key of one run of the server.
@@ -78,16 +80,34 @@ impl FileKey {
     }
 
     /// What stands in the file before the compiled bytes.
-    pub fn seal(&self, compiled: &[u8]) -> [u8; MAC_BYTES] {
+    pub fn seal(&self, compiled: &[u8]) -> [u8; SEAL_BYTES] {
         let mac = hmac(&self.0).chain_update(compiled);
         mac.finalize().into_bytes().into()
     }
 
     /// The compiled bytes of a file; `None` when a holder of the key did not write exactly these.
     pub fn open<'file>(&self, file: &'file [u8]) -> Option<&'file [u8]> {
-        let (seal, compiled) = file.split_at_checked(MAC_BYTES)?;
+        let (seal, compiled) = file.split_at_checked(SEAL_BYTES)?;
         let mac = hmac(&self.0).chain_update(compiled);
         mac.verify_slice(seal).is_ok().then_some(compiled)
+    }
+
+    /// Whether a holder of the key wrote exactly this file. It is read in pieces.
+    pub fn is_of(&self, mut file: impl Read) -> io::Result<bool> {
+        let mut seal = [0; SEAL_BYTES];
+        match file.read_exact(&mut seal) {
+            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(false),
+            read => read?,
+        }
+        let mut mac = hmac(&self.0);
+        let mut piece = vec![0; 64 << 10];
+        loop {
+            let read = file.read(&mut piece)?;
+            match piece.get(..read) {
+                Some([]) | None => return Ok(mac.verify_slice(&seal).is_ok()),
+                Some(piece) => mac.update(piece),
+            }
+        }
     }
 }
 
@@ -120,6 +140,8 @@ mod tests {
         let mut file = key.seal(b"code").to_vec();
         file.extend(b"code");
         assert_eq!(key.open(&file), Some(&b"code"[..]));
+        assert!(key.is_of(&*file).unwrap());
+        assert!(!cache.of_file("b").is_of(&*file).unwrap());
         assert_eq!(cache.of_file("b").open(&file), None);
         let later = CacheKey::new([8; KEY_BYTES]);
         assert_eq!(later.of_file("a").open(&file), None);
@@ -128,6 +150,8 @@ mod tests {
             damaged[at] ^= 1;
             assert_eq!(key.open(&damaged), None, "byte {at}");
             assert_eq!(key.open(&file[..at]), None, "{at} bytes");
+            assert!(!key.is_of(&*damaged).unwrap());
+            assert!(!key.is_of(&file[..at]).unwrap());
         }
     }
 

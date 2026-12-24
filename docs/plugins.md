@@ -739,8 +739,12 @@ The template's `npm run package` packs it like any file under `dist/`.
 - A trap (a Rust panic, `unreachable`, out-of-bounds memory) ends the plugin process: fdash counts
   it as a crash, restarts the host after a backoff and disables the plugin after repeated crashes,
   and a task fails with reason `crashed`. Return errors instead of panicking.
-- Cancellation arrives as `cancelled` errors of host calls; a long computation without host calls
+- Cancellation arrives as `cancelled` errors of host calls: of those that wait, or else of the next one. In the Rust
+  core later calls are served again, so that you can clean up. A long computation without host calls
   is ended by the call timeout or the job's cancel, which kills the process.
+- In the Rust core a plugin may pass at most 64 MB in one call and in all calls that wait together, have 10,000 calls
+  waiting and write 1,024 streams at a time. More calls or bytes end its process as a crash. Write a large result in
+  pieces of about 1 MB and wait for each.
 - Loading a component takes about half a second and a Wasm plugin process uses about 110 MB of
   memory, against about 40 MB for a JavaScript plugin, because fdash generates the component's
   JavaScript bindings when the process starts (ADR-0037). The Rust core needs neither: it compiles the

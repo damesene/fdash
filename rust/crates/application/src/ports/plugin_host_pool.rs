@@ -72,6 +72,10 @@ pub enum PluginHostEvent {
 /// Called for every event, in order. It must not wait.
 pub type PluginHostListener = Arc<dyn Fn(PluginHostEvent) + Send + Sync>;
 
+/// `details.reason` of an activation that failed for a reason that is not the plugin's: no room on the disk, no memory.
+/// It does not count as a failure of the plugin.
+pub const HOST_UNAVAILABLE: &str = "unavailable";
+
 /// Starts, calls and releases plugin hosts. Process mechanics only: when to activate, idle shutdown,
 /// crash counting, backoff, capability checks and auto-disable belong to the application's
 /// `PluginHostCoordinator` (ADR-0011, mirroring `JobCoordinator` and `WorkerPool` in ADR-0007).

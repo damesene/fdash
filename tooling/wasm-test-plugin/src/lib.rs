@@ -31,6 +31,7 @@ use fdash::plugin::types::{
     CallInfo, ColumnKind, ConflictPolicy, ErrorCode, MkdirOp, MountStep, Operation, PathSegment, Plan,
     PluginError, Report, ReportColumn, VfsPath,
 };
+use fdash::plugin::log::{self, LogLevel};
 use fdash::plugin::{bytes, files};
 use serde_json::{Value, json};
 use std::cell::Cell;
@@ -87,6 +88,15 @@ fn pile_reads() -> ! {
     let result = result_area();
     for stream in 0..1_000_000 {
         unsafe { begin_read(1_000 + stream, 1, result.as_mut_ptr().cast()) };
+    }
+    hang()
+}
+
+/// 1 GB of log.
+fn pile_logs() -> ! {
+    let line = "x".repeat(1 << 20);
+    for _ in 0..1_024 {
+        log::write(LogLevel::Info, &line, None);
     }
     hang()
 }
@@ -201,6 +211,7 @@ impl commands::Guest for Plugin {
             "hog" => hog(),
             "pile-writes" => pile_writes(bytes::open(call.id).await?),
             "pile-reads" => pile_reads(),
+            "pile-logs" => pile_logs(),
             "pile-streams" => Ok(Action::ShowMessage(Message {
                 level: MessageLevel::Info,
                 text: format!("opened {}", pile_streams(call.id)),
@@ -340,6 +351,11 @@ impl tasks::Guest for Plugin {
                 Ok(TaskResult { plan: Some(mkdir_plan("Create from-task", path)), report: None })
             }
             "ask" => ask(&call).await,
+            "clean-up" => {
+                let answered = ask(&call).await;
+                kv::set(call.id, KvScope::User, "asked".into(), "false".into()).await?;
+                answered
+            }
             "kv" => count_runs(&call).await,
             "crash" => panic!("crash requested"),
             "hang" => hang(),

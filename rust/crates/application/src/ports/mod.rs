@@ -70,8 +70,8 @@ pub use plugin_guest::{
     Render, StatMount,
 };
 pub use plugin_host_pool::{
-    PluginHelloAnswer, PluginHostCall, PluginHostEvent, PluginHostExitReason, PluginHostListener,
-    PluginHostPool, PluginHostSpec,
+    HOST_UNAVAILABLE, PluginHelloAnswer, PluginHostCall, PluginHostEvent, PluginHostExitReason,
+    PluginHostListener, PluginHostPool, PluginHostSpec,
 };
 pub use plugin_kv_store::{PluginKvScope, PluginKvStore};
 pub use plugin_package_manager::{

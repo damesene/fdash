@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use fdash_application::plugins::{PluginAdmin as _, PluginHosts as _};
 use fdash_application::ports::{
-    DisabledBy, OpenMount, PluginGuestCall, PluginHelloAnswer, PluginHostExitReason,
-    PluginRegistry as _, Render, TaskSpawner as _,
+    DisabledBy, HOST_UNAVAILABLE, OpenMount, PluginGuestCall, PluginHelloAnswer,
+    PluginHostExitReason, PluginRegistry as _, Render, TaskSpawner as _,
 };
 use fdash_application::testing::{
     FakePluginHostPool, default_answer, discovered, test_manifest, timed_out,
@@ -343,6 +343,20 @@ fn counts_a_failed_activation_once_and_backs_off() {
     greet(&hosts, Err(load_failed()));
     hosts.run_call().unwrap_err();
     assert_eq!(retry_after(&hosts.run_call()), Some(1_000.0));
+}
+
+/// A full disk is not the plugin's fault.
+#[test]
+fn an_activation_the_machine_prevents_is_no_failure() {
+    let Setup { hosts, .. } = setup();
+    let unavailable = DomainError::new(DomainErrorCode::IoError, "No space left")
+        .with_details([("reason", HOST_UNAVAILABLE.into())]);
+    greet(&hosts, Err(unavailable.clone()));
+    for _ in 0..5 {
+        assert_eq!(hosts.run_call().unwrap_err(), unavailable);
+    }
+    greet(&hosts, Ok(FakePluginHostPool::accepted()));
+    hosts.run_call().unwrap();
 }
 
 #[test]

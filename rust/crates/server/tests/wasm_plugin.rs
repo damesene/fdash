@@ -24,9 +24,10 @@ use fdash_application::ports::{
 use fdash_application::testing::{
     InMemoryPluginKvStore, InMemoryPluginSettingsRepository, Recording, RecordingLogger,
 };
-use fdash_contracts::CompiledPlugin;
+use fdash_contracts::{CompileRequest, CompiledPlugin, Wire as _};
 use fdash_domain::{DomainError, UserIdentity};
 use fdash_json::{Json, WireText};
+use fdash_os::process::resident_bytes;
 use tempfile::TempDir;
 
 struct Hosts {
@@ -221,11 +222,34 @@ async fn assert_ends_with_its_link(mut started: StartedProcess) {
     );
 }
 
-/// As the compiler of a server that is killed does.
+/// As the compiler of a server that is killed does, before its work and in the middle of it.
 #[tokio::test]
 async fn a_compiler_ends_with_its_link() {
     let args = vec![COMPILER_ARGUMENT.to_owned()];
+    let started = launcher().spawn(&process(args.clone())).expect("it starts");
+    assert_ends_with_its_link(started).await;
+
     let started = launcher().spawn(&process(args)).expect("it starts");
+    let mut stream = started.process.open_stream();
+    let request = CompileRequest {
+        stream: stream.id().into(),
+        background: false,
+    };
+    started.process.send(request.to_json_text());
+    let plugin = plugin();
+    let component = std::fs::read(Path::new(&plugin.location).join(&plugin.server_entry));
+    // Compiling takes many times this.
+    let memory = || resident_bytes(started.process.pid()).unwrap_or(0);
+    let before = memory();
+    stream
+        .write(component.expect("a file").into())
+        .await
+        .expect("a link");
+    stream.end().await.expect("a link");
+    while memory() < before + (8 << 20) {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    // The next event is the end of the link, so there was no answer yet.
     assert_ends_with_its_link(started).await;
 }
 

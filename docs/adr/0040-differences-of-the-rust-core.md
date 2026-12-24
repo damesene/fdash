@@ -120,7 +120,13 @@ that is not in this list is a bug.
     is not changed, because it is to be removed.
 25. **WebAssembly plugins run in wasmtime** (ADR-0042), in a process of the server's own executable, not in Node. They
     are compiled once per start of the server in a further process, so a job may wait for that before it starts, and it
-    fails when its plugin does not compile. `plugins.maxWasmMegabytes` limits the memory of a plugin.
+    fails when its plugin does not compile. The first call may wait for the compiler too, up to five minutes that do not
+    count against the time limit of the call. `plugins.maxWasmMegabytes` limits the memory of a plugin. One that passes
+    more than 64 MB in calls that wait, or is more than 64 MiB of messages ahead of the core, is ended as crashed.
+    `$/cancel` ends what the cancelled call asks the core at that moment, or else its next request; Node ends neither.
+    A text with half a surrogate pair is refused as invalid instead of being changed.
+22. **Only the last of a plugin's overlapping activations starts a host**, and none does when the plugin was stopped
+    meanwhile. In Node both would, and the first would run until the server ends.
 
 ## Alternatives considered
 
