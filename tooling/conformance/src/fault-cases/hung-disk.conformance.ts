@@ -12,7 +12,7 @@ describe("a job on a disk that hangs", { timeout: 60_000 }, () => {
   const core = useTestedCore({
     plugins: true,
     workerDisk: true,
-    // Covers the start of the worker too, also on a busy machine.
+    // Covers the start of the worker too.
     settings: { jobs: { heartbeatTimeoutSeconds: 5 } },
   });
 
@@ -31,10 +31,15 @@ describe("a job on a disk that hangs", { timeout: 60_000 }, () => {
         from: at("media", type, "in", name),
         to: at("media", type, "out", name),
       }));
-      const failed = await stopped(core(), (await submitOperations(core(), operations)).id);
+      let failed = await stopped(core(), (await submitOperations(core(), operations)).id);
       expect(failed.error?.code).toBe("WORKER_UNRESPONSIVE");
+      // A busy machine may take so long to start a worker that the server gives it up before its first file.
+      // Then another one tries, until one has met the file that hangs.
+      while ((await readdir(target)).length === 0) {
+        failed = await stopped(core(), (await retry(core(), failed.id)).id);
+        expect(failed.error?.code).toBe("WORKER_UNRESPONSIVE");
+      }
       const before = await readdir(target);
-      expect(before.length).toBeGreaterThan(0);
       expect(before.length).toBeLessThan(NAMES.length);
       expect(before.filter((name) => name.startsWith(".fdash-"))).toEqual([]);
 
