@@ -1,0 +1,48 @@
+//! Counterpart of `packages/adapters-node/src/persistence/sqlite/left-files.ts`: the table of temporary
+//! files that ended jobs could not remove yet.
+
+use fdash_application::ports::LeftFiles;
+use fdash_domain::{JobId, VfsPath};
+use rusqlite::Connection;
+
+pub(super) fn save_left_files(connection: &Connection, left: &LeftFiles) -> rusqlite::Result<()> {
+    let mut insert = connection
+        .prepare_cached("INSERT OR IGNORE INTO job_left_files (job_id, path) VALUES (?1, ?2)")?;
+    for file in &left.files {
+        insert.execute([left.job_id.as_str(), &file.to_string()])?;
+    }
+    Ok(())
+}
+
+/// A path or an id that cannot be read is left out: nothing could be removed for it.
+pub(super) fn read_left_files(connection: &Connection) -> rusqlite::Result<Vec<LeftFiles>> {
+    let mut select = connection
+        .prepare_cached("SELECT job_id, path FROM job_left_files ORDER BY job_id, path")?;
+    let rows = select.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    let mut jobs: Vec<LeftFiles> = Vec::new();
+    for row in rows {
+        let (job_id, path): (String, String) = row?;
+        let (Ok(job_id), Ok(path)) = (JobId::parse(&job_id), VfsPath::parse_text(&path)) else {
+            continue;
+        };
+        match jobs.last_mut().filter(|job| job.job_id == job_id) {
+            Some(job) => job.files.push(path),
+            None => jobs.push(LeftFiles {
+                job_id,
+                files: vec![path],
+            }),
+        }
+    }
+    Ok(jobs)
+}
+
+pub(super) fn forget_left_files(
+    connection: &Connection,
+    job_ids: &[JobId],
+) -> rusqlite::Result<()> {
+    let mut remove = connection.prepare_cached("DELETE FROM job_left_files WHERE job_id = ?1")?;
+    for id in job_ids {
+        remove.execute([id.as_str()])?;
+    }
+    Ok(())
+}
