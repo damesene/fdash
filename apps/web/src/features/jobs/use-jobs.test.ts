@@ -1,7 +1,7 @@
 import type { JobDto } from "@fdash-app/contracts";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { applySignal, jobsQueryKey, rememberJob } from "./use-jobs.ts";
+import { applySignal, jobsQueryKey, rememberJob, rememberStarted } from "./use-jobs.ts";
 
 const job = (id: string, status: JobDto["status"]): JobDto => ({
   id,
@@ -105,6 +105,21 @@ describe("live job state", () => {
       ["a", "running"],
       ["c", "succeeded"],
     ]);
+  });
+
+  it("announces the start of a job a reply returned, but not once the job is known to have ended", () => {
+    const { queryClient } = setup();
+    const announced: string[] = [];
+    const started = (id: string) =>
+      rememberStarted(queryClient, job(id, "running"), () => announced.push(id));
+    started("c");
+    applySignal(queryClient, {
+      type: "event",
+      message: { seq: 1, type: "job.updated", version: 7, payload: { job: job("d", "succeeded") } },
+    });
+    // Its reply is read only after the event that it ended.
+    started("d");
+    expect(announced).toEqual(["c"]);
   });
 
   it("replaces a listed job waiting for Start with the reply that started it, in place", () => {
