@@ -55,6 +55,12 @@ that is not in this list is a bug.
 9. **The version of Unicode** is that of the compiler (18 in Rust 1.100), not of ICU in Node (17 in Node
    26). Letters and marks new in it are lower-cased and split into words by the Rust core only. Every
    character of Unicode 17 is treated alike (compared one by one on 2026-12-24).
+10. **Processes are read from the system itself**, not from `ps` and `tasklist`: their list, their
+    command lines and their resident memory. A leftover worker is killed only while its id still belongs
+    to the process that was found: Windows and Linux hold a handle of it. Before Linux 6.9 a process
+    group can only be signalled by its number, so a tiny gap between the last look and the signal stays.
+11. **A child process has no console on Windows**, not even a hidden one, which Node makes for the child of a
+    process that has none itself.
 
 ## Alternatives considered
 
