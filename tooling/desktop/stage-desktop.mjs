@@ -33,9 +33,14 @@ const coreVersion = JSON.parse(readFileSync("package.json", "utf8")).version;
 const out = await emptyOutputFolder(positionals[0], resolve("."));
 execFileSync(
   process.execPath,
-  ["tooling/docker/stage-runtime.mjs", join(out, "core"), "--desktop", "--core-version", coreVersion].concat(
-    rustCore === undefined ? [] : ["--rust-core", rustCore],
-  ),
+  [
+    "tooling/docker/stage-runtime.mjs",
+    join(out, "core"),
+    "--desktop",
+    "--without-source-maps",
+    "--core-version",
+    coreVersion,
+  ].concat(rustCore === undefined ? [] : ["--rust-core", rustCore]),
   { stdio: "inherit" },
 );
 mkdirSync(join(out, "app"), { recursive: true });

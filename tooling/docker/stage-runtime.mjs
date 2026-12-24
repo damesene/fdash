@@ -10,13 +10,16 @@
 //   static web bundle and the built-in plugins (manifest, built `dist/`, icons; no sources);
 // - the licence texts, those of the bundled npm packages in THIRD-PARTY-LICENSES.md (ADR-0030).
 //
+// `--without-source-maps` leaves those of the web bundle out (the desktop app; docs/releasing.md "Source map
+// of the web app").
+//
 // Run from the repository root after `pnpm build` with the normal install: a bundle takes only what
 // its entry imports, so no filtered production install is needed.
 //
 // The staged tree is checked before it can ship (`tooling/release` `check-stage`): its shape, the
 // licence texts and a web bundle built as `--core-version`, the build id the core reports.
 //
-// Usage: node tooling/docker/stage-runtime.mjs <target> [--desktop] [--rust-core <folder>] [--core-version <version>]
+// Usage: node tooling/docker/stage-runtime.mjs <target> [--desktop] [--rust-core <folder>] [--without-source-maps] [--core-version <version>]
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -37,7 +40,7 @@ const ROOT_NOTICES = ["LICENSE", "THIRD-PARTY-NOTICES.md"];
 
 const repo = resolve(".");
 const usage =
-  "Usage: node tooling/docker/stage-runtime.mjs <target folder> [--desktop] [--rust-core <folder>] [--core-version <version>]";
+  "Usage: node tooling/docker/stage-runtime.mjs <target folder> [--desktop] [--rust-core <folder>] [--without-source-maps] [--core-version <version>]";
 let parsed;
 try {
   parsed = parseArgs({
@@ -45,6 +48,7 @@ try {
     options: {
       desktop: { type: "boolean" },
       "rust-core": { type: "string" },
+      "without-source-maps": { type: "boolean" },
       "core-version": { type: "string" },
     },
   });
@@ -85,7 +89,11 @@ if (desktop) copyFile(DESKTOP_PRELOAD);
 writeFileSync(join(target, BUNDLED_LICENCES_FILE), await bundledLicences(packages));
 
 // The static web bundle: served as files, so no React or other web package is needed at run time.
-cpSync(join(repo, "apps/web/dist"), join(target, "apps/web/dist"), { recursive: true });
+const withoutMaps = parsed.values["without-source-maps"] === true;
+cpSync(join(repo, "apps/web/dist"), join(target, "apps/web/dist"), {
+  recursive: true,
+  filter: (source) => !(withoutMaps && source.endsWith(".map")),
+});
 
 stageBuiltinPlugins(repo, target);
 
