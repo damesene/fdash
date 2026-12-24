@@ -42,7 +42,6 @@ import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
  * real folders: a step the job did is found again by what it recorded before it, never done twice
  * and never guessed.
  */
-const DISK_FIXTURE = new URL("../../../worker/src/test-support/disk-fixture.ts", import.meta.url).href;
 const SERVER_FIXTURE = fileURLToPath(new URL("../test-support/isolation-plan-server.ts", import.meta.url));
 
 describe("a job cut off in the middle", () => {
@@ -139,9 +138,14 @@ describe("a job cut off in the middle", () => {
 
   async function start(
     synchronousFileCalls = true,
-    workerArgs: readonly string[] = [],
+    /** The path of the root that says it is on another device. */
+    apart?: string,
   ): Promise<IsolationCore> {
-    const options = { extraRoots: ["other"], synchronousFileCalls, workerArgs };
+    const options = {
+      extraRoots: ["other"],
+      synchronousFileCalls,
+      ...(apart === undefined ? {} : { workerDisk: { apart: realpathSync.native(apart) } }),
+    };
     isolated = await createIsolationCore(dir.path, options);
     return isolated;
   }
@@ -194,8 +198,7 @@ describe("a job cut off in the middle", () => {
       const apart = mode.devices === "two devices";
       const target = apart ? join(dir.path, "other") : out;
       seed(2000);
-      const query = new URLSearchParams({ apart: realpathSync.native(target) });
-      const { core } = await start(mode.synchronous, apart ? ["--import", `${DISK_FIXTURE}?${query}`] : []);
+      const { core } = await start(mode.synchronous, apart ? target : undefined);
       // In the middle of a group: across devices its files are copied, and their sources still there.
       const reached = untilHolds(target, 500);
       const job = createPlanJob({
@@ -228,8 +231,7 @@ describe("a job cut off in the middle", () => {
     async (policy) => {
       seed(2000);
       const other = join(dir.path, "other");
-      const query = new URLSearchParams({ apart: realpathSync.native(other) });
-      const { core } = await start(true, ["--import", `${DISK_FIXTURE}?${query}`]);
+      const { core } = await start(true, other);
       const reached = untilHolds(other, 500);
       const plan = planOf(eachFile("move", 2000, "/other"), policy);
       const job = createPlanJob({

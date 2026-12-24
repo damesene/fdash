@@ -13,8 +13,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createIsolationCore, type IsolationCore, untilStatus } from "../test-support/isolation-core.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 
-const FIXTURE = new URL("../../../worker/src/test-support/disk-fixture.ts", import.meta.url).href;
-
 /** A call that never returns holds the worker's only thread (ADR-0039): the supervisor has to notice. */
 describe("a job on a disk that hangs", () => {
   let dir: TempDir;
@@ -40,13 +38,11 @@ describe("a job on a disk that hangs", () => {
       const names = [...Array.from({ length: 200 }, (_, index) => `f${1000 + index}`), "f1100-hang"].sort();
       for (const name of names) writeFileSync(join(media, "in", name), `content of ${name}`);
       writeFileSync(`${media}.hung`, "");
-      const query = new URLSearchParams({ disk: "hung", dir: join(media, "out") });
-      // Only the target hangs, so the job gets to the middle of its files.
-      query.set("hung", `${media}.hung`);
       isolated = await createIsolationCore(dir.path, {
         // Covers the start of the worker too, like the frozen worker of the isolation suite.
         heartbeatTimeoutMs: 5_000,
-        workerArgs: ["--import", `${FIXTURE}?${query.toString()}`],
+        // Only the target hangs, so the job gets to the middle of its files.
+        workerDisk: { disk: "hung", dir: join(media, "out"), hung: `${media}.hung` },
       });
       const { core } = isolated;
       const plan = createPlan({

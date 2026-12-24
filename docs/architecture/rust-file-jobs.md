@@ -30,7 +30,8 @@ as many open files as it has levels.
 A job's file calls block its thread, not the heartbeat. `FileCallWatch` marks where each call begins and ends;
 the heartbeat stops when it finds one call still running that ran at its last look, and the supervisor then
 kills the worker as in Node. The call that may have to wake a disk (`AwakeDisk`, the same rule as in Node) is
-not marked. Of a large file only the first 256 KiB are.
+not marked. Of a large file only the first 256 KiB are. The process tests make such disks with the cargo feature
+`disk-faults` ([testing](../testing.md)), which no other build has.
 
 ## Limits
 

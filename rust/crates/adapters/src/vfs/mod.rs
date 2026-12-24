@@ -1,6 +1,8 @@
 //! Counterpart of `packages/adapters-node/src/vfs`.
 
 mod awake_disk;
+#[cfg(feature = "disk-faults")]
+mod disk_faults;
 mod file_call_watch;
 mod fs_error;
 mod item_identity;
@@ -13,6 +15,8 @@ mod probes;
 mod remove_tree;
 mod watched_root;
 
+#[cfg(feature = "disk-faults")]
+pub use disk_faults::DiskFaults;
 pub use file_call_watch::FileCallWatch;
 pub use local_root_registry::LocalRootRegistry;
 pub use local_roots::{LocalRoot, LocalRoots};

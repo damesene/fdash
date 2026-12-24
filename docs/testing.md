@@ -98,6 +98,22 @@ output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the t
 `FDASH_TEST_WORKER_ENTRY` names another job worker for the process tests of `apps/server`: the executable
 `fdash-server` of the Rust core, so that they run unchanged with the Node server and the Rust worker.
 
+Tests with a disk that hangs, sleeps or is another device (`workerDisk` of `createIsolationCore`) load
+`apps/worker/src/test-support/disk-fixture.ts` into the Node worker. The Rust worker does the same itself, in
+`adapters/src/vfs/disk_faults.rs`, when it has the cargo feature `disk-faults` and gets the parameters in
+`FDASH_TEST_DISK`; without the feature it refuses them and the test fails. Build that worker into a folder of its
+own, so no release or other test finds it (`rust-disk-faults.test.ts` guards the feature):
+
+```
+cd rust && cargo build -p fdash-server --features disk-faults --target-dir target/disk-faults
+FDASH_TEST_WORKER_ENTRY=<repository>/rust/target/disk-faults/debug/fdash-server
+```
+
+Only for Node are the disks `forbidden` and `slow` (`apps/worker/src/file-calls.process.test.ts`): they test that
+the worker makes synchronous calls on a fast disk and asynchronous ones on a slow one, and the Rust worker has
+only one kind of call. There the option `synchronousFileCalls` decides only whether the heartbeat watches the
+file calls.
+
 ## Conformance suite
 
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
