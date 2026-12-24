@@ -13,3 +13,4 @@ export const SCENARIOS: readonly Scenario[] = [
 ];
 
 export { runColdStart } from "./cold-start.ts";
+export { runWorkerStart } from "./worker-start.ts";

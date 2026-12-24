@@ -2,7 +2,7 @@ import { MEMORY_MEASURES, type MemoryField } from "./memory-measures.ts";
 import type { BenchResult, MemorySnapshot, Runtime, ScenarioResult } from "./result-schema.ts";
 
 /** A number for a table: integers above 100, one decimal below. */
-function formatNumber(value: number | undefined): string {
+export function formatNumber(value: number | undefined): string {
   if (value === undefined || Number.isNaN(value)) return "-";
   return Math.abs(value) >= 100 ? Math.round(value).toLocaleString("en") : value.toFixed(1);
 }
@@ -10,7 +10,7 @@ function formatNumber(value: number | undefined): string {
 const mib = (kib: number | undefined) => (kib === undefined ? undefined : kib / 1024);
 
 /** The main memory figure of a run: the first one its scenarios hold. */
-function mainMeasure(result: BenchResult): (typeof MEMORY_MEASURES)[number] | undefined {
+export function mainMeasure(result: BenchResult): (typeof MEMORY_MEASURES)[number] | undefined {
   return MEMORY_MEASURES.find(({ field }) =>
     result.scenarios.some((scenario) => scenario.memory?.peak[field] !== undefined),
   );
@@ -21,6 +21,7 @@ const RUNTIMES: Readonly<Record<Runtime, string>> = {
   tsc: "the unbundled `tsc` output",
   command: "the core given with `--command`",
   attached: "a core that was already running",
+  "rust-release": "the release build of the Rust core",
 };
 
 function runtimeOf(result: BenchResult): string {

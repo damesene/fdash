@@ -1,0 +1,12 @@
+{
+  "name": "@fdash-app/conformance",
+  "license": "AGPL-3.0-or-later",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Conformance suite of a core: every case runs over HTTP and WebSocket against the Node and the Rust core (docs/testing.md).",
+  "type": "module",
+  "dependencies": {
+    "@fdash-app/bench": "workspace:*",
+    "@fdash-app/contracts": "workspace:*"
+  }
+}

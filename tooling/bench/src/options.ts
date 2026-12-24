@@ -1,6 +1,7 @@
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { BenchRoot, TargetSpec } from "./core-target.ts";
+import { CORE_IDS, nodeCore } from "./cores.ts";
 import type { Runtime } from "./result-schema.ts";
 
 /** Sizes of the scenarios' data. */
@@ -22,6 +23,10 @@ export interface Repeats {
   /** Repetitions of the scenarios that move gigabytes or start hundreds of jobs. */
   readonly heavyRepetitions: number;
   readonly coldStarts: number;
+  /** Starts of the job worker alone, which take a fraction of a second. */
+  readonly workerStarts: number;
+  /** Further repetitions, sampled but left out of the metrics, while no sample saw `Scenario.mustSee`. */
+  readonly unseenRetries: number;
   /** Wait after the last repetition before the "after" memory snapshot. */
   readonly settleMs: number;
 }
@@ -59,8 +64,9 @@ export interface BenchOptions {
   readonly sizes: Sizes;
   readonly repeats: Repeats;
   readonly target: TargetSpec;
-  /** What `target` runs; `bundle` is built before the first start, into the target's `cwd`. */
   readonly runtime: Runtime;
+  /** Where the runtime bundle is built before the first start; undefined when there is nothing to build. */
+  readonly bundleInto: string | undefined;
   /** Roots of an attached core; a started core gets roots under `workDir`. */
   readonly attachedRoots: readonly BenchRoot[] | undefined;
   readonly workDir: string;
@@ -70,7 +76,19 @@ export interface BenchOptions {
   readonly keep: boolean;
 }
 
+/** One comparison: every core in turn, for several rounds (`matrix.ts`). */
+export interface MatrixOptions {
+  /** What every run does; its target, label and runtime come from the core. */
+  readonly run: BenchOptions;
+  readonly port: number;
+  readonly cores: readonly string[];
+  readonly rounds: number;
+  /** A release build of the Rust core; undefined: built first. */
+  readonly rustBinary: string | undefined;
+}
+
 export type Command =
+  | { readonly kind: "matrix"; readonly options: MatrixOptions }
   | { readonly kind: "run"; readonly options: BenchOptions }
   | { readonly kind: "compare"; readonly files: readonly [string, string] };
 
@@ -78,7 +96,8 @@ export const USAGE = `Usage:
   pnpm bench:core [--smoke] [--label node] [--reps N] [--warmup N] [--only id,id] [--keep]
                   [--runtime bundle|tsc | --command "<core argv>"] [--port 18084] [--work-dir dir] [--out-dir dir]
   pnpm bench:core --url http://host:port --root a=/dir --root b=/dir [--pid N] ...
-  pnpm bench:core --compare a.json b.json`;
+  pnpm bench:core --compare a.json b.json
+  pnpm bench:core --matrix [--cores ${CORE_IDS.join(",")}] [--rounds N] [--rust-binary file] [--smoke] ...`;
 
 function integer(value: string | undefined, fallback: number, name: string): number {
   if (value === undefined) return fallback;
@@ -128,6 +147,10 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
       command: { type: "string" },
       runtime: { type: "string" },
       port: { type: "string" },
+      matrix: { type: "boolean" },
+      cores: { type: "string" },
+      rounds: { type: "string" },
+      "rust-binary": { type: "string" },
       url: { type: "string" },
       pid: { type: "string" },
       root: { type: "string", multiple: true },
@@ -141,12 +164,27 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
     return { kind: "compare", files: [resolve(a), resolve(b)] };
   }
   const smoke = values.smoke === true;
-  const reps = values.reps === undefined ? undefined : integer(values.reps, 1, "reps");
+  const matrix = values.matrix === true;
+  const matrixOnly = [values.cores, values.rounds, values["rust-binary"]];
+  if (!matrix && matrixOnly.some((value) => value !== undefined))
+    throw new Error("--cores, --rounds and --rust-binary belong to --matrix");
+  if (
+    matrix &&
+    [values.command, values.url, values.runtime, values.label].some((value) => value !== undefined)
+  )
+    throw new Error(
+      "--matrix chooses the cores with --cores, not with --command, --url, --runtime or --label",
+    );
+  // The rounds repeat every scenario too.
+  const matrixReps = matrix && !smoke ? 3 : undefined;
+  const reps = values.reps === undefined ? matrixReps : integer(values.reps, 1, "reps");
   const repeats: Repeats = {
     warmup: integer(values.warmup, smoke ? 0 : 1, "warmup"),
     repetitions: reps ?? (smoke ? 1 : 5),
     heavyRepetitions: reps ?? (smoke ? 1 : 3),
     coldStarts: reps ?? (smoke ? 1 : 5),
+    workerStarts: smoke ? 1 : 20,
+    unseenRetries: smoke ? 20 : 0,
     settleMs: smoke ? 100 : 1000,
   };
   const attachedRoots = values.url === undefined ? undefined : parseRoots(values.root ?? []);
@@ -155,38 +193,40 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
   }
   const runtime = parseRuntime(values);
   const workDir = resolve(values["work-dir"] ?? `${repo}/.test-tmp/bench/work`);
+  const bundleDir = join(workDir, "runtime");
+  const port = integer(values.port, 18084, "port");
   const target: TargetSpec =
     values.url === undefined
       ? {
           kind: "start",
-          // The default is an argv already: the path of Node may hold spaces (`C:\\Program Files`).
-          command: values.command?.split(/\s+/).filter(Boolean) ?? [
-            process.execPath,
-            "apps/server/dist/main.js",
-          ],
-          cwd: runtime === "bundle" ? join(workDir, "runtime") : repo,
-          port: integer(values.port, 18084, "port"),
-          extraEnv: {},
+          ...(values.command === undefined
+            ? nodeCore(runtime === "bundle" ? bundleDir : repo)
+            : { command: values.command.split(/\s+/).filter(Boolean), cwd: repo, extraEnv: {} }),
+          port,
         }
       : {
           kind: "attach",
           origin: values.url,
           pid: values.pid === undefined ? undefined : integer(values.pid, 0, "pid"),
         };
-  return {
-    kind: "run",
-    options: {
-      mode: smoke ? "smoke" : "full",
-      sizes: smoke ? SMOKE_SIZES : FULL_SIZES,
-      repeats,
-      target,
-      runtime,
-      attachedRoots,
-      workDir,
-      outDir: resolve(values["out-dir"] ?? `${repo}/.test-tmp/bench`),
-      label: values.label ?? "node",
-      only: values.only === undefined ? undefined : new Set(values.only.split(",")),
-      keep: values.keep === true,
-    },
+  const options: BenchOptions = {
+    mode: smoke ? "smoke" : "full",
+    sizes: smoke ? SMOKE_SIZES : FULL_SIZES,
+    repeats,
+    target,
+    runtime,
+    bundleInto: runtime === "bundle" ? bundleDir : undefined,
+    attachedRoots,
+    workDir,
+    outDir: resolve(values["out-dir"] ?? `${repo}/.test-tmp/bench`),
+    label: values.label ?? "node",
+    only: values.only === undefined ? undefined : new Set(values.only.split(",")),
+    keep: values.keep === true,
   };
+  if (!matrix) return { kind: "run", options };
+  const cores = values.cores?.split(",") ?? CORE_IDS;
+  const rustBinary = values["rust-binary"] === undefined ? undefined : resolve(values["rust-binary"]);
+  // As many rounds as cores: each runs once at every place in the order.
+  const rounds = integer(values.rounds, smoke ? 1 : cores.length, "rounds");
+  return { kind: "matrix", options: { run: options, port, cores, rounds, rustBinary } };
 }

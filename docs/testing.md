@@ -39,16 +39,17 @@ behaviour it checks is POSIX-only by design is skipped there with `skipIf(proces
 "win32")`, its reason in a comment and its row in windows-support.md "Tests skipped on
 Windows"; never to hide a failure.
 
-| Suite     | What it covers                                                         | Needs             |
-| --------- | ---------------------------------------------------------------------- | ----------------- |
-| `unit`    | domain, application, contracts, core-api, web-core, plugin-sdk, rules  | nothing           |
-| `web`     | apps/web and ui-kit in a simulated DOM                                 | happy-dom         |
-| `node`    | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite |
-| `process` | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first    |
-| `perf`    | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first    |
-| startup   | `pnpm measure:startup`: cold starts of the built server (see below)    | builds, Chromium  |
-| bench     | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first    |
-| image     | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image  |
+| Suite       | What it covers                                                         | Needs             |
+| ----------- | ---------------------------------------------------------------------- | ----------------- |
+| `unit`      | domain, application, contracts, core-api, web-core, plugin-sdk, rules  | nothing           |
+| `web`       | apps/web and ui-kit in a simulated DOM                                 | happy-dom         |
+| `node`      | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite |
+| `process`   | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first    |
+| `perf`      | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first    |
+| startup     | `pnpm measure:startup`: cold starts of the built server (see below)    | builds, Chromium  |
+| conformance | `pnpm test:conformance`: the same cases against each core (see below)  | `tsc -b` first    |
+| bench       | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first    |
+| image       | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image  |
 
 The `unit`, `web` and `node` suites run without per-file isolation (`isolate: false`): the files
 of one Vitest worker share modules and the simulated DOM, which saves most of the import and DOM
@@ -75,6 +76,27 @@ CI shards them per test (`--shard`); locally they run with one worker because th
 The number of Vitest workers follows the machine (`tooling/architecture/src/test-workers.ts`): three
 quarters of its hardware threads, at least 3 and at most 8. Set `FDASH_TEST_WORKERS` to run fewer
 while another heavy run shares the machine. Timing tests always run one file at a time.
+
+## Conformance suite
+
+`pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
+HTTP and WebSocket, so the same case proves the Node core and the Rust core alike:
+
+- `--core node` (the default): the built server (`tsc -b` first);
+- `--core node --worker rust`: the same server with the Rust worker;
+- `--core rust`: `fdash-server`, which it builds with cargo first;
+- `--core rust --worker node`: the same executable with the worker of the Node core, which tells a fault of
+  the server from one of its worker.
+
+Files or, after `--`, Vitest options may follow. A case file is named `*.conformance.ts`, so no other suite runs
+it, and calls `useTestedCore()` (`harness/core.ts`): one fresh core for the file, with a writable root `media`
+and, when the case asks for them, more variables, settings of `fdash.yaml`, a small web app or the plugins of the
+suite: `tooling/conformance/plugins/` holds small plugins without a build step (mounts and operations, commands
+and tasks, a download format, renditions) that can also crash, hang or grow. `harness/requests.ts` sends requests as
+the web app does, or exactly as given where `fetch` would change them; `harness/events.ts` is a client of the
+event stream that checks every message against the contract; `harness/plugins.ts` runs plugin commands.
+A case never imports the code of a core. One that only one core passes is a bug in one of them or a line in
+ADR-0040; never skip it for a core.
 
 ## End-to-end tests in parallel
 

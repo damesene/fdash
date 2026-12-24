@@ -1,0 +1,111 @@
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { DirectoryListingSchema, formatPathText, RootSchema, type VfsPathDto } from "@fdash-app/contracts";
+import { beforeAll, describe, expect, it } from "vitest";
+import { useTestedCore } from "../harness/core.ts";
+import { carryOut, copyInto, runCommand } from "../harness/plugins.ts";
+import { change, inMedia, refusal } from "../harness/requests.ts";
+
+describe("a file opened as a folder", { timeout: 60_000 }, () => {
+  const core = useTestedCore({ plugins: true, settings: { plugins: { callTimeoutSeconds: 2 } } });
+  const file = (...path: string[]) => join(core().media, ...path);
+  const archive = (name: string, files: Readonly<Record<string, string>>) =>
+    writeFile(file(name), JSON.stringify(files));
+  const open = (name: string) => change(core(), "POST", "/mounts", { source: inMedia(name) });
+  const list = (path: VfsPathDto) =>
+    core().request(`/fs/list?path=${encodeURIComponent(formatPathText(path))}`);
+
+  async function rootOf(name: string) {
+    const response = await open(name);
+    const text = await response.text();
+    expect(response.status, text).toBe(200);
+    return RootSchema.parse((JSON.parse(text) as { root: unknown }).root);
+  }
+
+  async function namesIn(path: VfsPathDto): Promise<string[]> {
+    const response = await list(path);
+    expect(response.status).toBe(200);
+    const { entries } = DirectoryListingSchema.parse(await response.json());
+    return entries.map((entry) => entry.displayName);
+  }
+
+  beforeAll(async () => {
+    await archive("a.arc", { "x.txt": "inside x", "y.txt": "why" });
+    await archive("crash.arc", { __crash: "" });
+    await archive("hang.arc", { __hang: "" });
+    await writeFile(file("plain.txt"), "plain");
+  });
+
+  it("is offered the providers that match it", async () => {
+    const providers = await core().request("/mounts/providers?source=/media/a.arc");
+    expect(await providers.json()).toEqual({
+      onEnter: [{ id: "archive.arc", label: "JSON archive" }],
+      openAs: [],
+    });
+    await refusal(await open("plain.txt"), 501, "UNSUPPORTED");
+    await refusal(await open("missing.arc"), 404, "NOT_FOUND");
+  });
+
+  it("is browsed and read like a folder, but not written", async () => {
+    const root = await rootOf("a.arc");
+    expect(root.label).toBe("a.arc");
+    expect(root.path).toEqual({
+      rootId: "media",
+      mount: { source: inMedia("a.arc"), providerId: "archive.arc" },
+      segments: [],
+    });
+    expect(await namesIn(root.path)).toEqual(["x.txt", "y.txt"]);
+    const inside = formatPathText({ ...root.path, segments: ["x.txt"] });
+    const content = await core().request(`/fs/content?path=${encodeURIComponent(inside)}`);
+    expect([content.status, await content.text()]).toEqual([200, "inside x"]);
+    const folder = await change(core(), "POST", "/plans/mkdir", { parent: root.path, name: "new" });
+    expect(folder.ok).toBe(false);
+  });
+
+  it("gives its files to a copy", async () => {
+    const root = await rootOf("a.arc");
+    await mkdir(file("copied"));
+    await copyInto(core(), { ...root.path, segments: ["x.txt"] }, "copied");
+    expect(await readFile(file("copied", "x.txt"), "utf8")).toBe("inside x");
+  });
+
+  it("closes with its plugin and opens again with it", async () => {
+    const root = await rootOf("a.arc");
+    expect((await change(core(), "POST", "/plugins/archive/disable")).status).toBe(200);
+    await refusal(await list(root.path), 404, "NOT_FOUND");
+    expect((await change(core(), "POST", "/plugins/archive/enable")).status).toBe(200);
+    expect(await namesIn(root.path)).toEqual(["x.txt", "y.txt"]);
+  });
+
+  it("is unpacked and packed by operations of a plugin in jobs", async () => {
+    await mkdir(file("work"));
+    await writeFile(file("work", "x.txt"), "old");
+    const unpack = await runCommand(core(), "plan", "archive.unpack", [inMedia("a.arc")], inMedia("work"));
+    expect(unpack.plan.origin).toEqual({ kind: "plugin", pluginId: "archive" });
+    expect(await readdir(file("work"))).toEqual(["x.txt"]);
+    await carryOut(core(), unpack.plan.id);
+    expect((await readdir(file("work"))).sort()).toEqual(["x.txt", "y.txt"]);
+    expect(await readFile(file("work", "x.txt"), "utf8")).toBe("inside x");
+
+    const both = [inMedia("work", "x.txt"), inMedia("work", "y.txt")];
+    const pack = await runCommand(core(), "plan", "archive.pack", both, inMedia("work"));
+    await carryOut(core(), pack.plan.id);
+    const packed = JSON.parse(await readFile(file("work", "packed.arc"), "utf8")) as unknown;
+    expect(packed).toEqual({ "x.txt": "inside x", "y.txt": "why" });
+  });
+
+  it.each([
+    ["crash", "crashed"],
+    ["hang", "timeout"],
+  ])("fails alone when its provider has a %s", async (failure, reason) => {
+    const { details } = await refusal(await open(`${failure}.arc`), 502, "PLUGIN_ERROR");
+    expect(details).toMatchObject({ reason });
+    expect(await namesIn(inMedia())).toContain("a.arc");
+    await mkdir(file(`after-${failure}`));
+    await copyInto(core(), inMedia("plain.txt"), `after-${failure}`);
+    // The plugin's process starts again, maybe after a moment, for a file it has not opened yet.
+    await archive(`after-${failure}.arc`, { "z.txt": "z" });
+    await expect.poll(async () => (await open(`after-${failure}.arc`)).status, { timeout: 15_000 }).toBe(200);
+    expect(await namesIn((await rootOf(`after-${failure}.arc`)).path)).toEqual(["z.txt"]);
+  });
+});
