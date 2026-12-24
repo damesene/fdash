@@ -16,7 +16,7 @@ pub(super) fn recorded_step_from_row(row: &Row<'_>) -> rusqlite::Result<Recorded
     let step_ref = StepRef::from_recorded(row.get("ref")?);
     let status: String = row.get("status")?;
     let outcome = match status.as_str() {
-        "done" => RecordedOutcome::Done,
+        "done" => RecordedOutcome::DONE,
         "skipped" => RecordedOutcome::Skipped,
         // Begun, or failed with its intent kept: what it did has to be looked up.
         _ => {

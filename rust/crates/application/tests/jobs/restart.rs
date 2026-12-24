@@ -71,6 +71,7 @@ fn interrupts_running_jobs_so_they_resume_after_the_restart() {
     // Its last answer does not make it a cancelled job, and its last steps are kept for the resume.
     assert_eq!(test.status(&running), JobStatus::Interrupted);
     let all = RecordedStepPageRequest {
+        whole_operations: false,
         after: None,
         limit: 10,
     };

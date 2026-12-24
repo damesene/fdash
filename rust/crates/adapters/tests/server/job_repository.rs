@@ -19,7 +19,11 @@ use crate::job_database::{JobDatabase, byte_name, id, name, owned_job, path, pla
 use crate::run;
 
 fn first_page(limit: usize) -> RecordedStepPageRequest {
-    RecordedStepPageRequest { after: None, limit }
+    RecordedStepPageRequest {
+        whole_operations: false,
+        after: None,
+        limit,
+    }
 }
 
 fn step(seq: u64, file: &str, status: JobStepStatus) -> JobStep {
@@ -242,6 +246,7 @@ fn the_completed_steps_of_a_large_job_are_paged_by_their_ref() {
         let mut refs: Vec<StepRef> = Vec::new();
         loop {
             let request = RecordedStepPageRequest {
+                whole_operations: false,
                 after: refs.last().cloned(),
                 limit: 1000,
             };
@@ -281,12 +286,16 @@ fn steps_are_recorded_once_per_ref_and_the_completed_ones_are_given_to_a_resume(
             step_ref: StepRef::from_recorded(text.to_owned()),
             outcome,
         };
-        let a = recorded("0:a", RecordedOutcome::Done);
-        let b = recorded("0:b", RecordedOutcome::Done);
+        let a = recorded("0:a", RecordedOutcome::DONE);
+        let b = recorded("0:b", RecordedOutcome::DONE);
         let c = recorded("0:c", RecordedOutcome::Skipped);
         let page = async |after: Option<&RecordedStep>, limit| {
             let after = after.map(|step| step.step_ref.clone());
-            let request = RecordedStepPageRequest { after, limit };
+            let request = RecordedStepPageRequest {
+                whole_operations: false,
+                after,
+                limit,
+            };
             db.jobs.recorded_steps(&job, request).await.unwrap()
         };
         let expected = |steps: &[&RecordedStep], more| RecordedStepPage {
@@ -397,7 +406,7 @@ fn what_a_step_was_about_to_do_is_kept_until_the_step_ends() {
             .save_steps(&job, slice::from_ref(&done))
             .await
             .unwrap();
-        assert_eq!(recorded().await, RecordedOutcome::Done);
+        assert_eq!(recorded().await, RecordedOutcome::DONE);
         assert_eq!(db.jobs.steps(&job).await.unwrap(), [done]);
     });
 }

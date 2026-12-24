@@ -174,6 +174,7 @@ fn reads_the_jobs_of_the_node_core_and_stores_them_the_same_way() {
 
 async fn store_steps(node: &SqliteJobRepository, own: &SqliteJobRepository, job: &JobId) {
     let page = RecordedStepPageRequest {
+        whole_operations: false,
         after: None,
         limit: 10,
     };

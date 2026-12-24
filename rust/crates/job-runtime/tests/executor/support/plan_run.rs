@@ -185,7 +185,7 @@ impl ExecutionReporter for Reporter<'_> {
         }
         self.steps.push(step.clone());
         match step.status {
-            JobStepStatus::Done => self.record(&step.step_ref, RecordedOutcome::Done),
+            JobStepStatus::Done => self.record(&step.step_ref, RecordedOutcome::DONE),
             JobStepStatus::Skipped => self.record(&step.step_ref, RecordedOutcome::Skipped),
             JobStepStatus::Failed => {}
         }

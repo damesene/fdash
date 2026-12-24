@@ -24,49 +24,6 @@ export function stepCalls(many: Many): Calls[] {
   ];
 }
 
-/** A ref as it is made, or a text that is none. */
-function recordedRef(maker: DomainMaker): domain.StepRef {
-  const { random } = maker;
-  const ref = domain.stepRef(
-    random.below(12),
-    maker.list(3, () => maker.name()),
-  );
-  if (random.chance(0.6)) return ref;
-  const broken = [
-    "",
-    ":",
-    "x",
-    "3",
-    "x:a",
-    "-1:a",
-    "+1:a",
-    " 1:a",
-    "007:a",
-    "1:a//b",
-    "1:a/",
-    "1:%zz",
-    "1:%61",
-    "1:a:b",
-    "1:..",
-    "1:a\nb",
-  ];
-  return random.pick([...broken, `${ref}/`, `${ref}%`]) as domain.StepRef;
-}
-
-/** A step of the plan a failed run recorded; now and then with a ref nothing can read. */
-export function recordedStep(maker: DomainMaker, operations: number): domain.RecordedStep {
-  const { random } = maker;
-  const index = random.below(operations + 1);
-  const ref = random.chance(0.8)
-    ? domain.stepRef(
-        index,
-        maker.list(2, () => maker.name()),
-      )
-    : recordedRef(maker);
-  if (random.chance(0.2)) return { ref, status: random.pick(["done", "skipped"] as const) };
-  return { ref, status: "started", target: maker.path(), intent: begunIntent(maker, entry(maker)) };
-}
-
 /** Few values, so that items look alike often. */
 function entry(maker: DomainMaker): domain.Entry {
   const { random } = maker;

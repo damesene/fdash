@@ -19,11 +19,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use fdash_application::ports::{
-    LeftFiles, ProcessSpec, StartedProcess, StartedWorker, WorkerPool, WorkerStartRequest,
+    LeftFiles, OrphanCleanup, ProcessSpec, StartedProcess, StartedWorker, WorkerPool,
+    WorkerStartRequest,
 };
 use fdash_contracts::{WorkerJobCleanup, WorkerRoot};
 use fdash_domain::{DomainError, Job, JobId, RootId};
-use tokio::sync::watch;
+use futures_util::FutureExt as _;
+use futures_util::future::{BoxFuture, ready};
+use tokio::sync::{oneshot, watch};
 
 pub use options::{
     SandboxHello, WorkerLimits, WorkerPluginOptions, WorkerPoolOptions, WorkerRoots,
@@ -133,9 +136,12 @@ impl WorkerPool for ProcessWorkerPool {
         Ok(started)
     }
 
-    async fn cleanup_orphans(&self, jobs: &[Job]) {
+    async fn cleanup_orphans(&self, jobs: &[Job]) -> OrphanCleanup {
+        let nothing = || OrphanCleanup {
+            searched: ready(true).boxed(),
+        };
         if jobs.is_empty() {
-            return;
+            return nothing();
         }
         if let Some(orphans) = &self.options.orphans {
             let ids = jobs.iter().map(|job| job.id.clone()).collect();
@@ -150,7 +156,7 @@ impl WorkerPool for ProcessWorkerPool {
             .filter(|(_, places)| !places.is_empty())
             .collect();
         let Some(job) = self.cleanup_job("cleanup", &work) else {
-            return;
+            return nothing();
         };
         let options = Arc::clone(&self.options);
         // Dropped when the task ends, however it does: that opens the gate.
@@ -159,14 +165,24 @@ impl WorkerPool for ProcessWorkerPool {
             jobs: work.into_iter().map(|(job, _)| job).collect(),
             gate: Gate::new(gate),
         });
+        let (done, searched) = oneshot::channel();
         tokio::spawn(async move {
-            run_cleanup_worker(&options, job).await;
+            let succeeded = run_cleanup_worker(&options, job).await;
             drop(running);
+            // Nobody has to wait for it.
+            let _ = done.send(succeeded);
         });
+        let searched = searched.map(|searched| searched == Ok(true)).boxed();
+        OrphanCleanup { searched }
+    }
+
+    /// No search without a limit yet: every job stays to be searched.
+    async fn search_again(&self, _: &[Job]) -> Vec<JobId> {
+        Vec::new()
     }
 
     /// In a worker of its own, so a disk that still hangs holds up no resumed job.
-    async fn remove_left_files(&self, left: &[LeftFiles]) -> bool {
+    fn remove_left_files(&self, left: &[LeftFiles]) -> BoxFuture<'static, bool> {
         let places = |left: &LeftFiles| {
             let folders = left.files.iter().filter_map(fdash_domain::VfsPath::parent);
             folders
@@ -178,8 +194,11 @@ impl WorkerPool for ProcessWorkerPool {
             .map(|left| (left.job_id.clone(), places(left)))
             .collect();
         match self.cleanup_job("cleanup-left", &work) {
-            Some(job) => run_cleanup_worker(&self.options, job).await,
-            None => false,
+            Some(job) => {
+                let options = Arc::clone(&self.options);
+                async move { run_cleanup_worker(&options, job).await }.boxed()
+            }
+            None => ready(false).boxed(),
         }
     }
 }

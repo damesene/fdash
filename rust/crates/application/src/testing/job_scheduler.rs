@@ -5,8 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use fdash_domain::{
-    DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobStatus, Plan, consume_draft,
-    mark_retried,
+    DomainError, DomainErrorCode, Job, JobId, JobStatus, Plan, consume_draft, mark_retried,
 };
 
 use super::Recording;
@@ -85,16 +84,11 @@ impl JobScheduler for FakeJobScheduler {
         self.jobs.get(id).await
     }
 
-    async fn retry(
-        &self,
-        failed_id: &JobId,
-        retry: Job,
-        carried: &[IntendedStep],
-    ) -> Result<Job, DomainError> {
+    async fn retry(&self, failed_id: &JobId, retry: Job) -> Result<Job, DomainError> {
         let failed = self.jobs.get(failed_id).await?;
         let marked = mark_retried(&failed, retry.id.clone())?;
         self.jobs.save(&marked).await?;
-        self.jobs.save_intents(&retry.id, carried).await?;
+        self.jobs.copy_recorded_steps(failed_id, &retry.id).await?;
         self.submit(retry).await
     }
 

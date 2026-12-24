@@ -47,6 +47,7 @@ impl RecordedStepPager {
         self.offered = false;
         let source = Arc::clone(&self.source);
         let request = RecordedStepPageRequest {
+            whole_operations: false,
             after: self.after.clone(),
             limit: count_from_dto(RECORDED_STEPS_PAGE_SIZE),
         };

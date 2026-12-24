@@ -12,6 +12,7 @@ mod migrations;
 mod plan_codec;
 mod plugin_kv_store;
 mod report_codec;
+mod step_copy;
 mod step_intent_codec;
 mod step_row;
 

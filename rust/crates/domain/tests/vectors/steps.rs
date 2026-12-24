@@ -1,8 +1,6 @@
 //! Steps and what a resumed job decides from its records.
 
-use fdash_domain::{
-    Entry, EntryKind, IntendedStep, ItemMark, RecordedOutcome, RecordedStep, StepIntent, StepRef,
-};
+use fdash_domain::{Entry, EntryKind, IntendedStep, ItemMark, StepIntent, StepRef};
 use fdash_json::Json;
 
 use crate::calls::replay;
@@ -76,21 +74,6 @@ fn intent(json: &Json) -> StepIntent {
         lookalike: option(json, "lookalike").is_some(),
         emptied: option(json, "emptied").is_some(),
         copied: option(json, "copied").is_some(),
-    }
-}
-
-pub(crate) fn recorded(json: &Json) -> RecordedStep {
-    let outcome = match text(field(json, "status")).as_str() {
-        "done" => RecordedOutcome::Done,
-        "skipped" => RecordedOutcome::Skipped,
-        _ => RecordedOutcome::Started {
-            target: path(field(json, "target")),
-            intent: intent(field(json, "intent")),
-        },
-    };
-    RecordedStep {
-        step_ref: StepRef::from_recorded(text(field(json, "ref"))),
-        outcome,
     }
 }
 

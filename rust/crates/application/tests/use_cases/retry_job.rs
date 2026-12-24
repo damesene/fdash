@@ -9,11 +9,13 @@ use fdash_application::ports::{
 };
 use fdash_application::testing::{InMemoryVfs, test_path};
 use fdash_domain::{
-    ConflictPolicy, DomainError, DomainErrorCode, IntendedStep, Job, JobLabel, JobStatus, JobStep,
-    JobStepStatus, NewJob, Operation, Plan, PlanId, PlanOrigin, PluginOperation, RecordedOutcome,
-    StepIntent, StepRef, UserIdentity, create_plan_job,
+    ConflictPolicy, DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobLabel, JobStatus,
+    JobStep, JobStepStatus, NewJob, Operation, Plan, PlanId, PlanOrigin, PluginOperation,
+    RecordedOutcome, RecordedStep, StepIntent, StepRef, UserIdentity, create_plan_job,
 };
 use fdash_json::Json;
+use futures_util::FutureExt as _;
+use futures_util::future::join;
 
 use super::support::{Setup, code, guest, job_id, name, root};
 
@@ -106,6 +108,16 @@ impl Failed {
         self.test.run(self.media.remove(&path, false)).unwrap();
     }
 
+    fn steps_of(&self, id: &JobId) -> Vec<RecordedStep> {
+        let all = RecordedStepPageRequest {
+            whole_operations: false,
+            after: None,
+            limit: 10,
+        };
+        let steps = self.test.core.jobs.recorded_steps(id, all);
+        self.test.run(steps).unwrap().steps
+    }
+
     fn retried_as(&self) -> Option<String> {
         let job = self.test.stored(&self.job.id).unwrap();
         job.retried_as.map(|id| id.as_str().to_owned())
@@ -154,7 +166,7 @@ fn runs_a_new_job_with_the_plan_and_marks_the_failed_one_once() {
     let failed = failed(vec![copy_a()], ConflictPolicy::Ask);
     let retried = failed.retry().unwrap();
     assert_ne!(retried.id, failed.job.id);
-    assert_eq!((retried.status, retried.attempt), (JobStatus::Running, 1));
+    assert_eq!((retried.status, retried.attempt), (JobStatus::Running, 2));
     assert_eq!(retried.label, failed.job.label);
     assert_eq!(operations(&retried), [copy_a()]);
     // `Ask` would ask about every item the failed run copied already.
@@ -174,27 +186,30 @@ fn runs_a_new_job_with_the_plan_and_marks_the_failed_one_once() {
 }
 
 #[test]
-fn leaves_out_operations_that_removed_their_source_and_finished() {
+fn does_not_check_operations_that_finished_and_gives_the_retry_their_steps() {
     let failed = failed(vec![move_a(), move_b()], ConflictPolicy::Overwrite);
     failed.end(&[ended(0, JobStepStatus::Done)]);
     failed.remove(A);
     let retried = failed.retry().unwrap();
-    assert_eq!(operations(&retried), [move_b()]);
+    assert_eq!(operations(&retried), [move_a(), move_b()]);
     assert_eq!(policy(&retried), ConflictPolicy::Overwrite);
-    // The retry keeps its failed job's label (two items), so the two read alike in the history.
+    let steps = failed.steps_of(&retried.id);
+    assert_eq!(steps, failed.steps_of(&failed.job.id));
+    assert_eq!(steps.len(), 1);
     assert_eq!(retried.label, failed.job.label);
     assert!(matches!(&retried.label, JobLabel::Move { items, .. } if items.count == 2));
 }
 
 #[test]
-fn leaves_out_a_move_the_run_did_without_reporting_it() {
+fn accepts_a_move_the_run_did_without_reporting_it() {
     let failed = failed(vec![move_a(), move_b()], ConflictPolicy::Overwrite);
     failed.begin(&[
         failed.intended(0, A, BACKUP_A),
         failed.intended(1, B, BACKUP_B),
     ]);
     failed.rename(A, BACKUP_A);
-    assert_eq!(operations(&failed.retry().unwrap()), [move_b()]);
+    let retried = failed.retry().unwrap();
+    assert_eq!(operations(&retried), [move_a(), move_b()]);
 }
 
 #[test]
@@ -212,7 +227,7 @@ fn does_not_take_a_move_for_done_whose_file_is_lost() {
 }
 
 #[test]
-fn gives_the_retry_what_the_run_began_before_its_worker_starts() {
+fn gives_the_retry_what_the_run_recorded_before_its_worker_starts() {
     let failed = failed(vec![move_a(), move_b()], ConflictPolicy::Ask);
     let intended = failed.intended(1, B, BACKUP_B);
     failed.begin(std::slice::from_ref(&intended));
@@ -221,30 +236,34 @@ fn gives_the_retry_what_the_run_began_before_its_worker_starts() {
         ended(0, JobStepStatus::Done),
         ended(1, JobStepStatus::Failed),
     ]);
-    assert_eq!(operations(&failed.retry().unwrap()), [move_b()]);
+    let retried = failed.retry().unwrap();
+    assert_eq!(operations(&retried), [move_a(), move_b()]);
     let workers = failed.test.core.workers.workers.all();
     assert_eq!(workers.len(), 1);
     let page = RecordedStepPageRequest {
+        whole_operations: false,
         after: None,
         limit: 10,
     };
     let given = workers.first().unwrap().request.recorded_steps.page(page);
     let given = failed.test.run(given).unwrap();
-    assert!(!given.more && given.steps.len() == 1);
-    let step = given.steps.first().unwrap();
-    assert_eq!(step.step_ref, StepRef::new(0, &[]));
+    assert!(!given.more);
     let started = RecordedOutcome::Started {
         target: intended.target,
         intent: intended.intent,
     };
-    assert_eq!(step.outcome, started);
+    let of = |index, outcome| RecordedStep {
+        step_ref: StepRef::new(index, &[]),
+        outcome,
+    };
+    assert_eq!(given.steps, [of(0, RecordedOutcome::DONE), of(1, started)]);
 }
 
 #[test]
-fn keeps_the_failed_job_and_no_other_when_the_carried_steps_cannot_be_stored() {
+fn keeps_the_failed_job_and_no_other_when_the_recorded_steps_cannot_be_stored() {
     let failed = failed(vec![move_a()], ConflictPolicy::Ask);
     failed.begin(&[failed.intended(0, A, BACKUP_A)]);
-    let refuses = &failed.test.core.jobs.refuses_intents;
+    let refuses = &failed.test.core.jobs.refuses_copies;
     refuses.store(true, Ordering::SeqCst);
     assert_eq!(code(failed.retry()), DomainErrorCode::IoError);
     assert_eq!(failed.test.stored_ids(), ["job-1"]);
@@ -253,7 +272,39 @@ fn keeps_the_failed_job_and_no_other_when_the_carried_steps_cannot_be_stored() {
 }
 
 #[test]
-fn does_not_repeat_an_operation_whose_name_was_used_again_by_a_later_one() {
+fn answers_one_retry_to_two_requests_at_the_same_moment() {
+    let failed = failed(vec![copy_a()], ConflictPolicy::Ask);
+    let retry = || {
+        let retry_job = &failed.test.use_cases.retry_job;
+        retry_job.execute(&failed.test.owner, &failed.job.id)
+    };
+    let (first, second) = failed.test.run(join(retry(), retry()));
+    let first = first.unwrap().job.id;
+    assert_eq!(second.unwrap().job.id, first);
+    assert_eq!(failed.retried_as().as_deref(), Some(first.as_str()));
+    assert_eq!(failed.test.started().len(), 1);
+}
+
+#[test]
+fn answers_the_retry_of_another_request_that_moved_the_files_meanwhile() {
+    let failed = failed(vec![move_a()], ConflictPolicy::Ask);
+    let retry_job = failed.test.use_cases.retry_job.clone();
+    let (owner, id) = (failed.test.owner.clone(), failed.job.id.clone());
+    let media = Arc::clone(&failed.media);
+    let other = async move {
+        retry_job.execute(&owner, &id).await.unwrap();
+        let (from, to) = (test_path(A), test_path(BACKUP_A));
+        let moved = media.rename(&from, &to, RenameOptions::default());
+        moved.await.unwrap();
+    };
+    failed.test.core.jobs.before_reading_steps(other.boxed());
+    let second = failed.retry().unwrap();
+    assert_eq!(failed.retried_as().as_deref(), Some(second.id.as_str()));
+    assert_eq!(failed.test.started(), [second.id]);
+}
+
+#[test]
+fn does_not_check_an_operation_whose_name_was_used_again_by_a_later_one() {
     let rename = |path: &str, new_name| Operation::Rename {
         path: test_path(path),
         new_name: name(new_name),
@@ -269,7 +320,7 @@ fn does_not_repeat_an_operation_whose_name_was_used_again_by_a_later_one() {
         failed.rename(A, C);
         failed.rename(B, A);
         let retried = failed.retry().unwrap();
-        assert_eq!(operations(&retried), [copy_a()], "reported: {reported}");
+        assert_eq!(operations(&retried), plan, "reported: {reported}");
     }
 }
 

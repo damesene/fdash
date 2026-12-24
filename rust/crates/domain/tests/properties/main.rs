@@ -5,5 +5,6 @@
 mod jobs;
 mod names;
 mod paths;
+mod steps;
 mod strategies;
 mod versions;

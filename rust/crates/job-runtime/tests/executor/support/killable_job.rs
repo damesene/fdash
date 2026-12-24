@@ -176,7 +176,7 @@ impl KillableJob {
             Stored::Ended(step) if step.status == JobStepStatus::Skipped => {
                 RecordedOutcome::Skipped
             }
-            Stored::Ended(_) => RecordedOutcome::Done,
+            Stored::Ended(_) => RecordedOutcome::DONE,
         };
         let steps = self.stored.iter();
         steps
@@ -249,10 +249,10 @@ impl KillableJob {
         };
         self.id = JobId::parse(&format!("{}-again", self.id)).unwrap();
         self.plan = Arc::clone(&job.plan.expect("a plan"));
-        let carried = core.jobs.intents_of(&job.id).into_iter();
-        self.stored = carried
-            .map(|step| (step.step_ref.clone(), Stored::Begun(step)))
-            .collect();
+        // It gets every step the failed job recorded (`copy_recorded_steps`).
+        self.stored.retain(
+            |_, stored| !matches!(stored, Stored::Ended(step) if step.status == JobStepStatus::Failed),
+        );
         Retry::Started
     }
 }
