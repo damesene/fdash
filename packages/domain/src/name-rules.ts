@@ -71,29 +71,34 @@ export function safeName(name: EntryName, rules: NameRules): EntryName {
     text = text.replace(TRAILING_DOTS_OR_SPACES, (run) => REPLACEMENT.repeat(run.length));
     if (isWindowsDeviceName(text)) text = `${REPLACEMENT}${text}`;
   }
-  const short: string = shorten(text as EntryName, rules);
-  // Shortening may end the name in a dot or a space again.
-  return (
-    rules.charset === "windows"
-      ? short.replace(TRAILING_DOTS_OR_SPACES, (run) => REPLACEMENT.repeat(run.length))
-      : short
-  ) as EntryName;
+  const short = fit(text, rules);
+  // Shortening may leave a device name (`CONSOLE.txt` cut to `CON.txt`).
+  const isDevice = rules.charset === "windows" && isWindowsDeviceName(short);
+  return (isDevice ? fit(`${REPLACEMENT}${short}`, rules) : short) as EntryName;
 }
 
-/** Cuts the stem (keeping a short extension) until the name fits; never splits a character. */
-function shorten(name: EntryName, rules: NameRules): EntryName {
-  if (nameLength(name, rules) <= rules.maxLength) return name;
+/** Shortens a name, without leaving an end or a whole name (`.`, `..`) that cannot be stored. */
+function fit(name: string, rules: NameRules): string {
+  const short = shorten(name, rules);
+  if (short === "." || short === "..") return REPLACEMENT.repeat(short.length);
+  return rules.charset === "windows"
+    ? short.replace(TRAILING_DOTS_OR_SPACES, (run) => REPLACEMENT.repeat(run.length))
+    : short;
+}
+
+/**
+ * Cuts the stem until the name fits; never splits a character. A short extension is kept when the
+ * first character of the stem fits with it. Where not even one character fits, `_` stands for it.
+ */
+function shorten(name: string, rules: NameRules): string {
+  const fits = (text: string) => nameLength(text as EntryName, rules) <= rules.maxLength;
+  if (fits(name)) return name;
   const extension = KEPT_EXTENSION.exec(name)?.[0] ?? "";
-  const keep = extension.length < name.length && nameLength(extension as EntryName, rules) < rules.maxLength;
-  const suffix = keep ? extension : "";
+  const [first] = name.slice(0, name.length - extension.length);
+  const suffix = first !== undefined && fits(`${first}${extension}`) ? extension : "";
   const stem = [...name.slice(0, name.length - suffix.length)];
-  let candidate = `${stem.join("")}${suffix}` as EntryName;
-  while (stem.length > 1 && nameLength(candidate, rules) > rules.maxLength) {
-    stem.pop();
-    candidate = `${stem.join("")}${suffix}` as EntryName;
-  }
-  // A name the rules cannot fit at all (a limit below one character) stays long; the root refuses it.
-  return candidate;
+  while (stem.length > 0 && !fits(`${stem.join("")}${suffix}`)) stem.pop();
+  return stem.length > 0 ? `${stem.join("")}${suffix}` : REPLACEMENT;
 }
 
 /** A character Windows refuses in names: `< > : " / \\ | ? *` and the controls U+0001 to U+001F. */

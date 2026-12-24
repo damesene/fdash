@@ -53,7 +53,7 @@ async function transferItem(work: Transfer, item: Item): Promise<Result<void, Do
   const source = await state.stat(item.from);
   let resumeInto: VfsPath | undefined;
   if (recorded !== undefined) {
-    const remaining = await remainingOf(state, work.mode, recorded, source);
+    const remaining = await remainingOf(state, recorded, source);
     if (!remaining.ok) return remaining;
     const ended = await finishResumed(work, item, recorded, source, remaining.value);
     if (ended !== undefined) return ended;
@@ -97,7 +97,7 @@ async function transferLeaf(
     target: target.to,
     replaced: existing,
     tally: item.tally,
-    run: (partial) => takeItem(state, entry, target, partial, rename),
+    run: (partial, amend) => takeItem(state, entry, target, partial, rename, amend),
     ...(mode === "move" ? { finish: () => removeCopiedSource(state, entry, target.to) } : {}),
   });
 }

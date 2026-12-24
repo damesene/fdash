@@ -115,37 +115,52 @@ pub fn safe_name(name: &EntryName, rules: &NameRules) -> EntryName {
             bytes.insert(0, REPLACEMENT);
         }
     }
-    let mut short = shorten(&bytes, rules).into_owned();
-    if windows {
-        // Shortening may end the name in a dot or a space again.
-        replace_trailing(&mut short);
+    let mut short = fit(&bytes, rules);
+    // Shortening may leave a device name (`CONSOLE.txt` cut to `CON.txt`).
+    if windows && is_windows_device_name(&short) {
+        short.insert(0, REPLACEMENT);
+        short = fit(&short, rules);
     }
-    // Only a limit below three characters could leave `.` or `..`.
     EntryName::from_bytes(&short).unwrap_or_else(|_| name.clone())
 }
 
-/// Cuts the stem (keeping a short extension) until the name fits; never splits a character. A name
-/// the rules cannot fit at all (a limit below one character) stays long; the root refuses it.
+/// Shortens a name, without leaving an end or a whole name (`.`, `..`) that cannot be stored.
+fn fit(name: &[u8], rules: &NameRules) -> Vec<u8> {
+    let mut short = shorten(name, rules).into_owned();
+    if rules.charset == NameCharset::Windows || matches!(*short, [b'.'] | [b'.', b'.']) {
+        replace_trailing(&mut short);
+    }
+    short
+}
+
+/// Cuts the stem until the name fits; never splits a character. A short extension is kept when the
+/// first character of the stem fits with it. Where not even one character fits, `_` stands for it.
 fn shorten<'a>(name: &'a [u8], rules: &NameRules) -> Cow<'a, [u8]> {
-    let mut total = length(name, rules.charset);
+    let total = length(name, rules.charset);
     if total <= rules.max_length {
         return Cow::Borrowed(name);
     }
     let extension = kept_extension(name)
-        .filter(|extension| length(extension, rules.charset) < rules.max_length)
+        .filter(|extension| {
+            let first = pieces(name).next();
+            let first = first.map_or(0, |piece| piece_length(piece, rules.charset));
+            first + length(extension, rules.charset) <= rules.max_length
+        })
         .unwrap_or_default();
     let stem = name.strip_suffix(extension).unwrap_or(name);
-    let mut kept = stem.len();
-    let characters: Vec<Piece> = pieces(stem).collect();
-    for character in characters.iter().skip(1).rev() {
-        if total <= rules.max_length {
-            break;
-        }
-        kept -= character.len_utf8();
-        total -= piece_length(*character, rules.charset);
+    let mut room = rules.max_length - length(extension, rules.charset);
+    let kept: usize = pieces(stem)
+        .take_while(|piece| {
+            let left = room.checked_sub(piece_length(*piece, rules.charset));
+            room = left.unwrap_or(0);
+            left.is_some()
+        })
+        .map(Piece::len_utf8)
+        .sum();
+    match stem.get(..kept) {
+        Some(stem) if kept > 0 => Cow::Owned([stem, extension].concat()),
+        _ => Cow::Owned(vec![REPLACEMENT]),
     }
-    let stem = stem.get(..kept).unwrap_or(stem);
-    Cow::Owned([stem, extension].concat())
 }
 
 /// The last dot and what follows it, when that is short and not the whole name.

@@ -13,7 +13,7 @@ import type {
 } from "@fdash-app/domain";
 import type { JobAnswer, JobQuestion } from "../jobs.ts";
 import type { PluginTaskOutput } from "../plugins.ts";
-import type { JobLogEntry, RecordedStepPage, RecordedStepPageRequest } from "./job-repository.ts";
+import type { JobLogEntry, LeftFiles, RecordedStepPage, RecordedStepPageRequest } from "./job-repository.ts";
 import type { IncomingBinaryStream } from "./message-transport.ts";
 import type { PluginHostSpec } from "./plugin-host-pool.ts";
 
@@ -58,6 +58,8 @@ export type WorkerEvent =
       readonly reason: WorkerExitReason;
       readonly exitCode: number | null;
       readonly signal: string | null;
+      /** Its temporary files whose removal failed or did not end in time (a disk that hangs). */
+      readonly leftFiles?: readonly VfsPath[];
     };
 
 export interface WorkerStartRequest {
@@ -184,4 +186,10 @@ export interface WorkerPool {
    * a `progress` event with `waiting: true` until its worker starts (R-B1).
    */
   cleanupOrphans(jobs: readonly Job[]): Promise<void>;
+
+  /**
+   * Removes temporary files that stayed after jobs of an earlier run had ended, in a worker process.
+   * No job waits for it. Resolves when it has ended, with whether none of them is left.
+   */
+  removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean>;
 }

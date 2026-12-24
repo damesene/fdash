@@ -1,5 +1,4 @@
-import type { BigIntStats, Stats } from "node:fs";
-import { lstat, readdir, statfs } from "node:fs/promises";
+import type { BigIntStats } from "node:fs";
 import type {
   ByteRange,
   ByteSource,
@@ -7,6 +6,8 @@ import type {
   Clock,
   Confinement,
   ListOptions,
+  OpenedContent,
+  ReadOptions,
   VfsProvider,
   WriteOptions,
 } from "@fdash-app/application";
@@ -27,6 +28,7 @@ import {
 import { SystemClock } from "../system/system-clock.ts";
 import { type ChildCountLimits, DEFAULT_CHILD_COUNT_LIMITS, withChildCounts } from "./child-counts.ts";
 import { entryFromStats } from "./entry-from-stats.ts";
+import { ASYNC_FS, type FsCalls } from "./fs-calls.ts";
 import { fsError } from "./fs-error.ts";
 import { bornOf, identityOf, lineageOf } from "./item-identity.ts";
 import { readLocalFile } from "./local-file-read.ts";
@@ -50,6 +52,8 @@ export interface LocalVfsProviderOptions {
   readonly clock?: Clock;
   /** Limits of counting the children of listed folders (`countDirectChildren`). */
   readonly childCounts?: ChildCountLimits;
+  /** How the operating system is called; asynchronously by default. */
+  readonly fs?: FsCalls;
 }
 
 /**
@@ -67,6 +71,8 @@ export interface LocalVfsProviderOptions {
  */
 export class LocalVfsProvider implements VfsProvider, MutationHost {
   readonly root: VfsPath;
+  /** Adapter internal, like `locate`. */
+  readonly fs: FsCalls;
   readonly #paths: LocalPathResolver;
   readonly #capabilities: RootCapabilities;
   readonly #mutations: LocalMutations;
@@ -75,7 +81,9 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
 
   constructor(options: LocalVfsProviderOptions) {
     this.root = options.root;
-    this.#paths = new LocalPathResolver(options.root, options.osPath, options.platform ?? process.platform);
+    this.fs = options.fs ?? ASYNC_FS;
+    const platform = options.platform ?? process.platform;
+    this.#paths = new LocalPathResolver(this.fs, options.root, options.osPath, platform);
     this.#capabilities = options.capabilities;
     this.#mutations = new LocalMutations(this);
     this.#clock = options.clock ?? new SystemClock();
@@ -95,7 +103,7 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
     const realDir = resolved.value;
     let names: Buffer[];
     try {
-      names = await readdir(realDir, { encoding: "buffer" });
+      names = await this.fs.readdir(realDir);
     } catch (error) {
       return err(fsError(error, dir.toString()));
     }
@@ -124,11 +132,14 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
     };
     await Promise.all(Array.from({ length: Math.min(LIST_CONCURRENCY, names.length) }, worker));
     if (failure !== undefined) return err(failure);
-    const counted = await withChildCounts(entries, realDir, {
-      clock: this.#clock,
-      limits: this.#childCountLimits,
-      signal: options?.signal,
-    });
+    const counted =
+      options?.childCounts === false
+        ? entries
+        : await withChildCounts(entries, realDir, {
+            clock: this.#clock,
+            limits: this.#childCountLimits,
+            signal: options?.signal,
+          });
     if (cancelled(options?.signal)) {
       return err(domainError("CANCELLED", "Listing cancelled", { path: dir.toString() }));
     }
@@ -154,7 +165,7 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
       const real = await this.#paths.resolve(path);
       if (!real.ok) return real;
       try {
-        const stats = await lstat(real.value, { bigint: true });
+        const stats = await this.fs.lstat(real.value);
         return ok(withIdentity(this.#toEntry(path, rootName(path), stats, undefined), stats));
       } catch (error) {
         return err(fsError(error, path.toString()));
@@ -182,18 +193,19 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
 
   async folderLineage(dir: VfsPath): Promise<Result<readonly string[], DomainError>> {
     const real = await this.#paths.resolve(dir);
-    return real.ok ? ok(await lineageOf(real.value)) : real;
+    return real.ok ? ok(await lineageOf(this.fs, real.value)) : real;
   }
 
-  read(path: VfsPath, range?: ByteRange): Promise<Result<ByteSource, DomainError>> {
-    return readLocalFile(this.#paths, path, range);
+  read(path: VfsPath, range?: ByteRange, options?: ReadOptions): Promise<Result<OpenedContent, DomainError>> {
+    const posix = this.#capabilities.supportsPosixPermissions;
+    return readLocalFile(this.fs, this.#paths, path, { range, now: options?.now === true, posix });
   }
 
   async freeSpace(): Promise<Result<number | undefined, DomainError>> {
     const real = await this.#paths.realRoot();
     if (!real.ok) return real;
     try {
-      const stats = await statfs(real.value);
+      const stats = await this.fs.statfs(real.value);
       return ok(stats.bavail * stats.bsize);
     } catch (error) {
       return err(fsError(error, this.root.toString()));
@@ -227,7 +239,7 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
       if (!at.ok) return at;
       items.push({ path, at: at.value });
     }
-    return syncLocated(items);
+    return syncLocated(this.fs, items);
   }
 
   remove(path: VfsPath, options: { readonly recursive: boolean }): Promise<Result<void, DomainError>> {
@@ -257,25 +269,31 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
     return ok({ dir: dir.value, name: bytes.value, full: join(dir.value, bytes.value) });
   }
 
+  locateBeside(path: VfsPath, name: EntryName, located: Location): Result<Location, DomainError> {
+    const bytes = this.#paths.nameBytes(name, path);
+    if (!bytes.ok) return bytes;
+    return ok({ dir: located.dir, name: bytes.value, full: join(located.dir, bytes.value) });
+  }
+
   async dispose(): Promise<void> {
     // Local access holds no long-lived handles.
   }
 
   /** `lstat` of one item whose parent is already checked; a symlink gets its target when inside. */
   async #entry(path: VfsPath, name: EntryName, osPath: Buffer): Promise<Result<Entry, DomainError>> {
-    let stats: Stats;
+    let stats: BigIntStats;
     try {
-      stats = await lstat(osPath);
+      stats = await this.fs.lstat(osPath);
     } catch (error) {
       return err(fsError(error, path.toString()));
     }
     return ok(this.#toEntry(path, name, stats, await this.#linkOf(osPath, stats)));
   }
 
-  /** {@link #entry} with the item's identity and creation time (bigint stats, which a listing does not pay for). */
+  /** {@link #entry} with the item's identity and creation time. */
   async #exactEntry(path: VfsPath, name: EntryName, osPath: Buffer): Promise<Result<Entry, DomainError>> {
     try {
-      const stats = await lstat(osPath, { bigint: true });
+      const stats = await this.fs.lstat(osPath);
       return ok(withIdentity(this.#toEntry(path, name, stats, await this.#linkOf(osPath, stats)), stats));
     } catch (error) {
       return err(fsError(error, path.toString()));
@@ -284,7 +302,7 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
 
   async #linkOf(
     osPath: Buffer,
-    stats: Stats | BigIntStats,
+    stats: BigIntStats,
   ): Promise<{ readonly target: VfsPath | undefined } | undefined> {
     return stats.isSymbolicLink() ? { target: await this.#paths.symlinkTarget(osPath) } : undefined;
   }
@@ -292,7 +310,7 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
   #toEntry(
     path: VfsPath,
     name: EntryName,
-    stats: Stats | BigIntStats,
+    stats: BigIntStats,
     symlink: { readonly target: VfsPath | undefined } | undefined,
   ): Entry {
     return entryFromStats(path, name, stats, symlink, this.#capabilities.supportsPosixPermissions);

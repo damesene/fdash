@@ -21,6 +21,7 @@ import {
   VfsPath,
 } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FILE_CALLS } from "../test-support/file-calls.ts";
 import { POSIX_NAMES, SYMLINKS } from "../test-support/platform.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { probeCaseSensitivity } from "./local-root-registry.ts";
@@ -47,7 +48,7 @@ async function collect(source: AsyncIterable<Uint8Array>): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-describe("LocalVfsProvider", () => {
+describe.each(FILE_CALLS)("LocalVfsProvider ($calls calls)", ({ fs }) => {
   let temp: TempDir;
   let dir: string;
   let outside: string;
@@ -63,7 +64,7 @@ describe("LocalVfsProvider", () => {
     writeFileSync(join(dir, ".hidden"), "");
     writeFileSync(join(outside, "secret.txt"), "secret");
     utimesSync(join(dir, "Movies", "Alien (1979).mkv"), 1_000, 1_000);
-    provider = new LocalVfsProvider({ root, osPath: dir, capabilities, platform: "linux" });
+    provider = new LocalVfsProvider({ root, osPath: dir, capabilities, platform: "linux", fs: fs() });
   });
 
   afterEach(() => temp.remove());

@@ -1,10 +1,11 @@
-import type { BigIntStats, Stats } from "node:fs";
+import type { BigIntStats } from "node:fs";
 import { type Entry, type EntryName, isHiddenName, type VfsPath } from "@fdash-app/domain";
+import { mtimeMsOf } from "./file-time.ts";
 
-/** What an entry takes from an `lstat`, with plain or bigint numbers. */
+/** What an entry takes from an `lstat`. */
 type EntryStats = Pick<
-  Stats | BigIntStats,
-  "isFile" | "isDirectory" | "isSymbolicLink" | "size" | "mtimeMs" | "mode"
+  BigIntStats,
+  "isFile" | "isDirectory" | "isSymbolicLink" | "size" | "mtimeNs" | "mode"
 >;
 
 /**
@@ -30,7 +31,7 @@ export function entryFromStats(
     name,
     kind,
     ...(kind === "file" ? { size: Number(stats.size) } : {}),
-    mtimeMs: Math.floor(Number(stats.mtimeMs)),
+    mtimeMs: mtimeMsOf(stats),
     ...(posixPermissions ? { mode: Number(stats.mode) & 0o7777 } : {}),
     isHidden: isHiddenName(name),
     ...(symlink === undefined

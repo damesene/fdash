@@ -11,6 +11,7 @@ import {
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { Clock } from "../ports/clock.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
+import type { Logger } from "../ports/logger.ts";
 import type { WorkerPool } from "../ports/worker-pool.ts";
 import { cannotRunReason } from "./job-rules.ts";
 import type { JobSaver } from "./job-saver.ts";
@@ -19,7 +20,23 @@ export interface JobRecoveryDeps {
   readonly jobs: JobRepository;
   readonly pool: WorkerPool;
   readonly clock: Clock;
+  readonly logger: Logger;
   readonly pluginTasks?: PluginTaskSupport;
+}
+
+/**
+ * Removes the temporary files that jobs of an earlier run had to leave on a disk that hung, in the
+ * background. They are forgotten only when that succeeded; otherwise the next start tries again.
+ */
+async function removeLeftFiles({ jobs, pool, logger }: JobRecoveryDeps): Promise<void> {
+  const left = await jobs.leftFiles();
+  if (!left.ok) {
+    logger.warn("Cannot read which files jobs left behind", { error: left.error });
+    return;
+  }
+  if (left.value.length === 0 || !(await pool.removeLeftFiles(left.value))) return;
+  const forgotten = await jobs.forgetLeftFiles(left.value.map(({ jobId }) => jobId));
+  if (!forgotten.ok) logger.warn("Cannot forget removed files", { error: forgotten.error });
 }
 
 /**
@@ -27,7 +44,7 @@ export interface JobRecoveryDeps {
  * task whose plugin was removed also `notResumable`, OQ-5), except uploads, which fail: their bytes
  * came from a browser request that is gone, so they cannot be resumed (ADR-0029), and downloads,
  * active or queued, whose browser request is gone too (ADR-0033); their
- * leftover workers and partial files are cleaned up, and the stored queued jobs that can run are
+ * leftover workers and partial files are cleaned up, like files that failed jobs had to leave, and the stored queued jobs that can run are
  * returned in the order they were created. A queued job that cannot run (its stored plan is
  * unreadable or in an older step format) fails with the reason instead.
  */
@@ -63,6 +80,7 @@ export async function recoverJobs(
     interrupted.push(marked);
   }
   await deps.pool.cleanupOrphans(interrupted);
+  void removeLeftFiles(deps);
   const queued = await deps.jobs.list({ owner: "all", statuses: ["queued"] });
   if (!queued.ok) return queued;
   const runnable: Job[] = [];
