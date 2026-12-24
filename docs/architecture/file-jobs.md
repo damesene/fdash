@@ -77,7 +77,7 @@ A resumed job reads the recorded steps first (`remainingOf`):
 | `started` | source unchanged, the same contents at the target           | a copy is done; a move removes the source                 |
 | `started` | folder at the target                                        | its contents go into it, also when it has a numbered name |
 | `started` | another item at the source, the source itself at the target | done; a later step may have put the other one there       |
-| `started` | a move: another item at the source, or one that cannot be told from another, the copy at the target | done; the new item stays, with a warning |
+| `started` | a move: another item at the source, its copy at the target  | done; the new item stays, with a warning                  |
 | `started` | the folder itself at the target (another case of its name)  | renamed afresh                                            |
 | `started` | anything else                                               | decided and done afresh                                   |
 | nothing   | source gone                                                 | `NOT_FOUND`                                               |
