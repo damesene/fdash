@@ -13,6 +13,12 @@ import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 const HEAP_LIMIT_MEGABYTES = 96;
 
 /**
+ * Never reached: a process over its heap limit aborts, and where the system writes its memory to a
+ * file first (about 4 s under WSL) the default of these tests would end the call before the crash.
+ */
+const CALL_TIMEOUT_MS = 30_000;
+
+/**
  * What every plugin process is denied whatever its manifest says (brief 8.8, 12; M5-1, M5-12,
  * M5-17): a plugin host and a job's sandbox reach no network, not even the hosts the manifest
  * lists (a task's HTTP goes through its worker), and each runs under the configured heap limit,
@@ -52,6 +58,7 @@ describe("plugin process limits", { timeout: 60_000 }, () => {
     isolated = await createIsolationCore(dir.path, {
       builtinPluginsDir: join(dir.path, "builtin"),
       pluginMaxHeapMegabytes: HEAP_LIMIT_MEGABYTES,
+      pluginCallTimeoutMs: CALL_TIMEOUT_MS,
     });
     return isolated.core;
   }
@@ -119,10 +126,10 @@ describe("plugin process limits", { timeout: 60_000 }, () => {
   it("ends a plugin host over its heap limit and keeps serving the plugin", async () => {
     const core = await start();
     const hog = await invoke(core, "hog");
-    expect(hog).toMatchObject({ ok: false, error: { code: "PLUGIN_ERROR" } });
-    expect(
-      isolated?.logger.records.some((record) => record.message === "Plugin host ended unexpectedly"),
-    ).toBe(true);
+    expect(hog).toMatchObject({ ok: false, error: { code: "PLUGIN_ERROR", details: { reason: "crashed" } } });
+    await expect
+      .poll(() => isolated?.logger.records.map((record) => record.message))
+      .toContain("Plugin host ended unexpectedly");
     // A crash restarts the host after the crash policy's first backoff (1 s, OQ-14 A).
     expect(await eventually(() => invoke(core, "echo"))).toMatchObject({
       ok: true,
