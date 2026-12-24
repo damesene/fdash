@@ -102,7 +102,7 @@ impl ProcessLauncher for PluginLauncher {
             let mut events = host.listen();
             while let Some(event) = events.recv().await {
                 match event {
-                    LinkEvent::Message(Json::Object(message)) => plugin(&host, &message),
+                    LinkEvent::Message(Json::Object(message), _) => plugin(&host, &message),
                     LinkEvent::Stream(stream) => host.keep_stream(stream),
                     _ => {}
                 }
@@ -112,7 +112,7 @@ impl ProcessLauncher for PluginLauncher {
     }
 }
 
-/// Answers every request with `{"n":1}`.
+/// Answers every request with `{"n":1}`, but never one for the key `stuck`.
 #[derive(Debug, Default, Clone)]
 pub(super) struct Store(pub Recording<(PluginStoreCaller, PluginStoreRequest)>);
 
@@ -123,7 +123,11 @@ impl PluginStoreAccess for Store {
         caller: &PluginStoreCaller,
         request: PluginStoreRequest,
     ) -> Result<Option<Json>, DomainError> {
+        let is_stuck = matches!(&request, PluginStoreRequest::KvGet { key, .. } if *key == "stuck");
         self.0.push((caller.clone(), request));
+        if is_stuck {
+            std::future::pending::<()>().await;
+        }
         Ok(Some(Json::parse(r#"{"n":1}"#).expect("JSON")))
     }
 }

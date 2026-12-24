@@ -12,7 +12,7 @@ use futures_util::future::BoxFuture;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::{
-    ExitStatus, IncomingStream, JobLogEntry, LeftFiles, PluginHostSpec, RecordedStepPage,
+    ExitStatus, Held, IncomingStream, JobLogEntry, LeftFiles, PluginHostSpec, RecordedStepPage,
     RecordedStepPageRequest,
 };
 use crate::plugins::PluginTaskOutput;
@@ -52,7 +52,8 @@ pub enum WorkerEvent {
     Question(JobQuestion),
     /// The file of a download job begins; its bytes come on this stream (ADR-0033).
     Download(Box<dyn IncomingStream>),
-    Log(JobLogEntry),
+    /// A plugin can write lines faster than they are stored.
+    Log(JobLogEntry, Held),
     Result(WorkerResult),
     /// Always the last event of a worker.
     Exited {

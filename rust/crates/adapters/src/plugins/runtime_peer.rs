@@ -295,7 +295,7 @@ mod tests {
         fn sent(&mut self) -> Vec<String> {
             let events = std::iter::from_fn(|| self.sent.try_recv().ok());
             let messages = events.map(|event| match event {
-                LinkEvent::Message(message) => message.to_text(),
+                LinkEvent::Message(message, _) => message.to_text(),
                 other => panic!("no message: {other:?}"),
             });
             messages.collect()

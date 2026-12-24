@@ -1,6 +1,7 @@
 //! Start, handshake, crash and stop of plugin hosts.
 
-use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use fdash_application::plugins::PluginRuntime;
@@ -117,6 +118,64 @@ async fn a_message_that_is_not_the_protocol_is_told_once() {
     assert_eq!(hosts.events().await, expected);
     let signals = hosts.host().signals.all();
     assert_eq!(signals.first(), Some(&KillSignal::Kill));
+}
+
+/// Its answers would fill the memory of the core.
+#[tokio::test(start_paused = true)]
+async fn a_host_that_does_not_read_what_it_is_told_is_ended() {
+    let hosts = Hosts::new();
+    hosts.pool.activate(&echo()).await.expect("it starts");
+    let host = hosts.host();
+    let request = r#"{"jsonrpc":"2.0","id":1,"method":"nothing.here","params":{}}"#;
+    host.unread_bytes.store(256 << 20, Ordering::SeqCst);
+    host.say(request);
+    assert_eq!(hosts.events().await, []);
+    host.unread_bytes.store((256 << 20) + 1, Ordering::SeqCst);
+    host.say(request);
+    host.say(request);
+    let message =
+        "The plugin process broke its link, so it was ended: It does not read what it is told";
+    let said = PluginHostEvent::Log {
+        plugin_id: "echo".to_owned(),
+        level: LogLevel::Error,
+        message: message.into(),
+    };
+    let expected = [said, exited("echo", PluginHostExitReason::ProtocolError)];
+    assert_eq!(hosts.events().await, expected);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_request_counts_until_it_is_answered_and_an_announced_stream_until_it_is_dropped() {
+    let memory = Arc::<AtomicUsize>::default();
+    let counted = Arc::clone(&memory);
+    let hosts = Hosts::with(move |host, message| {
+        if text(message, "method") != "commands.invoke" {
+            return well_behaved(host, message);
+        }
+        let call = json(object(object(message, "params"), "call"), "id");
+        for (id, key) in [(9001, "last"), (9002, "stuck")] {
+            let params = format!(r#"{{"call":{call},"scope":"user","key":"{key}"}}"#);
+            let request =
+                format!(r#"{{"jsonrpc":"2.0","id":{id},"method":"kv.get","params":{params}}}"#);
+            host.say_counted(&request, &counted);
+        }
+        let params = format!(r#"{{"call":{call},"stream":1}}"#);
+        let announced = format!(r#"{{"jsonrpc":"2.0","method":"$/stream","params":{params}}}"#);
+        host.say_counted(&announced, &counted);
+    });
+    hosts.pool.activate(&echo()).await.expect("it starts");
+    let command = hosts.command("any");
+    let checks = async {
+        settle().await;
+        assert_eq!(memory.load(Ordering::SeqCst), 2);
+        drop(hosts.host().open_stream());
+        settle().await;
+        assert_eq!(memory.load(Ordering::SeqCst), 2);
+    };
+    let (answer, ()) = tokio::join!(command, checks);
+    assert_eq!(reason(answer), "timeout");
+    settle().await;
+    assert_eq!(memory.load(Ordering::SeqCst), 1);
 }
 
 #[tokio::test(start_paused = true)]

@@ -137,7 +137,7 @@ impl Peer {
     /// The next event, for a caller that waits for something else; messages and streams are kept.
     async fn step(&mut self) -> Option<LinkEvent> {
         match self.started.events.recv().await.expect("the link goes on") {
-            LinkEvent::Message(message) => self.messages.push(message),
+            LinkEvent::Message(message, _) => self.messages.push(message),
             LinkEvent::Stream(stream) => self.streams.push(stream),
             event => return Some(event),
         }

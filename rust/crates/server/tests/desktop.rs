@@ -85,7 +85,7 @@ impl Core {
         loop {
             match self.next().await {
                 LinkEvent::Stream(stream) => streams.push(stream),
-                LinkEvent::Message(message) => {
+                LinkEvent::Message(message, _) => {
                     match DesktopLinkCoreMessage::parse(message).expect("a message of the link") {
                         DesktopLinkCoreMessage::WindowMessage(said) => {
                             assert_eq!(said.window_id, id);
@@ -117,7 +117,7 @@ impl Core {
 
     async fn message(&mut self) -> DesktopLinkCoreMessage {
         match self.next().await {
-            LinkEvent::Message(message) => {
+            LinkEvent::Message(message, _) => {
                 DesktopLinkCoreMessage::parse(message).expect("a message of the link")
             }
             other => panic!("no message but {other:?}"),
@@ -315,7 +315,9 @@ async fn serves_the_web_app_over_the_scheme() {
         while head.is_none() || stream.is_none() {
             match core.next().await {
                 LinkEvent::Stream(came) => stream = Some(came),
-                LinkEvent::Message(message) => head = DesktopLinkCoreMessage::parse(message).ok(),
+                LinkEvent::Message(message, _) => {
+                    head = DesktopLinkCoreMessage::parse(message).ok();
+                }
                 other => panic!("no answer but {other:?}"),
             }
         }

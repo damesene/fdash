@@ -86,7 +86,7 @@ impl Coordination {
                     self.record_intents(id, &*worker, batch, &steps).await;
                 }
             }
-            WorkerEvent::Log(entry) => {
+            WorkerEvent::Log(entry, _) => {
                 if self.deps.jobs.append_logs(id, &[entry]).await.is_err() {
                     let fields = [("jobId", id.as_str().into())];
                     let message = "Cannot record a job log line";

@@ -56,7 +56,7 @@ pub use job_repository::{
 pub use job_scheduler::{DraftChange, JobScheduler};
 pub use logger::{LogLevel, Logger, error_field};
 pub use message_transport::{
-    IncomingStream, LinkClosed, LinkEvent, LinkEvents, MessageTransport, OutgoingStream,
+    Held, IncomingStream, LinkClosed, LinkEvent, LinkEvents, MessageTransport, OutgoingStream,
     StreamError,
 };
 pub use plan_store::{PlanStore, StoredPlan};

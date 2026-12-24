@@ -1,18 +1,18 @@
 //! Counterpart of `IncomingStreams` in `packages/adapters-node/src/process/framed-transport.ts`.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use fdash_application::ports::{IncomingStream, StreamError};
+use fdash_application::ports::{Held, IncomingStream, StreamError};
 use fdash_contracts::{LINK_CREDIT_STEP_BYTES, LINK_WINDOW_BYTES};
 use tokio::sync::mpsc;
 
+use super::link_memory::LinkMemory;
 use super::link_writer::LinkWriter;
 
-type Part = Result<Bytes, StreamError>;
+type Part = Result<(Bytes, Held), StreamError>;
 
 #[expect(
     clippy::cast_possible_truncation,
@@ -22,9 +22,6 @@ const WINDOW: usize = LINK_WINDOW_BYTES as usize;
 #[expect(clippy::cast_possible_truncation, reason = "smaller than the window")]
 const CREDIT_STEP: usize = LINK_CREDIT_STEP_BYTES as usize;
 
-/// Most memory for what is unread of all streams of a link: a little less than 128 streams that nobody reads.
-/// Credit limits each stream, but a plugin could open any number of them to fill the memory of the core.
-const MAX_UNREAD: usize = 256 << 20;
 /// What a part counts besides its bytes, for its place in the queue and its allocation.
 const PART_COST: usize = 128;
 /// What a stream counts until its end has come and its reader is gone, for its queue and its places in tables. So a
@@ -36,7 +33,7 @@ const STREAM_COST: usize = 2 << 10;
 pub(super) enum TooMuch {
     /// More on a stream than its credit allows.
     OnStream,
-    /// More of all streams together than [`MAX_UNREAD`].
+    /// More than the link holds.
     OnLink,
 }
 
@@ -45,7 +42,7 @@ pub(super) enum TooMuch {
 pub(super) struct IncomingStreams {
     open: Mutex<HashMap<u32, Open>>,
     /// The memory of all streams, also those that have ended.
-    memory: Arc<AtomicUsize>,
+    memory: LinkMemory,
     /// Tells the peer what its streams may send.
     writer: Arc<LinkWriter>,
 }
@@ -61,8 +58,10 @@ struct Open {
 struct Account {
     id: u32,
     count: Mutex<Count>,
-    link_memory: Arc<AtomicUsize>,
+    link_memory: LinkMemory,
     writer: Arc<LinkWriter>,
+    /// What the stream itself counts.
+    _held: Held,
 }
 
 #[derive(Debug, Default)]
@@ -79,23 +78,17 @@ impl Account {
         self.count.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn arrived(&self, bytes: usize) -> Result<(), TooMuch> {
-        let memory = bytes + PART_COST;
-        let others = self.link_memory.fetch_add(memory, Ordering::Relaxed);
+    fn arrived(&self, bytes: usize) -> Result<Held, TooMuch> {
         let mut count = self.lock();
         count.unread += bytes;
         if count.unread + count.ungranted > WINDOW {
             return Err(TooMuch::OnStream);
         }
-        if others + memory > MAX_UNREAD {
-            return Err(TooMuch::OnLink);
-        }
-        Ok(())
+        let held = self.link_memory.hold(bytes + PART_COST);
+        held.ok_or(TooMuch::OnLink)
     }
 
     fn taken(&self, bytes: usize) {
-        self.link_memory
-            .fetch_sub(bytes + PART_COST, Ordering::Relaxed);
         let mut count = self.lock();
         count.unread = count.unread.saturating_sub(bytes);
         count.ungranted += bytes;
@@ -106,20 +99,14 @@ impl Account {
     }
 }
 
-impl Drop for Account {
-    fn drop(&mut self) {
-        self.link_memory.fetch_sub(STREAM_COST, Ordering::Relaxed);
-    }
-}
-
 /// What the first frame of a stream makes: the stream for its reader.
 type Opened = Option<Box<dyn IncomingStream>>;
 
 impl IncomingStreams {
-    pub(super) fn new(writer: Arc<LinkWriter>) -> Self {
+    pub(super) fn new(writer: Arc<LinkWriter>, memory: LinkMemory) -> Self {
         Self {
             open: Mutex::default(),
-            memory: Arc::default(),
+            memory,
             writer,
         }
     }
@@ -132,8 +119,8 @@ impl IncomingStreams {
     pub(super) fn data(&self, id: u32, bytes: Bytes) -> Result<Opened, TooMuch> {
         let count = bytes.len();
         let (open, stream) = self.stream(id)?;
-        open.account.arrived(count)?;
-        if open.parts.send(Ok(bytes)).is_err() {
+        let held = open.account.arrived(count)?;
+        if open.parts.send(Ok((bytes, held))).is_err() {
             // Cancelled by its reader: the peer goes on, and what it sends is thrown away.
             open.account.taken(count);
         }
@@ -157,17 +144,15 @@ impl IncomingStreams {
         if let Some(open) = streams.get(&id) {
             return Ok((open.clone(), None));
         }
-        let others = self.memory.fetch_add(STREAM_COST, Ordering::Relaxed);
+        let held = self.memory.hold(STREAM_COST).ok_or(TooMuch::OnLink)?;
         let (sender, parts) = mpsc::unbounded_channel();
         let account = Arc::new(Account {
             id,
             count: Mutex::default(),
-            link_memory: Arc::clone(&self.memory),
+            link_memory: self.memory.clone(),
             writer: Arc::clone(&self.writer),
+            _held: held,
         });
-        if others + STREAM_COST > MAX_UNREAD {
-            return Err(TooMuch::OnLink);
-        }
         let open = Open {
             parts: sender,
             account: Arc::clone(&account),
@@ -192,11 +177,10 @@ struct Stream {
 }
 
 impl Stream {
-    fn taken(&self, part: Option<Part>) -> Option<Part> {
-        if let Some(Ok(bytes)) = &part {
-            self.account.taken(bytes.len());
-        }
-        part
+    fn taken(&self, part: Part) -> Result<Bytes, StreamError> {
+        let (bytes, _held) = part?;
+        self.account.taken(bytes.len());
+        Ok(bytes)
     }
 }
 
@@ -206,14 +190,14 @@ impl IncomingStream for Stream {
         self.account.id
     }
 
-    async fn next(&mut self) -> Option<Part> {
-        let part = self.parts.recv().await;
-        self.taken(part)
+    async fn next(&mut self) -> Option<Result<Bytes, StreamError>> {
+        let part = self.parts.recv().await?;
+        Some(self.taken(part))
     }
 
-    fn next_blocking(&mut self) -> Option<Part> {
-        let part = self.parts.blocking_recv();
-        self.taken(part)
+    fn next_blocking(&mut self) -> Option<Result<Bytes, StreamError>> {
+        let part = self.parts.blocking_recv()?;
+        Some(self.taken(part))
     }
 }
 
@@ -221,7 +205,7 @@ impl Drop for Stream {
     fn drop(&mut self) {
         self.parts.close();
         while let Ok(part) = self.parts.try_recv() {
-            self.taken(Some(part));
+            let _unread = self.taken(part);
         }
     }
 }
@@ -231,13 +215,14 @@ mod tests {
     use fdash_contracts::{LinkFrameDecoder, LinkFrameEvent};
 
     use super::*;
+    use crate::process::link_memory::MAX_HELD;
 
     fn part(bytes: usize) -> Bytes {
         Bytes::from(vec![7; bytes])
     }
 
     fn streams() -> IncomingStreams {
-        IncomingStreams::new(Arc::default())
+        IncomingStreams::new(Arc::default(), LinkMemory::default())
     }
 
     fn data(streams: &IncomingStreams, id: u32, bytes: usize) -> Opened {
@@ -323,7 +308,7 @@ mod tests {
         let streams = streams();
         let bytes = part(WINDOW);
         let each = WINDOW + PART_COST + STREAM_COST;
-        let most = u32::try_from(MAX_UNREAD / each).expect("a number of streams");
+        let most = u32::try_from(MAX_HELD / each).expect("a number of streams");
         let mut unread = Vec::new();
         for id in 1..=most {
             unread.extend(streams.data(id, bytes.clone()).expect("within the limit"));
@@ -342,12 +327,12 @@ mod tests {
     #[test]
     fn streams_without_a_byte_and_parts_of_one_count_too() {
         let streams = streams();
-        let most = u32::try_from(MAX_UNREAD / STREAM_COST).expect("a number of streams");
+        let most = u32::try_from(MAX_HELD / STREAM_COST).expect("a number of streams");
         let mut unread: Vec<_> = (1..=most).map(|id| finish(&streams, id, None)).collect();
         assert_eq!(streams.finish(most + 1, None).err(), Some(TooMuch::OnLink));
         unread.clear();
         let _stream = data(&streams, 1, 1).expect("a new stream");
-        let parts = (MAX_UNREAD - STREAM_COST) / (1 + PART_COST);
+        let parts = (MAX_HELD - STREAM_COST) / (1 + PART_COST);
         for _ in 1..parts {
             data(&streams, 1, 1);
         }
@@ -362,9 +347,9 @@ mod tests {
         data(&streams, 2, 3);
         finish(&streams, 1, None);
         finish(&streams, 2, Some(StreamError::Aborted));
-        assert_ne!(streams.memory.load(Ordering::Relaxed), 0);
+        assert_ne!(streams.memory.bytes(), 0);
         drop(read);
-        assert_eq!(streams.memory.load(Ordering::Relaxed), 0);
+        assert_eq!(streams.memory.bytes(), 0);
     }
 
     #[test]

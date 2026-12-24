@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use fdash_application::ports::{
-    ExitStatus, IncomingStream, JobLogEntry, KillSignal, LinkEvent, ManagedProcess, StartedProcess,
-    WorkerEvent, WorkerExitReason, WorkerStartRequest,
+    ExitStatus, Held, IncomingStream, JobLogEntry, KillSignal, LinkEvent, ManagedProcess,
+    StartedProcess, WorkerEvent, WorkerExitReason, WorkerStartRequest,
 };
 use fdash_contracts::{
     Contract as _, SupervisorToWorker, SupervisorToWorkerIntentsRecorded,
@@ -113,7 +113,7 @@ impl SupervisedWorker {
                 command = WorkerLink::command(&mut self.link.commands) => self.obey(command, &process),
                 escalation = self.stop.due() => self.escalate(escalation, &process),
                 event = events.recv() => match event {
-                    Some(LinkEvent::Message(message)) => self.receive(message, &process),
+                    Some(LinkEvent::Message(message, held)) => self.receive(message, held, &process),
                     Some(LinkEvent::Stream(stream)) => {
                         let file = self.download.arrive(stream);
                         self.hand_on(file);
@@ -167,7 +167,7 @@ impl SupervisedWorker {
         self.kill(WorkerExitReason::Unresponsive, process);
     }
 
-    fn receive(&mut self, message: Json, process: &Arc<dyn ManagedProcess>) {
+    fn receive(&mut self, message: Json, held: Held, process: &Arc<dyn ManagedProcess>) {
         let version = announced_worker_protocol_version(&message, "ready");
         let own = Json::Number(own_version());
         if let Some(version) = version.filter(|version| **version != own) {
@@ -180,7 +180,7 @@ impl SupervisedWorker {
             return;
         };
         self.expect_message();
-        if let Err(error) = self.handle(message, process) {
+        if let Err(error) = self.handle(message, held, process) {
             self.protocol_error(&error.message, process);
         }
     }
@@ -188,6 +188,7 @@ impl SupervisedWorker {
     fn handle(
         &mut self,
         message: WorkerToSupervisor,
+        held: Held,
         process: &Arc<dyn ManagedProcess>,
     ) -> Result<(), DomainError> {
         match message {
@@ -239,7 +240,7 @@ impl SupervisedWorker {
                 let question = question_from_dto(&message.question)?;
                 self.link.emit(WorkerEvent::Question(question));
             }
-            WorkerToSupervisor::Log(message) => self.log(message),
+            WorkerToSupervisor::Log(message) => self.log(message, held),
             WorkerToSupervisor::StoreRequest(message) => {
                 let plugins = self.options.plugins.as_ref();
                 serve_store_request(&self.request.job, message, plugins, Arc::clone(process))?;
@@ -257,7 +258,7 @@ impl SupervisedWorker {
         Ok(())
     }
 
-    fn log(&self, message: WorkerToSupervisorLog) {
+    fn log(&self, message: WorkerToSupervisorLog, held: Held) {
         let level = log_level(message.level);
         let fields = message.fields.unwrap_or_default().into_iter();
         // The worker's fields never replace the server's own (a worker cannot forge `jobId`).
@@ -266,11 +267,12 @@ impl SupervisedWorker {
         self.options
             .logger
             .log(level, &text, fields.chain([own]).collect());
-        self.link.emit(WorkerEvent::Log(JobLogEntry {
+        let entry = JobLogEntry {
             ts: self.options.clock.now(),
             level,
             message: message.message,
-        }));
+        };
+        self.link.emit(WorkerEvent::Log(entry, held));
     }
 
     fn hand_on(&self, file: Option<Box<dyn IncomingStream>>) {

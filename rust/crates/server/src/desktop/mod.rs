@@ -183,7 +183,7 @@ enum FromApp {
 /// What the app sends next; nothing when the link has closed.
 async fn next(events: &mut LinkEvents) -> Result<Option<FromApp>, String> {
     match events.recv().await {
-        Some(LinkEvent::Message(message)) => {
+        Some(LinkEvent::Message(message, _)) => {
             let message = DesktopLinkClientMessage::parse(message);
             // Both ends come in one package, so this is a bug.
             let message = message.map_err(|error| {

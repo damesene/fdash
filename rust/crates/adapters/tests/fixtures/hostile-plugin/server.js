@@ -20,6 +20,33 @@ const NEXT = 1;
 
 let jobsDone = 0;
 
+/** The descriptor does not block on Linux: a full pipe takes a part, or nothing for now. */
+function writeAll(bytes) {
+  for (let at = 0; at < bytes.length; ) {
+    try {
+      at += writeSync(1, bytes, at);
+    } catch (error) {
+      if (error.code !== "EAGAIN") throw error;
+    }
+  }
+}
+
+/** Messages that the host never sent, without a pause in which it could read. */
+function sendMany(textOf) {
+  let sequence = NEXT;
+  for (let sent = 0; sent < 1_000_000; ) {
+    const frames = [];
+    for (const last = sent + 8192; sent < last; sent += 1) {
+      const text = Buffer.from(textOf(sent + 1));
+      frames.push(header(MESSAGE, sequence, 0, text.length), text);
+      sequence = (sequence + 1) & 0xffff;
+    }
+    const bytes = Buffer.concat(frames);
+    writeAll(bytes);
+  }
+}
+const notification = (method, params) => JSON.stringify({ jsonrpc: "2.0", method, params });
+
 const attacks = {
   print() {
     // biome-ignore lint/suspicious/noConsole: what the host does with it is tested.
@@ -48,6 +75,9 @@ const attacks = {
     writeSync(1, header(CLOSE, NEXT, 0, 0));
     for (;;);
   },
+  // Streams that never come, for calls that nobody made and for the running one.
+  announcements: () => sendMany((n) => notification("$/stream", { call: n, stream: n })),
+  announcementsOfOne: () => sendMany((n) => notification("$/stream", { call: 3, stream: n })),
   // The answer of the host becomes a part of it.
   halfFrame: () => writeSync(1, header(MESSAGE, NEXT, 0, 40)),
 };

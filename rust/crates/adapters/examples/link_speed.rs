@@ -60,8 +60,8 @@ impl Peer {
     async fn message(&mut self, name: &str) -> Outcome<()> {
         loop {
             match self.started.events.recv().await {
-                Some(LinkEvent::Message(message)) if is_type(&message, name) => return Ok(()),
-                Some(LinkEvent::Message(_)) => {}
+                Some(LinkEvent::Message(message, _)) if is_type(&message, name) => return Ok(()),
+                Some(LinkEvent::Message(..)) => {}
                 _ => return Err("the link ended".into()),
             }
         }
@@ -71,7 +71,7 @@ impl Peer {
         loop {
             match self.started.events.recv().await {
                 Some(LinkEvent::Stream(stream)) => return Ok(stream),
-                Some(LinkEvent::Message(_)) => {}
+                Some(LinkEvent::Message(..)) => {}
                 _ => return Err("the link ended".into()),
             }
         }

@@ -91,17 +91,17 @@ fn main() -> io::Result<ExitCode> {
     while let Some(event) = events.blocking_recv() {
         let link = Arc::clone(&link);
         match event {
-            LinkEvent::Message(message) if is_type(&message, "sendAndExit") => {
+            LinkEvent::Message(message, _) if is_type(&message, "sendAndExit") => {
                 // As a job that writes a download.
                 send_stream(&*link, &message);
                 link.close();
                 let written = link.close_and_wait(Duration::from_secs(5));
                 return Ok(ExitCode::from(if written { 0 } else { 4 }));
             }
-            LinkEvent::Message(message) if is_type(&message, "send") => {
+            LinkEvent::Message(message, _) if is_type(&message, "send") => {
                 thread::spawn(move || send_stream(&*link, &message));
             }
-            LinkEvent::Message(message) if is_type(&message, "finish") => {
+            LinkEvent::Message(message, _) if is_type(&message, "finish") => {
                 // Many, so that a busy parent has not read them all when this process ends.
                 for _ in 0..REPORTS {
                     link.send("{\"type\":\"report\"}".to_owned());
@@ -112,7 +112,7 @@ fn main() -> io::Result<ExitCode> {
                 let written = link.close_and_wait(Duration::from_secs(5));
                 return Ok(ExitCode::from(if written { 0 } else { 4 }));
             }
-            LinkEvent::Message(message) if is_type(&message, "vanish") => {
+            LinkEvent::Message(message, _) if is_type(&message, "vanish") => {
                 // With `bytes` in each they do not fit into the buffer of the channel.
                 let text = "x".repeat(number(&message, "bytes").unwrap_or_default());
                 for index in 0..REPORTS {
@@ -126,7 +126,7 @@ fn main() -> io::Result<ExitCode> {
                 #[expect(clippy::disallowed_methods, reason = "it has to end at once")]
                 std::process::exit(if sent { 0 } else { 4 });
             }
-            LinkEvent::Message(message) => {
+            LinkEvent::Message(message, _) => {
                 link.send(format!(
                     "{{\"type\":\"echo\",\"message\":{}}}",
                     message.to_text()

@@ -47,6 +47,19 @@ const attacks = {
       write(Array.from({ length: BATCH }, (_, index) => header(END, first + index, 0)));
     }
   },
+  /** Messages whose values need far more memory than their bytes. */
+  smallMessages() {
+    const value = Buffer.from('{"a":0}');
+    for (let sent = 0; sent < count; sent += BATCH) {
+      write(Array.from({ length: BATCH }, () => [header(MESSAGE, 0, value.length), value]).flat());
+    }
+  },
+  /** One message of many short lists. */
+  nestedMessage() {
+    const text = Buffer.from(`[${"[0],".repeat(count)}0]`);
+    // As many frames as the longest one asks for.
+    write([header(MESSAGE, 0, text.length), text]);
+  },
 };
 
 try {

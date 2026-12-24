@@ -4,11 +4,12 @@
 use std::process::Command;
 
 use fdash_application::ports::{IncomingStream, LinkEvent, Program};
+use fdash_json::Json;
 use fdash_os::process::resident_bytes;
 
 use super::{FIXTURES, file, run, spec, start};
 
-/// More than what a link may keep for its streams, with what the system's allocator adds.
+/// More than what a link may keep, with what the system's allocator adds.
 const MOST_BYTES: u64 = 400 << 20;
 
 fn memory() -> u64 {
@@ -18,7 +19,10 @@ fn memory() -> u64 {
 const REFUSED: &str = "Too much of its streams is unread";
 const DONE: &str = "done";
 
-/// Takes what a greedy child sends and reads none of its streams, until `expected` ends that.
+const REFUSED_MESSAGE: &str = "Too much of what it sent is not handled yet";
+
+/// Takes what a greedy child sends and reads none of its streams, until `expected` ends that. Its
+/// messages stay unhandled.
 async fn endure(attack: &str, times: &str, expected: &str) {
     let mut asked = spec(Program::Node {
         entry: file(&format!("{FIXTURES}/greedy-peer.mjs")),
@@ -28,22 +32,24 @@ async fn endure(attack: &str, times: &str, expected: &str) {
     asked.args = vec![attack.to_owned(), times.to_owned()];
     let before = memory();
     let mut child = start(&asked);
+    let mut unhandled = Vec::new();
     let mut unread: Vec<Box<dyn IncomingStream>> = Vec::new();
     let end = loop {
         match child.started.events.recv().await.expect("the link goes on") {
             // Its reader has gone.
             LinkEvent::Stream(stream) if attack == "pinnedReads" && stream.id() == 2 => {}
             LinkEvent::Stream(stream) => unread.push(stream),
-            LinkEvent::Message(_) => break DONE.to_owned(),
+            LinkEvent::Message(Json::Text(_), _) => break DONE.to_owned(),
+            LinkEvent::Message(message, held) => unhandled.push((message, held)),
             LinkEvent::Invalid(problem) => break problem,
             other => panic!("the link ended without a reason: {other:?}"),
         }
     };
     let grown = memory().saturating_sub(before);
+    let kept = (unread.len(), unhandled.len());
     assert!(
         grown < MOST_BYTES,
-        "{grown} bytes for {} streams",
-        unread.len()
+        "{grown} bytes for {kept:?} streams and messages"
     );
     assert_eq!(end, expected);
 }
@@ -58,11 +64,14 @@ fn a_core_endures() {
 }
 
 #[test]
-fn a_peer_cannot_fill_the_memory_with_streams_within_their_credit() {
+fn a_peer_cannot_fill_the_memory_within_the_rules_of_the_link() {
     for (attack, end) in [
         ("tinyParts 8", REFUSED),
         ("pinnedReads 4000", DONE),
         ("emptyStreams 2000000", REFUSED),
+        ("smallMessages 4000000", REFUSED_MESSAGE),
+        ("nestedMessage 8000000", REFUSED_MESSAGE),
+        ("nestedMessage 100000", DONE),
     ] {
         let output = Command::new(std::env::current_exe().expect("this program"))
             .args([

@@ -34,6 +34,8 @@ async fn what_a_plugin_writes_into_the_link_ends_its_process_alone() {
         ("notJson", "not JSON"),
         ("forged", "Frame 1 where frame 2 was to come"),
         ("halfFrame", "not UTF-8"),
+        ("announcements", "not handled yet"),
+        ("announcementsOfOne", "not handled yet"),
     ] {
         let before = events.all().len();
         pool.activate(&hostile).await.expect("it starts again");

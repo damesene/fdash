@@ -109,7 +109,7 @@ impl Supervisor {
     pub(crate) fn next(&mut self) -> Option<Json> {
         let message = loop {
             match self.events.blocking_recv()? {
-                LinkEvent::Message(message) => break message,
+                LinkEvent::Message(message, _) => break message,
                 LinkEvent::Stream(stream) => self.streams.push(stream),
                 _ => return None,
             }

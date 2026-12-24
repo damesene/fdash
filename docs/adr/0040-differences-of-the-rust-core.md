@@ -90,8 +90,8 @@ that is not in this list is a bug.
     IPC channel and two more pipes. A child that writes anything else into it is ended with a protocol
     error. What a worker or a plugin prints goes to the stderr of the server; in Node it goes to its stdout or stderr as
     printed. At most 100 streamed answers of a plugin process are read at a time, a plugin process that goes on without its
-    link is killed after 2 s, and a job over 64 MiB fails before it starts; the Node core has none of these
-    limits.
+    link is killed after 2 s, a job over 64 MiB fails before it starts, and a child for which more than 256 MiB of unread streams
+    and unhandled messages are kept is ended; the Node core has none of these limits.
 20. **On Windows a file that another program holds for a moment is replaced once it is free.** A rename that
     may replace is tried again for about 1.3 s after a sharing violation. In a root Node fails at once.
 21. **Setting the system's clock changes no wait or limit inside a process.** The `Clock` port has a second reading,

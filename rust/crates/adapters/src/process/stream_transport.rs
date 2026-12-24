@@ -9,13 +9,16 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use std::{io, thread};
 
-use fdash_application::ports::{ExitStatus, LinkEvent, LinkEvents, OutgoingStream, StreamError};
+use fdash_application::ports::{
+    ExitStatus, Held, LinkEvent, LinkEvents, OutgoingStream, StreamError,
+};
 use fdash_contracts::{LINK_WINDOW_BYTES, LinkFrameDecoder, LinkFrameEvent, next_stream_id};
 use fdash_json::Json;
 use fdash_os::process::{LinkEnds, PipeEnd};
 use tokio::sync::mpsc;
 
 use super::incoming_streams::{IncomingStreams, TooMuch};
+use super::link_memory::LinkMemory;
 use super::link_reader::{Chunk, LinkReader};
 use super::link_writer::{LinkWriter, is_too_long};
 use super::outgoing_stream::Outgoing;
@@ -46,6 +49,17 @@ struct Shared {
     windows: Arc<Windows>,
     writer: Arc<LinkWriter>,
     events: mpsc::UnboundedSender<LinkEvent>,
+    /// What the other side makes this one hold.
+    memory: LinkMemory,
+    peer: Peer,
+}
+
+/// Who is at the other end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Peer {
+    /// Has no limit for its messages: a large plan is one.
+    Parent,
+    Child,
 }
 
 /// One side of a link: messages and byte streams in the frames of `link-frames.ts` (ADR-0014).
@@ -57,18 +71,21 @@ pub(super) struct StreamTransport {
 
 impl StreamTransport {
     /// Starts serving a link. What arrives waits in the events.
-    pub(super) fn start(ends: LinkEnds) -> io::Result<(Self, LinkEvents)> {
+    pub(super) fn start(ends: LinkEnds, peer: Peer) -> io::Result<(Self, LinkEvents)> {
         let (events, received) = mpsc::unbounded_channel();
         let writer = Arc::<LinkWriter>::default();
+        let memory = LinkMemory::default();
         let shared = Arc::new(Shared {
             state: Mutex::default(),
             changed: Condvar::new(),
             from_peer: ends.from_peer,
             to_peer: ends.to_peer,
-            incoming: IncomingStreams::new(Arc::clone(&writer)),
+            incoming: IncomingStreams::new(Arc::clone(&writer), memory.clone()),
             windows: Arc::new(Windows::new(LINK_WINDOW_BYTES)),
             writer,
             events,
+            memory,
+            peer,
         });
         let transport = Self {
             shared: Arc::clone(&shared),
@@ -293,8 +310,15 @@ impl Shared {
 
     fn message(&self, text: &[u8]) -> Result<(), String> {
         let text = str::from_utf8(text).map_err(|_| "A message that is not UTF-8")?;
+        let held = match self.peer {
+            Peer::Parent => Held::default(),
+            Peer::Child => {
+                let held = self.memory.hold_message(text);
+                held.ok_or("Too much of what it sent is not handled yet")?
+            }
+        };
         let message = Json::parse(text).map_err(|_| "A message that is not JSON")?;
-        self.arrived(LinkEvent::Message(message));
+        self.arrived(LinkEvent::Message(message, held));
         Ok(())
     }
 

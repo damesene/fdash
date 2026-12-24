@@ -3,6 +3,7 @@
 mod child_environment;
 mod credited_link;
 mod incoming_streams;
+mod link_memory;
 mod link_reader;
 mod link_writer;
 mod node_program;

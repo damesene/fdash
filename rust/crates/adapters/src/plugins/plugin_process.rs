@@ -266,6 +266,7 @@ impl PluginProcess {
     ) -> (GuestCall<'_, M>, RunningCall<'_>) {
         let call = self.0.peer.start(|id| {
             self.0.state().callers.insert(id, caller.id.clone());
+            self.0.streams.call_started(id);
             params(CallInfo {
                 id,
                 caller: to_runtime_caller(caller),

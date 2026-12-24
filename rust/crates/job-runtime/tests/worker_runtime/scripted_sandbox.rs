@@ -187,7 +187,7 @@ impl Plugin {
     fn serve(&self, mut from_core: LinkEvents, hello: &str, script: &Arc<Script>) {
         while let Some(event) = from_core.blocking_recv() {
             match event {
-                LinkEvent::Message(message) => self.receive(message, hello, script),
+                LinkEvent::Message(message, _) => self.receive(message, hello, script),
                 LinkEvent::Stream(stream) => {
                     let mut state = self.0.state.lock().unwrap();
                     state.streams.insert(stream.id(), stream);
