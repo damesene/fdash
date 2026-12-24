@@ -362,7 +362,9 @@ Every handler gets a context: `ctx.call` (`{ id, caller: { userId, displayName }
 fdash 1.x), `ctx.signal` (`aborted`, `onAbort(listener)`: the call is no longer needed),
 `ctx.log.write(level, message, fields?)` (structured, never file content or secrets),
 `ctx.kv.get/set/delete/list(scope, ...)` with the scopes `global` (the whole instance) and `user`
-(the caller), and `ctx.settings()`. Server code must not import Node I/O modules (`node:fs`,
+(the caller), and `ctx.settings()`. Many parallel calls of the host count into the memory fdash
+keeps for the plugin until they are answered (at most 256 MiB, then the plugin is ended), so work
+through long lists in portions. Server code must not import Node I/O modules (`node:fs`,
 `node:net`, `node:child_process`, ...), read environment variables or use native addons: they fail
 under the permission model, and a later fdash may run plugins elsewhere. The SDK uses no Node or
 DOM types.
