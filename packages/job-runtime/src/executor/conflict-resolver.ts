@@ -10,6 +10,8 @@ export interface ConflictContext {
   readonly window: Pick<StepWindow, "run">;
   stat(path: VfsPath): Promise<Result<Entry, DomainError>>;
   ask(question: UserQuestion): Promise<Result<ConflictAnswer, DomainError>>;
+  /** Whether the item must stay, because a step an operation relies on was skipped. */
+  mustKeep(path: VfsPath): boolean;
 }
 
 /**
@@ -51,6 +53,7 @@ export class ConflictResolver {
    * overwrite). An existing target that is the source itself is no conflict either: a rename or
    * move to another case of the name goes on, anything else is refused (`CYCLE`), also when links
    * or overlapping roots hide that both paths lead to one item. Replacing it would lose it.
+   * An existing item this attempt must keep (`KeptSources`) is never replaced, and nobody is asked.
    */
   async decide(source: Entry, to: VfsPath, taking: Taking): Promise<Result<TargetDecision, DomainError>> {
     const existing = await this.#state.stat(to);
@@ -66,6 +69,10 @@ export class ConflictResolver {
     }
     if (source.kind === "directory" && existing.value.kind === "directory") {
       return ok({ action: "write", to, overwrite: false, existing: existing.value });
+    }
+    const { conflictPolicy } = this.#state.input.plan;
+    if (conflictPolicy !== "rename" && conflictPolicy !== "skip" && this.#state.mustKeep(to)) {
+      return ok({ action: "skip", existing: existing.value });
     }
     const resolution = await this.#resolution(source, existing.value);
     if (!resolution.ok) return resolution;

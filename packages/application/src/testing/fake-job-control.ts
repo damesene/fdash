@@ -3,7 +3,6 @@ import {
   type DomainError,
   domainError,
   err,
-  type IntendedStep,
   type Job,
   type JobId,
   markRetried,
@@ -81,17 +80,13 @@ export class FakeJobScheduler implements JobScheduler {
     return this.#jobs.get(id);
   }
 
-  async retry(
-    failedId: JobId,
-    retry: Job,
-    carried: readonly IntendedStep[],
-  ): Promise<Result<Job, DomainError>> {
+  async retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>> {
     const failed = await this.#jobs.get(failedId);
     if (!failed.ok) return failed;
     const marked = markRetried(failed.value, retry.id);
     if (!marked.ok) return marked;
     await this.#jobs.save(marked.value);
-    await this.#jobs.saveIntents(retry.id, carried);
+    await this.#jobs.copyRecordedSteps(failedId, retry.id);
     return this.submit(retry);
   }
 

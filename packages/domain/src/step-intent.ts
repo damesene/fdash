@@ -138,6 +138,14 @@ export function isUnchanged(mark: ItemMark, entry: Entry): boolean {
   return entry.kind === mark.kind && entry.size === mark.size && entry.mtimeMs === mark.mtimeMs;
 }
 
+/**
+ * Whether two lookups of one path found the same item, unchanged. A new item can get the number, size
+ * and time of the one it replaced, but not its creation time (where that is known).
+ */
+export function isSameItem(before: Entry, now: Entry): boolean {
+  return isUnchanged(itemMark(before), now) && before.identity === now.identity && before.born === now.born;
+}
+
 /** Same kind, size and time; a link is made anew when it is copied, so its time says nothing. */
 function looksLike(mark: ItemMark, entry: Entry): boolean {
   if (entry.kind !== mark.kind) return false;

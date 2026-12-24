@@ -73,6 +73,7 @@ export class KillableJob {
   #plan: Plan;
   readonly #answer: ConflictResolution | undefined;
   readonly #stored = new Map<StepRef, JobStep | IntendedStep>();
+  #attempt = 0;
   #changes = 0;
   #kill: Kill | undefined;
   #dead = false;
@@ -101,6 +102,7 @@ export class KillableJob {
 
   /** Runs one worker; `undefined` when it was killed. */
   async run(kill?: Kill): Promise<ExecutionOutcome | undefined> {
+    this.#attempt += 1;
     this.#changes = 0;
     this.#kill = kill;
     this.#dead = false;
@@ -151,7 +153,7 @@ export class KillableJob {
     this.#jobId = `${this.#jobId}-again` as JobId;
     this.#plan = job.plan;
     this.#stored.clear();
-    for (const step of deps.jobs.intentsOf(job.id)) this.#stored.set(step.ref, step);
+    for (const step of deps.jobs.stepsOf(job.id)) this.#stored.set(step.ref, step);
     return "started";
   }
 
@@ -162,6 +164,7 @@ export class KillableJob {
       plan: this.#plan,
       roots: this.#env.roots,
       recordedSteps: this.#recorded(),
+      continues: this.#attempt > 1,
       signal: { aborted: false, addEventListener: () => undefined, removeEventListener: () => undefined },
       reporter: {
         progress: () => undefined,

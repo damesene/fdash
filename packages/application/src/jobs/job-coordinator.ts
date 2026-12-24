@@ -2,7 +2,6 @@ import {
   type DomainError,
   domainError,
   err,
-  type IntendedStep,
   isActive,
   type Job,
   type JobId,
@@ -186,8 +185,8 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
     });
   }
 
-  retry(failedId: JobId, retry: Job, carried: readonly IntendedStep[]): Promise<Result<Job, DomainError>> {
-    return this.#serial(() => this.#drafts.retry(failedId, retry, carried));
+  retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>> {
+    return this.#serial(() => this.#drafts.retry(failedId, retry));
   }
 
   discard(id: JobId): Promise<Result<void, DomainError>> {

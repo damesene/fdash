@@ -62,6 +62,7 @@ export async function runPlan(
     }),
     roots: env.roots,
     recordedSteps: new Map(recorded),
+    continues: options.recorded !== undefined,
     signal: {
       get aborted() {
         return cut || options.cancelled?.() === true;

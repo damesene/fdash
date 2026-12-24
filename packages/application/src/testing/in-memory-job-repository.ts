@@ -87,6 +87,13 @@ export class InMemoryJobRepository implements JobRepository {
     return ok({ steps: steps.slice(0, page.limit), more: steps.length > page.limit });
   }
 
+  async copyRecordedSteps(from: JobId, to: JobId): Promise<Result<void, DomainError>> {
+    return this.#record(
+      to,
+      this.stepsOf(from).filter((step) => "intent" in step || step.status !== "failed"),
+    );
+  }
+
   async appendLogs(jobId: JobId, entries: readonly JobLogEntry[]): Promise<Result<void, DomainError>> {
     const logs = [...(this.#logs.get(jobId) ?? []), ...entries];
     this.#logs.set(jobId, logs.slice(-MAX_LOGS_PER_JOB));
@@ -142,9 +149,9 @@ export class InMemoryJobRepository implements JobRepository {
     return ok(removed);
   }
 
-  /** Test helper: steps of a job that were begun and did not end. */
-  intentsOf(jobId: JobId): readonly IntendedStep[] {
-    return [...(this.#steps.get(jobId)?.values() ?? [])].flatMap((step) => ("intent" in step ? [step] : []));
+  /** Test helper: what is recorded of a job's steps, those begun as their intents. */
+  stepsOf(jobId: JobId): readonly (JobStep | IntendedStep)[] {
+    return [...(this.#steps.get(jobId)?.values() ?? [])];
   }
 
   /** Test helper: log lines of a job. */

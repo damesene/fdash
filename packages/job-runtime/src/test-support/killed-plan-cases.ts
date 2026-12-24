@@ -23,8 +23,6 @@ export interface KillCase {
   readonly policy?: ConflictPolicy;
   readonly answer?: ConflictResolution;
   readonly caseSensitive?: boolean;
-  /** A retry leaves out the delete of an item that an earlier step had yet to bring. */
-  readonly retryKeeps?: string;
 }
 
 export const KILL_CASES: readonly KillCase[] = [
@@ -67,7 +65,6 @@ export const KILL_CASES: readonly KillCase[] = [
   {
     name: "a moved file deleted at its new place",
     operations: [move("/media/one", "/media/other/x"), remove("/media/other/x"), remove("/media/Docs")],
-    retryKeeps: "/media/other/x",
   },
   {
     name: "a moved file over one of the same size and time",

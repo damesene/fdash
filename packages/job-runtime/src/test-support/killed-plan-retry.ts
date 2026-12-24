@@ -13,7 +13,7 @@ type Tree = Record<string, string>;
  */
 export async function expectRetried(
   env: KillableEnv,
-  { operations, retryKeeps, caseSensitive: _, ...options }: KillCase,
+  { operations, caseSensitive: _, ...options }: KillCase,
   expected: Tree,
   kill: Kill,
   again?: Kill,
@@ -36,7 +36,7 @@ export async function expectRetried(
     skipped = outcome?.result.itemsSkipped ?? 0;
     break;
   }
-  const { [retryKeeps ?? ""]: _kept, ...tree } = await treeOf(env.all);
+  const tree = await treeOf(env.all);
   if (options.policy !== "rename" && options.answer === undefined) {
     expect([kill, again, tree]).toEqual([kill, again, expected]);
     return true;

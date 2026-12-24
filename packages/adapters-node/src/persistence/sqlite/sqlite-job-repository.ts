@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import type {
   JobListFilter,
   JobLogEntry,
@@ -20,6 +21,7 @@ import {
   type RecordedStep,
   type Result,
 } from "@fdash-app/domain";
+import { copyStepsPart } from "./copied-steps.ts";
 import { decodeColumn, encodeColumn, REPORT_FORMAT } from "./job-codec.ts";
 import {
   decodeRow,
@@ -210,6 +212,19 @@ export class SqliteJobRepository implements JobRepository {
     if (!rows.ok) return rows;
     const steps: RecordedStep[] = rows.value.slice(0, limit).map(recordedStepFromRow);
     return ok({ steps, more: rows.value.length > limit });
+  }
+
+  /** Each part is one transaction of a few dozen milliseconds; other requests run between them. */
+  async copyRecordedSteps(from: JobId, to: JobId): Promise<Result<void, DomainError>> {
+    let after: string | undefined = "";
+    while (after !== undefined) {
+      const start: string = after;
+      const copied = this.#query(() => copyStepsPart(this.#db, from, to, start));
+      if (!copied.ok) return copied;
+      after = copied.value;
+      await setImmediate();
+    }
+    return ok();
   }
 
   /** Ended steps of a job in order (for the job details view and tests). */

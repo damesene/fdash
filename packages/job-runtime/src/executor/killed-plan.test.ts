@@ -23,7 +23,7 @@ function setup(caseSensitive = true) {
 
 describe("a job whose worker is killed at any point", () => {
   for (const killed of KILL_CASES) {
-    const { name, operations, caseSensitive, retryKeeps: _, ...options } = killed;
+    const { name, operations, caseSensitive, ...options } = killed;
     const setupAll = () => setup(caseSensitive);
 
     it(`loses nothing in a retry: ${name}`, async () => {

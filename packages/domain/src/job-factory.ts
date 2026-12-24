@@ -18,6 +18,8 @@ export function createPlanJob(input: {
   readonly plan: Plan;
   readonly now: number;
   readonly label?: JobLabel;
+  /** Above 1 when it goes on after another job's steps (a retry). */
+  readonly attempt?: number;
 }): Job {
   return {
     id: input.id,
@@ -28,7 +30,7 @@ export function createPlanJob(input: {
     plan: input.plan,
     progress: INITIAL_PROGRESS,
     createdAt: input.now,
-    attempt: 1,
+    attempt: input.attempt ?? 1,
   };
 }
 

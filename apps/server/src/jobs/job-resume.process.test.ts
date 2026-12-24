@@ -265,6 +265,42 @@ describe("a job cut off in the middle", () => {
     60_000,
   );
 
+  it.each(["resume", "retry"] as const)(
+    "keeps the originals in a %s when one was not copied, although the plan deletes them",
+    async (how) => {
+      seed(2000);
+      const operations = [...eachFile("copy", 2000), { type: "delete", path: p("/media/in") } as const];
+      let id = "job-crashed" as JobId;
+      if (how === "resume") id = await killServerAt(operations, "skip", 500);
+      const { core } = await start();
+      if (how === "retry") {
+        const reached = untilHolds(out, 500);
+        const plan = planOf(operations, "skip");
+        const job = createPlanJob({ id, ownerId: OWNER_IDENTITY.id, plan, now: Date.now() });
+        unwrap(await core.coordinator.submit(job));
+        await untilStatus(core, id, ["running"]);
+        const pid = (await findWorkerOrphans(WORKER_ENTRY, WORKER_JOB_ARG, new Set([id])))[0];
+        await reached;
+        if (pid !== undefined) killProcessGroup(pid);
+      }
+      const stopped = await untilStatus(core, id, ["interrupted", "failed", "succeeded"]);
+      const last = join(out, nameOf(1999));
+      // On a machine so fast that the job got this far there is nothing to show.
+      if (stopped.job.status === "succeeded" || existsSync(last)) return;
+      writeFileSync(last, "the user's");
+      if (how === "resume") unwrap(await core.useCases.resumeJob.execute(OWNER_IDENTITY, id));
+      else id = unwrap(await core.useCases.retryJob.execute(OWNER_IDENTITY, id)).job.id;
+      const ended = await untilStatus(core, id, ["succeeded", "failed"], 30_000);
+      expect(ended.job.error).toBeUndefined();
+      // The file and the delete of its folder.
+      expect(ended.job.result?.itemsSkipped).toBe(2);
+      expectAllAt(source, 2000);
+      expect(readFileSync(last, "utf8")).toBe("the user's");
+      expect(readFileSync(join(out, nameOf(1998)), "utf8")).toBe("content of 1998");
+    },
+    60_000,
+  );
+
   it("resumes moves stopped by a controlled restart", async () => {
     seed(2000);
     const { core } = await start();

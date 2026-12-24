@@ -86,6 +86,13 @@ export interface JobRepository {
    */
   recordedSteps(jobId: JobId, page: RecordedStepPageRequest): Promise<Result<RecordedStepPage, DomainError>>;
 
+  /**
+   * Records every step `recordedSteps` answers for `from` as one of `to` too (a retry goes on after
+   * them). In parts, so a job of millions of steps holds nobody up: until it resolves, or after an
+   * error, `to` may have some of them only and must not run.
+   */
+  copyRecordedSteps(from: JobId, to: JobId): Promise<Result<void, DomainError>>;
+
   /** Appends log lines; the store caps the number kept per job. */
   appendLogs(jobId: JobId, entries: readonly JobLogEntry[]): Promise<Result<void, DomainError>>;
 

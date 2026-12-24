@@ -49,6 +49,8 @@ export interface ExecutionInput {
   readonly roots: RootRegistry;
   /** What earlier attempts recorded: finished steps are not done again (brief 7.4). */
   readonly recordedSteps: ReadonlyMap<StepRef, RecordedOutcome>;
+  /** An earlier attempt began the plan, also when it recorded no step (a resumed or retried job). */
+  readonly continues: boolean;
   readonly signal: CancellationSignal;
   readonly reporter: ExecutionReporter;
   readonly clock: Clock;

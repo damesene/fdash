@@ -101,6 +101,7 @@ export async function renameItem(
 /**
  * Deletes an item and everything below it, one item at a time so it can be cancelled and shows
  * progress; links are removed, never followed. Permanent in v1. A missing item counts as done.
+ * One that an earlier step skipped stays (`KeptSources`).
  * `afterOthers`: a step of another kind ran before, and it must be recorded as ended before its
  * result may be deleted (a resumed job would look for it).
  */
@@ -111,6 +112,12 @@ export async function deleteItem(
   afterOthers: boolean,
 ): Promise<Result<void, DomainError>> {
   const ref = stepRef(index, []);
+  if (state.mustKeep(path)) {
+    const { seq } = state.startStep(ref, path);
+    state.finishStep(seq, index, ref, "skipped", { source: path });
+    state.progress.addItems(1);
+    return ok();
+  }
   const source = afterOthers ? await state.stat(path) : undefined;
   if (source?.ok === true) {
     const intent = stepIntent(source.value, undefined);

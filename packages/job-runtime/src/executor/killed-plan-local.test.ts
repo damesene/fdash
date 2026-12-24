@@ -35,7 +35,7 @@ function setup(fsFor: typeof synchronousFsFor | undefined) {
 
 describe.each(MODES)("a job on real folders whose worker is killed ($calls calls)", ({ fsFor }) => {
   for (const killed of KILL_CASES) {
-    const { name, operations, caseSensitive: _, retryKeeps: _kept, ...options } = killed;
+    const { name, operations, caseSensitive: _, ...options } = killed;
     it(`ends the same after a resume, and loses nothing in a retry: ${name}`, async () => {
       const plain = setup(fsFor);
       const whole = new KillableJob(plain, [...operations], options);

@@ -20,6 +20,7 @@ import {
 import { ConflictResolver } from "./conflict-resolver.ts";
 import { FolderMarkers } from "./folder-markers.ts";
 import { FolderViews } from "./folder-views.ts";
+import { KeptSources } from "./kept-sources.ts";
 import { ProgressTracker } from "./progress-tracker.ts";
 import { StepWindow } from "./step-window.ts";
 import { TargetNames } from "./target-names.ts";
@@ -38,6 +39,8 @@ export class ExecutionState {
   readonly views: FolderViews;
   /** Marks the folder an operation writes into while its source is walked. */
   readonly markers: FolderMarkers;
+  /** Items this attempt must not delete or replace, because an earlier step skipped them. */
+  readonly kept: KeptSources;
   readonly warnings: string[] = [];
   /** Operations whose folder could not be checked against its target in the scan phase. */
   readonly unmarked = new Set<number>();
@@ -50,6 +53,7 @@ export class ExecutionState {
     this.window = new StepWindow(this);
     this.views = new FolderViews(this);
     this.markers = new FolderMarkers(this);
+    this.kept = new KeptSources(input.plan, input.continues ? input.recordedSteps : undefined);
     this.conflicts = new ConflictResolver(this);
     this.names = new TargetNames({
       provider: (path) => this.provider(path),
@@ -166,7 +170,10 @@ export class ExecutionState {
     paths: { readonly source?: VfsPath; readonly target?: VfsPath },
     bytes = 0,
   ): void {
-    if (status === "skipped") this.itemsSkipped += 1;
+    if (status === "skipped") {
+      this.itemsSkipped += 1;
+      this.kept.skipped(ref);
+    }
     const step: JobStep = {
       seq,
       operationIndex,
@@ -198,6 +205,16 @@ export class ExecutionState {
       ...(paths.source === undefined ? {} : { source: paths.source }),
       ...(paths.target === undefined ? {} : { target: paths.target }),
     });
+  }
+
+  /**
+   * Whether `path` holds an item that was skipped before, so that it must stay as it is; then the
+   * user is told. Ask before anything deletes or replaces it.
+   */
+  mustKeep(path: VfsPath): boolean {
+    const kept = this.kept.has(path);
+    if (kept) this.warn("Kept, because an item in it was skipped before", path);
+    return kept;
   }
 
   warn(message: string, path: VfsPath): void {

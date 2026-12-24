@@ -96,29 +96,34 @@ target meanwhile can have them too. So the contents are compared first, by check
 `verifyCrossDeviceMoveWithChecksum` says, and links by their target (`sameContents`). Equal: the step
 is ended without copying again. Different: the item is not the job's copy but an existing one, the
 source stays and the conflict policy decides afresh. A target that changes after the comparison is
-compared again right before the source goes (`verifyFailed`). A `writeFile` step compares the target
-with the plan's content. This reads at most the files of the group that was cut off, and an
-undisturbed run never does it. Two cases have nothing to compare with and still count by kind, size
-and time: a source that is gone, and the output of a plugin operation. Neither removes or overwrites
-anything itself.
+compared again right before the source goes (`verifyFailed`): it, and the source, count as unchanged
+only with the same identity, creation time, size and time (`isSameItem`), because a new file can get the
+number of a deleted one. An edit in place within the same millisecond is not seen. A target that cannot
+be read proves nothing, so the conflict policy decides; a source that cannot be read fails the step. A
+`writeFile` step compares the target with the plan's content. This reads at most the files of the group
+that was cut off, and an undisturbed run never does it. A source that is gone leaves nothing to compare
+with and still counts by kind, size and time.
+
+An output of a plugin operation that was begun and not reported is written again under its partial name
+and compared with what the target holds (`PluginOutput`). Equal: done. Different, for example an archive
+whose bytes depend on the time it was made: the conflict policy decides, so a later delete of the packed
+files may be skipped as below.
 
 Every `mtimeMs` of a local file comes from bigint stats through one function (`mtimeMsOf`), rounded
 down, and is written with its counterpart (`utimesTime`). A listing, a lookup and an open file must
 agree on it: Node's floating point stats round a time just below a millisecond up. On Windows, Node
 reads times before 1970 as times after 2038; they are wrong there, but the same each time.
 
-A retry (`RetryJob`) is a new job that judges by the same records:
+A retry (`RetryJob`) goes on like a resume, as a new job. It runs the whole plan of the failed job
+under the same operation numbers, with a copy of all its recorded steps
+(`JobRepository.copyRecordedSteps`, made before its worker can start) and the next `attempt`:
 
-- It leaves an operation out by the evidence above, and one recorded as `done` also when its source's
-  path holds an item again.
-- What the failed job began and did not end well becomes the new job's own records before its worker
-  starts (domain `carriedSteps`, `JobScheduler.retry`), under the numbers the operations have in the
-  new plan. So a move between devices that was killed between a copy and the removal of its source
-  compares the contents and removes the source, and without proof nothing is removed. A step that failed
-  keeps its intent for this (schema version 8): a source that could not be removed is removed then.
-- `ask` and `rename` become `skip` (stored-state.md), so a file that cannot be proven stays at both
-  places and is counted in the job's `result.itemsSkipped`.
-- A plugin operation starts from its beginning and gets no records.
+- A step recorded as `done` or `skipped` is never done again, also when its source's path holds an item
+  again. A later operation may have put that item there or may need the result as it is.
+- What the failed job began is judged by the table above. A step that failed keeps its intent for this
+  (schema version 8): a source that could not be removed is removed then.
+- `ask` and `rename` become `skip` (brief 5.4), so a file that cannot be proven stays at both places
+  and is counted in the job's `result.itemsSkipped`.
 
 Moves that a version before schema 7 left half finished have no such records: resumed, they still fail
 with `NOT_FOUND` when a file was moved but not reported. The file is at its target; start the rest again.
@@ -128,6 +133,23 @@ A folder of a whole operation is recorded as `emptied` before its source folder 
 
 A controlled restart and a shutdown (`docker stop`) ask each worker to stop first
 (`WorkerHandle.stop`, at most 2 s, then SIGKILL) and store the steps it still reports.
+
+## A skipped item stays in a continued job
+
+A later operation of a plan may rely on an earlier one: copy `a.txt`, then delete it. In a job that
+goes on after an earlier attempt (a resume or a retry, `ExecutionInput.continues`) nothing deletes or
+replaces an item whose step was skipped, in this attempt or an earlier one (`KeptSources`): files
+changed between the attempts, so what was skipped may exist nowhere else. The delete of the item, of a
+folder that holds it or of something in it is skipped, an overwrite of it is skipped without a
+question, and a warning names the item.
+
+A first, undisturbed run does what the plan says: with the policy `skip`, a copy that is skipped and a
+later delete of its source remove the source, although the target holds another file. Resumed or
+retried, the same plan keeps the source.
+
+Limits: an item a later step moved elsewhere is not followed, nor is the same item named through
+another root or a link. A `writeFile` names no source, so its skip protects nothing. A copy recorded as
+`done` that the user removed or changed before the next attempt is not looked at again.
 
 ## Groups of steps
 
@@ -197,7 +219,8 @@ None of the guarantees above depends on the mode.
 ## Tests
 
 `packages/job-runtime/src/executor/`: `overlapping-roots`, `folder-views`, `meeting-names`,
-`resumed-plan`, `replaced-copy` (the user's file at the target of a killed step), `step-order`, `fewer-calls`, and `killed-plan`, which kills the worker before and after every single
+`resumed-plan`, `replaced-copy` (the user's file at the target of a killed step),
+`dependent-operations` (later operations that rely on a step the kill or the user's file prevented), `step-order`, `fewer-calls`, and `killed-plan`, which kills the worker before and after every single
 change of 13 plans, resumes (also after a second kill) and expects the files of an undisturbed run;
 the same with a retry in place of the resume; `killed-plan-local`, both on real folders with
 asynchronous and with synchronous calls;

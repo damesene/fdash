@@ -11,6 +11,7 @@ import {
   ok,
   type PlanId,
   type RecordedStep,
+  type StepRef,
   unwrap,
 } from "@fdash-app/domain";
 import { describe, expect, it } from "vitest";
@@ -67,9 +68,14 @@ async function run(
   env: ReturnType<typeof setup>,
   operations: Operation[],
   runner: PluginOperationRunner | undefined,
-  options: { policy?: ConflictPolicy; recorded?: RecordedStep[]; mounts?: Map<string, VfsProvider> } = {},
+  options: {
+    policy?: ConflictPolicy;
+    recorded?: RecordedStep[];
+    mounts?: Map<string, VfsProvider>;
+  } = {},
 ) {
   const steps: JobStep[] = [];
+  const recorded = new Map<StepRef, RecordedStep>(options.recorded?.map((step) => [step.ref, step]));
   const partials: string[] = [];
   const outcome = await executePlan({
     jobId: "job-1" as JobId,
@@ -82,6 +88,7 @@ async function run(
     }),
     roots: env.roots,
     recordedSteps: new Map((options.recorded ?? []).map((step) => [step.ref, step])),
+    continues: options.recorded !== undefined,
     signal: { aborted: false, addEventListener: () => undefined, removeEventListener: () => undefined },
     reporter: {
       progress: () => undefined,
@@ -89,7 +96,10 @@ async function run(
         if (partial !== undefined) partials.push(partial.toString());
       },
       stepDone: (step) => steps.push(step),
-      stepsIntended: async () => undefined,
+      stepsIntended: async (begun) => {
+        for (const { ref, target, intent } of begun)
+          recorded.set(ref, { ref, status: "started", target, intent });
+      },
       ask: async () => undefined,
       warn: () => undefined,
     },
@@ -98,7 +108,7 @@ async function run(
     ...(runner === undefined ? {} : { plugins: runner }),
     ...(options.mounts === undefined ? {} : { mounts: options.mounts }),
   });
-  return { outcome, steps, partials };
+  return { outcome, steps, partials, intended: [...recorded.values()] };
 }
 
 const unpack = (to = "/media/out"): Operation => ({
@@ -132,6 +142,43 @@ describe("plugin operations in the executor", () => {
     expect(outcome.status).toBe("succeeded");
     expect(env.media.readText("/out/a.txt")).toBe("old");
     expect(steps[0]?.status).toBe("skipped");
+  });
+
+  describe("whose outputs were put in place without being reported", () => {
+    const operations = [unpack("/media/new"), { type: "delete", path: p("/media/in.zip") } as const];
+
+    async function begun() {
+      const env = setup();
+      const first = await run(env, [unpack("/media/new")], fakeRunner().runner);
+      expect(first.outcome.status).toBe("succeeded");
+      return { env, recorded: first.intended };
+    }
+
+    it("takes them as done when the plugin writes the same again", async () => {
+      const { env, recorded } = await begun();
+      const before = unwrap(await env.media.stat(p("/media/new/a.txt")));
+      const { outcome } = await run(env, operations, fakeRunner().runner, { policy: "rename", recorded });
+      expect(outcome).toEqual({ status: "succeeded", result: {} });
+      const listed = unwrap(await env.media.list(p("/media/new")));
+      expect(listed.entries.map((entry) => String(entry.name)).sort()).toEqual(["a.txt", "sub"]);
+      expect(unwrap(await env.media.stat(p("/media/new/a.txt"))).identity).toBe(before.identity);
+      expect(env.media.readText("/in.zip")).toBeUndefined();
+    });
+
+    it.each([
+      ["skip", "UU", "zip bytes"],
+      ["rename", "UU", undefined],
+      ["overwrite", "aa", undefined],
+    ] as const)("meets a file of the user's with %s and loses nothing", async (policy, left, archive) => {
+      const { env, recorded } = await begun();
+      env.media.seedFile("/new/a.txt", "UU", 7_000);
+      const { outcome } = await run(env, operations, fakeRunner().runner, { policy, recorded });
+      expect(outcome.status).toBe("succeeded");
+      expect(env.media.readText("/new/a.txt")).toBe(left);
+      expect(env.media.readText("/new/a (2).txt")).toBe(policy === "rename" ? "aa" : undefined);
+      // The archive stays when one of its files was skipped.
+      expect(env.media.readText("/in.zip")).toBe(archive);
+    });
   });
 
   it("creates a missing output folder and removes the folders it created when the plugin fails", async () => {

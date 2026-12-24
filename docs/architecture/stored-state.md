@@ -65,14 +65,14 @@ are one domain rule, `isWindowsDeviceName`, used by `NameRules` and by the adapt
 
 **Retry of a failed job** (owner decision 2026-12-21): `failed` stays terminal. `RetryJob`
 (`POST /jobs/:id/retry`, API 1.1) builds a new plan job from the failed job's plan (domain
-`job-retry.ts`: `buildRetryPlan` under a new id, without the move, rename and delete operations
-that recorded a finished step and whose sources are gone; `retryConflictPolicy` turns `ask` and
-`rename` into `skip`, so items the failed run finished are not asked about or copied twice;
-`overwrite`, `overwriteIfNewer` and `skip` stay), hands the new job the steps the failed one began
-(`carriedSteps`, [File jobs](file-jobs.md)), checks it like a submitted plan (a plugin plan
-whose plugin or inputs are gone fails with the reason) and hands both to `JobScheduler.retry`,
-which marks the failed job `retriedAs` (column `retried_as`, SQLite schema version 4) and queues
-the new one on its chain. A retried job answers its retry again (idempotent per job). Only plan
+`job-retry.ts`: `buildRetryPlan`, the whole plan under a new id; `retryConflictPolicy` turns `ask`
+and `rename` into `skip`; `overwrite`, `overwriteIfNewer` and `skip` stay), checks the operations
+that have not ended like a submitted plan (a plugin plan whose plugin or inputs are gone fails with
+the reason) and hands the job to `JobScheduler.retry`. That stores it as `interrupted` with a
+`notResumable` reason, copies the steps of the failed job to it in transactions of 5,000, marks the
+failed job `retriedAs` (column `retried_as`, SQLite schema version 4) and queues the new one on its
+chain, so a stop in between never leaves a retry that would run without its records. What it does with
+the steps: [File jobs](file-jobs.md). A retried job answers its retry again (idempotent per job). Only plan
 jobs are retried; a failed plugin task is removed and started again from its command. The web
 app's Retry is the feature module `retry` ([Features are modules](modules.md)); the route stays a core API. The failed
 job stays in the history ("Failed: ...; retried"); the jobs bar shows only the retry.

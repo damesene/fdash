@@ -9,6 +9,7 @@ import {
   type Entry,
   type EntryName,
   entryNameFromBytes,
+  type IntendedStep,
   type Job,
   type JobId,
   type JobStep,
@@ -23,6 +24,7 @@ import {
 } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
+import { STEPS_PER_COPY } from "./copied-steps.ts";
 import { MIGRATIONS, RECORDED_STEP_SQL } from "./migrations.ts";
 import { SqliteDatabase } from "./sqlite-database.ts";
 import { MAX_LOG_LINES_PER_JOB, SqliteJobRepository } from "./sqlite-job-repository.ts";
@@ -272,6 +274,57 @@ describe("SqliteJobRepository", () => {
       { ref, status: "done" },
     ]);
     expect(unwrap(await repository.steps(job.id))).toEqual([done]);
+  });
+
+  it("gives a retry every step a resume would read", async () => {
+    const [from, to] = ["j1" as JobId, "j2" as JobId];
+    unwrap(await repository.save(planJob(from)));
+    const intended = (index: number): IntendedStep => ({
+      operationIndex: index,
+      ref: stepRef(index, []),
+      source: p(`/media/${index}`),
+      target: p(`/media/out/${index}`),
+      intent: { source: { kind: "file", size: 1, mtimeMs: 5 } },
+    });
+    const ended = (index: number, status: "done" | "skipped" | "failed") =>
+      ({ seq: index + 1, operationIndex: index, ref: stepRef(index, []), status, bytes: 7 }) as const;
+    unwrap(await repository.saveIntents(from, [intended(2), intended(3)]));
+    unwrap(
+      await repository.saveSteps(from, [
+        ended(0, "done"),
+        ended(1, "skipped"),
+        ended(3, "failed"),
+        ended(4, "failed"),
+      ]),
+    );
+    // Without the job itself nothing is stored.
+    expect((await repository.copyRecordedSteps(from, to)).ok).toBe(false);
+    unwrap(await repository.save(planJob(to)));
+    unwrap(await repository.copyRecordedSteps(from, to));
+    const page = unwrap(await repository.recordedSteps(to, { limit: 10 }));
+    expect(page).toEqual(unwrap(await repository.recordedSteps(from, { limit: 10 })));
+    expect(page.steps.map((step) => step.status)).toEqual(["done", "skipped", "started", "started"]);
+    // A begun step is no ended one of the new job.
+    expect(unwrap(await repository.steps(to)).map((step) => step.status)).toEqual(["done", "skipped"]);
+  });
+
+  it("gives a retry the steps of a large job in parts", async () => {
+    const [from, to] = ["j1" as JobId, "j2" as JobId];
+    for (const id of [from, to]) unwrap(await repository.save(planJob(id)));
+    for (const count of [STEPS_PER_COPY, STEPS_PER_COPY * 2 + 1]) {
+      const steps = Array.from({ length: count }, (_, index) => ({
+        seq: index,
+        operationIndex: 0,
+        ref: `0:${index}` as StepRef,
+        status: "done" as const,
+        bytes: 1,
+      }));
+      unwrap(await repository.saveSteps(from, steps));
+      unwrap(await repository.copyRecordedSteps(from, to));
+      expect(unwrap(await repository.steps(to))).toEqual(unwrap(await repository.steps(from)));
+      unwrap(await repository.delete(to));
+      unwrap(await repository.save(planJob(to)));
+    }
   });
 
   it("keeps the newest log lines per job and removes steps and logs with the job", async () => {

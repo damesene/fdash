@@ -12,7 +12,7 @@ import type { Item, Transfer } from "./transfer-item.ts";
 /**
  * Ends a step that an earlier attempt did (almost); `undefined` when the item still has to go. An
  * item at the target that only looks like the copy is compared with the source first: when it holds
- * something else it is somebody's own, and the conflict policy decides about it.
+ * something else, or cannot be read, it is somebody's own, and the conflict policy decides about it.
  */
 export async function finishResumed(
   { state, index, mode }: Transfer,
@@ -25,7 +25,7 @@ export async function finishResumed(
   if (remaining.kind === "compare") {
     const same = await sameContents(state, remaining.source, remaining.copy);
     if (!same.ok) return same;
-    if (!same.value) return undefined;
+    if (!same.value.same) return undefined;
   }
   if (remaining.kind === "done" || (remaining.kind === "compare" && mode === "copy")) {
     const { seq } = state.startStep(item.ref, item.from);
@@ -56,7 +56,7 @@ export async function finishResumed(
       state.progress.addBytes(entry.size ?? 0);
       return ok("copied");
     },
-    finish: () => removeCopiedSource(state, entry, target, copy),
+    finish: () => removeCopiedSource(state, entry, target, { source: entry, copy }),
   });
 }
 
