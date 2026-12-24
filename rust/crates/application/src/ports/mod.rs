@@ -103,7 +103,7 @@ pub use vfs_provider::{
     WriteOptions,
 };
 pub use worker_pool::{
-    DownloadLaunch, NoRecordedSteps, OrphanCleanup, PlanPlugin, PlanPluginsLaunch,
+    DownloadLaunch, JobSearch, NoRecordedSteps, OrphanCleanup, PlanPlugin, PlanPluginsLaunch,
     PluginTaskLaunch, RecordedStepSource, StartedWorker, StepOutput, WorkerEvent, WorkerExitReason,
     WorkerHandle, WorkerPool, WorkerResult, WorkerStartRequest,
 };

@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use fdash_application::ports::{
-    LeftFiles, OrphanCleanup, ProcessSpec, StartedProcess, StartedWorker, WorkerPool,
+    JobSearch, LeftFiles, OrphanCleanup, ProcessSpec, StartedProcess, StartedWorker, WorkerPool,
     WorkerStartRequest,
 };
 use fdash_contracts::{WorkerJobCleanup, WorkerRoot};
@@ -177,8 +177,11 @@ impl WorkerPool for ProcessWorkerPool {
     }
 
     /// No search without a limit yet: every job stays to be searched.
-    fn search_again(&self, _: &[Job]) -> BoxFuture<'static, Vec<JobId>> {
-        ready(Vec::new()).boxed()
+    fn search_again(&self, jobs: &[Job]) -> Vec<JobSearch> {
+        vec![JobSearch {
+            job_ids: jobs.iter().map(|job| job.id.clone()).collect(),
+            searched: ready(false).boxed(),
+        }]
     }
 
     /// In a worker of its own, so a disk that still hangs holds up no resumed job.
