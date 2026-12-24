@@ -63,6 +63,9 @@ that is not in this list is a bug.
     process that has none itself.
 12. **A plugin learns of every call that nobody waits for any more** (`$/cancel`), whatever ended the
     wait. Node tells it only when an ordinary call runs out of time. No plugin has to react.
+13. **The HTTP requests of plugins** (`http.fetch`) name `fdash` as their user agent and carry none of the
+    other headers Node's `fetch` adds by itself (`accept-language`, `sec-fetch-mode`). An answer that came
+    compressed is handed over without `content-encoding` and `content-length`, which no longer fit it.
 
 ## Alternatives considered
 
