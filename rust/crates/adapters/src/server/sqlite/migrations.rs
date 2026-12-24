@@ -39,8 +39,8 @@ macro_rules! unix_path {
 
 /// Numbered schema migrations of `fdash.db` (brief 10.3, ADR-0018), applied in order at startup.
 /// `MIGRATIONS[n]` takes the schema from version `n` to `n + 1`; `schema_meta` holds the version. They
-/// are those of the Node core, which uses the same file. Never edit a released migration; add the next
-/// one, in both cores.
+/// began with the former Node core, whose files are still read. Never edit a released migration; add the next
+/// one.
 pub(super) const MIGRATIONS: &[&str] = &[
     "CREATE TABLE jobs (
        id TEXT PRIMARY KEY,

@@ -2,6 +2,9 @@
 
 Part of the [architecture overview](../architecture.md).
 
+History: what each milestone added when it was made. The names of packages, files and classes are those of the
+former Node core ([ADR-0043](../adr/0043-the-core-is-written-in-rust.md)); the overview names the crates of today.
+
 All packages of brief section 4 exist with a public API. Working end to end: configuration, the roots
 overview through every layer (web UI, `CoreClient`, HTTP, `ListRoots`, `RootRegistry`), the worker
 protocol skeleton, and probes for processes, `node:sqlite` and the permission model. The owner's

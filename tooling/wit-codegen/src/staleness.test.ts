@@ -15,7 +15,7 @@ function firstDifference(committed: string, generated: string): string | undefin
 
 /**
  * The committed plugin runtime files are exactly what the WIT generates (ADR-0023). Regenerates in
- * memory with Node only (CI has no Rust) and compares, ignoring Biome's formatting.
+ * memory with Node only (so it needs no `wasm-tools`) and compares, ignoring Biome's formatting.
  */
 describe("generated plugin runtime files", () => {
   it("match packages/contracts/wit (run `pnpm gen:plugin-runtime` after changing it)", async () => {

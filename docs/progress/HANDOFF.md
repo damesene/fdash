@@ -1,5 +1,9 @@
 # Handoff: continuing the work in a new session
 
+**Since then** the core was rewritten in Rust and the Node core left the repository
+([ADR-0043](../adr/0043-the-core-is-written-in-rust.md)). What is said below about the Node core, its next work and macOS packages is history;
+[STATUS.md](STATUS.md) has the current order.
+
 Written 2026-12-23 for a new coding session on another machine (the owner's Windows workstation) that
 starts without the previous conversation. Read this file, then `AGENTS.md`, `docs/progress/STATUS.md`,
 `docs/progress/m6-plan.md` and `docs/progress/m6-review.md`. This file is the bridge; once the work

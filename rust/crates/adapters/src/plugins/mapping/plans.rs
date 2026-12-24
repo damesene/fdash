@@ -85,7 +85,7 @@ fn file_content(content: &plugin_runtime::FileContent) -> FileContent {
 }
 
 /// Decodes as `Buffer.from(text, "base64")` does: both alphabets, other characters passed over, the
-/// end at the first `=`, an incomplete last group dropped. So a plugin's plan means the same in both cores.
+/// end at the first `=`, an incomplete last group dropped.
 fn decode_base64(text: &WireText) -> Vec<u8> {
     const LENIENT: GeneralPurpose = GeneralPurpose::new(
         &URL_SAFE,
