@@ -8,6 +8,7 @@ import {
   heartbeatIntervalFor,
   InProcessEventBus,
   killLeftoverPluginHosts,
+  killLeftSandboxes,
   killProcessGroup,
   LocalRootRegistry,
   PluginHostOwner,
@@ -182,6 +183,7 @@ export async function startCore(options: StartCoreOptions): Promise<StartCoreRes
     synchronousFileCalls: config.jobs.synchronousFileCalls,
     findOrphans: (jobIds) => findWorkerOrphans(workerEntry, WORKER_JOB_ARG, jobIds),
     killPid: killProcessGroup,
+    killLeftSandboxes: (jobId, workerPid) => killLeftSandboxes(paths.pluginHostEntry, jobId, workerPid),
     pluginTasks: pluginTaskOptions(pluginWiring),
   });
   const ids = new UuidV7IdGenerator();

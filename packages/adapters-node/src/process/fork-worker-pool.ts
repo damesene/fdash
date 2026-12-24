@@ -280,9 +280,20 @@ export class ForkWorkerPool implements WorkerPool {
         domainError("IO_ERROR", "The worker could not be started", { jobId: job.id, reason: String(error) }),
       );
     }
+    child.onExit((code) => {
+      // One that ended by itself has ended its sandboxes too.
+      if (code !== 0) void this.#endLeftSandboxes(job.id, child.pid);
+    });
     const supervised = new SupervisedWorker(this.#options, child, request, roots, listener);
     supervised.begin();
     return ok(supervised);
+  }
+
+  async #endLeftSandboxes(jobId: JobId, workerPid: number | undefined): Promise<void> {
+    if (workerPid === undefined) return;
+    for (const pid of (await this.#options.killLeftSandboxes?.(jobId, workerPid)) ?? []) {
+      this.#options.logger.warn("Killed a plugin sandbox whose worker had ended", { jobId, pid });
+    }
   }
 }
 
