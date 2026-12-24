@@ -3,6 +3,7 @@ import { ENABLED_MODULES } from "@fdash-app/web-core";
 import { describe, expect, it } from "vitest";
 import { createI18n } from "../i18n/i18n.ts";
 import { jobCardItem, jobsModel, jobsSections } from "./job-items.ts";
+import { jobsBarModel } from "./jobs-bar-model.ts";
 
 const { t } = createI18n();
 
@@ -171,6 +172,43 @@ describe("job items", () => {
       tone: "muted",
       marker: "cancelled",
       detail: "Cancelled · @3",
+    });
+  });
+
+  it("draw a done job that skipped items unlike a full success, with its warnings in the row", () => {
+    const partly = job("succeeded", {
+      result: { itemsSkipped: 5, warnings: ["w1", "w2", "w3", "w4"] },
+    });
+    const [, finished] = jobsSections(t, [partly], () => true, at);
+    expect(finished?.items[0]).toMatchObject({
+      tone: "partial",
+      marker: "partial",
+      progress: { fraction: 1 },
+      detail: 'Copy "a.txt" to /work/dst · Done, 5 skipped · @1',
+      warnings: ["w1", "w2", "w3", "and 1 more warning"],
+    });
+    // The row says it in its detail, the chip beside its label and in its button's name.
+    expect(finished?.items[0]?.note).toBeUndefined();
+    expect(jobsBarModel(t, [partly], new Set(["j"]), () => true)?.items[0]).toMatchObject({
+      tone: "partial",
+      marker: "partial",
+      note: "5 skipped",
+      details: { label: 'Copy "a.txt" to /work/dst: Done, 5 skipped' },
+    });
+  });
+
+  it("say what a failed or cancelled job skipped before it stopped, in its own look", () => {
+    const result = { itemsSkipped: 2 };
+    const failed = job("failed", { id: "f", result, error: { code: "NO_SPACE", message: "x" } });
+    const cancelled = job("cancelled", { id: "c", result });
+    const [pending, finished] = jobsSections(t, [failed, cancelled], () => true, at);
+    expect(pending?.items[0]).toMatchObject({
+      tone: "failed",
+      detail: 'Copy "a.txt" to /work/dst · Failed: There is not enough space. · 2 skipped · @1',
+    });
+    expect(finished?.items[0]).toMatchObject({
+      tone: "muted",
+      detail: 'Copy "a.txt" to /work/dst · Cancelled · 2 skipped · @1',
     });
   });
 

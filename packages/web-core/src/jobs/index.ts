@@ -30,6 +30,7 @@ export {
   progressFraction,
   sortJobs,
 } from "./job-list.ts";
+export { isPartlyDone, type JobNote, jobNote, jobWarnings } from "./job-outcome.ts";
 export {
   chooseQuestion,
   dismissQuestion,

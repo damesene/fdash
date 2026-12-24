@@ -11,7 +11,7 @@ import {
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { jobLabelTexts } from "../features/jobs/job-label-text.ts";
-import { type JobCommandEnabled, statusText } from "./job-status.ts";
+import { type JobCommandEnabled, noteText, statusText } from "./job-status.ts";
 
 /** What a tile says after its label: the state, and how far a running job got. */
 export function tileStatus(t: TFunction, item: JobsBarItem, job: JobDto | undefined): string {
@@ -27,16 +27,22 @@ const TONES = {
   asking: "plain",
   failed: "failed",
   done: "plain",
+  partlyDone: "partial",
   cancelled: "muted",
 } as const satisfies Record<JobsBarItem["kind"], JobTileItem["tone"]>;
 
-const MARKERS = { queued: "queued", done: "done", cancelled: "cancelled" } as const;
+const MARKERS: Partial<Record<JobsBarItem["kind"], NonNullable<JobTileItem["marker"]>>> = {
+  queued: "queued",
+  done: "done",
+  partlyDone: "partial",
+  cancelled: "cancelled",
+};
 
 /**
  * A job's tile (web-core `JobsBarItem`) as ui-kit draws it, a chip of the jobs bar or a row of the
  * jobs list (owner decision 2026-12-21): the short label it shows ("Copy · a.txt") and the long
  * one it is named by (`Copy "a.txt" to /work/dst`), its tone and marker, the progress fill of a
- * running or done job and the glyph buttons named after the job. A chip's label opens the job's
+ * running or done job, what a partly done one left undone ("3 skipped") and the glyph buttons named after the job. A chip's label opens the job's
  * details (`withDetails`); a row's is text.
  */
 export function jobTileItem(
@@ -55,7 +61,8 @@ export function jobTileItem(
     ...(isEnabled(commandId, item.jobId) ? {} : { disabled: true }),
   });
   const { leadCommandId, endCommandId, kind } = item;
-  const marker = kind === "queued" || kind === "done" || kind === "cancelled" ? MARKERS[kind] : undefined;
+  const marker = MARKERS[kind];
+  const note = kind === "partlyDone" && job !== undefined ? noteText(t, job) : undefined;
   return {
     id: item.jobId,
     text: short,
@@ -65,6 +72,7 @@ export function jobTileItem(
       ? {}
       : { lead: { ...button(leadCommandId), ...jobActionLook(leadCommandId) } }),
     ...(marker === undefined ? {} : { marker }),
+    ...(note === undefined || !withDetails ? {} : { note }),
     ...(endCommandId === undefined ? {} : { end: button(endCommandId) }),
     ...(withDetails
       ? {
@@ -74,7 +82,7 @@ export function jobTileItem(
           },
         }
       : {}),
-    ...(kind === "running" || kind === "done"
+    ...(kind === "running" || kind === "done" || kind === "partlyDone"
       ? {
           progress: {
             label: t("jobs.progress", { label }),

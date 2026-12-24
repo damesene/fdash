@@ -16,17 +16,20 @@ export interface JobTileItem {
   readonly label: string;
   /**
    * `waiting`: not started (tinted); `failed`: failed or interrupted (danger tint and border);
+   * `partial`: ended well, but not with everything done (a tint, border and fill of its own);
    * `muted`: cancelled (muted text).
    */
-  readonly tone: "plain" | "waiting" | "failed" | "muted";
+  readonly tone: "plain" | "waiting" | "failed" | "partial" | "muted";
   /**
    * The glyph button at the start: Start (a not-started job), Answer, or another action on the job
    * (Retry on a failed one); its `icon` is the glyph and its `tone` the colour (`primary` draws it
    * filled). A disabled one does nothing (a press never falls through to the details).
    */
   readonly lead?: TileAction & { readonly icon: IconName };
-  /** A glyph at the start that is no button: queued (hourglass), done (check) or cancelled. */
-  readonly marker?: "queued" | "done" | "cancelled";
+  /** A glyph at the start that is no button: queued (hourglass), done (check), partial (warning) or cancelled. */
+  readonly marker?: "queued" | "done" | "partial" | "cancelled";
+  /** A few words after a chip's label ("3 skipped"), also said by `details`; a row says them in its detail. */
+  readonly note?: string;
   /** The X at the end: Discard, Cancel or Remove (its `icon` defaults to the X). */
   readonly end?: TileAction;
   /** The rest of a chip: opens the job's details. A row has none (its label is text). */
@@ -47,6 +50,7 @@ const tile = cva(
         plain: "bg-job-chip-bg text-fg outline-job-chip-border",
         waiting: "bg-job-waiting-bg text-fg outline-job-chip-border",
         failed: "bg-job-failed-bg text-danger outline-job-failed-border",
+        partial: "bg-job-chip-bg text-fg outline-job-partial-fg",
         muted: "bg-job-chip-bg text-muted-fg outline-job-chip-border",
       },
       shape: {
@@ -57,7 +61,8 @@ const tile = cva(
   },
 );
 
-const MARKER_ICONS = { queued: "queued", done: "done", cancelled: "cancel" } as const;
+const MARKER_ICONS = { queued: "queued", done: "done", partial: "partial", cancelled: "cancel" } as const;
+const MARKER_TONES = { queued: "muted", done: "accent", partial: "partial", cancelled: "muted" } as const;
 
 /**
  * The label's room beside the glyphs (owner decision 2026-12-21, the mockup's panel D): the glyphs
@@ -132,14 +137,16 @@ export function JobTile({
           aria-valuemax={100}
           aria-valuenow={percent}
           className={cn(
-            "pointer-events-none absolute inset-y-0 left-0 bg-job-progress-bg",
+            // Behind the mark and the edge: positioned content would be painted over both.
+            "pointer-events-none absolute inset-y-0 left-0 -z-1",
+            item.tone === "partial" ? "bg-job-partial-bg" : "bg-job-progress-bg",
             percent === undefined ? "w-1/3 animate-pulse motion-reduce:animate-none" : "w-(--progress)",
           )}
           style={{ "--progress": percent === undefined ? undefined : `${percent}%` }}
         />
       )}
       {marker === undefined || lead !== undefined ? null : (
-        <EmbeddedMark icon={MARKER_ICONS[marker]} tone={marker === "done" ? "accent" : "muted"} />
+        <EmbeddedMark icon={MARKER_ICONS[marker]} tone={MARKER_TONES[marker]} />
       )}
       {lead === undefined ? null : (
         <EmbeddedButton
@@ -175,6 +182,9 @@ export function JobTile({
           )}
         >
           <span className="min-w-0 truncate">{item.text}</span>
+          {item.note === undefined ? null : (
+            <span className="max-w-2/3 shrink-0 truncate text-meta text-job-partial-fg">{item.note}</span>
+          )}
         </Button>
       )}
       {end === undefined ? null : (

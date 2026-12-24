@@ -459,6 +459,15 @@ export const EN = {
     queued_other: "{{count}} queued",
     failed_one: "{{count}} failed",
     failed_other: "{{count}} failed",
+    /** Items a job left as they were (an existing name, a link it cannot recreate). */
+    skipped_one: "{{count}} skipped",
+    skipped_other: "{{count}} skipped",
+    warnings_one: "{{count}} warning",
+    warnings_other: "{{count}} warnings",
+    moreWarnings_one: "and {{count}} more warning",
+    moreWarnings_other: "and {{count}} more warnings",
+    /** A state with what the job left undone: "Done, 3 skipped". */
+    statusNote: "{{status}}, {{note}}",
     cards: "Finished jobs",
     panel: "Jobs panel",
     more: "+{{count}} more",
@@ -483,6 +492,7 @@ export const EN = {
     removeJob: "Remove {{label}}",
     ended: {
       succeeded: "Done: {{label}}",
+      succeededPartly: "Done, {{note}}: {{label}}",
       failed: "Failed: {{label}} ({{message}})",
       failedNoReason: "Failed: {{label}}",
       cancelled: "Cancelled: {{label}}",
