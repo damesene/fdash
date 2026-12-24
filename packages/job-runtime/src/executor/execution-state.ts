@@ -1,4 +1,4 @@
-import type { ConflictAnswer, VfsProvider } from "@fdash-app/application";
+import { type ConflictAnswer, listAllEntries, type VfsProvider } from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
@@ -80,24 +80,12 @@ export class ExecutionState {
     return provider.ok ? provider.value.stat(path) : provider;
   }
 
-  /** Every entry of a folder, following page cursors. */
+  /** Every entry of a folder, over all pages of its listing. */
   async list(path: VfsPath): Promise<Result<readonly Entry[], DomainError>> {
     const provider = this.provider(path);
-    if (!provider.ok) return provider;
-    const entries: Entry[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await provider.value.list(path, {
-        signal: this.input.signal,
-        childCounts: false,
-        ...(cursor === undefined ? {} : { cursor }),
-      });
-      if (!page.ok) return page;
-      // One push per entry: spreading a page as arguments overflows the stack above about 120,000.
-      for (const entry of page.value.entries) entries.push(entry);
-      cursor = page.value.complete ? undefined : page.value.cursor;
-    } while (cursor !== undefined);
-    return ok(entries);
+    return provider.ok
+      ? listAllEntries(provider.value, path, { signal: this.input.signal, childCounts: false })
+      : provider;
   }
 
   /** `CANCELLED` once the user cancelled; checked between items and at every chunk. */

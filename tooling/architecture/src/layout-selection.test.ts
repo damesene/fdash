@@ -11,6 +11,7 @@ import {
   LAYOUT_ALLOW_LIST,
   layoutReadViolations,
 } from "./layout-selection.ts";
+import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 
 /** One layout selection point, no rendering branches on layout or input (AGENTS.md "Layout and input"). */
@@ -36,9 +37,11 @@ const inputFiles = [...files, ...walk("packages/web-core/src")];
 const appFiles = files.filter((file) => file.startsWith("apps/web/src/"));
 
 describe("the layout", () => {
-  it("is read only at the selection point and where it is decided", () => {
+  it("is read only at the selection point and where it is decided", async () => {
     expect(files).toContain("apps/web/src/ui/layouts/dual/dual-layout.tsx");
-    expect(files.flatMap((file) => layoutReadViolations(file, read(file)))).toEqual([]);
+    expect(
+      (await readSources(files)).flatMap(({ file, source }) => layoutReadViolations(file, source)),
+    ).toEqual([]);
   });
 
   it("allow-lists only files that exist, each with a reason", () => {
@@ -86,8 +89,10 @@ describe("the layout", () => {
 });
 
 describe("the layout compositions", () => {
-  it("are imported only by the selection point, and never borrow from each other", () => {
-    expect(files.flatMap((file) => compositionImportViolations(file, read(file)))).toEqual([]);
+  it("are imported only by the selection point, and never borrow from each other", async () => {
+    expect(
+      (await readSources(files)).flatMap(({ file, source }) => compositionImportViolations(file, source)),
+    ).toEqual([]);
   });
 
   it("fails on importing a composition or its parts from elsewhere", () => {
@@ -111,10 +116,12 @@ describe("the layout compositions", () => {
 });
 
 describe("the input type", () => {
-  it("is read in JavaScript only where elements or numbers differ, not styles", () => {
+  it("is read in JavaScript only where elements or numbers differ, not styles", async () => {
     expect(inputFiles).toContain("packages/ui-kit/src/modal.tsx");
     expect(inputFiles).toContain("packages/web-core/src/plugins/viewers.ts");
-    expect(inputFiles.flatMap((file) => inputReadViolations(file, read(file)))).toEqual([]);
+    expect(
+      (await readSources(inputFiles)).flatMap(({ file, source }) => inputReadViolations(file, source)),
+    ).toEqual([]);
   });
 
   it("allow-lists only files that exist, each with a reason", () => {
@@ -164,9 +171,11 @@ describe("the input type", () => {
 });
 
 describe("modal views in the app", () => {
-  it("are Modal, which picks a sheet or a dialog by the input, outside the allow-list", () => {
+  it("are Modal, which picks a sheet or a dialog by the input, outside the allow-list", async () => {
     expect(appFiles).toContain("apps/web/src/ui/settings-dialog.tsx");
-    expect(appFiles.flatMap((file) => directDialogViolations(file, read(file)))).toEqual([]);
+    expect(
+      (await readSources(appFiles)).flatMap(({ file, source }) => directDialogViolations(file, source)),
+    ).toEqual([]);
   });
 
   it("allow-lists only files that use Dialog or Sheet directly, each with a reason", () => {

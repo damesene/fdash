@@ -158,6 +158,9 @@ are and Windows gets its own:
 - An administrator's Git Bash hands its programs the backup privilege, which ignores access lists, so
   tests of an unreadable folder fail there: use PowerShell or a shell that is not elevated.
 - Compare repository paths through `repoPath` (`tooling/architecture/src/repo-path.ts`).
+- A test that scans many files of the repository reads them with `readSources`
+  (`tooling/architecture/src/read-sources.ts`), never one after another: the first read of a file on
+  Windows waits about 6 ms, over 10 s for all of them.
 
 ## One folder mounted twice
 

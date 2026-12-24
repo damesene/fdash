@@ -20,7 +20,7 @@ import type { AppContext } from "../../ui/app-shell-parts.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";
 import { jobName } from "../jobs/job-label-text.ts";
-import { rememberJob } from "../jobs/use-jobs.ts";
+import { rememberJob, rememberStarted } from "../jobs/use-jobs.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 import type { OpenPluginForm } from "./use-plugin-form.ts";
 import { usePluginList } from "./use-plugin-list.ts";
@@ -85,8 +85,9 @@ export function usePlugins(deps: PluginDeps) {
           setNotice(result.text);
           return;
         case "task":
-          rememberJob(queryClient, result.job);
-          setNotice(t("plugins.taskStarted", { label: jobName(t, result.job.label) }));
+          rememberStarted(queryClient, result.job, () =>
+            setNotice(t("plugins.taskStarted", { label: jobName(t, result.job.label) })),
+          );
           return;
         case "plan":
           setPreview(result.plan);
@@ -136,8 +137,9 @@ export function usePlugins(deps: PluginDeps) {
         excluded.length === 0 ? { planId: plan.id } : { planId: plan.id, excludedOperations: [...excluded] };
       void client.submitJob({ body: request }).then((result) => {
         if (!result.ok) return failed(result.error);
-        rememberJob(queryClient, result.value);
-        setNotice(t("plugins.planSubmitted", { title: plan.title }));
+        rememberStarted(queryClient, result.value, () =>
+          setNotice(t("plugins.planSubmitted", { title: plan.title })),
+        );
       });
     },
     [client, preview, queryClient, failed, setNotice, t],
