@@ -1,10 +1,10 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 import { testPath as p } from "@fdash-app/application/testing";
 import type { Core } from "@fdash-app/core-api";
 import { OWNER_IDENTITY, unwrap } from "@fdash-app/domain";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createIsolationCore, type IsolationCore, untilStatus } from "../test-support/isolation-core.ts";
 import { writeTestPlugin } from "../test-support/plugin-fixtures.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
@@ -13,10 +13,11 @@ import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 const HEAP_LIMIT_MEGABYTES = 96;
 
 /**
- * Never reached: a process over its heap limit aborts, and where the system writes its memory to a
- * file first (about 4 s under WSL) the default of these tests would end the call before the crash.
+ * Which memory Linux writes to the core dump of a process that aborts, inherited by its children. A
+ * process over its heap limit aborts, and it ends only when a dump handler has read the whole dump:
+ * about 4 s under WSL, so the call ran into its timeout before the crash was seen.
  */
-const CALL_TIMEOUT_MS = 30_000;
+const DUMP_FILTER = "/proc/self/coredump_filter";
 
 /**
  * What every plugin process is denied whatever its manifest says (brief 8.8, 12; M5-1, M5-12,
@@ -30,6 +31,18 @@ describe("plugin process limits", { timeout: 60_000 }, () => {
   let listener: Server;
   let connections: number;
   let port: string;
+
+  let dumped: string | undefined;
+
+  beforeAll(() => {
+    if (process.platform !== "linux") return;
+    dumped = readFileSync(DUMP_FILTER, "utf8").trim();
+    writeFileSync(DUMP_FILTER, "0");
+  });
+
+  afterAll(() => {
+    if (dumped !== undefined) writeFileSync(DUMP_FILTER, `0x${dumped}`);
+  });
 
   beforeEach(async () => {
     dir = createTempDir("plugin-limits");
@@ -58,7 +71,6 @@ describe("plugin process limits", { timeout: 60_000 }, () => {
     isolated = await createIsolationCore(dir.path, {
       builtinPluginsDir: join(dir.path, "builtin"),
       pluginMaxHeapMegabytes: HEAP_LIMIT_MEGABYTES,
-      pluginCallTimeoutMs: CALL_TIMEOUT_MS,
     });
     return isolated.core;
   }
