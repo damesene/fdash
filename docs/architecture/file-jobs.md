@@ -262,9 +262,11 @@ None of the guarantees above depends on the mode.
 `dependent-operations` (later operations that rely on a step the kill or the user's file prevented), `step-order`, `fewer-calls`, and `killed-plan`, which kills the worker before and after every single
 change of 13 plans, resumes (also after a second kill) and expects the files of an undisturbed run;
 the same with a retry in place of the resume; `killed-plan-local`, both on real folders with
-asynchronous and with synchronous calls;
+asynchronous and with synchronous calls, without the disk syncs (slow, and they prove
+nothing here, `step-order` pins them);
 `packages/adapters-node/src/vfs/overlapping-roots.test.ts`; with real workers
-`apps/server/src/jobs/`: `overlapping-roots.process`, `job-resume.process`, and
+`apps/server/src/jobs/`: `overlapping-roots.process`, `job-resume.process` (the worker is held at a chosen rename by
+`apps/worker/src/test-support/disk-fixture.ts` and killed there, so few files are enough), and
 `apps/server/src/composition/start-core.process.test.ts`; synchronous calls:
 `synchronous-fs` and `slow-calls` in `packages/adapters-node/src/vfs/`, `apps/worker/src/file-calls.process`
 (heartbeats, cancel, off switch, slow disk), `apps/server/src/jobs/job-hung-disk.process` and

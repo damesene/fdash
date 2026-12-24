@@ -31,7 +31,7 @@ came before. `WorkerStartRequest.recordedSteps` is a `RecordedStepSource`: the a
 pool `storedSteps(jobs, id)` (`NO_RECORDED_STEPS` for a first run), and `SupervisedWorker`'s
 `RecordedStepPager` reads a page only when it sends it, the first with `start`, the others when the
 worker asks (`nextRecordedSteps`). A page that cannot be read fails the job (`result` with the
-error, then the worker is killed). `RetryJob` walks the steps page by page (`forEachRecordedStep`).
+error, then the worker is killed). `RetryJob` walks the steps of whole operations page by page (`forEachRecordedOperation`).
 The server therefore never holds all steps of a job at once; the worker keeps them as a map while
 it runs. The column `intent_json` is a versioned format (`step-intent-codec.ts`); an intent that
 cannot be read proves nothing.

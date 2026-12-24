@@ -20,7 +20,6 @@ import {
   createPlan,
   createPlanJob,
   domainError,
-  isPartialFileFor,
   type JobId,
   type Operation,
   OWNER_IDENTITY,
@@ -39,6 +38,8 @@ export interface KillableEnv {
   readonly clock: Clock;
   readonly roots: RootRegistry;
   readonly all: readonly VfsProvider[];
+  /** Reads what {@link treeOf} answers another way, for real folders without their providers. */
+  readonly tree?: () => Record<string, string>;
 }
 
 /** Where the worker is killed: around its `at`-th change of a file or folder (from 1). */
@@ -73,6 +74,8 @@ export class KillableJob {
   /** Holds what the workers recorded, and carries out retries. */
   readonly #deps: ReturnType<typeof jobTestDeps>;
   #attempt = 0;
+  /** Temporary files the worker announced. */
+  #partials: VfsPath[] = [];
   #changes = 0;
   #kill: Kill | undefined;
   #dead = false;
@@ -115,7 +118,7 @@ export class KillableJob {
     } finally {
       this.#dead = false;
       this.#kill = undefined;
-      for (const vfs of this.#env.all) await removePartials(vfs, vfs.root, this.#jobId);
+      await this.#removePartials();
     }
   }
 
@@ -162,7 +165,9 @@ export class KillableJob {
       signal: { aborted: false, addEventListener: () => undefined, removeEventListener: () => undefined },
       reporter: {
         progress: () => undefined,
-        stepStarted: () => undefined,
+        stepStarted: (_ref, _current, partial) => {
+          if (partial !== undefined) this.#partials.push(partial);
+        },
         stepDone: (step) => reports.ended(step),
         stepsIntended: (steps) => reports.intended(steps),
         ask: async (): Promise<ConflictAnswer | undefined> => {
@@ -213,6 +218,20 @@ export class KillableJob {
     }
   }
 
+  /** As the server does when a worker ended: only what was announced, so nothing else may be left. */
+  async #removePartials(): Promise<void> {
+    const partials = this.#partials;
+    this.#partials = [];
+    // The server's own removals are no changes of the worker.
+    const changes = this.#changes;
+    for (const partial of partials) {
+      const vfs = this.#env.all.find(({ root }) => root.rootId === partial.rootId);
+      const removed = await vfs?.remove(partial, { recursive: false });
+      if (removed?.ok === false && removed.error.code !== "NOT_FOUND") throw new Error(removed.error.message);
+    }
+    this.#changes = changes;
+  }
+
   #watch(vfs: VfsProvider): void {
     const methods = vfs as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
     for (const name of READS) {
@@ -245,12 +264,9 @@ export class KillableJob {
   }
 }
 
-async function removePartials(vfs: VfsProvider, dir: VfsPath, jobId: JobId): Promise<void> {
-  const listed = unwrap(await vfs.list(dir));
-  for (const entry of listed.entries) {
-    if (entry.kind === "directory") await removePartials(vfs, entry.path, jobId);
-    else if (isPartialFileFor(entry.path, jobId)) unwrap(await vfs.remove(entry.path, { recursive: false }));
-  }
+/** What the roots of `env` hold. */
+export async function filesOf(env: KillableEnv): Promise<Record<string, string>> {
+  return env.tree?.() ?? treeOf(env.all);
 }
 
 /** Every item of the roots by path, with the content of files. */
