@@ -56,7 +56,7 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
     process.stdout.write("building the runtime bundle\n");
     await stageCoreBundle(repo, options.bundleInto);
   }
-  if (options.buildsRust) await buildRelease(repo);
+  if (options.bundleInto !== undefined && options.rustBinary === undefined) await buildRelease(repo);
   const plugins = await pluginForms(options.target);
   const sampled = options.target.kind === "start" || options.target.pid !== undefined;
   const sampler = sampled ? await openProcessSampler() : undefined;

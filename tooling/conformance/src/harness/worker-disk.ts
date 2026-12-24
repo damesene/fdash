@@ -1,12 +1,11 @@
 import { existsSync } from "node:fs";
 import { link, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { killAndWait } from "./processes.ts";
-import { currentTarget, FAULT_EXECUTABLE, NODE_WORKER, REPOSITORY } from "./target.ts";
+import { FAULT_EXECUTABLE } from "./target.ts";
 import { until } from "./until.ts";
 
-/** The parameters of `apps/worker/src/test-support/disk-fixture.ts`, which describes them. */
+/** The faults by their names in `rust/crates/adapters/src/vfs/disk_faults.rs`, which describes them. */
 type DiskFaults = Readonly<Record<string, string>>;
 
 /** Where a job stops: before or after the rename of a file, or at its nth file call. */
@@ -61,22 +60,9 @@ export async function makeWorkerDisk(
   };
 }
 
-/** The Node worker behind the fixture, or a link to the Rust executable that has the faults built in. */
+/** A link to the executable that has the faults built in. */
 async function makeEntry(folder: string): Promise<string> {
-  if (currentTarget().worker === "rust") {
-    const entry = join(folder, process.platform === "win32" ? "fdash-worker.exe" : "fdash-worker");
-    await link(FAULT_EXECUTABLE, entry);
-    return entry;
-  }
-  const entry = join(folder, "main.mjs");
-  const fixture = pathToFileURL(join(REPOSITORY, "apps/worker/dist/test-support/disk-fixture.js")).href;
-  await writeFile(
-    entry,
-    `import { existsSync, readFileSync } from "node:fs";
-const disk = new URL("disk", import.meta.url);
-if (existsSync(disk)) await import("${fixture}?" + readFileSync(disk, "utf8"));
-await import("${pathToFileURL(NODE_WORKER).href}");
-`,
-  );
+  const entry = join(folder, process.platform === "win32" ? "fdash-worker.exe" : "fdash-worker");
+  await link(FAULT_EXECUTABLE, entry);
   return entry;
 }

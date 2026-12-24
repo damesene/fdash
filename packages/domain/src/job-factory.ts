@@ -36,7 +36,7 @@ export function createPlanJob(input: {
 
 /**
  * Most sources a clipboard draft holds, after duplicates are dropped. Equal to the contract's
- * `MAX_PLAN_SOURCES` (a test in `apps/server` checks it), so a paste never builds a plan larger
+ * `MAX_PLAN_SOURCES`, so a paste never builds a plan larger
  * than `POST /plans/transfer` accepts, and a draft stays small enough for job events.
  */
 export const MAX_DRAFT_SOURCES = 50_000;

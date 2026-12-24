@@ -7,9 +7,9 @@ import { describe, expect, it } from "vitest";
 import { readSources } from "./read-sources.ts";
 
 /**
- * Synchronous calls block every request and job of a process. One file makes them, for the job worker
- * (ADR-0039): the ESLint rule must still fail everywhere else, and nothing but the worker's entry
- * point may use that file, so the server and plugin hosts never do.
+ * Synchronous calls block every request and job of a process. One file made them for the job worker
+ * of the Node core (ADR-0039): the ESLint rule must still fail everywhere else, and nothing may use that
+ * file, so plugin hosts never do.
  */
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
@@ -55,8 +55,6 @@ describe("synchronous calls", () => {
     "packages/adapters-node/src/process/probe.ts",
     "packages/job-runtime/src/executor/probe.ts",
     "packages/core-api/src/probe.ts",
-    "apps/worker/src/probe.ts",
-    "apps/server/src/probe.ts",
     "apps/plugin-host/src/probe.ts",
     "apps/desktop/src/main/core/probe.ts",
     // A file of the same name elsewhere is not the one that may.
@@ -70,7 +68,7 @@ describe("synchronous calls", () => {
     expect(lint(SYNCHRONOUS_FS, BY_NAME)).toEqual([]);
   });
 
-  it("are used by the job worker's entry point only", async () => {
+  it("are used by nothing", async () => {
     const files = globSync(["apps/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"], { cwd: repo })
       .map((file) => file.replaceAll("\\", "/"))
       .filter((file) => !file.endsWith(".test.ts") && !file.includes("/test-support/"));
@@ -78,7 +76,7 @@ describe("synchronous calls", () => {
       .filter(({ source }) => /synchronousFsFor|SynchronousFs\b|synchronous-fs\.ts/.test(source))
       .map(({ file }) => file)
       .sort();
-    expect(users).toEqual(["apps/worker/src/main.ts", "packages/adapters-node/src/index.ts", SYNCHRONOUS_FS]);
+    expect(users).toEqual(["packages/adapters-node/src/index.ts", SYNCHRONOUS_FS]);
   });
 
   // The search above goes by this name, so there must be no other one for what the file offers.

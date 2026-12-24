@@ -25,11 +25,9 @@ Part of the [architecture overview](../architecture.md).
   M5-1; no child processes) and `--max-old-space-size` (`plugins.maxHeapMegabytes`, also given to
   job sandboxes, which do not inherit their worker's limit: M5-17), JSON-RPC calls with timeouts and
   validation of every message (an invalid one kills the host as `protocolError`).
-  `plugin-process-limits.process.test.ts` proves a host whose manifest lists hosts and a task's
-  sandbox reach no listener, and that both end as crashed over the heap limit.
-  `intruder.conformance.ts` tries every known way to read, write, connect, start and signal from a real host
-  and a real sandbox, against both cores.
-  **What the permission model leaves.** Two things a plugin's process starts without, by flags both cores pass with
+  `intruder.conformance.ts` proves that a host whose manifest lists hosts and a task's sandbox reach no listener and that
+  both end as crashed over the heap limit, and tries every known way to read, write, connect, start and signal from them.
+  **What the permission model leaves.** Two things a plugin's process starts without, by flags the core passes with
   `--permission` (`permissionArgs`): SQLite, which opened files by itself until Node 26.15.1
   (`--no-experimental-sqlite`), and the right to change V8's flags, some of which write files
   (`--freeze-flags-after-init`). The rest `withhold` (`apps/plugin-host/src/withheld.ts`)
@@ -55,9 +53,7 @@ Part of the [architecture overview](../architecture.md).
   host of another instance, or of a server that still runs, is never hit.
   A worker that is killed or runs out of memory ends no sandbox. The Rust core ends what is left of the
   group (on Windows the job object) of every process it started once that has ended, on Linux before it
-  collects the process, as long as the group's number cannot be another one's. The Node core does it on
-  Linux by the rule for hosts: a sandbox names its job and worker, `--fdash-sandbox-of=<job>:<worker pid>`,
-  and is killed alone, never by the number of the worker's process group, which may be another one's by then.
+  collects the process, as long as the group's number cannot be another one's.
 - **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
   context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
   the plugin's SDK version and its required and used capabilities. The coordinator refuses an
@@ -67,7 +63,7 @@ Part of the [architecture overview](../architecture.md).
   operation sandbox alike (M5-5), so a plugin its host refuses runs no task or operation either. Both sides use `RuntimePeer`
   (adapters-node; the plugin host has its own copy) over the generated runtime interface (M5 layer 3), so every message is validated
   on both ends. A plugin process ends itself with SIGKILL (also when plugin code calls
-  `process.exit`), because under the Node core a normal exit can hang on the pending read of the binary pipe.
+  `process.exit`), because over the older link (fork IPC) a normal exit can hang on the pending read of the binary pipe.
 - **Output of a plugin.** `console.log` and `process.stdout` of a plugin go to the stderr of the Rust core, never into
   the link, which is the process's stdin and stdout ([Rust processes](rust-processes.md)). A plugin that writes to
   descriptor 1 itself ends its own process as `protocolError`; the reason is in the core's log.

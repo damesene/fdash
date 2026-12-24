@@ -30,7 +30,7 @@ export interface CoreApiOptions {
 
 /**
  * The transport-neutral core API (OQ-3 A): every route of the contracts, served the same way for
- * every transport. A transport (HTTP in apps/server, a future desktop IPC channel) only turns its
+ * every transport. A transport (HTTP, a desktop IPC channel) only turns its
  * requests into `ApiRequest` and `RequestMeta` and its answers back into its own framing.
  */
 export interface CoreApi {

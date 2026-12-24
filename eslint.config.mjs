@@ -188,8 +188,6 @@ export default tseslint.config(
     // the filesystem synchronously through `SYNCHRONOUS_FS` alone (ADR-0039). Placed after the
     // data-testid block because a later `no-restricted-syntax` replaces an earlier one.
     files: [
-      "apps/server/src/**/*.ts",
-      "apps/worker/src/**/*.ts",
       "apps/plugin-host/src/**/*.ts",
       "apps/desktop/src/**/*.ts",
       "packages/core-api/src/**/*.ts",

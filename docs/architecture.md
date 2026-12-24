@@ -12,20 +12,20 @@ file, not here.
 ## Processes
 
 ```
-browser ──HTTP /api/v1──▶ server (apps/server)        one process, the only writer of SQLite and JSON state
-                            │  createCore()  ◀── ports, wired in main.ts (composition root)
-                            │  createCoreApi() (packages/core-api): validation, identity, DTOs, errors
-                            │  Fastify transport (thin): headers, CSRF, statuses, streams, WebSocket
-                            ├─MessageTransport──▶ worker (apps/worker)        one per running job (M3)
-                            │                       └─MessageTransport──▶ plugin sandbox  only when the plan needs plugin code (M5)
-                            └─MessageTransport──▶ plugin host (apps/plugin-host) one per plugin, --permission (M5)
+browser ──HTTP /api/v1──▶ fdash-server (rust/crates/server)   one process, the only writer of SQLite and JSON state
+                            │  start_core: reads the configuration, wires the ports (composition root)
+                            │  fdash-core-api: validation, identity, DTOs, errors
+                            │  HTTP transport (thin): headers, CSRF, statuses, streams, WebSocket
+                            ├─MessageTransport──▶ the same executable with --fdash-job=   one per running job
+                            │                       └─MessageTransport──▶ plugin sandbox  only when the plan needs plugin code
+                            └─MessageTransport──▶ plugin host (apps/plugin-host) one per plugin, --permission
 ```
 
 - The desktop app runs the same core as a child process and talks to it over the framed link of the Rust core
   instead of HTTP ([Desktop app](architecture/desktop.md)). Only the links between its main process and its windows
   are Electron message ports behind `ChannelPort`, the one decided exception to the next point
   (C-135, ADR-0014 amendment).
-- Every process link of the server's core is a `MessageTransport` (ADR-0014): zod-validated JSON messages over fork IPC
+- In the TypeScript packages every process link is a `MessageTransport` (ADR-0014): zod-validated JSON messages over fork IPC
   (`serialization: "json"`) plus raw binary streams on two extra pipes (fd 4 parent to child, fd 5
   child to parent), framed as "Binary stream framing" below describes. `StreamTransport` implements
   it on both sides; the child connects with `connectToParent`. An architecture test
@@ -33,7 +33,8 @@ browser ──HTTP /api/v1──▶ server (apps/server)        one process, the
   (`ipcMain`, `ipcRenderer`, `parentPort`, `utilityProcess`, `MessageChannelMain`) outside the
   desktop files that implement `ChannelPort`.
 - The Rust core has the same port over the stdin and stdout of its children, in the frames of
-  `ipc/link-frames.ts` ([Rust processes](architecture/rust-processes.md)); this section describes the Node core.
+  `ipc/link-frames.ts` ([Rust processes](architecture/rust-processes.md)); the points on `StreamTransport` and `ForkProcessLauncher` here describe what is left
+  of the Node core in `adapters-node` until it is deleted.
 - Children are started by `ForkProcessLauncher`: own process group on POSIX, killed with
   `kill(-pid)`, explicit environment. `ManagedProcess` is a `MessageTransport` plus `pid`, `onExit`
   and `kill`. A worker exits when its link disconnects (ADR-0002).
@@ -87,21 +88,20 @@ in another language implements that module's rules:
 Dependencies point inwards and are enforced by dependency-cruiser (`tooling/architecture`), with one
 generated violation test per forbidden pair or category.
 
-| Package                           | Role                                                                                                           |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `domain`                          | Entities, value objects, domain services and errors; pure TypeScript.                                          |
-| `application`                     | Use cases, port interfaces, `JobCoordinator`; pure TypeScript.                                                 |
-| `contracts`                       | zod schemas for every wire format (HTTP, WebSocket, IPC, plugin RPC, manifest, `fdash.yaml`).                  |
-| `adapters-node`                   | Node.js implementations of the application ports.                                                              |
-| `job-runtime`                     | Code run inside worker processes.                                                                              |
-| `plugin-sdk`                      | Public semver API for plugin authors (`server`, `web`, `testing`).                                             |
-| `web-core`                        | Frontend model and logic without React.                                                                        |
-| `ui-kit`                          | Presentational React components, props in and events out.                                                      |
-| `core-api`                        | Transport-neutral core API: dispatch by route name, validation, identity, DTOs, errors, events; `wire` codecs. |
-| `apps/server`                     | Composition root and the Fastify glue over `core-api`.                                                         |
-| `apps/worker`, `apps/plugin-host` | Process entry points.                                                                                          |
-| `apps/desktop`                    | Electron desktop app: main process and preload; it starts the core as a process, IPC instead of HTTP.          |
-| `apps/web`                        | React SPA: UI, feature modules and browser adapters (`infrastructure/`).                                       |
+| Package            | Role                                                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `domain`           | Entities, value objects, domain services and errors; pure TypeScript.                                          |
+| `application`      | Use cases, port interfaces, `JobCoordinator`; pure TypeScript.                                                 |
+| `contracts`        | zod schemas for every wire format (HTTP, WebSocket, IPC, plugin RPC, manifest, `fdash.yaml`).                  |
+| `adapters-node`    | Node.js implementations of the application ports.                                                              |
+| `job-runtime`      | Code run inside worker processes.                                                                              |
+| `plugin-sdk`       | Public semver API for plugin authors (`server`, `web`, `testing`).                                             |
+| `web-core`         | Frontend model and logic without React.                                                                        |
+| `ui-kit`           | Presentational React components, props in and events out.                                                      |
+| `core-api`         | Transport-neutral core API: dispatch by route name, validation, identity, DTOs, errors, events; `wire` codecs. |
+| `apps/plugin-host` | Process entry point of a plugin host and a plugin sandbox.                                                     |
+| `apps/desktop`     | Electron desktop app: main process and preload; it starts the core as a process, IPC instead of HTTP.          |
+| `apps/web`         | React SPA: UI, feature modules and browser adapters (`infrastructure/`).                                       |
 
 What each package contains in detail: [architecture/packages.md](architecture/packages.md).
 
@@ -110,8 +110,8 @@ What each package contains in detail: [architecture/packages.md](architecture/pa
 1. `RootsView` (React) asks `CoreClient.listRoots()` through TanStack Query.
 2. The client's derived `listRoots` call (`routeCalls`, one method per JSON route of the `routes`
    table) calls `GET /api/v1/roots` and validates the body with `routes.listRoots.response`.
-3. `registerRoute` (apps/server) checks CSRF and Origin for mutating routes and hands the request to
-   `CoreApi.handle("listRoots", request, meta)` (packages/core-api), which validates it against the
+3. The HTTP transport (`rust/crates/server/src/http/`) checks CSRF and Origin for mutating routes and hands the request to
+   `CoreApi.handle("listRoots", request, meta)` (`fdash-core-api`), which validates it against the
    contract, resolves the identity (`IdentityProvider`), calls `ListRoots.execute(identity)`, maps
    domain `Root` to `RootDto` and validates the response against the same schema. The HTTP layer
    only turns the outcome into a status and a body.
@@ -130,7 +130,7 @@ What each package contains in detail: [architecture/packages.md](architecture/pa
 - Pure packages (`domain`, `application`, `web-core`) compile with `lib: es2024` and no host types, so
   any use of a host API is a compile error.
 - Errors: domain `Result` values inside the core; the core API turns them into the contracts'
-  error bodies (`ApiErrors`, transport-neutral codes); one table in apps/server maps error codes to
+  error bodies (`ApiErrors`, transport-neutral codes); one table (`fdash-core-api`, `streams/response.rs`) maps error codes to
   HTTP statuses; a test asserts the domain and contract error code lists are identical.
 - Transports (OQ-3 A): everything that is not HTTP-specific lives in `@fdash-app/core-api`. A second
   transport, such as the desktop app's IPC channel (brief 14), is an adapter only: it builds
@@ -150,7 +150,7 @@ What each package contains in detail: [architecture/packages.md](architecture/pa
 - Mutating HTTP routes require `X-Fdash: 1` and a matching `Origin` (the full origin of
   `server.publicUrl`, or the `Host` header when unset). `/health` resolves no identity.
 - Content-Security-Policies (brief 12, m6-plan item 9) live in one file,
-  `apps/server/src/transport/http/security-headers.ts`, one per kind of response: `APP_CSP` for
+  `rust/crates/core-api/src/streams/security_headers.rs`, one per kind of response: `APP_CSP` for
   every file of the web app and the SPA fallback (`default-src 'self'`, scripts only from the
   app's files, no inline script or `eval`, `<style>` elements allowed for Radix's scroll lock,
   `frame-ancestors 'none'`); `FILE_CONTENT_CSP` for user file content (`sandbox`, nothing runs);
@@ -193,7 +193,7 @@ touch input over CDP.
   `THIRD-PARTY-LICENSES.md` and ends with `node tooling/release/src/cli.ts check-stage`
   (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`): it fails when the tree has 500 files
   or more, is over its size budget, holds a link or a `node_modules` folder, lacks the core, the
-  plugin host or a licence text, holds a part of the Node core (which stays in the repository for now), or when the web build's id (`apps/web/dist/build.json`, from `VITE_FDASH_BUILD`) differs from the core version
+  plugin host or a licence text, holds a part of the removed Node core, or when the web build's id (`apps/web/dist/build.json`, from `VITE_FDASH_BUILD`) differs from the core version
   (`--core-version`, the image's `FDASH_VERSION`, the desktop's root version), so a packaged
   app never suggests a reload against its own core. The runtime stage copies only that folder
   (44 MB on the `node:26-slim` base), listens on `0.0.0.0:8080`, sets `NODE_ENV=production` and has a health check on

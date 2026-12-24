@@ -38,13 +38,9 @@ Presentational components, props in and events out: `FileList` (virtualised list
 
 The transport-neutral core API (OQ-3 A): `core/create-core.ts` (`createCore`, builds the `JobCoordinator`, `Maintenance`, plugin coordination and the use cases from ports), `dispatch/` (`createCoreApi`: `handle(routeName, request, meta)` for every JSON route, `prepare` and `streams` for the stream routes, `identify`, `errorBody`; request validation against the contracts in a fixed order, identity through `IdentityProvider`, idempotency keys, response validation, `ApiErrors` with OS path redaction), `handlers/` (one handler per JSON route, keyed by name; a route without a handler does not compile), `streams/` (the core side of the byte routes: access checks and use case calls, the transport moves the bytes), `events/` (`routeEvent` and `EventSession`, the event protocol without its framing), `mapping/` (domain to DTO mapping, error bodies) and `wire/` (domain to wire codecs for paths, plans, labels, progress and errors; the only entry the Node adapters and the job runtime may import, `@fdash-app/core-api/wire`)
 
-## `apps/server`
+## `apps/plugin-host`
 
-`core/maintenance-schedule.ts` (maintenance at startup and every 10 minutes), `transport/http`: only the Fastify glue over `@fdash-app/core-api` (`registerRoute` registers every JSON route of the contracts by name and maps an outcome to a status, an `ETag` and a body; `http-status.ts`, the one error-code-to-status table; CSRF header and Origin check; `If-Match` and `Idempotency-Key` read from headers; SPA fallback; the stream routes registered by hand: file content with `Range`, `PUT /fs/upload` and `PUT /jobs/:id/files/:index` in their own Fastify scopes, `POST /plugins`, `GET /jobs/:id/download`, plugin assets and capability content), `transport/ws` (`WS /api/v1/events`: Origin check before the upgrade, then the core API's `EventSession` over WebSocket frames, with the hello timeout, pings and the back-pressure limit), `composition/start-core.ts` (`startCore`: wires SQLite, the plan store, the forked worker pool, plugins and the per-user state files, each checked at startup), `main.ts` (`startCore` plus Fastify)
-
-## `apps/worker`, `apps/plugin-host`
-
-Process entry points. The plugin host imports only `contracts`: `runtime-peer.ts` (its side of the runtime interface) and `link/` (its side of the process link; `link/fork/` is the link of the Node core) are its own. Until `adapters-node` goes they are copies of files there, kept equal by `plugin-host-copies.test.ts`
+Process entry point of plugin hosts and plugin sandboxes. The plugin host imports only `contracts`: `runtime-peer.ts` (its side of the runtime interface) and `link/` (its side of the process link; `link/fork/` is the link of the Node core) are its own. Until `adapters-node` goes they are copies of files there, kept equal by `plugin-host-copies.test.ts`
 
 ## `apps/desktop`
 

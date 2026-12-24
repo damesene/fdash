@@ -41,17 +41,28 @@ jobs:
   test:
     name: Tests (${{ matrix.suite }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Without a cache the Rust core is built from nothing.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         suite: [unit, web, node, process]
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+      CARGO_INCREMENTAL: 0
+      CARGO_DENY_VERSION: 0.22.3
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
-      - name: Build (the process suite starts the built worker)
+      - name: Build (the process suite starts the built plugin host)
         if: matrix.suite == 'process'
         run: pnpm run typecheck
+      - uses: ./.github/actions/rust
+        if: matrix.suite == 'process'
+      # In a step of its own, so a build without a cache does not count as time of a test.
+      - name: Build the core (the benchmark's smoke run starts it)
+        if: matrix.suite == 'process'
+        run: node tooling/rust/cargo.mjs
       - run: pnpm run test:${{ matrix.suite }}
 
   perf:
@@ -72,21 +83,16 @@ jobs:
       - run: pnpm run test:perf --always
 
   conformance:
-    name: Conformance (${{ matrix.core }} core, ${{ matrix.worker }} worker${{ matrix.oldest && ', oldest Node' || '' }})
-    # The same cases over HTTP and WebSocket against each core (docs/testing.md "Conformance suite").
+    name: Conformance${{ matrix.oldest && ' (oldest Node)' || '' }}
+    # Cases over HTTP and WebSocket against the running core (docs/testing.md "Conformance suite").
     runs-on: ubuntu-latest
     # Without a cache the Rust core is built from nothing.
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { core: node, worker: node }
-          - { core: node, worker: rust }
-          - { core: rust, worker: node }
-          - { core: rust, worker: rust }
-          # Plugins on the oldest Node that may run them (`engines.node`).
-          - { core: rust, worker: rust, oldest: true }
+        # `true`: plugins on the oldest Node that may run them (`engines.node`).
+        oldest: [false, true]
     env:
       RUSTUP_TOOLCHAIN: 1.100.1
       CARGO_INCREMENTAL: 0
@@ -95,7 +101,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
-      # Plugins are in Rust too, whatever the core.
       - uses: ./.github/actions/rust
       - name: Build the plugins in Rust, with a pinned clang where the runner has none
         run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
@@ -109,10 +114,10 @@ jobs:
           curl -fsS "https://nodejs.org/dist/$version/SHASUMS256.txt" | grep " $archive\$" | sha256sum --check
           tar xf "$archive" --strip-components=1
           echo "OTHER_NODE=--node .test-tmp/oldest-node/bin/node" >> "$GITHUB_ENV"
-      - run: pnpm run test:conformance --core ${{ matrix.core }} --worker ${{ matrix.worker }} $OTHER_NODE
+      - run: pnpm run test:conformance $OTHER_NODE
 
   conformance-faults:
-    name: Killed jobs and bad disks (${{ matrix.core }} core, ${{ matrix.os }})
+    name: Killed jobs and bad disks (${{ matrix.os }})
     # The cases of `--faults` (docs/testing.md "Killed jobs and bad disks"), too slow for `pnpm check`.
     runs-on: ${{ matrix.os }}
     # The worker with faults is built from nothing, on top of the Rust core.
@@ -120,10 +125,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { core: node, os: ubuntu-latest }
-          - { core: rust, os: ubuntu-latest }
-          - { core: rust, os: windows-latest }
+        os: [ubuntu-latest, windows-latest]
     defaults:
       run:
         shell: bash
@@ -136,22 +138,17 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
       - uses: ./.github/actions/rust
-        if: matrix.core == 'rust'
-      - run: pnpm run test:conformance --core ${{ matrix.core }} --faults
+      - run: pnpm run test:conformance --faults
       # Files, links and processes differ most between the systems; the job "Conformance" runs on Linux.
       - name: Job cases on Windows
         if: ${{ !cancelled() && runner.os == 'Windows' }}
-        run: pnpm run test:conformance --core rust job-isolation overlapping-roots
+        run: pnpm run test:conformance job-isolation overlapping-roots
 
   startup:
-    name: Startup time (${{ matrix.core }} core)
+    name: Startup time
     runs-on: ubuntu-latest
     # The Rust core is measured as it ships, and nothing caches its release build.
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        core: [node, rust]
     env:
       RUSTUP_TOOLCHAIN: 1.100.1
       CARGO_INCREMENTAL: 0
@@ -161,28 +158,25 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/chromium
       - uses: ./.github/actions/rust
-        if: matrix.core == 'rust'
       - run: pnpm run typecheck
       - run: pnpm --filter @fdash-app/web build
       # Median of 5 cold starts to health, to the first 10,000-entry listing and to its first file
       # drawn in the web app, against budgets (docs/testing.md "Startup measurement"); the numbers
       # go to the job summary.
-      - run: pnpm run measure:startup --core ${{ matrix.core }}
+      - run: pnpm run measure:startup
 
   e2e:
-    name: End-to-end (${{ matrix.core }} core, ${{ matrix.project }} ${{ matrix.shard }})
-    # The same specs against each core (docs/testing.md "End-to-end tests in parallel").
+    name: End-to-end (${{ matrix.project }} ${{ matrix.shard }})
+    # docs/testing.md "End-to-end tests in parallel".
     runs-on: ubuntu-latest
     # Without a cache the Rust core is built from nothing.
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        core: [node, rust]
         project: [desktop-chromium, android-chromium]
         shard: [1/2, 2/2]
     env:
-      FDASH_E2E_CORE: ${{ matrix.core }}
       RUSTUP_TOOLCHAIN: 1.100.1
       CARGO_INCREMENTAL: 0
       CARGO_DENY_VERSION: 0.22.3
@@ -190,22 +184,20 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/chromium
-      # Plugins are in Rust too, whatever the core.
       - uses: ./.github/actions/rust
       - name: Build the plugins in Rust, with a pinned clang where the runner has none
         run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
       # In a step of its own, so a build without a cache does not count as the start of the server.
       - name: Build the Rust core
-        if: matrix.core == 'rust'
         run: node tooling/rust/cargo.mjs
-      # The web server command of playwright.config.ts builds the web bundle and the worker.
+      # The web server command of playwright.config.ts builds the web bundle and the plugins.
       - run: pnpm exec playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
       # Also when the job was cancelled (a timeout): that is when traces matter most.
       - name: Keep traces of failed tests
         if: ${{ !success() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-${{ matrix.core }}-${{ matrix.project }}-${{ strategy.job-index }}
+          name: playwright-${{ matrix.project }}-${{ strategy.job-index }}
           path: .test-tmp/playwright
           retention-days: 7
 
@@ -272,7 +264,7 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Also builds the worker and plugin host entries the process suite starts.
+      # Also builds the plugin host the process suite starts.
       - name: Typecheck
         run: pnpm run typecheck
       # Each suite in its own step, and every step runs even after an earlier one failed, so one
@@ -289,6 +281,12 @@ jobs:
         # privilege, which reads folders whose access list forbids it (child-counts.test.ts).
         shell: pwsh
         run: pnpm exec vitest run --project node ($env:VITEST_REPORTERS -split " ")
+      - uses: ./.github/actions/rust
+        if: ${{ !cancelled() }}
+      # In a step of its own, so the time of a build without a cache is seen as such.
+      - name: Build the Rust core
+        if: ${{ !cancelled() }}
+        run: node tooling/rust/cargo.mjs
       - name: Tests (process)
         if: ${{ !cancelled() }}
         run: pnpm exec vitest run --project process $VITEST_REPORTERS
@@ -304,10 +302,6 @@ jobs:
       - name: Build the desktop app
         if: ${{ !cancelled() }}
         run: pnpm build
-      # In a step of its own, so the time of a build without a cache is seen as such.
-      - name: Build the Rust core
-        if: ${{ !cancelled() }}
-        run: node tooling/rust/cargo.mjs
       - name: Desktop app smoke start
         if: ${{ !cancelled() }}
         run: pnpm test:e2e:desktop

@@ -7,7 +7,7 @@ import type { ApiOutcome } from "./api-types.ts";
 /**
  * Turns domain errors into the error bodies of the contracts, the same for every transport: OS
  * paths redacted (`toApiError`), refused requests logged. A transport maps the code to its own
- * status (HTTP: `HTTP_STATUS_BY_CODE` in apps/server).
+ * status.
  */
 export class ApiErrors {
   readonly #logger: Logger;

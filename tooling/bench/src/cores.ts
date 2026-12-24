@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import type { TargetSpec } from "./core-target.ts";
 import type { Runtime } from "./result-schema.ts";
 
@@ -38,45 +37,25 @@ export interface ComparedCore {
 
 /**
  * The cores of a comparison, in the order they are compared: the first is what the others are
- * measured against. Response validation is on in both cores but for the last one, because the Node
- * core always validates (ADR-0040, 7).
+ * measured against. The last one leaves out the validation of responses (ADR-0040, 7).
  */
-export const CORE_IDS = ["node", "rust-node-worker", "rust", "rust-unvalidated"] as const;
+export const CORE_IDS = ["rust", "rust-unvalidated"] as const;
 
-const WORKER_ENTRY = "apps/worker/dist/main.js";
-
-/** The Node core whose compiled or bundled entries lie below `folder`. */
-export function nodeCore(folder: string): CoreStart {
-  return {
-    // An argv, never a text to split: the path of Node may hold spaces (`C:\Program Files`).
-    command: [process.execPath, "apps/server/dist/main.js"],
-    worker: [process.execPath, join(folder, WORKER_ENTRY)],
-    cwd: folder,
-    extraEnv: {},
-  };
-}
-
-/**
- * A core by its id. `bundle` holds the Node core as it ships; the Rust core takes the plugins, the
- * plugin host and the Node worker from the same folder, and runs them with the same Node.
- */
+/** A core by its id. `bundle` holds the plugins and their host as they ship. */
 export function comparedCore(
   id: string,
   bundle: string,
   rustBinary: string,
   wasm?: WasmPlugins,
 ): ComparedCore {
-  const node = nodeCore(bundle);
-  if (id === "node") return { id, title: "Node core", runtime: "bundle", start: node };
-  const rust = (validated: boolean, worker?: string): CoreStart => ({
+  const rust = (validated: boolean): CoreStart => ({
     command: [rustBinary],
-    worker: worker === undefined ? [rustBinary] : [process.execPath, worker],
+    worker: [rustBinary],
     cwd: bundle,
     extraEnv: {
       FDASH_APP_DIR: bundle,
       FDASH_NODE: process.execPath,
       FDASH_VALIDATE_RESPONSES: validated ? "1" : "0",
-      ...(worker === undefined ? {} : { FDASH_WORKER_ENTRY: worker }),
     },
   });
   const runtime = "rust-release";
@@ -88,12 +67,10 @@ export function comparedCore(
     return { ...start, extraEnv: host === undefined ? extraEnv : { ...extraEnv, FDASH_NODE: host } };
   };
   switch (id) {
-    case "rust-node-worker":
-      return { id, title: "Rust core, Node worker", runtime, start: rust(true, join(bundle, WORKER_ENTRY)) };
     case "rust":
-      return { id, title: "Rust core, Rust worker", runtime, start: rust(true) };
+      return { id, title: "Rust core", runtime, start: rust(true) };
     case "rust-unvalidated":
-      return { id, title: "Rust core, Rust worker, no response validation", runtime, start: rust(false) };
+      return { id, title: "Rust core, no response validation", runtime, start: rust(false) };
     case "rust-wasm-node":
       return { id, title: "Rust core, plugins as Wasm in Node", runtime, start: withWasm() };
     case "rust-wasm-host": {

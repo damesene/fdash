@@ -9,7 +9,7 @@ export interface PoolTimers {
 
 export interface ForkWorkerPoolOptions {
   readonly launcher: ProcessLauncher;
-  /** The built worker entry (`apps/worker/dist/main.js`), injected by the composition root. */
+  /** The built worker entry, injected by the composition root. */
   readonly workerEntry: string;
   /** Extra runtime flags, for example a resolution condition when running from sources. */
   readonly runtimeArgs?: readonly string[];

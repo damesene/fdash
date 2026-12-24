@@ -213,7 +213,7 @@ The package brings the official Node for JavaScript plugins (ADR-0041), staged b
 2. Take `SHASUMS256.txt` and `SHASUMS256.txt.sig` from `https://nodejs.org/dist/v<version>/`, check the signature
    (`gpg --verify`, keys from https://github.com/nodejs/release-keys) and copy the lines of `linux-x64.tar.gz` and
    `win-x64.zip` into `tooling/desktop/node-files.sha256`.
-3. Run `pnpm test:conformance --core rust --node <the new executable> intruder` on both systems.
+3. Run `pnpm test:conformance --node <the new executable> intruder` on both systems.
 
 The Linux package also brings Debian's `libatomic.so.1`, pinned in `stage-node.mjs`; staging it needs `dpkg-deb`.
 

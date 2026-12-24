@@ -47,7 +47,7 @@ Part of the [architecture overview](../architecture.md).
   `pluginTask` start (`network`, worker protocol 7 and later), job-runtime `serveHttpFetch` checks the URL
   (`networkAllows`: `http:` or `https:`, no credentials, a listed host on the scheme's default port
   or on its listed port, `*.domain` for subdomains) and calls the `HttpClient` port
-  (`FetchHttpClient` in adapters-node, wired by `apps/worker`; no redirects followed, 30 s default
+  (`FetchHttpClient` in adapters-node, wired by the job worker; no redirects followed, 30 s default
   and 120 s maximum timeout, aborted with the job). The body goes to the plugin on a binary
   stream. A request body is text only; the plugin host context answers `unsupported`.
 - **Web.** The enabled plugins' commands are registered as `plugin.<command id>` (their own titles

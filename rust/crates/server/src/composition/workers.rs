@@ -1,6 +1,5 @@
 //! Counterpart of the part of `start-core.ts` that makes the worker pool.
 
-use std::ffi::OsStr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,10 +16,6 @@ use fdash_domain::RootId;
 use super::start_core::text;
 use crate::environment::{Installation, NODE_VARIABLE};
 
-/// Heap limit of a Node worker (P-14): a runaway one is reported as crashed before it can push the host
-/// into swap. A Rust worker has no such limit of its own.
-const NODE_WORKER_HEAP: &str = "--max-old-space-size=1024";
-
 pub(super) fn worker_pool(
     installation: &Installation,
     config: &InstanceConfig,
@@ -34,8 +29,8 @@ pub(super) fn worker_pool(
     Ok(ProcessWorkerPool::new(WorkerPoolOptions {
         launcher,
         orphans: Some(Arc::new(RunningOrphans::new(&installation.worker))),
-        worker: worker_program(installation)?,
-        // Nothing is inherited. A Rust worker starts plugin sandboxes with the Node executable.
+        worker: Program::Executable(text(&installation.worker)?),
+        // Nothing is inherited. A worker starts plugin sandboxes with the Node executable.
         env: vec![(NODE_VARIABLE.to_owned(), text(&installation.node)?)],
         worker_roots: Arc::new(RootsOf(Arc::clone(roots))),
         roots: roots.clone(),
@@ -54,21 +49,6 @@ fn worker_limits(config: &InstanceConfig) -> WorkerLimits {
         cancel_grace: Duration::from_secs(config.jobs.cancel_grace_seconds.into()),
         ..WorkerLimits::default()
     }
-}
-
-/// This executable, or the worker of the Node core (`FDASH_WORKER_ENTRY` names its script).
-fn worker_program(installation: &Installation) -> Result<Program, String> {
-    let entry = text(&installation.worker)?;
-    let extension = installation.worker.extension().and_then(OsStr::to_str);
-    Ok(if let Some("js" | "cjs" | "mjs") = extension {
-        Program::Node {
-            entry,
-            runtime_args: vec![NODE_WORKER_HEAP.to_owned()],
-            permissions: None,
-        }
-    } else {
-        Program::Executable(entry)
-    })
 }
 
 /// How a worker reaches the configured roots.
