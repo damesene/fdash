@@ -3,17 +3,20 @@
 // "Desktop line"), so a local package has the size and content of the released one:
 //
 // 1. `pnpm build` with `VITE_FDASH_BUILD` = the root version (the core the app embeds);
-// 2. `stage-desktop.mjs` into apps/desktop/stage (bundled runtime files outside app.asar);
-// 3. electron-builder with the given targets, unsigned, into apps/desktop/release;
-// 4. the AppImage against its size budget, when one was built.
+// 2. with `--rust-core`, the release build of the Rust core (tooling/rust/stage-core.mjs) in place of the
+//    Node core; the name of the files says so;
+// 3. `stage-desktop.mjs` into apps/desktop/stage (bundled runtime files outside app.asar);
+// 4. electron-builder with the given targets, unsigned, into apps/desktop/release;
+// 5. the AppImage against its size budget, when one was built.
 //
 // Run from the repo root after `pnpm install`: `pnpm --filter @fdash-app/desktop package:local -- --linux AppImage deb`.
 //
-// Usage: node tooling/desktop/package-desktop.mjs [--skip-build] <electron-builder targets>...
+// Usage: node tooling/desktop/package-desktop.mjs [--skip-build] [--rust-core] <electron-builder targets>...
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { emptyOutputFolder } from "../release/src/output-folder.ts";
+import { stageRustCore } from "../rust/stage-core.mjs";
 
 /**
  * The AppImage's budget in bytes: 149 MB when measured on 2026-12-23 (Electron, the core, the
@@ -24,7 +27,8 @@ const APPIMAGE_BUDGET = 170 * 1024 * 1024;
 
 const args = process.argv.slice(2);
 const skipBuild = args.includes("--skip-build");
-const targets = args.filter((arg) => arg !== "--skip-build" && arg !== "--");
+const withRustCore = args.includes("--rust-core");
+const targets = args.filter((arg) => !["--skip-build", "--rust-core", "--"].includes(arg));
 if (!existsSync("pnpm-workspace.yaml")) {
   console.error("Run from the repository root.");
   process.exit(2);
@@ -42,7 +46,8 @@ function run(command, commandArgs, options = {}) {
 }
 
 if (!skipBuild) run("pnpm", ["build"], { env: { ...process.env, VITE_FDASH_BUILD: coreVersion } });
-run(process.execPath, ["tooling/desktop/stage-desktop.mjs", "apps/desktop/stage"]);
+const core = withRustCore ? ["--rust-core", await stageRustCore(resolve("."))] : [];
+run(process.execPath, ["tooling/desktop/stage-desktop.mjs", "apps/desktop/stage", ...core]);
 const release = await emptyOutputFolder("apps/desktop/release", resolve("."));
 run(
   "pnpm",

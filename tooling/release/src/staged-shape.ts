@@ -23,8 +23,11 @@ export const MAX_BYTES = 45_000_000;
 /** The entry points every runtime of the Node core has: it forks the worker and the plugin host by these paths. */
 const PLUGIN_HOST = "apps/plugin-host/dist/main.js";
 export const NODE_ENTRIES: readonly string[] = ["apps/worker/dist/main.js", PLUGIN_HOST];
-/** The Rust core is one executable, its own worker. */
-export const RUST_ENTRIES: readonly string[] = ["fdash-server", PLUGIN_HOST];
+/** The Rust core is one executable, its own worker, built on the system it is for. */
+export const rustEntries = (platform: NodeJS.Platform): readonly string[] => [
+  platform === "win32" ? "fdash-server.exe" : "fdash-server",
+  PLUGIN_HOST,
+];
 
 /** Counts what is below `root`, without following links. */
 export async function stagedShape(root: string): Promise<StagedShape> {

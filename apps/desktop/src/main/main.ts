@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +18,7 @@ import { createAppWindow } from "./app-window.ts";
 import { chooseCore } from "./core/choose-core.ts";
 import { CoreProcess } from "./core/core-process.ts";
 import { nativeCoreLauncher } from "./core/native-core.ts";
+import { type PackagedCore, readPackagedCore } from "./core/packaged-core.ts";
 import type { LaunchCore } from "./core/running-core.ts";
 import { launchUtilityCore } from "./core/utility-core.ts";
 import { DesktopLog, errorFields } from "./logging/desktop-log.ts";
@@ -106,13 +106,15 @@ if (!app.requestSingleInstanceLock()) {
 async function start(): Promise<void> {
   Menu.setApplicationMenu(null);
   installPermissionPolicy(app, session.defaultSession);
+  const packaged = app.isPackaged ? await readPackagedCore(appDir) : undefined;
   const core = new CoreProcess<WebContents>({
-    launch: coreLauncher(),
+    launch: coreLauncher(packaged),
     start: {
       appDir,
       // Not the user data folder itself: Chromium keeps its `Cache` there, fdash its `cache`.
       stateDir: join(app.getPath("userData"), "core"),
-      version: await coreVersion(),
+      // The release build's (`FDASH_VERSION`, or the packaged one), else `dev`.
+      version: process.env.FDASH_VERSION ?? packaged?.version ?? "dev",
     },
     openChannel: (contents) => {
       const { port1, port2 } = new MessageChannelMain();
@@ -155,10 +157,11 @@ async function start(): Promise<void> {
   app.on("window-all-closed", () => app.quit());
 }
 
-/** How the chosen core starts (`FDASH_DESKTOP_CORE`). */
-function coreLauncher(): LaunchCore {
+/** How the chosen core starts. */
+function coreLauncher(packaged: PackagedCore | undefined): LaunchCore {
   const { env, platform, execPath } = process;
-  const choice = chooseCore({ env, packaged: app.isPackaged, appDir, platform });
+  const choice = chooseCore({ env, packagedCore: packaged?.core, appDir, platform });
+  log.info("The core of this app", { core: choice.kind });
   if (choice.kind === "node") return launchUtilityCore;
   return nativeCoreLauncher({
     executable: choice.executable,
@@ -167,14 +170,6 @@ function coreLauncher(): LaunchCore {
     env,
     onProblem: (problem) => log.error("The link to the fdash core ended", { problem }),
   });
-}
-
-/** The core's version: the release build's (`FDASH_VERSION`, or the packaged root package.json), else `dev`. */
-async function coreVersion(): Promise<string> {
-  if (process.env.FDASH_VERSION !== undefined) return process.env.FDASH_VERSION;
-  if (!app.isPackaged) return "dev";
-  const manifest = JSON.parse(await readFile(join(appDir, "package.json"), "utf8")) as { version?: unknown };
-  return typeof manifest.version === "string" ? manifest.version : "dev";
 }
 
 let failing = false;
