@@ -28,10 +28,21 @@ struct Uploads {
 }
 
 fn setup(names: Option<NameRules>, change: impl FnOnce(&mut UseCaseDeps)) -> Uploads {
+    setup_on(
+        |media| media.with_capabilities(|can| can.name_rules = names),
+        change,
+    )
+}
+
+/// With other settings of the root.
+fn setup_on(
+    settings: impl FnOnce(InMemoryVfs) -> InMemoryVfs,
+    change: impl FnOnce(&mut UseCaseDeps),
+) -> Uploads {
     let mut media = None;
     let test = Setup::with(
         |core| {
-            let made = root(core, "/media").with_capabilities(|can| can.name_rules = names);
+            let made = settings(root(core, "/media"));
             made.seed_file("/up/a.txt", "old").seed_dir("/up/dir");
             vec![Arc::clone(media.insert(Arc::new(made)))]
         },
@@ -299,4 +310,20 @@ fn removes_stale_temporary_files_of_cut_off_uploads_from_the_folder_and_nothing_
         "dir",
     ];
     assert_eq!(uploads.names(), kept);
+}
+
+#[test]
+fn finds_a_stale_temporary_file_on_a_later_page_of_the_listing_of_the_folder() {
+    let uploads = setup_on(|media| media.with_page_size(2), |_| {});
+    let old = uploads.test.core.clock.now() - HOUR_MS - 1;
+    let media = &uploads.media;
+    media
+        .seed_file("/up/.a", "x")
+        .seed_file("/up/.b", "x")
+        .seed_file_at("/up/.fdash-upload-crashed", "half", old);
+    let data = bytes(&["b"]);
+    uploads
+        .upload(request("b.txt", data, UploadConflict::Fail))
+        .unwrap();
+    assert!(media.read_text("/up/.fdash-upload-crashed").is_none());
 }

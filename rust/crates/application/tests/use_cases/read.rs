@@ -131,6 +131,31 @@ fn filters_a_listing_by_name_before_paging_across_the_pages_of_the_provider() {
 }
 
 #[test]
+fn refuses_a_listing_whose_cursor_repeats_instead_of_filtering_it_forever() {
+    // Pages of nothing: each one leads to itself.
+    let test = Setup::new(|core| {
+        let media = root(core, "/media").with_page_size(0);
+        media.seed_file("/docs/a.txt", "x");
+        vec![Arc::new(media)]
+    });
+    let filtered = ListDirectoryOptions {
+        filter: Some("a".to_owned()),
+        ..ListDirectoryOptions::default()
+    };
+    let refused = list(&test, "/media/docs", filtered);
+    assert_eq!(code(refused), DomainErrorCode::PluginError);
+    // A client that follows the cursor page by page is told as well.
+    let first = list(&test, "/media/docs", ListDirectoryOptions::default());
+    let next = ListDirectoryOptions {
+        cursor: first.unwrap().cursor,
+        ..ListDirectoryOptions::default()
+    };
+    assert!(next.cursor.is_some());
+    let next = list(&test, "/media/docs", next);
+    assert_eq!(code(next), DomainErrorCode::PluginError);
+}
+
+#[test]
 fn filters_a_page_of_150_000_entries() {
     let test = Setup::new(|core| {
         let media = root(core, "/media");

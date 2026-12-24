@@ -85,6 +85,10 @@ impl MessageTransport for ScriptedProcess {
         self.core.send(message)
     }
 
+    fn wait_until_sent(&self) -> bool {
+        self.core.wait_until_sent()
+    }
+
     fn open_stream(&self) -> Box<dyn OutgoingStream> {
         self.core.open_stream()
     }
