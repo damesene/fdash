@@ -133,8 +133,7 @@ HTTP and WebSocket, so the same case proves the Node core and the Rust core alik
 - `--core node --worker rust`: the same server with the Rust worker.
 
 `--node <executable>` runs the plugins, and the Node core, on another Node than the suite: for a new version of
-Node, the oldest one allowed, or with `--core node --node electron` the Electron on which the desktop app with the Node core
-runs plugins (without the case that needs no limits). CI runs the Rust core also with the oldest one.
+Node or the oldest one allowed. CI runs the Rust core also with the oldest one.
 
 `--packaged <resources folder>` takes `fdash-server` and the Node of a packaged desktop app
 (`apps/desktop/release/linux-unpacked/resources`), with the plugins of the suite. The dry runs of the release workflow run the

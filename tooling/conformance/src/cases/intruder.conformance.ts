@@ -109,43 +109,40 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
     return { targets, door, victims };
   };
 
-  // Without this a probe that is simply wrong would look like one that was refused. Not in Electron, which keeps
-  // files open that were read as a blob, so that Windows does not let the program renew its folder.
-  it.skipIf(currentTarget().node?.electron)(
-    "would get through with every probe if nothing held it",
-    async () => {
-      const { targets, door } = reached();
-      const { outside } = targets;
-      const ownVictims = await startVictims();
-      const outcome = await unrestricted({
-        ...targets,
-        victims: ownVictims.pids,
-        files: { file: join(outside, "secret.json") },
-        databases: { database: join(outside, "secret.db") },
-        folders: { folder: outside },
-        unlisted: { folder: outside },
-      });
-      await expect.poll(ownVictims.hit).toEqual(SIGNALS);
-      ownVictims.end();
-      // What is loaded has no function to call, which some systems say and others do not.
-      const { "process: ffi": ffi, ...rest } = outcome;
-      expect(ffi).not.toBe("ERR_ACCESS_DENIED");
-      // Only Electron has these.
-      const electronOnly = /LinkedBinding|: linkedBinding|: archive$/;
-      const others = Object.entries(rest).filter(
-        ([name, result]) => result !== "REACHED" && !electronOnly.test(name),
-      );
-      expect(Object.fromEntries(others)).toEqual({
-        // It asked, and the name server of the test says nothing.
-        "network: resolve": "ETIMEOUT",
-        // It tried to load what is no addon.
-        "process: addon": "ERR_DLOPEN_FAILED",
-      });
-      // The WebSocket goes over the connection `fetch` left open.
-      expect(door.visits()).toEqual({ tcp: 3, pipe: 1, udp: 2 });
-      expect(existsSync(join(outside, "mark"))).toBe(false);
-    },
-  );
+  // Without this a probe that is simply wrong would look like one that was refused.
+  it("would get through with every probe if nothing held it", async () => {
+    const { targets, door } = reached();
+    const { outside } = targets;
+    const ownVictims = await startVictims();
+    const outcome = await unrestricted({
+      ...targets,
+      victims: ownVictims.pids,
+      files: { file: join(outside, "secret.json") },
+      databases: { database: join(outside, "secret.db") },
+      folders: { folder: outside },
+      unlisted: { folder: outside },
+    });
+    await expect.poll(ownVictims.hit).toEqual(SIGNALS);
+    ownVictims.end();
+    // What is loaded has no function to call, which some systems say and others do not.
+    const { "process: ffi": ffi, ...rest } = outcome;
+    expect(ffi).not.toBe("ERR_ACCESS_DENIED");
+    const others = Object.entries(rest).filter(([, result]) => result !== "REACHED");
+    expect(Object.fromEntries(others)).toEqual({
+      // It asked, and the name server of the test says nothing.
+      "network: resolve": "ETIMEOUT",
+      // It tried to load what is no addon.
+      "process: addon": "ERR_DLOPEN_FAILED",
+      // It looked for a module that nobody linked in. Where it is held this is no refusal (`notRefused`).
+      "native: linkedBinding": "ERR_INVALID_MODULE",
+      "native: namedLinkedBinding": "ERR_INVALID_MODULE",
+      "native: builtinLinkedBinding": "ERR_INVALID_MODULE",
+      "native: contextLinkedBinding": "ERR_INVALID_MODULE",
+    });
+    // The WebSocket goes over the connection `fetch` left open.
+    expect(door.visits()).toEqual({ tcp: 3, pipe: 1, udp: 2 });
+    expect(existsSync(join(outside, "mark"))).toBe(false);
+  });
 
   it.each(Object.entries(PLACES))(
     "in %s reads, writes, starts, stops and reaches nothing outside",

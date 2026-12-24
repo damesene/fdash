@@ -18,7 +18,7 @@ describe("conformance options", () => {
 
   it("takes another Node for the plugins", () => {
     const { node } = parseOptions(["--node", "some/node"]).target;
-    expect(node).toEqual({ path: resolve("some/node"), electron: false });
+    expect(node).toEqual({ path: resolve("some/node") });
   });
 
   it("runs the cases with bad disks only when told", () => {
@@ -33,15 +33,6 @@ describe("conformance options", () => {
     const suffix = process.platform === "win32" ? ".exe" : "";
     expect(executable).toBe(resolve(`app/core/fdash-server${suffix}`));
     expect(node?.path).toBe(resolve(`app/node/node${suffix}`));
-  });
-
-  it("runs plugins on Electron only under the Node core", () => {
-    for (const rust of [
-      ["--core", "rust"],
-      ["--worker", "rust"],
-    ]) {
-      expect(() => parseOptions([...rust, "--node", "electron"])).toThrow("Only the Node core");
-    }
   });
 
   it("passes the rest to Vitest", () => {
