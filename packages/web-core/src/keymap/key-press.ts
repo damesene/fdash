@@ -4,7 +4,7 @@
  *   browser there (F5 would reload the page and lose what the dialog holds);
  * - a key panel (the jobs panel, m6-accessibility item 1) is a dialog whose own commands' keys
  *   work in it: Alt+J closes it and a key bound to a job command acts on the focused row;
- * - in a text field only Escape is taken, so `*` and every other character are typed there;
+ * - in a text field only Escape is taken, where stored settings bind it, so `*` and every other character are typed there;
  * - on other controls (buttons, the path bar) plain keys such as Tab, Enter and Space keep their
  *   usual meaning; chords with Ctrl, Alt or Meta, function keys and Escape still work;
  * - in a file list a chord's command runs, else a character binding's (`*` inverts the selection,

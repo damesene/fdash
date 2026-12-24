@@ -17,7 +17,7 @@ function watchKeys(listener: DragKeyListener): () => void {
     if (event.key === "Shift") listener.shift(down);
     if (event.key === "Control") listener.ctrl(down);
     if (down && event.key === "Escape") {
-      // The drag takes Escape: it must not also clear the selection or close something.
+      // The drag takes Escape: it must not also run a command bound to it or close something.
       event.preventDefault();
       event.stopPropagation();
       listener.escape();

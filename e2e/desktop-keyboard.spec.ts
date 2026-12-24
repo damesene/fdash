@@ -85,7 +85,7 @@ test("switches panels with Tab and swaps them with Ctrl+U", async ({ page }) => 
   await app.left.expectFolder("Roots");
 });
 
-test("selects with Insert, Space, Shift+arrows and Ctrl+A, clears with Escape", async ({ page }) => {
+test("selects with Insert, Space, Shift+arrows and Ctrl+A", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
   await app.press("End", "Insert");
@@ -94,14 +94,24 @@ test("selects with Insert, Space, Shift+arrows and Ctrl+A, clears with Escape", 
   await expect(app.left.selectedRows).toHaveCount(2);
   await app.left.expectCursor("Movies");
   await expect(app.left.status).toContainText("2 of 9 selected");
-  await app.press("Escape");
+  // Nothing marked: everything, then inverted.
+  await app.press("Control+a", "*");
   await expect(app.left.selectedRows).toHaveCount(0);
   await app.press("Shift+ArrowDown", "Shift+ArrowDown");
   await expect(app.left.selectedRows).toHaveCount(3);
   await app.press("Control+a");
   await expect(app.left.selectedRows).toHaveCount(9);
+});
+
+test("Escape in the list keeps the marked items", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openMedia(app);
+  await app.press("Insert", "Insert");
+  await app.left.expectSelected(["Documents", "Movies"]);
   await app.press("Escape");
-  await expect(app.left.selectedRows).toHaveCount(0);
+  // The next key is handled after Escape, so the marks below are those it left.
+  await app.press("Insert");
+  await app.left.expectSelected(["Documents", "Movies", "Music"]);
 });
 
 test("inverts the selection with *, the typed character on any layout", async ({ page }) => {
