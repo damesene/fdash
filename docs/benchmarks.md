@@ -100,7 +100,10 @@ Linux and Windows the result says `memorySupported: false`):
 
 - **Linux**: from `/proc`. Descendants through `/proc/<pid>/task/<pid>/children`, PSS and RSS from
   `smaps_rollup`, the CPU time from `stat`. The kernel lists a child under the thread that started it, so
-  the children of every thread are read: a server with a thread pool starts them on any.
+  the children of every thread are read: a server with a thread pool starts them on any. A child
+  between fork and exec (`PF_FORKNOEXEC` in `stat`) still has its parent's command line and memory:
+  the tree is read again, up to five times, and after that the child is `starting-or-exiting` until a
+  later sample reads what it started. A core whose children never exec would keep that role.
 - **Windows**: through one helper process for the whole run (`tooling/bench/windows/process-sampler.ps1`,
   started before the first core). It puts the core into a job object without limits, which every
   child joins by itself, and reads its members with one system call.
@@ -229,7 +232,8 @@ compared first; `rust-unvalidated` shows what the validation costs (ADR-0040).
 ## Known gaps
 
 - A process that lives shorter than the 100 ms between two samples can be missing in the memory figures.
-  Rust workers of small jobs do, so their memory in `many-jobs` is a lower bound; CPU is exact.
+  Rust workers of small jobs do, so their memory in `many-jobs` is a lower bound; CPU is exact. A
+  smoke run repeats `copy-small-files` (up to 20 times, outside its metrics) until a sample saw its worker.
 
 - The Node core's local provider returns a whole folder whatever `limit` asks for, so
   `list-large-first-page` and `list-large-paged` measure a whole listing there; a core that pages

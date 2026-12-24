@@ -35,6 +35,11 @@ export interface Scenario {
   readonly title: string;
   /** Moves gigabytes or starts hundreds of jobs: fewer repetitions (`Repeats.heavyRepetitions`). */
   readonly heavy?: boolean;
+  /**
+   * A role its result must show. With the tiny data of a smoke run the process may live and end
+   * between two samples; the repetition is then run again (`Repeats.unseenRetries`).
+   */
+  readonly mustSee?: string;
   /** Unit of every metric `run` answers. */
   readonly units: Readonly<Record<string, string>>;
   parameters(sizes: Sizes): Readonly<Record<string, string | number>>;
