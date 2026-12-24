@@ -76,17 +76,9 @@ impl Probe {
 
     /// Whether the route `name` answers in bytes.
     pub(crate) fn is_stream(name: RouteName) -> bool {
-        matches!(
-            name,
-            RouteName::Content
-                | RouteName::Upload
-                | RouteName::SendUploadFile
-                | RouteName::DownloadJob
-                | RouteName::InstallPlugin
-                | RouteName::PluginAsset
-                | RouteName::CapabilityContent
-                | RouteName::RenditionContent
-        )
+        let route = name.route().unwrap();
+        let params = JsonObject::default();
+        RouteMatch { route, params }.is_stream()
     }
 
     pub(crate) fn run(self, api: &TestApi, name: RouteName) -> Verdict {

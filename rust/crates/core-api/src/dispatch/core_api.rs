@@ -7,6 +7,8 @@ use fdash_application::ports::{Clock, IdentityProvider, Logger, RequestMeta, Tas
 use fdash_application::use_cases::UseCases;
 use fdash_contracts::{ApiError, RouteName, UserDataDefinition};
 use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
+use futures_util::FutureExt as _;
+use futures_util::future::BoxFuture;
 
 use super::api_errors::ApiErrors;
 use super::context::Context;
@@ -73,26 +75,29 @@ impl CoreApi {
     /// Serves a JSON route: validates the request against its contract, resolves the caller through the
     /// `IdentityProvider`, runs a mutating request at most once per idempotency key, calls the use case
     /// and maps the result to its response. A mutating request ends also when the future is dropped.
-    pub async fn call(
-        &self,
+    pub fn call<'a>(
+        &'a self,
         name: RouteName,
         request: ApiRequest,
-        meta: &RequestMeta,
-    ) -> Result<Answer, ApiError> {
-        let answer = match name.route() {
-            Some(route) => self.0.handle(route, request, meta).await,
-            None => Err(DomainError::new(
-                DomainErrorCode::Unsupported,
-                format!("No route {}", name.as_str()),
-            )),
+        meta: &'a RequestMeta,
+    ) -> BoxFuture<'a, Result<Answer, ApiError>> {
+        let answered = async move {
+            let answer = match name.route() {
+                Some(route) => self.0.handle(route, request, meta).await,
+                None => Err(DomainError::new(
+                    DomainErrorCode::Unsupported,
+                    format!("No route {}", name.as_str()),
+                )),
+            };
+            answer.map_err(|error| self.0.errors.body(&error))
         };
-        answer.map_err(|error| self.0.errors.body(&error))
+        answered.boxed()
     }
 
     /// Serves a stream route (F-19, ADR-0014): a file, or a request whose body is one. Failures are
     /// answers too, with the error body of the contracts.
-    pub async fn stream(&self, request: StreamRequest) -> StreamResponse {
-        respond(&self.0, request).await
+    pub fn stream(&self, request: StreamRequest) -> BoxFuture<'_, StreamResponse> {
+        respond(&self.0, request).boxed()
     }
 
     /// Opens the event protocol of one client connection (`WS /api/v1/events` over HTTP). `client_id`

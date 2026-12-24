@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use fdash_application::ports::RequestMeta;
-use fdash_application::use_cases::{ChooseRange, ContentRange, FileContent};
+use fdash_application::use_cases::{ContentRange, FileContent};
 use fdash_contracts::{ContentQuery, ContentQueryDisposition};
 use fdash_domain::{DomainError, DomainErrorCode};
 
@@ -25,6 +25,8 @@ pub(super) struct ContentOptions {
     disposition: Disposition,
     /// Security and sharing headers of every answer, errors included.
     headers: HeaderSet,
+    /// The size of the file whose range cannot be answered.
+    refused: AtomicU64,
 }
 
 impl ContentOptions {
@@ -39,6 +41,21 @@ impl ContentOptions {
             head,
             disposition,
             headers,
+            refused: AtomicU64::new(NONE),
+        }
+    }
+
+    /// The part of a file of this size that the request asks for. The use case passes a refusal on, and
+    /// [`answer_content`] knows it by the size kept here.
+    pub(super) fn choose(&self, size: u64) -> Result<Option<ContentRange>, DomainError> {
+        match parse_range(self.range.as_deref(), size) {
+            RequestedRange::Whole => Ok(None),
+            RequestedRange::Part(range) => Ok(Some(range)),
+            RequestedRange::Unsatisfiable => {
+                self.refused.store(size, Ordering::Relaxed);
+                let message = "Range not satisfiable";
+                Err(DomainError::new(DomainErrorCode::ValidationError, message))
+            }
         }
     }
 }
@@ -60,36 +77,27 @@ pub(super) async fn content(api: &Context, request: StreamRequest) -> StreamResp
         Some(ContentQueryDisposition::Attachment) | None => Disposition::Attachment,
     };
     let options = ContentOptions::new(&meta, head, disposition, CONTENT_HEADERS);
-    answer_content(api, &options, async |range| {
+    let read = async {
         let files = &api.use_cases.read_content;
-        files.execute(input.caller()?, &path, range).await
-    })
-    .await
+        let choose = |size| options.choose(size);
+        files.execute(input.caller()?, &path, &choose).await
+    };
+    let content = read.await;
+    answer_content(api, &options, content).await
 }
 
-/// `size` of [`Refused`] while no range was refused: no file is that large.
+/// `refused` while no range was refused: no file is that large.
 const NONE: u64 = u64::MAX;
 
 /// File content (GET or HEAD) with `Range` support: 416 for a range outside the file, 206 for a
-/// satisfiable range, the content type inline only for passive types (brief 12).
+/// satisfiable range, the content type inline only for passive types (brief 12). `content` is what a use
+/// case read with the range of `options`.
 pub(super) async fn answer_content(
     api: &Context,
     options: &ContentOptions,
-    read: impl AsyncFnOnce(ChooseRange<'_>) -> Result<FileContent, DomainError>,
+    content: Result<FileContent, DomainError>,
 ) -> StreamResponse {
-    // The size of the file whose range cannot be answered; the use case passes the refusal on.
-    let refused = AtomicU64::new(NONE);
-    let choose = |size| match parse_range(options.range.as_deref(), size) {
-        RequestedRange::Whole => Ok(None),
-        RequestedRange::Part(range) => Ok(Some(range)),
-        RequestedRange::Unsatisfiable => {
-            refused.store(size, Ordering::Relaxed);
-            let message = "Range not satisfiable";
-            Err(DomainError::new(DomainErrorCode::ValidationError, message))
-        }
-    };
-    let content = read(&choose).await;
-    let size = refused.load(Ordering::Relaxed);
+    let size = options.refused.load(Ordering::Relaxed);
     if size != NONE {
         return StreamResponse::new(416, ResponseBody::Empty)
             .with_all(options.headers)

@@ -59,9 +59,8 @@ pub(super) async fn capability_content(api: &Context, request: StreamRequest) ->
         Ok(token) => token,
         Err(error) => return failed(api, &error).with_all(CAPABILITY_CONTENT_HEADERS),
     };
-    answer_content(api, &options, async |range| {
-        let files = &api.use_cases.read_content_by_capability;
-        files.execute(&token, range).await
-    })
-    .await
+    let files = &api.use_cases.read_content_by_capability;
+    let choose = |size| options.choose(size);
+    let content = files.execute(&token, &choose).await;
+    answer_content(api, &options, content).await
 }

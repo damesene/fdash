@@ -12,5 +12,6 @@ pub use dispatch::{
 };
 pub use events::{EventListener, EventSession, EventSink, EventSource, EventSubscription};
 pub use streams::{
-    APP_HEADERS, ResponseBody, ResponseHeaders, StreamRequest, StreamResponse, status_of,
+    APP_HEADERS, RequestedRange, ResponseBody, ResponseHeaders, StreamRequest, StreamResponse,
+    parse_range, status_of,
 };

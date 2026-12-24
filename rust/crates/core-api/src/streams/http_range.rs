@@ -4,7 +4,7 @@ use fdash_application::use_cases::ContentRange;
 
 /// What a `Range` header asks for (RFC 9110, 14.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum RequestedRange {
+pub enum RequestedRange {
     /// No usable range (absent header, other units, several ranges, which a server may ignore).
     Whole,
     /// Answered with 416.
@@ -13,7 +13,7 @@ pub(super) enum RequestedRange {
 }
 
 /// Reads a `Range` header (`bytes=a-b`, `bytes=a-`, `bytes=-n`) against a file size.
-pub(super) fn parse_range(header: Option<&str>, size: u64) -> RequestedRange {
+pub fn parse_range(header: Option<&str>, size: u64) -> RequestedRange {
     let numbers = header.and_then(|header| header.trim().strip_prefix("bytes="));
     let Some((first, last)) = numbers.and_then(|numbers| numbers.split_once('-')) else {
         return RequestedRange::Whole;

@@ -1,4 +1,5 @@
-//! Counterpart of the router of Fastify (`find-my-way`), which the Node server registers the routes in.
+//! Counterpart of the router of Fastify (`find-my-way`), which the Node server registers the routes in. It
+//! has no limit of its own for the length of a parameter: the contract of the route refuses a long one.
 
 use std::cmp::Reverse;
 use std::sync::LazyLock;
@@ -6,14 +7,20 @@ use std::sync::LazyLock;
 use fdash_contracts::{API_PREFIX, ROUTES, Route};
 use fdash_json::{Json, JsonObject};
 
-/// The longest path parameter, in UTF-16 units: a longer one names nothing, as in Fastify.
-const MAX_PARAMETER_LENGTH: usize = 100;
+use crate::streams::is_stream_route;
 
 /// A route that a request names, with its path parameters.
 #[derive(Debug, Clone)]
 pub struct RouteMatch {
     pub route: &'static Route,
     pub params: JsonObject,
+}
+
+impl RouteMatch {
+    /// Whether the route is one for `CoreApi::stream`, not for `CoreApi::call`.
+    pub fn is_stream(&self) -> bool {
+        is_stream_route(self.route.name)
+    }
 }
 
 /// A path with an invalid percent escape.
@@ -69,24 +76,19 @@ impl Pattern {
             let (first, rest) = left.split_first()?;
             match segment {
                 Segment::Fixed(text) if text == first => {}
-                Segment::Parameter(name) if is_short(first) => {
+                Segment::Parameter(name) => {
                     parameters.push((*name, Json::from(first.as_str())));
                 }
                 Segment::Rest => {
                     parameters.push(("*", left.join("/").into()));
                     return Some(parameters.into_iter().collect());
                 }
-                _ => return None,
+                Segment::Fixed(_) => return None,
             }
             left = rest;
         }
         left.is_empty().then(|| parameters.into_iter().collect())
     }
-}
-
-fn is_short(parameter: &str) -> bool {
-    parameter.len() <= MAX_PARAMETER_LENGTH
-        || parameter.encode_utf16().count() <= MAX_PARAMETER_LENGTH
 }
 
 /// The route that answers `method` on `path` (as sent, without the query). `HEAD` names the route that
@@ -185,12 +187,5 @@ mod tests {
         assert_eq!(found("GET", "/health/"), None);
         assert_eq!(found("GET", "/nothing"), None);
         assert!(match_route("GET", "/health").unwrap().is_none());
-    }
-
-    #[test]
-    fn a_parameter_that_is_too_long_names_nothing() {
-        let id = "é".repeat(100);
-        assert!(found("GET", &format!("/jobs/{id}")).is_some());
-        assert!(found("GET", &format!("/jobs/{id}a")).is_none());
     }
 }
