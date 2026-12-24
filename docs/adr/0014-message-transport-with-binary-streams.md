@@ -96,6 +96,9 @@ Worker protocol 11 (2026-12-23): `start` carries `synchronousFileCalls` (ADR-003
 Worker protocol 13 (2026-12-24): a recorded step that is `done` carries its `target` and, without a source
 item, its `intent`, so the worker sees whether the result is still there.
 
+Worker protocol 14 (2026-12-24): the source of an intent may carry `bornUncertain` (its creation time may
+be its change time), and a job of a `cleanup` may carry `unbounded` (no limit on the entries looked at).
+
 Worker protocol 12 (2026-12-24): each job of a `cleanup` carries `files`, partial files to remove by
 their exact paths.
 
