@@ -9,9 +9,10 @@ use futures_util::future::BoxFuture;
 use super::coordination::Coordination;
 use super::job_rules::{Slot, WorkerExit, outcome_of, settle};
 use super::plugin_steps::with_output;
-use super::worker_events::WorkerEvents;
+use super::worker_events::{Handler, Reported, WorkerEvents};
 use crate::ports::{
-    ExitStatus, LeftFiles, WorkerEvent, WorkerExitReason, WorkerHandle, WorkerResult, error_field,
+    ExitStatus, LeftFiles, WorkerEvent, WorkerExitReason, WorkerHandle, WorkerLogLine,
+    WorkerResult, error_field,
 };
 use crate::{CoreEvent, JobQuestion};
 
@@ -41,7 +42,11 @@ impl Coordination {
         id: JobId,
         events: Arc<WorkerEvents>,
     ) -> BoxFuture<'static, ()> {
-        async move { self.handle_events(&id, &events).await }.boxed()
+        async move {
+            let handled = self.handle_events(&id, &events);
+            events.collect_during(Handler::Listener, handled).await;
+        }
+        .boxed()
     }
 
     async fn handle_events(self: &Arc<Self>, id: &JobId, events: &Arc<WorkerEvents>) {
@@ -52,12 +57,18 @@ impl Coordination {
                 return;
             }
             // The pool promises an exit; without one the job would run for ever.
-            let event = events.take().unwrap_or(WorkerEvent::Exited {
-                reason: WorkerExitReason::Crashed,
-                status: ExitStatus::Unknown,
-                left_files: Vec::new(),
+            let reported = events.take().unwrap_or_else(|| Reported {
+                lines: Vec::new(),
+                event: Some(WorkerEvent::Exited {
+                    reason: WorkerExitReason::Crashed,
+                    status: ExitStatus::Unknown,
+                    left_files: Vec::new(),
+                }),
             });
-            self.apply(id, event).await;
+            self.record_lines(id, reported.lines).await;
+            if let Some(event) = reported.event {
+                self.apply(id, event).await;
+            }
             drop(turn);
         }
     }
@@ -79,18 +90,12 @@ impl Coordination {
                     self.publish_progress(&job);
                 }
             }
-            WorkerEvent::StepStarted { .. } => {}
+            // Lines come beside the events.
+            WorkerEvent::StepStarted { .. } | WorkerEvent::Log(_) => {}
             WorkerEvent::StepsDone(steps) => self.record_steps(id, &steps).await,
             WorkerEvent::StepsIntended { batch, steps } => {
                 if let Some(worker) = self.worker_of(id) {
                     self.record_intents(id, &*worker, batch, &steps).await;
-                }
-            }
-            WorkerEvent::Log(entry, _) => {
-                if self.deps.jobs.append_logs(id, &[entry]).await.is_err() {
-                    let fields = [("jobId", id.as_str().into())];
-                    let message = "Cannot record a job log line";
-                    self.deps.logger.warn(message, fields);
                 }
             }
             WorkerEvent::Question(question) => self.ask(id, question).await,
@@ -144,6 +149,31 @@ impl Coordination {
             owner_id,
             question,
         });
+    }
+
+    /// Stores log lines, together because each time costs a write to the disk, and says them in the server's log.
+    /// They count in the memory of the worker's link until they are stored.
+    pub(super) async fn record_lines(&self, id: &JobId, lines: Vec<WorkerLogLine>) {
+        if lines.is_empty() {
+            return;
+        }
+        let mut entries = Vec::with_capacity(lines.len());
+        let mut held = Vec::with_capacity(lines.len());
+        for line in lines {
+            // The worker's fields never replace the server's own (a worker cannot forge `jobId`).
+            let own = ("jobId".into(), id.as_str().into());
+            let fields = line.fields.into_iter().chain([own]).collect();
+            let text = line.entry.message.to_string_lossy();
+            self.deps.logger.log(line.entry.level, &text, fields);
+            entries.push(line.entry);
+            held.push(line.held);
+        }
+        if self.deps.jobs.append_logs(id, &entries).await.is_err() {
+            let fields = [("jobId", id.as_str().into())];
+            let message = "Cannot record job log lines";
+            self.deps.logger.warn(message, fields);
+        }
+        drop(held);
     }
 
     pub(super) async fn record_steps(&self, id: &JobId, steps: &[JobStep]) {

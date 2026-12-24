@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use fdash_application::ports::{
     ExitStatus, Held, IncomingStream, JobLogEntry, KillSignal, LinkEvent, ManagedProcess,
-    StartedProcess, WorkerEvent, WorkerExitReason, WorkerStartRequest,
+    StartedProcess, WorkerEvent, WorkerExitReason, WorkerLogLine, WorkerStartRequest,
 };
 use fdash_contracts::{
     Contract as _, SupervisorToWorker, SupervisorToWorkerIntentsRecorded,
@@ -259,20 +259,17 @@ impl SupervisedWorker {
     }
 
     fn log(&self, message: WorkerToSupervisorLog, held: Held) {
-        let level = log_level(message.level);
-        let fields = message.fields.unwrap_or_default().into_iter();
-        // The worker's fields never replace the server's own (a worker cannot forge `jobId`).
-        let own = ("jobId".into(), self.job_id().as_str().into());
-        let text = message.message.to_string_lossy();
-        self.options
-            .logger
-            .log(level, &text, fields.chain([own]).collect());
         let entry = JobLogEntry {
             ts: self.options.clock.now(),
-            level,
+            level: log_level(message.level),
             message: message.message,
         };
-        self.link.emit(WorkerEvent::Log(entry, held));
+        let fields = message.fields.unwrap_or_default();
+        self.link.emit(WorkerEvent::Log(WorkerLogLine {
+            entry,
+            fields,
+            held,
+        }));
     }
 
     fn hand_on(&self, file: Option<Box<dyn IncomingStream>>) {

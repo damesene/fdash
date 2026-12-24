@@ -103,5 +103,5 @@ pub use vfs_provider::{
 pub use worker_pool::{
     DownloadLaunch, JobSearch, NoRecordedSteps, OrphanCleanup, PlanPlugin, PlanPluginsLaunch,
     PluginTaskLaunch, RecordedStepSource, StartedWorker, StepOutput, WorkerEvent, WorkerExitReason,
-    WorkerHandle, WorkerPool, WorkerResult, WorkerStartRequest,
+    WorkerHandle, WorkerLogLine, WorkerPool, WorkerResult, WorkerStartRequest,
 };

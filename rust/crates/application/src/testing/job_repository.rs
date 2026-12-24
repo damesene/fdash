@@ -39,6 +39,7 @@ pub struct InMemoryJobRepository {
     /// Whether saving this job fails (a full disk, a locked database); none by default.
     refuses: Mutex<Option<JobTest>>,
     before_reading_steps: Hook,
+    before_storing_logs: Hook,
     /// Whether copying the steps of a job to another one fails.
     pub refuses_copies: AtomicBool,
     /// Whether listing jobs fails.
@@ -87,6 +88,11 @@ impl InMemoryJobRepository {
     /// The next read of recorded steps waits for `work`: a request that comes in between.
     pub fn before_reading_steps(&self, work: BoxFuture<'static, ()>) {
         *lock(&self.before_reading_steps.0) = Some(work);
+    }
+
+    /// The next log lines wait for `work` before they are stored: a slow disk.
+    pub fn before_storing_logs(&self, work: BoxFuture<'static, ()>) {
+        *lock(&self.before_storing_logs.0) = Some(work);
     }
 
     pub fn save_again(&self) {
@@ -225,6 +231,10 @@ impl JobRepository for InMemoryJobRepository {
         job_id: &JobId,
         entries: &[JobLogEntry],
     ) -> Result<(), DomainError> {
+        let work = lock(&self.before_storing_logs.0).take();
+        if let Some(work) = work {
+            work.await;
+        }
         self.look(job_id, |stored| stored.logs.extend_from_slice(entries));
         Ok(())
     }
