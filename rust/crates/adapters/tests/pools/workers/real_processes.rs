@@ -21,9 +21,9 @@ use super::harness::{copy, media, options, plan_job, request};
 use crate::fake_process::{assert_event, run_alone};
 
 /// Longer than any case takes, also on a busy machine.
-const LIMIT: Duration = Duration::from_secs(60);
+pub(super) const LIMIT: Duration = Duration::from_secs(60);
 
-fn fixture(name: &str) -> String {
+pub(super) fn fixture(name: &str) -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     let file = std::path::absolute(root.join(name)).expect("a path");
     let file: PathBuf = file.components().collect();
@@ -32,7 +32,7 @@ fn fixture(name: &str) -> String {
     text.strip_prefix(r"\\?\").unwrap_or(text).to_owned()
 }
 
-fn launcher() -> ChildProcessLauncher {
+pub(super) fn launcher() -> ChildProcessLauncher {
     ChildProcessLauncher::new("node".into(), std::env::vars_os().collect())
 }
 

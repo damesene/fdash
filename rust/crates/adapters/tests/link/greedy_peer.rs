@@ -20,6 +20,8 @@ const REFUSED: &str = "Too much of its streams is unread";
 const DONE: &str = "done";
 
 const REFUSED_MESSAGE: &str = "Too much of what it sent is not handled yet";
+const TOO_LARGE: &str =
+    "A message of 32000003 bytes is too large, because its values would take more than 256 MiB";
 
 /// Takes what a greedy child sends and reads none of its streams, until `expected` ends that. Its
 /// messages stay unhandled.
@@ -70,7 +72,7 @@ fn a_peer_cannot_fill_the_memory_within_the_rules_of_the_link() {
         ("pinnedReads 4000", DONE),
         ("emptyStreams 2000000", REFUSED),
         ("smallMessages 4000000", REFUSED_MESSAGE),
-        ("nestedMessage 8000000", REFUSED_MESSAGE),
+        ("nestedMessage 8000000", TOO_LARGE),
         ("nestedMessage 100000", DONE),
     ] {
         let output = Command::new(std::env::current_exe().expect("this program"))

@@ -18,7 +18,7 @@ use fdash_os::process::{LinkEnds, PipeEnd};
 use tokio::sync::mpsc;
 
 use super::incoming_streams::{IncomingStreams, TooMuch};
-use super::link_memory::LinkMemory;
+use super::link_memory::{LinkMemory, message_cost};
 use super::link_reader::{Chunk, LinkReader};
 use super::link_writer::{LinkWriter, is_too_long};
 use super::outgoing_stream::Outgoing;
@@ -28,6 +28,8 @@ use super::stream_window::Windows;
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
 /// A payload up to this length leaves in one write with its header.
 const JOINED_BYTES: usize = 64 * 1024;
+/// What the end or a part of a stream takes besides its bytes, at most.
+const PART_ROOM: usize = 4 << 10;
 /// The stacks of the threads. The one that reads parses messages, nested up to a limit.
 const STACK_BYTES: usize = 1 << 20;
 
@@ -263,6 +265,13 @@ impl Shared {
     ) -> Result<(), String> {
         let mut rest = chunk.bytes();
         while let Some(event) = decoder.next(&mut rest) {
+            match &event {
+                LinkFrameEvent::Data { bytes, .. } => self.wait_for_room(bytes.len() + PART_ROOM),
+                LinkFrameEvent::End { .. } | LinkFrameEvent::Abort { .. } => {
+                    self.wait_for_room(PART_ROOM);
+                }
+                _ => {}
+            }
             let opened = match event {
                 LinkFrameEvent::Message { bytes, last } => {
                     if last && message.is_empty() {
@@ -313,13 +322,21 @@ impl Shared {
         let held = match self.peer {
             Peer::Parent => Held::default(),
             Peer::Child => {
-                let held = self.memory.hold_message(text);
+                let cost = message_cost(text)?;
+                self.wait_for_room(cost);
+                let held = self.memory.hold(cost);
                 held.ok_or("Too much of what it sent is not handled yet")?
             }
         };
         let message = Json::parse(text).map_err(|_| "A message that is not JSON")?;
         self.arrived(LinkEvent::Message(message, held));
         Ok(())
+    }
+
+    /// Reads nothing more until there is room, or the link has ended.
+    fn wait_for_room(&self, bytes: usize) {
+        let pause = |time| self.wait(time, |state| state.disconnected);
+        self.memory.wait_for_room(bytes, pause);
     }
 
     /// Nothing arrives after the end of the link.
