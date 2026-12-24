@@ -11,11 +11,12 @@ The suite is a black box. It talks to the core only through the HTTP and WebSock
 imports server code. The one thing it does besides the API is write test data straight into the
 roots' folders on disk before a scenario and delete it afterwards (untimed).
 
-It measures the Node core as it ships: before the first start it bundles the output of `tsc -b` into
+It measures a core of the repository as it ships: the Rust core in its release build, which it makes first, or
+with `--core node` the Node core. Before the first start it bundles the output of `tsc -b` into
 one module per process ("Runtime bundles" in [architecture.md](architecture.md)) with the code that
 stages the Docker image, next to the built-in plugins, and starts that. The unbundled `tsc` output
 loads hundreds of modules in every process, which dominates scenarios that start many workers, so
-it says little about the product; `--runtime tsc` still measures it.
+it says little about the product; `--core node --runtime tsc` still measures it.
 
 It is not part of `pnpm check` (a full run takes about 10 minutes on the 3-core dev machine). Its smoke mode runs in the
 process test suite (`tooling/bench/src/bench.process.test.ts`), so the suite cannot rot.
@@ -25,7 +26,7 @@ process test suite (`tooling/bench/src/bench.process.test.ts`), so the suite can
 ```sh
 pnpm run typecheck                      # the compiled core the bundle is made of
 pnpm --filter "./plugins/*" build       # optional: the plugin scenarios need them
-flock .test-tmp/heavy.lock pnpm bench:core --label node
+flock .test-tmp/heavy.lock pnpm bench:core                # the Rust core; --core node for the Node core
 ```
 
 It writes `.test-tmp/bench/core-<label>-<mode>-<time>.json` (the result file) and a Markdown
@@ -36,13 +37,14 @@ plus 2 GiB) and deletes its test data at the end.
 | Option                    | Meaning                                                                                       |
 | ------------------------- | --------------------------------------------------------------------------------------------- |
 | `--smoke`                 | Tiny sizes, one repetition, no warm-up: proves every scenario runs (seconds, not minutes)     |
-| `--label <name>`          | Name of the core in the result (`node`, `rust`); default `node`                               |
+| `--label <name>`          | Name of the core in the result; by default that of `--core`                                   |
 | `--reps <n>`              | Measured repetitions of every scenario (default 5, scenarios moving gigabytes or many jobs 3) |
 | `--warmup <n>`            | Unmeasured repetitions before them (default 1)                                                |
 | `--only <id,id>`          | Only these scenarios (ids in the table below)                                                 |
 | `--keep`                  | Keep the test data and the configuration folders                                              |
-| `--runtime <bundle\|tsc>` | The Node core as it ships (default) or the unbundled output of `tsc -b`                       |
-| `--command "<argv>"`      | Another core to start, split at whitespace and run without a shell; not with `--runtime`      |
+| `--core <rust\|node>`     | The core of the repository to measure (default `rust`)                                        |
+| `--runtime <bundle\|tsc>` | With `--core node`: as it ships (default) or the unbundled output of `tsc -b`                 |
+| `--command "<argv>"`      | Another core to start, split at whitespace and run without a shell; not with `--core`         |
 | `--port <n>`              | Port of a started core (default 18084)                                                        |
 | `--url <origin>`          | Use a core that is already running instead of starting one (see below)                        |
 | `--root id=/dir`          | With `--url`: the folders of two writable roots of that core (twice)                          |
@@ -179,7 +181,7 @@ A core runs under this suite unchanged when it:
    reported unsupported, not failed).
 
 Start it with `--command`, for example
-`pnpm bench:core --label rust --command "target/release/fdash-server"`; the suite starts it once
+`pnpm bench:core --label other --command "/opt/other/fdash-server"`; the suite starts it once
 per cold start and once for the other scenarios, in its own process group. Run the core directly
 (not through a shell or a wrapper script), so its main process is the one the suite samples.
 

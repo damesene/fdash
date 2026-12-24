@@ -212,7 +212,7 @@ touch input over CDP.
   Electron preload and jco's bindings generator, copied next to the plugin host's bundle
   (`dist/vendor/jco-transpile`), where a bundle finds it through its own version of
   `apps/plugin-host/src/wasm/jco-vendor.ts`. Development, tests and `pnpm dev` run the unbundled
-  code; `plugin-bundled-host.process.test.ts` runs a JavaScript and a WebAssembly plugin in the
+  code (`pnpm dev`: the core from cargo's debug build, `tooling/dev`); `plugin-bundled-host.process.test.ts` runs a JavaScript and a WebAssembly plugin in the
   bundled host with nothing else readable, `check-image.sh` covers the bundled server and worker,
   and the desktop end-to-end test runs against a packaged app. A forked process ships only the npm
   packages it uses: every import of its entry is in its bundle and loaded at each start, so
@@ -237,7 +237,7 @@ touch input over CDP.
   and `tooling/docker/check-image.sh` (size budget, the licence texts in the image, hardened start with PUID/PGID and with `--user`,
   owner of written files, clean `docker stop`).
 - Core benchmark (`tooling/bench`, `pnpm bench:core`, docs/benchmarks.md): drives a core only
-  through the contracts (HTTP, WebSocket), by default the runtime bundle that ships, and samples the
+  through the contracts (HTTP, WebSocket), by default the Rust core's release build, and samples the
   memory and CPU of every process of its tree (Linux `/proc`, Windows a job object), so a different core implementation (ADR-0021) is measured unchanged; not a CI
   job, its smoke mode runs in the process suite.
 - Releases (`.github/workflows/release.yml`, `docs/releasing.md`): a pushed `v<version>` tag builds

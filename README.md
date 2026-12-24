@@ -326,7 +326,10 @@ entrypoint gives them to `PUID:PGID`.
 
 ## Development
 
-- `pnpm install`, then `pnpm check` (types, lint, architecture rules, tests) and `pnpm dev`.
+- Needs Node (`engines.node` in `package.json`), pnpm and, for the core, [Rust](https://rustup.rs)
+  (`rust-version` in `rust/Cargo.toml` or newer).
+- `pnpm install`, then `pnpm check` (types, lint, architecture rules, tests) and `pnpm dev`: the core, built
+  again on every change, and the web app's dev server.
 - Desktop app: `pnpm build`, then `pnpm --filter @fdash-app/desktop start` (Electron from
   `apps/desktop`); `xvfb-run -a pnpm test:e2e:desktop` runs its end-to-end test. Packaging:
   [`docs/releasing.md`](docs/releasing.md) "Desktop line".

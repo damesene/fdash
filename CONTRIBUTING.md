@@ -4,7 +4,9 @@ Thank you for your interest. Before you start:
 
 1. Read `AGENTS.md`: the rules for everyone working in this repository (architecture, tests,
    style). `pnpm check` must pass before every commit, and commits follow Conventional Commits.
-2. Open an issue first for anything larger than a small fix, so the approach can be agreed.
+2. Install [Rust](https://rustup.rs) besides Node and pnpm: `pnpm dev` and the end-to-end tests build the core
+   with cargo.
+3. Open an issue first for anything larger than a small fix, so the approach can be agreed.
 
 ## Licences
 

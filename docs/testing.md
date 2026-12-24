@@ -46,7 +46,7 @@ Windows"; never to hide a failure.
 | `node`      | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite |
 | `process`   | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first    |
 | `perf`      | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first    |
-| startup     | `pnpm measure:startup`: cold starts of the built server (see below)    | builds, Chromium  |
+| startup     | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium  |
 | conformance | `pnpm test:conformance`: the same cases against each core (see below)  | `tsc -b` first    |
 | bench       | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first    |
 | image       | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image  |
@@ -126,11 +126,11 @@ file calls.
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
 HTTP and WebSocket, so the same case proves the Node core and the Rust core alike:
 
-- `--core node` (the default): the built server (`tsc -b` first);
-- `--core node --worker rust`: the same server with the Rust worker;
-- `--core rust`: `fdash-server`, which it builds with cargo first;
+- `--core rust` (the default): `fdash-server`, which it builds with cargo first;
 - `--core rust --worker node`: the same executable with the worker of the Node core, which tells a fault of
-  the server from one of its worker.
+  the server from one of its worker;
+- `--core node`: the built server (`tsc -b` first);
+- `--core node --worker rust`: the same server with the Rust worker.
 
 `--node <executable>` runs the plugins, and the Node core, on another Node than the suite: for a new version of
 Node, the oldest one allowed, or with `--core node --node electron` the Electron on which the desktop app with the Node core
@@ -196,8 +196,8 @@ folders under `.test-tmp/e2e/<port>` (`e2e/fixtures/run-folders.ts`); `FDASH_E2E
 (by default half the hardware threads, at most 6). It passes only when every part passed. New specs
 take their folders from `run-folders.ts`, never a fixed path in `.test-tmp`.
 
-`FDASH_E2E_CORE=rust` runs either command against the Rust server with the Rust worker, which it builds with
-cargo first (`e2e/fixtures/server-core.ts`). The specs and page objects are the same for both cores: a spec
+Both commands run the Rust server with the Rust worker, which they build with cargo first, or with
+`FDASH_E2E_CORE=node` the Node core (`e2e/fixtures/server-core.ts`). The specs and page objects are the same for both cores: a spec
 that fails only with Rust shows a fault of the Rust core, or a race in the web app that the slower Node core
 hides (delay the reply with `page.route` under Node to tell). On Linux run the suite as a normal user: root may
 write to the folders the specs make read-only, so the jobs that should fail succeed. CI runs every
@@ -307,7 +307,8 @@ runs do not write thousands of files each time; delete the folder to rebuild the
 
 Brief 14 item 9 asks for startup to be measured from M6 onwards so regressions are visible.
 `pnpm measure:startup` (`tooling/startup/measure-startup.mjs`, CI job "Startup time") starts the
-built server 5 times (or as many as its argument says), each with a fresh configuration folder as on
+release build of the Rust core, which it makes first, or with `--core node` the built Node server, 5 times
+(or as many as its argument says), each with a fresh configuration folder as on
 a first start, and takes the median of:
 
 | Measure                                                                      | Budget  | Measured                                                                |
@@ -317,7 +318,7 @@ a first start, and takes the median of:
 | Web: loading the folder's address to the frame that draws its first file     | 2500 ms | 685 ms in a Linux container, 315 ms on Windows (2026-12-23, 16 threads) |
 | SIGTERM to exit (exit code 0 required; not on Windows, which has no SIGTERM) | 1000 ms | 13 ms (2026-12-21, 3-core dev machine)                                  |
 
-It needs the built server and web app and Chromium: `pnpm run typecheck`,
+The figures are those of the Node core. It needs the output of `tsc -b`, the web app and Chromium: `pnpm run typecheck`,
 `pnpm --filter @fdash-app/web build`, `pnpm exec playwright install chromium`.
 
 The web measure (`tooling/startup/measure-web.mjs`) opens `/?path=/media/listing-10000` in a fresh
@@ -396,8 +397,8 @@ command, thumbnails, the download of a folder), uploads files and installs a plu
 the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app with
 the Rust core: plugins run on the Node it brings, and its own executable does not act as Node when asked to.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
-`FDASH_DESKTOP_CORE=rust` runs the same tests with the Rust core (build it first:
-`cargo build -p fdash-server` in `rust/`). A packaged app has one core: the variable must name that one or be unset.
+From the repository the app runs the Rust core, which the command builds with cargo first; `FDASH_DESKTOP_CORE=node` runs
+the same tests with the Node core. A packaged app has one core: the variable must name that one or be unset.
 
 `xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the
 Electron spike did: medians of spawn to the first window, to the roots list and to the first rows

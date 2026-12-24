@@ -26,9 +26,8 @@ renderer (apps/web build, sandboxed, context isolation)
   `RunningCore`. `chooseCore` is the one place that chooses: the Node core below (`utility-core.ts`) or the Rust core
   (`native-core.ts`, ADR-0041). A packaged app holds one core, the one it was packaged with
   (`package-desktop.mjs`, the Node core unless `--rust-core`), named by `desktopCore` in `resources/core/package.json`; it
-  refuses to start when `FDASH_DESKTOP_CORE` asks for the other. In development the core is the Node one unless
-  `FDASH_DESKTOP_CORE=rust`: `rust/target/debug/fdash-server` or the path in `FDASH_DESKTOP_CORE_EXECUTABLE`, which a
-  packaged app ignores. The log names the core at start.
+  refuses to start when `FDASH_DESKTOP_CORE` asks for the other. In development the core is the Rust one, `rust/target/debug/fdash-server`
+  or the path in `FDASH_DESKTOP_CORE_EXECUTABLE`, which a packaged app ignores; `FDASH_DESKTOP_CORE=node` chooses the Node core. The log names the core at start.
 - **Rust core.** A child process on the framed pipe link (`CoreLink`), with an environment of a few named
   variables. Plugin processes run on the app's own Node (`pluginNode`: `resources/node` in a packaged app, in development
   `FDASH_NODE` or the Node that runs pnpm), which the app names in the link's `start` message; Electron's executable is no Node there
