@@ -52,7 +52,9 @@ export async function cancelInMemory(
  * Stops every running job's worker for a restart (brief 8.4) and settles the jobs: `interrupted`,
  * to be resumed after it, except downloads, which fail (their browser request ends with this
  * process, ADR-0033). A worker is asked to stop first, so the steps it finished are saved and need
- * not be found again by a resume. Answers the jobs that ended.
+ * not be found again by a resume. A job whose worker cannot be ended keeps its stored status, except
+ * a download: the next start takes it for one that was running, and lets nothing work on it beside
+ * that worker (`recoverJobs`). Answers the jobs that ended.
  */
 export async function interruptAll(
   jobs: JobsInMemory,
@@ -60,10 +62,11 @@ export async function interruptAll(
   deps: { readonly jobs: JobRepository; readonly logger: Logger },
 ): Promise<readonly Job[]> {
   const running = [...jobs.running.values()];
+  const left = new Set<JobId>();
   await Promise.all(
     running.map(async (entry) => {
       entry.lastSteps = [];
-      await entry.handle?.stop();
+      if ((await entry.handle?.stop()) === false) left.add(entry.job.id);
     }),
   );
   // Now removed, so an exit reported late is not taken for a crash.
@@ -74,6 +77,11 @@ export async function interruptAll(
       const { id: jobId } = entry.job;
       const saved = await deps.jobs.saveSteps(jobId, entry.lastSteps);
       if (!saved.ok) deps.logger.error("Cannot record job steps", { jobId, error: saved.error });
+    }
+    if (left.has(entry.job.id)) {
+      const { id: jobId } = entry.job;
+      deps.logger.error("A killed worker does not end; the server stops without it", { jobId });
+      if (entry.job.kind !== "download") continue;
     }
     const settled =
       entry.job.kind === "download"

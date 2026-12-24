@@ -43,8 +43,7 @@ function copyJob(root: string): Job {
   });
 }
 
-function setup() {
-  const jobs = new InMemoryJobRepository();
+function setup(jobs = new InMemoryJobRepository()) {
   const pool = new FakeWorkerPool();
   const events = new RecordingEventPublisher();
   const coordinator = new JobCoordinator({
@@ -108,5 +107,21 @@ describe("JobCoordinator during a restart (brief 8.4)", () => {
       { ref: "0:", status: "done" },
     ]);
     expect(coordinator.runningJobs()).toBe(0);
+  });
+
+  it("leaves a job whose worker cannot be ended to the next start, and goes on", async () => {
+    const { coordinator, pool, status, jobs } = setup();
+    const stuck = copyJob("media");
+    unwrap(await coordinator.submit(stuck));
+    const worker = pool.workerFor(stuck.id);
+    if (worker !== undefined) worker.stuck = true;
+    await coordinator.interruptRunning();
+    expect(coordinator.runningJobs()).toBe(0);
+    // Not settled: the next start looks for the worker of a job that was running.
+    expect(await status(stuck.id)).toBe("running");
+    const next = setup(jobs);
+    await next.coordinator.start();
+    expect(next.pool.orphanCleanups.flat().map((job) => job.id)).toEqual([stuck.id]);
+    expect(await status(stuck.id)).toBe("interrupted");
   });
 });

@@ -21,6 +21,9 @@ import { fromRuntimeAction } from "./runtime-actions.ts";
 import { toRuntimeColumnEntry, toRuntimeCommandRequest } from "./runtime-mapping.ts";
 import { callVfs, isVfsCall } from "./vfs-calls.ts";
 
+/** How long a killed host may take to be gone. */
+const KILLED_GRACE_MS = 3_000;
+
 export interface ForkPluginHostPoolOptions {
   readonly launcher: ProcessLauncher;
   /** The plugin host entry (`apps/plugin-host/dist/main.js`), injected by the composition root. */
@@ -247,17 +250,26 @@ export class ForkPluginHostPool implements PluginHostPool {
 
   async #forget(host: PluginHostProcess): Promise<void> {
     if (this.#hosts.get(host.pluginId) === host) this.#hosts.delete(host.pluginId);
-    host.kill("SIGKILL");
-    await host.exited;
+    await this.#killed(host);
   }
 
   /** Waits for a host asked to stop; SIGTERM, then SIGKILL, each after the grace period. */
   async #escalate(host: PluginHostProcess): Promise<void> {
-    for (const signal of ["SIGTERM", "SIGKILL"] as const) {
-      if (await this.#exitsWithin(host, this.#options.stopGraceMs)) return;
-      host.kill(signal);
-    }
-    await host.exited;
+    if (await this.#exitsWithin(host, this.#options.stopGraceMs)) return;
+    host.kill("SIGTERM");
+    if (await this.#exitsWithin(host, this.#options.stopGraceMs)) return;
+    await this.#killed(host);
+  }
+
+  /**
+   * Kills a host and waits until it is gone, but not for ever: one that hangs in the kernel, on a
+   * disk that does not answer, ends only when that does.
+   */
+  async #killed(host: PluginHostProcess): Promise<void> {
+    host.kill("SIGKILL");
+    if (await this.#exitsWithin(host, KILLED_GRACE_MS)) return;
+    const { pluginId, pid } = host;
+    this.#options.logger.error("A killed plugin host does not end; going on without it", { pluginId, pid });
   }
 
   #exitsWithin(host: PluginHostProcess, ms: number): Promise<boolean> {

@@ -134,6 +134,8 @@ export class FakeWorker implements WorkerHandle {
   /** What the worker still reports when it is stopped, before it exits. */
   lastEvents: readonly WorkerEvent[] = [];
   stopped = false;
+  /** It is still there after it was killed: it hangs in the kernel. */
+  stuck = false;
   killed = false;
   readonly #listener: (event: WorkerEvent) => void;
 
@@ -158,10 +160,12 @@ export class FakeWorker implements WorkerHandle {
     this.recordedBatches.push(batch);
   }
 
-  async stop(): Promise<void> {
+  async stop(): Promise<boolean> {
     this.stopped = true;
+    if (this.stuck) return false;
     for (const event of this.lastEvents) this.#listener(event);
     this.#listener({ type: "exited", reason: "completed", exitCode: 0, signal: null });
+    return true;
   }
 
   async kill(): Promise<void> {

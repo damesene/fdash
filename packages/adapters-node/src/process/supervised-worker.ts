@@ -91,9 +91,9 @@ export class SupervisedWorker implements WorkerHandle {
     if (!this.#ended) this.#stop.cancel(reason);
   }
 
-  async stop(): Promise<void> {
-    if (!this.#ended) this.#stop.restart();
-    await this.#exited;
+  stop(): Promise<boolean> {
+    const left = this.#ended ? [] : [this.#stop.restart()];
+    return Promise.race([this.#exited.then(() => true), ...left]);
   }
 
   intentsRecorded(batch: number): void {
