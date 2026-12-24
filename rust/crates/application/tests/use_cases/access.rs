@@ -88,8 +88,8 @@ fn seen_under(policy: fn() -> FixedAccessPolicy) -> Vec<(&'static str, Seen, boo
     let mut seen = Vec::new();
     loop {
         let test = seeded(policy());
-        let Some((name, probe)) = probes(&test.use_cases, &owner).into_iter().nth(seen.len())
-        else {
+        let mut probes = probes(&test.use_cases, &owner).into_iter();
+        let Some((name, probe)) = probes.nth(seen.len()) else {
             return seen;
         };
         let shown = test.run(probe);

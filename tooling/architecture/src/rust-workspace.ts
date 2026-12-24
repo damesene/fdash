@@ -68,7 +68,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
   }),
   crate("server", {
     workspace: ["adapters", "application", "contracts", "core-api", "domain", "job-runtime", "json", "os"],
-    thirdParty: ["axum", "futures-util", "http-body-util", "httpdate", "percent-encoding", "tokio"],
+    thirdParty: ["axum", "futures-util", "httpdate", "percent-encoding", "tokio", "url"],
     development: ["tempfile"],
   }),
 ];

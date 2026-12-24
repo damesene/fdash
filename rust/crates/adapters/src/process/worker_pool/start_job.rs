@@ -12,8 +12,9 @@ use fdash_core_api::wire::plan_to_dto;
 use fdash_domain::{DomainError, DomainErrorCode, Job, JobKind, Plan, RootId};
 
 use super::options::WorkerPoolOptions;
-use super::plugin_jobs::{caller, download_job, hello, plugin_code, sandbox, task_job, texts};
+use super::plugin_jobs::{download_job, hello, plugin_code, sandbox, task_job, texts};
 use super::write_files::WriteFileContents;
+use crate::plugins::mapping::to_runtime_caller;
 
 /// The roots a job's worker gets, or why the job cannot run here.
 ///
@@ -143,7 +144,7 @@ pub(super) fn plan_job(
         plugins: launch.map_or_else(Vec::new, |(launch, _)| plugin_code(launch)),
         sandbox: launch.map(|(_, options)| sandbox(options)),
         hello: launch.map(|(_, options)| hello!(WorkerJobPlanHello, options)),
-        caller: launch.map(|(launch, _)| caller(&launch.caller)),
+        caller: launch.map(|(launch, _)| to_runtime_caller(&launch.caller)),
         recorded_steps,
         more_recorded_steps: more.then_some(true),
         verify_cross_device_move_with_checksum: options.verify_cross_device_move_with_checksum,

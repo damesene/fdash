@@ -555,11 +555,11 @@ dependencies = [
  "fdash-json",
  "fdash-os",
  "futures-util",
- "http-body-util",
  "httpdate",
  "percent-encoding",
  "tempfile",
  "tokio",
+ "url",
 ]
 
 [[package]]

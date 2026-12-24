@@ -10,7 +10,7 @@ use fdash_application::ports::{
     DownloadLaunch, ManagedProcess, PlanPlugin, PlanPluginsLaunch, PluginHostSpec,
     PluginTaskLaunch, StepOutput,
 };
-use fdash_contracts::plugin_runtime::{Caller, KvScope};
+use fdash_contracts::plugin_runtime::KvScope;
 use fdash_contracts::{
     self as dto, SupervisorToWorker, SupervisorToWorkerStoreResult,
     SupervisorToWorkerStoreResultError, Wire as _, WorkerJob, WorkerJobDownload,
@@ -19,11 +19,13 @@ use fdash_contracts::{
     WorkerToSupervisorStoreRequest,
 };
 use fdash_core_api::wire::{to_path_dto, to_segment_dto};
-use fdash_domain::{DomainError, DomainErrorCode, Job, JobTask, PluginId, UserIdentity};
+use fdash_domain::{DomainError, DomainErrorCode, Job, JobTask, PluginId};
 use fdash_json::{Json, WireText};
 
 use super::options::WorkerPluginOptions;
-use crate::plugins::mapping::{from_runtime_plan, from_runtime_report, to_runtime_error};
+use crate::plugins::mapping::{
+    from_runtime_plan, from_runtime_report, to_runtime_caller, to_runtime_error,
+};
 
 /// The generator makes a type of the same three fields for each kind of job.
 macro_rules! hello {
@@ -46,13 +48,6 @@ pub(super) fn sandbox(options: &WorkerPluginOptions) -> WorkerPluginSandbox {
         entry: options.sandbox_entry.as_str().into(),
         runtime_args: texts(&options.runtime_args),
         read_paths: texts(&options.read_paths),
-    }
-}
-
-pub(super) fn caller(user: &UserIdentity) -> Caller {
-    Caller {
-        user_id: user.id.as_str().into(),
-        display_name: user.display_name.as_str().into(),
     }
 }
 
@@ -106,7 +101,7 @@ pub(super) fn task_job(
             input: task.input.clone(),
         },
         plugin: code_of(&launch.plugin),
-        caller: caller(&launch.caller),
+        caller: to_runtime_caller(&launch.caller),
         roots,
         network: texts(&launch.network),
         sandbox: sandbox(options),
@@ -134,7 +129,7 @@ pub(super) fn download_job(
         plugins: plugin_code(&launch.plugins),
         sandbox: sandbox(options),
         hello: hello!(WorkerJobDownloadHello, options),
-        caller: caller(&launch.plugins.caller),
+        caller: to_runtime_caller(&launch.plugins.caller),
     })
 }
 
