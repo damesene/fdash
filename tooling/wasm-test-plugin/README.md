@@ -8,7 +8,7 @@ tests (`plugin-isolation.process.test.ts`, `plugin-tasks.process.test.ts`) and t
 `echo`, `plan`, `crash` (a panic, so a trap), `hang` and `task-<name>`; tasks `hash` (file streams and
 progress), `plan`, `ask`, `kv`, `crash`, `hang` and `escape`.
 
-`plugin.wasm` is committed because CI has no Rust. Rebuild it after changing `src/lib.rs` or the
+`plugin.wasm` is committed because CI has neither the wasm target nor `wasm-tools`. Rebuild it after changing `src/lib.rs` or the
 WIT package version (the loader refuses a component of another version, so the tests fail until
 then):
 

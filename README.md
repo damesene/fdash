@@ -56,8 +56,8 @@ The builds are not signed with a certificate:
 
 Its log is `logs/fdash.log` in the same data folder (on Windows `%APPDATA%\fdash\logs\fdash.log`);
 when the app cannot start, its error dialog shows the latest errors and opens that folder.
-**Windows status:** the core has not yet been seen running on Windows; a Windows CI job is being
-brought to green, and the known differences and fixes are listed in
+**Windows status:** the core and the app run on Windows: CI runs the test suites and starts the app there for every
+push to `dev` and `main`. The Windows build stays experimental; the known differences and fixes are listed in
 [`docs/progress/windows-support.md`](docs/progress/windows-support.md).
 
 ## Security model: read this first

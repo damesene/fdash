@@ -139,3 +139,7 @@ on host calls without async in WIT; it converts `bigint`, enum and tag names, `j
   `runtime-paths.ts` converts both ways losslessly.
 - A host keeps every supported package version's interfaces when the API evolves; the SDK stays
   `0.x` and `experimental` until fdash v1 (ADR-0020).
+
+Note 2026-12-24: "CI has no Rust" in "Parser" is no longer true: CI builds the Rust core. It still has neither the target
+`wasm32-unknown-unknown` nor `wasm-tools`, so the cross-check stays local, and the decision for an own parser stands for
+its other two reasons.

@@ -6,7 +6,7 @@ Rust with `wit-bindgen`, next to the TypeScript types and zod schemas that `pnpm
 generates from it. `src/lib.rs` implements every guest interface of the world `plugin` and calls
 host imports (`log`, `kv`, `bytes`).
 
-Not part of the pnpm workspace and not built in CI (CI has no Rust). Run it locally after changing
+Not part of the pnpm workspace and not built in CI (which has neither the wasm target nor `wasm-tools`). Run it locally after changing
 the WIT:
 
 ```sh
