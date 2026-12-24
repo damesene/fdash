@@ -25,8 +25,6 @@ pub(crate) enum Seen {
     /// An answer with nothing in it.
     Nothing,
     Allowed,
-    /// The use case with this name has no body yet.
-    NotPorted(String),
 }
 
 impl Seen {
@@ -41,10 +39,7 @@ impl Seen {
         match result {
             Ok(shown) if count(&shown) == 0 => Self::Nothing,
             Ok(_) => Self::Allowed,
-            Err(error) => match error.message.strip_suffix(" is not ported yet") {
-                Some(name) => Self::NotPorted(name.to_owned()),
-                None => Self::Refused(error),
-            },
+            Err(error) => Self::Refused(error),
         }
     }
 }

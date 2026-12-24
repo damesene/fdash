@@ -1,6 +1,7 @@
 //! No counterpart: JavaScript has one event loop, a test here brings its own.
 
 use std::fmt;
+use std::future::poll_fn;
 use std::pin::pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -83,4 +84,18 @@ impl fmt::Debug for TestTasks {
 /// [`TestTasks::run`] for a future that starts no tasks.
 pub fn run<T>(future: impl Future<Output = T>) -> T {
     TestTasks::default().run(future)
+}
+
+/// Lets the other tasks go on, as waiting for an answer does.
+pub(super) async fn others_first() {
+    let mut has_waited = false;
+    let wait = |context: &mut Context<'_>| {
+        if has_waited {
+            return Poll::Ready(());
+        }
+        has_waited = true;
+        context.waker().wake_by_ref();
+        Poll::Pending
+    };
+    poll_fn(wait).await;
 }

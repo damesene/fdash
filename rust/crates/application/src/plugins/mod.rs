@@ -42,6 +42,7 @@ pub use support::{
     JobPluginDirectory, PluginDirectory, PluginStoreAccess, PluginStoreCaller, PluginStoreRequest,
     PluginTaskSupport, StoreScope,
 };
+pub(crate) use tasks::plugin_plan;
 pub use tasks::{MAX_REPORT_ROWS, PluginTasks, PluginTasksDeps};
 pub use types::{
     MessageLevel, PluginAction, PluginCategoryDeclaration, PluginColumnDeclaration,

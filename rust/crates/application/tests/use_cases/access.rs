@@ -2,14 +2,13 @@
 //! under a policy that refuses everything and must be refused or show nothing, and runs under the
 //! policy of v1, which allows everything; the policy must have been asked both times.
 
-use fdash_application::testing::{FixedAccessPolicy, TestCore};
+use fdash_application::testing::FixedAccessPolicy;
 use fdash_application::use_cases::UseCases;
 use fdash_domain::{DomainErrorCode, UserIdentity};
 use futures_util::future::BoxFuture;
 
 use super::access_probes::{Probe as _, Seen};
-use super::access_seeds::seed;
-use crate::not_ported_lists::{jobs, storage};
+use super::access_seeds::seeded;
 
 type Named<'a> = (&'static str, BoxFuture<'a, Seen>);
 
@@ -88,14 +87,13 @@ fn seen_under(policy: fn() -> FixedAccessPolicy) -> Vec<(&'static str, Seen, boo
     let owner = UserIdentity::owner();
     let mut seen = Vec::new();
     loop {
-        let core = TestCore::new(policy());
-        seed(&core);
-        let use_cases = core.use_cases();
-        let Some((name, probe)) = probes(&use_cases, &owner).into_iter().nth(seen.len()) else {
+        let test = seeded(policy());
+        let mut probes = probes(&test.use_cases, &owner).into_iter();
+        let Some((name, probe)) = probes.nth(seen.len()) else {
             return seen;
         };
-        let shown = core.run(probe);
-        seen.push((name, shown, !core.access.checks.is_empty()));
+        let shown = test.run(probe);
+        seen.push((name, shown, !test.core.access.checks.is_empty()));
     }
 }
 
@@ -103,7 +101,6 @@ fn seen_under(policy: fn() -> FixedAccessPolicy) -> Vec<(&'static str, Seen, boo
 fn every_use_case_refuses_or_hides_everything_under_a_policy_that_denies_all() {
     for (name, seen, asked) in seen_under(FixedAccessPolicy::deny) {
         let hides = match &seen {
-            Seen::NotPorted(_) => continue,
             Seen::Refused(error) => error.code == DomainErrorCode::PermissionDenied,
             Seen::Nothing => true,
             Seen::Allowed => false,
@@ -116,28 +113,7 @@ fn every_use_case_refuses_or_hides_everything_under_a_policy_that_denies_all() {
 #[test]
 fn every_use_case_works_under_the_policy_that_allows_all() {
     for (name, seen, asked) in seen_under(FixedAccessPolicy::allow) {
-        if !matches!(seen, Seen::NotPorted(_)) {
-            assert!(matches!(seen, Seen::Allowed), "{name}: {seen:?}");
-            assert!(asked, "{name} did not ask the policy");
-        }
+        assert!(matches!(seen, Seen::Allowed), "{name}: {seen:?}");
+        assert!(asked, "{name} did not ask the policy");
     }
-}
-
-/// A probe is passed over only while its use case is on a list of `not_ported_lists`; with the last
-/// one this test and `Seen::NotPorted` go away.
-#[test]
-fn only_the_listed_use_cases_are_not_ported() {
-    let seen = seen_under(FixedAccessPolicy::allow).into_iter();
-    let mut found: Vec<_> = seen
-        .filter_map(|(_, seen, _)| match seen {
-            Seen::NotPorted(name) => Some(name),
-            _ => None,
-        })
-        .collect();
-    found.sort_unstable();
-    let mut listed = [storage::NOT_PORTED, jobs::NOT_PORTED].concat();
-    // Not a use case.
-    listed.retain(|name| *name != "RenditionRenderer");
-    listed.sort_unstable();
-    assert_eq!(found, listed);
 }

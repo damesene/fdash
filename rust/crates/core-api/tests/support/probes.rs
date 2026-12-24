@@ -28,9 +28,6 @@ pub(crate) enum Verdict {
     Allowed,
     Denied,
     NothingVisible,
-    /// The use case is a stub (rust-plan.md, section 9): nothing can be said yet. Goes away with
-    /// `not_ported.rs`.
-    NotPorted,
     Failed(ErrorCode),
 }
 
@@ -100,17 +97,12 @@ impl Probe {
                         shown => shown.as_number() == Some(0.0),
                     }
                 });
-                // The stub of `ListRoots` cannot fail: it lists nothing and asks nobody.
-                let is_stub = name == RouteName::ListRoots && api.core.access.checks.is_empty();
-                if shows_nothing && is_stub {
-                    Verdict::NotPorted
-                } else if shows_nothing {
+                if shows_nothing {
                     Verdict::NothingVisible
                 } else {
                     Verdict::Allowed
                 }
             }
-            Err(error) if is_not_ported(&error) => Verdict::NotPorted,
             Err(error) => match error.error.code {
                 ErrorCode::PermissionDenied => Verdict::Denied,
                 code => Verdict::Failed(code),
@@ -147,11 +139,6 @@ pub(crate) fn outcome(response: StreamResponse) -> Result<Option<bytes::Bytes>, 
     };
     let body = Json::parse(str::from_utf8(&body).unwrap()).unwrap();
     Err(ApiError::parse(body).unwrap())
-}
-
-pub(crate) fn is_not_ported(error: &ApiError) -> bool {
-    let message = error.error.message.to_string_lossy();
-    message.ends_with("is not ported yet")
 }
 
 /// A token for the seeded file, as the `FakeUrlSigner` of the core signs it; it never expires.

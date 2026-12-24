@@ -5,14 +5,41 @@ use std::sync::Arc;
 
 use fdash_domain::{DomainError, UserIdentity};
 
-use super::not_ported::not_ported;
-use crate::plugins::PluginView;
+use super::UseCaseDeps;
+use crate::plugins::{PluginShutdownDeps, PluginView, stop_plugin_work};
+use crate::ports::{AccessAction, AccessResource};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PluginList {
     pub plugins: Vec<Arc<PluginView>>,
     /// Staged changes wait for the next start of the application.
     pub restart_required: bool,
+}
+
+impl UseCaseDeps {
+    /// Asks the access policy for `action` on a plugin.
+    pub(super) async fn check_plugin(
+        &self,
+        identity: &UserIdentity,
+        action: AccessAction,
+        plugin_id: &str,
+    ) -> Result<(), DomainError> {
+        let resource = AccessResource::Plugin(plugin_id.to_owned());
+        self.access.check(identity, action, resource).await
+    }
+
+    /// Stops everything a plugin that may no longer run is doing.
+    pub(super) async fn stop_plugin(&self, plugin_id: &str) {
+        let deps = PluginShutdownDeps {
+            jobs: Arc::clone(&self.jobs),
+            scheduler: Arc::clone(&self.scheduler),
+            plugin_hosts: Arc::clone(&self.plugin_hosts),
+            resolver: self.resolver.clone(),
+            events: Arc::clone(&self.events),
+            downloads: Arc::clone(&self.downloads),
+        };
+        stop_plugin_work(&deps, plugin_id).await;
+    }
 }
 
 use_case! {
@@ -22,7 +49,20 @@ use_case! {
 
 impl ListPlugins {
     pub async fn execute(&self, identity: &UserIdentity) -> Result<PluginList, DomainError> {
-        not_ported("ListPlugins", (&self.deps, identity)).await
+        let deps = &self.deps;
+        let mut plugins = Vec::new();
+        for plugin in deps.plugins.list().await? {
+            let id = plugin.plugin.id.as_str();
+            let allowed = deps.check_plugin(identity, AccessAction::Read, id).await;
+            if allowed.is_ok() {
+                plugins.push(plugin);
+            }
+        }
+        let restart_required = plugins.iter().any(|plugin| plugin.pending.is_some());
+        Ok(PluginList {
+            plugins,
+            restart_required,
+        })
     }
 }
 
@@ -38,7 +78,10 @@ impl EnablePlugin {
         identity: &UserIdentity,
         plugin_id: &str,
     ) -> Result<Arc<PluginView>, DomainError> {
-        not_ported("EnablePlugin", (&self.deps, identity, plugin_id)).await
+        let deps = &self.deps;
+        deps.check_plugin(identity, AccessAction::Manage, plugin_id)
+            .await?;
+        deps.plugins.enable(plugin_id).await
     }
 }
 
@@ -55,6 +98,11 @@ impl DisablePlugin {
         identity: &UserIdentity,
         plugin_id: &str,
     ) -> Result<Arc<PluginView>, DomainError> {
-        not_ported("DisablePlugin", (&self.deps, identity, plugin_id)).await
+        let deps = &self.deps;
+        deps.check_plugin(identity, AccessAction::Manage, plugin_id)
+            .await?;
+        let disabled = deps.plugins.disable(plugin_id).await?;
+        deps.stop_plugin(plugin_id).await;
+        Ok(disabled)
     }
 }

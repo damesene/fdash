@@ -129,6 +129,7 @@ impl TestCore {
             ids: Arc::new(SequentialIds::new("plan")),
             events: self.events.clone(),
             logger: self.logger.clone(),
+            tasks: Arc::new(self.tasks.clone()),
             limits: UseCaseLimits {
                 max_write_file_bytes: 1024 * 1024,
                 max_upload_bytes: 1024 * 1024,

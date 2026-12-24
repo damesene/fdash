@@ -8,7 +8,7 @@ use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
 use fdash_json::Json;
 
 use crate::support::fixture::{OS_ROOT, TestApi, json};
-use crate::support::probes::{Probe, Verdict, is_not_ported, outcome, probe};
+use crate::support::probes::{Probe, Verdict, outcome, probe};
 
 fn api_with(access: FixedAccessPolicy) -> TestApi {
     TestApi::with(access, Some(UserIdentity::owner()))
@@ -29,9 +29,6 @@ fn every_route_refuses_or_hides_everything_under_a_deny_all_policy() {
         let api = api_with(FixedAccessPolicy::deny());
         let verdict = probe(name).run(&api, name);
         let refused = [Verdict::Denied, Verdict::NothingVisible];
-        if verdict == Verdict::NotPorted {
-            continue;
-        }
         assert!(refused.contains(&verdict), "{name:?}: {verdict:?}");
         assert!(
             !api.core.access.checks.is_empty(),
@@ -125,9 +122,6 @@ fn a_change_needs_the_revision_it_is_based_on() {
     assert_eq!(unreadable.error.code, ErrorCode::ValidationError);
 
     let first = save(Some(BaseRevision::Revision(0)));
-    if first.as_ref().is_err_and(is_not_ported) {
-        return;
-    }
     assert_eq!(first.unwrap().revision, Some(1));
     let stale = error_of(save(Some(BaseRevision::Revision(0))));
     assert_eq!(stale.error.code, ErrorCode::Conflict);

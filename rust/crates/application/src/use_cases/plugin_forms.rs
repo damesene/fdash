@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use fdash_domain::{DomainError, FormSchema, FormValues, UserIdentity};
-use fdash_json::{Json, WireText};
+use fdash_domain::{DomainError, DomainErrorCode, FormCheck, FormSchema, FormValues, UserIdentity};
+use fdash_json::{Json, JsonObject, WireText};
 
-use super::not_ported::not_ported;
 use super::{InvokePluginCommand, PluginCommandOutcome, UseCaseDeps};
-use crate::plugins::PendingForms;
+use crate::plugins::{NewForm, PendingForms, PluginCommandContext, PluginFormRequest, PluginView};
+use crate::ports::AccessAction;
 
 /// A plugin form as the client shows it: no submit command, no plugin context.
 #[derive(Debug, Clone, PartialEq)]
@@ -16,6 +16,71 @@ pub struct PluginFormView {
     pub title: WireText,
     pub schema: FormSchema,
     pub values: FormValues,
+}
+
+/// Keeps the form a plugin command opened (brief 8.6) for its answer. The form's command must be one the
+/// plugin declares, and its initial values must fit the schema; otherwise the plugin is at fault
+/// (`PLUGIN_ERROR`).
+pub(super) fn open_plugin_form(
+    forms: &PendingForms,
+    identity: &UserIdentity,
+    plugin: &PluginView,
+    request: PluginFormRequest,
+    invoked_at: &PluginCommandContext,
+) -> Result<PluginFormView, DomainError> {
+    let PluginFormRequest {
+        title,
+        schema,
+        initial_values,
+        submit_command,
+        context,
+    } = request;
+    let plugin_id = plugin.plugin.id.as_str();
+    let refused = |message: String| {
+        DomainError::new(DomainErrorCode::PluginError, message)
+            .with_details([("pluginId", plugin_id.into())])
+    };
+    let mut commands = plugin.commands.iter();
+    if !commands.any(|command| command.id == submit_command) {
+        let message = format!(
+            "Plugin '{plugin_id}' opened a form for an undeclared command '{submit_command}'"
+        );
+        return Err(refused(message));
+    }
+    let initial = initial_values.unwrap_or_else(|| Json::Object(JsonObject::default()));
+    let values = schema
+        .check(&initial, FormCheck::Partial)
+        .map_err(|error| {
+            let details = error.details.as_ref();
+            let problems = details.and_then(|details| details.get("problems"));
+            let details = [
+                ("pluginId", plugin_id.into()),
+                ("problems", problems.cloned().unwrap_or_default()),
+            ];
+            let message = format!("Plugin '{plugin_id}' opened a form with invalid values");
+            DomainError::new(DomainErrorCode::PluginError, message).with_details(details)
+        })?;
+    let opened = forms.open(NewForm {
+        owner_id: identity.id.clone(),
+        plugin_id: plugin_id.to_owned(),
+        title: title.clone(),
+        schema: schema.clone(),
+        values: values.clone(),
+        submit_command,
+        context,
+        // Another form's answer is not part of where this one was opened.
+        invoked_at: PluginCommandContext {
+            form_values: None,
+            form_context: None,
+            ..invoked_at.clone()
+        },
+    });
+    Ok(PluginFormView {
+        id: opened.id.clone(),
+        title,
+        schema,
+        values,
+    })
 }
 
 /// Answers a plugin form (brief 8.6, `POST /plugins/:id/forms/:formId`): the values are checked against
@@ -49,13 +114,31 @@ impl SubmitPluginForm {
         form_id: &str,
         values: &Json,
     ) -> Result<PluginCommandOutcome, DomainError> {
-        let Self {
-            deps,
-            forms,
-            commands,
-        } = self;
-        let input = (identity, plugin_id, form_id, values);
-        not_ported("SubmitPluginForm", (deps, forms, commands, input)).await
+        self.deps
+            .check_plugin(identity, AccessAction::Control, plugin_id)
+            .await?;
+        let closed = || {
+            DomainError::new(DomainErrorCode::NotFound, "The form is no longer open")
+                .with_details([("formId", form_id.into())])
+        };
+        let waiting = self.forms.get(&identity.id, plugin_id, form_id);
+        let waiting = waiting.ok_or_else(closed)?;
+        let form = &waiting.form;
+        let values = form.schema.check(values, FormCheck::Complete)?;
+        // Of two answers at once only the first runs the command.
+        if !self.forms.close(form_id) {
+            return Err(closed());
+        }
+        let context = PluginCommandContext {
+            form_values: Some(values),
+            form_context: form.context.clone(),
+            ..form.invoked_at.clone()
+        };
+        let command = &form.submit_command;
+        let commands = &self.commands;
+        commands
+            .execute(identity, plugin_id, command, context)
+            .await
     }
 }
 
@@ -80,7 +163,13 @@ impl CancelPluginForm {
         plugin_id: &str,
         form_id: &str,
     ) -> Result<(), DomainError> {
-        let input = (identity, plugin_id, form_id);
-        not_ported("CancelPluginForm", (&self.deps, &self.forms, input)).await
+        self.deps
+            .check_plugin(identity, AccessAction::Control, plugin_id)
+            .await?;
+        let waiting = self.forms.get(&identity.id, plugin_id, form_id);
+        if waiting.is_some() {
+            self.forms.close(form_id);
+        }
+        Ok(())
     }
 }
