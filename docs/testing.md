@@ -131,7 +131,8 @@ take their folders from `run-folders.ts`, never a fixed path in `.test-tmp`.
 cargo first (`e2e/fixtures/server-core.ts`). The specs and page objects are the same for both cores: a spec
 that fails only with Rust shows a fault of the Rust core, or a race in the web app that the slower Node core
 hides (delay the reply with `page.route` under Node to tell). On Linux run the suite as a normal user: root may
-write to the folders the specs make read-only, so the jobs that should fail succeed.
+write to the folders the specs make read-only, so the jobs that should fail succeed. CI runs every
+shard against both cores; the Rust ones take what the job "Rust" built from its cache.
 
 ## Type-aware lint
 
