@@ -21,6 +21,8 @@ export interface TestedCore {
    * second call answers the same.
    */
   stop(): Promise<number | null>;
+  /** Ends the main process of the core at once, as the system does when memory runs out. */
+  kill(): Promise<void>;
   /** Waits until the core ends on its own and answers its exit code. */
   ended(): Promise<number | null>;
   /** Starts the core that has ended once more, on the same state, as its supervisor does. */
@@ -110,13 +112,18 @@ async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
     ended ??= end();
     return ended;
   };
+  const gone = () => expect.poll(() => isRunning(instance.pid), { timeout: 15_000 }).toBe(false);
   return {
     origin: instance.origin,
     media,
     request: (path, init) => fetch(`${instance.origin}${API_PREFIX}${path}`, init),
     stop,
+    kill: async () => {
+      if (instance.pid !== undefined) process.kill(instance.pid, "SIGKILL");
+      await gone();
+    },
     ended: async () => {
-      await expect.poll(() => isRunning(instance.pid), { timeout: 15_000 }).toBe(false);
+      await gone();
       return (await instance.stop()).exitCode;
     },
     startAgain: async () => {
@@ -125,7 +132,7 @@ async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
   };
 }
 
-function isRunning(pid: number | undefined): boolean {
+export function isRunning(pid: number | undefined): boolean {
   if (pid === undefined) return false;
   try {
     process.kill(pid, 0);
