@@ -37,28 +37,44 @@ function setup(callsFor: () => (rootId: string) => FsCalls) {
   };
 }
 
-describe.each(MODES)("a job on real folders whose worker is killed ($calls calls)", ({ fsFor }) => {
+/** Kills per test, each with two jobs on a real disk: enough to be quick, few enough for a short limit. */
+const KILLS_PER_TEST = 6;
+
+describe.each(MODES)("a job on real folders whose worker is killed ($calls calls)", async ({ fsFor }) => {
   for (const killed of KILL_CASES) {
     const { name, operations, caseSensitive: _, ...options } = killed;
-    it(`ends the same after a resume, and loses nothing in a retry: ${name}`, async () => {
-      const plain = setup(fsFor);
-      const whole = new KillableJob(plain, [...operations], options);
-      expect(await whole.run()).toMatchObject({ status: "succeeded" });
-      const expected = await filesOf(plain);
-      plain.remove();
-      for (const kill of killsOf(whole.changes)) {
-        const env = setup(fsFor);
-        const job = new KillableJob(env, [...operations], options);
-        await job.run(kill);
-        const outcome = await job.run();
-        expect([kill, outcome?.status, outcome]).toMatchObject([kill, "succeeded", {}]);
-        expect([kill, await filesOf(env)]).toEqual([kill, expected]);
-        env.remove();
-        const retried = setup(fsFor);
-        await expectRetried(retried, killed, expected, kill);
-        retried.remove();
+    // The undisturbed run says which changes there are to be killed at.
+    const plain = setup(fsFor);
+    const whole = new KillableJob(plain, [...operations], options);
+    const undisturbed = await whole.run();
+    const expected = await filesOf(plain);
+    plain.remove();
+    const kills = killsOf(whole.changes);
+
+    describe(name, () => {
+      it("succeeds undisturbed", () => {
+        expect(undisturbed).toMatchObject({ status: "succeeded" });
+        expect(kills.length).toBeGreaterThan(0);
+      });
+
+      for (let first = 0; first < kills.length; first += KILLS_PER_TEST) {
+        const group = kills.slice(first, first + KILLS_PER_TEST);
+        const numbers = `${first + 1} to ${first + group.length} of ${kills.length}`;
+        it(`ends the same after a resume, and loses nothing in a retry: kills ${numbers}`, async () => {
+          for (const kill of group) {
+            const env = setup(fsFor);
+            const job = new KillableJob(env, [...operations], options);
+            await job.run(kill);
+            const outcome = await job.run();
+            expect([kill, outcome?.status, outcome]).toMatchObject([kill, "succeeded", {}]);
+            expect([kill, await filesOf(env)]).toEqual([kill, expected]);
+            env.remove();
+            const retried = setup(fsFor);
+            await expectRetried(retried, killed, expected, kill);
+            retried.remove();
+          }
+        }, 10_000);
       }
-      // Up to a hundred jobs on a real disk, each with its own folders.
-    }, 60_000);
+    });
   }
 });
