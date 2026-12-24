@@ -46,7 +46,7 @@ fn plan_job(operations: &str, streams: &str, steps: &str, more: &str) -> String 
 
 fn cleanup_job() -> String {
     format!(
-        r#"{{"kind":"cleanup","id":"cleanup-1","attempt":1,"roots":{ROOTS},"jobs":[{{"jobId":"old","places":[{{"dir":{{"rootId":"media","segments":["out"]}},"deep":false}}],"files":[]}}]}}"#
+        r#"{{"kind":"cleanup","id":"cleanup-1","attempt":1,"roots":{ROOTS},"jobs":[{{"jobId":"old","places":[{{"dir":{{"rootId":"media","segments":["out"]}},"deep":false}}],"files":[{{"rootId":"media","segments":["left",".fdash-partial-old-4"]}}]}}]}}"#
     )
 }
 
@@ -164,13 +164,17 @@ fn removes_partial_files_of_interrupted_jobs_in_a_cleanup_job() {
     let media = Arc::clone(&supervisor.media);
     media
         .seed_file("/out/.fdash-partial-old-3", "half")
-        .seed_file("/out/.fdash-partial-other-3", "keep");
+        .seed_file("/out/.fdash-partial-other-3", "keep")
+        .seed_file("/left/.fdash-partial-old-4", "known")
+        .seed_file("/left/.fdash-partial-old-5", "keep");
     supervisor.send(&start_job(&cleanup_job()));
     let (messages, exit) = supervisor.end();
     assert_eq!(types_of(&messages), ["ready", "log", "result"]);
     let fields = |name| field(&messages[1], &["fields", name]).cloned();
     assert_eq!(fields("interruptedJobId"), Some("old".into()));
-    assert_eq!(fields("removed"), Some(1.into()));
+    assert_eq!(fields("removed"), Some(2.into()));
+    assert!(!media.exists("/left/.fdash-partial-old-4"));
+    assert!(media.exists("/left/.fdash-partial-old-5"));
     assert_eq!(result_of(&messages), ("succeeded", None));
     let folder = test_path("/media/out");
     let left = media.list(&folder, &ListOptions::default()).unwrap();

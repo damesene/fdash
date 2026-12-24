@@ -3,11 +3,15 @@
 use std::sync::Arc;
 
 use fdash_adapters::process::{
-    PartialFilePlace, RemovedPartials, partial_file_places, remove_partial_files,
+    PartialFilePlace, RemovedPartials, partial_file_places, remove_exact_partial_files,
+    remove_partial_files,
 };
 use fdash_application::ports::{BlockingRoots, BlockingVfs, RenameOptions};
 use fdash_application::testing::{FakeClock, InMemoryRootRegistry, InMemoryVfs, test_path};
-use fdash_domain::{DomainError, JobId, NameCharset, NameRules, Operation, RootId, VfsPath};
+use fdash_domain::{
+    DomainError, JobId, NameCharset, NameRules, Operation, PluginOperation, RootId,
+    VfsPath,
+};
 
 use super::harness::plan_job;
 
@@ -23,7 +27,7 @@ fn place(dir: &str, deep: bool) -> PartialFilePlace {
 fn remove(media: &Arc<InMemoryVfs>, places: &[PartialFilePlace]) -> RemovedPartials {
     let roots = InMemoryRootRegistry::new([Arc::clone(media)]);
     let job = JobId::parse("job-1").expect("an id");
-    remove_partial_files(&roots, &job, places)
+    remove_partial_files(&roots, &job, places, None)
 }
 
 const fn removed(removed: usize) -> RemovedPartials {
@@ -136,7 +140,7 @@ impl BlockingRoots for Unreadable {
 fn a_folder_that_cannot_be_read_and_a_file_that_cannot_be_removed_are_told() {
     let roots = Unreadable(InMemoryRootRegistry::new([Arc::new(memory())]));
     let job = JobId::parse("job-1").expect("an id");
-    let left = remove_partial_files(&roots, &job, &[place("/usb/out", false)]);
+    let left = remove_partial_files(&roots, &job, &[place("/usb/out", false)], None);
     let complete = false;
     let removed = 0;
     assert_eq!(left, RemovedPartials { removed, complete });
@@ -156,4 +160,75 @@ fn every_page_of_the_listing_of_a_folder_is_searched() {
         .seed_file("/up/.fdash-partial-job-1-0", "half")
         .seed_file("/up/z/.fdash-partial-job-1-0", "half");
     assert_eq!(remove(&media, &[place("/media/up", true)]), removed(2));
+}
+
+#[test]
+fn the_outputs_of_a_plugin_operation_are_searched_like_copied_folders() {
+    let operation = Operation::Plugin(PluginOperation {
+        plugin_id: "packer".to_owned(),
+        operation_id: "pack".to_owned(),
+        input: fdash_json::Json::Null,
+        inputs: Vec::new(),
+        declared_outputs: vec![test_path("/media/out/a.zip")],
+    });
+    let places = partial_file_places(&plan_job("job-1", vec![operation]));
+    let expected = [place("/media/out", false), place("/media/out/a.zip", true)];
+    assert_eq!(places, expected);
+}
+
+#[test]
+fn a_search_ends_at_its_limit_and_says_so() {
+    let media = Arc::new(memory());
+    media
+        .seed_file("/out/a", "x")
+        .seed_file("/out/b", "x")
+        .seed_file("/out/c/.fdash-partial-job-1-1", "x");
+    let roots = InMemoryRootRegistry::new([Arc::clone(&media)]);
+    let job = JobId::parse("job-1").expect("an id");
+    let places = [place("/media/out", true)];
+    let found = remove_partial_files(&roots, &job, &places, Some(3));
+    let complete = false;
+    let nothing = RemovedPartials {
+        removed: 0,
+        complete,
+    };
+    assert_eq!(found, nothing);
+    assert_eq!(
+        remove_partial_files(&roots, &job, &places, Some(4)),
+        removed(1)
+    );
+}
+
+#[test]
+fn known_files_are_removed_without_a_search() {
+    let media = Arc::new(memory());
+    media
+        .seed_file("/out/.fdash-partial-job-1-1", "x")
+        .seed_file("/out/.fdash-partial-job-1-2", "not named")
+        .seed_file("/out/.fdash-partial-job-2-1", "other job")
+        .seed_file("/out/keep.txt", "k")
+        .seed_file("/file", "f")
+        .seed_dir("/out/.fdash-partial-job-1-3");
+    let roots = InMemoryRootRegistry::new([Arc::clone(&media)]);
+    let job = JobId::parse("job-1").expect("an id");
+    let files = [
+        "/media/out/.fdash-partial-job-1-1",
+        "/media/out/.fdash-partial-job-2-1",
+        "/media/out/.fdash-partial-job-1-3",
+        "/media/out/.fdash-partial-job-1-4",
+        "/media/out/keep.txt",
+        "/media/file/.fdash-partial-job-1-1",
+    ];
+    let done = remove_exact_partial_files(&roots, &job, &files.map(test_path));
+    assert_eq!(done, removed(1));
+    for kept in [
+        "/out/.fdash-partial-job-1-2",
+        "/out/.fdash-partial-job-2-1",
+        "/out/.fdash-partial-job-1-3",
+        "/out/keep.txt",
+    ] {
+        assert!(media.exists(kept), "{kept}");
+    }
+    let away = [test_path("/usb/.fdash-partial-job-1-1")];
+    assert!(!remove_exact_partial_files(&roots, &job, &away).complete);
 }
