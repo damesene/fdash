@@ -85,8 +85,10 @@ cargo it says that it checked nothing. CI runs it on Linux and Windows with `--a
 that need no compiler are in `tooling/architecture/src/rust-workspace.ts` and run in the unit suite.
 
 Unit tests stand in the file they test, in `#[cfg(test)] mod tests`. What both cores must agree on is
-in `rust/vectors/*.json`: TypeScript writes inputs and results with `pnpm gen:rust-contracts`, a test
-fails when they are stale, and a Rust test replays them. Never edit a vector by hand.
+in `rust/vectors/`, one JSON list per line: TypeScript writes inputs and results with `pnpm gen:rust-contracts`, a test
+fails when they are stale, and a Rust test replays them. Never edit a vector by hand. For a thorough
+run, `pnpm gen:rust-contracts 2000` makes many more values per schema; generate again without the number
+before committing.
 
 ## End-to-end tests in parallel
 

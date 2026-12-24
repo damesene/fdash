@@ -39,6 +39,10 @@ that is not in this list is a bug.
    schema. In Rust the response types are generated from the same schemas; debug builds and tests
    validate, and `FDASH_VALIDATE_RESPONSES=1` turns it on. The comparison reports both, and compares
    the figure with validation on with Node first.
+8. **Limits of the JSON reader.** JSON nested deeper than 512 levels is refused as invalid; Node has no
+   limit of its own, and in Rust a deep value could exhaust the stack. A key `__proto__` is dropped
+   when a text is read. In the texts of issues a lone surrogate is U+FFFD, and a URL with a
+   lone surrogate is refused where `z.url()` accepts it.
 
 ## Alternatives considered
 

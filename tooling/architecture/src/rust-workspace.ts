@@ -27,8 +27,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
     development: ["proptest", "serde_json"],
   }),
   crate("contracts", {
-    thirdParty: ["regress", "ryu-js", "serde", "serde_json"],
-    development: ["proptest"],
+    thirdParty: ["regress", "ryu-js", "url"],
   }),
   crate("application", {
     workspace: ["domain"],

@@ -627,6 +627,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
 
+  tooling/rust-codegen:
+    dependencies:
+      '@fdash-app/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+
   tooling/wit-codegen: {}
 
 packages:

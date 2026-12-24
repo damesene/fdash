@@ -1,0 +1,183 @@
+["PluginRpcCancelParamsSchema",{"id":590038564}]
+["PluginRpcCancelParamsSchema",{"id":3337794420}]
+["PluginRpcCancelParamsSchema",{"id":558924111}]
+["PluginRpcCancelParamsSchema",{"id":3558896731}]
+["PluginRpcCancelParamsSchema",{"id":4294967295}]
+["PluginRpcCancelParamsSchema",{"id":347725570}]
+["PluginRpcCancelParamsSchema",{"id":3518459231}]
+["PluginRpcCancelParamsSchema",{"id":"x"},null,[["id","Invalid input: expected number, received string"]]]
+["PluginRpcCancelParamsSchema",{"id":1312452050}]
+["PluginRpcCancelParamsSchema",{"id":67546910}]
+["PluginRpcCancelParamsSchema",{"another":1,"id":2974169515},{"id":2974169515}]
+["PluginRpcCancelParamsSchema",{"id":"\udc80"},null,[["id","Invalid input: expected number, received string"]]]
+["PluginRpcCancelParamsSchema",{"id":2168936060}]
+["PluginRpcCancelParamsSchema",{"id":4001690754}]
+["PluginRpcCancelParamsSchema",{"id":1424611824,"another":1},{"id":1424611824}]
+["PluginRpcCancelParamsSchema",{},null,[["id","Invalid input: expected number, received undefined"]]]
+["PluginRpcCancelParamsSchema",{"id":2179061991}]
+["PluginRpcCancelParamsSchema",{"id":2008771572}]
+["PluginRpcCancelParamsSchema",{"id":3816651181}]
+["PluginRpcCancelParamsSchema",{"id":0}]
+["PluginRpcCancelParamsSchema",{"id":614632722}]
+["PluginRpcCancelParamsSchema",{"id":2485180168}]
+["PluginRpcCancelParamsSchema",{"id":215512763}]
+["PluginRpcCancelParamsSchema",{"id":-1,"another":1},null,[["id","Too small: expected number to be >=0"]]]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":4294967295,"error":{"code":-395,"message":"\n0 ﻿","data":""}}]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":2540090412,"error":{"message":"","code":4531301035290}},{"jsonrpc":"2.0","id":2540090412,"error":{"code":4531301035290,"message":""}}]
+["PluginRpcFailureSchema",{"error":[null],"id":3579717158,"jsonrpc":"2.0"},null,[["error","Invalid input: expected object, received array"]]]
+["PluginRpcFailureSchema",{"error":{"code":-56,"message":"\u0000-\u0000😀/"},"id":null,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":null,"error":{"code":-56,"message":"\u0000-\u0000😀/"}}]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":1617646450,"error":{"code":262619002634173,"message":" 0é"}}]
+["PluginRpcFailureSchema",{"error":{"data":{"x":1},"message":"","code":199316265368954},"id":4294967295,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":4294967295,"error":{"code":199316265368954,"message":"","data":{"x":1}}}]
+["PluginRpcFailureSchema",{"error":{"code":36443879,"message":"  Z"},"id":null,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":null,"error":{"code":36443879,"message":"  Z"}}]
+["PluginRpcFailureSchema",{"id":4294967295},null,[["jsonrpc","Invalid input: expected \"2.0\""],["error","Invalid input: expected object, received undefined"]]]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":3651904161,"error":{"code":29293,"message":"a/a0Z"}}]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":4294967296,"error":{}},null,[["id","Too big: expected number to be <=4294967295"],["error.code","Invalid input: expected number, received undefined"],["error.message","Invalid input: expected string, received undefined"]]]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":null,"error":{"code":3648871197,"message":"😀\n-\ud800","data":9007199254740992}}]
+["PluginRpcFailureSchema",{},null,[["jsonrpc","Invalid input: expected \"2.0\""],["id","Invalid input: expected number, received undefined"],["error","Invalid input: expected object, received undefined"]]]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":3143517773,"error":{"code":1179359898,"message":"é"}}]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":714328007,"error":{"code":204098500,"message":"","data":true}}]
+["PluginRpcFailureSchema",{"error":{"code":194234716,"message":"😀Zé﻿\ud800a","data":-1},"id":4294967296,"jsonrpc":"2.0"},null,[["id","Too big: expected number to be <=4294967295"]]]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":2261221709,"error":{"code":346973,"message":"","data":"😀"}}]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":4294967295,"error":{"data":"7","message":"","code":2028224}},{"jsonrpc":"2.0","id":4294967295,"error":{"code":2028224,"message":"","data":"7"}}]
+["PluginRpcFailureSchema",{"error":{"data":{"x":1},"message":"中\\-a\ud800","code":57230437},"id":null,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":null,"error":{"code":57230437,"message":"中\\-a\ud800","data":{"x":1}}}]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":897742977,"error":{"message":"\u0000\udc80 ","data":true}},null,[["error.code","Invalid input: expected number, received undefined"]]]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":0,"error":{"code":1639562929362,"message":9007199254740992}},null,[["error.message","Invalid input: expected string, received number"]]]
+["PluginRpcFailureSchema",{"error":{"code":2374652,"message":"  ","data":true},"id":null,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":null,"error":{"code":2374652,"message":"  ","data":true}}]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":"","error":{"code":15812,"message":"0","data":{"x":1}}},null,[["id","Invalid input: expected number, received string"]]]
+["PluginRpcFailureSchema",{"error":{"code":-151,"message":" ","x-other":1e+300,"another":1},"id":2140363866,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":2140363866,"error":{"code":-151,"message":" "}}]
+["PluginRpcFailureSchema",{"jsonrpc":"2.0","id":null,"error":{"code":-209,"message":"00- 0","data":0}}]
+["PluginRpcIdSchema",0]
+["PluginRpcIdSchema",3075705525]
+["PluginRpcIdSchema",3472197811]
+["PluginRpcIdSchema",4294967295]
+["PluginRpcIdSchema",2051572749]
+["PluginRpcIdSchema","😀",null,[["","Invalid input: expected number, received string"]]]
+["PluginRpcIdSchema",616500469]
+["PluginRpcIdSchema",1534065658]
+["PluginRpcIdSchema",3063297977]
+["PluginRpcIdSchema",1866725030]
+["PluginRpcIdSchema",9007199254740992,null,[["","Too big: expected int to be <=9007199254740991"],["","Too big: expected number to be <=4294967295"]]]
+["PluginRpcIdSchema",3581953132]
+["PluginRpcIdSchema",3952336358]
+["PluginRpcIdSchema",3470694307]
+["PluginRpcIdSchema",1]
+["PluginRpcIdSchema",3484637346]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":1585359424,"method":"-aa/","params":{"﻿\udcff":-1,"\ud800/éé":-1}}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":65788602,"result":0}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":4294967295.5,"result":1.5},null,[["","Invalid input"]]]
+["PluginRpcMessageSchema",-1,null,[["","Invalid input"]]]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","method":"\udcff","params":{"- aa":"😀","Z":false,"/😀":1e+300}}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":149150041,"method":"\"Z﻿中","params":{"/":9007199254740992}}]
+["PluginRpcMessageSchema",{"result":0,"id":2389483650},null,[["","Invalid input"]]]
+["PluginRpcMessageSchema",{"another":1,"params":{},"method":"﻿中﻿😀﻿\" 0 \udc80é﻿0aa\n\n/\u0000\u0000\\é Z\"a\ud800 Z- Z\\\u00000a\udcff\" Zé0\"\" -\"\ud800a\"-\u0000éZ/\udc80é/éZ﻿Z\n-\udcff/a \n\udcff\na中-﻿éé﻿\udcff\n \u0000Z\n0é 0/\udcff﻿\n/0﻿\ud800\\中 \udcff\udcff\ud8000Z﻿ a\udcffé/Z\udcffZ\ud800é\\ \"\u0000﻿\ud800","id":"\udc80","jsonrpc":"2.0"},null,[["method","Too big: expected string to have <=128 characters"]]]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":177970419,"error":{"code":-646,"message":"ZZa0","data":{}}}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":1351743624,"result":"\udc80"}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":1884064042,"result":""}]
+["PluginRpcMessageSchema",true,null,[["","Invalid input"]]]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":3882836332,"method":"a-a-aZ","params":{"\u0000-Z\ud800":1.5}}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":1800591287,"error":{"data":"","message":"Z-00-Z","code":4233651246585}},{"jsonrpc":"2.0","id":1800591287,"error":{"code":4233651246585,"message":"Z-00-Z","data":""}}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","params":{"\\//éa😀":"7","":1.5," ":false}},null,[["","Invalid input"]]]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":1932294062,"error":{"code":2081520150,"message":" - /-"}}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":0,"error":{"data":-1,"message":"\n","code":20231277198648}},{"jsonrpc":"2.0","id":0,"error":{"code":20231277198648,"message":"\n","data":-1}}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":null,"error":{"data":1e+300,"message":"-Z 0-","code":9668}},{"jsonrpc":"2.0","id":null,"error":{"code":9668,"message":"-Z 0-","data":1e+300}}]
+["PluginRpcMessageSchema","7",null,[["","Invalid input"]]]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":3085350661,"error":{"message":"\n\u0000/","code":70334370562048}},{"jsonrpc":"2.0","id":3085350661,"error":{"code":70334370562048,"message":"\n\u0000/"}}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","method":"0","params":{"/":-9007199254740992," ":1.5,"Z/0/a":[null]}}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":913534891,"error":{"code":50799,"message":"\"","data":9007199254740992}}]
+["PluginRpcMessageSchema",{"jsonrpc":"2.0","id":1712640907,"params":{"\n/a\n\"/":"\udc80","Z0":{},"0-0Z0":{}}},null,[["","Invalid input"]]]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","method":"😀","params":{"-":[null]," 中é﻿":false}}]
+["PluginRpcNotificationSchema",{"params":{"\udcffaZ":-9007199254740992,"a ZZ":[null]},"method":"Z😀 中","jsonrpc":"2.0"},{"jsonrpc":"2.0","method":"Z😀 中","params":{"\udcffaZ":-9007199254740992,"a ZZ":[null]}}]
+["PluginRpcNotificationSchema",{"params":{"\udcffé ":true},"jsonrpc":"2.0"},null,[["method","Invalid input: expected string, received undefined"]]]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","params":{}},null,[["method","Invalid input: expected string, received undefined"]]]
+["PluginRpcNotificationSchema",{"params":{"":1e+300},"method":"\n﻿\"Z","jsonrpc":"2.0"},{"jsonrpc":"2.0","method":"\n﻿\"Z","params":{"":1e+300}}]
+["PluginRpcNotificationSchema",{"another":1,"params":{" 0":{}},"method":" 0","jsonrpc":"2.0"},{"jsonrpc":"2.0","method":" 0","params":{" 0":{}}}]
+["PluginRpcNotificationSchema",{},null,[["jsonrpc","Invalid input: expected \"2.0\""],["method","Invalid input: expected string, received undefined"],["params","Invalid input: expected record, received undefined"]]]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","method":"Z//","params":{"0-0 /-":-1,"é﻿ a中😀":9007199254740992," Z0":"\udc80"}}]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","method":"Z-/","params":{"😀 -0\n":null}}]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","method":"0-0/a","params":{"0":null}}]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","method":"Z\udc80\\é- Z \ud800\"\udc80/﻿😀/中é é\udcff\udc80\udc800Z\\é中中𐃿a﻿\n \n\"\n  0😀中\"a\n\ud800\ud800/\u0000😀\udcffa0/é\udcff😀é\n\udc80 \udc80\"😀中\n \u0000\ud800\\\"\naZ\nééZ\" 中\ud800 \"a0/\udcff0﻿Z\ud800😀\\Z/éé\udc80 \u0000a\u0000\u0000\ud800é中\udcff﻿\\\udc80😀- /\n﻿\u0000/😀é ﻿/ ","params":"\udc80"},null,[["method","Too big: expected string to have <=128 characters"],["params","Invalid input: expected record, received string"]]]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","method":"-Z//Za","params":9007199254740992,"é\ud800":null},null,[["params","Invalid input: expected record, received number"]]]
+["PluginRpcNotificationSchema",{"params":{},"method":"- ","jsonrpc":"2.0"},{"jsonrpc":"2.0","method":"- ","params":{}}]
+["PluginRpcNotificationSchema",{"params":{"Z-  ":"😀","\u0000":9007199254740992},"method":" -\udcff","jsonrpc":"2.0"},{"jsonrpc":"2.0","method":" -\udcff","params":{"Z-  ":"😀","\u0000":9007199254740992}}]
+["PluginRpcNotificationSchema",{"another":1,"params":{"":1e+300,"\n😀":[]},"method":"","jsonrpc":"2.0"},null,[["method","Too small: expected string to have >=1 characters"]]]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","method":"Z0a/Z","params":{"é ":null}}]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","method":"ZZZ/a","params":{"0 a ":null}}]
+["PluginRpcNotificationSchema",{"params":{" \\":1.5},"method":"é\udc80﻿中﻿\u0000","jsonrpc":"2.0"},{"jsonrpc":"2.0","method":"é\udc80﻿中﻿\u0000","params":{" \\":1.5}}]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","method":{"x":1},"params":{}},null,[["method","Invalid input: expected string, received object"]]]
+["PluginRpcNotificationSchema",1e+300,null,[["","Invalid input: expected object, received number"]]]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","method":"/\udcff\"","params":{}}]
+["PluginRpcNotificationSchema","x",null,[["","Invalid input: expected object, received string"]]]
+["PluginRpcNotificationSchema",{"params":{"\\":[]},"method":"😀﻿\\\n","jsonrpc":"2.0"},{"jsonrpc":"2.0","method":"😀﻿\\\n","params":{"\\":[]}}]
+["PluginRpcNotificationSchema",{"jsonrpc":"2.0","method":"","params":null},null,[["method","Too small: expected string to have >=1 characters"],["params","Invalid input: expected record, received null"]]]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":1188581625,"method":" -/0  a","params":{"/-":"😀","/-Z/a":-1,"0-a ":"😀"}}]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":1455508910,"method":"\né😀\\\u0000\udcff","params":{}}]
+["PluginRpcRequestSchema",{"jsonrpc":false,"id":2976812420,"method":" ","params":{"/ZZ/a":[],"0Z0a-":1.5}},null,[["jsonrpc","Invalid input: expected \"2.0\""]]]
+["PluginRpcRequestSchema",{"id":{},"method":"\n\"\ud800é\n/0 \udcffZ\"\u0000éé\udc80\u0000\udc80-0😀\udc80\"é\\\udcffé-0\ud800\ud800\udc80中\\\\ZZ\"\ud800\"\ud800é-é\udc80-﻿ \"\\ a/\\é0\né-a﻿ ﻿ \udcff-\"a-\u0000😀 -\u0000é\\-\udcff﻿\udc80-\udc80\ud800-ZZZ é/\"﻿\udcff\u0000 é/- \\😀\\中\\\udcff\n\u0000\n \\ 中\"\ud800é\udc80\"- \\\\😀\u0000\udcff﻿","params":{},"another":1},null,[["jsonrpc","Invalid input: expected \"2.0\""],["id","Invalid input: expected number, received object"],["method","Too big: expected string to have <=128 characters"]]]
+["PluginRpcRequestSchema",{"params":{"--":-1,"":{}},"method":"ZZ0//aZ0Z-/Z0a- Z//0//-Z 0-/0 Z-0 ZZ0 //a0 /0/Z-- 0- /0 aZaa 000aa00/-a/Z/  a --////0-Z/-/aaa/00 /-a0aaZ-/Za-aa-0a--/ZZaZ//0Z/00","id":0,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":0,"method":"ZZ0//aZ0Z-/Z0a- Z//0//-Z 0-/0 Z-0 ZZ0 //a0 /0/Z-- 0- /0 aZaa 000aa00/-a/Z/  a --////0-Z/-/aaa/00 /-a0aaZ-/Za-aa-0a--/ZZaZ//0Z/00","params":{"--":-1,"":{}}}]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":322210392,"method":"\u0000   \\","params":{"-":[null],"\\é0":"😀","\udcff":""}}]
+["PluginRpcRequestSchema",{"jsonrpc":null,"id":1807612055,"params":{"0-/":{},"0 /":[null],"":9007199254740992}},null,[["jsonrpc","Invalid input: expected \"2.0\""],["method","Invalid input: expected string, received undefined"]]]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":"😀","method":"é  éé\"﻿\n\n\né0  \" \\ \udcff\ud800\ud8000-a\n﻿😀\n\"-中 中\nZ\ud800é 00\\\" \ud800﻿/ \"a\ud800Z\udcff\"a😀\u0000\"a \n﻿\udcff\udcfféZ \" \"Z\udcffé\udcff\"\udc80a\u0000é\udcffZ\u0000\ud800\n中中😀😀éaé﻿\u0000/ \\\\a\\\udcff \u0000a\\é0Z/\udcfféé/ \n\ud800é\\\u00000\udc80é\udc80Z\\Z"},null,[["id","Invalid input: expected number, received string"],["method","Too big: expected string to have <=128 characters"],["params","Invalid input: expected record, received undefined"]]]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":3684982334,"method":"/Z- ","params":{"😀":null," Z-0":[],"\udc80\udcff":true}}]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":1156079654,"method":"  /- 0","params":{"  --":1.5,"":null}}]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","method":"\ud800 /中 ","params":{"-":null,"-ZZ 0 ":[null],"-//aZ":false}},null,[["id","Invalid input: expected number, received undefined"]]]
+["PluginRpcRequestSchema",{"7":-1,"jsonrpc":"2.0","id":4294967295.5,"method":true,"params":{"😀":"x","/":1.5}},null,[["id","Invalid input: expected int, received number"],["method","Invalid input: expected string, received boolean"]]]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":2785329864,"method":"-","params":{}}]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":686335964,"method":"a -a-","params":{"  😀中\udc80\"":null,"/":0}}]
+["PluginRpcRequestSchema",{"params":{"\udc80﻿é":{"x":1}},"method":"/aé\n ","id":4294967295,"jsonrpc":1e+300},null,[["jsonrpc","Invalid input: expected \"2.0\""]]]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":551841255,"params":"7","x-other":{"x":1},"another":1},null,[["method","Invalid input: expected string, received undefined"],["params","Invalid input: expected record, received string"]]]
+["PluginRpcRequestSchema",{"params":{"中\\ \"中":9007199254740992},"method":"-","id":3056307280,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":3056307280,"method":"-","params":{"中\\ \"中":9007199254740992}}]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","method":"a","params":{"a":1e+300,"ZZZ/":-9007199254740992,"中\u0000":false}},null,[["id","Invalid input: expected number, received undefined"]]]
+["PluginRpcRequestSchema",{"params":{},"method":"中","id":4294967295,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":4294967295,"method":"中","params":{}}]
+["PluginRpcRequestSchema",{"params":{},"method":"﻿😀éa\ud800","id":2975738469,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":2975738469,"method":"﻿😀éa\ud800","params":{}}]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":468188445,"method":"é-\\\n\né\udc80😀 -\udc80a﻿-\"﻿\"\n-😀é\udcff\ud800\"\udc800/\u0000/a a \udcff a中/a\udcff\ud800é0a😀 \\\udc80\udcff \u0000中 \n\ud800 \"/\udcff\udcff😀a \"0😀é 0/😀 \ud800 Z\"\"é0a﻿ \ud800Za \udcffé/\ud800\\\\\"中é 中 \udc80-aé a😀\\\"\u0000\udc80\udc80Z﻿\udcff0\udcff0 😀","params":{"a😀/😀Z":false,"\"é":false}},null,[["method","Too big: expected string to have <=128 characters"]]]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":1275318012,"method":"/Za -","params":{}}]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":3488402003,"method":" -","params":{}}]
+["PluginRpcRequestSchema",{"jsonrpc":"2.0","id":null,"method":true,"params":{}},null,[["id","Invalid input: expected number, received null"],["method","Invalid input: expected string, received boolean"]]]
+["PluginRpcStreamParamsSchema",{"call":2257611670,"stream":3857161955}]
+["PluginRpcStreamParamsSchema",{"call":2205472359,"stream":2961180576}]
+["PluginRpcStreamParamsSchema",{"call":422469839,"stream":111925798}]
+["PluginRpcStreamParamsSchema",{"call":2293433715,"stream":178709211}]
+["PluginRpcStreamParamsSchema",{"call":2401533572,"stream":1866088962}]
+["PluginRpcStreamParamsSchema",{"call":0,"stream":141638214}]
+["PluginRpcStreamParamsSchema",{"call":4294967295,"stream":4172159634}]
+["PluginRpcStreamParamsSchema","7",null,[["","Invalid input: expected object, received string"]]]
+["PluginRpcStreamParamsSchema",{"call":1590342018,"stream":4111840883}]
+["PluginRpcStreamParamsSchema",{"stream":4294967295,"call":1391142259},{"call":1391142259,"stream":4294967295}]
+["PluginRpcStreamParamsSchema",{"call":710789886,"stream":4294967296},null,[["stream","Too big: expected number to be <=4294967295"]]]
+["PluginRpcStreamParamsSchema",{"call":"x"},null,[["call","Invalid input: expected number, received string"],["stream","Invalid input: expected number, received undefined"]]]
+["PluginRpcStreamParamsSchema",{"call":4070400752,"stream":4226628152}]
+["PluginRpcStreamParamsSchema",{"call":2440221628,"stream":3603112016}]
+["PluginRpcStreamParamsSchema",{"stream":2153132944},null,[["call","Invalid input: expected number, received undefined"]]]
+["PluginRpcStreamParamsSchema",{},null,[["call","Invalid input: expected number, received undefined"],["stream","Invalid input: expected number, received undefined"]]]
+["PluginRpcStreamParamsSchema",{"call":0,"stream":4294967295}]
+["PluginRpcStreamParamsSchema",{"call":3874990374,"stream":2194580521}]
+["PluginRpcStreamParamsSchema",{"call":498962059,"stream":1235170382}]
+["PluginRpcStreamParamsSchema",{"call":4294967295.5,"stream":299166688},null,[["call","Invalid input: expected int, received number"]]]
+["PluginRpcStreamParamsSchema",{"call":2387581668,"stream":1539833178}]
+["PluginRpcStreamParamsSchema",{"call":1905078480,"stream":2361213405}]
+["PluginRpcStreamParamsSchema",{"stream":2296201546},null,[["call","Invalid input: expected number, received undefined"]]]
+["PluginRpcStreamParamsSchema",{"call":3404835699,"stream":3972740218}]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":0,"result":1.5}]
+["PluginRpcSuccessSchema",{"id":4294967295,"result":-9007199254740992},null,[["jsonrpc","Invalid input: expected \"2.0\""]]]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":0},null,[["result","Invalid input"]]]
+["PluginRpcSuccessSchema",false,null,[["","Invalid input: expected object, received boolean"]]]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":1221656974,"result":"x"}]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":2060914599,"result":"7"}]
+["PluginRpcSuccessSchema",{"result":{},"id":1652557390,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":1652557390,"result":{}}]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":"","result":true},null,[["id","Invalid input: expected number, received string"]]]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":3026681323,"result":[null]}]
+["PluginRpcSuccessSchema",{"result":"","id":1520643215,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":1520643215,"result":""}]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":4294967295,"result":"x"}]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","result":9007199254740992,"another":1},null,[["id","Invalid input: expected number, received undefined"]]]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":3169722650,"result":null}]
+["PluginRpcSuccessSchema",{"result":1e+300,"id":366243146,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":366243146,"result":1e+300}]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":true,"result":"","another":1},null,[["id","Invalid input: expected number, received boolean"]]]
+["PluginRpcSuccessSchema",{"id":766990510,"jsonrpc":"x"},null,[["jsonrpc","Invalid input: expected \"2.0\""],["result","Invalid input"]]]
+["PluginRpcSuccessSchema",{"result":[],"id":742403120,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":742403120,"result":[]}]
+["PluginRpcSuccessSchema",{"result":{"x":1},"id":4289417892,"jsonrpc":"2.0"},{"jsonrpc":"2.0","id":4289417892,"result":{"x":1}}]
+["PluginRpcSuccessSchema",{"id":283613196,"result":{"x":1}},null,[["jsonrpc","Invalid input: expected \"2.0\""]]]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":2082414901,"result":{"x":1}}]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":2665969973,"result":"x"}]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":866804001,"result":[null]}]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":3198997951,"result":1e+300}]
+["PluginRpcSuccessSchema",{"jsonrpc":"2.0","id":1e+300,"result":[]},null,[["id","Too big: expected int to be <=9007199254740991"],["id","Too big: expected number to be <=4294967295"]]]

@@ -277,7 +277,8 @@ tests are the specification. A difference is a bug unless ADR-0040 lists it.
 - Files, processes, clock, random numbers and environment only through ports; clippy's
   `disallowed_methods` (`rust/clippy.toml`) lists the calls. The one place that implements a port expects
   the lint with a reason (`#[expect(..., reason = "...")]`; `#[allow]` is banned).
-- Text from outside has the length and order JavaScript gives it: UTF-16 units. Numbers are written as
+- Text from outside has the order and positions JavaScript gives it: UTF-16 units (the lengths in schemas
+  are code points, as in zod). Messages are read and written with `Wire` of `fdash-contracts`, never serde. Numbers are written as
   JavaScript writes them.
 - Wire types and schema tables in `contracts/src/generated/` and the vectors in `rust/vectors/` are generated
   (`pnpm gen:rust-contracts`); change the zod schema or the TypeScript code, never the output.

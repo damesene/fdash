@@ -27,7 +27,7 @@ Everything is in `rust/`, so TypeScript tools ignore one folder.
 | Crate               | Node counterpart             | May depend on (workspace)                                       | Third party                                                                                                          |
 | ------------------- | ---------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `fdash-domain`      | `domain`                     | nothing                                                         | `thiserror`, `unicode-normalization`                                                                                 |
-| `fdash-contracts`   | `contracts`                  | nothing                                                         | `serde`, `serde_json`, `regress`, `ryu-js`                                                                           |
+| `fdash-contracts`   | `contracts`                  | nothing                                                         | `regress`, `ryu-js`, `url`                                                                                           |
 | `fdash-application` | `application`                | domain                                                          | `async-trait`, `futures-util`, `tokio` with the feature `sync` only                                                  |
 | `fdash-core-api`    | `core-api`                   | domain, application, contracts                                  | `serde_json`, `futures-util`                                                                                         |
 | `fdash-os`          | none (ADR-0040, 6)           | nothing                                                         | `rustix`, `windows-sys`, `libc`                                                                                      |
@@ -84,27 +84,39 @@ manner of `tooling/wit-codegen`), with committed output in `rust/crates/contract
 | Own generator from zod definitions    | 302 schemas give 453 types in 4,282 lines; they compile and round trip. Of 7,780 valid values 7,709 came back equal, 65 without their defaults, 6 wrong (all `PluginRpcMessageSchema`)       | **chosen** |
 | Types by hand                         | Not tried. About 7,900 lines of contracts that change with every feature, and nothing that proves them equal                                                                                 | no         |
 
-The generator emits for each schema a serde type and a static table that describes the schema. The
-contracts use about 20 zod constructs and no refinements or transforms; the generator fails on
-one it does not know. Written by hand: the JSON-RPC envelope, and the field named `*`.
+The generator emits for each schema a type and a static table that describes the schema. The contracts
+use about 20 zod constructs and no refinements or transforms; the generator fails on one it does not know.
+Nothing in a message is written by hand, so a new protocol version is a run of the generator (tried with
+the worker protocol 11 of `perf/fs-calls`).
 
-**Order at each boundary:** parse the JSON, validate the value against the table, then make the type
-from it. The validator produces zod's issues (path, message, order), so the wire keeps
-`details.issues[{path, message}]`. **(probe)** An interpreter of about 70 lines gave the same verdict for
-27,931 of 27,960 values and an identical issue list for 27,494 (98.3 %). The rest has known causes: custom
-messages that the probe did not carry over, a required value of unknown type, and unions where only one
-branch matches so far. The acceptance limit is 100 % of the vectors.
+**Order at each boundary:** parse the JSON, check the value against the table, then make the type from
+it. The check gives zod's issues (path, message, order), so the wire keeps
+`details.issues[{path, message}]`. The probe reached 98.3 % equal issue lists; the acceptance limit is
+100 % of the vectors, and the crate meets it.
+
+**No serde for messages** (a change made in step 2). The first plan was serde types over `serde_json`. The
+crate has its own JSON value, reader and writer (`json/`, about 450 lines) and a small trait `Wire` with
+two generic writers (text, value) instead, because:
+
+- `serde_json` neither reads nor writes a lone surrogate (`"\udc80"`), which a peer may send in any
+  text and Node passes on. `deserialize_bytes` reads it, but there is no way to write it;
+- the difference between a missing field, `null` and a default, unions told apart by `true` and
+  `false`, and constants need hand-written serde code for each case;
+- one table serves the check of requests and, when switched on, of responses, without a second model.
+
+The types are plain structs and enums, so nothing outside the crate sees the difference.
 
 To take care of:
 
-- string lengths count UTF-16 units; 5 of about 31 patterns use lookahead, hence `regress`;
-- defaults are filled in by the validator, before the type is made;
-- `serde_json` refuses lone surrogates (`"\udc80"`), which `VfsPath` uses for bytes that are not
-  UTF-8 (ADR-0004). **(probe)** `deserialize_bytes` yields them, so names have their own type
-  `WireText`, holding generalised UTF-8. Writing them back is **(unverified)** and the first thing
-  the foundation solves. A plugin message with a lone surrogate elsewhere must not end the host;
+- string lengths count code points (zod 4.6 does), positions and patterns UTF-16 units; 5 of about 31
+  patterns use lookahead, hence `regress`;
+- defaults are filled in when the type is made, after the check;
+- texts that may hold anything are `WireText`: a `String`, or UTF-16 units when there is a lone
+  surrogate. A text whose pattern allows only ASCII is a `String`. Names that are not UTF-8 do not
+  need this: on the wire they are `{ bytes }` (ADR-0004);
 - integers are `i64` or `u64`; other numbers are `f64` written as JavaScript does (`1703`, not
   `1703.0`);
+- fixed fields (`type`) are written first, so the order of keys can differ from Node's;
 - names are sorted by UTF-16 units, not by bytes, or listings come in another order.
 
 ## 4. Crates
@@ -118,9 +130,10 @@ are neither MIT nor Apache-2.0. For CDLA-Permissive-2.0, a licence for data, thi
 | Async runtime   | `tokio` 1.55.0 (2026-12-20)                                           | What axum and hyper need; server only, never started in a worker                                                                                                                                                                    |                                       |
 | HTTP, WebSocket | `axum` 0.8.9 (2026-04-14) on `hyper` 1.13.1 (2026-12-07)              | Routing and upgrades without owning them. Its WebSocket is `tokio-tungstenite`. `fastwebsockets` has had no release since 2025-01                                                                                                   |                                       |
 | SQLite          | `rusqlite` 0.44.0 (2026-12-10), `bundled`                             | Synchronous like `node:sqlite`; the bundled library is the same on every platform. `sqlx` adds an async layer over one writer                                                                                                       |                                       |
-| JSON            | `serde` 1.0.230, `serde_json` 1.0.157                                 | Standard. `simd-json` and `sonic-rs` only if a profile shows JSON                                                                                                                                                                   |                                       |
+| JSON            | `serde_json` 1.0.157, not for messages (section 3)                    | Standard. `simd-json` and `sonic-rs` only if a profile shows JSON                                                                                                                                                                   |                                       |
 | Patterns        | `regress` 0.12.0 (2026-08-23)                                         | ECMAScript semantics with lookahead, which `regex` lacks                                                                                                                                                                            |                                       |
 | Numbers         | `ryu-js` 1.0.4 (2026-11-22)                                           | Writes numbers as JavaScript does                                                                                                                                                                                                   |                                       |
+| URLs            | `url` 2.5.9 (WHATWG)                                                  | `z.url()` and the network allow-list of plugins read a URL as `fetch` does. `ureq` needs it too. Added in step 2                                                                                                                    |                                       |
 | Errors          | `thiserror` 2.0.24                                                    | Typed errors. No `anyhow`: expected failures are domain errors                                                                                                                                                                      |                                       |
 | Configuration   | `serde-saphyr` 3.1.0 (2026-12-13)                                     | `serde_yaml` is deprecated. With `strict_booleans`, because by default `yes` and `on` are true **(probe)**. It also reads `1_000` as a number, Node as text: refuse it                                                              |                                       |
 | Unix calls      | `rustix` 1.1.7 (2026-12-22)                                           | Safe `openat2`, `statx`, `renameat2`, signals. `cap-std` hides the calls we count, and by its design an absolute link is an escape even into the root **(unverified)**                                                              |                                       |
@@ -254,7 +267,7 @@ these rules from the foundation, on `rust-core` only.
 
 **Three sources of truth**, in the order in which they help:
 
-1. **Vectors.** TypeScript writes inputs and results to `rust/vectors/*.json`, a test keeps them fresh,
+1. **Vectors.** TypeScript writes inputs and results to `rust/vectors/**/*.jsonl`, a test keeps them fresh,
    Rust reads them: contract validation, path parsing and text form, name rules and suggested names,
    numbered names, name filter, plan validation, query decoding, ranges, resume decisions.
 2. **Conformance suite.** `tooling/conformance`, Vitest over HTTP and WebSocket against a started core:
@@ -295,7 +308,8 @@ In this order, each a commit that passes `pnpm check`:
    the architecture test, `cargo-deny` configuration, the AGENTS.md section, `.gitignore` for
    `rust/target`.
 2. **`fdash-contracts` complete:** generator, validator, vectors at 100 %, `WireText` in both
-   directions, the route table (method, path, limits, mutating) of all 63 routes.
+   directions, the route table (method, path, limits, mutating) of all 63 routes, and the functions of
+   the contracts that a core calls. Those only the web client or plugins call are not ported.
 3. **`fdash-domain` complete:** `DomainError`, paths, names, plans, jobs, steps, all services.
 4. **Ports:** every interface of `packages/application/src/ports/` as a trait, plus `BlockingVfs` and
    `TaskSpawner`, with the promises of the TypeScript comments. Async ports use `async-trait`, because
