@@ -31,10 +31,15 @@ pub fn running_processes() -> io::Result<Vec<RunningProcess>> {
     Ok(found)
 }
 
-/// Kills the process group that `pid` leads. Windows has no groups: there only the process ends.
-/// Fails when it is already gone.
-pub fn kill_process_group(pid: u32) -> io::Result<()> {
-    system::kill_process_group(pid)
+/// Kills the process group that `process` leads; on Windows, which has no groups, only the process.
+/// False when it is gone, or when its id belongs to a process with other arguments by now.
+///
+/// The arguments are read again, and the process checked and killed is one and the same: Windows does
+/// both through one handle, Linux through a pidfd. What stays open: a kernel before 6.9 cannot signal a
+/// group through a pidfd. There the group is signalled by its number right after the check, so the
+/// process would have to end, be collected and have its number reused by a new group in between.
+pub fn kill_process_group(process: &RunningProcess) -> io::Result<bool> {
+    system::kill_process_group(process)
 }
 
 /// The memory of a process that is resident now, in bytes; `None` when there is no reading.

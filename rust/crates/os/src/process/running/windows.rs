@@ -30,12 +30,13 @@ const COMMAND_LINE_BYTES: usize = 64 * 1024 + 64;
 const KILLED: u32 = 1;
 
 pub(super) fn running_processes() -> io::Result<Vec<RunningProcess>> {
-    let mut buffer = vec![0_u64; COMMAND_LINE_BYTES / size_of::<u64>()];
+    let mut buffer = command_line_buffer();
     Ok(process_ids()?
         .into_iter()
         // A process of another user has no command line for this one, and one may have ended.
         .filter_map(|pid| {
-            let args = arguments(pid, &mut buffer)?;
+            let process = open(pid, PROCESS_QUERY_LIMITED_INFORMATION).ok()?;
+            let args = arguments(&process, &mut buffer)?;
             Some(RunningProcess { pid, args })
         })
         .collect())
@@ -64,9 +65,12 @@ fn process_ids() -> io::Result<Vec<u32>> {
     Ok(ids)
 }
 
-/// `buffer` is only working space.
-fn arguments(pid: u32, buffer: &mut [u64]) -> Option<Vec<OsString>> {
-    let process = open(pid, PROCESS_QUERY_LIMITED_INFORMATION).ok()?;
+/// Working space of [`arguments`], in units that are aligned for the header.
+fn command_line_buffer() -> Vec<u64> {
+    vec![0; COMMAND_LINE_BYTES / size_of::<u64>()]
+}
+
+fn arguments(process: &OwnedHandle, buffer: &mut [u64]) -> Option<Vec<OsString>> {
     let bytes = u32::try_from(size_of_val(buffer)).ok()?;
     // SAFETY: the handle is open, and the buffer is writable for `bytes`.
     let status = unsafe {
@@ -93,10 +97,21 @@ fn arguments(pid: u32, buffer: &mut [u64]) -> Option<Vec<OsString>> {
     Some(args.iter().map(|arg| OsString::from_wide(arg)).collect())
 }
 
-pub(super) fn kill_process_group(pid: u32) -> io::Result<()> {
-    let process = open(pid, PROCESS_TERMINATE)?;
+pub(super) fn kill_process_group(process: &RunningProcess) -> io::Result<bool> {
+    let access = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE;
+    let handle = match open(process.pid, access) {
+        Ok(handle) => handle,
+        // What the system answers for an id that nobody has.
+        Err(error) if error.kind() == io::ErrorKind::InvalidInput => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    // The open handle keeps the id from being given to another process.
+    if arguments(&handle, &mut command_line_buffer()).as_ref() != Some(&process.args) {
+        return Ok(false);
+    }
     // SAFETY: the handle is open.
-    succeeded(unsafe { TerminateProcess(process.as_raw_handle(), KILLED) })
+    succeeded(unsafe { TerminateProcess(handle.as_raw_handle(), KILLED) })?;
+    Ok(true)
 }
 
 pub(super) fn resident_bytes(pid: u32) -> Option<u64> {
