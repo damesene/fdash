@@ -7,6 +7,9 @@ of `apps/server/src/composition/` and `main.ts` (ADR-0040, [plan](../progress/ru
   `plugin_adapters.rs`), wires the core (`core.rs`, the counterpart of `createCore`) and starts it. It takes
   the environment, the installation and what ends the process from its caller, and opens no port, so the
   desktop app can use it with a transport of its own. An operator's mistake is answered as a text.
+- **The system.** On Windows the core needs Windows 10 version 1709 or Windows Server 2019: listings ask
+  [`NtQueryInformationByName`](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntqueryinformationbyname)
+  for `FileStatInformation`, which exists since then. Before 1703 the core does not start at all.
 - **`run_server`** adds what makes it the server: the HTTP transport, the signals and the exit code (0 after a
   signal, 75 for a restart, 1 for a failed start or end).
 - **`timers.rs`** runs maintenance at the start and every 10 minutes, and looks for idle plugin hosts (30 s) and
