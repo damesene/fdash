@@ -34,7 +34,7 @@ Everything is in `rust/`, so TypeScript tools ignore one folder.
 | `fdash-os`          | none (ADR-0040, 6)           | nothing                                                               | `rustix`, `windows-sys`, `libc`                                                                                                                     |
 | `fdash-adapters`    | `adapters-node`              | domain, application, contracts, core-api (`wire`), json, os           | `async-trait`, `tokio`, `rusqlite`, `serde-saphyr`, `ureq`, `rustls`, `sha2`, `hmac`, `base64`, `uuid`, `flate2`, `semver`, `bytes`, `futures-util` |
 | `fdash-job-runtime` | `job-runtime`                | domain, application, contracts, core-api (`wire`), adapters, json, os | `sha2`                                                                                                                                              |
-| `fdash-server`      | `apps/server`, `apps/worker` | all                                                                   | `axum`, `tokio`, `url`, `futures-util`, `percent-encoding`, `httpdate`                                                                              |
+| `fdash-server`      | `apps/server`, `apps/worker` | all                                                                   | `axum`, `hyper`, `hyper-util`, `tokio`, `url`, `futures-util`, `percent-encoding`, `httpdate`                                                       |
 
 `fdash-json` holds JavaScript's texts and JSON values. Without it the domain, which may not know the
 contracts, would need a second model of the plugin input, error details and form values it carries, and a

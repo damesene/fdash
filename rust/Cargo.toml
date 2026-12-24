@@ -30,6 +30,8 @@ flate2 = "1.1.11"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 hmac = "0.13.0"
 httpdate = "1.0.4"
+hyper = { version = "1.13.1", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "0.1.22", default-features = false, features = ["tokio"] }
 libc = "0.2.192"
 percent-encoding = "2.3.2"
 regress = { version = "0.12.0", features = ["utf16"] }
