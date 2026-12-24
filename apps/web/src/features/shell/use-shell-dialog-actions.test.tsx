@@ -34,10 +34,7 @@ function setup() {
   const options = {
     t: ((key: string) => key) as unknown as TFunction,
     // A save that succeeds at once.
-    save: {
-      mutate: (_patch: unknown, callbacks: { onSuccess: (result: { outcome: string }) => void }) =>
-        callbacks.onSuccess({ outcome: "saved" }),
-    } as unknown as Options["save"],
+    save: (_patch, callbacks) => callbacks?.onSuccess?.({ outcome: "saved" }),
     saveDeviceSettings: () => undefined,
     setNotice: () => undefined,
     platform: { pickFiles: async () => [], desktopVersion: undefined },
