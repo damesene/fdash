@@ -32,7 +32,7 @@ impl ParentTransport {
     /// Closes the link and waits until the last message is with the parent (a job's result must reach
     /// it), at most for `limit`. Returns whether everything was written.
     pub fn close_and_wait(&self, limit: Duration) -> bool {
-        self.0.close();
+        self.close();
         self.0.wait_until_written(limit)
     }
 }
@@ -47,6 +47,7 @@ impl MessageTransport for ParentTransport {
     }
 
     fn close(&self) {
-        self.0.close();
+        // This process may end right after, whoever closes the link.
+        self.0.finish();
     }
 }

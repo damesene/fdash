@@ -190,7 +190,7 @@ async code, and the worker, whose job threads wait blocking: streams and events 
 | Windows  | Own `CreateProcessW` with the C runtime's table of handles in `lpReserved2` and a list of inherited handles; fd 3 is an overlapped named pipe, 4 and 5 are synchronous (Node opens them the same way for a child). Each write on fd 3 starts with libuv's 16-byte frame (`1, 0, length, 0` as little-endian `u32`). The tests of the link run today's plugin host under `--permission` this way, with bytes both ways at once |
 
 - **Start.** Explicit environment (`childEnvironment` rules), all other handles closed, no console
-  window on Windows (`CREATE_NO_WINDOW`, as `dev` does since 26750d18). Its own process group, except a
+  window on Windows (the console of the parent, or `CREATE_NO_WINDOW` where it has none). Its own process group, except a
   sandbox, which stays in its worker's. On Windows the child starts suspended, enters its job object
   and is resumed.
 - **Supervision.** Heartbeat 2 s, timeout 15 s, cancel grace 5 s, then SIGTERM, 3 s, SIGKILL to the

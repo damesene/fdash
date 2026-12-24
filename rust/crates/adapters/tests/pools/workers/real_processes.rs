@@ -5,7 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use fdash_adapters::process::{
-    ChildProcessLauncher, OrphanWorkers as _, ProcessWorkerPool, RunningOrphans, WorkerPoolOptions,
+    ChildProcessLauncher, OrphanWorkers as _, ProcessWorkerPool, RunningOrphans, WorkerLimits,
+    WorkerPoolOptions,
 };
 use fdash_application::ports::{
     ExitStatus, LinkEvent, ProcessLauncher as _, ProcessSpec, Program, WorkerEvent,
@@ -54,6 +55,11 @@ async fn a_worker_that_runs_out_of_memory_is_a_crash_without_harm_to_this_proces
             WORKER_PROTOCOL_VERSION.to_string(),
         )],
         orphans: None,
+        // The fixture sends no heartbeats, so on a busy machine it could be taken for silent first.
+        limits: WorkerLimits {
+            heartbeat_timeout: LIMIT,
+            ..WorkerLimits::default()
+        },
         ..options(Arc::new(launcher()), roots, logger)
     });
     let before = resident_bytes(std::process::id()).expect("a reading");
