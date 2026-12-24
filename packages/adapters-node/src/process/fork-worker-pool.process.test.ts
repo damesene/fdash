@@ -148,6 +148,8 @@ function setup(
   const processes: FakeProcess[] = [];
   const specs: ProcessSpec[] = [];
   const killed: number[] = [];
+  /** The worker of job-1 a previous run left; `stuck` does not end when it is killed. */
+  const orphan = { runs: true, stuck: false };
   const launcher: ProcessLauncher = {
     spawn: (spec) => {
       specs.push(spec);
@@ -182,8 +184,11 @@ function setup(
     cancelGraceMs: 5_000,
     killGraceMs: 3_000,
     verifyCrossDeviceMoveWithChecksum: false,
-    findOrphans: async (ids) => (ids.has("job-1") ? [111] : []),
-    killPid: (pid) => killed.push(pid),
+    findOrphans: async (ids) => (ids.has("job-1") && orphan.runs ? [111] : []),
+    killPid: (pid) => {
+      killed.push(pid);
+      orphan.runs = orphan.stuck;
+    },
   });
   const plan = createPlan({
     id: "job-1" as PlanId,
@@ -204,7 +209,7 @@ function setup(
     process.worker.onMessage((message) => received.push(message));
     return { handle, process, received };
   };
-  return { pool, timers, specs, events, started, media, job, killed, logger };
+  return { pool, timers, specs, events, started, media, job, killed, logger, orphan };
 }
 
 const partial = toPathDto(p("/media/out/.fdash-partial-job-1-1"));
@@ -551,6 +556,24 @@ describe("ForkWorkerPool", () => {
     expect(stopped).toBe(true);
   });
 
+  it("gives up a worker that is still there after it was killed, so a restart goes on", async () => {
+    const { started, timers } = setup();
+    const { handle, process } = started();
+    process.stuck = true;
+    let ended: boolean | undefined;
+    const stopping = handle.stop().then((answer) => {
+      ended = answer;
+    });
+    timers.advance(2_000);
+    expect(process.signals).toEqual(["SIGKILL"]);
+    timers.advance(2_999);
+    await settle();
+    expect(ended).toBeUndefined();
+    timers.advance(1);
+    await stopping;
+    expect(ended).toBe(false);
+  });
+
   it("escalates a cancel: message, SIGTERM after the grace period, SIGKILL after another", async () => {
     const { started, timers, events } = setup();
     const { process, handle, received } = started();
@@ -666,6 +689,29 @@ describe("ForkWorkerPool", () => {
       await Promise.all([other.kill(), same.kill()]);
     },
   );
+
+  it("starts no worker beside one of a previous run that does not end when it is killed", async () => {
+    const { pool, job, killed, specs, events, orphan, timers, logger } = setup();
+    orphan.stuck = true;
+    await pool.cleanupOrphans([job]);
+    cleanupProcess(specs).exit(0);
+    await pool.cleanupDone();
+    unwrap(pool.start({ job, recordedSteps: NO_RECORDED_STEPS }, (event) => events.push(event)));
+    for (let second = 0; second < 10; second += 1) {
+      await settle();
+      timers.advance(1_000);
+    }
+    await settle();
+    expect(specs).toHaveLength(1);
+    expect(events).toMatchObject([{ type: "progress", progress: { waiting: true } }]);
+    expect(logger.records.filter(({ message }) => message.includes("which does not end"))).toHaveLength(1);
+    expect(new Set(killed)).toEqual(new Set([111]));
+    orphan.runs = false;
+    timers.advance(1_000);
+    await settle();
+    expect(specs).toHaveLength(2);
+    expect(specs[1]?.args).toEqual([`${WORKER_JOB_ARG}job-1`]);
+  });
 
   it("starts no cleanup for files left in a root that is no longer configured", async () => {
     const { pool, job, specs } = setup();

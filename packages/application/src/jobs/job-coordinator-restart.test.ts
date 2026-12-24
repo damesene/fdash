@@ -44,8 +44,7 @@ function copyJob(root: string): Job {
   });
 }
 
-function setup() {
-  const jobs = new InMemoryJobRepository();
+function setup(jobs = new InMemoryJobRepository()) {
   const pool = new FakeWorkerPool();
   const events = new RecordingEventPublisher();
   const coordinator = new JobCoordinator({
@@ -113,6 +112,32 @@ describe("JobCoordinator during a restart (brief 8.4)", () => {
     // The next start removes the temporary files the worker could not.
     expect(unwrap(await jobs.leftFiles())).toEqual([{ jobId: running.id, files: leftFiles }]);
     expect(coordinator.runningJobs()).toBe(0);
+  });
+
+  it("leaves a job whose worker cannot be ended to the next start, and goes on", async () => {
+    const { coordinator, pool, status, jobs } = setup();
+    const stuck = copyJob("media");
+    unwrap(await coordinator.submit(stuck));
+    const worker = pool.workerFor(stuck.id);
+    const intent = { source: { kind: "file", size: 1, mtimeMs: 1 }, lookalike: true, copied: true } as const;
+    const [source, target] = [testPath("/media/a"), testPath("/media/b")];
+    const step = { operationIndex: 0, ref: stepRef(0, []), source, target, intent };
+    if (worker !== undefined) {
+      worker.stuck = true;
+      worker.lastEvents = [{ type: "stepsIntended", batch: 3, steps: [step] }];
+    }
+    await coordinator.interruptRunning();
+    expect(coordinator.runningJobs()).toBe(0);
+    // What it still said is stored and answered as for any other.
+    expect(worker?.recordedBatches).toEqual([3]);
+    const { steps } = unwrap(await jobs.recordedSteps(stuck.id, { limit: 10 }));
+    expect(steps).toMatchObject([{ ref: "0:", status: "started", intent }]);
+    // Not settled: the next start looks for the worker of a job that was running.
+    expect(await status(stuck.id)).toBe("running");
+    const next = setup(jobs);
+    await next.coordinator.start();
+    expect(next.pool.orphanCleanups.flat().map((job) => job.id)).toEqual([stuck.id]);
+    expect(await status(stuck.id)).toBe("interrupted");
   });
 
   it("stores what a stopping worker still records, in order, and answers it", async () => {

@@ -46,6 +46,8 @@ export interface FsPluginPackageManagerOptions {
   readonly clock: Clock;
   readonly logger: Logger;
   readonly limits?: PluginPackageLimits;
+  /** Moves a confirmed package to the pending area; `renameWithRetry` by default (tests replace it). */
+  readonly rename?: (from: string, to: string) => Promise<void>;
 }
 
 /** What `.staging/<token>/staged.json` remembers until the owner confirms. */
@@ -69,10 +71,22 @@ export class FsPluginPackageManager implements PluginPackageManager {
   readonly changeEffect: PluginChangeEffect = "afterRestart";
   readonly #options: FsPluginPackageManagerOptions;
   readonly #limits: PluginPackageLimits;
+  /** The last operation at the staged and the pending packages ({@link #alone}). */
+  #last: Promise<unknown> = Promise.resolve();
 
   constructor(options: FsPluginPackageManagerOptions) {
     this.#options = options;
     this.#limits = options.limits ?? PLUGIN_PACKAGE_LIMITS;
+  }
+
+  /**
+   * Runs one operation after the other: of two confirmations of one package at once, the second
+   * would remove what the first has just moved.
+   */
+  #alone<T>(run: () => Promise<T>): Promise<T> {
+    const result = this.#last.then(run, run);
+    this.#last = result;
+    return result;
   }
 
   get #stagingDir(): string {
@@ -84,7 +98,7 @@ export class FsPluginPackageManager implements PluginPackageManager {
   }
 
   async stageInstall(upload: PluginPackageUpload): Promise<Result<StagedPluginPackage, DomainError>> {
-    await this.#sweepExpired();
+    await this.#alone(() => this.#sweepExpired());
     const token = randomBytes(24).toString("base64url");
     const folder = join(this.#stagingDir, token);
     try {
@@ -146,7 +160,11 @@ export class FsPluginPackageManager implements PluginPackageManager {
     });
   }
 
-  async commit(token: string): Promise<Result<PendingPluginChange, DomainError>> {
+  commit(token: string): Promise<Result<PendingPluginChange, DomainError>> {
+    return this.#alone(() => this.#commit(token));
+  }
+
+  async #commit(token: string): Promise<Result<PendingPluginChange, DomainError>> {
     const missing = err(domainError("NOT_FOUND", "No staged plugin package with this token"));
     if (!TOKEN_PATTERN.test(token)) return missing;
     const folder = join(this.#stagingDir, token);
@@ -160,19 +178,27 @@ export class FsPluginPackageManager implements PluginPackageManager {
       const target = join(this.#pendingDir, pluginId);
       await rm(target, { recursive: true, force: true });
       await mkdir(target, { recursive: true });
-      await renameWithRetry(join(folder, ...record.data.root), join(target, "package"));
+      const rename = this.#options.rename ?? renameWithRetry;
+      await rename(join(folder, ...record.data.root), join(target, "package"));
       await rm(folder, { recursive: true, force: true });
     } catch (error) {
       return err(ioError("The package could not be staged", error));
     }
     const kind = (await this.#installedVersion(pluginId)) === undefined ? "install" : "upgrade";
     this.#options.logger.info("Plugin change staged", { pluginId, change: kind, version });
-    const pending = await this.listPending();
+    const pending = await readPendingChanges(this.#paths());
     const change = pending.ok ? pending.value.find((found) => found.pluginId === pluginId) : undefined;
     return change === undefined ? ok({ pluginId, change: { kind, version } }) : ok(change);
   }
 
-  async stageRemove(
+  stageRemove(
+    pluginId: string,
+    options: { readonly deleteData: boolean },
+  ): Promise<Result<PendingPluginChange, DomainError>> {
+    return this.#alone(() => this.#stageRemove(pluginId, options));
+  }
+
+  async #stageRemove(
     pluginId: string,
     options: { readonly deleteData: boolean },
   ): Promise<Result<PendingPluginChange, DomainError>> {
@@ -198,7 +224,11 @@ export class FsPluginPackageManager implements PluginPackageManager {
     return ok({ pluginId, change: { kind: "remove" }, deleteData: options.deleteData });
   }
 
-  async cancelPending(pluginId: string): Promise<Result<void, DomainError>> {
+  cancelPending(pluginId: string): Promise<Result<void, DomainError>> {
+    return this.#alone(() => this.#cancelPending(pluginId));
+  }
+
+  async #cancelPending(pluginId: string): Promise<Result<void, DomainError>> {
     const target = join(this.#pendingDir, pluginId);
     if (!PLUGIN_ID_PATTERN.test(pluginId) || !(await isDirectory(target))) {
       return err(domainError("NOT_FOUND", `No pending change of '${pluginId}'`, { pluginId }));
@@ -209,12 +239,14 @@ export class FsPluginPackageManager implements PluginPackageManager {
   }
 
   listPending(): Promise<Result<readonly PendingPluginChange[], DomainError>> {
-    return readPendingChanges(this.#paths());
+    return this.#alone(() => readPendingChanges(this.#paths()));
   }
 
-  async applyPending(): Promise<readonly AppliedPluginChange[]> {
-    await rm(this.#stagingDir, { recursive: true, force: true });
-    return applyPendingChanges(this.#paths());
+  applyPending(): Promise<readonly AppliedPluginChange[]> {
+    return this.#alone(async () => {
+      await rm(this.#stagingDir, { recursive: true, force: true });
+      return applyPendingChanges(this.#paths());
+    });
   }
 
   #paths() {

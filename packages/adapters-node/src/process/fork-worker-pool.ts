@@ -24,6 +24,7 @@ import {
 } from "@fdash-app/domain";
 import { runCleanupWorker } from "./cleanup-worker.ts";
 import { GatedWorker } from "./gated-worker.ts";
+import { LeftoverWorkers } from "./leftover-workers.ts";
 import { type PartialFilePlace, partialFilePlaces } from "./orphan-cleanup.ts";
 import { SupervisedWorker } from "./supervised-worker.ts";
 import { Turns } from "./turns.ts";
@@ -73,12 +74,14 @@ export const WORKER_JOB_ARG = "--fdash-job=";
  */
 export class ForkWorkerPool implements WorkerPool {
   readonly #options: ForkWorkerPoolOptions;
+  readonly #leftovers: LeftoverWorkers;
   /** Until when each job's old partial files are being removed after a start (P-8). */
   readonly #cleanups = new Map<string, Promise<unknown>>();
   readonly #searches = new Turns(MAX_SECOND_SEARCHES);
 
   constructor(options: ForkWorkerPoolOptions) {
     this.#options = options;
+    this.#leftovers = new LeftoverWorkers(options);
   }
 
   start(
@@ -98,10 +101,6 @@ export class ForkWorkerPool implements WorkerPool {
         return err(domainError("NOT_FOUND", `Unknown root '${rootId}'`, { jobId: job.id, rootId }));
       }
       roots.push(root);
-    }
-    const gate = this.#cleanups.get(job.id);
-    if (gate !== undefined) {
-      return ok(new GatedWorker(gate, () => this.#spawn(request, roots, listener), listener));
     }
     return this.#spawn(request, roots, listener);
   }
@@ -150,21 +149,25 @@ export class ForkWorkerPool implements WorkerPool {
     return this.#spawn(request, roots, listener);
   }
 
+  /** What a job has to wait for before its worker may start; `undefined` when nothing. */
+  #gate(jobId: JobId): Promise<unknown> | undefined {
+    const waits = [this.#cleanups.get(jobId), this.#leftovers.gone(jobId)].filter(
+      (wait) => wait !== undefined,
+    );
+    return waits.length === 0 ? undefined : Promise.all(waits);
+  }
+
   /**
    * Startup recovery (brief 7.4): kills leftover workers of the interrupted jobs at once (a cheap
    * `/proc` lookup), then removes their partial files in a cleanup worker that runs while the server
    * already listens (P-8): the server does no tree walk itself (principle 3, brief 14 item 9). A job
    * resumed meanwhile starts its worker only after the cleanup worker ended, or after its time limit
-   * passed (R-B1).
+   * passed (R-B1), and when its leftover worker is gone ({@link LeftoverWorkers}).
    */
   async cleanupOrphans(jobs: readonly Job[]): Promise<OrphanCleanup> {
     if (jobs.length === 0) return { searched: Promise.resolve(true) };
     const ids = new Set<string>(jobs.map((job) => job.id));
-    const pids = (await this.#options.findOrphans?.(ids)) ?? [];
-    for (const pid of pids) {
-      this.#options.logger.warn("Killing a worker left over from a previous run", { pid });
-      this.#options.killPid?.(pid);
-    }
+    await this.#leftovers.kill(ids);
     return { searched: this.#removePartials("cleanup", searchOf(jobs)) ?? Promise.resolve(true) };
   }
 
@@ -249,6 +252,16 @@ export class ForkWorkerPool implements WorkerPool {
   }
 
   #spawn(
+    request: WorkerStartRequest,
+    roots: readonly WorkerRoot[],
+    listener: (event: WorkerEvent) => void,
+  ): Result<WorkerHandle, DomainError> {
+    const gate = this.#gate(request.job.id);
+    if (gate === undefined) return this.#spawnNow(request, roots, listener);
+    return ok(new GatedWorker(gate, () => this.#spawnNow(request, roots, listener), listener));
+  }
+
+  #spawnNow(
     request: WorkerStartRequest,
     roots: readonly WorkerRoot[],
     listener: (event: WorkerEvent) => void,

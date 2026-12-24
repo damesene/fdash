@@ -136,9 +136,10 @@ export interface WorkerHandle {
   /**
    * Ends the worker for a restart: it is asked to stop, so it reports the steps it finished and
    * removes its partial file, and is killed when it does not within a short grace period. Resolves
-   * once it has exited; its events arrive before that.
+   * with `true` once it has exited; its events arrive before that. `false` when it is still there some
+   * time after the kill: it hangs in the kernel, and nothing can end it now.
    */
-  stop(): Promise<void>;
+  stop(): Promise<boolean>;
 
   /** Kills the worker's whole process group immediately. Resolves once it has exited. */
   kill(): Promise<void>;

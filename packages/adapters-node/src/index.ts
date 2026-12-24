@@ -16,6 +16,7 @@ export { FsPluginAssetReader } from "./plugins/fs-plugin-asset-reader.ts";
 export { FsPluginDiscovery, type FsPluginDiscoveryOptions } from "./plugins/fs-plugin-discovery.ts";
 export { HmacUrlSigner } from "./plugins/hmac-url-signer.ts";
 export { IncomingStreams, type StreamTimers } from "./plugins/incoming-streams.ts";
+export { killLeftoverPluginHosts, PluginHostOwner } from "./plugins/leftover-plugin-hosts.ts";
 export {
   FsPluginPackageManager,
   type FsPluginPackageManagerOptions,
