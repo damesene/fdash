@@ -1,30 +1,3 @@
-//! No counterpart: what package B (storage and plugin logic) still has to port.
+//! No counterpart: what package B (storage and plugin logic) still has to port: nothing.
 
-pub(crate) const NOT_PORTED: &[&str] = &[
-    "CancelPluginChange",
-    "CancelPluginForm",
-    "ComputePluginColumn",
-    "ConfirmPluginInstall",
-    "CreateFileUrl",
-    "DeleteUserDataItem",
-    "DisablePlugin",
-    "EnablePlugin",
-    "GetFileHints",
-    "GetJobReport",
-    "GetPluginSettings",
-    "GetSettings",
-    "GetUserData",
-    "InvokePluginCommand",
-    "ListPlugins",
-    "ReadContentByCapability",
-    "ReadPluginAsset",
-    "ReadRendition",
-    "RemovePlugin",
-    "RenditionRenderer",
-    "SaveUserDataItem",
-    "SaveUserDocument",
-    "StagePluginInstall",
-    "SubmitPluginForm",
-    "UpdatePluginSettings",
-    "UpdateSettings",
-];
+pub(crate) const NOT_PORTED: &[&str] = &[];

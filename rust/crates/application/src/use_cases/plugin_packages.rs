@@ -2,17 +2,46 @@
 
 use std::sync::Arc;
 
-use fdash_domain::{DomainError, UserIdentity};
+use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
 
-use super::not_ported::not_ported;
+use super::UseCaseDeps;
 use crate::plugins::PluginView;
-use crate::ports::{PluginChangeEffect, PluginPackageUpload, StagedPluginPackage};
+use crate::ports::{
+    AccessAction, AccessResource, PluginChangeEffect, PluginPackageManager, PluginPackageUpload,
+    StagedPluginPackage,
+};
 
 /// A staged change as the owner sees it: the plugin with its pending change, and when it applies.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PluginChange {
     pub plugin: Arc<PluginView>,
     pub effective: PluginChangeEffect,
+}
+
+impl UseCaseDeps {
+    fn packages(&self) -> Result<&dyn PluginPackageManager, DomainError> {
+        self.packages.as_deref().ok_or_else(|| {
+            let message = "Plugins cannot be installed or removed here";
+            DomainError::new(DomainErrorCode::Unsupported, message)
+        })
+    }
+
+    /// Asks the access policy for changing the instance.
+    async fn check_manage(&self, identity: &UserIdentity) -> Result<(), DomainError> {
+        let (action, resource) = (AccessAction::Manage, AccessResource::System);
+        self.access.check(identity, action, resource).await
+    }
+
+    /// Lists a staged change on its plugin (and announces it), then answers the plugin as it is now.
+    async fn staged(
+        &self,
+        effective: PluginChangeEffect,
+        plugin_id: &str,
+    ) -> Result<PluginChange, DomainError> {
+        self.plugins.refresh_pending().await;
+        let plugin = self.plugins.get(plugin_id).await?;
+        Ok(PluginChange { plugin, effective })
+    }
 }
 
 use_case! {
@@ -29,7 +58,9 @@ impl StagePluginInstall {
         identity: &UserIdentity,
         upload: PluginPackageUpload,
     ) -> Result<StagedPluginPackage, DomainError> {
-        not_ported("StagePluginInstall", (&self.deps, identity, upload)).await
+        let deps = &self.deps;
+        deps.check_manage(identity).await?;
+        deps.packages()?.stage_install(upload).await
     }
 }
 
@@ -46,7 +77,12 @@ impl ConfirmPluginInstall {
         identity: &UserIdentity,
         token: &str,
     ) -> Result<PluginChange, DomainError> {
-        not_ported("ConfirmPluginInstall", (&self.deps, identity, token)).await
+        let deps = &self.deps;
+        deps.check_manage(identity).await?;
+        let packages = deps.packages()?;
+        let committed = packages.commit(token).await?;
+        deps.staged(packages.change_effect(), &committed.plugin_id)
+            .await
     }
 }
 
@@ -63,8 +99,16 @@ impl RemovePlugin {
         plugin_id: &str,
         delete_data: bool,
     ) -> Result<PluginChange, DomainError> {
-        let inputs = (&self.deps, identity, plugin_id, delete_data);
-        not_ported("RemovePlugin", inputs).await
+        let deps = &self.deps;
+        deps.check_plugin(identity, AccessAction::Manage, plugin_id)
+            .await?;
+        let packages = deps.packages()?;
+        let effect = packages.change_effect();
+        if effect == PluginChangeEffect::Now {
+            deps.stop_plugin(plugin_id).await;
+        }
+        packages.stage_remove(plugin_id, delete_data).await?;
+        deps.staged(effect, plugin_id).await
     }
 }
 
@@ -79,6 +123,11 @@ impl CancelPluginChange {
         identity: &UserIdentity,
         plugin_id: &str,
     ) -> Result<(), DomainError> {
-        not_ported("CancelPluginChange", (&self.deps, identity, plugin_id)).await
+        let deps = &self.deps;
+        deps.check_plugin(identity, AccessAction::Manage, plugin_id)
+            .await?;
+        deps.packages()?.cancel_pending(plugin_id).await?;
+        deps.plugins.refresh_pending().await;
+        Ok(())
     }
 }
