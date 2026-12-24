@@ -5,15 +5,16 @@ use std::sync::Arc;
 use fdash_domain::RenditionLimits;
 
 use super::{
-    FakeArchiveFactory, FakeClock, FakeDownloadScheduler, FakeJobScheduler, FakePluginAdmin,
-    FakePluginHosts, FakeRestartControl, FakeUploadScheduler, FakeUrlSigner, FixedAccessPolicy,
-    InMemoryJobRepository, InMemoryPlanStore, InMemoryPluginAssetReader,
-    InMemoryPluginPackageManager, InMemoryPluginSettingsRepository, InMemoryRenditionCache,
-    InMemoryRootRegistry, InMemoryUserDataStore, InMemoryUserSettingsRepository, InMemoryVfs,
-    RecordingEventPublisher, RecordingLogger, SequentialIds, TestTasks, test_path,
+    FakeArchiveFactory, FakeClock, FakeJobScheduler, FakePluginAdmin, FakePluginHosts,
+    FakeRestartControl, FakeUrlSigner, FakeWorkerPool, FixedAccessPolicy, InMemoryJobRepository,
+    InMemoryPlanStore, InMemoryPluginAssetReader, InMemoryPluginPackageManager,
+    InMemoryPluginSettingsRepository, InMemoryRenditionCache, InMemoryRootRegistry,
+    InMemoryUserDataStore, InMemoryUserSettingsRepository, InMemoryVfs, RecordingEventPublisher,
+    RecordingLogger, SequentialIds, TestTasks, test_path,
 };
+use crate::jobs::{JobCoordinator, JobCoordinatorDeps, JobCoordinatorLimits};
 use crate::mounts::{RootResolver, RootResolverOptions};
-use crate::ports::{JobRepository, UserDataKey, UserDataShape};
+use crate::ports::{UserDataKey, UserDataShape};
 use crate::use_cases::{UseCaseDeps, UseCaseLimits, UseCases};
 
 /// Everything the use cases need, in memory. A test reaches the fakes through the fields and changes
@@ -34,9 +35,12 @@ pub struct TestCore {
     pub user_data: Arc<InMemoryUserDataStore>,
     pub plans: Arc<InMemoryPlanStore>,
     pub jobs: Arc<InMemoryJobRepository>,
+    /// What the use cases ask for jobs that need a worker; it only records.
     pub scheduler: Arc<FakeJobScheduler>,
-    pub uploads: Arc<FakeUploadScheduler>,
-    pub downloads: Arc<FakeDownloadScheduler>,
+    /// Holds the uploads and downloads, with the jobs in `jobs`. As `scheduler` is a fake, cancelling
+    /// one of them needs the coordinator itself.
+    pub coordinator: Arc<JobCoordinator>,
+    pub workers: Arc<FakeWorkerPool>,
     pub restart: Arc<FakeRestartControl>,
     pub plugins: Arc<FakePluginAdmin>,
     pub plugin_hosts: Arc<FakePluginHosts>,
@@ -66,20 +70,37 @@ impl TestCore {
         media.seed_file("/docs/a.txt", "a").seed_dir("/out");
         let backup = InMemoryVfs::new(&test_path("/backup"), clock.clone());
         let jobs = Arc::new(InMemoryJobRepository::default());
-        let repository = || Arc::clone(&jobs) as Arc<dyn JobRepository>;
+        let events = Arc::new(RecordingEventPublisher::default());
+        let logger = Arc::new(RecordingLogger::default());
+        let tasks = TestTasks::default();
+        let workers = Arc::new(FakeWorkerPool::default());
+        let coordinator = JobCoordinator::new(JobCoordinatorDeps {
+            jobs: jobs.clone(),
+            pool: workers.clone(),
+            events: events.clone(),
+            clock: clock.clone(),
+            logger: logger.clone(),
+            tasks: Arc::new(tasks.clone()),
+            limits: JobCoordinatorLimits {
+                max_concurrent: 4,
+                max_concurrent_per_root: 2,
+                fast_lane_slots: 2,
+            },
+            plugin_tasks: None,
+        });
         Self {
             access: Arc::new(access),
-            events: Arc::default(),
-            logger: Arc::default(),
+            events,
+            logger,
             media: Arc::new(media),
             backup: Arc::new(backup),
-            tasks: TestTasks::default(),
+            tasks,
             settings: Arc::default(),
             user_data: Arc::new(InMemoryUserDataStore::new(user_data_keys())),
             plans: Arc::new(InMemoryPlanStore::new(clock.clone())),
-            scheduler: Arc::new(FakeJobScheduler::new(repository())),
-            uploads: Arc::new(FakeUploadScheduler::new(repository())),
-            downloads: Arc::new(FakeDownloadScheduler::new(repository())),
+            scheduler: Arc::new(FakeJobScheduler::new(jobs.clone())),
+            coordinator: Arc::new(coordinator),
+            workers,
             restart: Arc::new(FakeRestartControl::new(clock.clone())),
             plugins: Arc::default(),
             plugin_hosts: Arc::default(),
@@ -121,8 +142,8 @@ impl TestCore {
             plans: self.plans.clone(),
             jobs: self.jobs.clone(),
             scheduler: self.scheduler.clone(),
-            uploads: self.uploads.clone(),
-            downloads: self.downloads.clone(),
+            uploads: self.coordinator.clone(),
+            downloads: self.coordinator.clone(),
             restart: Some(self.restart.clone()),
             plugins: self.plugins.clone(),
             plugin_hosts: self.plugin_hosts.clone(),
