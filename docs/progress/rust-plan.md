@@ -417,8 +417,8 @@ from the start to the first listing. The owner decides about replacing Node only
 short: the core is a child process of the app (`fdash-server desktop`) over the link of section 5, no port is
 opened, the main process passes the windows' messages on, and plugin hosts run on Electron's executable in
 Node mode. That the main process becomes a hop differs from ADR-0006 and the amendment of ADR-0014, so it is proposed in
-[ADR-0041](../adr/0041-desktop-app-with-a-native-core.md). X begins with a trial that measures the hop
-and checks the pipes on Windows.
+[ADR-0041](../adr/0041-desktop-app-with-a-native-core.md). Its first step, a trial, is
+done: the pipes on Windows hold; the cost of the hop is to be measured again on a quiet machine.
 
 **What the earlier packages must do for it**, so that X adds a transport and changes nothing else:
 

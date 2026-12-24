@@ -27,9 +27,9 @@ Proposed, for a desktop app with the Rust core only; the app with the Node core 
 2. The main process holds the other end of each window's `MessagePort` and passes the messages on as text, without
    looking into them. The page, the preload and the messages of the window's channel do not change.
 3. Byte streams on this link have a credit window each, so a stopped reader does not stop the others.
-4. The relay is one class behind an interface. If a trial shows that it keeps the main thread busy for too long
-   (proposed limit: 8 ms for a listing of 10,000 entries), it moves into a utility process of its own, which
-   keeps the ports straight to the windows.
+4. The relay is one class behind an interface. Large answers travel as byte streams instead of text inside a
+   JSON message. If the relay keeps the main thread busy for too long (rule for this choice: 8 ms for a listing of
+   10,000 entries), it moves into a utility process of its own, which keeps the ports straight to the windows.
 5. Plugin hosts run on Electron's executable in Node mode, started by the core.
 
 The design is in [rust-desktop.md](../progress/rust-desktop.md).
@@ -37,7 +37,7 @@ The design is in [rust-desktop.md](../progress/rust-desktop.md).
 ## Alternatives considered
 
 - **Relay in a utility process from the start.** Keeps "the main process is no hop" literally. One more Node
-  process for a cost that is not measured yet. Kept as the fallback in point 4.
+  process: 22 MB private memory on Windows and 34 MB PSS on Linux when fresh. Kept as the fallback in point 4.
 - **HTTP on 127.0.0.1 with a token.** Reuses the server's transport, but opens a port to every program of the machine, needs an
   authentication fdash does not have, and still needs the `fdash:` scheme for a stable origin. ADR-0006 already
   prefers IPC for the first reason.
@@ -54,5 +54,15 @@ The design is in [rust-desktop.md](../progress/rust-desktop.md).
 - The main process must tell the core when a page goes away, and close the pages' ports when the core dies.
   Until now both followed from the ports.
 - The reason to choose Electron changes: it stays for its windows and as the Node of the plugin hosts.
-- Not verified: that nobody else can open the pipes libuv makes on Windows, and the cost of the relay. The
-  trial (step 1 of the design) answers both before anything is built on this decision.
+
+## Results of the trial (2026-12-24)
+
+Details in [rust-desktop.md](../progress/rust-desktop.md), sections 4 and 6.
+
+- **Pipes on Windows:** another program of the user could neither join nor take over the pipes libuv makes. It can guess
+  their names and make a start fail with `EBUSY`, which the app answers by trying again. Another user and the network were
+  not tried; the source gives them no better way. The design needs no change.
+- **`spawn` with an `ipc` entry** works for a native program from Electron's main process on Windows and Linux.
+- **Cost of the hop,** on a loaded machine: median main thread time 2.5 to 5.9 ms per listing of 10,000 entries (1.51 MB) as a
+  byte stream, 3.8 to 7.2 ms as text in a message. That is too close to the rule for a decision; point 4
+  stays open until the measurement is repeated on a quiet machine.

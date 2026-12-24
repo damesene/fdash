@@ -1,6 +1,7 @@
 # The desktop app on the Rust core (package X)
 
-Design for review, 2026-12-24. Nothing here is implemented. Part of [rust-plan.md](rust-plan.md);
+Design, 2026-12-24, accepted by the coordinating session as a working basis. Only the trial (step 1) was
+done; its results are in sections 4 and 6, and its code is not part of the repository. Part of [rust-plan.md](rust-plan.md);
 today's app is described in [desktop.md](../architecture/desktop.md). Linux and Windows only. What was
 not checked is marked **(unverified)**; every such point is listed again in section 11.
 
@@ -13,8 +14,9 @@ The way the windows reach the core differs from two accepted decisions, so it is
   framed pipe link that servers, workers and plugin hosts already use. Nothing listens on a port.
 - The page notices nothing: the web build, the preload, `DesktopClientMessage`, `DesktopCoreMessage` and the
   `fdash:` scheme stay. Only the far end of the window's port moves from the core into the main process.
-- Price: the main process now handles the text of every route call. Step 1 measures that before anything else is
-  built; if it is too slow, the same relay moves into a small utility process.
+- Price: the main process now handles the text of every route call. The trial measured 2.5 to 7 ms of its time
+  for a listing of 10,000 entries, on a loaded machine. If a quiet machine shows that this is too slow, the
+  same relay moves into a small utility process.
 - Electron stays, and with it Node: it draws the windows and runs the plugin hosts. The package gets
   hardly smaller. What Rust can save is memory and start time of the core, and that is measured.
 
@@ -26,7 +28,7 @@ process, something in JavaScript stands between a window and the core.
 | Option                                                     | For                                                                                                                        | Against                                                                                                                                                                                                                                                                                                                   |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **A1. Framed pipe link, relay in the main process**        | No port, no secret, no extra process. The Rust end exists and is tested. Same rules as every other process link (ADR-0014) | The main process is a hop for route calls. A listing of 10,000 entries is about 1.8 MB of JSON text. A new Rust transport (window server, scheme server) and a link class in the app                                                                                                                                      |
-| **A2. The same link, relay in a utility process**          | The main process stays out of the route calls, as ADR-0006 wants. Today's `CoreProcess` and ports hardly change            | One more Node process, which takes back part of the saved memory (the Electron spike measured about 20 MB PSS for a separate core process; a bare relay is **(unverified)**). Two things to restart instead of one                                                                                                        |
+| **A2. The same link, relay in a utility process**          | The main process stays out of the route calls, as ADR-0006 wants. Today's `CoreProcess` and ports hardly change            | One more Node process, which takes back part of the saved memory (the Electron spike measured about 20 MB PSS for a separate core process; a bare relay took 22 MB private on Windows and 34 MB PSS on Linux when fresh, section 4). Two things to restart instead of one                                                 |
 | **B. HTTP server on 127.0.0.1 with a token**               | Least Rust code: package D's HTTP and WebSocket code and its conformance suite serve as they are                           | A port that every program and every user of the machine can connect to. The token must be handed over secretly and added to each request and WebSocket upgrade, but never for plugin pages in the same session. The page keeps `fdash:`, so requests are cross-origin or go through the main process after all. See below |
 | **C. HTTP over a Unix socket or a named pipe with an ACL** | D's HTTP code again, flow control per connection for free, closed to other users                                           | The main process is a hop as in A1. The socket has a name that other programs of the same user can open. D's `serve` takes a TCP listener today. Needs a WebSocket client in the app and code for Windows access lists in `fdash-os`                                                                                      |
 | **D. The Rust core as a Node addon in a utility process**  | Ports go straight to the windows, one process fewer                                                                        | A second kind of build besides the one executable, tied to Node's addon interface, with `unsafe` code outside `fdash-os`. The desktop app would no longer run what the server ships. Workers need the executable anyway                                                                                                   |
@@ -113,16 +115,52 @@ window's channel do not change:
   does not read loses its session and starts again with `resync`, so memory cannot grow without end.
 
 **The cost of the hop.** In the simple form the page's text is a string inside a JSON message, so Node escapes and
-parses it once more on the main thread, which also moves the windows. The Electron spike measured 6.7 to 8.5 ms
-for sending 1.78 MB as text and parsing it in the page; the additional cost in the main process
-is **(unverified)**. Step 1 measures three forms with a real 10,000-entry answer:
+parses it once more on the main thread, which also moves the windows. The trial compared three forms:
 
 1. text inside the JSON message;
-2. texts over 64 KiB as a byte stream, announced by the message: no escaping, only UTF-8 decoding;
+2. the answer as a byte stream, announced by the message: no escaping, only UTF-8 decoding. In the design only
+   texts over 64 KiB go this way (a proposal, the threshold was not measured);
 3. form 1 in a utility process (option A2).
 
-Proposed rule: the simplest form that keeps the main thread busy for less than 8 ms (half a frame at 60 Hz) per such listing.
-The number is a proposal, not a measured need.
+Measured with the packaged Electron version, a release build of a small Rust program on `fdash-os`, and the Node core's
+real answer for a folder of 10,000 files (1.51 MB; the listing in m6-performance.md has about 1.8 MB, so expect about a fifth more).
+"Direct" is a utility process that answers from memory, in place of today's core. The forms alternated, 25 calls
+per batch; run 1 had 16 batches of each, run 2 had 30. **The machine was loaded by other work (Windows
+at 83 to 100 %; Linux ran in WSL on the same machine), so only clear differences count.**
+
+CPU time of Electron's main thread per call, median (quartiles) in ms:
+
+| Form       | Windows, run 1   | Windows, run 2   | Linux, run 1     | Linux, run 2     |
+| ---------- | ---------------- | ---------------- | ---------------- | ---------------- |
+| Direct     | 0                | 0                | 0.4 (0.4 to 0.5) | 0                |
+| 1, message | 4.3 (3.1 to 5.0) | 3.8 (3.1 to 4.4) | 7.2 (6.8 to 8.8) | 4.7 (4.4 to 5.2) |
+| 2, stream  | 2.5 (2.5 to 3.7) | 2.5 (1.9 to 3.1) | 5.9 (5.0 to 6.8) | 3.5 (3.3 to 3.8) |
+| 3, utility | 0                | 0                | 0.8 (0.8 to 0.9) | 0                |
+
+From the call to the parsed answer in the page, median (quartiles) in ms:
+
+| Form       | Windows, run 1      | Windows, run 2      | Linux, run 1        | Linux, run 2       |
+| ---------- | ------------------- | ------------------- | ------------------- | ------------------ |
+| Direct     | 5.1 (4.7 to 5.9)    | 4.9 (4.6 to 5.3)    | 6.5 (5.8 to 9.3)    | 4.5 (3.8 to 5.2)   |
+| 1, message | 12.4 (11.5 to 13.4) | 11.7 (11.2 to 12.5) | 14.7 (13.6 to 17.0) | 10.3 (8.9 to 11.9) |
+| 2, stream  | 6.1 (5.8 to 6.8)    | 6.1 (5.7 to 6.6)    | 9.2 (7.8 to 11.8)   | 6.5 (5.8 to 7.1)   |
+| 3, utility | 12.4 (11.8 to 13.5) | 12.0 (11.3 to 12.7) | 14.6 (13.3 to 16.9) | 10.5 (9.1 to 12.2) |
+
+Run 1 also watched the event loop with a 1 ms timer, which itself costs the main thread up to 0.8 ms per call on Linux;
+run 2 went without it. Windows counts thread time in steps of about 16 ms, so its values are only good as averages over a batch.
+
+What this shows:
+
+- **Form 2 is clearly better than form 1**, on both systems and in both runs: a third to a half less time to the
+  page, and a fifth to two fifths less work for the main thread. Form 3 frees the main thread but is as slow as form 1 for the page.
+  Form 3 with streams was not measured.
+- **The relay process of form 3 is not small:** when fresh 22 MB private memory on Windows and 34 MB PSS on Linux, after
+  the runs 43 and 120 MB (garbage not yet collected). That is part of what the Rust core is meant to save.
+- **A1 or A2 is not decided.** Form 1 on Linux comes too close to the 8 ms rule. Form 2 stays below it in every median, but its worst
+  batch in Linux run 1 took 8.4 ms. The measurement is repeated in a quiet slot. Expected result: A1 with form 2.
+
+The rule for the choice: the simplest form that keeps the main thread busy for less than 8 ms (half a frame at 60 Hz)
+per such listing. It serves only to choose between the forms; it is no budget and no test.
 
 ## 5. Streams, thumbnails, downloads, uploads
 
@@ -147,8 +185,8 @@ hold at most 1 MiB in the main process.
 
 Eight stopped streams would still fill the 8 MiB and stop the pipe. On this link the limit over all streams is
 therefore switched off, since credit already bounds each one, and the number of open scheme requests is
-limited instead (proposal: 64, that is at most 64 MiB in the worst case; more requests wait). `Transport` in Rust
-needs this as an option; its default stays.
+limited instead: one constant, `MAX_OPEN_SCHEME_REQUESTS`, 64 to begin with, that is at most 64 MiB in the
+worst case; more requests wait. `Transport` in Rust needs this as an option; its default stays.
 
 A page that goes away cancels its request; the main process sends `stream.cancel`, and the core drops the
 stream and closes the file. A core that dies ends all open responses with an error.
@@ -157,13 +195,24 @@ stream and closes the file. A core that dies ends all open responses with an err
 
 - **Over the network and from other users: nobody.** No TCP port, no address. A test lists the listening ports
   of the whole process tree while the app runs.
-- **Linux:** the three ends are anonymous socket pairs, inherited by number. Nothing has a name. The Rust core marks
+- **Linux:** all ends are anonymous socket pairs, inherited by number. Nothing has a name (checked in `/proc` in the trial). The Rust core marks
   them as not inheritable when it takes them, and starts its children with exactly their own handles.
-- **Windows:** libuv makes the extra pipes as named pipes. That no other program can open or
-  pre-empt them (random name, single instance, access list) is **(unverified)** and the first thing X checks,
-  by reading libuv's source of the shipped Electron and by a test that tries to connect. If it fails, the core
-  makes the pipes itself, as `fdash-os` does for workers (random name, first instance only, no remote clients).
-  That would need a way to hand them to Electron, and so an amendment of this design.
+- **Windows: others cannot get in, but they can make a start fail.** libuv (1.52.1 in this Electron) makes the
+  pipes as named pipes. Read in its source (`src/win/pipe.c`) and tried with a program that knew the names:
+  - The names can be guessed: `\\.\pipe\uv\<number>-<process id>`, where the number starts at
+    18446744073709551615 and goes on with 0, 1, 2 while a name is taken. The access list is the default one: full access for
+    the user, administrators and the system, reading for everyone. Remote clients are not refused.
+  - What protects them is that each pipe has a single instance, made with `FILE_FLAG_FIRST_PIPE_INSTANCE`, and that libuv
+    connects its own client end before the child starts. **A second client** was refused on all five pipes for
+    every kind of access, and so was **a second server** (`ERROR_PIPE_BUSY`).
+  - **A program that takes the names first** gets nothing: libuv moves on to the next number. 362 of 362 starts worked, and no
+    client ever connected to the taken names.
+  - **A program that connects between the two steps** gets a pipe that libuv gives up at once: `spawn` fails with
+    `EBUSY` and no child starts. A tight loop managed that in 19 of 328 starts, never saw a byte, and
+    never got into a running link (19 opened pipes, 19 failed starts).
+  - So `CoreProcess` must treat `EBUSY` from `spawn` as a reason to try again, a few times, instead of showing the error box.
+    Workers and plugin hosts of the Node core are started through the same libuv code, so this is not new to fdash.
+  - Not tried, only concluded from the source: the same attempts by another user of the machine and over the network.
 - **Pages:** only the app's own frame gets a port (`isAppFrame`). Plugin pages stay in their sandbox
   with an opaque origin and only reach what the scheme's rules allow, as today.
 - **Programs of the same user** can read the user's files and memory without fdash. They are not defended
@@ -247,9 +296,10 @@ Work in packaging:
 **Steps**, each a commit or more that passes `pnpm check`. Steps 1 and 2 need no finished server; the others need
 package I.
 
-1. **Trial, thrown away:** Electron main process starts a small Rust program over the link, on Windows and Linux.
-   Answers the pipe question (section 6), whether `spawn` with an `ipc` entry works from the main process, and the
-   three forms of section 4. The result decides A1 or A2 and goes into ADR-0041.
+1. **Trial, thrown away: done on 2026-12-24**, except for the choice between A1 and A2, which needs a quiet machine
+   (section 4). On Windows and Linux Electron's main process started the native program with `spawn` and an `ipc`
+   entry: messages both ways, 40 MiB through the byte pipe intact, both forms of the answer intact, standard output and
+   errors, exit code 75, and the end of the program both after `disconnect` and after the app was killed.
 2. Link messages in `contracts`, with the generated Rust types; `CoreLink` with its tests; credit and the
    buffer option in the Rust transport.
 3. Desktop mode: start, `ready`, `failed`, first configuration, `shutdown`, end on a closed link.
@@ -275,11 +325,13 @@ save there while no job runs; most of the rest is Chromium.
 
 ## 11. Not verified
 
-| Point                                                                         | Checked in      |
-| ----------------------------------------------------------------------------- | --------------- |
-| libuv's named pipes on Windows cannot be opened by others                     | Step 1          |
-| `spawn` with an `ipc` entry for a native program from Electron's main process | Step 1          |
-| Time the hop costs on the main thread; memory of a bare relay process         | Step 1          |
-| Plugin hosts on Electron's executable started by Rust                         | Step 6          |
-| Size of the release executable, AppImage within its budget, lowest glibc      | Step 8          |
-| Antivirus and SmartScreen with a second unsigned executable                   | Step 8, by hand |
+| Point                                                                                            | Checked in       |
+| ------------------------------------------------------------------------------------------------ | ---------------- |
+| A1 or A2: main thread time of the forms on a quiet machine                                       | Repeat of step 1 |
+| The pipes on Windows against another user and over the network (section 6, from the source only) | Open             |
+| Plugin hosts on Electron's executable started by Rust                                            | Step 6           |
+| Size of the release executable, AppImage within its budget, lowest glibc                         | Step 8           |
+| Antivirus and SmartScreen with a second unsigned executable                                      | Step 8, by hand  |
+
+Settled by the trial: the pipes of libuv against programs of the same user (section 6), and `spawn` with an `ipc`
+entry for a native program from Electron's main process (step 1).
