@@ -57,8 +57,8 @@ impl VfsProvider for InMemoryVfs {
         })
     }
 
-    async fn free_space(&self) -> Result<Option<u64>, DomainError> {
-        BlockingVfs::free_space(self)
+    async fn free_space(&self, dir: &VfsPath) -> Result<Option<u64>, DomainError> {
+        BlockingVfs::free_space(self, dir)
     }
 
     async fn mkdir(&self, path: &VfsPath, confine_to: Option<&VfsPath>) -> Result<(), DomainError> {

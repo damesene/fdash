@@ -138,8 +138,9 @@ impl VfsProvider for PooledVfs {
         })
     }
 
-    async fn free_space(&self) -> Result<Option<u64>, DomainError> {
-        self.run(|vfs| vfs.free_space()).await
+    async fn free_space(&self, dir: &VfsPath) -> Result<Option<u64>, DomainError> {
+        let dir = dir.clone();
+        self.run(move |vfs| vfs.free_space(&dir)).await
     }
 
     async fn mkdir(&self, path: &VfsPath, confine_to: Option<&VfsPath>) -> Result<(), DomainError> {

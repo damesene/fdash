@@ -117,11 +117,11 @@ impl BlockingVfs for LocalVfs {
         self.read_file(path, options)
     }
 
-    fn free_space(&self) -> Result<Option<u64>, DomainError> {
-        let place = self.open_folder(&self.root)?;
+    fn free_space(&self, dir: &VfsPath) -> Result<Option<u64>, DomainError> {
+        let place = self.open_folder(dir)?;
         let ask = || place.folder.free_space();
-        let free = self.disk.call(DiskUse::Metadata, Path::new(".."), ask);
-        free.map(Some).map_err(|error| fs_error(&error, &self.root))
+        let free = self.disk.call(DiskUse::Metadata, &place.key, ask);
+        free.map(Some).map_err(|error| fs_error(&error, dir))
     }
 
     fn mkdir(&self, path: &VfsPath, confine_to: Option<&VfsPath>) -> Result<(), DomainError> {

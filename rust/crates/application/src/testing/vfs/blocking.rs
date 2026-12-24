@@ -104,7 +104,7 @@ impl BlockingVfs for InMemoryVfs {
         })
     }
 
-    fn free_space(&self) -> Result<Option<u64>, DomainError> {
+    fn free_space(&self, _: &VfsPath) -> Result<Option<u64>, DomainError> {
         let _step = lock(&STEP);
         let used = self.top.used_bytes();
         Ok(self.capacity.map(|capacity| capacity.saturating_sub(used)))

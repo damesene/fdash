@@ -1,8 +1,8 @@
 //! Counterpart of `packages/job-runtime/src/executor/plan-executor.test.ts`.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 
 use fdash_application::Question;
 use fdash_application::ports::CancelSource;
@@ -247,6 +247,31 @@ fn asks_for_free_space_only_when_bytes_are_written() {
         assert_eq!(asked.load(Ordering::Relaxed), expected);
         assert_eq!(run.succeeded(), expected == 0, "{run:?}");
     }
+}
+
+#[test]
+fn asks_for_the_free_space_of_the_folder_that_gets_the_bytes() {
+    let env = setup();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let folders = Arc::clone(&asked);
+    let roots = HookedRoots::new(Arc::clone(&env.roots), move |moment| {
+        if (moment.call, moment.when) != (Call::FreeSpace, When::Before) {
+            return Ok(());
+        }
+        folders.lock().unwrap().push(moment.path.to_string());
+        // The plan makes this folder first.
+        if moment.path.to_string() == "/backup/new" {
+            return Err(DomainError::new(DomainErrorCode::NotFound, "Simulated"));
+        }
+        Ok(())
+    });
+    let plan = vec![
+        mkdir("/backup/new"),
+        copy("/media/docs", "/backup/new/docs"),
+    ];
+    let run = run_plan(&env.over(roots), plan, RunOptions::default());
+    assert!(run.succeeded(), "{run:?}");
+    assert_eq!(*asked.lock().unwrap(), ["/backup/new", "/backup"]);
 }
 
 #[test]
