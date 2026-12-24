@@ -14,6 +14,7 @@ import type { Clock } from "../ports/clock.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { JobSaver } from "./job-saver.ts";
+import { asPrepared } from "./prepared-retries.ts";
 
 export interface JobDraftsDeps {
   readonly jobs: JobRepository;
@@ -113,11 +114,7 @@ export class JobDrafts {
       return err(domainError("CONFLICT", "A job with this id exists", { jobId: retry.id }));
     }
     // Not a job that can run before it has every step: a server stopped here must not start it.
-    const prepared = await this.#deps.jobs.save({
-      ...retry,
-      status: "interrupted",
-      notResumable: { reason: "The server stopped while this retry was prepared" },
-    });
+    const prepared = await this.#deps.jobs.save(asPrepared(retry));
     if (!prepared.ok) return prepared;
     const given = await this.#deps.jobs.copyRecordedSteps(failedId, retry.id);
     const savedMark = given.ok ? await this.#saver.save(marked.value) : given;

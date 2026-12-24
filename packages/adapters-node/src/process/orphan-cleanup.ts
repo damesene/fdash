@@ -5,6 +5,8 @@ import {
   type Job,
   type JobId,
   numberedName,
+  type Operation,
+  operationTargets,
   safeName,
   type VfsPath,
 } from "@fdash-app/domain";
@@ -12,6 +14,13 @@ import { processCommandLines } from "./process-command-lines.ts";
 
 /** Entries looked at per job while searching for partial files; a bound for huge target trees. */
 const MAX_VISITED = 100_000;
+
+const WRITES_PARTIALS: ReadonlySet<Operation["type"]> = new Set([
+  "copy",
+  "move",
+  "writeFile",
+  "pluginOperation",
+]);
 
 /** A directory to search for partial files: only its own entries, or its whole tree (`deep`). */
 export interface PartialFilePlace {
@@ -21,26 +30,24 @@ export interface PartialFilePlace {
 
 /**
  * Where an interrupted job may have left `.fdash-partial-<jobId>-*` files (brief 7.4): next to each
- * target and anywhere below a copied or moved folder. Paths inside mounts are left out.
+ * target, anywhere below a copied or moved folder, and where a plugin operation writes its outputs.
+ * Paths inside mounts are left out.
  */
 export function partialFilePlaces(job: Job): PartialFilePlace[] {
   const places: PartialFilePlace[] = [];
   // Thousands of files usually go into one folder: it is searched once, not once per file.
   const parents = new Set<string>();
   for (const operation of job.plan?.operations ?? []) {
-    const target =
-      operation.type === "copy" || operation.type === "move"
-        ? operation.to
-        : operation.type === "writeFile"
-          ? operation.path
-          : undefined;
-    if (target === undefined || target.mount !== undefined) continue;
-    const parent = target.parent();
-    if (parent !== undefined && !parents.has(parent.toString())) {
-      parents.add(parent.toString());
-      places.push({ dir: parent, deep: false });
+    if (!WRITES_PARTIALS.has(operation.type)) continue;
+    for (const target of operationTargets(operation)) {
+      if (target.mount !== undefined) continue;
+      const parent = target.parent();
+      if (parent !== undefined && !parents.has(parent.toString())) {
+        parents.add(parent.toString());
+        places.push({ dir: parent, deep: false });
+      }
+      if (operation.type !== "writeFile") places.push({ dir: target, deep: true });
     }
-    if (operation.type !== "writeFile") places.push({ dir: target, deep: true });
   }
   return places;
 }

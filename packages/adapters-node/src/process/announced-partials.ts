@@ -26,7 +26,7 @@ const RETRY_DELAYS_MS = [50, 100, 200, 400, 800];
 type Timers = Pick<PoolTimers, "setTimeout" | "clearTimeout">;
 
 /**
- * Partial files a job's worker announced by `stepStarted` whose step has not been reported done,
+ * Partial files a job's worker announced by `stepStarted` whose step has not been reported done or skipped,
  * by step ref (brief 7.3, 7.4). Steps are reported in batches, usually after later steps started,
  * so a batch clears only the partial files of its own steps (P-1). Bounded by the worker's batch
  * size plus the running step and the folders an operation tried to mark. Only a partial file of this
@@ -66,14 +66,10 @@ export class AnnouncedPartials {
     this.#partials.delete(ref);
   }
 
-  /** Forgets every partial file: the worker removed its own before it reported its result. */
-  clear(): void {
-    this.#partials.clear();
-  }
-
   /**
-   * Removes every partial file still recorded (the running step's, and those of steps finished but
-   * still waiting in the worker's batch, already renamed: `NOT_FOUND`) after the worker ended.
+   * Removes every partial file still recorded (the running step's, those of failed steps, and those of
+   * steps finished but still waiting in the worker's batch, already renamed: `NOT_FOUND`) after the
+   * worker ended. A worker that ended by itself removed its own, unless another program held one.
    * A disk that hangs, often why the worker was killed, does not answer this either: after a while
    * the job ends without it, so the user can retry it. A file that is only held for a moment is tried
    * again. Answers the files that may still be there: the

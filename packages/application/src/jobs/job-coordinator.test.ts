@@ -24,6 +24,7 @@ import { RecordingEventPublisher } from "../testing/recording-event-publisher.ts
 import { RecordingLogger } from "../testing/recording-logger.ts";
 import { JobCoordinator } from "./job-coordinator.ts";
 import { laneOf } from "./job-rules.ts";
+import { asPrepared } from "./prepared-retries.ts";
 
 const path = (root: string, ...names: string[]) =>
   VfsPath.fromSegments(
@@ -320,6 +321,33 @@ describe("JobCoordinator", () => {
     expect(await status(older.id)).toBe("running");
     expect(await status(newer.id)).toBe("queued");
   });
+
+  it("cleans up again after a job whose cleanup an earlier start may not have ended", async () => {
+    const { jobs, pool, coordinator } = setup();
+    const interrupted = { ...job([copy()]), status: "interrupted" as const };
+    unwrap(await jobs.save(interrupted));
+    unwrap(await coordinator.start());
+    expect(pool.orphanCleanups.flat().map(({ id }) => id)).toEqual([interrupted.id]);
+  });
+
+  it.each(["queues", "removes"] as const)(
+    "%s a retry whose preparation the server's stop cut off",
+    async (what) => {
+      const { jobs, coordinator, status } = setup();
+      const retry = asPrepared(job([copy()]));
+      const failed = {
+        ...job([copy()]),
+        status: "failed" as const,
+        // Marked last, once the retry has every step.
+        ...(what === "queues" ? { retriedAs: retry.id } : {}),
+      };
+      for (const one of [retry, failed]) unwrap(await jobs.save(one));
+      unwrap(await coordinator.start());
+      if (what === "queues") expect(await status(retry.id)).toBe("running");
+      else expect((await jobs.get(retry.id)).ok).toBe(false);
+      expect(await status(failed.id)).toBe("failed");
+    },
+  );
 
   it("passes recorded steps to a resumed job and discards an interrupted one on cancel", async () => {
     const { jobs, pool, coordinator, status } = setup();

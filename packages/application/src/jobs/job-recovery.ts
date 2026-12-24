@@ -15,6 +15,7 @@ import type { Logger } from "../ports/logger.ts";
 import type { WorkerPool } from "../ports/worker-pool.ts";
 import { cannotRunReason } from "./job-rules.ts";
 import type { JobSaver } from "./job-saver.ts";
+import { settlePreparedRetries } from "./prepared-retries.ts";
 
 export interface JobRecoveryDeps {
   readonly jobs: JobRepository;
@@ -56,6 +57,11 @@ export async function recoverJobs(
   deps: JobRecoveryDeps,
   saver: JobSaver,
 ): Promise<Result<Job[], DomainError>> {
+  await settlePreparedRetries(deps);
+  // Interrupted by an earlier stop: the server that started after it may have ended before it had
+  // removed their partial files.
+  const before = await deps.jobs.list({ owner: "all", statuses: ["interrupted"] });
+  if (!before.ok) return before;
   const active = await deps.jobs.list({
     owner: "all",
     statuses: ["running", "cancelling", "waitingInput"],
@@ -83,7 +89,7 @@ export async function recoverJobs(
     await saver.save(marked);
     interrupted.push(marked);
   }
-  await deps.pool.cleanupOrphans(interrupted);
+  await deps.pool.cleanupOrphans([...before.value, ...interrupted]);
   await removeLeftFiles(deps);
   const queued = await deps.jobs.list({ owner: "all", statuses: ["queued"] });
   if (!queued.ok) return queued;

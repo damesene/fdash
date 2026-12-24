@@ -389,6 +389,24 @@ describe("ForkWorkerPool", () => {
     expect((await media.stat(p("/media/out/.fdash-partial-job-1-1"))).ok).toBe(false);
   });
 
+  it("removes the partial file a failed step could not remove itself", async () => {
+    const { started, events, media } = setup();
+    const { process } = started();
+    media.seedFile("/out/.fdash-partial-job-1-1", "half");
+    const error = { code: "PERMISSION_DENIED", message: "Held" };
+    process.worker.send({ type: "stepStarted", ref: "0:", partial });
+    process.worker.send({
+      type: "stepsDone",
+      steps: [{ seq: 1, operationIndex: 0, ref: "0:", status: "failed", bytes: 0, errorCode: error.code }],
+    });
+    process.worker.send({ type: "result", status: "failed", error });
+    await settle();
+    process.exit(0);
+    await settle();
+    expect(events.at(-1)).toMatchObject({ type: "exited", reason: "completed" });
+    expect((await media.stat(p("/media/out/.fdash-partial-job-1-1"))).ok).toBe(false);
+  });
+
   it("keeps a running step's partial file when a batch reports earlier steps, and removes it on kill", async () => {
     const { started, timers, events, media } = setup();
     const { process } = started();
@@ -795,6 +813,30 @@ describe("partialFilePlaces", () => {
       ["/media/out", false],
       ["/media/out/a", true],
       ["/media/out/b", true],
+    ]);
+  });
+
+  it("names the outputs of a plugin operation, where the server may have stopped it", () => {
+    const plan = createPlan({
+      id: "plan-pack" as PlanId,
+      title: "Unpack",
+      origin: { kind: "plugin", pluginId: "zip" },
+      operations: [
+        {
+          type: "pluginOperation",
+          pluginId: "zip",
+          operationId: "unpack",
+          input: null,
+          inputs: [p("/media/in.zip")],
+          declaredOutputs: [p("/media/out/in")],
+        },
+      ],
+      conflictPolicy: "ask",
+    });
+    const job = createPlanJob({ id: "job-1" as JobId, ownerId: "owner" as UserId, plan, now: 1 });
+    expect(partialFilePlaces(job).map(({ dir, deep }) => [dir.toString(), deep])).toEqual([
+      ["/media/out", false],
+      ["/media/out/in", true],
     ]);
   });
 });
