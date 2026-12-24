@@ -56,6 +56,54 @@ fn hog() -> ! {
     }
 }
 
+// Imports called without waiting for them, which the bindings do not offer: the memory they share is the plugin's,
+// but the host has a copy for each call.
+#[link(wasm_import_module = "fdash:plugin/bytes@0.5.0")]
+unsafe extern "C" {
+    #[link_name = "[async-lower]open"]
+    fn begin_open(call: u32, result: *mut u8) -> i32;
+    #[link_name = "[async-lower]read"]
+    fn begin_read(stream: u32, limit: u32, result: *mut u8) -> i32;
+    #[link_name = "[async-lower]write"]
+    fn begin_write(stream: u32, data: *const u8, length: usize, result: *mut u8) -> i32;
+}
+
+/// Room for the result of any of them, never read while a call may still write it.
+fn result_area() -> &'static mut [u64; 16] {
+    Box::leak(Box::new([0; 16]))
+}
+
+/// 2 GB of writes that nobody reads, from one buffer of 16 MB.
+fn pile_writes(stream: u32) -> ! {
+    let (data, result) = (vec![1u8; 16 << 20], result_area());
+    for _ in 0..128 {
+        unsafe { begin_write(stream, data.as_ptr(), data.len(), result.as_mut_ptr().cast()) };
+    }
+    hang()
+}
+
+/// Reads of streams that never come.
+fn pile_reads() -> ! {
+    let result = result_area();
+    for stream in 0..1_000_000 {
+        unsafe { begin_read(1_000 + stream, 1, result.as_mut_ptr().cast()) };
+    }
+    hang()
+}
+
+/// Opens streams and leaves them open. Answers how many it got.
+fn pile_streams(call: u32) -> usize {
+    let opened = (0..100_000).filter(|_| {
+        let result = result_area().as_mut_ptr().cast::<u8>();
+        unsafe {
+            begin_open(call, result);
+            // The case of the result: 0 is `ok`.
+            result.read_volatile() == 0
+        }
+    });
+    opened.count()
+}
+
 fn segment_json(segment: &PathSegment) -> Value {
     match segment {
         PathSegment::Text(val) => json!({ "tag": "text", "val": val }),
@@ -141,7 +189,7 @@ impl lifecycle::Guest for Plugin {
 }
 
 impl commands::Guest for Plugin {
-    async fn invoke(_call: CallInfo, request: CommandRequest) -> Result<Action, PluginError> {
+    async fn invoke(call: CallInfo, request: CommandRequest) -> Result<Action, PluginError> {
         let name = request.command_id.split_once('.').map_or("", |(_, name)| name);
         match name {
             "echo" => Ok(Action::ShowMessage(Message {
@@ -151,6 +199,12 @@ impl commands::Guest for Plugin {
             "crash" => panic!("crash requested"),
             "hang" => hang(),
             "hog" => hog(),
+            "pile-writes" => pile_writes(bytes::open(call.id).await?),
+            "pile-reads" => pile_reads(),
+            "pile-streams" => Ok(Action::ShowMessage(Message {
+                level: MessageLevel::Info,
+                text: format!("opened {}", pile_streams(call.id)),
+            })),
             "plan" => {
                 let mut path = request.cwd.ok_or_else(|| error(ErrorCode::InvalidInput, "no folder shown"))?;
                 path.segments.push(PathSegment::Text("from-plugin".into()));

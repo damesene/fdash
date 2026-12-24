@@ -9,6 +9,7 @@ mod engine;
 mod host;
 mod imports;
 mod peer;
+mod pending;
 mod session;
 mod streams;
 mod values;

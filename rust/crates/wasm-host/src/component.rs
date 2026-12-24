@@ -15,6 +15,7 @@ use crate::calls::{guest_params, guest_result, method};
 use crate::engine::MemoryLimit;
 use crate::imports;
 use crate::peer::{Answer, GuestCall, Peer, failure};
+use crate::pending::{MAX_CALL_BYTES, PendingCalls};
 use crate::streams::Streams;
 
 /// `fdash:plugin/kv@0.5.0` for `kv`.
@@ -34,11 +35,15 @@ fn in_package(instance: &str) -> Option<&str> {
         .strip_prefix('/')
 }
 
+/// How many calls of a plugin may wait at one time, with everything else wasmtime keeps for them. One more is a trap.
+const MAX_CALLS: usize = 10_000;
+
 /// The core, as the plugin reaches it.
 #[derive(Debug)]
 pub(crate) struct Core {
     pub(crate) peer: Peer,
     pub(crate) streams: Streams,
+    pub(crate) pending: PendingCalls,
 }
 
 impl Core {
@@ -46,6 +51,7 @@ impl Core {
         Self {
             peer: Peer::new(Arc::clone(&link)),
             streams: Streams::new(link),
+            pending: PendingCalls::default(),
         }
     }
 }
@@ -79,6 +85,11 @@ impl Plugin {
         let memory = MemoryLimit::new(memory_bytes);
         let mut store = Store::new(engine, Data { core, memory });
         store.limiter(|data| &mut data.memory);
+        store.set_hostcall_fuel(MAX_CALL_BYTES);
+        store.set_max_component_handles(MAX_CALLS);
+        if let Some(calls) = store.concurrent_resource_table() {
+            calls.set_max_capacity(MAX_CALLS);
+        }
         let instance = linker.instantiate_async(&mut store, component).await?;
         let mut exports = Vec::new();
         for (name, functions) in &interfaces {

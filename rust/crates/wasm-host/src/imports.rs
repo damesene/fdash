@@ -16,6 +16,7 @@ use wasmtime::{Engine, Result, StoreContextMut, bail, ensure};
 use crate::calls::{host_params, host_result, method};
 use crate::component::{Core, Data, instance_name, interface_name};
 use crate::peer::failure;
+use crate::pending::weight;
 use crate::wit_error::WitError;
 
 type Wait<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
@@ -34,8 +35,9 @@ fn check_flood(core: &Core) -> Result<()> {
     Ok(())
 }
 
-/// A function of `bytes` that the plugin waits for.
+/// A function of `bytes` that the plugin waits for. `size` is what its parameters take.
 fn waits<P, T, F>(
+    size: fn(&P) -> usize,
     run: impl Fn(Arc<Core>, P) -> F + Copy + Send + Sync + 'static,
 ) -> impl Fn(&Accessor<Data>, P) -> Wait<'_, Outcome<T>> + Send + Sync + 'static
 where
@@ -47,7 +49,8 @@ where
         let core = core_of(store);
         Box::pin(async move {
             check_flood(&core)?;
-            Ok((run(core, params).await.map_err(WitError::from),))
+            let _counted = core.pending.count(size(&params))?;
+            Ok((run(Arc::clone(&core), params).await.map_err(WitError::from),))
         })
     }
 }
@@ -57,31 +60,43 @@ where
 fn link_bytes(mut bytes: LinkerInstance<'_, Data>) -> Result<()> {
     bytes.func_wrap_concurrent(
         "open",
-        waits(|core, (call,): (u32,)| async move {
-            let stream = core.streams.open();
-            let params = [("call", call), ("stream", stream)];
-            let params = params.map(|(name, value)| (name, Json::from(value)));
-            core.peer
-                .notify(PLUGIN_RPC_STREAM, params.into_iter().collect());
-            Ok(stream)
-        }),
+        waits(
+            |_| 0,
+            |core, (call,): (u32,)| async move {
+                let stream = core.streams.open()?;
+                let params = [("call", call), ("stream", stream)];
+                let params = params.map(|(name, value)| (name, Json::from(value)));
+                core.peer
+                    .notify(PLUGIN_RPC_STREAM, params.into_iter().collect());
+                Ok(stream)
+            },
+        ),
     )?;
     bytes.func_wrap_concurrent(
         "read",
-        waits(|core, (stream, limit): (u32, u32)| async move {
-            let limit = usize::try_from(limit).unwrap_or(usize::MAX);
-            core.streams.read(stream, limit).await.map(Vec::from)
-        }),
+        waits(
+            |_| 0,
+            |core, (stream, limit): (u32, u32)| async move {
+                let limit = usize::try_from(limit).unwrap_or(usize::MAX);
+                core.streams.read(stream, limit).await.map(Vec::from)
+            },
+        ),
     )?;
     bytes.func_wrap_concurrent(
         "write",
-        waits(|core, (stream, data): (u32, Vec<u8>)| async move {
-            core.streams.write(stream, data.into()).await
-        }),
+        waits(
+            |(_, data): &(u32, Vec<u8>)| data.len(),
+            |core, (stream, data): (u32, Vec<u8>)| async move {
+                core.streams.write(stream, data.into()).await
+            },
+        ),
     )?;
     bytes.func_wrap_concurrent(
         "finish",
-        waits(|core, (stream,): (u32,)| async move { core.streams.finish(stream).await }),
+        waits(
+            |_| 0,
+            |core, (stream,): (u32,)| async move { core.streams.finish(stream).await },
+        ),
     )?;
     bytes.func_wrap(
         "cancel",
@@ -120,6 +135,7 @@ fn link_method(
         let core = core_of(store);
         Box::pin(async move {
             check_flood(&core)?;
+            let _counted = core.pending.count(weight(values))?;
             let answer = match host_params(method, &kind, values) {
                 Ok(params) => core.peer.request(method, params).await,
                 Err(why) => Err(failure(ErrorCode::InvalidInput, why)),

@@ -13,6 +13,8 @@ use crate::peer::failure;
 /// How many streams given up before they arrived are remembered. The ids are the plugin's word, and what they take
 /// is outside its memory limit. A stream past this stays unread, which holds up nobody but its sender.
 const MAX_UNWANTED: usize = 1_024;
+/// How many streams a plugin may write at one time.
+const MAX_WRITING: usize = 1_024;
 
 /// A stream being read, and what of its last piece the plugin has not taken yet. Calls take turns.
 type Reading = Arc<Turn<(Box<dyn IncomingStream>, Bytes)>>;
@@ -117,12 +119,17 @@ impl Streams {
         }
     }
 
-    pub(crate) fn open(&self) -> u32 {
+    pub(crate) fn open(&self) -> Result<u32, PluginError> {
+        let mut state = self.state();
+        if state.writing.len() >= MAX_WRITING {
+            let message = format!("More than {MAX_WRITING} outgoing streams are open");
+            return Err(failure(ErrorCode::InvalidInput, message));
+        }
         let stream = self.link.open_stream();
         let id = stream.id();
         let stream = Arc::new(Turn::new(Some(stream)));
-        self.state().writing.insert(id, stream);
-        id
+        state.writing.insert(id, stream);
+        Ok(id)
     }
 
     fn outgoing(&self, id: u32) -> Result<Writing, PluginError> {

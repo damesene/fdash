@@ -265,3 +265,45 @@ async fn a_plugin_that_needs_more_than_the_limit_does_not_start() {
         "{refused}"
     );
 }
+
+/// What a plugin with a limit of 64 MB may make its process take: that, as much again in calls that wait and in
+/// one that is being read, and the program itself.
+const CEILING: u64 = 320 << 20;
+
+/// Runs a command of the plugin; the most memory its process took meanwhile.
+async fn measured(hosts: &Hosts, name: &str) -> (Result<PluginAction, DomainError>, u64) {
+    hosts.pool.activate(&plugin()).await.expect("it starts");
+    let command = hosts.command(name, Duration::from_secs(10));
+    tokio::pin!(command);
+    let mut most = 0;
+    loop {
+        tokio::select! {
+            answer = &mut command => return (answer, most),
+            () = tokio::time::sleep(Duration::from_millis(2)) => {
+                most = most.max(hosts.pool.memory_usage("test").await.unwrap_or(0));
+            }
+        }
+    }
+}
+
+/// The copies the host has of what the plugin passes are not in the memory of the plugin, whose limit is 64 MB.
+#[tokio::test]
+async fn calls_that_a_plugin_does_not_wait_for_take_little_memory() {
+    for name in ["pile-writes", "pile-reads"] {
+        let hosts = hosts(64);
+        let (answer, most) = measured(&hosts, name).await;
+        assert!(most < CEILING, "{name}: {} MB", most >> 20);
+        assert_eq!(reason(answer), "crashed", "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_plugin_has_only_so_many_open_streams() {
+    let hosts = hosts(64);
+    let (answer, most) = measured(&hosts, "pile-streams").await;
+    assert!(most < CEILING, "{} MB", most >> 20);
+    let Ok(PluginAction::ShowMessage { text, .. }) = answer else {
+        panic!("{answer:?}");
+    };
+    assert_eq!(text.to_string_lossy(), "opened 1024");
+}
