@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { expectSameFolder } from "../disk-checks.ts";
 import { removePath, writeFolder } from "../fixtures.ts";
 import { diskPath, FIXTURES, type Scenario, vfsPath } from "../scenario.ts";
 
@@ -67,6 +68,11 @@ export const manyJobsScenario: Scenario = {
       eventsPerSecond: events / (ms / 1000),
     };
   },
+  check: (context, repetition) =>
+    expectSameFolder(
+      diskPath(context.roots.a, FIXTURES.jobSources),
+      diskPath(context.roots.a, FIXTURES.work, `jobs-${repetition}`),
+    ),
   after: (context) => removePath(diskPath(context.roots.a, FIXTURES.work)),
   cleanup: (context) => removePath(diskPath(context.roots.a, FIXTURES.work)),
 };

@@ -34,7 +34,7 @@ Everything is in `rust/`, so TypeScript tools ignore one folder.
 | `fdash-os`          | none (ADR-0040, 6)           | nothing                                                               | `rustix`, `windows-sys`, `libc`                                                                                                                                  |
 | `fdash-adapters`    | `adapters-node`              | domain, application, contracts, core-api (`wire`), json, os           | `async-trait`, `tokio`, `rusqlite`, `serde-saphyr`, `ureq`, `rustls`, `sha2`, `hmac`, `base64`, `uuid`, `getrandom`, `flate2`, `semver`, `bytes`, `futures-util` |
 | `fdash-job-runtime` | `job-runtime`                | domain, application, contracts, core-api (`wire`), adapters, json, os | `sha2`                                                                                                                                                           |
-| `fdash-server`      | `apps/server`, `apps/worker` | all                                                                   | `axum`, `hyper`, `hyper-util`, `tokio`, `url`, `futures-util`, `percent-encoding`, `httpdate`                                                                                           |
+| `fdash-server`      | `apps/server`, `apps/worker` | all                                                                   | `axum`, `hyper`, `hyper-util`, `tokio`, `url`, `futures-util`, `percent-encoding`, `httpdate`                                                                    |
 
 `fdash-json` holds JavaScript's texts and JSON values. Without it the domain, which may not know the
 contracts, would need a second model of the plugin input, error details and form values it carries, and a
@@ -398,7 +398,8 @@ Order between them:
 1. `server/src/composition/`: `start_core` in the order of `start-core.ts`, timers, shutdown, restart
    (code 75), main. The list of missing use cases is empty.
 2. The whole conformance suite, the process tests, random kills, then e2e against the Rust core.
-3. The image, `pnpm bench:core` in all three combinations, first only to find defects.
+3. The image (`docker build --target runtime-rust`), `pnpm bench:core --matrix` in all three
+   combinations (docs/benchmarks.md "Comparing the cores"), first only to find defects.
 4. A review by an agent that did not write the code, against ADR-0040, file-jobs.md and the review
    checklist.
 5. The comparison as in ADR-0021, with a profile of each scenario in which Rust is not faster. The

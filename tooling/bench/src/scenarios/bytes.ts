@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { formatPathText, formatSegmentText, UploadFileResponseSchema } from "@fdash-app/contracts";
+import { expectContent, fileDigest, patternDigest } from "../disk-checks.ts";
 import { removePath, writeBigFile } from "../fixtures.ts";
 import { streamDownload, streamUpload } from "../http-stream.ts";
 import { type BenchContext, diskPath, FIXTURES, type Scenario, vfsPath } from "../scenario.ts";
@@ -16,6 +17,12 @@ const workDir = async (context: BenchContext) => {
   await mkdir(diskPath(context.roots.a, FIXTURES.work), { recursive: true });
 };
 const clearWork = (context: BenchContext) => removePath(diskPath(context.roots.a, FIXTURES.work));
+
+const checkUpload = (context: BenchContext, repetition: number) =>
+  expectContent(
+    diskPath(context.roots.a, FIXTURES.work, `upload-${repetition}.bin`),
+    patternDigest(context.pattern, context.sizes.uploadBytes),
+  );
 
 export const byteScenarios: readonly Scenario[] = [
   {
@@ -50,6 +57,11 @@ export const byteScenarios: readonly Scenario[] = [
         throw new Error(`the checksum command answered '${result.type}', not a task`);
       await context.events.waitForJob(result.job.id, context.jobTimeoutMs);
       const ms = performance.now() - started;
+      const report = await context.api.call("getJobReport", { params: { id: result.job.id } });
+      const expected = patternDigest(context.pattern, context.sizes.bigReadBytes);
+      if (report.rows[0]?.sha256 !== expected)
+        throw new Error(`the checksum was ${String(report.rows[0]?.sha256)}, expected ${expected}`);
+      context.answer(report);
       return { ms, mibPerSecond: mibPerSecond(context.sizes.bigReadBytes, ms) };
     },
   },
@@ -74,6 +86,17 @@ export const byteScenarios: readonly Scenario[] = [
         mibPerSecond: mibPerSecond(timing.bytes, timing.totalMs),
       };
     },
+    async check(context, repetition) {
+      // Once, before the measured repetitions: hashing beside a timed download would measure the client.
+      if (repetition > 0) return;
+      const url = context.api.url("content", {
+        query: { path: formatPathText(vfsPath(context.roots.a, FIXTURES.bigRead)) },
+      });
+      const response = await fetch(url);
+      const digest = response.body === null ? "no body" : await fileDigest(response.body);
+      if (digest !== patternDigest(context.pattern, context.sizes.bigReadBytes))
+        throw new Error("the downloaded bytes are not the file's");
+    },
     cleanup: (context) => removePath(diskPath(context.roots.a, FIXTURES.bigRead)),
   },
   {
@@ -96,6 +119,7 @@ export const byteScenarios: readonly Scenario[] = [
       const ms = performance.now() - started;
       return { ms, mibPerSecond: mibPerSecond(context.sizes.uploadBytes, ms) };
     },
+    check: checkUpload,
     after: clearWork,
     cleanup: clearWork,
   },
@@ -123,6 +147,7 @@ export const byteScenarios: readonly Scenario[] = [
       const ms = performance.now() - started;
       return { ms, mibPerSecond: mibPerSecond(context.sizes.uploadBytes, ms) };
     },
+    check: checkUpload,
     after: clearWork,
     cleanup: clearWork,
   },

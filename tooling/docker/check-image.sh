@@ -78,6 +78,16 @@ for text in /app/LICENSE /app/THIRD-PARTY-NOTICES.md /app/apps/web/dist/THIRD-PA
   /app/plugins/renditions/dist/licenses/wasm-vips/LGPL-3.0.txt; do
   docker run --rm --entrypoint test "$IMAGE" -s "$text" || fail "the image has no $text"
 done
+# The image of the Rust core (target runtime-rust): its crates' texts, and no server or worker of Node.
+if docker run --rm --entrypoint test "$IMAGE" -e /app/fdash-server; then
+  for text in /app/THIRD-PARTY-LICENSES-RUST.md /app/licenses/rust-standard-library.html; do
+    docker run --rm --entrypoint test "$IMAGE" -s "$text" || fail "the image has no $text"
+  done
+  for left in /app/apps/server /app/apps/worker; do
+    docker run --rm --entrypoint test "$IMAGE" ! -e "$left" || fail "the image of the Rust core has $left"
+  done
+  echo "Executable: $(docker run --rm --entrypoint stat "$IMAGE" -c %s /app/fdash-server) bytes"
+fi
 
 # ---- 2. hardened start with PUID/PGID ----
 docker volume create "$CONFIG" >/dev/null

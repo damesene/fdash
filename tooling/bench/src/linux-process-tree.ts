@@ -117,14 +117,19 @@ class ProcProcessTree implements ProcessTree {
     };
   }
 
-  /** Direct children, from `task/<pid>/children` (or a scan of `/proc` where the kernel lacks it). */
+  /**
+   * Direct children, from `task/<thread>/children` of every thread (or a scan of `/proc` where the
+   * kernel lacks it). The kernel lists a child under the thread that started it: Node starts them on
+   * its main thread, a server with a thread pool on any.
+   */
   async #children(pid: number): Promise<number[]> {
-    const listed = await readText(`/proc/${pid}/task/${pid}/children`);
-    if (listed !== undefined) {
-      return listed
-        .split(" ")
-        .filter((part) => part.trim() !== "")
-        .map(Number);
+    const threads = await readdir(`/proc/${pid}/task`).catch(() => [] as string[]);
+    const lists = await Promise.all(
+      threads.map((thread) => readText(`/proc/${pid}/task/${thread}/children`)),
+    );
+    if (threads.length === 0 || lists.some((list) => list !== undefined)) {
+      const listed = lists.flatMap((list) => (list ?? "").split(" "));
+      return [...new Set(listed.filter((part) => part.trim() !== "").map(Number))];
     }
     const children: number[] = [];
     for (const name of await readdir("/proc").catch(() => [] as string[])) {
