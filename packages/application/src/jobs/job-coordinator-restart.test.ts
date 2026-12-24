@@ -17,6 +17,7 @@ import { FakeWorkerPool } from "../testing/fake-job-control.ts";
 import { InMemoryJobRepository } from "../testing/in-memory-job-repository.ts";
 import { RecordingEventPublisher } from "../testing/recording-event-publisher.ts";
 import { RecordingLogger } from "../testing/recording-logger.ts";
+import { testPath } from "../testing/test-path.ts";
 import { JobCoordinator } from "./job-coordinator.ts";
 
 let nextId = 0;
@@ -91,6 +92,7 @@ describe("JobCoordinator during a restart (brief 8.4)", () => {
     const running = copyJob("media");
     unwrap(await coordinator.submit(running));
     const worker = pool.workerFor(running.id);
+    const leftFiles = [testPath("/media/out/.fdash-partial-x-1")];
     if (worker !== undefined) {
       worker.lastEvents = [
         {
@@ -98,6 +100,7 @@ describe("JobCoordinator during a restart (brief 8.4)", () => {
           steps: [{ seq: 1, operationIndex: 0, ref: stepRef(0, []), status: "done", bytes: 1 }],
         },
         { type: "result", status: "cancelled" },
+        { type: "exited", reason: "completed", exitCode: 0, signal: null, leftFiles },
       ];
     }
     await coordinator.interruptRunning();
@@ -107,6 +110,23 @@ describe("JobCoordinator during a restart (brief 8.4)", () => {
     expect(unwrap(await jobs.recordedSteps(running.id, { limit: 10 })).steps).toEqual([
       { ref: "0:", status: "done" },
     ]);
+    // The next start removes the temporary files the worker could not.
+    expect(unwrap(await jobs.leftFiles())).toEqual([{ jobId: running.id, files: leftFiles }]);
     expect(coordinator.runningJobs()).toBe(0);
+  });
+
+  it("remembers the files left by a worker that ended just before the restart", async () => {
+    const { coordinator, jobs, pool, status } = setup();
+    const running = copyJob("media");
+    unwrap(await coordinator.submit(running));
+    const leftFiles = [testPath("/media/out/.fdash-partial-x-1")];
+    const interrupted = coordinator.interruptRunning();
+    pool
+      .workerFor(running.id)
+      ?.emit({ type: "exited", reason: "crashed", exitCode: 1, signal: null, leftFiles });
+    await interrupted;
+    await coordinator.idle();
+    expect(await status(running.id)).toBe("interrupted");
+    expect(unwrap(await jobs.leftFiles())).toEqual([{ jobId: running.id, files: leftFiles }]);
   });
 });

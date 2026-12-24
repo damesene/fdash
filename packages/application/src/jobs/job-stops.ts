@@ -8,8 +8,9 @@ import {
 } from "@fdash-app/domain";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { Logger } from "../ports/logger.ts";
+import type { WorkerEvent } from "../ports/worker-pool.ts";
 import type { JobSaver } from "./job-saver.ts";
-import type { RunningJob } from "./running-job.ts";
+import { type RunningJob, rememberLeftFiles } from "./running-job.ts";
 
 /** The jobs a coordinator holds in memory: queued and running. */
 export interface JobsInMemory {
@@ -49,10 +50,22 @@ export async function cancelInMemory(
 }
 
 /**
+ * True for an event of a job that is being stopped for a restart. The stop holds the coordinator's
+ * chain, so what matters after the restart is kept here for {@link interruptAll} to save.
+ */
+export function keptForRestart(running: RunningJob | undefined, event: WorkerEvent): boolean {
+  if (running?.lastSteps === undefined) return false;
+  if (event.type === "stepsDone") running.lastSteps.push(...event.steps);
+  if (event.type === "exited" && event.leftFiles !== undefined) running.leftFiles = event.leftFiles;
+  return true;
+}
+
+/**
  * Stops every running job's worker for a restart (brief 8.4) and settles the jobs: `interrupted`,
  * to be resumed after it, except downloads, which fail (their browser request ends with this
  * process, ADR-0033). A worker is asked to stop first, so the steps it finished are saved and need
- * not be found again by a resume. Answers the jobs that ended.
+ * not be found again by a resume; the temporary files it left are remembered too. Answers the jobs
+ * that ended.
  */
 export async function interruptAll(
   jobs: JobsInMemory,
@@ -75,6 +88,7 @@ export async function interruptAll(
       const saved = await deps.jobs.saveSteps(jobId, entry.lastSteps);
       if (!saved.ok) deps.logger.error("Cannot record job steps", { jobId, error: saved.error });
     }
+    await rememberLeftFiles(entry.job.id, entry.leftFiles, deps);
     const settled =
       entry.job.kind === "download"
         ? await saver.settleAndRemember(entry.job, "failed", downloadInterrupted("serverRestarted"))

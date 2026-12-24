@@ -30,6 +30,7 @@ import {
   createPlanJob,
   domainError,
   err,
+  type Job,
   type JobId,
   type Operation,
   type PlanId,
@@ -601,7 +602,7 @@ describe("ForkWorkerPool", () => {
   });
 
   it.each(["succeeded", "failed"] as const)(
-    "removes files left by ended jobs in a cleanup worker no job waits for: %s",
+    "removes files left by ended jobs in a cleanup worker only those jobs wait for: %s",
     async (status) => {
       const { pool, job, specs, events } = setup();
       const file = p("/media/out/.fdash-partial-job-1-7");
@@ -614,15 +615,20 @@ describe("ForkWorkerPool", () => {
       await settle();
       const jobs = [{ jobId: "job-1", places: [], files: [toPathDto(file)] }];
       expect(received[0]).toMatchObject({ job: { kind: "cleanup", roots: [{ id: "media" }], jobs } });
-      const handle = unwrap(
-        pool.start({ job, recordedSteps: NO_RECORDED_STEPS }, (event) => events.push(event)),
-      );
+      const start = (started: Job) =>
+        unwrap(pool.start({ job: started, recordedSteps: NO_RECORDED_STEPS }, (event) => events.push(event)));
+      const other = start({ ...job, id: "job-2" as JobId });
+      expect(specs).toHaveLength(2);
+      // The job itself runs again under its id, so it would write files of the names being removed.
+      const same = start(job);
       expect(specs).toHaveLength(2);
       cleaner.worker.send({ type: "result", status });
       await settle();
       cleaner.exit(0);
       expect(await removed).toBe(status === "succeeded");
-      await handle.kill();
+      await settle();
+      expect(specs).toHaveLength(3);
+      await Promise.all([other.kill(), same.kill()]);
     },
   );
 

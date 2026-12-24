@@ -214,12 +214,16 @@ decides per call:
   a folder (for a change: on the root), and again after 5 seconds without one. No other call on the
   root begins meanwhile. The job waits with heartbeats, longer than `jobs.heartbeatTimeoutSeconds` if the disk needs it.
 - A call that never returns stops the heartbeat; the supervisor kills the worker and the job can be
-  retried. The server waits at most 10 seconds for the removal of its partial files. A worker that
+  retried. The server waits at most 10 seconds for the removal of its partial files. A file that is
+  only held for a moment (on Windows by a virus scanner or a search index) is tried again up to five
+  times within about 1.5 seconds. A worker that
   the kernel keeps until its call returns ends, and its job fails, only when the disk answers.
+- `ForkProcessLauncher` tells a worker's end only after its last messages (at most 2 seconds later):
+  Node reports the exit first when the server was busy, and those messages name partial files.
 - Partial files that could not be removed by then are recorded (`job_left_files`, also when the job is
-  removed from the history). The next start removes them by their exact paths, without a look at the
-  rest of their folders, in a cleanup worker of its own, which no job waits for, and forgets them only
-  when that succeeded. Files in a root that is no longer configured cannot be reached: they are named in
+  removed from the history or its worker was stopped for a restart). The next start removes them by their exact paths, without a look at the
+  rest of their folders, in a cleanup worker of its own, and forgets them only when that succeeded.
+  Only their own job waits for it when it runs again, because it uses the same names. Files in a root that is no longer configured cannot be reached: they are named in
   the log and forgotten, and start no cleanup.
 
 None of the guarantees above depends on the mode.

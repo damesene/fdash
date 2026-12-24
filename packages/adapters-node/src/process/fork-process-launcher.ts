@@ -14,6 +14,12 @@ import { childEnvironment, parentEnvironment } from "./child-environment.ts";
 import { StreamTransport } from "./stream-transport.ts";
 
 /**
+ * How long the last messages of an ended process may take to arrive. They are in the pipe already;
+ * only a process that inherited its end of the link could hold it open longer.
+ */
+const LAST_MESSAGES_TIMEOUT_MS = 2_000;
+
+/**
  * Launches Node.js children with `child_process.fork` and connects them through a
  * {@link StreamTransport}: JSON messages over the IPC channel (`serialization: "json"`, never
  * handles) and raw binary streams over two extra pipes (fd 4 into the child, fd 5 out of it).
@@ -71,6 +77,8 @@ class ForkedProcess implements ManagedProcess {
   readonly #transport: StreamTransport;
   readonly #exitListeners: ExitListener[] = [];
   #exit: { code: number | null; signal: string | null } | undefined;
+  /** The process has ended, so its pid may belong to another one; its last messages may still come. */
+  #gone = false;
 
   constructor(child: ChildProcess, ownGroup: boolean) {
     this.#child = child;
@@ -96,7 +104,7 @@ class ForkedProcess implements ManagedProcess {
       toChild,
       fromChild,
     );
-    child.once("exit", (code, signal) => this.#finish(code, signal));
+    child.once("exit", (code, signal) => this.#exited(code, signal));
     // A spawn failure emits "error" and possibly no "exit".
     child.once("error", () => {
       if (child.pid === undefined) this.#finish(null, null);
@@ -145,7 +153,7 @@ class ForkedProcess implements ManagedProcess {
 
   kill(signal: "SIGTERM" | "SIGKILL"): void {
     const pid = this.#child.pid;
-    if (pid === undefined || this.#exit !== undefined) {
+    if (pid === undefined || this.#gone) {
       return;
     }
     try {
@@ -160,6 +168,24 @@ class ForkedProcess implements ManagedProcess {
         throw error;
       }
     }
+  }
+
+  /**
+   * The process is gone, but what it sent last may still be unread in the pipe: Node tells the exit
+   * first when this process was busy. The exit is reported after those messages, because a worker's
+   * last ones name the temporary files to remove and carry its result.
+   */
+  #exited(code: number | null, signal: string | null): void {
+    this.#gone = true;
+    if (!this.#child.connected) {
+      this.#finish(code, signal);
+      return;
+    }
+    const late = setTimeout(() => this.#finish(code, signal), LAST_MESSAGES_TIMEOUT_MS);
+    this.#child.once("disconnect", () => {
+      clearTimeout(late);
+      this.#finish(code, signal);
+    });
   }
 
   #finish(code: number | null, signal: string | null): void {

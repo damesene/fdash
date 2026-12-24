@@ -155,7 +155,11 @@ describe("a job cut off in the middle", () => {
   }
 
   const expectAllAt = (folder: string, count: number) => {
-    expect(readdirSync(folder)).toHaveLength(count);
+    const expected = new Set(Array.from({ length: count }, (_, index) => nameOf(index)));
+    const names = readdirSync(folder);
+    // Named, so a failure says what is there too many: a temporary file or a numbered copy.
+    expect(names.filter((name) => !expected.has(name))).toEqual([]);
+    expect(names).toHaveLength(count);
     for (const index of [0, Math.floor(count / 2), count - 1])
       expect(readFileSync(join(folder, nameOf(index)), "utf8")).toBe(`content of ${index}`);
   };

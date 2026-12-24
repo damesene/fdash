@@ -25,8 +25,9 @@ export interface JobRecoveryDeps {
 }
 
 /**
- * Removes the temporary files that jobs of an earlier run had to leave on a disk that hung, in the
+ * Starts to remove the temporary files that jobs of an earlier run had to leave, and goes on in the
  * background. They are forgotten only when that succeeded; otherwise the next start tries again.
+ * Resolves once the pool knows them, so a job of theirs that runs again waits for it.
  */
 async function removeLeftFiles({ jobs, pool, logger }: JobRecoveryDeps): Promise<void> {
   const left = await jobs.leftFiles();
@@ -34,9 +35,12 @@ async function removeLeftFiles({ jobs, pool, logger }: JobRecoveryDeps): Promise
     logger.warn("Cannot read which files jobs left behind", { error: left.error });
     return;
   }
-  if (left.value.length === 0 || !(await pool.removeLeftFiles(left.value))) return;
-  const forgotten = await jobs.forgetLeftFiles(left.value.map(({ jobId }) => jobId));
-  if (!forgotten.ok) logger.warn("Cannot forget removed files", { error: forgotten.error });
+  if (left.value.length === 0) return;
+  void pool.removeLeftFiles(left.value).then(async (removed) => {
+    if (!removed) return;
+    const forgotten = await jobs.forgetLeftFiles(left.value.map(({ jobId }) => jobId));
+    if (!forgotten.ok) logger.warn("Cannot forget removed files", { error: forgotten.error });
+  });
 }
 
 /**
@@ -80,7 +84,7 @@ export async function recoverJobs(
     interrupted.push(marked);
   }
   await deps.pool.cleanupOrphans(interrupted);
-  void removeLeftFiles(deps);
+  await removeLeftFiles(deps);
   const queued = await deps.jobs.list({ owner: "all", statuses: ["queued"] });
   if (!queued.ok) return queued;
   const runnable: Job[] = [];

@@ -65,8 +65,8 @@ export const WORKER_JOB_ARG = "--fdash-job=";
  */
 export class ForkWorkerPool implements WorkerPool {
   readonly #options: ForkWorkerPoolOptions;
-  /** The running startup cleanup worker and the jobs it cleans (P-8). */
-  #cleanup: { readonly jobIds: ReadonlySet<string>; readonly done: Promise<unknown> } | undefined;
+  /** Until when each job's old partial files are being removed after a start (P-8). */
+  readonly #cleanups = new Map<string, Promise<unknown>>();
 
   constructor(options: ForkWorkerPoolOptions) {
     this.#options = options;
@@ -90,7 +90,7 @@ export class ForkWorkerPool implements WorkerPool {
       }
       roots.push(root);
     }
-    const gate = this.#cleanup?.jobIds.has(job.id) === true ? this.#cleanup.done : undefined;
+    const gate = this.#cleanups.get(job.id);
     if (gate !== undefined) {
       return ok(new GatedWorker(gate, () => this.#spawn(request, roots, listener), listener));
     }
@@ -159,16 +159,10 @@ export class ForkWorkerPool implements WorkerPool {
     const work = jobs
       .map((job) => ({ jobId: job.id, places: partialFilePlaces(job), files: [] }))
       .filter((entry) => entry.places.length > 0);
-    const done = this.#removePartials("cleanup", work);
-    if (done === undefined) return;
-    const cleanup = { jobIds: new Set<string>(work.map((entry) => entry.jobId)), done };
-    this.#cleanup = cleanup;
-    void done.then(() => {
-      if (this.#cleanup === cleanup) this.#cleanup = undefined;
-    });
+    void this.#removePartials("cleanup", work);
   }
 
-  /** In a worker of its own, so a disk that still hangs holds up no resumed job. */
+  /** In a worker of its own, so a disk that still hangs holds up no other resumed job. */
   async removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean> {
     const configured = (file: VfsPath) => this.#options.describeRoot(file.rootId) !== undefined;
     const unreachable = left.flatMap(({ files }) => files.filter((file) => !configured(file)));
@@ -190,7 +184,7 @@ export class ForkWorkerPool implements WorkerPool {
       .map((rootId) => this.#options.describeRoot(rootId))
       .filter((root) => root !== undefined);
     if (roots.length === 0) return undefined;
-    return runCleanupWorker(
+    const done = runCleanupWorker(
       {
         ...this.#options,
         jobArg: WORKER_JOB_ARG,
@@ -208,11 +202,22 @@ export class ForkWorkerPool implements WorkerPool {
         })),
       },
     );
+    for (const { jobId } of work) this.#hold(jobId, done);
+    return done;
   }
 
-  /** Resolves when the startup cleanup worker has ended (for tests and orderly shutdown). */
+  /** The job starts no worker before `done`, which removes files of the names it would use. */
+  #hold(jobId: JobId, done: Promise<unknown>): void {
+    const all = Promise.all([this.#cleanups.get(jobId), done]);
+    this.#cleanups.set(jobId, all);
+    void all.then(() => {
+      if (this.#cleanups.get(jobId) === all) this.#cleanups.delete(jobId);
+    });
+  }
+
+  /** Resolves when the startup cleanup workers have ended (for tests and orderly shutdown). */
   async cleanupDone(): Promise<void> {
-    await this.#cleanup?.done;
+    await Promise.all(this.#cleanups.values());
   }
 
   #spawn(
