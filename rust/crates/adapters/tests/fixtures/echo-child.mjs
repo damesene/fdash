@@ -8,8 +8,9 @@ listen(
   (message) => {
     if (message && message.type === "spawnGrandchild") {
       import("node:child_process").then(({ spawn }) => {
-        // Same process group as this child; it also ends by itself after 15 s.
-        const grandchild = spawn(process.execPath, ["-e", "setTimeout(() => {}, 15000)"], {
+        // Same process group as this child. It ends by itself only after any test has given up, so a test
+        // that sees it end knows that something ended it.
+        const grandchild = spawn(process.execPath, ["-e", "setTimeout(() => {}, 120_000)"], {
           stdio: "ignore",
         });
         send({ type: "grandchild", pid: grandchild.pid });

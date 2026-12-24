@@ -1,6 +1,6 @@
 // A child that keeps every rule of the link's frames and tries to fill the memory of the core
 // (../link/greedy_peer.rs). The first argument is the way, the second how often.
-import { writeSync } from "node:fs";
+import { readSync, writeSync } from "node:fs";
 
 const [, , attack, times] = process.argv;
 const count = Number(times);
@@ -36,6 +36,10 @@ const attacks = {
   },
   /** Every read of the core has one byte that stays; the reader of stream 2 has gone. */
   pinnedReads() {
+    write([header(DATA, 2, 1), ONE]);
+    // The core says a word once the reader has gone. Before that the stream has only its credit, and a
+    // single byte brings no news of credit, so what comes is the word.
+    readSync(0, Buffer.alloc(1));
     const large = Buffer.alloc(256 * 1024 - 64);
     for (let time = 0; time < count; time += 1) {
       write([header(DATA, 1, 1), ONE, header(DATA, 2, large.length), large]);

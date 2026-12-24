@@ -38,8 +38,11 @@ async fn endure(attack: &str, times: &str, expected: &str) {
     let mut unread: Vec<Box<dyn IncomingStream>> = Vec::new();
     let end = loop {
         match child.started.events.recv().await.expect("the link goes on") {
-            // Its reader has gone.
-            LinkEvent::Stream(stream) if attack == "pinnedReads" && stream.id() == 2 => {}
+            LinkEvent::Stream(stream) if attack == "pinnedReads" && stream.id() == 2 => {
+                drop(stream);
+                // The child waits for it: its reader has gone.
+                assert!(child.send("{}"), "the link is open");
+            }
             LinkEvent::Stream(stream) => unread.push(stream),
             LinkEvent::Message(Json::Text(_), _) => break DONE.to_owned(),
             LinkEvent::Message(message, held) => unhandled.push((message, held)),

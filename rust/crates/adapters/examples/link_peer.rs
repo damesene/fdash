@@ -113,12 +113,13 @@ fn main() -> io::Result<ExitCode> {
                 return Ok(ExitCode::from(if written { 0 } else { 4 }));
             }
             LinkEvent::Message(message, _) if is_type(&message, "vanish") => {
-                // With `bytes` in each they do not fit into the buffer of the channel.
-                let text = "x".repeat(number(&message, "bytes").unwrap_or_default());
+                // With `bytes` in the first they do not fit into the buffer of the channel.
+                let mut text = "x".repeat(number(&message, "bytes").unwrap_or_default());
                 for index in 0..REPORTS {
                     link.send(format!(
                         "{{\"type\":\"report\",\"index\":{index},\"text\":\"{text}\"}}"
                     ));
+                    text.clear();
                 }
                 link.send("{\"type\":\"last\"}".to_owned());
                 let sent = link.wait_until_sent();
