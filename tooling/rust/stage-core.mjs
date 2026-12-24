@@ -1,4 +1,4 @@
-// What a package with the Rust core ships of it, for `stage-runtime.mjs --rust-core <folder>`: the release
+// What the image and the desktop app ship of the Rust core, for `stage-runtime.mjs --rust-core <folder>`: the release
 // executable (build-release.mjs), the licence texts of its crates (cargo-about with rust/about.toml) and those
 // of Rust's own library. The image builds the same in the Dockerfile stage `rust-build`, where there is no Node.
 //

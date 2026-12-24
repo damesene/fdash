@@ -139,7 +139,7 @@ Every step passes `pnpm check` and is a commit of its own or a few. Steps with t
 | 2    | **Done on 2026-12-24.** `tooling/dev/` with the supervisor. Rust becomes the default of `pnpm dev`, e2e, conformance, startup, bench and the preview; Node can still be chosen                                         | 0                            |
 | 3    | The plugin host owns its peer and its side of the link                                                                                                                                                                 | **`rust/stdio-link` merged** |
 | 4    | Fixtures of `packages/adapters-node/test-fixtures` that Rust tests use move to `rust/crates/adapters/tests/fixtures/` (`echo-child`, `binary-peer`, `closing-peer`, `console-probe`, `oom-worker`, `permission-probe`) | **`rust/stdio-link` merged** |
-| 5    | Image, CI, release and desktop package build the Rust core only (section 5). First release dry run with it                                                                                                             | 2                            |
+| 5    | **Done on 2026-12-24.** Image, CI, release and desktop package build the Rust core only (section 5). The dry run on GitHub is still to come                                                                            | 2                            |
 | 6    | Delete `apps/desktop/src/core` and what belongs to it                                                                                                                                                                  | 5                            |
 | 7    | Delete `apps/server` and `apps/worker`                                                                                                                                                                                 | 1a to 1d, 5, 6               |
 | 8    | Delete `job-runtime`, then `adapters-node`, then `core-api`                                                                                                                                                            | 3, 4, 7                      |
@@ -180,7 +180,7 @@ Follow-ups that wait until only one core is left, so that they are built once:
 
 **Image.** One `runtime` stage; `build` compiles `apps/plugin-host`, the web build and the plugins; `rust-build` as today. The base stays
 `node:26-slim` (Node 26.15.1 today), because Node runs the plugin hosts and sandboxes, the health check and the checks of
-`check-image.sh`. Measured on 2026-12-24 for amd64 (`docker build --target runtime-rust` at `2257e918`):
+`check-image.sh`. Measured on 2026-12-24 for amd64 (at `2257e918`):
 
 | Part                                      | Size                                |
 | ----------------------------------------- | ----------------------------------- |
@@ -207,7 +207,7 @@ new plugins have the same tests as the old ones.
 | CI, `docker`     | The release build without a cache took 4.5 minutes for amd64 in the dry run 51624092556, `cargo-about` included, so 15 minutes are enough                                                                                                                    |
 | Release, image   | Each platform is built and checked on a GitHub runner of its own kind (`image.yml`, `ubuntu-24.04-arm`), no longer under QEMU. Proven by the dry run 51624092556 of 2026-12-24: 5 minutes for amd64, 4 for arm64                                             |
 | Release, desktop | `desktop-build-rust` becomes `desktop-build`: `ubuntu-24.04` (glibc 2.34), `windows-latest`, 60 minutes, also for tags; `rust/**` triggers dry runs. Windows is `experimental` today; whether it stays so is for the release                                 |
-| Desktop packages | Always the Rust core; `-rust` leaves the file names. Measured trees 38.9 MB (Linux) and 40.2 MB (Windows) of 45.0; AppImage 147.8 MB of 178.3. The budgets stay                                                                                              |
+| Desktop packages | Always the Rust core; `-rust` leaves the file names. Sizes and budgets: docs/releasing.md "Sizes"                                                                                                                                                            |
 | `pnpm dev`       | The supervisor watches `rust/crates` and `packages/contracts`, builds with cargo and restarts only after a good build. `cargo` becomes a requirement for everybody (CONTRIBUTING.md)                                                                         |
 | Preview          | `run-preview.sh` builds the default stage, so it follows by itself. Its TLS proxy runs `node` from the fdash image, which works while Node is in it                                                                                                          |
 | Benchmarks       | The Node results stay in `docs/benchmarks/` as history. The baseline for regressions becomes a Rust result                                                                                                                                                   |

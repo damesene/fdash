@@ -284,19 +284,20 @@ The official Linux executable is 153.7 MB because it still has its symbols; stri
 one nodejs.org signs for, so it is shipped as it is. `resources/core` and its limit did not change. The AppImage's limit
 grew with it, by the same margin as before (about 14 %); the one of the Node core's package stays at 178.3.
 
-How it is packaged:
+How it was packaged next to the Node core. Since step 5 of [remove-node-core.md](remove-node-core.md) the Rust core is the only one:
+no option, no `-rust` in the names, one job `desktop-build` for dry runs and tags (docs/releasing.md "Desktop line"):
 
 - `package-desktop.mjs --rust-core` builds the executable and its licence texts (`tooling/rust/stage-core.mjs`) and stages
   them in place of the Node core; each system builds its own. The staged `package.json` names the core (`desktopCore`), the
   app runs that one, and the files are called `...-core-<version>-rust-...`. Without the option nothing changed.
-- `release.yml` has the job `desktop-build-rust`, only for the dry runs, never for a tag. It has not run yet
-  **(unverified)**.
+- `release.yml` had the job `desktop-build-rust`, only for the dry runs. It passed on both systems in the runs 51627864512 and
+  51632910940.
 - Linked on Ubuntu 24.04 the executable needs glibc 2.34; Electron's own files need 2.25. Systems between the two (Debian 11,
   Ubuntu 20.04, RHEL 8) run the app with the Node core but not with the Rust core. Two functions we call are from 2.34
   (`close_range`, `posix_spawn_file_actions_addclosefrom_np`), and so is what any program linked on such a system gets
   (`__libc_start_main`), so a lower limit takes an older build system and other code for both.
-- The Windows installer was not built here: electron-builder runs a part of it to make the uninstaller. Its size is
-  **(unverified)**; the 7z archive holds the same files.
+- The Windows installer was not built here: electron-builder runs a part of it to make the uninstaller. The one of the run
+  51632910940 has 166.2 MB, that with the Node core 134.0 MB.
 - `fdash-server.exe` is unsigned like the app. Whether antivirus programs treat a second unsigned executable
   worse is **(unverified)**.
 
@@ -412,13 +413,12 @@ is about 10,000 entries, so it does not apply here.
 
 ## 11. Not verified
 
-| Point                                                                                            | Checked in        |
-| ------------------------------------------------------------------------------------------------ | ----------------- |
-| The pipes on Windows against another user and over the network (section 6, from the source only) | Open              |
-| Size of the Windows installer, and the job `desktop-build-rust` of the release workflow          | Its first dry run |
-| Antivirus and SmartScreen with a second unsigned executable                                      | By hand           |
-| Times and memory on native Linux (measured in WSL only)                                          | Open              |
-| A2 with byte streams, and the threshold `LINK_TEXT_MAX_LENGTH`                                   | Open              |
+| Point                                                                                            | Checked in |
+| ------------------------------------------------------------------------------------------------ | ---------- |
+| The pipes on Windows against another user and over the network (section 6, from the source only) | Open       |
+| Antivirus and SmartScreen with a second unsigned executable                                      | By hand    |
+| Times and memory on native Linux (measured in WSL only)                                          | Open       |
+| A2 with byte streams, and the threshold `LINK_TEXT_MAX_LENGTH`                                   | Open       |
 
 Settled by the trial: the pipes of libuv against programs of the same user (section 6), and `spawn` with an `ipc`
 entry for a native program from Electron's main process (step 1).

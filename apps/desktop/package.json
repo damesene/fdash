@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "AGPL-3.0-or-later",
   "private": true,
-  "description": "The fdash desktop app (Electron): window, fdash: scheme and the core in a utility process.",
+  "description": "The fdash desktop app (Electron): window, fdash: scheme and the core in a process of its own.",
   "author": {
     "name": "Ondřej Slíva"
   },

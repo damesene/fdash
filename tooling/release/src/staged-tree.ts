@@ -44,10 +44,7 @@ export const REQUIRED_TEXTS: readonly RequiredText[] = [
   { path: "plugins/renditions/dist/licenses/wasm-vips/GPL-3.0.txt", contains: "GNU GENERAL PUBLIC LICENSE" },
   { path: "plugins/renditions/dist/licenses/wasm-feature-detect/LICENSE", contains: "Apache License" },
   { path: "plugins/renditions/dist/licenses/thumbhash/LICENSE", contains: "Evan Wallace" },
-];
-
-/** What a tree with the Rust core must hold besides: the texts of its crates and of Rust's own library. */
-export const RUST_TEXTS: readonly RequiredText[] = [
+  // The core: the texts of its crates and of Rust's own library.
   { path: "THIRD-PARTY-LICENSES-RUST.md", contains: "- tokio " },
   { path: "THIRD-PARTY-LICENSES-RUST.md", contains: "- rusqlite " },
   { path: "licenses/rust-standard-library.html", contains: "Copyright" },
@@ -57,13 +54,9 @@ export const RUST_TEXTS: readonly RequiredText[] = [
  * The problems of a staged tree, empty when it may ship. `coreVersion` is the build id the core
  * reports: `FDASH_VERSION` of the image build, the root `package.json` version in the desktop app.
  */
-export async function stagedTreeProblems(
-  read: TreeReader,
-  coreVersion: string,
-  required: readonly RequiredText[] = REQUIRED_TEXTS,
-): Promise<readonly string[]> {
+export async function stagedTreeProblems(read: TreeReader, coreVersion: string): Promise<readonly string[]> {
   const problems: string[] = [];
-  for (const { path, contains } of required) {
+  for (const { path, contains } of REQUIRED_TEXTS) {
     const text = await read(path);
     if (text === undefined) problems.push(`${path} is missing`);
     else if (!text.includes(contains)) problems.push(`${path} does not contain "${contains}"`);

@@ -41,7 +41,8 @@ the image yourself, see [Building the image yourself](#building-the-image-yourse
 
 **fdash desktop 0.1.0** runs the same core on your own computer, without Docker, a port or a
 proxy: download it from the GitHub release `desktop-v0.1.0` (Linux AppImage and deb,
-Windows installer marked experimental; on macOS use the web app). It keeps its data in the OS's application
+Windows installer marked experimental; on macOS use the web app). The Linux files need glibc 2.34 or
+newer (Ubuntu 22.04, Debian 12). It keeps its data in the OS's application
 data folder (`fdash`) and starts with your home folder as its only root; more roots go into
 `core/fdash.yaml` there, in the format described under [Configuration](#configuration). It runs
 on an Electron beta (46) and has no auto-update yet.
@@ -151,7 +152,8 @@ docker build --build-arg FDASH_VERSION=0.9.0 -t fdash:0.9.0 .
 ```
 
 `FDASH_VERSION` is the version the server and the web app report (About, `/api/v1/health`); a
-build without it reports `dev`. Use the tag you built as `image:` in `compose.yml`.
+build without it reports `dev`. The first build compiles the core, which is written in Rust, and
+takes several minutes. Use the tag you built as `image:` in `compose.yml`.
 
 ## Configuration
 

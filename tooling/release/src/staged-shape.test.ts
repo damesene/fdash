@@ -1,14 +1,7 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  MAX_BYTES,
-  MAX_FILES,
-  missingEntries,
-  rustEntries,
-  shapeProblems,
-  stagedShape,
-} from "./staged-shape.ts";
+import { entryProblems, MAX_BYTES, MAX_FILES, shapeProblems, stagedShape } from "./staged-shape.ts";
 
 const TMP = resolve(import.meta.dirname, "../../../.test-tmp");
 let root: string;
@@ -16,10 +9,9 @@ let root: string;
 beforeEach(async () => {
   await mkdir(TMP, { recursive: true });
   root = await mkdtemp(join(TMP, "staged-shape-"));
-  for (const app of ["worker", "plugin-host"]) {
-    await mkdir(join(root, "apps", app, "dist"), { recursive: true });
-    await writeFile(join(root, "apps", app, "dist", "main.js"), "12345");
-  }
+  await mkdir(join(root, "apps/plugin-host/dist"), { recursive: true });
+  await writeFile(join(root, "apps/plugin-host/dist/main.js"), "12345");
+  await writeFile(join(root, "fdash-server"), "12345");
 });
 
 afterEach(async () => {
@@ -27,11 +19,11 @@ afterEach(async () => {
 });
 
 describe("shape of a staged runtime", () => {
-  it("passes plain files with the worker and plugin host entries", async () => {
+  it("passes plain files with the core and the plugin host", async () => {
     const shape = await stagedShape(root);
     expect(shape).toEqual({ files: 2, bytes: 10, links: [], modules: [] });
     expect(shapeProblems(shape)).toEqual([]);
-    expect(await missingEntries(root)).toEqual([]);
+    expect(await entryProblems(root, "linux")).toEqual([]);
   });
 
   it("refuses links, working ones too, without following them", async () => {
@@ -43,26 +35,32 @@ describe("shape of a staged runtime", () => {
   });
 
   it("refuses a node_modules folder at any depth", async () => {
-    await mkdir(join(root, "apps", "worker", "node_modules", "zod"), { recursive: true });
+    await mkdir(join(root, "apps", "plugin-host", "node_modules", "zod"), { recursive: true });
     expect(shapeProblems(await stagedShape(root))).toEqual([
-      "apps/worker/node_modules holds packages that must be bundled",
+      "apps/plugin-host/node_modules holds packages that must be bundled",
     ]);
   });
 
   it("refuses too many files and too many bytes", () => {
     const shape = { files: MAX_FILES, bytes: MAX_BYTES + 100_000, links: [], modules: [] };
-    expect(shapeProblems(shape)).toEqual(["500 files, the limit is 500", "45.1 MB, over 45.0 MB"]);
+    expect(shapeProblems(shape)).toEqual(["500 files, the limit is 500", "50.1 MB, over 50.0 MB"]);
     expect(shapeProblems({ ...shape, files: MAX_FILES - 1, bytes: MAX_BYTES })).toEqual([]);
   });
 
   it("names a missing entry point", async () => {
-    await rm(join(root, "apps/worker/dist/main.js"));
-    expect(await missingEntries(root)).toEqual(["apps/worker/dist/main.js is missing"]);
+    await rm(join(root, "apps/plugin-host/dist/main.js"));
+    expect(await entryProblems(root, "win32")).toEqual([
+      "fdash-server.exe is missing",
+      "apps/plugin-host/dist/main.js is missing",
+    ]);
   });
 
-  it("wants the executable of the Rust core in place of the worker", async () => {
-    expect(await missingEntries(root, rustEntries("linux"))).toEqual(["fdash-server is missing"]);
-    await writeFile(join(root, "fdash-server.exe"), "");
-    expect(await missingEntries(root, rustEntries("win32"))).toEqual([]);
+  it("refuses what is left of the Node core", async () => {
+    await mkdir(join(root, "apps/worker/dist"), { recursive: true });
+    await mkdir(join(root, "apps/desktop/dist/core"), { recursive: true });
+    expect(await entryProblems(root, "linux")).toEqual([
+      "apps/worker belongs to the Node core",
+      "apps/desktop/dist/core belongs to the Node core",
+    ]);
   });
 });

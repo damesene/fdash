@@ -68,8 +68,8 @@ Electron's Node opened past the permission model: its native modules through `pr
 - **libatomic.** Node for Linux needs `libatomic.so.1`. Ubuntu's and Fedora's GTK packages do not bring it, so without it
   every plugin would fail there. The app ships Debian's (31 KB, pinned) and names its folder in `LD_LIBRARY_PATH` for the core, which
   hands that variable on to its children. A dependency of the deb alone would leave the AppImage broken.
-- **Fuses.** `runAsNode` and `enableNodeOptionsEnvironmentVariable` are off in the package with the Rust core. The Node core
-  runs its workers and plugins through `runAsNode`, so its package keeps Electron's defaults until that core is removed.
+- **Fuses.** `runAsNode` and `enableNodeOptionsEnvironmentVariable` are off in the package. The Node core runs its workers and plugins through `runAsNode`,
+  so it could not be packaged this way; since 2026-12-24 it is not packaged at all.
   `enableNodeCliInspectArguments` stays on: the end-to-end tests drive the packaged app through it, a plugin can start no
   program, and whoever can start the app with arguments of their choice already runs as the user.
 - **Cost:** the size, in [rust-desktop.md](../progress/rust-desktop.md) section 9.

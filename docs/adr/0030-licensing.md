@@ -51,3 +51,11 @@ over the network, and it has a plugin system whose plugins may be written by any
   makes compliance easy for them): M6 item.
 - Built-in plugins are AGPL; a plugin author who wants a permissive starting point uses
   `templates/plugin`.
+
+## Amendment (2026-12-24): the crates of the core
+
+What ships contains the core in Rust instead of the one on Node. Point 5 holds for its crates too: `rust/deny.toml` lists the
+licences they may have, and the job `Rust` in CI fails for any other. The licences are Apache-2.0 (also with the LLVM exception),
+BSD-3-Clause, ISC, MIT, Unicode-3.0, Zlib and, for the root certificates only, CDLA-Permissive-2.0. Their texts ship as
+`THIRD-PARTY-LICENSES-RUST.md`; `THIRD-PARTY-LICENSES.md` lists only the npm packages of the plugin host and of the desktop
+app's main process. The staging fails without either file.

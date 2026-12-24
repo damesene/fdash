@@ -40,7 +40,7 @@ Part of the [architecture overview](../architecture.md).
   only to end its own process, bound to a pid read before. It loads no plugin on a Node older than
   `MINIMUM_NODE` (`node-version.ts`). This is hardening in the realm the plugin shares
   with the host, no security boundary; `docs/plugins.md` ("What a plugin's process can do") names what is left.
-  Electron runs plugins only under the Node core; with the Rust core the desktop app brings a plain Node (ADR-0041).
+  Electron runs plugins only under the Node core; the packaged desktop app brings a plain Node (ADR-0041).
   A separate user, seccomp or namespaces are not used (decisions log, 2026-12-24).
   **Memory recycling** (ADR-0034 follow-up d): once no call or lease of a host runs, the
   coordinator reads `PluginHostPool.memoryUsage` (the host's resident set; adapters-node

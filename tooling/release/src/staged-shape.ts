@@ -18,16 +18,15 @@ export interface StagedShape {
 
 /** The runtime must stay below this many files (owner target 2026-12-23). */
 export const MAX_FILES = 500;
-/** The staged runtime's budget in bytes, about 1.5 times the measured size (m6-performance.md). */
-export const MAX_BYTES = 45_000_000;
-/** The entry points every runtime of the Node core has: it forks the worker and the plugin host by these paths. */
-const PLUGIN_HOST = "apps/plugin-host/dist/main.js";
-export const NODE_ENTRIES: readonly string[] = ["apps/worker/dist/main.js", PLUGIN_HOST];
-/** The Rust core is one executable, its own worker, built on the system it is for. */
-export const rustEntries = (platform: NodeJS.Platform): readonly string[] => [
+/** The staged runtime's budget in bytes, 13 % over the largest one, the image's with 44.2 MB (docs/releasing.md "Sizes"). */
+export const MAX_BYTES = 50_000_000;
+/** What every runtime starts: the core, one executable built on the system it is for, and its plugin hosts. */
+const runtimeEntries = (platform: NodeJS.Platform): readonly string[] => [
   platform === "win32" ? "fdash-server.exe" : "fdash-server",
-  PLUGIN_HOST,
+  "apps/plugin-host/dist/main.js",
 ];
+/** The Node core, which stays in the repository for now but does not ship. */
+const NODE_CORE = ["apps/server", "apps/worker", "apps/desktop/dist/core"];
 
 /** Counts what is below `root`, without following links. */
 export async function stagedShape(root: string): Promise<StagedShape> {
@@ -62,17 +61,17 @@ export function shapeProblems(shape: StagedShape): readonly string[] {
   return problems;
 }
 
-/** The entry points missing from a tree, as problems. */
-export async function missingEntries(root: string, entries = NODE_ENTRIES): Promise<readonly string[]> {
-  const missing: string[] = [];
-  for (const entry of entries) {
-    const found = await lstat(join(root, entry)).then(
-      (stats) => stats.isFile(),
-      () => false,
-    );
-    if (!found) missing.push(`${entry} is missing`);
+/** The entry points missing from a tree and the parts of the Node core left in it, as problems. */
+export async function entryProblems(root: string, platform: NodeJS.Platform): Promise<readonly string[]> {
+  const problems: string[] = [];
+  const stats = (path: string) => lstat(join(root, path)).catch(() => undefined);
+  for (const entry of runtimeEntries(platform)) {
+    if ((await stats(entry))?.isFile() !== true) problems.push(`${entry} is missing`);
   }
-  return missing;
+  for (const path of NODE_CORE) {
+    if ((await stats(path)) !== undefined) problems.push(`${path} belongs to the Node core`);
+  }
+  return problems;
 }
 
 export function megabytes(bytes: number): string {

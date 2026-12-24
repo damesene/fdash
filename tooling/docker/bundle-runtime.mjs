@@ -1,6 +1,6 @@
-// Bundles the entry points of fdash's processes (server, worker, plugin host, the desktop app's main
-// and core processes) into one ES module each with Rolldown, for tooling/docker/stage-runtime.mjs
-// (docs/architecture.md "Runtime bundles").
+// Bundles the entry points of fdash's processes that run on Node (the plugin host and the desktop app's
+// main process; for measurements and tests also the Node core, which does not ship) into one ES module
+// each with Rolldown, for tooling/docker/stage-runtime.mjs (docs/architecture.md "Runtime bundles").
 //
 // - Input is the output of `tsc -b` (`dist/`), the code the process tests run. Workspace packages
 //   and npm packages are bundled in; Node's built-ins and `electron` stay imports.
@@ -17,7 +17,7 @@ import { rolldown } from "rolldown";
 export const PLUGIN_HOST_ENTRY = "apps/plugin-host/dist/main.js";
 /** The processes a core forks (brief 7). */
 export const FORKED_ENTRIES = ["apps/worker/dist/main.js", PLUGIN_HOST_ENTRY];
-/** Every process of the server, as the Docker image runs it. */
+/** Every process of the Node core. */
 export const SERVER_ENTRIES = ["apps/server/dist/main.js", ...FORKED_ENTRIES];
 
 /**

@@ -26,40 +26,24 @@ const load = () =>
   createRequire(import.meta.url)(join(checkout, CONFIG)) as {
     readonly artifactName: string;
     readonly beforePack: () => void;
-    readonly electronFuses: object | null;
+    readonly electronFuses: object;
   };
-
-function stage(manifest: object): void {
-  mkdirSync(join(checkout, "apps/desktop/stage/core"), { recursive: true });
-  writeFileSync(join(checkout, "apps/desktop/stage/core/package.json"), JSON.stringify(manifest));
-}
 
 describe("the packaging of the desktop app", () => {
   it("can be loaded without a staged tree, and then packages nothing", () => {
     expect(load().beforePack).toThrow("run tooling/desktop/stage-desktop.mjs first");
   });
 
-  it("refuses a staged tree that names no core", () => {
-    stage({ version: "1.2.3" });
-    expect(load().beforePack).toThrow("names no core");
-  });
-
-  it.each([
-    ["node", "-core-1.2.3-$"],
-    ["rust", "-core-1.2.3-rust-$"],
-  ])("names the files of the %s core", (desktopCore, name) => {
-    stage({ desktopCore });
+  it("packages a staged tree and names the core's version in the files", () => {
+    mkdirSync(join(checkout, "apps/desktop/stage/core"), { recursive: true });
+    writeFileSync(join(checkout, "apps/desktop/stage/core/package.json"), "{}");
     const config = load();
     expect(config.beforePack).not.toThrow();
-    expect(config.artifactName).toContain(name);
+    expect(config.artifactName).toContain("-core-1.2.3-$");
   });
 
-  it.each([
-    ["node", null],
-    ["rust", { runAsNode: false, enableNodeOptionsEnvironmentVariable: false }],
-  ])("sets the fuses for the %s core: only the Rust core has a Node of its own", (desktopCore, fuses) => {
-    stage({ desktopCore });
-    expect(load().electronFuses).toEqual(fuses);
+  it("makes an app whose executable is no Node, for it brings one of its own", () => {
+    expect(load().electronFuses).toEqual({ runAsNode: false, enableNodeOptionsEnvironmentVariable: false });
   });
 
   it("pins the Node of .node-version for each system", () => {

@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import {
   corePids,
@@ -10,22 +10,19 @@ import {
   launchDesktopApp,
   nodeFusesOff,
   prepareDesktopTree,
-  rustPackage,
 } from "../fixtures/desktop-app.ts";
 import { processTree, programsStartedBy, stillRunning } from "../fixtures/desktop-processes.ts";
 import { FdashApp } from "../pages/fdash-app.ts";
 
 /**
- * What only a packaged app with the Rust core has (ADR-0041): a Node of its own for the plugins, and an executable
+ * What only a packaged app has (ADR-0041): a Node of its own for the plugins, and an executable
  * that is none. The conformance suite's intruder tries that Node (`--packaged`, docs/testing.md).
- * `playwright.electron.config.ts` leaves this file out for any other app.
+ * `playwright.electron.config.ts` leaves this file out for the app of the repository.
  */
 function packagedApp(): { readonly executable: string; readonly resources: string } {
   const executable = desktopExecutable(test.info().config.metadata);
-  const resources = rustPackage(executable);
-  if (executable === undefined || resources === undefined)
-    throw new Error("Not a package with the Rust core");
-  return { executable, resources };
+  if (executable === undefined) throw new Error("Not a packaged app");
+  return { executable, resources: resolve(dirname(executable), "resources") };
 }
 
 test("runs plugins on its own Node", async () => {

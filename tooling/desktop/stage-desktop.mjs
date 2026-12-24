@@ -5,27 +5,21 @@
 //   app.asar as `resources/core`;
 // - `<out>/app`: what goes into app.asar, the bootstrap entry and a package.json without
 //   dependencies (electron-builder collects none);
-// - `<out>/node`, with the Rust core only: the Node that runs plugins (stage-node.mjs), shipped as
-//   `resources/node`. The Node core and its plugins run on Electron's.
+// - `<out>/node`: the Node that runs plugins (stage-node.mjs), shipped as `resources/node`.
 //
-// `--rust-core <folder>` stages the app with the Rust core in that folder (tooling/rust/stage-core.mjs)
-// instead of the Node core (docs/architecture/desktop.md "Which core").
+// It makes the release build of the core first (tooling/rust/stage-core.mjs).
 //
-// Usage: node tooling/desktop/stage-desktop.mjs <out folder> [--rust-core <folder>]
+// Usage: node tooling/desktop/stage-desktop.mjs <out folder>
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { parseArgs } from "node:util";
 import { emptyOutputFolder } from "../release/src/output-folder.ts";
+import { stageRustCore } from "../rust/stage-core.mjs";
 import { stageNode } from "./stage-node.mjs";
 
-const { positionals, values } = parseArgs({
-  allowPositionals: true,
-  options: { "rust-core": { type: "string" } },
-});
-const rustCore = values["rust-core"];
-if (positionals.length !== 1) {
-  console.error("Usage: node tooling/desktop/stage-desktop.mjs <out folder> [--rust-core <folder>]");
+const [target, ...others] = process.argv.slice(2);
+if (target === undefined || target.startsWith("-") || others.length > 0) {
+  console.error("Usage: node tooling/desktop/stage-desktop.mjs <out folder>");
   process.exit(2);
 }
 const desktop = JSON.parse(readFileSync("apps/desktop/package.json", "utf8"));
@@ -33,7 +27,8 @@ const desktop = JSON.parse(readFileSync("apps/desktop/package.json", "utf8"));
 // the web bundle must have been built as it (`VITE_FDASH_BUILD`); the staging check fails otherwise.
 const coreVersion = JSON.parse(readFileSync("package.json", "utf8")).version;
 
-const out = await emptyOutputFolder(positionals[0], resolve("."));
+const rustCore = await stageRustCore(resolve("."));
+const out = await emptyOutputFolder(target, resolve("."));
 execFileSync(
   process.execPath,
   [
@@ -43,10 +38,12 @@ execFileSync(
     "--without-source-maps",
     "--core-version",
     coreVersion,
-  ].concat(rustCore === undefined ? [] : ["--rust-core", rustCore]),
+    "--rust-core",
+    rustCore,
+  ],
   { stdio: "inherit" },
 );
-if (rustCore !== undefined) await stageNode(resolve("."), join(out, "node"));
+await stageNode(resolve("."), join(out, "node"));
 mkdirSync(join(out, "app"), { recursive: true });
 copyFileSync("apps/desktop/packaging/bootstrap.cjs", join(out, "app", "bootstrap.cjs"));
 writeFileSync(

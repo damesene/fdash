@@ -18,7 +18,7 @@ import { createAppWindow } from "./app-window.ts";
 import { chooseCore } from "./core/choose-core.ts";
 import { CoreProcess } from "./core/core-process.ts";
 import { nativeCoreLauncher } from "./core/native-core.ts";
-import { type PackagedCore, readPackagedCore } from "./core/packaged-core.ts";
+import { readPackagedVersion } from "./core/packaged-version.ts";
 import { pluginNode } from "./core/plugin-node.ts";
 import type { LaunchCore } from "./core/running-core.ts";
 import { launchUtilityCore } from "./core/utility-core.ts";
@@ -107,15 +107,15 @@ if (!app.requestSingleInstanceLock()) {
 async function start(): Promise<void> {
   Menu.setApplicationMenu(null);
   installPermissionPolicy(app, session.defaultSession);
-  const packaged = app.isPackaged ? await readPackagedCore(appDir) : undefined;
+  const packagedVersion = app.isPackaged ? await readPackagedVersion(appDir) : undefined;
   const core = new CoreProcess<WebContents>({
-    launch: coreLauncher(packaged),
+    launch: coreLauncher(),
     start: {
       appDir,
       // Not the user data folder itself: Chromium keeps its `Cache` there, fdash its `cache`.
       stateDir: join(app.getPath("userData"), "core"),
       // The release build's (`FDASH_VERSION`, or the packaged one), else `dev`.
-      version: process.env.FDASH_VERSION ?? packaged?.version ?? "dev",
+      version: process.env.FDASH_VERSION ?? packagedVersion ?? "dev",
     },
     openChannel: (contents) => {
       const { port1, port2 } = new MessageChannelMain();
@@ -159,15 +159,15 @@ async function start(): Promise<void> {
 }
 
 /** How the chosen core starts. */
-function coreLauncher(packaged: PackagedCore | undefined): LaunchCore {
+function coreLauncher(): LaunchCore {
   const { env, platform } = process;
-  const choice = chooseCore({ env, packagedCore: packaged?.core, appDir, platform });
+  const choice = chooseCore({ env, packaged: app.isPackaged, appDir, platform });
   log.info("The core of this app", { core: choice.kind });
   if (choice.kind === "node") return launchUtilityCore;
   return nativeCoreLauncher({
     executable: choice.executable,
     homeDir: homedir(),
-    node: pluginNode({ env, platform, resources: packaged && process.resourcesPath }),
+    node: pluginNode({ env, platform, resources: app.isPackaged ? process.resourcesPath : undefined }),
     env,
     onProblem: (problem) => log.error("The link to the fdash core ended", { problem }),
   });

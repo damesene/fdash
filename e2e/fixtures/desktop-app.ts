@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { _electron, type ElectronApplication, type Page } from "@playwright/test";
 
@@ -66,15 +66,6 @@ export async function launchDesktopApp(
 export function desktopExecutable(metadata: Readonly<Record<string, unknown>>): string | undefined {
   const value = metadata.desktopExecutable;
   return typeof value === "string" && value !== "" ? value : undefined;
-}
-
-/** The `resources` folder of a packaged app that holds the Rust core; undefined for any other app. */
-export function rustPackage(executable: string | undefined): string | undefined {
-  if (executable === undefined) return undefined;
-  const resources = resolve(dirname(executable), "resources");
-  const manifest = readFileSync(join(resources, "core", "package.json"), "utf8");
-  const { desktopCore } = JSON.parse(manifest) as { readonly desktopCore?: string };
-  return desktopCore === "rust" ? resources : undefined;
 }
 
 /** Which of Electron's fuses that let its executable act as Node are off in `executable`. */

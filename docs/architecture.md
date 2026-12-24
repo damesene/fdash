@@ -185,35 +185,35 @@ touch input over CDP.
 - `pnpm test:e2e`: Playwright, Chromium desktop and Pixel 7 profiles, against the server started from
   source serving the built SPA.
 - `pnpm build`: `tsc -b` then Vite for the web app.
-- `Dockerfile`: multi-stage on `node:26-slim` (Debian, glibc). The build stage installs everything,
-  compiles the runtime apps (`tsc -b apps/server apps/worker apps/plugin-host`), builds the web
-  bundle and the built-in plugins, then stages the runtime files with
+- `Dockerfile`: multi-stage on `node:26-slim` (Debian, glibc). One stage builds the core in Rust
+  with the licence texts of its crates; the next installs the workspace, compiles the plugin host
+  (`tsc -b apps/plugin-host`), builds the web bundle and the built-in plugins, then stages the runtime files with
   `tooling/docker/stage-runtime.mjs` ("Runtime bundles" below). The staging copies the root `LICENSE` and `THIRD-PARTY-NOTICES.md`, the web bundle's
   `THIRD-PARTY-LICENSES.md` (Vite `build.license`), every plugin page's licence file and the
   renditions plugin's `dist/licenses` (wasm-vips with LGPL-3.0 and GPL-3.0 texts,
   wasm-feature-detect, thumbhash), writes the licences of the bundled npm packages into
   `THIRD-PARTY-LICENSES.md` and ends with `node tooling/release/src/cli.ts check-stage`
   (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`): it fails when the tree has 500 files
-  or more, is over its size budget, holds a link or a `node_modules` folder, lacks the worker or
-  plugin host entry or a licence text, or when the web build's id (`apps/web/dist/build.json`, from `VITE_FDASH_BUILD`) differs from the core version
+  or more, is over its size budget, holds a link or a `node_modules` folder, lacks the core, the
+  plugin host or a licence text, holds a part of the Node core (which stays in the repository for now), or when the web build's id (`apps/web/dist/build.json`, from `VITE_FDASH_BUILD`) differs from the core version
   (`--core-version`, the image's `FDASH_VERSION`, the desktop's root version), so a packaged
   app never suggests a reload against its own core. The runtime stage copies only that folder
-  (31 MB on the `node:26-slim` base), listens on `0.0.0.0:8080`, sets `NODE_ENV=production` and has a health check on
+  (44 MB on the `node:26-slim` base), listens on `0.0.0.0:8080`, sets `NODE_ENV=production` and has a health check on
   `/api/v1/health` with node's `fetch` (start period 30 s, start interval 1 s; a start takes about
   1.5 s).
-- **Runtime bundles** (ADR-0009 amendment). What ships, in the image and in the desktop app, is one
-  ES module per process instead of a `node_modules` tree: `tooling/docker/bundle-runtime.mjs`
-  bundles the `tsc` output of each entry (server or desktop main and core, worker, plugin host)
+- **Runtime bundles** (ADR-0009 amendment). What ships beside the core's executable, in the image and in the desktop app, is one
+  ES module per process of Node instead of a `node_modules` tree: `tooling/docker/bundle-runtime.mjs`
+  bundles the `tsc` output of each entry (the plugin host, the desktop app's main process)
   with its workspace and npm packages (Rolldown, the bundler inside Vite), not minified. Every entry
-  stays its own file at the path `tsc` gives it, because the core forks the worker and the plugin
-  host by path, recognises an orphaned worker by it (`findWorkerOrphans`) and grants plugin
+  stays its own file at the path `tsc` gives it, because the core starts the plugin
+  host by path and grants plugin
   processes read access to the application folder (`hostReadPaths`). Files stay files where code
   reads them at run time: the web build, the built-in plugins and their WebAssembly modules, the
   Electron preload and jco's bindings generator, copied next to the plugin host's bundle
   (`dist/vendor/jco-transpile`), where a bundle finds it through its own version of
   `apps/plugin-host/src/wasm/jco-vendor.ts`. Development, tests and `pnpm dev` run the unbundled
   code (`pnpm dev`: the core from cargo's debug build, `tooling/dev`); `plugin-bundled-host.process.test.ts` runs a JavaScript and a WebAssembly plugin in the
-  bundled host with nothing else readable, `check-image.sh` covers the bundled server and worker,
+  bundled host with nothing else readable, `check-image.sh` covers the core and the bundled host in the image,
   and the desktop end-to-end test runs against a packaged app. A forked process ships only the npm
   packages it uses: every import of its entry is in its bundle and loaded at each start, so
   `runtime-bundles.process.test.ts` lists what each one may hold. Sizes, startup and memory:

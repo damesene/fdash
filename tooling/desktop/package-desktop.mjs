@@ -3,33 +3,28 @@
 // "Desktop line"), so a local package has the size and content of the released one:
 //
 // 1. `pnpm build` with `VITE_FDASH_BUILD` = the root version (the core the app embeds);
-// 2. with `--rust-core`, the release build of the Rust core (tooling/rust/stage-core.mjs) in place of the
-//    Node core; the name of the files says so;
-// 3. `stage-desktop.mjs` into apps/desktop/stage (bundled runtime files outside app.asar);
-// 4. electron-builder with the given targets, unsigned, into apps/desktop/release;
-// 5. the AppImage against its size budget, when one was built.
+// 2. `stage-desktop.mjs` into apps/desktop/stage: the release build of the core and the bundled runtime
+//    files outside app.asar;
+// 3. electron-builder with the given targets, unsigned, into apps/desktop/release;
+// 4. every package against its size budget.
 //
 // Run from the repo root after `pnpm install`: `pnpm --filter @fdash-app/desktop package:local -- --linux AppImage deb`.
 //
-// Usage: node tooling/desktop/package-desktop.mjs [--skip-build] [--rust-core] <electron-builder targets>...
+// Usage: node tooling/desktop/package-desktop.mjs [--skip-build] <electron-builder targets>...
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { extname, join, resolve } from "node:path";
 import { emptyOutputFolder } from "../release/src/output-folder.ts";
-import { stageRustCore } from "../rust/stage-core.mjs";
 
 /**
- * The AppImage's budget in bytes, about 14 % over the measured size: 149 MB with the Node core on 2026-12-23
- * (Electron, the core, the built-in plugins with wasm-vips), 190 MB with the Rust core on 2026-12-24, of which 49 MB
- * are the Node for plugins (ADR-0041). A dependency tree that slips back in is caught earlier, by the
- * staging's `check-stage`.
+ * The budgets of the packages in MB of 1,000,000 bytes, about 10 % over the sizes measured on 2026-12-24
+ * (docs/releasing.md "Sizes"). A dependency tree that slips back in is caught earlier, by the staging's `check-stage`.
  */
-const appImageBudget = (withRustCore) => (withRustCore ? 217 : 170) * 1024 * 1024;
+const BUDGETS_MB = { ".AppImage": 220, ".deb": 172, ".exe": 183, ".7z": 153 };
 
 const args = process.argv.slice(2);
 const skipBuild = args.includes("--skip-build");
-const withRustCore = args.includes("--rust-core");
-const targets = args.filter((arg) => !["--skip-build", "--rust-core", "--"].includes(arg));
+const targets = args.filter((arg) => !["--skip-build", "--"].includes(arg));
 if (!existsSync("pnpm-workspace.yaml")) {
   console.error("Run from the repository root.");
   process.exit(2);
@@ -47,8 +42,7 @@ function run(command, commandArgs, options = {}) {
 }
 
 if (!skipBuild) run("pnpm", ["build"], { env: { ...process.env, VITE_FDASH_BUILD: coreVersion } });
-const core = withRustCore ? ["--rust-core", await stageRustCore(resolve("."))] : [];
-run(process.execPath, ["tooling/desktop/stage-desktop.mjs", "apps/desktop/stage", ...core]);
+run(process.execPath, ["tooling/desktop/stage-desktop.mjs", "apps/desktop/stage"]);
 const release = await emptyOutputFolder("apps/desktop/release", resolve("."));
 run(
   "pnpm",
@@ -56,13 +50,13 @@ run(
   { cwd: "apps/desktop", env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false" } },
 );
 
-const budget = appImageBudget(withRustCore);
-for (const name of readdirSync(release).filter((file) => file.endsWith(".AppImage"))) {
-  const size = statSync(join(release, name)).size;
-  const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  console.log(`${name}: ${megabytes(size)} (budget ${megabytes(budget)})`);
-  if (size > budget) {
-    console.error(`${name} is over its size budget (docs/releasing.md "Desktop line")`);
-    process.exit(1);
+const packages = readdirSync(release).filter((name) => Object.hasOwn(BUDGETS_MB, extname(name)));
+for (const name of packages) {
+  const megabytes = statSync(join(release, name)).size / 1_000_000;
+  const budget = BUDGETS_MB[extname(name)];
+  console.log(`${name}: ${megabytes.toFixed(1)} MB (budget ${budget} MB)`);
+  if (megabytes > budget) {
+    console.error(`${name} is over its size budget (docs/releasing.md "Sizes")`);
+    process.exitCode = 1;
   }
 }

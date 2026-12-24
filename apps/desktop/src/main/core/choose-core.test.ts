@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { chooseCore } from "./choose-core.ts";
 
-const app = { env: {}, packagedCore: undefined, appDir: "app", platform: "linux" } as const;
+const app = { env: {}, packaged: false, appDir: "app", platform: "linux" } as const;
 
 describe("chooseCore", () => {
   it("is the Rust core unless the Node core is asked for", () => {
@@ -18,16 +18,17 @@ describe("chooseCore", () => {
     expect(chooseCore({ ...app, env: named })).toEqual({ kind: "rust", executable: "other" });
   });
 
-  it("runs the core it was packaged with, and only its own executable", () => {
+  it("runs in a package only the executable of that package", () => {
     const env = { FDASH_DESKTOP_CORE_EXECUTABLE: "other" };
-    const rust = { ...app, env, packagedCore: "rust", platform: "win32" } as const;
-    expect(chooseCore(rust)).toEqual({ kind: "rust", executable: join("app", "fdash-server.exe") });
-    expect(chooseCore({ ...app, env, packagedCore: "node" })).toEqual({ kind: "node" });
+    const packaged = { ...app, env, packaged: true, platform: "win32" } as const;
+    expect(chooseCore(packaged)).toEqual({ kind: "rust", executable: join("app", "fdash-server.exe") });
   });
 
-  it("refuses to run another core than the packaged one", () => {
-    const env = { FDASH_DESKTOP_CORE: "rust" };
-    expect(() => chooseCore({ ...app, env, packagedCore: "node" })).toThrow("this app has the node core");
-    expect(chooseCore({ ...app, env, packagedCore: "rust" }).kind).toBe("rust");
+  it("refuses in a package to run another core than its own", () => {
+    const packaged = { ...app, packaged: true } as const;
+    expect(() => chooseCore({ ...packaged, env: { FDASH_DESKTOP_CORE: "node" } })).toThrow(
+      "this app has the Rust core",
+    );
+    expect(chooseCore({ ...packaged, env: { FDASH_DESKTOP_CORE: "rust" } }).kind).toBe("rust");
   });
 });

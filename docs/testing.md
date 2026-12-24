@@ -353,9 +353,9 @@ collide).
 
 `tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its unpacked
 size against the budget of its platform (measured with `docker export`, because `docker image inspect` tells the
-compressed size on some Docker versions; the image of the Rust core, `docker build --target runtime-rust`, is
-checked the same way), that the licence texts are in the image (`LICENSE`,
-`THIRD-PARTY-NOTICES.md`, the web bundle's licence file, the renditions plugin's LGPL-3.0 text),
+compressed size on some Docker versions), that the licence texts are in the image (`LICENSE`,
+`THIRD-PARTY-NOTICES.md`, the texts of the crates, the web bundle's licence file, the renditions plugin's LGPL-3.0 text) and
+nothing of the Node core,
 a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
 worker creates; a zip opened by the built-in archive plugin in its host process), a healthy start with `--user` and no capabilities, the refusal of `PUID=0`, and a
@@ -366,8 +366,8 @@ Authelia images and is run by hand, not in CI.
 Both the image and the desktop app are staged by `tooling/docker/stage-runtime.mjs`, which ends
 with `node tooling/release/src/cli.ts check-stage <folder> --core-version <version>`: it fails when
 a licence text is missing, the web build's id (`apps/web/dist/build.json`) is not the core's
-version, or the tree is not a few hundred plain files (500 files or more, over 45 MB, any link,
-any `node_modules` folder, no worker or plugin host entry, with the Rust core no executable). Its rules
+version, or the tree is not a few hundred plain files (500 files or more, over 50 MB, any link,
+any `node_modules` folder, no core or plugin host, a part of the Node core). Its rules
 (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the LGPL
 source link names the bundled wasm-vips version.
 
@@ -378,7 +378,7 @@ outside the repository that is not empty (`tooling/release/src/output-folder.ts`
 The tests run the unbundled `tsc` output; what ships is bundled (docs/architecture.md "Runtime
 bundles"). `apps/server/src/plugins/plugin-bundled-host.process.test.ts` bundles the plugin host and
 runs a JavaScript and a WebAssembly plugin in it, able to read only the bundle and the plugin;
-`check-image.sh` covers the bundled server, worker and plugin host, and `pnpm test:e2e:desktop` with
+`check-image.sh` covers the core and the bundled plugin host, and `pnpm test:e2e:desktop` with
 `FDASH_DESKTOP_EXECUTABLE` the packaged desktop app.
 
 ## Desktop app
@@ -396,11 +396,10 @@ Windows job (as the desktop app's smoke start there, docs/progress/windows-suppo
 locally after changing apps/desktop, the fetch transport or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
 command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
 `desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
-the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app with
-the Rust core: plugins run on the Node it brings, and its own executable does not act as Node when asked to.
+the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: plugins run on the Node it brings, and its own executable does not act as Node when asked to.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
 From the repository the app runs the Rust core, which the command builds with cargo first; `FDASH_DESKTOP_CORE=node` runs
-the same tests with the Node core. A packaged app has one core: the variable must name that one or be unset.
+the same tests with the Node core. A packaged app has the Rust core only.
 
 `xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the
 Electron spike did: medians of spawn to the first window, to the roots list and to the first rows
@@ -408,7 +407,7 @@ of the 10,000-entry folder, and PSS and RSS of all its processes (Linux); result
 docs/progress/m6-performance.md "Desktop".
 
 `node tooling/startup/compare-desktop.mjs <folder for data> <runs> <name>=<executable> <name>=<executable>`
-compares two packaged apps, one per core, in alternating runs with fresh data: start, large listings, thumbnails,
+compares two packaged apps in alternating runs with fresh data: start, large listings, thumbnails,
 a copy, and memory split into core and Electron (Windows and Linux); results in docs/progress/rust-desktop.md
 "Measurement".
 

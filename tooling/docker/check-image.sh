@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks a built fdash image (CI job "Docker image", or locally after `docker build`):
 #   1. its size stays under the budget of its platform (measured size plus a margin),
-#      it ships the licence texts (ADR-0030; the staging step checks the full list) and a Node
-#      that holds plugins;
+#      it ships the licence texts (ADR-0030; the staging step checks the full list), nothing of the
+#      Node core, and a Node that holds plugins;
 #   2. it starts healthy with a read-only root filesystem, /tmp as tmpfs, no-new-privileges and
 #      PUID/PGID, it lists a folder, a job worker makes a folder and copies a file, what the server
 #      and the worker write gets that owner, and a built-in plugin works in its own host process
@@ -17,7 +17,7 @@
 # Usage: tooling/docker/check-image.sh <image> [summary-file]
 set -euo pipefail
 
-# Unpacked, with the Rust core, measured 2026-12-24 on the runners of run 51626166366: amd64 300 MB (base
+# Unpacked, measured 2026-12-24 on the runners of run 51626166366: amd64 300 MB (base
 # node:26-slim 256 MB, fdash 44 MB), arm64 321 MB (its base is larger: 278 MB). About 6 percent more allow normal
 # growth of the base, whose tag moves; what fdash adds has its own budget in the staging (`release check-stage`).
 declare -A IMAGE_BUDGETS_MB=([amd64]=320 [arm64]=340)
@@ -81,19 +81,14 @@ echo "Image $IMAGE ($arch): $size_mb MB unpacked (budget $IMAGE_BUDGET_MB MB)"
 docker history --format '{{.Size}}\t{{.CreatedBy}}' "$IMAGE" | grep -v '^0B' | cut -c1-110
 [ "$size_mb" -le "$IMAGE_BUDGET_MB" ] || fail "image is $size_mb MB, over the budget of $IMAGE_BUDGET_MB MB"
 for text in /app/LICENSE /app/THIRD-PARTY-NOTICES.md /app/apps/web/dist/THIRD-PARTY-LICENSES.md \
-  /app/plugins/renditions/dist/licenses/wasm-vips/LGPL-3.0.txt; do
+  /app/plugins/renditions/dist/licenses/wasm-vips/LGPL-3.0.txt \
+  /app/THIRD-PARTY-LICENSES-RUST.md /app/licenses/rust-standard-library.html; do
   docker run --rm --entrypoint test "$IMAGE" -s "$text" || fail "the image has no $text"
 done
-# The image of the Rust core (target runtime-rust): its crates' texts, and no server or worker of Node.
-if docker run --rm --entrypoint test "$IMAGE" -e /app/fdash-server; then
-  for text in /app/THIRD-PARTY-LICENSES-RUST.md /app/licenses/rust-standard-library.html; do
-    docker run --rm --entrypoint test "$IMAGE" -s "$text" || fail "the image has no $text"
-  done
-  for left in /app/apps/server /app/apps/worker; do
-    docker run --rm --entrypoint test "$IMAGE" ! -e "$left" || fail "the image of the Rust core has $left"
-  done
-  echo "Executable: $(docker run --rm --entrypoint stat "$IMAGE" -c %s /app/fdash-server) bytes"
-fi
+for left in /app/apps/server /app/apps/worker; do
+  docker run --rm --entrypoint test "$IMAGE" ! -e "$left" || fail "the image has $left of the Node core"
+done
+echo "Core: $(docker run --rm --entrypoint stat "$IMAGE" -c %s /app/fdash-server) bytes"
 
 # An older Node does not hold plugins, so their host would refuse to load any.
 least="$(sed -n 's/^ *"node": ">=\([0-9.]*\)".*/\1/p' "$(dirname "$0")/../../package.json")"
