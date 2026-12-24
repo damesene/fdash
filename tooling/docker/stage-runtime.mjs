@@ -1,5 +1,7 @@
 // Stages the runtime files of fdash into one folder: the Docker image's (Dockerfile, build stage)
-// and, with `--desktop`, the desktop app's `resources/core` (tooling/desktop/stage-desktop.mjs).
+// and, with `--desktop`, the desktop app's `resources/core` (tooling/desktop/stage-desktop.mjs). With
+// `--rust-core <folder>` it stages the image of the Rust core: that folder (the executable and its
+// licence texts) in place of the server's and the worker's bundle.
 //
 // The runtime is a few hundred plain files, no `node_modules` and no links (docs/architecture.md
 // "Runtime bundles"):
@@ -14,14 +16,14 @@
 // The staged tree is checked before it can ship (`tooling/release` `check-stage`): its shape, the
 // licence texts and a web bundle built as `--core-version`, the build id the core reports.
 //
-// Usage: node tooling/docker/stage-runtime.mjs <target> [--desktop] [--core-version <version>]
+// Usage: node tooling/docker/stage-runtime.mjs <target> [--desktop | --rust-core <folder>] [--core-version <version>]
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { BUNDLED_LICENCES_FILE, bundledLicences } from "../release/src/bundled-licences.ts";
 import { emptyOutputFolder } from "../release/src/output-folder.ts";
-import { bundleRuntime, FORKED_ENTRIES, SERVER_ENTRIES } from "./bundle-runtime.mjs";
+import { bundleRuntime, FORKED_ENTRIES, PLUGIN_HOST_ENTRY, SERVER_ENTRIES } from "./bundle-runtime.mjs";
 import { stageBuiltinPlugins } from "./stage-plugins.mjs";
 
 /** The Electron app's main process and its core, the server's composition without Fastify (ADR-0006). */
@@ -37,22 +39,27 @@ const ROOT_NOTICES = ["LICENSE", "THIRD-PARTY-NOTICES.md"];
 
 const repo = resolve(".");
 const usage =
-  "Usage: node tooling/docker/stage-runtime.mjs <target folder> [--desktop] [--core-version <version>]";
+  "Usage: node tooling/docker/stage-runtime.mjs <target folder> [--desktop | --rust-core <folder>] [--core-version <version>]";
 let parsed;
 try {
   parsed = parseArgs({
     allowPositionals: true,
-    options: { desktop: { type: "boolean" }, "core-version": { type: "string" } },
+    options: {
+      desktop: { type: "boolean" },
+      "rust-core": { type: "string" },
+      "core-version": { type: "string" },
+    },
   });
 } catch {
   console.error(usage);
   process.exit(2);
 }
-if (parsed.positionals.length !== 1) {
+const desktop = parsed.values.desktop === true;
+const rustCore = parsed.values["rust-core"];
+if (parsed.positionals.length !== 1 || (desktop && rustCore !== undefined)) {
   console.error(usage);
   process.exit(2);
 }
-const desktop = parsed.values.desktop === true;
 /** The build id the core will report (`FDASH_VERSION`): the web bundle must have been built as it. */
 const coreVersion = parsed.values["core-version"] ?? "dev";
 const target = await emptyOutputFolder(parsed.positionals[0], repo);
@@ -70,7 +77,9 @@ writeFileSync(
   `${JSON.stringify({ name, version, license, private: true, type: "module" }, null, 2)}\n`,
 );
 
-const packages = await bundleRuntime({ repo, target, entries: desktop ? DESKTOP_ENTRIES : SERVER_ENTRIES });
+const nodeEntries = rustCore === undefined ? SERVER_ENTRIES : [PLUGIN_HOST_ENTRY];
+const packages = await bundleRuntime({ repo, target, entries: desktop ? DESKTOP_ENTRIES : nodeEntries });
+if (rustCore !== undefined) cpSync(rustCore, target, { recursive: true });
 if (desktop) copyFile(DESKTOP_PRELOAD);
 writeFileSync(join(target, BUNDLED_LICENCES_FILE), await bundledLicences(packages));
 
@@ -84,6 +93,8 @@ console.log(
 );
 execFileSync(
   process.execPath,
-  [join(repo, "tooling/release/src/cli.ts"), "check-stage", target, "--core-version", coreVersion],
+  [join(repo, "tooling/release/src/cli.ts"), "check-stage", target, "--core-version", coreVersion].concat(
+    rustCore === undefined ? [] : ["--rust"],
+  ),
   { stdio: "inherit" },
 );

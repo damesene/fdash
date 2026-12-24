@@ -13,6 +13,7 @@ use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_os::process::{self, Child, ChildSpec, Signal};
 
 use super::child_environment::child_environment;
+use super::incoming_streams::UnreadLimit;
 use super::node_program::node_args;
 use super::signal_name::signal_name;
 use super::stream_transport::StreamTransport;
@@ -72,15 +73,16 @@ impl ProcessLauncher for ChildProcessLauncher {
 fn start(spec: &ChildSpec) -> io::Result<StartedProcess> {
     let (child, ends) = process::spawn(spec)?;
     let child = Arc::new(child);
-    let connected = StreamTransport::start(ends).and_then(|(transport, events)| {
-        let transport = Arc::new(transport);
-        let (waited, told) = (Arc::clone(&child), Arc::clone(&transport));
-        thread::Builder::new()
-            .name("process-exit".to_owned())
-            .stack_size(WAITER_STACK_BYTES)
-            .spawn(move || told.peer_exited(exit_status(&waited.wait())))?;
-        Ok((transport, events))
-    });
+    let connected =
+        StreamTransport::start(ends, UnreadLimit::Shared).and_then(|(transport, events)| {
+            let transport = Arc::new(transport);
+            let (waited, told) = (Arc::clone(&child), Arc::clone(&transport));
+            thread::Builder::new()
+                .name("process-exit".to_owned())
+                .stack_size(WAITER_STACK_BYTES)
+                .spawn(move || told.peer_exited(exit_status(&waited.wait())))?;
+            Ok((transport, events))
+        });
     match connected {
         Ok((transport, events)) => Ok(StartedProcess {
             process: Arc::new(ChildProcess { child, transport }),

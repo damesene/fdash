@@ -7,6 +7,8 @@
     reason = "starts the executable as a user does"
 )]
 
+use std::fs;
+use std::path::Path;
 use std::process::{Command, Output};
 
 fn fdash_server(arguments: &[&str]) -> Output {
@@ -37,7 +39,37 @@ fn unknown_arguments_are_refused() {
     assert_ends(&["--port", "80"], 64, "Unknown arguments: --port 80");
 }
 
+/// A server that must not start, with its state in `folder`.
+#[track_caller]
+fn assert_does_not_start(folder: &Path, reason: &str) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_fdash-server"));
+    command.env("FDASH_CONFIG", folder.join("fdash.yaml"));
+    command.env("FDASH_APP_DIR", folder);
+    let output = command.output().expect("it starts");
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{errors}");
+    assert!(errors.contains(reason), "{errors}");
+}
+
 #[test]
-fn the_server_says_what_is_missing() {
-    assert_ends(&[], 1, "not ported yet");
+fn a_mistake_in_the_configuration_stops_the_start() {
+    let folder = tempfile::tempdir().expect("a folder");
+    fs::write(folder.path().join("fdash.yaml"), "server:\n  port: many\n").expect("a file");
+    assert_does_not_start(folder.path(), "server.port");
+}
+
+/// It is never silently replaced (brief 10.2).
+#[test]
+fn a_broken_state_file_stops_the_start() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let media = folder.path().join("media").display().to_string();
+    fs::create_dir(&media).expect("a folder");
+    let roots = format!("roots:\n  - id: media\n    path: '{media}'\n");
+    fs::write(folder.path().join("fdash.yaml"), roots).expect("a file");
+    let user = folder.path().join("users").join("owner");
+    fs::create_dir_all(&user).expect("a folder");
+    fs::write(user.join("settings.json"), "{ broken").expect("a file");
+    assert_does_not_start(folder.path(), "settings.json");
+    let kept = fs::read_to_string(user.join("settings.json")).expect("the file");
+    assert_eq!(kept, "{ broken");
 }

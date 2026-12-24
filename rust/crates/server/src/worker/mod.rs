@@ -44,7 +44,7 @@ pub(crate) fn run_worker(environment: &Environment) -> ExitCode {
         roots: Arc::new(LocalRoots { clock, faults }),
         plugins: Some(Arc::new(PluginTools {
             launcher: Arc::new(ChildProcessLauncher::new(
-                environment.node(),
+                environment.node().into(),
                 environment.variables().to_vec(),
             )),
             http: Arc::new(UreqHttpClient::new()),

@@ -193,7 +193,9 @@ export async function createIsolationCore(
 function workerProcess(disk: Readonly<Record<string, string>> | undefined) {
   const query = disk === undefined ? undefined : new URLSearchParams(disk).toString();
   if (OTHER_WORKER !== undefined) {
-    return { runtimeArgs: [], ...(query === undefined ? {} : { env: { FDASH_TEST_DISK: query } }) };
+    // It starts plugin sandboxes with this Node.
+    const node = { FDASH_NODE: process.execPath };
+    return { runtimeArgs: [], env: query === undefined ? node : { ...node, FDASH_TEST_DISK: query } };
   }
   const fixture = query === undefined ? [] : ["--import", `${DISK_FIXTURE}?${query}`];
   return { runtimeArgs: [...CHILD_RUNTIME_ARGS, ...fixture] };

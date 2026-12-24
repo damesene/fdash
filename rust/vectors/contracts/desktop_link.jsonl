@@ -1,0 +1,47 @@
+["DesktopLinkClientMessageSchema",{"type":"shutdown"}]
+["DesktopLinkClientMessageSchema",{"type":"scheme.cancel","id":894825520896}]
+["DesktopLinkClientMessageSchema",{"version":"Z//-","node":"0\n\udcff﻿","homeDir":"-","appDir":"/a","stateDir":"0Za","type":"start"},{"type":"start","stateDir":"0Za","appDir":"/a","homeDir":"-","node":"0\n\udcff﻿","version":"Z//-"}]
+["DesktopLinkClientMessageSchema",{"type":"window.closed","another":1},null,[["windowId","Invalid input: expected string, received undefined"]]]
+["DesktopLinkClientMessageSchema",{"type":"scheme.request","id":8280839,"method":"é\u0000\"","url":"","headers":[[" 中中",[]]]},null,[["headers.0.1","Invalid input: expected string, received array"]]]
+["DesktopLinkClientMessageSchema",{"stream":1054549752,"windowId":" 0/00Z","type":"window.stream"},{"type":"window.stream","windowId":" 0/00Z","stream":1054549752}]
+["DesktopLinkClientMessageSchema",{"another":1,"windowId":"/Z\ud800a\udc80a","type":"window.closed"},{"type":"window.closed","windowId":"/Z\ud800a\udc80a"}]
+["DesktopLinkClientMessageSchema",{"type":"stream.credit","stream":2064353179,"bytes":1048576}]
+["DesktopLinkClientMessageSchema",{"windowId":" - 0-","type":"window.open"},{"type":"window.open","windowId":" - 0-"}]
+["DesktopLinkClientMessageSchema",{"type":"scheme.request","id":2,"method":" ","url":"-😀-\u0000","headers":[[" a0Z//0--ZaaZa-/-/0-Za0aaZa/aaa0Z0aaaa0-a0/0--0aa/ a/- -0a/0/0-ZZ/a/0Z-//a/a//Z-Z0Z- --- a-a-a-- Z-0 ZZ- a0aZ// //Z   aa0/ 0Z-/ZZ/aZ/-   -0/Z-000 --aa0 Z -Z- /aa-/ZZaZaa/- 0  -/ --Z/0Z/ a0a--Z/a-/Za--- aa/ /Z/a/// 0-/0/Za/Z0-00/00-Z-0 Z0/ Z- aZaZ/000// a/Z-","-é中/"],[" é\udc80Za😀","0/"],[" - "]]},null,[["headers.0.0","Too big: expected string to have <=256 characters"],["headers.2","Too small: expected array to have >=2 items"]]]
+["DesktopLinkClientMessageSchema",{"type":"window.closed","windowId":[]},null,[["windowId","Invalid input: expected string, received array"],["windowId","Too small: expected array to have >=1 items"]]]
+["DesktopLinkClientMessageSchema",{"type":"stream.cancel","stream":344318483}]
+["DesktopLinkClientMessageSchema",{"type":"stream.cancel","stream":1388857650}]
+["DesktopLinkClientMessageSchema",{"windowId":"😀 "},null,[["type","Invalid discriminator value. Expected 'start' | 'shutdown' | 'window.open' | 'window.closed' | 'window.message' | 'window.stream' | 'scheme.request' | 'scheme.cancel' | 'stream.credit' | 'stream.cancel'"]]]
+["DesktopLinkClientMessageSchema",null,null,[["","Invalid input: expected object, received null"]]]
+["DesktopLinkClientMessageSchema",{"type":"stream.credit","stream":2625265644,"bytes":1}]
+["DesktopLinkClientMessageSchema",{"type":"window.open","windowId":"a-/Z-"}]
+["DesktopLinkClientMessageSchema",{"type":"window.stream","windowId":"\\","stream":1648054085}]
+["DesktopLinkClientMessageSchema","x",null,[["","Invalid input: expected object, received string"]]]
+["DesktopLinkClientMessageSchema",{"type":"window.open","windowId":"ZZ-Z"}]
+["DesktopLinkClientMessageSchema",{"bytes":1,"stream":4174385637,"type":"stream.credit"},{"type":"stream.credit","stream":4174385637,"bytes":1}]
+["DesktopLinkClientMessageSchema",{"stream":994245626,"type":-1},null,[["type","Invalid discriminator value. Expected 'start' | 'shutdown' | 'window.open' | 'window.closed' | 'window.message' | 'window.stream' | 'scheme.request' | 'scheme.cancel' | 'stream.credit' | 'stream.cancel'"]]]
+["DesktopLinkClientMessageSchema",{"type":"start","stateDir":"0/0Z 0","appDir":"Z","node":"中\ud800\n","version":""},null,[["homeDir","Invalid input: expected string, received undefined"]]]
+["DesktopLinkCoreMessageSchema",{"type":"stream.cancel","stream":3000675522}]
+["DesktopLinkCoreMessageSchema",{"type":"failed","message":"0"}]
+["DesktopLinkCoreMessageSchema",{"x-other":{},"stream":885110068,"type":"stream.cancel"},{"type":"stream.cancel","stream":885110068}]
+["DesktopLinkCoreMessageSchema",-9007199254740992,null,[["","Invalid input: expected object, received number"]]]
+["DesktopLinkCoreMessageSchema",{"type":"window.message","windowId":"Z0","text":"中"}]
+["DesktopLinkCoreMessageSchema",{"type":"failed","message":"","another":1},{"type":"failed","message":""}]
+["DesktopLinkCoreMessageSchema",{"type":"ready","version":"é﻿é\" "}]
+["DesktopLinkCoreMessageSchema",{"type":"window.stream","windowId":"","other":false},null,[["windowId","Too small: expected string to have >=1 characters"],["stream","Invalid input: expected number, received undefined"]]]
+["DesktopLinkCoreMessageSchema",{"type":"window.message","windowId":"ZZ","text":" ﻿é/﻿"}]
+["DesktopLinkCoreMessageSchema",{"bytes":744319,"stream":1,"type":"stream.credit"},{"type":"stream.credit","stream":1,"bytes":744319}]
+["DesktopLinkCoreMessageSchema",{"type":"scheme.head","id":417148887,"status":211,"headers":[],"body":3356656189}]
+["DesktopLinkCoreMessageSchema",-1,null,[["","Invalid input: expected object, received number"]]]
+["DesktopLinkCoreMessageSchema",{"text":"😀😀-\udc80\n","windowId":"a","type":"window.message"},{"type":"window.message","windowId":"a","text":"😀😀-\udc80\n"}]
+["DesktopLinkCoreMessageSchema",{"type":"scheme.head","id":1,"status":281,"headers":[]}]
+["DesktopLinkCoreMessageSchema",{},null,[["type","Invalid discriminator value. Expected 'ready' | 'failed' | 'window.message' | 'window.stream' | 'scheme.head' | 'stream.credit' | 'stream.cancel'"]]]
+["DesktopLinkCoreMessageSchema",{"x":1},null,[["type","Invalid discriminator value. Expected 'ready' | 'failed' | 'window.message' | 'window.stream' | 'scheme.head' | 'stream.credit' | 'stream.cancel'"]]]
+["DesktopLinkCoreMessageSchema",{"type":"scheme.head","id":45690061,"status":432,"headers":[["😀-é\u0000Z","-"],["\n","aa"],["\udcff \n \udc80é\" Z0﻿é éa\u0000﻿0\\\udcffé0﻿Z\udc80𐃿-﻿éé\udc80\\é0\n\n\u0000éaZ\"😀- a﻿😀//😀éaéé\u0000\udcff/\udcff\udcff\u0000é😀a\u0000-\udc80😀\u0000\u0000\udc80\na--😀\udc80\"a😀é﻿\\😀/0Z\ud800\ud800😀0 /\"\udc80\"0😀\"a中\u0000Z\udc80中\n中aé\udcff﻿\"Za﻿/\n\udc80Zéaa﻿/\udc80中\udc80﻿\udcff\udcff\ud800é😀﻿ \\\u0000\\-Z \udc80Z﻿é-éa\udcffZ\\-0﻿/\ud800﻿\u0000 \\00/Zé\udc80éZ𐃿- \n😀﻿ / é é0/\\ZZ0/\"\u0000 \udcffZ \udc80\n\udcff\udcff/Zé\udcff\"éé\ud800é中﻿\udc80é\ud800é\udcff\ud800\" ﻿中\udc80\\0é Z-﻿-\ud800\ud8000é😀a\né //\n\ud800 \ud800",""]]},null,[["headers.2.0","Too big: expected string to have <=256 characters"]]]
+["DesktopLinkCoreMessageSchema",{"message":"a","type":"failed"},{"type":"failed","message":"a"}]
+["DesktopLinkCoreMessageSchema",{"type":"window.message","windowId":"\ud800\ud800-é中/a\u0000\udcff\"a\"中éé中é é\"中😀\\\"﻿ / é\u0000 /é a-ééZéZ\udc80-é/é😀\"\udc80-\\-\n\udc80\udc80\ud800 \udc80\udcff😀\"😀","text":" "},null,[["windowId","Too big: expected string to have <=64 characters"]]]
+["DesktopLinkCoreMessageSchema",{"type":"window.stream","windowId":"","stream":2402638254},null,[["windowId","Too small: expected string to have >=1 characters"]]]
+["DesktopLinkCoreMessageSchema",{"type":"window.message","windowId":"Z/","text":""}]
+["DesktopLinkCoreMessageSchema",{"stream":4294967294,"type":"stream.cancel"},{"type":"stream.cancel","stream":4294967294}]
+["DesktopLinkCoreMessageSchema",{"type":"scheme.head","id":65080708,"status":599,"headers":[["","Z\ud800😀\udc80"]]}]
+["DesktopLinkCoreMessageSchema",{"type":"window.stream","windowId":"0/Z0","stream":2307515681}]

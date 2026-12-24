@@ -15,7 +15,7 @@ use fdash_json::Json;
 use fdash_os::process::{Channel, LinkEnds, PipeEnd};
 use tokio::sync::mpsc;
 
-use super::incoming_streams::IncomingStreams;
+use super::incoming_streams::{IncomingStreams, TooManyUnread, UnreadLimit};
 use super::outgoing_stream::{ByteCommand, Outgoing};
 
 /// How long the incoming bytes of a peer that went away may take to end (see [`Shared::peer_gone`]).
@@ -41,6 +41,8 @@ const STACK_BYTES: usize = 1 << 20;
 #[derive(Debug)]
 enum MessageCommand {
     Send(String),
+    /// The peer has to read everything that was sent before the channel ends.
+    Finish,
     Close,
 }
 
@@ -85,7 +87,7 @@ pub(super) struct StreamTransport {
 
 impl StreamTransport {
     /// Starts serving a link. What arrives waits in the events.
-    pub(super) fn start(ends: LinkEnds) -> io::Result<(Self, LinkEvents)> {
+    pub(super) fn start(ends: LinkEnds, unread: UnreadLimit) -> io::Result<(Self, LinkEvents)> {
         let (events, received) = mpsc::unbounded_channel();
         let (messages, message_commands) = mpsc::unbounded_channel();
         let (bytes, byte_commands) = mpsc::unbounded_channel();
@@ -95,7 +97,7 @@ impl StreamTransport {
             channel: ends.messages,
             bytes_in: ends.bytes_in,
             bytes_out: ends.bytes_out,
-            incoming: IncomingStreams::default(),
+            incoming: IncomingStreams::new(unread),
             events,
             messages,
             bytes,
@@ -146,7 +148,16 @@ impl StreamTransport {
         self.shared.close();
     }
 
-    /// Waits until everything that was sent before `close` is with the peer. False after `limit`.
+    /// Closes the link as [`StreamTransport::close`] does, but its channel only once the peer has read
+    /// everything.
+    pub(super) fn finish(&self) {
+        // Before the `Close` of closing the link.
+        let _ended = self.shared.messages.send(MessageCommand::Finish);
+        self.shared.close();
+    }
+
+    /// Waits until everything that was sent before the link was closed is with the peer. False after
+    /// `limit`.
     pub(super) fn wait_until_written(&self, limit: Duration) -> bool {
         self.shared
             .wait(limit, |state| state.messages_written && state.bytes_written)
@@ -262,10 +273,14 @@ impl Shared {
     }
 
     fn write_messages(&self, mut commands: mpsc::UnboundedReceiver<MessageCommand>) {
-        while let Some(MessageCommand::Send(message)) = commands.blocking_recv() {
-            if self.channel.write(&message).is_err() {
-                break;
+        let last = loop {
+            match commands.blocking_recv() {
+                Some(MessageCommand::Send(message)) if self.channel.write(&message).is_ok() => {}
+                command => break command,
             }
+        };
+        if let Some(MessageCommand::Finish) = last {
+            self.channel.wait_until_read();
         }
         self.channel.close();
         self.change(|state| state.messages_written = true);
@@ -309,7 +324,7 @@ impl Shared {
             };
             let chunk = slab.split_to(read).freeze();
             if !self.receive(&mut decoder, &chunk) {
-                // Bytes that are not frames: the peer is broken, so the link ends.
+                // The peer is broken, so the link ends.
                 self.close();
                 break;
             }
@@ -318,13 +333,17 @@ impl Shared {
         self.change(|state| state.input_ended = true);
     }
 
-    /// Payloads are handed on as views of `chunk`. False when the bytes are not frames.
+    /// Payloads are handed on as views of `chunk`. False when the bytes are not frames or
+    /// more than the peer may send.
     fn receive(&self, decoder: &mut FrameDecoder, chunk: &Bytes) -> bool {
         let mut rest: &[u8] = chunk;
         while let Some(event) = decoder.next(&mut rest) {
             let opened = match event {
                 FrameEvent::Data { stream_id, bytes } => {
-                    self.incoming.data(stream_id, chunk.slice_ref(bytes))
+                    match self.incoming.data(stream_id, chunk.slice_ref(bytes)) {
+                        Ok(opened) => opened,
+                        Err(TooManyUnread) => return false,
+                    }
                 }
                 FrameEvent::End { stream_id } => self.incoming.finish(stream_id, None),
                 FrameEvent::Abort { stream_id } => {

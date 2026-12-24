@@ -4,7 +4,7 @@ import { ApiClient } from "./api-client.ts";
 import { stageCoreBundle } from "./core-bundle.ts";
 import { type BenchRoot, launch } from "./core-target.ts";
 import { EventStream } from "./event-stream.ts";
-import { ensureFreeSpace, freeBytes, randomPattern, removePath } from "./fixtures.ts";
+import { dataPattern, ensureFreeSpace, freeBytes, removePath } from "./fixtures.ts";
 import { currentLoad, describeMachine, gitCommit } from "./machine.ts";
 import type { BenchOptions, Sizes } from "./options.ts";
 import { openProcessSampler } from "./process-sampler.ts";
@@ -17,7 +17,7 @@ import {
 } from "./result-schema.ts";
 import { runScenario } from "./runner.ts";
 import { FIXTURES } from "./scenario.ts";
-import { runColdStart, SCENARIOS } from "./scenarios/index.ts";
+import { runColdStart, runWorkerStart, SCENARIOS } from "./scenarios/index.ts";
 
 /** Disk space the largest moment of a run needs: the 2 GiB file and its copy, the 1 GiB file, an upload, small files. */
 function diskNeeded(sizes: Sizes): number {
@@ -25,7 +25,7 @@ function diskNeeded(sizes: Sizes): number {
   return 2 * sizes.bigCopyBytes + sizes.bigReadBytes + sizes.uploadBytes + smallFiles;
 }
 
-function stamp(date: Date): string {
+export function stamp(date: Date): string {
   return date.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 }
 
@@ -47,12 +47,12 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
   for (const root of [rootA, rootB]) await mkdir(root.dir, { recursive: true });
   await ensureFreeSpace(rootA.dir, diskNeeded(options.sizes));
   const machine = describeMachine(await freeBytes(rootA.dir));
-  const pattern = randomPattern();
+  const pattern = dataPattern();
   const selected = (id: string) => options.only === undefined || options.only.has(id);
   const scenarios: ScenarioResult[] = [];
-  if (options.runtime === "bundle" && options.target.kind === "start") {
+  if (options.bundleInto !== undefined) {
     process.stdout.write("building the runtime bundle\n");
-    await stageCoreBundle(repo, options.target.cwd);
+    await stageCoreBundle(repo, options.bundleInto);
   }
   const sampled = options.target.kind === "start" || options.target.pid !== undefined;
   const sampler = sampled ? await openProcessSampler() : undefined;
@@ -62,6 +62,10 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
     if (selected("cold-start")) {
       process.stdout.write("cold-start\n");
       scenarios.push(await runColdStart({ ...options, target: options.target, roots, pattern, sampler }));
+    }
+    if (selected("worker-start")) {
+      process.stdout.write("worker-start\n");
+      scenarios.push(await runWorkerStart(options.target, options.repeats));
     }
     const { instance, build: version } = await launch(options.target, join(options.workDir, "config-main"), [
       rootA,
@@ -103,7 +107,9 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
       label: options.label,
       build,
       ...optional("apiVersion", apiVersion),
-      ...(options.target.kind === "start" ? { command: options.target.command.join(" ") } : {}),
+      ...(options.target.kind === "start"
+        ? { command: options.target.command.join(" "), env: { ...options.target.extraEnv } }
+        : {}),
       baseUrl:
         options.target.kind === "start" ? `http://127.0.0.1:${options.target.port}` : options.target.origin,
       runtime: options.runtime,

@@ -1,6 +1,7 @@
 //! No counterpart: starting a child with `CreateProcessW` and the C runtime's table of descriptors.
 
 mod command_line;
+mod console;
 mod descriptors;
 mod job;
 mod pipe;

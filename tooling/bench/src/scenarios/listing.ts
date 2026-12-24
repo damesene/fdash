@@ -1,4 +1,6 @@
-import { formatPathText, routes } from "@fdash-app/contracts";
+import { type DirectoryListingDto, formatPathText, routes } from "@fdash-app/contracts";
+import { listingAnswer } from "../answers.ts";
+import type { TimedResponse } from "../api-client.ts";
 import { writeFolder } from "../fixtures.ts";
 import { type BenchContext, diskPath, FIXTURES, type Scenario, vfsPath } from "../scenario.ts";
 
@@ -26,6 +28,7 @@ function wholeListing(id: string, title: string, folder: "listSmall" | "listLarg
     async run(context) {
       const response = await context.api.timedCall("listDirectory", listingQuery(context, FIXTURES[folder]));
       expectCount(response.value.entries.length, context.sizes[folder], id);
+      context.answer(listingAnswer(response));
       return { ms: response.ms, bytes: response.bytes };
     },
   };
@@ -48,6 +51,7 @@ export const listingScenarios: readonly Scenario[] = [
       );
       if (response.value.entries.length < context.sizes.pageLimit)
         throw new Error("the first page was short");
+      context.answer(listingAnswer(response));
       return { ms: response.ms, bytes: response.bytes };
     },
   },
@@ -59,6 +63,7 @@ export const listingScenarios: readonly Scenario[] = [
     prepare: prepareLarge,
     async run(context) {
       const limit = String(context.sizes.pageLimit * 5);
+      const answers: TimedResponse<DirectoryListingDto>[] = [];
       let cursor: string | undefined;
       let entries = 0;
       let bytes = 0;
@@ -69,6 +74,7 @@ export const listingScenarios: readonly Scenario[] = [
           "listDirectory",
           listingQuery(context, FIXTURES.listLarge, { limit, ...(cursor === undefined ? {} : { cursor }) }),
         );
+        answers.push(response);
         entries += response.value.entries.length;
         bytes += response.bytes;
         pages += 1;
@@ -76,6 +82,7 @@ export const listingScenarios: readonly Scenario[] = [
       } while (cursor !== undefined);
       const ms = performance.now() - started;
       expectCount(entries, context.sizes.listLarge, "list-large-paged");
+      context.answer(answers.map(listingAnswer));
       return { ms, bytes, pages };
     },
   },
@@ -96,6 +103,7 @@ export const listingScenarios: readonly Scenario[] = [
         listingQuery(context, FIXTURES.listLarge, { filter }),
       );
       if (response.value.entries.length === 0) throw new Error("the filter matched nothing");
+      context.answer(listingAnswer(response));
       return { ms: response.ms, bytes: response.bytes, matches: response.value.entries.length };
     },
   },

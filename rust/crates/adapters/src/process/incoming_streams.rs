@@ -1,6 +1,7 @@
 //! Counterpart of `IncomingQueue` in `packages/adapters-node/src/process/stream-transport.ts`.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use async_trait::async_trait;
@@ -10,6 +11,22 @@ use fdash_contracts::MAX_BUFFERED_BYTES;
 use tokio::sync::mpsc;
 
 type Part = Result<Bytes, StreamError>;
+
+/// How many bytes that nobody has read yet a link may hold.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum UnreadLimit {
+    /// [`MAX_BUFFERED_BYTES`] over all streams: above it the pipe is not read, which holds up every stream
+    /// of the direction.
+    #[default]
+    Shared,
+    /// So many bytes on each stream, for a protocol with credit: the pipe is always read, and a peer
+    /// that sends more breaks the protocol, which ends the link.
+    PerStream(u64),
+}
+
+/// The peer sent more on a stream than [`UnreadLimit::PerStream`] allows.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct TooManyUnread;
 
 /// The bytes that wait to be read, over all streams of a link.
 #[derive(Debug, Default)]
@@ -46,59 +63,85 @@ fn length(bytes: usize) -> u64 {
 /// The streams a peer is sending, by id. Only the thread that reads the pipe adds to them.
 #[derive(Debug, Default)]
 pub(super) struct IncomingStreams {
-    open: Mutex<HashMap<u32, mpsc::UnboundedSender<Part>>>,
+    open: Mutex<HashMap<u32, Open>>,
     buffered: Arc<Buffered>,
+    limit: UnreadLimit,
 }
 
+#[derive(Debug, Clone)]
+struct Open {
+    parts: mpsc::UnboundedSender<Part>,
+    /// The bytes of this stream that wait to be read.
+    unread: Arc<AtomicU64>,
+}
+
+/// What the first frame of a stream makes: the stream for its reader.
+type Opened = Option<Box<dyn IncomingStream>>;
+
 impl IncomingStreams {
-    fn lock(&self) -> MutexGuard<'_, HashMap<u32, mpsc::UnboundedSender<Part>>> {
+    pub(super) fn new(limit: UnreadLimit) -> Self {
+        Self {
+            limit,
+            ..Self::default()
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, HashMap<u32, Open>> {
         self.open.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Bytes of a stream. Answers the stream when it is new.
-    pub(super) fn data(&self, id: u32, bytes: Bytes) -> Option<Box<dyn IncomingStream>> {
+    pub(super) fn data(&self, id: u32, bytes: Bytes) -> Result<Opened, TooManyUnread> {
         let count = bytes.len();
         self.buffered.lock().bytes += length(count);
-        let (sender, stream) = self.sender(id);
-        if sender.send(Ok(bytes)).is_err() {
-            // Cancelled by its reader.
+        let (open, stream) = self.stream(id);
+        let unread = open.unread.fetch_add(length(count), Ordering::Relaxed) + length(count);
+        if open.parts.send(Ok(bytes)).is_err() {
+            // Cancelled by its reader: what is still on the way counts neither for the link nor
+            // against the peer.
             self.buffered.remove(count);
+        } else if matches!(self.limit, UnreadLimit::PerStream(most) if unread > most) {
+            return Err(TooManyUnread);
         }
-        stream
+        Ok(stream)
     }
 
     /// The end of a stream. Answers the stream when it is new.
-    pub(super) fn finish(
-        &self,
-        id: u32,
-        error: Option<StreamError>,
-    ) -> Option<Box<dyn IncomingStream>> {
-        let (sender, stream) = self.sender(id);
+    pub(super) fn finish(&self, id: u32, error: Option<StreamError>) -> Opened {
+        let (open, stream) = self.stream(id);
         if let Some(error) = error {
             // A reader that has cancelled does not care.
-            let _cancelled = sender.send(Err(error));
+            let _cancelled = open.parts.send(Err(error));
         }
         self.lock().remove(&id);
         stream
     }
 
-    fn sender(&self, id: u32) -> (mpsc::UnboundedSender<Part>, Option<Box<dyn IncomingStream>>) {
-        let mut open = self.lock();
-        if let Some(sender) = open.get(&id) {
-            return (sender.clone(), None);
+    fn stream(&self, id: u32) -> (Open, Opened) {
+        let mut streams = self.lock();
+        if let Some(open) = streams.get(&id) {
+            return (open.clone(), None);
         }
         let (sender, parts) = mpsc::unbounded_channel();
-        open.insert(id, sender.clone());
+        let open = Open {
+            parts: sender,
+            unread: Arc::default(),
+        };
+        streams.insert(id, open.clone());
         let stream = Stream {
             id,
             parts,
+            unread: Arc::clone(&open.unread),
             buffered: Arc::clone(&self.buffered),
         };
-        (sender, Some(Box::new(stream)))
+        (open, Some(Box::new(stream)))
     }
 
     /// Holds up the reader of the pipe while too many bytes wait, until half of them are read.
     pub(super) fn wait_for_readers(&self) {
+        if self.limit != UnreadLimit::Shared {
+            return;
+        }
         let count = self.buffered.lock();
         if count.bytes > MAX_BUFFERED_BYTES {
             let waiting = self.buffered.fewer.wait_while(count, |count| {
@@ -110,8 +153,8 @@ impl IncomingStreams {
 
     /// The link is gone: every open stream fails.
     pub(super) fn disconnect(&self) {
-        for (_, sender) in self.lock().drain() {
-            let _cancelled = sender.send(Err(StreamError::Disconnected));
+        for (_, open) in self.lock().drain() {
+            let _cancelled = open.parts.send(Err(StreamError::Disconnected));
         }
         self.buffered.lock().ended = true;
         self.buffered.fewer.notify_all();
@@ -122,12 +165,16 @@ impl IncomingStreams {
 struct Stream {
     id: u32,
     parts: mpsc::UnboundedReceiver<Part>,
+    unread: Arc<AtomicU64>,
     buffered: Arc<Buffered>,
 }
 
 impl Stream {
     fn taken(&self, part: Option<Part>) -> Option<Part> {
         if let Some(Ok(bytes)) = &part {
+            // Before the reader can grant the peer new credit for them.
+            self.unread
+                .fetch_sub(length(bytes.len()), Ordering::Relaxed);
             self.buffered.remove(bytes.len());
         }
         part
@@ -168,11 +215,15 @@ mod tests {
         Bytes::from(vec![7; bytes])
     }
 
+    fn data(streams: &IncomingStreams, id: u32, bytes: usize) -> Opened {
+        streams.data(id, part(bytes)).expect("within the limit")
+    }
+
     #[test]
     fn a_stream_ends_after_its_bytes() {
         let streams = IncomingStreams::default();
-        let mut stream = streams.data(1, part(3)).expect("a new stream");
-        assert!(streams.data(1, part(2)).is_none());
+        let mut stream = data(&streams, 1, 3).expect("a new stream");
+        assert!(data(&streams, 1, 2).is_none());
         assert!(streams.finish(1, None).is_none());
         assert_eq!(stream.next_blocking(), Some(Ok(part(3))));
         assert_eq!(stream.next_blocking(), Some(Ok(part(2))));
@@ -183,8 +234,8 @@ mod tests {
     #[test]
     fn an_aborted_and_a_disconnected_stream_fail_after_their_bytes() {
         let streams = IncomingStreams::default();
-        let mut aborted = streams.data(1, part(1)).expect("a new stream");
-        let mut open = streams.data(2, part(1)).expect("a new stream");
+        let mut aborted = data(&streams, 1, 1).expect("a new stream");
+        let mut open = data(&streams, 2, 1).expect("a new stream");
         streams.finish(1, Some(StreamError::Aborted));
         streams.disconnect();
         for (stream, error) in [
@@ -200,8 +251,8 @@ mod tests {
     #[test]
     fn a_dropped_stream_gives_its_bytes_free_and_is_not_offered_again() {
         let streams = IncomingStreams::default();
-        drop(streams.data(1, part(10)));
-        assert!(streams.data(1, part(5)).is_none());
+        drop(data(&streams, 1, 10));
+        assert!(data(&streams, 1, 5).is_none());
         assert_eq!(streams.buffered.lock().bytes, 0);
     }
 
@@ -209,10 +260,10 @@ mod tests {
     fn the_pipe_waits_while_too_much_is_unread() {
         let streams = IncomingStreams::default();
         let half = usize::try_from(MAX_BUFFERED_BYTES / 2).expect("a size");
-        let mut stream = streams.data(1, part(half)).expect("a new stream");
-        streams.data(1, part(half));
+        let mut stream = data(&streams, 1, half).expect("a new stream");
+        data(&streams, 1, half);
         streams.wait_for_readers();
-        streams.data(1, part(1));
+        data(&streams, 1, 1);
         std::thread::scope(|scope| {
             let waiting = scope.spawn(|| {
                 streams.wait_for_readers();
@@ -223,5 +274,30 @@ mod tests {
             let left = waiting.join().expect("the reader goes on");
             assert!(left <= MAX_BUFFERED_BYTES, "{left}");
         });
+    }
+
+    #[test]
+    fn with_a_limit_per_stream_the_pipe_never_waits_and_a_peer_over_it_is_refused() {
+        let streams = IncomingStreams::new(UnreadLimit::PerStream(10));
+        let mut read = data(&streams, 1, 10).expect("a new stream");
+        let _unread = data(&streams, 2, 10).expect("a new stream");
+        // Far more than the shared limit, on streams that keep to theirs.
+        let shared = usize::try_from(MAX_BUFFERED_BYTES).expect("a size");
+        streams.buffered.lock().bytes += length(shared);
+        streams.wait_for_readers();
+        read.next_blocking();
+        assert!(data(&streams, 1, 10).is_none());
+        assert_eq!(streams.data(2, part(1)).err(), Some(TooManyUnread));
+    }
+
+    #[test]
+    fn the_bytes_of_a_cancelled_stream_do_not_count_against_the_peer() {
+        let streams = IncomingStreams::new(UnreadLimit::PerStream(10));
+        let cancelled = data(&streams, 1, 10);
+        drop(cancelled);
+        for _ in 0..3 {
+            assert!(data(&streams, 1, 10).is_none());
+        }
+        assert_eq!(streams.buffered.lock().bytes, 0);
     }
 }

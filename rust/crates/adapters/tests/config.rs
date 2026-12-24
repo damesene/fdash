@@ -179,3 +179,10 @@ fn the_core_sees_the_limit_of_written_files_in_bytes() {
     assert_eq!(instance.jobs.max_write_file_bytes, 1024 * 1024);
     assert_eq!(instance, InstanceConfig::default());
 }
+
+#[test]
+fn the_core_hears_that_file_calls_must_not_block() {
+    let test = Setup::with_file("roots: []\njobs:\n  synchronousFileCalls: false\n");
+    let config = test.load(&[("FDASH_ROOTS", "m=/m")]).unwrap();
+    assert!(!to_instance_config(&config).jobs.synchronous_file_calls);
+}
