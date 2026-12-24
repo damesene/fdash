@@ -1,6 +1,7 @@
 //! Counterpart of `packages/adapters-node/src/plugins/plugin-host-process.ts`.
 
 mod host_imports;
+mod job_calls;
 mod link;
 
 use std::collections::HashMap;
@@ -58,8 +59,8 @@ pub enum Imports {
 /// by id. A message that is not the protocol kills the process. Process mechanics only:
 /// [`super::ChildPluginHostPool`] owns the hosts, a job worker its sandboxes.
 ///
-/// Its calls wait on the clock of the runtime they are made in.
-#[derive(Debug)]
+/// Its calls wait on the clock of the runtime they are made in. Copies are the same process.
+#[derive(Debug, Clone)]
 pub struct PluginProcess(Arc<Shared>);
 
 struct Shared {
@@ -229,17 +230,7 @@ impl PluginProcess {
         stream_of: impl FnOnce(&M::Answer) -> Option<u64>,
     ) -> Result<Answered<M::Answer>, DomainError> {
         self.check_running()?;
-        let mut call = self.0.peer.start(|id| {
-            self.0.state().callers.insert(id, caller.id.clone());
-            params(CallInfo {
-                id,
-                caller: to_runtime_caller(caller),
-            })
-        });
-        let _running = RunningCall {
-            shared: &self.0,
-            id: call.id,
-        };
+        let (mut call, _running) = self.begin(caller, params);
         let answer = within(limit, &mut call).await;
         let value = answer.map_err(|error| self.failure(&error))?;
         let stream = match stream_of(&value) {
@@ -252,10 +243,34 @@ impl PluginProcess {
         Ok(Answered { value, stream })
     }
 
+    /// Sends a guest call that acts for `caller`, who is remembered until the second value is dropped.
+    fn begin<M: GuestMethod>(
+        &self,
+        caller: &UserIdentity,
+        params: impl FnOnce(CallInfo) -> M,
+    ) -> (GuestCall<'_, M>, RunningCall<'_>) {
+        let call = self.0.peer.start(|id| {
+            self.0.state().callers.insert(id, caller.id.clone());
+            params(CallInfo {
+                id,
+                caller: to_runtime_caller(caller),
+            })
+        });
+        let running = RunningCall {
+            shared: &self.0,
+            id: call.id,
+        };
+        (call, running)
+    }
+
     /// Claims a stream the plugin opened toward the core during a running call (an operation's
-    /// output); `None` when it does not arrive in time.
-    pub async fn take_stream(&self, id: u64) -> Option<Box<dyn IncomingStream>> {
-        self.0.streams.take(id).await
+    /// output): it is no longer dropped with the call from now on, even before this is waited for.
+    /// `None` when it does not arrive in time.
+    pub fn take_stream(
+        &self,
+        id: u64,
+    ) -> impl Future<Output = Option<Box<dyn IncomingStream>>> + Send + use<'_> {
+        self.0.streams.take(id)
     }
 
     /// Whether mount `id` was opened in this process (a restarted process has none).

@@ -17,6 +17,7 @@ mod plugin_process;
 mod random_bytes;
 mod rendition_calls;
 mod runtime_peer;
+pub mod sandbox;
 mod stream_bytes;
 mod svg_icon;
 mod url_signer;
@@ -33,4 +34,6 @@ pub use package_digest::plugin_package_digest;
 pub use plugin_process::{
     HostImports, Imports, PluginProcess, PluginProcessEvent, PluginProcessListener,
 };
+pub use runtime_peer::runtime_error;
+pub use stream_bytes::{StreamReader, send_bytes};
 pub use url_signer::{RotatingUrlSigner, URL_KEY_ROTATION_MS};

@@ -1,0 +1,155 @@
+//! No counterpart: calls that name an item by its open folder, which only the native interface of
+//! Windows has.
+
+use std::ffi::OsStr;
+use std::io;
+use std::os::windows::ffi::OsStrExt as _;
+use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle};
+use std::ptr;
+
+use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
+use windows_sys::Wdk::Storage::FileSystem::{
+    FILE_CREATE, FILE_OPEN, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_REPARSE_POINT,
+    FILE_RENAME_INFORMATION, FILE_RENAME_POSIX_SEMANTICS, FILE_RENAME_REPLACE_IF_EXISTS,
+    FILE_SYNCHRONOUS_IO_NONALERT, FileRenameInformation, FileRenameInformationEx, NtCreateFile,
+    NtSetInformationFile,
+};
+use windows_sys::Win32::Foundation::{
+    NTSTATUS, OBJ_CASE_INSENSITIVE, RtlNtStatusToDosError, STATUS_INVALID_INFO_CLASS,
+    STATUS_INVALID_PARAMETER, STATUS_NOT_SUPPORTED, UNICODE_STRING,
+};
+use windows_sys::Win32::Storage::FileSystem::{
+    FILE_ATTRIBUTE_NORMAL, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, SYNCHRONIZE,
+};
+use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
+
+/// What an item is opened for: `FILE_READ_ATTRIBUTES`, ...
+pub(super) type Access = u32;
+
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Disposition {
+    Open,
+    /// It must not exist.
+    Create,
+}
+
+/// Opens the item `name` in `folder`, or the folder itself for an empty name. A link is opened itself.
+/// `options` are further `FILE_*` options of `NtCreateFile`.
+pub(super) fn open_at(
+    folder: &OwnedHandle,
+    name: &OsStr,
+    access: Access,
+    disposition: Disposition,
+    options: u32,
+) -> io::Result<OwnedHandle> {
+    let mut name: Vec<u16> = name.encode_wide().collect();
+    let bytes = u16::try_from(name.len() * size_of::<u16>())
+        .map_err(|_| io::Error::from(io::ErrorKind::InvalidFilename))?;
+    let object_name = UNICODE_STRING {
+        Length: bytes,
+        MaximumLength: bytes,
+        Buffer: name.as_mut_ptr(),
+    };
+    let attributes = OBJECT_ATTRIBUTES {
+        Length: u32::try_from(size_of::<OBJECT_ATTRIBUTES>()).map_err(io::Error::other)?,
+        RootDirectory: folder.as_raw_handle(),
+        ObjectName: &raw const object_name,
+        Attributes: OBJ_CASE_INSENSITIVE,
+        SecurityDescriptor: ptr::null(),
+        SecurityQualityOfService: ptr::null(),
+    };
+    let mut handle = ptr::null_mut();
+    let mut status_block = IO_STATUS_BLOCK::default();
+    // SAFETY: every pointer is to a value that lives until the call returns; the folder is open.
+    checked(unsafe {
+        NtCreateFile(
+            &raw mut handle,
+            access | SYNCHRONIZE,
+            &raw const attributes,
+            &raw mut status_block,
+            ptr::null(),
+            FILE_ATTRIBUTE_NORMAL,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            match disposition {
+                Disposition::Open => FILE_OPEN,
+                Disposition::Create => FILE_CREATE,
+            },
+            options
+                | FILE_OPEN_REPARSE_POINT
+                | FILE_OPEN_FOR_BACKUP_INTENT
+                | FILE_SYNCHRONOUS_IO_NONALERT,
+            ptr::null(),
+            0,
+        )
+    })?;
+    // SAFETY: the call succeeded, so it made the handle, and nothing else owns it.
+    Ok(unsafe { OwnedHandle::from_raw_handle(handle) })
+}
+
+/// Renames the open `item` to `name` in `folder`. A replaced file goes at once, also when it is open.
+pub(super) fn rename_to(
+    item: &OwnedHandle,
+    folder: &OwnedHandle,
+    name: &OsStr,
+    replace: bool,
+) -> io::Result<()> {
+    let flags = if replace {
+        FILE_RENAME_REPLACE_IF_EXISTS
+    } else {
+        0
+    };
+    let posix = flags | FILE_RENAME_POSIX_SEMANTICS;
+    match set_name(item, folder, name, posix, FileRenameInformationEx)? {
+        // The filesystem (FAT, a network share) knows only the older request.
+        STATUS_INVALID_PARAMETER | STATUS_NOT_SUPPORTED | STATUS_INVALID_INFO_CLASS => {
+            checked(set_name(item, folder, name, flags, FileRenameInformation)?)
+        }
+        status => checked(status),
+    }
+}
+
+fn set_name(
+    item: &OwnedHandle,
+    folder: &OwnedHandle,
+    name: &OsStr,
+    flags: u32,
+    class: i32,
+) -> io::Result<NTSTATUS> {
+    let name: Vec<u16> = name.encode_wide().collect();
+    let name_bytes = size_of_val(name.as_slice());
+    let at_name = std::mem::offset_of!(FILE_RENAME_INFORMATION, FileName);
+    let size = (at_name + name_bytes).max(size_of::<FILE_RENAME_INFORMATION>());
+    // In whole u64, which the structure's alignment needs.
+    let mut buffer = vec![0_u64; size.div_ceil(size_of::<u64>())];
+    let request = buffer.as_mut_ptr().cast::<FILE_RENAME_INFORMATION>();
+    let name_length = u32::try_from(name_bytes).map_err(io::Error::other)?;
+    // SAFETY: the buffer is aligned for the structure and holds it with the whole name behind it.
+    unsafe {
+        (&raw mut (*request).Anonymous.Flags).write(flags);
+        (&raw mut (*request).RootDirectory).write(folder.as_raw_handle());
+        (&raw mut (*request).FileNameLength).write(name_length);
+        let target = (&raw mut (*request).FileName).cast::<u16>();
+        ptr::copy_nonoverlapping(name.as_ptr(), target, name.len());
+    }
+    let mut status_block = IO_STATUS_BLOCK::default();
+    let size = u32::try_from(size).map_err(io::Error::other)?;
+    // SAFETY: both handles are open, and the pointer and the size are those of the buffer above.
+    Ok(unsafe {
+        NtSetInformationFile(
+            item.as_raw_handle(),
+            &raw mut status_block,
+            request.cast(),
+            size,
+            class,
+        )
+    })
+}
+
+fn checked(status: NTSTATUS) -> io::Result<()> {
+    if status >= 0 {
+        return Ok(());
+    }
+    // SAFETY: a table lookup; any number is allowed.
+    let code = unsafe { RtlNtStatusToDosError(status) };
+    Err(io::Error::from_raw_os_error(code.cast_signed()))
+}
