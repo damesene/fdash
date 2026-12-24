@@ -125,7 +125,8 @@ plugins/           Built-in plugins, same format and SDK as external plugins
 templates/plugin/  Template for new plugins
 tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, architecture tests,
                    Docker entrypoint, runtime staging and image checks (`tooling/docker`), startup
-                   measurement, core benchmark (`tooling/bench`), conformance suite of the cores
+                   measurement, `pnpm dev` and the supervisor of the e2e server (`tooling/dev`),
+                   core benchmark (`tooling/bench`), conformance suite of the cores
                    (`tooling/conformance`), desktop staging
                    (`tooling/desktop`), release notes, tag and staged-tree checks (`tooling/release`),
                    icon generation (`tooling/icon`), the preview (`tooling/preview`), WIT code
@@ -214,18 +215,22 @@ Additional rules:
   docs/progress/m6-performance.md).
 - `pnpm measure:startup`: median cold start to health, to the first 10,000-entry listing and to its
   first file drawn in the web app, against budgets (needs `tsc -b`, the web build and Chromium;
-  docs/testing.md "Startup measurement"). Docker image checks: `tooling/docker/check-image.sh <image>`;
-  deployment example: `deploy/verify.sh`.
+  docs/testing.md "Startup measurement"). Measures the Rust core's release build; `--core node` for the
+  Node core. Docker image checks: `tooling/docker/check-image.sh <image>`; deployment example:
+  `deploy/verify.sh`.
 - `pnpm build:rust`: the release build of the Rust core for this machine (docs/releasing.md).
   `pnpm bench:core --matrix` compares the cores in alternating rounds (docs/benchmarks.md).
 - `pnpm bench:core`: black-box core benchmark over the HTTP and WebSocket API, with memory and CPU of
-  every core process, of the shipped bundle (`--runtime tsc`: the `tsc` output; needs `tsc -b`; run
-  under the heavy lock; docs/benchmarks.md). Not in
+  every core process. Measures the Rust core's release build; `--core node` for the Node core
+  (`--runtime tsc`, its `tsc` output, only with `--core node`). Needs `tsc -b`; run under the heavy
+  lock; docs/benchmarks.md. Not in
   `pnpm check`; `--smoke` runs in the process suite; `--compare a.json b.json` compares two cores.
-- `pnpm test:conformance --core node|rust`: the cases of `tooling/conformance` over HTTP and WebSocket
+- `pnpm test:conformance [--core rust|node]`: the cases of `tooling/conformance` over HTTP and WebSocket
   against a started core, with `--worker rust` the Node server with the Rust worker (needs `tsc -b`;
-  docs/testing.md "Conformance suite"). Not in `pnpm check`; CI runs it.
-- `pnpm dev`: server, worker build watch and web dev server together.
+  docs/testing.md "Conformance suite"). Rust is the default and is built with cargo first. Not in
+  `pnpm check`; CI runs it.
+- `pnpm dev`: the core (built by cargo, again on every change) and the web dev server together;
+  `--core node` for the Node core.
 - `pnpm gen:rust-contracts`: regenerate the Rust types, schema tables and vectors from the zod contracts;
   `pnpm check` fails while they are stale.
 - `pnpm format`: apply Biome formatting.
