@@ -1,0 +1,126 @@
+# ADR-0043: The core is written in Rust; the Node core leaves the repository
+
+- **Status:** Accepted (owner, 2026-12-24)
+- **Date:** 2026-12-24
+
+## Context
+
+fdash has two complete cores with the same contracts, ports and process boundaries: the first one in TypeScript
+on Node, and one in Rust. [ADR-0021](0021-rust-core-migration-path.md) kept the way to Rust open,
+because the owner expected that fdash may need fewer resources later (a small NAS, many worker and
+plugin processes, CPU-heavy jobs). On 2026-12-24 the owner approved the rewrite as a real comparison, without a threshold
+that would decide by itself, and then decided from its results.
+
+Keeping both was only meant for the comparison: every change of behaviour would have to be made twice.
+
+### What was measured
+
+**The desktop app** with each core, packaged from the same sources, on one quiet machine on 2026-12-24, medians of 8
+alternating runs ([rust-desktop.md](../progress/rust-desktop.md), section 10, "Measurement"; the sizes are from its
+section 9). Memory is private memory on Windows and PSS on Linux.
+
+|                                   | Windows, Node | Windows, Rust | Linux, Node | Linux, Rust |
+| --------------------------------- | ------------- | ------------- | ----------- | ----------- |
+| Start to the first 10,000 listing | 854 ms        | 680 ms        | 1,202 ms    | 476 ms      |
+| Listing of 100,000, first rows    | 1,443 ms      | 950 ms        | 4,471 ms    | 924 ms      |
+| Copy of 2,000 files of 4 KB       | 2,755 ms      | 1,395 ms      | 608 ms      | 364 ms      |
+| Memory at rest, whole app         | 489 MB        | 386 MB        | 456 MB      | 430 MB      |
+| Memory after 100,000, whole app   | 776 MB        | 576 MB        | 754 MB      | 621 MB      |
+| Whole app, unpacked               | 410.1 MB      | 427.1 MB      | 321.4 MB    | 337.1 MB    |
+
+- Linux ran in a container in WSL, which probably makes the gap larger than on native Linux. Native Linux was not
+  measured.
+- Only the totals of memory compare, because shared pages move between Electron and the core.
+- The app gets larger with the Rust core, not smaller.
+
+**The server cores** were compared with `pnpm bench:core --matrix` ([benchmarks.md](../benchmarks.md) describes the method).
+**The results are not in the repository**, so this ADR gives no figure of them. The result in `docs/benchmarks/` is of the
+Node core alone, measured its `tsc` output and must not be used for a comparison.
+
+## Decision
+
+1. **The Rust core in `rust/` is the only core**, for the server, the job workers and the desktop app. Layers, ports,
+   contracts and process boundaries stay as they were.
+2. **The Node core leaves the repository before the first release** (`v0.9.0`), in the steps of
+   [remove-node-core.md](../progress/remove-node-core.md): `apps/server`, `apps/worker`, the core of `apps/desktop`, and the
+   packages `domain`, `application`, `core-api`, `adapters-node` and `job-runtime`. Nothing is deleted before the behaviour that only
+   Node tests prove is covered for the Rust core.
+3. **Before the first release** the link to the plugin hosts becomes our own framing over stdin and stdout instead of
+   Node's IPC channel (owner, 2026-12-24; [rust-plan.md](../progress/rust-plan.md), section 12).
+4. **Node stays where its language is the point:**
+   - it runs JavaScript plugins, in `apps/plugin-host` under Node's permission model, in the image and, as Electron's
+     executable in Node mode, in the desktop app ([ADR-0041](0041-desktop-app-with-a-native-core.md));
+   - the web client, the plugins, the SDK, the contracts (zod) and the tooling stay TypeScript, so Node builds the web app and
+     runs the checks. The Rust types and tables are generated from the contracts.
+
+   Where WebAssembly plugins run is the subject of ADR-0042, not of this one.
+5. **Linux and Windows** are the systems of the core. macOS is out of scope for now, and the first release has no
+   desktop package for it (owner, 2026-12-24).
+
+### How the behaviour stays proven
+
+The TypeScript code was the specification of the Rust core. After the removal the specification is:
+
+- **The conformance suite** (`tooling/conformance`): black-box cases over HTTP and WebSocket against a started core with real
+  workers and plugin processes. A rule that is visible from outside gets a case there.
+- **Examples of the domain rules** in `rust/crates/domain/tests/examples/`, one file per subject, which say in words which rule broke.
+- **Fixed vectors** in `rust/vectors/domain/`: inputs and answers of the TypeScript domain, made while it existed and guarded by
+  checksums. A rule that changes on purpose removes exactly its lines and gets an example. They are never made again from
+  Rust, which would test the code against itself ([rust/vectors/README.md](../../rust/vectors/README.md)).
+- **The generated part**: types, schema tables and vectors of the contracts still come from the zod schemas, and a test
+  fails when they are stale.
+- The translated tests of each crate, the kill matrix of the job executor, property tests, and the e2e suite, which knows no core.
+
+### Where the Node core is
+
+In the history of `dev`, which is not rewritten from here on. The last commit with both cores is
+
+> **To fill in at the removal:** `<hash of the last commit with both cores>`
+
+The first commit that deletes a part of the Node core fills this in. Until then `24d138d2`, the squashed Rust core, has both.
+
+## Alternatives considered
+
+- **Keep both cores.** Each would go on checking the other, but every change costs twice, and a user would have to choose between two
+  servers that do the same.
+- **Drop the Rust core and stay with Node.** One language and less work now. The owner decided otherwise from the results.
+- **Only the worker in Rust** (step 1 of ADR-0021). Two languages in the core and a link between them for good, and the
+  server's own memory and listings stay as they are.
+- **Leave the Node core in the repository, unused.** Code that nothing runs goes stale, and its tests cost time in every check.
+  The history keeps it as well.
+
+## Consequences
+
+**Easier**
+
+- Less time and memory in the desktop app, as measured above.
+- One place for each change of behaviour. About 77,700 lines of TypeScript go, tests included.
+- Files are opened relative to open folders and all children of a process end with it on Windows, which Node does not offer
+  ([ADR-0040](0040-differences-of-the-rust-core.md), points 3 and 4).
+
+**Lost, and accepted**
+
+- **One language for everything.** A change that crosses the core and the web client or a plugin now needs Rust and TypeScript, and the
+  contracts reach the core only through a generator.
+- **The second implementation as a check.** Two cores with one contract found each other's mistakes. From now on nothing
+  contradicts a mistake that is made in the Rust core and in its test. The conformance suite, response validation in debug builds and CI, and the
+  fixed vectors replace that only in part.
+- **New answers from the domain vectors.** Only the TypeScript domain could make them.
+- **macOS**, which the Node core could run on, and Linux systems with a glibc older than 2.34 for the desktop package.
+- Everybody who works on the core needs `cargo`. Whether an arm64 image can be built in time is the largest open risk of the
+  release (remove-node-core.md, sections 5 and 8).
+
+**Other decisions.** What concerns the code of the Node core stays true until that code is deleted, step by step.
+
+- **ADR-0021** is completed by this one: the option it kept open was taken. Its five properties stay as rules, now for their own sake:
+  neutral wire formats, black-box end-to-end tests, portable stored formats, processes as seams, structured paths. So does its
+  amendment of 2026-12-23 about JavaScript plugins. "The Node core stays in the repository and works" and "the desktop app embeds the Node core" no longer
+  hold. Its text is not changed, and the hash is recorded here instead of there.
+- **Superseded at the removal:** ADR-0039 (synchronous file calls in the Node worker) and ADR-0008 (the route layer on Fastify; its
+  contract-driven route table stays).
+- **Amended at the removal:** ADR-0001 (language, runtime, libraries), ADR-0002 (how a worker is started), ADR-0005 and
+  ADR-0007 (names of packages), ADR-0006 (reason for Electron, with ADR-0041), ADR-0009 (`tsc` only for the plugin host and tools), ADR-0014
+  (the link) and ADR-0030 (list of packages). Their decisions stay.
+- **ADR-0040** compares with a core that will be gone. It stays as the record of why the Rust core behaves so; the rules
+  in it that go on (heartbeat, limits of the JSON reader, HTTP of plugins) move to the topic files.
+- The brief gets the wording the owner approved on 2026-12-24 as the last step of the removal.
