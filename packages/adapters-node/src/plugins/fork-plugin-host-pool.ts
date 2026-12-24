@@ -14,12 +14,16 @@ import { pluginHostArgs, type pluginRuntime } from "@fdash-app/contracts";
 import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import { processResidentBytes } from "../process/process-resident-bytes.ts";
 import type { PoolTimers } from "../process/worker-pool-options.ts";
+import type { PluginHostOwner } from "./leftover-plugin-hosts.ts";
 import { PluginHostProcess } from "./plugin-host-process.ts";
 import { pluginPackageDigest } from "./plugin-package-digest.ts";
 import { callRendition } from "./rendition-calls.ts";
 import { fromRuntimeAction } from "./runtime-actions.ts";
 import { toRuntimeColumnEntry, toRuntimeCommandRequest } from "./runtime-mapping.ts";
 import { callVfs, isVfsCall } from "./vfs-calls.ts";
+
+/** How long a killed host may take to be gone. */
+const KILLED_GRACE_MS = 3_000;
 
 export interface ForkPluginHostPoolOptions {
   readonly launcher: ProcessLauncher;
@@ -51,6 +55,8 @@ export interface ForkPluginHostPoolOptions {
    * grants it. Empty by default.
    */
   readonly trustedWorkerPlugins?: readonly TrustedWorkerPlugin[];
+  /** Told to the hosts, so that a later start finds those this process leaves behind. */
+  readonly owner?: PluginHostOwner;
   /** Computes a package's digest; `pluginPackageDigest` by default (tests replace it). */
   readonly digestOf?: (location: string) => Promise<string>;
   /** Reads a process's resident set in bytes; `processResidentBytes` by default. */
@@ -95,7 +101,10 @@ export class ForkPluginHostPool implements PluginHostPool {
     try {
       const child = this.#options.launcher.spawn({
         entry: this.#options.hostEntry,
-        args: pluginHostArgs({ pluginId: spec.pluginId, location: spec.location, entry: spec.serverEntry }),
+        args: [
+          ...pluginHostArgs({ pluginId: spec.pluginId, location: spec.location, entry: spec.serverEntry }),
+          ...(this.#options.owner === undefined ? [] : [this.#options.owner.argument()]),
+        ],
         ...(this.#options.runtimeArgs === undefined ? {} : { runtimeArgs: this.#options.runtimeArgs }),
         permissions: {
           fsRead: [...this.#options.hostReadPaths, spec.location],
@@ -247,17 +256,26 @@ export class ForkPluginHostPool implements PluginHostPool {
 
   async #forget(host: PluginHostProcess): Promise<void> {
     if (this.#hosts.get(host.pluginId) === host) this.#hosts.delete(host.pluginId);
-    host.kill("SIGKILL");
-    await host.exited;
+    await this.#killed(host);
   }
 
   /** Waits for a host asked to stop; SIGTERM, then SIGKILL, each after the grace period. */
   async #escalate(host: PluginHostProcess): Promise<void> {
-    for (const signal of ["SIGTERM", "SIGKILL"] as const) {
-      if (await this.#exitsWithin(host, this.#options.stopGraceMs)) return;
-      host.kill(signal);
-    }
-    await host.exited;
+    if (await this.#exitsWithin(host, this.#options.stopGraceMs)) return;
+    host.kill("SIGTERM");
+    if (await this.#exitsWithin(host, this.#options.stopGraceMs)) return;
+    await this.#killed(host);
+  }
+
+  /**
+   * Kills a host and waits until it is gone, but not for ever: one that hangs in the kernel, on a
+   * disk that does not answer, ends only when that does.
+   */
+  async #killed(host: PluginHostProcess): Promise<void> {
+    host.kill("SIGKILL");
+    if (await this.#exitsWithin(host, KILLED_GRACE_MS)) return;
+    const { pluginId, pid } = host;
+    this.#options.logger.error("A killed plugin host does not end; going on without it", { pluginId, pid });
   }
 
   #exitsWithin(host: PluginHostProcess, ms: number): Promise<boolean> {

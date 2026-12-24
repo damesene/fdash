@@ -59,7 +59,8 @@ export function useRoots() {
 
 /**
  * A whole folder listing (`text` form), hidden entries included; pages are joined. With `filter`
- * only the entries whose names match it (the core filters before paging).
+ * only the entries whose names match it (the core filters before paging). A cursor that comes a second
+ * time (a plugin's mistake) fails it: the core sees one page at a time and cannot tell a longer circle.
  */
 export async function fetchListing(
   client: CoreClient,
@@ -67,6 +68,7 @@ export async function fetchListing(
   filter?: string,
 ): Promise<readonly EntryDto[]> {
   const entries: EntryDto[] = [];
+  const seen = new Set<string>();
   let cursor: string | undefined;
   for (;;) {
     const page = await callValue(
@@ -83,6 +85,11 @@ export async function fetchListing(
     for (const entry of page.entries) entries.push(entry);
     if (page.complete || page.cursor === undefined) return entries;
     cursor = page.cursor;
+    if (seen.has(cursor)) {
+      const message = "The listing of this folder repeats itself";
+      throw new CoreCallError({ kind: "api", code: "PLUGIN_ERROR", message });
+    }
+    seen.add(cursor);
   }
 }
 

@@ -1,5 +1,5 @@
 import type { Entry, EntryKind } from "./entry.ts";
-import type { StepRef } from "./job-step.ts";
+import type { JobStep, StepRef } from "./job-step.ts";
 import type { VfsPath } from "./vfs-path.ts";
 
 /** What an item looked like at one moment, enough to recognise it later at another path. */
@@ -11,6 +11,8 @@ export interface ItemMark {
   readonly identity?: string;
   /** `Entry.born`, where it is known. */
   readonly born?: string;
+  /** `Entry.bornUncertain`. */
+  readonly bornUncertain?: true;
 }
 
 /**
@@ -33,9 +35,15 @@ export interface StepIntent {
   readonly emptied?: true;
   /**
    * The copy of a moved file is at the target and on disk, only the source was left to remove: what
-   * looks like the source there is the copy, also when the target held a `lookalike` before.
+   * looks like the source there is the copy, also when the target held a `lookalike` before. Recorded
+   * only for a `lookalike` or a `weak` intent.
    */
   readonly copied?: true;
+  /**
+   * An equal file number and creation time do not prove the source: once it has gone, a new file under
+   * its name may have both (`mayRepeat`). Judged when the intent is made.
+   */
+  readonly weak?: true;
 }
 
 /** A step about to begin: recorded before anything changes, replaced when the step ends. */
@@ -48,13 +56,36 @@ export interface IntendedStep {
   readonly intent: StepIntent;
 }
 
-/** What earlier attempts of a job recorded about one step. */
+/**
+ * What earlier attempts of a job recorded about one step. Of a step that is done: `target`, where its
+ * result went (a delete has none), and `intent`, only when the step had no source item its result
+ * could be compared with (an output of a plugin, a written file).
+ */
 export type RecordedOutcome =
-  | { readonly status: "done" }
+  | { readonly status: "done"; readonly target?: VfsPath; readonly intent?: StepIntent }
   | { readonly status: "skipped" }
   | { readonly status: "started"; readonly target: VfsPath; readonly intent: StepIntent };
 
 export type RecordedStep = { readonly ref: StepRef } & RecordedOutcome;
+
+/**
+ * What stays recorded of a step that ended, `begun` as it was recorded before; `undefined` when
+ * nothing does. A failed step counts as begun, because it may have changed something.
+ */
+export function endedOutcome(step: JobStep, begun: StepIntent | undefined): RecordedOutcome | undefined {
+  const { status, source, target } = step;
+  if (status === "skipped") return { status };
+  if (status === "failed") {
+    return begun === undefined || target === undefined
+      ? undefined
+      : { status: "started", target, intent: begun };
+  }
+  return {
+    status,
+    ...(target === undefined ? {} : { target }),
+    ...(source !== undefined || begun === undefined ? {} : { intent: begun }),
+  };
+}
 
 /**
  * Modification times are equal within this: FAT keeps two seconds, and setting a time through
@@ -69,15 +100,57 @@ export function itemMark(entry: Entry): ItemMark {
     mtimeMs: entry.mtimeMs,
     ...(entry.identity === undefined ? {} : { identity: entry.identity }),
     ...(entry.born === undefined ? {} : { born: entry.born }),
+    ...(entry.bornUncertain === undefined ? {} : { bornUncertain: entry.bornUncertain }),
   };
 }
 
-/** The intent to take `source` to a target where `replaced` stands now (`undefined`: nothing). */
-export function stepIntent(source: Entry, replaced: Entry | undefined): StepIntent {
+/** The intent, made at `now`, to take `source` to a target where `replaced` stands (`undefined`: nothing). */
+export function stepIntent(source: Entry, replaced: Entry | undefined, now: number): StepIntent {
   const mark = itemMark(source);
-  return replaced !== undefined && looksLike(mark, replaced)
-    ? { source: mark, lookalike: true }
-    : { source: mark };
+  return {
+    source: mark,
+    ...(replaced !== undefined && looksLike(mark, replaced) ? { lookalike: true } : {}),
+    ...(mayRepeat(source.born, now) ? { weak: true } : {}),
+  };
+}
+
+const NS_PER_MS = 1_000_000n;
+/** An item created longer ago than this got its time in an earlier step of any filesystem's clock. */
+const FRESH_MS = 2_000;
+/** The precision of creation times on FAT and exFAT. */
+const COARSE_NS = 10n * NS_PER_MS;
+
+/**
+ * Whether a new item may get the creation time `born` of one that goes away after `now`:
+ * - it was created just now (or in the future, by a wrong clock), so both may fall into one step of the
+ *   filesystem's clock;
+ * - it is a whole number of 10 ms, as every one on FAT and exFAT is. There Windows gives a new file the
+ *   creation time of the one that had its name up to 15 s before, and FAT numbers files by their place
+ *   in the folder. Elsewhere a time is that round only by chance or because a program set it.
+ */
+function mayRepeat(born: string | undefined, now: number): boolean {
+  if (born === undefined) return false;
+  if (!/^\d+$/.test(born)) return true;
+  return isCoarse(born) || BigInt(born) > BigInt(Math.floor(now) - FRESH_MS) * NS_PER_MS;
+}
+
+function isCoarse(born: string): boolean {
+  return /^\d+$/.test(born) && BigInt(born) % COARSE_NS === 0n;
+}
+
+/**
+ * Whether the item at the source's path may be another one although its number and creation time are
+ * those of the marked item: the mark is `weak`, and the marked item may have gone to `target`. That is
+ * so when its copy was recorded as made, or when it may have been renamed on FAT: a rename changes the
+ * number there and keeps the creation time. Elsewhere it keeps the number too (`wasRenamed`), and an
+ * equal creation time only shows that both items were made in one step of the clock. Ask it only of a
+ * source that no longer is as it was marked, or of one whose contents differ from what is at the target.
+ */
+export function mayHaveGone(intent: StepIntent, target: Entry): boolean {
+  if (intent.weak !== true) return false;
+  if (intent.copied === true) return true;
+  const { born } = intent.source;
+  return born !== undefined && isCoarse(born) && target.born === born;
 }
 
 /**
@@ -113,20 +186,56 @@ export function wasRenamed(intent: StepIntent, target: Entry, source: Entry | un
   if (identity === undefined || identity !== target.identity) return false;
   const left = source === undefined || (source.identity !== undefined && source.identity !== identity);
   if (!left) return false;
-  const { born } = intent.source;
-  return born === undefined || target.born === undefined
-    ? isUnchanged(intent.source, target)
-    : born === target.born;
+  const born = compareBorn(intent.source, target);
+  return born === "same" || (born !== "other" && isUnchanged(intent.source, target));
+}
+
+/**
+ * Whether a file or link still looks like the item it was copied from: kind, size and time, for a
+ * link its target. An edit that keeps the size and the time does not show.
+ */
+export function looksCopied(source: Entry, copy: Entry): boolean {
+  const target = source.symlink?.target;
+  if (source.kind === "symlink" && copy.kind === "symlink") {
+    return target === undefined || copy.symlink?.target?.equals(target) === true;
+  }
+  return looksLike(itemMark(source), copy);
+}
+
+/**
+ * The creation times of the marked item and `entry`, both of one filesystem. A single certain one shows
+ * that it keeps creation times, so the other is one too, uncertain or not. `unsure`: they differ, but
+ * may both be change times, and then the same item changed. `unknown`: one is missing.
+ */
+function compareBorn(mark: ItemMark, entry: Entry): "same" | "other" | "unsure" | "unknown" {
+  if (mark.born === undefined || entry.born === undefined) return "unknown";
+  if (mark.born === entry.born) return "same";
+  return mark.bornUncertain === true && entry.bornUncertain === true ? "unsure" : "other";
+}
+
+function hasOtherNumber({ identity }: ItemMark, entry: Entry): boolean {
+  return identity !== undefined && entry.identity !== undefined && identity !== entry.identity;
+}
+
+/**
+ * Whether `entry` is certainly the marked item, changed or not. Ask this, not whether it is another
+ * one, before something is given up for it: a filesystem gives the number of a deleted file to the
+ * next one.
+ */
+export function isMarkedItem(mark: ItemMark, entry: Entry): boolean {
+  return !hasOtherNumber(mark, entry) && compareBorn(mark, entry) === "same";
+}
+
+/** Whether something shows that `entry` is another item than the marked one, certain or not. */
+export function mayBeOtherItem(mark: ItemMark, entry: Entry): boolean {
+  const born = compareBorn(mark, entry);
+  return hasOtherNumber(mark, entry) || born === "other" || born === "unsure";
 }
 
 /** Whether `entry` is certainly another item that got the file number of the marked one. */
-function hasReusedNumber({ identity, born }: ItemMark, entry: Entry): boolean {
+function hasReusedNumber(mark: ItemMark, entry: Entry): boolean {
   return (
-    identity !== undefined &&
-    identity === entry.identity &&
-    born !== undefined &&
-    entry.born !== undefined &&
-    born !== entry.born
+    mark.identity !== undefined && mark.identity === entry.identity && compareBorn(mark, entry) === "other"
   );
 }
 
@@ -136,6 +245,14 @@ function hasReusedNumber({ identity, born }: ItemMark, entry: Entry): boolean {
  */
 export function isUnchanged(mark: ItemMark, entry: Entry): boolean {
   return entry.kind === mark.kind && entry.size === mark.size && entry.mtimeMs === mark.mtimeMs;
+}
+
+/**
+ * Whether two lookups of one path found the same item, unchanged. A new item can get the number, size
+ * and time of the one it replaced, but not its creation time (where that is known).
+ */
+export function isSameItem(before: Entry, now: Entry): boolean {
+  return isUnchanged(itemMark(before), now) && before.identity === now.identity && before.born === now.born;
 }
 
 /** Same kind, size and time; a link is made anew when it is copied, so its time says nothing. */

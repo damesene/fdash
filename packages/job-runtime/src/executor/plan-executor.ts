@@ -7,6 +7,7 @@ import {
   type Result,
   stepRef,
 } from "@fdash-app/domain";
+import { checkDoneSteps } from "./done-steps.ts";
 import { ExecutionState } from "./execution-state.ts";
 import { runPluginOperation } from "./plugin-operation.ts";
 import { type PlanTotals, scanPlan } from "./scanner.ts";
@@ -17,7 +18,8 @@ import type { ExecutionInput, ExecutionOutcome } from "./types.ts";
 /**
  * Executes a validated plan inside a worker (brief 7.5): a cancellable scan phase for totals, a
  * free-space check, then every operation in order. The first failing step stops the job; steps
- * completed before stay recorded, so a resumed job continues after them (brief 7.4). Every
+ * completed before stay recorded, so a resumed job continues after them (brief 7.4), once it has seen
+ * that their results are still there (`checkDoneSteps`). Every
  * provider call resolves its paths inside their roots again, which is the re-validation before
  * each step.
  */
@@ -44,6 +46,8 @@ async function runAll(state: ExecutionState): Promise<Result<void, DomainError>>
   if (unsupported !== undefined && state.input.plugins === undefined) {
     return err(domainError("UNSUPPORTED", "This worker cannot run plugin operations"));
   }
+  const checked = state.input.continues ? await checkDoneSteps(state) : ok();
+  if (!checked.ok) return checked;
   const totals = await scanPlan(state);
   if (!totals.ok) return totals;
   const space = await checkFreeSpace(state, totals.value);
@@ -56,6 +60,7 @@ async function runAll(state: ExecutionState): Promise<Result<void, DomainError>>
 }
 
 async function runOperations(state: ExecutionState): Promise<Result<void, DomainError>> {
+  /** Steps ended whose report may not be stored yet. */
   let changed = false;
   for (const [index, operation] of state.input.plan.operations.entries()) {
     const recorded = state.recorded(stepRef(index, []))?.status;
@@ -67,12 +72,16 @@ async function runOperations(state: ExecutionState): Promise<Result<void, Domain
       const before = await state.window.run();
       if (!before.ok) return before;
     }
-    const done =
-      operation.type === "delete"
-        ? await deleteItem(state, index, operation.path, changed)
-        : await runOperation(state, index, operation);
+    if (operation.type === "delete") {
+      const deleted = await deleteItem(state, index, operation.path, changed);
+      if (!deleted.ok) return deleted;
+      // Recording it stored what the steps before reported.
+      if (deleted.value.recorded) changed = false;
+      continue;
+    }
+    const done = await runOperation(state, index, operation);
     if (!done.ok) return done;
-    changed = operation.type !== "delete";
+    changed = true;
   }
   return ok();
 }

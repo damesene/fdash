@@ -3,6 +3,7 @@ import type {
   DownloadRun,
   IntendedStep,
   Job,
+  JobId,
   JobProgress,
   JobResult,
   JobStep,
@@ -135,12 +136,25 @@ export interface WorkerHandle {
   /**
    * Ends the worker for a restart: it is asked to stop, so it reports the steps it finished and
    * removes its partial file, and is killed when it does not within a short grace period. Resolves
-   * once it has exited; its events arrive before that.
+   * with `true` once it has exited; its events arrive before that. `false` when it is still there some
+   * time after the kill: it hangs in the kernel, and nothing can end it now.
    */
-  stop(): Promise<void>;
+  stop(): Promise<boolean>;
 
   /** Kills the worker's whole process group immediately. Resolves once it has exited. */
   kill(): Promise<void>;
+}
+
+/** A second search for the temporary files of some jobs, which ends by itself. */
+export interface JobSearch {
+  readonly jobIds: readonly JobId[];
+  /** Resolves when it has ended, with whether it looked everywhere and removed all it found. */
+  readonly searched: Promise<boolean>;
+}
+
+/** The search for temporary files that `cleanupOrphans` began and does not wait for. */
+export interface OrphanCleanup {
+  readonly searched: Promise<boolean>;
 }
 
 /**
@@ -183,13 +197,22 @@ export interface WorkerPool {
    * alone) and removes their temporary files. Called once at startup. Resolves once the leftover
    * workers are killed; the temporary files are removed by a worker process in the background
    * (principle 3, brief 14 item 9), and a job of `jobs` started meanwhile waits for it, reporting
-   * a `progress` event with `waiting: true` until its worker starts (R-B1).
+   * a `progress` event with `waiting: true` until its worker starts (R-B1). `searched` resolves when
+   * that worker has ended, with whether it looked everywhere and removed all it found.
    */
-  cleanupOrphans(jobs: readonly Job[]): Promise<void>;
+  cleanupOrphans(jobs: readonly Job[]): Promise<OrphanCleanup>;
+
+  /**
+   * Searches again for temporary files of jobs whose search did not end, now without a limit on the
+   * entries it looks at. The answer names every job once, in groups that end each by itself, so a root
+   * that does not answer only holds up the jobs that use it. Few groups are searched at a time, never two with a common root.
+   */
+  searchAgain(jobs: readonly Job[]): readonly JobSearch[];
 
   /**
    * Removes temporary files that stayed after jobs of an earlier run had ended, in a worker process.
-   * No job waits for it. Resolves when it has ended, with whether none of them is left.
+   * Only a job they belong to that runs again waits for it, because it would use the same names. A file in a root that is no longer configured cannot be reached and is only
+   * logged. Resolves when it has ended, with whether nothing is left to try again.
    */
   removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean>;
 }

@@ -2,16 +2,16 @@ import type { ConflictPolicy } from "./conflict.ts";
 import { type DomainError, domainError } from "./errors.ts";
 import type { JobId, PlanId } from "./ids.ts";
 import type { Job } from "./job.ts";
-import { parseStepRef, stepRef } from "./job-step.ts";
-import { type Operation, operationSources } from "./operation.ts";
-import { createPlan, type Plan } from "./plan.ts";
+import { createPlan, excludeOperations, type Plan } from "./plan.ts";
 import { err, ok, type Result } from "./result.ts";
-import type { IntendedStep, RecordedStep } from "./step-intent.ts";
 
 /**
  * Retrying a failed job (owner decision 2026-12-21): a NEW job runs the failed job's plan again;
  * the failed job stays in the history with its error and points to its retry (`retriedAs`), so
  * the jobs bar shows the new job only. `failed` stays terminal: no transition leaves it.
+ *
+ * The retry goes on where the failed job stopped, as a resumed job does: it has the same operations
+ * under the same numbers, gets every step the failed job recorded, and counts as its next attempt.
  */
 
 /** Whether a job can be retried now: a failed plan job not retried before. */
@@ -30,72 +30,35 @@ export function checkRetryable(job: Job): Result<Plan, DomainError> {
   return ok(job.plan);
 }
 
-/** Operations that remove their source when they are done (a later run finds the source gone). */
-export function removesSource(operation: Operation): boolean {
-  return operation.type === "move" || operation.type === "rename" || operation.type === "delete";
-}
-
 /**
- * The conflict policy of a retry. Items the failed run finished are at their targets now, so a
- * policy that would act on them again wrongly becomes `skip`: `rename` would make a second copy
- * of each, `ask` would ask about each. `overwrite`, `overwriteIfNewer` and `skip` stay, because
- * they treat an item already done correctly (written again with the same content, or left).
+ * The conflict policy of a retry (brief 5.4): `ask` and `rename` become `skip`, so it neither asks
+ * about nor makes another copy of an item it cannot prove to be the failed job's own.
  */
 export function retryConflictPolicy(policy: ConflictPolicy): ConflictPolicy {
   return policy === "ask" || policy === "rename" ? "skip" : policy;
 }
 
-/**
- * The plan a retry runs: the failed plan under a new id, without the operations listed in `done`
- * (ones that removed their source and finished, found by the caller from the recorded steps), and
- * with {@link retryConflictPolicy}. `VALIDATION_ERROR` when nothing is left to run.
- */
-export function buildRetryPlan(
-  failed: Plan,
-  id: PlanId,
-  done: ReadonlySet<number>,
-): Result<Plan, DomainError> {
-  const operations = failed.operations.filter((_, index) => !done.has(index));
-  if (operations.length === 0) {
-    return err(domainError("VALIDATION_ERROR", "Everything of this job was done; nothing is left to retry"));
-  }
-  return ok(
-    createPlan({
-      id,
-      title: failed.title,
-      origin: failed.origin,
-      operations,
-      conflictPolicy: retryConflictPolicy(failed.conflictPolicy),
-    }),
-  );
+/** The plan a retry runs: the failed one under a new id, with {@link retryConflictPolicy}. */
+export function buildRetryPlan(failed: Plan, id: PlanId): Plan {
+  return createPlan({
+    id,
+    title: failed.title,
+    origin: failed.origin,
+    operations: failed.operations,
+    conflictPolicy: retryConflictPolicy(failed.conflictPolicy),
+  });
 }
 
-/** A step the failed run recorded and did not end well: it did a part of it, all of it or nothing. */
-export type BegunStep = Extract<RecordedStep, { status: "started" }>;
-
 /**
- * What the retry gets from the failed run's records: the steps it began, under the numbers their
- * operations have in the retry's plan ({@link buildRetryPlan} with the same `done`). So the retry
- * judges them as a resumed job does: a move that copied a file completely ends by removing the
- * source, and nothing without that proof is removed. A plugin operation runs again from its start.
+ * What of a retry's plan is still to do, for the checks a submitted plan gets: without the operations
+ * in `ended`, whose sources may be gone. `VALIDATION_ERROR` when nothing is left.
  */
-export function carriedSteps(
-  failed: Plan,
-  done: ReadonlySet<number>,
-  begun: readonly BegunStep[],
-): readonly IntendedStep[] {
-  const numbers = new Map<number, number>();
-  for (const index of failed.operations.keys()) if (!done.has(index)) numbers.set(index, numbers.size);
-  return begun.flatMap(({ ref, target, intent }): IntendedStep[] => {
-    const parsed = parseStepRef(ref);
-    const operation = parsed === undefined ? undefined : failed.operations[parsed.operationIndex];
-    const operationIndex = parsed === undefined ? undefined : numbers.get(parsed.operationIndex);
-    if (parsed === undefined || operation === undefined || operationIndex === undefined) return [];
-    if (operation.type === "pluginOperation") return [];
-    const [from = target] = operationSources(operation);
-    const source = parsed.relative.reduce((path, name) => path.child(name), from);
-    return [{ operationIndex, ref: stepRef(operationIndex, parsed.relative), source, target, intent }];
-  });
+export function remainingPlan(plan: Plan, ended: ReadonlySet<number>): Result<Plan, DomainError> {
+  const remaining = excludeOperations(plan, ended);
+  if (remaining.operations.length === 0) {
+    return err(domainError("VALIDATION_ERROR", "Everything of this job was done; nothing is left to retry"));
+  }
+  return ok(remaining);
 }
 
 /** The failed job marked as retried by `retryId` (it leaves the jobs bar, stays in the history). */

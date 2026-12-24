@@ -99,6 +99,59 @@ describe("safeName", () => {
     expect(emoji).toBe("\u{1F600}".repeat(63));
   });
 
+  it("drops an extension that leaves no room for a character before it", () => {
+    const rules: NameRules = { charset: "posix", requiresUtf8: false, maxLength: 13 };
+    expect(safeName(name("\u{1F300}.a\uD7B00a \u{11800}"), rules)).toBe("\u{1F300}.a\uD7B00a ");
+    // Exactly enough room for one.
+    expect(safeName(name("\u{1F300}\u{1F300}.abcdefgh"), rules)).toBe("\u{1F300}.abcdefgh");
+  });
+
+  it("still gives a name where not even the first character fits", () => {
+    expect(safeName(name("\u{1F300}.txt"), { ...linux, maxLength: 3 })).toBe("_");
+    expect(safeName(name("\u{1F300}\u{1F300}"), { ...smb, maxLength: 1 })).toBe("_");
+  });
+
+  it("does not shorten a name to one no root can store", () => {
+    expect(safeName(name("CONSOLE.txt"), { ...smb, maxLength: 7 })).toBe("_CO.txt");
+    expect(safeName(name("..abc"), { ...linux, maxLength: 2 })).toBe("__");
+  });
+
+  it("suggests a name that can be stored, however short the limit (property)", async () => {
+    const part = fc.constantFrom(
+      "CON",
+      "nul",
+      "com1",
+      ".",
+      "..",
+      " ",
+      "a",
+      "\u00e4",
+      "\uD7B0",
+      "\u{1F300}",
+      ":",
+    );
+    const value = fc
+      .array(fc.oneof(part, fc.string({ unit: "binary", minLength: 1, maxLength: 3 })), {
+        minLength: 1,
+        maxLength: 12,
+      })
+      .map((parts) => parts.join(""))
+      .filter((text) => parseEntryName(text).ok);
+    const rules = fc.record({
+      charset: fc.constantFrom<NameRules["charset"]>("posix", "windows"),
+      requiresUtf8: fc.boolean(),
+      maxLength: fc.integer({ min: 1, max: 24 }),
+    });
+    await fc.assert(
+      fc.property(value, rules, (text, chosen) => {
+        const suggested = safeName(name(text), chosen);
+        expect(parseEntryName(suggested).ok).toBe(true);
+        expect(nameProblem(suggested, chosen)).toBeUndefined();
+      }),
+      { numRuns: 2_000 },
+    );
+  });
+
   it("always gives a valid entry name the rules accept (property)", async () => {
     const value = fc
       .string({ unit: "binary", minLength: 1, maxLength: 300 })

@@ -12,7 +12,8 @@ import {
 } from "@fdash-app/domain";
 import { single } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
-import { invalidTarget, renameTo } from "./item-steps.ts";
+import { leaveOther } from "./finish-resumed.ts";
+import { afterItsItems, invalidTarget, mayHoldItems, renameTo } from "./item-steps.ts";
 import { remainingOf } from "./resumed-step.ts";
 import { hasContent } from "./same-contents.ts";
 import { lookUp } from "./scanner.ts";
@@ -57,11 +58,14 @@ export async function renameItem(
   const to = parent.child(newName);
   const settled = await state.window.settle([path, to]);
   if (!settled.ok) return settled;
-  const source = await state.stat(path);
+  const found = await afterItsItems(state, await state.stat(path));
+  if (!found.ok) return found;
+  const source = found.value;
   const recorded = state.recorded(ref);
   if (recorded?.status === "started") {
     const remaining = await remainingOf(state, recorded, source);
     if (remaining.ok && remaining.value.kind === "done") {
+      if (remaining.value.other === true) leaveOther(state, ref, path);
       const { seq } = state.startStep(ref, path);
       state.finishStep(seq, index, ref, "done", { source: path, target: recorded.target });
       state.progress.addItems(1);
@@ -77,11 +81,14 @@ export async function renameItem(
   }
   if (decision.value.action === "skip") {
     const { seq } = state.startStep(ref, path);
-    state.finishStep(seq, index, ref, "skipped", { source: path, target: to });
+    state.finishStep(seq, index, ref, decision.value.end, { source: path, target: to });
     state.progress.addItems(1);
     return ok();
   }
   const { to: target, overwrite, existing } = decision.value;
+  const alone = mayHoldItems(source.value) || (existing !== undefined && mayHoldItems(existing));
+  const before = alone ? await state.window.run() : ok();
+  if (!before.ok) return before;
   const added = await state.window.add({
     operationIndex: index,
     ref,
@@ -95,25 +102,34 @@ export async function renameItem(
     },
   });
   // The paths below a folder change with it, so nothing may be decided about them before.
-  return added.ok && source.value.kind === "directory" ? state.window.run() : added;
+  return added.ok && alone ? state.window.run() : added;
 }
 
 /**
  * Deletes an item and everything below it, one item at a time so it can be cancelled and shows
  * progress; links are removed, never followed. Permanent in v1. A missing item counts as done.
+ * One that an earlier step did not take stays (`KeptSources`).
  * `afterOthers`: a step of another kind ran before, and it must be recorded as ended before its
- * result may be deleted (a resumed job would look for it).
+ * result may be deleted (a resumed job would look for it). Answers whether the delete was `recorded`
+ * before it began, which stores the reports of the steps before too.
  */
 export async function deleteItem(
   state: ExecutionState,
   index: number,
   path: VfsPath,
   afterOthers: boolean,
-): Promise<Result<void, DomainError>> {
+): Promise<Result<{ readonly recorded: boolean }, DomainError>> {
   const ref = stepRef(index, []);
+  // One that is gone already was deleted by an attempt that could not report it.
+  if (state.kept.has(path) && !(await isMissing(state, path)) && state.mustKeep(path)) {
+    const { seq } = state.startStep(ref, path);
+    state.finishStep(seq, index, ref, "kept", { source: path });
+    state.progress.addItems(1);
+    return ok({ recorded: false });
+  }
   const source = afterOthers ? await state.stat(path) : undefined;
   if (source?.ok === true) {
-    const intent = stepIntent(source.value, undefined);
+    const intent = stepIntent(source.value, undefined, state.now());
     await state.intend([{ operationIndex: index, ref, source: path, target: path, intent }]);
   }
   const { seq } = state.startStep(ref, path);
@@ -123,7 +139,12 @@ export async function deleteItem(
     return deleted;
   }
   state.finishStep(seq, index, ref, "done", { source: path });
-  return ok();
+  return ok({ recorded: source?.ok === true });
+}
+
+async function isMissing(state: ExecutionState, path: VfsPath): Promise<boolean> {
+  const found = await state.stat(path);
+  return !found.ok && found.error.code === "NOT_FOUND";
 }
 
 async function deleteTree(
@@ -179,19 +200,19 @@ export async function writeSmallFile(
     kind: "file",
     size: content.byteLength,
     // Set on the file too, so a resumed job recognises it.
-    mtimeMs: Math.floor(state.input.clock.now()),
+    mtimeMs: Math.floor(state.now()),
     isHidden: false,
   };
   const decision = await state.conflicts.decide(file, path, "content");
   if (!decision.ok) return decision;
   if (decision.value.action === "skip") {
     const { seq } = state.startStep(ref, path);
-    state.finishStep(seq, index, ref, "skipped", { target: path });
+    state.finishStep(seq, index, ref, decision.value.end, { target: path });
     state.progress.addItems(1);
     return ok();
   }
   const { to: target, overwrite, existing } = decision.value;
-  const intent = stepIntent(file, existing);
+  const intent = stepIntent(file, existing, state.now());
   await state.intend([{ operationIndex: index, ref, source: path, target, intent }]);
   const cancelled = state.checkCancelled();
   if (!cancelled.ok) return cancelled;

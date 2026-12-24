@@ -25,12 +25,14 @@ import {
 } from "../ports/vfs-provider.ts";
 import {
   bornOf,
+  type CreationTimes,
   chunks,
   concatBytes,
   type DirNode,
   entryOf,
   type FileNode,
   identityOf,
+  markChanged,
   type Node,
   reuseIdentity,
   usedBytes,
@@ -61,6 +63,8 @@ export interface InMemoryVfsOptions {
    * (an overlay or pooled mount and its member folder), or `none` (a filesystem without inodes).
    */
   readonly identities?: "own" | "none";
+  /** What `stat` says about creation times; `certain` ones by default. */
+  readonly creationTimes?: CreationTimes;
 }
 
 /**
@@ -78,6 +82,7 @@ export class InMemoryVfs implements VfsProvider {
   readonly #capacity: number | undefined;
   readonly #pageSize: number | undefined;
   readonly #identities: "own" | "none" | undefined;
+  readonly #creationTimes: CreationTimes | undefined;
   readonly #root: DirNode;
 
   constructor(options: InMemoryVfsOptions) {
@@ -88,6 +93,7 @@ export class InMemoryVfs implements VfsProvider {
     this.#capacity = options.capacityBytes;
     this.#pageSize = options.pageSize;
     this.#identities = options.identities;
+    this.#creationTimes = options.creationTimes;
     this.#capabilities = {
       writable: true,
       caseSensitive: true,
@@ -149,11 +155,22 @@ export class InMemoryVfs implements VfsProvider {
     return this;
   }
 
-  /** Gives the item at `pathText` the `identity` of a removed one, as filesystems reuse file numbers. */
-  reuseIdentity(pathText: string, identity: string): void {
+  /** Changes a file in place: it stays the same item, where `seedFile` puts a new one. */
+  editFile(pathText: string, content: string, mtimeMs = this.#clock.now()): void {
+    const node = this.#resolve(this.#parse(pathText));
+    if (!node.ok || node.value.kind !== "file") throw new Error("editFile: no such file");
+    Object.assign(node.value, { content: encodeUtf8(content), mtimeMs });
+    markChanged(node.value);
+  }
+
+  /**
+   * Gives the item at `pathText` the `identity` of a removed one, as filesystems reuse file numbers,
+   * and the creation time `born`, where they repeat too.
+   */
+  reuseIdentity(pathText: string, identity: string, born?: string): void {
     const node = this.#resolve(this.#parse(pathText));
     if (!node.ok) throw new Error("reuseIdentity: no such item");
-    reuseIdentity(node.value, identity);
+    reuseIdentity(node.value, identity, born);
   }
 
   /** Content of a file as text, or `undefined` when it is missing or a directory. */
@@ -203,7 +220,7 @@ export class InMemoryVfs implements VfsProvider {
     const identity = this.#identityOf(node.value);
     return ok({
       ...entryOf(path, node.value),
-      ...(identity === undefined ? {} : { identity, born: bornOf(node.value) }),
+      ...(identity === undefined ? {} : { identity, ...bornOf(node.value, this.#creationTimes) }),
     });
   }
 
@@ -301,6 +318,7 @@ export class InMemoryVfs implements VfsProvider {
     if (options.mode !== undefined && this.#capabilities.supportsPosixPermissions) {
       file.mode = options.mode;
     }
+    if (options.mtimeMs !== undefined) markChanged(file);
     parent.children.set(this.#key(name), file);
     parent.mtimeMs = this.#clock.now();
     return ok();
@@ -364,6 +382,7 @@ export class InMemoryVfs implements VfsProvider {
     }
     source.value.parent.children.delete(this.#key(source.value.name));
     node.name = target.value.name;
+    markChanged(node);
     target.value.parent.children.set(this.#key(target.value.name), node);
     source.value.parent.mtimeMs = this.#clock.now();
     target.value.parent.mtimeMs = this.#clock.now();
@@ -440,6 +459,7 @@ export class InMemoryVfs implements VfsProvider {
       return err(domainError("ALREADY_EXISTS", "Already exists", { path: path.toString() }));
     }
     node.name = name;
+    markChanged(node);
     parent.children.set(this.#key(name), node);
     parent.mtimeMs = this.#clock.now();
     return ok();

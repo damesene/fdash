@@ -10,12 +10,13 @@ import {
   stepIntent,
   type VfsPath,
 } from "@fdash-app/domain";
+import type { IntendOptions } from "./types.ts";
 
 /**
  * How a step ran: `renamed` in one go, `copied` (a move then still has to `finish`), or `skipped`
  * because the target cannot hold the item (the step has warned about it).
  */
-export type StepEnd = "renamed" | "copied" | "skipped";
+export type StepEnd = "renamed" | "copied" | "kept";
 
 /** Whether anything of a folder stayed in place: then its source must not be removed. */
 export interface Tally {
@@ -49,9 +50,10 @@ type StepPaths = { readonly source: VfsPath; readonly target: VfsPath };
 /** What the window needs from the execution: recording and numbering steps, and providers. */
 export interface StepWindowHost {
   readonly progress: { addItems(items: number): void };
+  now(): number;
   provider(path: VfsPath): Result<VfsProvider, DomainError>;
   checkCancelled(): Result<void, DomainError>;
-  intend(steps: readonly IntendedStep[]): Promise<void>;
+  intend(steps: readonly IntendedStep[], options?: IntendOptions): Promise<void>;
   startStep(
     ref: StepRef,
     current: VfsPath,
@@ -61,7 +63,7 @@ export interface StepWindowHost {
     seq: number,
     operationIndex: number,
     ref: StepRef,
-    status: "done" | "skipped",
+    end: "done" | "kept",
     paths: StepPaths,
     bytes: number,
   ): void;
@@ -101,6 +103,11 @@ export class StepWindow {
     return this.#steps.length >= MAX_STEPS || this.#bytes >= GROUP_BYTES ? this.run() : ok();
   }
 
+  /** Whether any step waits. */
+  get waiting(): boolean {
+    return this.#steps.length > 0;
+  }
+
   /**
    * Runs the waiting steps when one of them may change any of `paths`, so a lookup sees the result.
    * Call it for the source, and for the target once its name is final.
@@ -119,7 +126,7 @@ export class StepWindow {
     this.#steps = [];
     this.#bytes = 0;
     this.#touched.clear();
-    await this.#host.intend(steps.map(intendedStep));
+    await this.#host.intend(steps.map((step) => this.#intended(step)));
     const copied: CopiedStep[] = [];
     let result: Result<void, DomainError> = ok();
     for (const step of steps) {
@@ -135,7 +142,7 @@ export class StepWindow {
     if (!cancelled.ok) return cancelled;
     const { seq, partial } = this.#host.startStep(step.ref, step.source.path, step.target);
     const end = await step.run(partial, async (source) => {
-      await this.#host.intend([intendedStep({ ...step, source })]);
+      await this.#host.intend([this.#intended({ ...step, source })]);
       return this.#host.checkCancelled();
     });
     if (!end.ok) return this.#fail({ step, seq }, end.error);
@@ -166,22 +173,34 @@ export class StepWindow {
 
   /**
    * Where the target held an item that looked like the source, finding one there after the source is
-   * gone would prove nothing: that the copy is made is recorded first, for the group at once.
+   * gone would prove nothing; where a new file under the source's name could not be told from it (`weak`,
+   * judged now, just before the source goes), it would be moved over the copy. So that the copy is made
+   * is recorded first, for the group at once. After a cancel too, because the sources still go.
    */
   async #recordCopied(copied: readonly CopiedStep[]): Promise<void> {
     const unproven = copied
-      .map(({ step }) => intendedStep(step))
-      .filter(({ intent }) => intent.lookalike === true)
+      .map(({ step }) => this.#intended(step))
+      .filter(({ intent }) => intent.lookalike === true || intent.weak === true)
       .map((step) => ({ ...step, intent: { ...step.intent, copied: true as const } }));
-    if (unproven.length > 0) await this.#host.intend(unproven);
+    if (unproven.length > 0) await this.#host.intend(unproven, { evenIfCancelled: true });
+  }
+
+  /** What is recorded of a prepared step before it runs. */
+  #intended(step: Omit<PreparedStep, "run" | "finish">): IntendedStep {
+    return {
+      operationIndex: step.operationIndex,
+      ref: step.ref,
+      source: step.source.path,
+      target: step.target,
+      intent: stepIntent(step.source, step.replaced, this.#host.now()),
+    };
   }
 
   #end({ step, seq }: CopiedStep, end: StepEnd): void {
-    if (end === "skipped") step.tally.partly = true;
-    const status = end === "skipped" ? "skipped" : "done";
+    if (end === "kept") step.tally.partly = true;
     const paths = { source: step.source.path, target: step.target };
     const bytes = end === "copied" ? (step.source.size ?? 0) : 0;
-    this.#host.finishStep(seq, step.operationIndex, step.ref, status, paths, bytes);
+    this.#host.finishStep(seq, step.operationIndex, step.ref, end === "kept" ? "kept" : "done", paths, bytes);
     this.#host.progress.addItems(1);
   }
 
@@ -190,17 +209,6 @@ export class StepWindow {
     this.#host.failStep(seq, step.operationIndex, step.ref, error, paths);
     return err(error);
   }
-}
-
-/** What is recorded of a prepared step before it runs. */
-function intendedStep(step: Omit<PreparedStep, "run" | "finish">): IntendedStep {
-  return {
-    operationIndex: step.operationIndex,
-    ref: step.ref,
-    source: step.source.path,
-    target: step.target,
-    intent: stepIntent(step.source, step.replaced),
-  };
 }
 
 /** One request per provider, so a disk can write the files of a group together. */

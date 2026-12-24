@@ -39,22 +39,39 @@ export function intendedStepFromDto(dto: WorkerIntendedStep): Result<IntendedSte
 }
 
 export function recordedStepToDto(step: RecordedStep): WorkerRecordedStep {
-  return step.status === "started"
-    ? { ref: step.ref, status: step.status, target: toPathDto(step.target), intent: step.intent }
-    : { ref: step.ref, status: step.status };
+  const { ref, status } = step;
+  if (status === "skipped") return { ref, status };
+  if (status === "started") return { ref, status, target: toPathDto(step.target), intent: step.intent };
+  return {
+    ref,
+    status,
+    ...(step.target === undefined ? {} : { target: toPathDto(step.target) }),
+    ...(step.intent === undefined ? {} : { intent: step.intent }),
+  };
 }
 
 export function recordedStepFromDto(dto: WorkerRecordedStep): Result<RecordedStep, DomainError> {
   const ref = dto.ref as StepRef;
-  if (dto.status !== "started") return ok({ ref, status: dto.status });
-  const target = fromPathDto(dto.target);
-  return target.ok
-    ? ok({ ref, status: dto.status, target: target.value, intent: intentFromDto(dto.intent) })
-    : target;
+  if (dto.status === "skipped") return ok({ ref, status: dto.status });
+  const target = dto.target === undefined ? undefined : fromPathDto(dto.target);
+  if (target?.ok === false) return target;
+  const intent = dto.intent === undefined ? {} : { intent: intentFromDto(dto.intent) };
+  if (dto.status === "started") {
+    const started = fromPathDto(dto.target);
+    return started.ok
+      ? ok({ ref, status: dto.status, target: started.value, intent: intentFromDto(dto.intent) })
+      : started;
+  }
+  return ok({
+    ref,
+    status: dto.status,
+    ...(target === undefined ? {} : { target: target.value }),
+    ...intent,
+  });
 }
 
 /** Without the keys zod leaves `undefined` (`exactOptionalPropertyTypes`). */
-function intentFromDto({ source, lookalike, emptied, copied }: WorkerRecordedIntent): StepIntent {
+function intentFromDto({ source, lookalike, emptied, copied, weak }: WorkerRecordedIntent): StepIntent {
   return {
     source: {
       kind: source.kind,
@@ -62,10 +79,12 @@ function intentFromDto({ source, lookalike, emptied, copied }: WorkerRecordedInt
       mtimeMs: source.mtimeMs,
       ...(source.identity === undefined ? {} : { identity: source.identity }),
       ...(source.born === undefined ? {} : { born: source.born }),
+      ...(source.bornUncertain === undefined ? {} : { bornUncertain: source.bornUncertain }),
     },
     ...(lookalike === undefined ? {} : { lookalike }),
     ...(emptied === undefined ? {} : { emptied }),
     ...(copied === undefined ? {} : { copied }),
+    ...(weak === undefined ? {} : { weak }),
   };
 }
 

@@ -1,6 +1,7 @@
 import type { WorkerStep, WorkerToSupervisor } from "@fdash-app/contracts";
 import { intendedStepToDto, stepToDto } from "@fdash-app/core-api/wire";
 import type { IntendedStep, JobStep } from "@fdash-app/domain";
+import type { IntendOptions } from "./executor/types.ts";
 
 /** Ended steps are sent in batches: when this many are waiting, or every flush interval. */
 const STEP_BATCH_SIZE = 64;
@@ -14,7 +15,7 @@ export class StepReports {
   #ended: WorkerStep[] = [];
   #batch = 0;
   /** Waiting for `intentsRecorded`, by batch. */
-  readonly #waiting = new Map<number, () => void>();
+  readonly #waiting = new Map<number, { readonly resolve: () => void; readonly evenIfCancelled: boolean }>();
   #cancelled = false;
 
   constructor(send: (message: WorkerToSupervisor) => void) {
@@ -34,29 +35,30 @@ export class StepReports {
   }
 
   /**
-   * Resolves when the supervisor stored the steps, or once the job is cancelled. Ended steps go
-   * first: the new ones may undo what a resumed job would look for (a name used again).
+   * Resolves when the supervisor stored the steps, or once the job is cancelled, unless they are needed
+   * all the same (`evenIfCancelled`). Ended steps go first: the new ones may undo what a resumed job
+   * would look for (a name used again).
    */
-  intended(steps: readonly IntendedStep[]): Promise<void> {
+  intended(steps: readonly IntendedStep[], { evenIfCancelled = false }: IntendOptions = {}): Promise<void> {
     const [first, ...rest] = steps.map(intendedStepToDto);
-    if (first === undefined || this.#cancelled) return Promise.resolve();
+    if (first === undefined || (this.#cancelled && !evenIfCancelled)) return Promise.resolve();
     this.flush();
     this.#batch += 1;
     const batch = this.#batch;
     return new Promise((resolve) => {
-      this.#waiting.set(batch, resolve);
+      this.#waiting.set(batch, { resolve, evenIfCancelled });
       this.#send({ type: "stepsIntended", batch, steps: [first, ...rest] });
     });
   }
 
   recorded(batch: number): void {
-    this.#waiting.get(batch)?.();
+    this.#waiting.get(batch)?.resolve();
     this.#waiting.delete(batch);
   }
 
-  /** The job is cancelled: nobody waits any more. */
+  /** The job is cancelled: only what it records on its way out is still waited for. */
   cancel(): void {
     this.#cancelled = true;
-    for (const batch of [...this.#waiting.keys()]) this.recorded(batch);
+    for (const [batch, { evenIfCancelled }] of [...this.#waiting]) if (!evenIfCancelled) this.recorded(batch);
   }
 }

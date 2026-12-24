@@ -20,11 +20,11 @@ import { join } from "node:path";
  * question, reports the choice), `kv` (counts its runs in the user's kv), `crash`, `hang`, `pid`
  * (reports its process id), `write` (tries to write next to its code), `escape` (tries to read a
  * root the job's owner cannot see), `net` and `hog` (as the commands; `net` reports its result as
- * one row).
+ * one row), `tell-and-hang` (its progress names its process id as the total, then it hangs).
  *
  * With `runtime: "wasm"` the server code is the Rust twin of this plugin, a WebAssembly component
  * (`tooling/wasm-test-plugin`, ADR-0037) with the same commands and tasks and the same answers,
- * except `pid` and `write`: a component has no process and no file access to try.
+ * except `pid`, `tell-and-hang` and `write`: a component has no process and no file access to try.
  */
 const SERVER_CODE = `
 const text = (val) => ({ tag: "text", val });
@@ -112,6 +112,11 @@ export default {
       },
       crash: () => process.exit(3),
       hang: () => {
+        for (;;) {}
+      },
+      async "tell-and-hang"(call) {
+        host.job.progress(call.id, { itemsDone: 0, itemsTotal: process.pid });
+        await new Promise((sent) => setTimeout(sent, 100));
         for (;;) {}
       },
       pid: () => ({ report: { columns: [{ id: "pid", title: "Pid", kind: "number" }], rows: [{ pid: process.pid }] } }),
@@ -215,6 +220,7 @@ const COMMANDS = [
   "task-kv",
   "task-crash",
   "task-hang",
+  "task-tell-and-hang",
   "task-pid",
   "task-escape",
   "task-write",

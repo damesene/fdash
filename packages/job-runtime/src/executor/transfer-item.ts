@@ -44,7 +44,10 @@ export function itemOf(
   return { from, requested, relative, ref: stepRef(index, relative), tally };
 }
 
-/** What is recorded of an item before it goes to `target`. */
+/**
+ * What is recorded of a folder before it goes to `target`. Never `weak`: what a folder holds is decided
+ * one by one, and only an empty one is removed.
+ */
 export function stepOf({ index }: Transfer, item: Item, source: Entry, target: VfsPath): IntendedStep {
   return {
     operationIndex: index,
@@ -55,15 +58,16 @@ export function stepOf({ index }: Transfer, item: Item, source: Entry, target: V
   };
 }
 
-/** Records an item that stays where it is. `size` is what the scan counted for it. */
+/** Records an item that stays where it is. `counted` is what the scan counted for it. */
 export function skip(
   { state, index }: Transfer,
   item: Item,
   target: VfsPath,
   counted: Entry | undefined,
+  end: "skipped" | "kept",
 ): Result<void, DomainError> {
   const { seq } = state.startStep(item.ref, item.from);
-  state.finishStep(seq, index, item.ref, "skipped", { source: item.from, target });
+  state.finishStep(seq, index, item.ref, end, { source: item.from, target });
   if (counted !== undefined) {
     state.progress.addItems(1);
     state.progress.addBytes(counted.size ?? 0);

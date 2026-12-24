@@ -29,6 +29,9 @@ import { RecordingLogger } from "../testing/recording-logger.ts";
 import { testPath as p } from "../testing/test-path.ts";
 import { createUseCases } from "./use-cases.ts";
 
+/** Long after every item here was made. */
+const NOW = 100_000;
+
 const guest: UserIdentity = { id: "guest" as never, displayName: "Guest" };
 
 async function failedJob(operations: readonly Operation[], conflictPolicy: ConflictPolicy = "ask") {
@@ -91,7 +94,7 @@ describe("retrying a failed job", () => {
     const { useCases, deps, fakes, pool, job } = await failedJob([copyA], "ask");
     const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
     expect(retried.job.id).not.toBe(job.id);
-    expect(retried.job).toMatchObject({ kind: "plan", status: "running", attempt: 1 });
+    expect(retried.job).toMatchObject({ kind: "plan", status: "running", attempt: 2 });
     expect(retried.job.label).toEqual(job.label);
     expect(retried.job.plan?.operations).toEqual([copyA]);
     // `ask` would ask about every item the failed run copied already.
@@ -106,7 +109,7 @@ describe("retrying a failed job", () => {
     expect(pool.workers).toHaveLength(1);
   });
 
-  it("leaves out operations that removed their source and finished", async () => {
+  it("does not check operations that finished, and gives the retry their steps", async () => {
     const { useCases, deps, job, media } = await failedJob([moveA, moveB], "overwrite");
     unwrap(
       await deps.jobs.saveSteps(job.id, [
@@ -115,8 +118,9 @@ describe("retrying a failed job", () => {
     );
     unwrap(await media.remove(p("/media/docs/a.txt"), { recursive: false }));
     const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
-    expect(retried.job.plan?.operations).toEqual([moveB]);
-    // The retry keeps its failed job's label (two items), so the two read alike in the history.
+    expect(retried.job.plan?.operations).toEqual([moveA, moveB]);
+    expect(deps.jobs.stepsOf(retried.job.id)).toEqual(deps.jobs.stepsOf(job.id));
+    expect(deps.jobs.stepsOf(retried.job.id)).toHaveLength(1);
     expect(retried.job.label).toEqual({
       kind: "move",
       items: { names: ["a.txt", "b.txt"], count: 2 },
@@ -125,22 +129,22 @@ describe("retrying a failed job", () => {
     expect(retried.job.plan?.conflictPolicy).toBe("overwrite");
   });
 
-  it("leaves out a move the run did without reporting it, but not one whose file is lost", async () => {
+  it("accepts a move the run did without reporting it, but not one whose file is lost", async () => {
     const { useCases, deps, job, media } = await failedJob([moveA, moveB], "overwrite");
     const intended = async (operation: typeof moveA, index: number): Promise<IntendedStep> => ({
       operationIndex: index,
       ref: stepRef(index, []),
       source: operation.from,
       target: operation.to,
-      intent: stepIntent(unwrap(await media.stat(operation.from)), undefined),
+      intent: stepIntent(unwrap(await media.stat(operation.from)), undefined, NOW),
     });
     unwrap(await deps.jobs.saveIntents(job.id, [await intended(moveA, 0), await intended(moveB, 1)]));
     unwrap(await media.rename(moveA.from, moveA.to, { overwrite: false }));
     const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
-    expect(retried.job.plan?.operations).toEqual([moveB]);
+    expect(retried.job.plan?.operations).toEqual([moveA, moveB]);
 
     const lost = await failedJob([moveA], "overwrite");
-    const intent = stepIntent(unwrap(await lost.media.stat(moveA.from)), undefined);
+    const intent = stepIntent(unwrap(await lost.media.stat(moveA.from)), undefined, NOW);
     unwrap(
       await lost.deps.jobs.saveIntents(lost.job.id, [
         { operationIndex: 0, ref: stepRef(0, []), source: moveA.from, target: moveA.to, intent },
@@ -156,14 +160,14 @@ describe("retrying a failed job", () => {
     }
   });
 
-  it("gives the retry what the run began, before its worker starts", async () => {
+  it("gives the retry what the run recorded, before its worker starts", async () => {
     const { useCases, deps, pool, job, media } = await failedJob([moveA, moveB]);
     const intended: IntendedStep = {
       operationIndex: 1,
       ref: stepRef(1, []),
       source: moveB.from,
       target: moveB.to,
-      intent: stepIntent(unwrap(await media.stat(moveB.from)), undefined),
+      intent: stepIntent(unwrap(await media.stat(moveB.from)), undefined, NOW),
     };
     unwrap(await deps.jobs.saveIntents(job.id, [intended]));
     const step = { seq: 1, bytes: 0 } as const;
@@ -175,28 +179,31 @@ describe("retrying a failed job", () => {
       ]),
     );
     const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
-    expect(retried.job.plan?.operations).toEqual([moveB]);
+    expect(retried.job.plan?.operations).toEqual([moveA, moveB]);
     expect(pool.workers).toHaveLength(1);
     const given = await pool.workers[0]?.request.recordedSteps.page({ limit: 10 });
     expect(given).toEqual({
       ok: true,
       value: {
-        steps: [{ ref: "0:", status: "started", target: moveB.to, intent: intended.intent }],
+        steps: [
+          { ref: "0:", status: "done" },
+          { ref: "1:", status: "started", target: moveB.to, intent: intended.intent },
+        ],
         more: false,
       },
     });
   });
 
-  it("keeps the failed job and no other when the carried steps cannot be stored", async () => {
+  it("keeps the failed job and no other when the recorded steps cannot be stored", async () => {
     const { useCases, deps, pool, job, media } = await failedJob([moveA]);
-    const intent = stepIntent(unwrap(await media.stat(moveA.from)), undefined);
+    const intent = stepIntent(unwrap(await media.stat(moveA.from)), undefined, NOW);
     const ref = stepRef(0, []);
     unwrap(
       await deps.jobs.saveIntents(job.id, [
         { operationIndex: 0, ref, source: moveA.from, target: moveA.to, intent },
       ]),
     );
-    deps.jobs.saveIntents = async () => err(domainError("IO_ERROR", "The disk is full"));
+    deps.jobs.copyRecordedSteps = async () => err(domainError("IO_ERROR", "The disk is full"));
     const refused = await useCases.retryJob.execute(OWNER_IDENTITY, job.id);
     expect(!refused.ok && refused.error.code).toBe("IO_ERROR");
     expect(unwrap(await deps.jobs.list({ owner: "all" })).map(({ id }) => id)).toEqual([job.id]);
@@ -204,7 +211,38 @@ describe("retrying a failed job", () => {
     expect(pool.workers).toHaveLength(0);
   });
 
-  it("does not repeat an operation whose source's name was used again by a later one", async () => {
+  it("answers one retry to two requests at the same moment", async () => {
+    const { useCases, deps, pool, job } = await failedJob([
+      { type: "copy", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") },
+    ]);
+    const answers = await Promise.all([
+      useCases.retryJob.execute(OWNER_IDENTITY, job.id),
+      useCases.retryJob.execute(OWNER_IDENTITY, job.id),
+    ]);
+    const [first, second] = answers.map((answer) => unwrap(answer).job.id);
+    expect(second).toBe(first);
+    expect(unwrap(await deps.jobs.get(job.id)).retriedAs).toBe(first);
+    expect(pool.workers).toHaveLength(1);
+  });
+
+  it("answers the retry of another request when that one moved the files meanwhile", async () => {
+    const { useCases, deps, job, media } = await failedJob([
+      { type: "move", from: p("/media/docs/a.txt"), to: p("/media/backup/a.txt") },
+    ]);
+    const { recordedSteps } = deps.jobs;
+    let first: string | undefined;
+    deps.jobs.recordedSteps = async (...asked) => {
+      deps.jobs.recordedSteps = recordedSteps;
+      first = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id)).job.id;
+      unwrap(await media.rename(p("/media/docs/a.txt"), p("/media/backup/a.txt"), { overwrite: false }));
+      return recordedSteps.apply(deps.jobs, asked);
+    };
+    const second = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
+    expect(first).toBeDefined();
+    expect(second.job.id).toBe(first);
+  });
+
+  it("does not check an operation whose source's name was used again by a later one", async () => {
     const rename = (from: string, newName: string): Operation => ({
       type: "rename",
       path: p(`/media/docs/${from}`),
@@ -218,7 +256,7 @@ describe("retrying a failed job", () => {
         ref: stepRef(0, []),
         source: p("/media/docs/a.txt"),
         target: p("/media/docs/c.txt"),
-        intent: stepIntent(unwrap(await media.stat(p("/media/docs/a.txt"))), undefined),
+        intent: stepIntent(unwrap(await media.stat(p("/media/docs/a.txt"))), undefined, NOW),
       };
       unwrap(await deps.jobs.saveIntents(job.id, [intended]));
       const done = (operationIndex: number) => ({
@@ -232,7 +270,7 @@ describe("retrying a failed job", () => {
       unwrap(await media.rename(p("/media/docs/a.txt"), p("/media/docs/c.txt"), { overwrite: false }));
       unwrap(await media.rename(p("/media/docs/b.txt"), p("/media/docs/a.txt"), { overwrite: false }));
       const retried = unwrap(await useCases.retryJob.execute(OWNER_IDENTITY, job.id));
-      expect(retried.job.plan?.operations).toEqual([copyA]);
+      expect(retried.job.plan?.operations).toEqual(operations);
     }
   });
 

@@ -34,12 +34,17 @@ export interface Entry {
    */
   readonly identity?: string;
   /**
-   * When the item was created (an opaque text, compared only for equality): a rename or an edit
-   * keeps it, and it tells an item from a later one that got the file number of a deleted one. Only
-   * `VfsProvider.stat` fills it, absent unless the filesystem is known to keep it. Never sent to a
+   * When the item was created, in nanoseconds since 1970 as decimal text: a rename or an edit keeps
+   * it, and it tells an item from a later one that got the file number of a deleted one, unless the
+   * creation time can repeat (`StepIntent.weak`). Only `VfsProvider.stat` fills it. Never sent to a
    * client.
    */
   readonly born?: string;
+  /**
+   * `born` may be the time of the last change instead: they are equal, as for every item written at
+   * once, and a filesystem that keeps no creation time reports that one in its place.
+   */
+  readonly bornUncertain?: true;
 }
 
 /**

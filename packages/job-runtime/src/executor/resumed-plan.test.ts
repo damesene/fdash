@@ -104,9 +104,9 @@ describe("a resumed plan", () => {
 
   it("copies again when the source changed since", async () => {
     const env = setup();
+    const before = await runPlan(env, [FILE("move")], { onIntended: () => false });
     env.backup.seedFile("/a.txt", "aaaa", 10_000);
-    env.media.seedFile("/docs/a.txt", "newer", 90_000);
-    const before = await runPlan(setup(), [FILE("move")], { onIntended: () => false });
+    env.media.editFile("/docs/a.txt", "newer", 90_000);
     const run = await runPlan(env, [FILE("move")], { policy: "overwrite", recorded: before.recorded });
     expect(run.outcome.status).toBe("succeeded");
     expect(env.backup.readText("/a.txt")).toBe("newer");

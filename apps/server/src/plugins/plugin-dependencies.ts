@@ -5,6 +5,7 @@ import {
   FsPluginAssetReader,
   FsPluginDiscovery,
   FsPluginPackageManager,
+  type PluginHostOwner,
   pluginPackageDigest,
   RotatingUrlSigner,
   SYSTEM_POOL_TIMERS,
@@ -94,6 +95,8 @@ export interface PluginWiringOptions {
   readonly settings?: PluginSettingsRepository;
   /** Built-in plugins whose host may start worker threads, by id and package digest (ADR-0034). */
   readonly trustedWorkerPlugins?: readonly TrustedWorkerPlugin[];
+  /** Told to plugin hosts, so that a later start finds those this process leaves behind. */
+  readonly hostOwner?: PluginHostOwner;
   /** Renditions made by plugins; nothing is kept between requests without it. */
   readonly renditionCache?: RenditionCache;
   /** How long one render may take (`renditions.renderTimeoutSeconds`); the call timeout otherwise. */
@@ -134,6 +137,7 @@ export function nodePluginDependencies(options: PluginWiringOptions): PluginDepe
       ...(options.trustedWorkerPlugins === undefined
         ? {}
         : { trustedWorkerPlugins: options.trustedWorkerPlugins }),
+      ...(options.hostOwner === undefined ? {} : { owner: options.hostOwner }),
     }),
     offer: PLUGIN_OFFER,
     limits: {

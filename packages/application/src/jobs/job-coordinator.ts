@@ -2,7 +2,6 @@ import {
   type DomainError,
   domainError,
   err,
-  type IntendedStep,
   isActive,
   type Job,
   type JobId,
@@ -27,9 +26,9 @@ import { JobDrafts } from "./job-drafts.ts";
 import { recoverJobs } from "./job-recovery.ts";
 import { hasRoom, type Lane, laneOf, rootsOf } from "./job-rules.ts";
 import { JobSaver } from "./job-saver.ts";
-import { cancelInMemory, interruptAll, type JobsInMemory } from "./job-stops.ts";
+import { cancelInMemory, interruptAll, type JobsInMemory, keptForRestart } from "./job-stops.ts";
 import { RestartHold } from "./restart-hold.ts";
-import { applyWorkerEvent, finishRunningJob, type RunningJob } from "./running-job.ts";
+import { applyWorkerEvent, finishRunningJob, type RunningJob, rememberLeftFiles } from "./running-job.ts";
 import { UploadJobs } from "./upload-jobs.ts";
 import { answerRunningJob, launchJob } from "./worker-start.ts";
 
@@ -186,8 +185,8 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
     });
   }
 
-  retry(failedId: JobId, retry: Job, carried: readonly IntendedStep[]): Promise<Result<Job, DomainError>> {
-    return this.#serial(() => this.#drafts.retry(failedId, retry, carried));
+  retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>> {
+    return this.#serial(() => this.#drafts.retry(failedId, retry));
   }
 
   discard(id: JobId): Promise<Result<void, DomainError>> {
@@ -333,10 +332,8 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
       saver: this.#saver,
       running: this.#running,
       onEvent: (event) => {
-        // A job being stopped for a restart holds the chain: its last steps are kept for it.
-        const lastSteps = this.#running.get(job.id)?.lastSteps;
-        if (lastSteps === undefined) void this.#serial(() => this.#onWorkerEvent(job.id, event));
-        else if (event.type === "stepsDone") lastSteps.push(...event.steps);
+        if (!keptForRestart(this.#running.get(job.id), event, this.#deps))
+          void this.#serial(() => this.#onWorkerEvent(job.id, event));
       },
       ended: (ended) => this.#ended(ended),
       download: (planned) =>
@@ -346,7 +343,11 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
 
   async #onWorkerEvent(id: JobId, event: WorkerEvent): Promise<void> {
     const running = this.#running.get(id);
-    if (running === undefined) return;
+    if (running === undefined) {
+      // It ended just before a restart settled it.
+      if (event.type === "exited") await rememberLeftFiles(id, event.leftFiles, this.#deps);
+      return;
+    }
     if (event.type === "download") {
       this.#downloads.offer(id, event.stream);
       return;

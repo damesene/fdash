@@ -1,5 +1,6 @@
 import type { BigIntStats } from "node:fs";
 import { dirname } from "node:path";
+import type { Entry } from "@fdash-app/domain";
 import type { FsCalls } from "./fs-calls.ts";
 import { lstatOrUndefined } from "./lstat-or-undefined.ts";
 
@@ -15,11 +16,15 @@ export function identityOf(stats: BigIntStats): string | undefined {
 /**
  * `Entry.born` of a local item: its creation time in nanoseconds. Where a filesystem keeps none, Node
  * reports 0 or the change time instead, and a rename moves the change time; so a value equal to the
- * change time is left out, also for a new item whose creation time is real.
+ * change time is `bornUncertain`, also for an item written at once, whose creation time is real.
  */
-export function bornOf(stats: Pick<BigIntStats, "birthtimeNs" | "ctimeNs">): string | undefined {
-  const { birthtimeNs, ctimeNs } = stats;
-  return birthtimeNs <= 0n || birthtimeNs === ctimeNs ? undefined : birthtimeNs.toString();
+export function bornOf({
+  birthtimeNs,
+  ctimeNs,
+}: Pick<BigIntStats, "birthtimeNs" | "ctimeNs">): Pick<Entry, "born" | "bornUncertain"> {
+  if (birthtimeNs <= 0n) return {};
+  const born = birthtimeNs.toString();
+  return birthtimeNs === ctimeNs ? { born, bornUncertain: true } : { born };
 }
 
 /**

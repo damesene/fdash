@@ -9,7 +9,7 @@ import {
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { RecordedStepSource } from "../ports/worker-pool.ts";
 
-/** Steps read per page where the core walks all recorded steps of a job itself (a retry). */
+/** Steps read per page where the core walks recorded steps of a job itself (a retry). */
 const WALK_PAGE_SIZE = 1000;
 
 /** The recorded steps of a first run: none. */
@@ -22,10 +22,8 @@ export function storedSteps(jobs: JobRepository, jobId: JobId): RecordedStepSour
   return { page: (request) => jobs.recordedSteps(jobId, request) };
 }
 
-/**
- * Visits every recorded step of a job, one page at a time, so they are never all in memory at once.
- */
-export async function forEachRecordedStep(
+/** Visits what is recorded of a job's whole operations, one page at a time. */
+export async function forEachRecordedOperation(
   jobs: JobRepository,
   jobId: JobId,
   visit: (step: RecordedStep) => void,
@@ -34,6 +32,7 @@ export async function forEachRecordedStep(
   for (;;) {
     const page = await jobs.recordedSteps(jobId, {
       limit: WALK_PAGE_SIZE,
+      wholeOperations: true,
       ...(after === undefined ? {} : { after }),
     });
     if (!page.ok) return page;
