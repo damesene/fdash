@@ -82,7 +82,6 @@ describe.each(TEST_PLUGIN_RUNTIMES)("%s plugins in real host processes", (runtim
       OWNER_IDENTITY,
     );
   const echoed = { type: "showMessage", level: "info", text: "selected 0" };
-  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   it("keeps the server, the API and a running job working while a plugin hangs", async () => {
     const core = await start();
@@ -112,8 +111,11 @@ describe.each(TEST_PLUGIN_RUNTIMES)("%s plugins in real host processes", (runtim
       const crashed = await call(core, "crashy", "crash");
       expect(crashed.ok).toBe(false);
       if (crash === 3) break;
-      await sleep(200);
-      expect(unwrap(await call(core, "crashy", "echo"))).toEqual(echoed);
+      // The call is answered before the process has ended, and the next start waits for the backoff.
+      await expect.poll(() => core.pluginHosts.isActive("crashy"), { timeout: 10_000 }).toBe(false);
+      await expect
+        .poll(() => call(core, "crashy", "echo"), { timeout: 10_000 })
+        .toMatchObject({ ok: true, value: echoed });
     }
     const crashy = async () => (await plugins()).find((plugin) => plugin.id === "crashy");
     // The end of the process is counted, and the change stored, after the call was answered.
