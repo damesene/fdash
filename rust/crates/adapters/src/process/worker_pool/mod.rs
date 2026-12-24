@@ -52,6 +52,9 @@ use waiting_worker::{Gate, start_when_open};
 /// Marks a worker's command line so orphans are found by job id, never by PID alone.
 pub const WORKER_JOB_ARG: &str = "--fdash-job=";
 
+/// What the ids of cleanup workers begin with, which stand in their command lines like those of jobs.
+pub const CLEANUP_ID: &str = "cleanup";
+
 /// How many second searches run at a time: a small NAS has to serve its users meanwhile.
 const MAX_SECOND_SEARCHES: usize = 2;
 
@@ -105,7 +108,7 @@ impl ProcessWorkerPool {
         if roots.is_empty() {
             return None;
         }
-        let id = format!("{name}-{}", self.options.clock.now());
+        let id = format!("{CLEANUP_ID}{name}-{}", self.options.clock.now());
         let job = cleanup_job(id, roots, work);
         let options = Arc::clone(&self.options);
         let leftovers = Arc::clone(&self.leftovers);
@@ -181,7 +184,7 @@ impl WorkerPool for ProcessWorkerPool {
             let ids = jobs.iter().map(|job| job.id.clone()).collect();
             self.leftovers.kill(ids).await;
         }
-        let search = self.remove_partials("cleanup", &search_of(jobs), None);
+        let search = self.remove_partials("", &search_of(jobs), None);
         OrphanCleanup {
             searched: ended_well(search).boxed(),
         }
@@ -195,7 +198,7 @@ impl WorkerPool for ProcessWorkerPool {
             let SearchGroup { roots, work } = group;
             // Without a root there is nothing to look at, so nothing to wait for.
             let turn = (!roots.is_empty()).then(|| self.searches.ask(roots));
-            let search = self.remove_partials(&format!("cleanup-again-{index}"), &work, turn);
+            let search = self.remove_partials(&format!("-again-{index}"), &work, turn);
             JobSearch {
                 job_ids: work.into_iter().map(|work| work.job_id).collect(),
                 searched: ended_well(search).boxed(),
@@ -229,6 +232,6 @@ impl WorkerPool for ProcessWorkerPool {
             let files = ("files", Json::List(unreachable));
             self.options.logger.warn(message, [files]);
         }
-        ended_well(self.remove_partials("cleanup-left", &work, None)).boxed()
+        ended_well(self.remove_partials("-left", &work, None)).boxed()
     }
 }

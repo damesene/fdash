@@ -1,6 +1,7 @@
 //! No counterpart: how the process tests hand a worker the parameters of the disk fixture of Node.
 
 use fdash_adapters::vfs::LocalRoots;
+use fdash_domain::JobId;
 
 use crate::environment::Environment;
 
@@ -20,7 +21,7 @@ pub(super) struct DiskFaults {
 
 #[cfg(feature = "disk-faults")]
 impl DiskFaults {
-    pub(super) fn asked_for(environment: &Environment) -> Result<Self, String> {
+    pub(super) fn asked_for(environment: &Environment, job_id: &JobId) -> Result<Self, String> {
         let query = match environment.get(VARIABLE) {
             Some(query) => Some(
                 query
@@ -32,11 +33,19 @@ impl DiskFaults {
         };
         let given = query.map(|query| {
             let parameters = url::form_urlencoded::parse(query.as_bytes()).into_owned();
-            fdash_adapters::vfs::DiskFaults::new(parameters).map(std::sync::Arc::new)
+            fdash_adapters::vfs::DiskFaults::new(parameters)
         });
-        Ok(Self {
-            given: given.transpose()?,
-        })
+        let given = given.transpose()?.map(|faults| {
+            let is_cleanup = job_id
+                .as_str()
+                .starts_with(fdash_adapters::process::CLEANUP_ID);
+            std::sync::Arc::new(if is_cleanup {
+                faults.without_call_stop()
+            } else {
+                faults
+            })
+        });
+        Ok(Self { given })
     }
 
     pub(super) fn on(&self, roots: LocalRoots) -> LocalRoots {
@@ -65,7 +74,7 @@ fn query_beside_the_executable() -> Result<Option<String>, String> {
 #[cfg(not(feature = "disk-faults"))]
 impl DiskFaults {
     /// Refuses a test that needs them: it would pass without testing anything.
-    pub(super) fn asked_for(environment: &Environment) -> Result<Self, String> {
+    pub(super) fn asked_for(environment: &Environment, _job_id: &JobId) -> Result<Self, String> {
         match environment.get(VARIABLE) {
             Some(_) => Err(format!(
                 "{VARIABLE} needs a worker built with the feature `disk-faults`"
@@ -82,16 +91,23 @@ impl DiskFaults {
 
 #[cfg(test)]
 mod tests {
+    use fdash_domain::JobId;
+
     use super::{DiskFaults, VARIABLE};
     use crate::environment::Environment;
 
+    fn job() -> JobId {
+        JobId::parse("job-1").unwrap()
+    }
+
     fn asked_for(query: &str) -> Result<DiskFaults, String> {
-        DiskFaults::asked_for(&Environment::new([(VARIABLE.into(), query.into())]))
+        let environment = Environment::new([(VARIABLE.into(), query.into())]);
+        DiskFaults::asked_for(&environment, &job())
     }
 
     #[test]
     fn only_a_worker_of_the_tests_takes_faults() {
-        assert!(DiskFaults::asked_for(&Environment::new([])).is_ok());
+        assert!(DiskFaults::asked_for(&Environment::new([]), &job()).is_ok());
         assert_eq!(
             asked_for("apart=%2Fother").is_ok(),
             cfg!(feature = "disk-faults")
