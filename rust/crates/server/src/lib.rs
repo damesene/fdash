@@ -28,7 +28,7 @@ pub fn run(arguments: &[OsString], environment: &Environment) -> ExitCode {
     match Mode::from_arguments(arguments) {
         Ok(Mode::Server) => composition::run_server(environment),
         Ok(Mode::Desktop) => desktop::run_desktop(environment),
-        Ok(Mode::Worker { .. }) => worker::run_worker(environment),
+        Ok(Mode::Worker { job_id }) => worker::run_worker(environment, job_id),
         Err(error) => fail(EXIT_USAGE, &error),
     }
 }

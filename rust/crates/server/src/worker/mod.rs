@@ -13,6 +13,7 @@ use fdash_adapters::http::UreqHttpClient;
 use fdash_adapters::process::{ChildProcessLauncher, connect_to_parent};
 use fdash_adapters::system::SystemClock;
 use fdash_application::ports::{Clock, MessageTransport};
+use fdash_domain::JobId;
 use fdash_job_runtime::plugin_sandbox::PluginTools;
 use fdash_job_runtime::worker_runtime::{WorkerOptions, run_worker as serve_job};
 use fdash_os::process::CHANNEL_FD_VARIABLE;
@@ -28,7 +29,7 @@ const EXIT_GRACE: Duration = Duration::from_secs(2);
 
 /// Runs the job the server sends. Returning ends the process and every thread of it, also one that
 /// hangs in a file call.
-pub(crate) fn run_worker(environment: &Environment) -> ExitCode {
+pub(crate) fn run_worker(environment: &Environment, job_id: JobId) -> ExitCode {
     let faults = match DiskFaults::asked_for(environment) {
         Ok(faults) => faults,
         Err(reason) => return fail(EXIT_USAGE, &reason),
@@ -41,10 +42,9 @@ pub(crate) fn run_worker(environment: &Environment) -> ExitCode {
     };
     let link = Arc::new(link);
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-    let sandboxes = Arc::new(Sandboxes::new(Arc::new(ChildProcessLauncher::new(
-        environment.node().into(),
-        environment.variables().to_vec(),
-    ))));
+    let launcher =
+        ChildProcessLauncher::new(environment.node().into(), environment.variables().to_vec());
+    let sandboxes = Arc::new(Sandboxes::new(Arc::new(launcher), job_id));
     let _end = EndWithWorker(Arc::clone(&sandboxes));
     let options = WorkerOptions {
         clock: Arc::clone(&clock),

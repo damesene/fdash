@@ -110,6 +110,43 @@ fn a_kill_reaches_what_the_child_started() {
     });
 }
 
+/// Kills one process alone, as the system does when memory runs out.
+fn kill_from_outside(pid: u32) {
+    let pid = pid.to_string();
+    let (program, args) = if cfg!(windows) {
+        ("taskkill", vec!["/F", "/PID", &pid])
+    } else {
+        ("bash", vec!["-c", "kill -9 $0", &pid])
+    };
+    let output = std::process::Command::new(program).args(args).output();
+    assert!(output.expect("the program starts").status.success());
+}
+
+/// A plugin sandbox in an endless loop never hears that its worker has gone.
+#[test]
+fn what_the_child_started_ends_with_it_when_something_else_killed_it() {
+    run(async {
+        let mut child = start(&spec(fixture("echo-child.mjs")));
+        child.of_type("ready").await;
+        child.send(r#"{"type":"spawnGrandchild"}"#);
+        let started = child.of_type("grandchild").await;
+        let grandchild = format!("{}", number(&started, "pid"));
+        let grandchild = grandchild.parse().expect("a process id");
+        assert!(is_alive(grandchild));
+        kill_from_outside(child.started.process.pid());
+        child.exit().await;
+        // It would end by itself after 15 s.
+        let ended = async {
+            while is_alive(grandchild) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        let limit = Duration::from_secs(5);
+        let ended = tokio::time::timeout(limit, ended).await;
+        assert!(ended.is_ok(), "the grandchild runs on");
+    });
+}
+
 /// A plugin sandbox stays in its worker's group (ADR-0024). Windows has only jobs, which reach everything.
 #[cfg(unix)]
 #[test]
