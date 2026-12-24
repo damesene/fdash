@@ -39,6 +39,9 @@ Part of the [architecture overview](../architecture.md).
   owner on its command line, `--fdash-host-of=<device>:<inode>:<server pid>` of the data folder, and is
   killed only when the folder is this server's and its parent is no longer the server that started it: a
   host of another instance, or of a server that still runs, is never hit.
+  A worker that is killed or runs out of memory ends no sandbox. The Rust core ends what is left of the
+  group (on Windows the job object) of every process it started once that has ended, on Linux before it
+  collects the process, as long as the group's number cannot be another one's.
 - **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
   context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
   the plugin's SDK version and its required and used capabilities. The coordinator refuses an
