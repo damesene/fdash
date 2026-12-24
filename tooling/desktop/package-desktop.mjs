@@ -2,7 +2,8 @@
 // (`.github/workflows/release.yml`, job desktop-build, runs this script; docs/releasing.md
 // "Desktop line"), so a local package has the size and content of the released one:
 //
-// 1. `pnpm build` with `VITE_FDASH_BUILD` = the root version (the core the app embeds);
+// 1. what `pnpm build` does, with `VITE_FDASH_BUILD` = the root version (the core the app embeds) and into an
+//    empty `apps/web/dist`: Turbo puts a cached build beside the files of an older one, which would ship too;
 // 2. `stage-desktop.mjs` into apps/desktop/stage: the release build of the core and the bundled runtime
 //    files outside app.asar;
 // 3. electron-builder with the given targets, unsigned, into apps/desktop/release;
@@ -41,7 +42,12 @@ function run(command, commandArgs, options = {}) {
   execFileSync(command, commandArgs, { stdio: "inherit", shell, ...options });
 }
 
-if (!skipBuild) run("pnpm", ["build"], { env: { ...process.env, VITE_FDASH_BUILD: coreVersion } });
+if (!skipBuild) {
+  // Before the emptying: it leaves its notes in the web build's folder.
+  run("pnpm", ["exec", "tsc", "-b"]);
+  await emptyOutputFolder("apps/web/dist", resolve("."));
+  run("pnpm", ["exec", "turbo", "run", "build"], { env: { ...process.env, VITE_FDASH_BUILD: coreVersion } });
+}
 run(process.execPath, ["tooling/desktop/stage-desktop.mjs", "apps/desktop/stage"]);
 const release = await emptyOutputFolder("apps/desktop/release", resolve("."));
 run(

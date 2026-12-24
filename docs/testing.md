@@ -372,7 +372,7 @@ any `node_modules` folder, no core or plugin host, a part of the Node core). Its
 source link names the bundled wasm-vips version.
 
 The staging and packaging scripts empty only their own output folders (`apps/desktop/stage`,
-`apps/desktop/release`, `.test-tmp`), never one that a link leads elsewhere, and refuse a target
+`apps/desktop/release`, `apps/web/dist`, `.test-tmp`), never one that a link leads elsewhere, and refuse a target
 outside the repository that is not empty (`tooling/release/src/output-folder.ts`).
 
 The tests run the unbundled `tsc` output; what ships is bundled (docs/architecture.md "Runtime
