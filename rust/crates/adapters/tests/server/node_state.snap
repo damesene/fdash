@@ -1,0 +1,538 @@
+{
+ "schema": [
+  {
+   "type": "index",
+   "name": "job_logs_job",
+   "tbl_name": "job_logs",
+   "sql": "CREATE INDEX job_logs_job ON job_logs (job_id, ts)"
+  },
+  {
+   "type": "index",
+   "name": "job_steps_recorded",
+   "tbl_name": "job_steps",
+   "sql": "CREATE INDEX job_steps_recorded ON job_steps (job_id, ref) WHERE (status IN ('started', 'done', 'skipped') OR (status = 'failed' AND intent_json IS NOT NULL))"
+  },
+  {
+   "type": "index",
+   "name": "job_steps_status",
+   "tbl_name": "job_steps",
+   "sql": "CREATE INDEX job_steps_status ON job_steps (job_id, status)"
+  },
+  {
+   "type": "index",
+   "name": "jobs_owner",
+   "tbl_name": "jobs",
+   "sql": "CREATE INDEX jobs_owner ON jobs (owner_id, created_at)"
+  },
+  {
+   "type": "index",
+   "name": "jobs_status",
+   "tbl_name": "jobs",
+   "sql": "CREATE INDEX jobs_status ON jobs (status)"
+  },
+  {
+   "type": "index",
+   "name": "sqlite_autoindex_job_left_files_1",
+   "tbl_name": "job_left_files",
+   "sql": null
+  },
+  {
+   "type": "index",
+   "name": "sqlite_autoindex_job_reports_1",
+   "tbl_name": "job_reports",
+   "sql": null
+  },
+  {
+   "type": "index",
+   "name": "sqlite_autoindex_job_steps_1",
+   "tbl_name": "job_steps",
+   "sql": null
+  },
+  {
+   "type": "index",
+   "name": "sqlite_autoindex_jobs_1",
+   "tbl_name": "jobs",
+   "sql": null
+  },
+  {
+   "type": "index",
+   "name": "sqlite_autoindex_plugin_kv_1",
+   "tbl_name": "plugin_kv",
+   "sql": null
+  },
+  {
+   "type": "table",
+   "name": "job_left_files",
+   "tbl_name": "job_left_files",
+   "sql": "CREATE TABLE job_left_files (\n     job_id TEXT NOT NULL,\n     path TEXT NOT NULL,\n     PRIMARY KEY (job_id, path)\n   )"
+  },
+  {
+   "type": "table",
+   "name": "job_logs",
+   "tbl_name": "job_logs",
+   "sql": "CREATE TABLE job_logs (\n     job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,\n     ts INTEGER NOT NULL,\n     level TEXT NOT NULL,\n     message TEXT NOT NULL\n   )"
+  },
+  {
+   "type": "table",
+   "name": "job_reports",
+   "tbl_name": "job_reports",
+   "sql": "CREATE TABLE job_reports (\n     job_id TEXT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE,\n     report_json TEXT NOT NULL\n   )"
+  },
+  {
+   "type": "table",
+   "name": "job_steps",
+   "tbl_name": "job_steps",
+   "sql": "CREATE TABLE job_steps (\n     job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,\n     seq INTEGER NOT NULL,\n     ref TEXT NOT NULL,\n     operation_index INTEGER NOT NULL,\n     source TEXT,\n     target TEXT,\n     status TEXT NOT NULL,\n     bytes INTEGER NOT NULL,\n     error_code TEXT, intent_json TEXT,\n     PRIMARY KEY (job_id, ref)\n   )"
+  },
+  {
+   "type": "table",
+   "name": "jobs",
+   "tbl_name": "jobs",
+   "sql": "CREATE TABLE jobs (\n     id TEXT PRIMARY KEY,\n     kind TEXT NOT NULL,\n     status TEXT NOT NULL,\n     owner_id TEXT NOT NULL,\n     label TEXT NOT NULL,\n     plan_json TEXT,\n     draft_json TEXT,\n     task_json TEXT,\n     progress_json TEXT NOT NULL,\n     error_json TEXT,\n     result_json TEXT,\n     attempt INTEGER NOT NULL,\n     created_at INTEGER NOT NULL,\n     started_at INTEGER,\n     finished_at INTEGER,\n     expires_at INTEGER,\n     step_ref_format INTEGER NOT NULL,\n     not_resumable TEXT\n   , retried_as TEXT, label_json TEXT)"
+  },
+  {
+   "type": "table",
+   "name": "plugin_kv",
+   "tbl_name": "plugin_kv",
+   "sql": "CREATE TABLE plugin_kv (\n     plugin_id TEXT NOT NULL,\n     scope TEXT NOT NULL,\n     owner_id TEXT NOT NULL,\n     key TEXT NOT NULL,\n     value_json TEXT NOT NULL,\n     PRIMARY KEY (plugin_id, scope, owner_id, key)\n   )"
+  },
+  {
+   "type": "table",
+   "name": "schema_meta",
+   "tbl_name": "schema_meta",
+   "sql": "CREATE TABLE schema_meta (version INTEGER NOT NULL)"
+  }
+ ],
+ "tables": {
+  "job_left_files": [
+   {
+    "job_id": "gone",
+    "path": "/media/out/.fdash-partial-gone-1"
+   },
+   {
+    "job_id": "gone",
+    "path": "/media/x"
+   }
+  ],
+  "job_logs": [
+   {
+    "job_id": "failed",
+    "ts": 1,
+    "level": "info",
+    "message": "Started"
+   },
+   {
+    "job_id": "failed",
+    "ts": 2,
+    "level": "error",
+    "message": "Failed: �"
+   }
+  ],
+  "job_reports": [
+   {
+    "job_id": "task",
+    "report_json": "{\"schemaVersion\":1,\"title\":\"SHA-256\",\"columns\":[{\"id\":\"name\",\"title\":\"Name\",\"kind\":\"text\"},{\"id\":\"size\",\"title\":\"Size\",\"kind\":\"number\"}],\"rows\":[{\"name\":\"a.txt\",\"size\":1.5},{\"name\":\"b.txt\",\"size\":null}]}"
+   }
+  ],
+  "job_steps": [
+   {
+    "job_id": "failed",
+    "seq": 0,
+    "ref": "1:begun",
+    "operation_index": 1,
+    "source": "/media/begun",
+    "target": "/backup/begun",
+    "status": "started",
+    "bytes": 0,
+    "error_code": null,
+    "intent_json": "{\"schemaVersion\":1,\"source\":{\"kind\":\"file\",\"size\":10,\"mtimeMs\":5,\"identity\":\"local:1:2\",\"born\":\"1734990000123456789\"},\"lookalike\":true}"
+   },
+   {
+    "job_id": "failed",
+    "seq": 4,
+    "ref": "1:failed",
+    "operation_index": 1,
+    "source": "/media/failed",
+    "target": "/backup/failed",
+    "status": "failed",
+    "bytes": 0,
+    "error_code": "PERMISSION_DENIED",
+    "intent_json": "{\"schemaVersion\":1,\"source\":{\"kind\":\"file\",\"size\":10,\"mtimeMs\":5,\"identity\":\"local:1:2\",\"born\":\"1734990000123456789\"},\"lookalike\":true}"
+   },
+   {
+    "job_id": "failed",
+    "seq": 1,
+    "ref": "0:done",
+    "operation_index": 0,
+    "source": "/media/done",
+    "target": "/backup/b%FF",
+    "status": "done",
+    "bytes": 10,
+    "error_code": null,
+    "intent_json": null
+   },
+   {
+    "job_id": "failed",
+    "seq": 2,
+    "ref": "0:a%3Ab%25",
+    "operation_index": 0,
+    "source": "/media/a%3Ab%25",
+    "target": "/backup/b%FF",
+    "status": "skipped",
+    "bytes": 10,
+    "error_code": null,
+    "intent_json": null
+   },
+   {
+    "job_id": "failed",
+    "seq": 3,
+    "ref": "0:no intent",
+    "operation_index": 0,
+    "source": "/media/no intent",
+    "target": "/backup/b%FF",
+    "status": "failed",
+    "bytes": 10,
+    "error_code": "PERMISSION_DENIED",
+    "intent_json": null
+   }
+  ],
+  "jobs": [
+   {
+    "id": "failed",
+    "kind": "plan",
+    "status": "failed",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": "{\"schemaVersion\":1,\"id\":\"plan-failed\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\",\"origin\":{\"kind\":\"plugin\",\"pluginId\":\"movies\"},\"operations\":[{\"type\":\"copy\",\"from\":{\"rootId\":\"media\",\"segments\":[\"a.txt\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"a.txt\"]}},{\"type\":\"move\",\"from\":{\"rootId\":\"media\",\"mount\":{\"source\":{\"rootId\":\"media\",\"segments\":[\"a.zip\"]},\"providerId\":\"acme-zip.zip\"},\"segments\":[\"x\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"x\"]}},{\"type\":\"rename\",\"path\":{\"rootId\":\"media\",\"segments\":[\"b\"]},\"newName\":{\"bytes\":\"Yv8=\"}},{\"type\":\"delete\",\"path\":{\"rootId\":\"media\",\"segments\":[\"old\",{\"bytes\":\"Yv8=\"}]}},{\"type\":\"mkdir\",\"path\":{\"rootId\":\"media\",\"segments\":[\"new\"]}},{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"x.nfo\"]},\"contentBase64\":\"AQID/w==\"},{\"type\":\"pluginOperation\",\"pluginId\":\"archive-zip\",\"operationId\":\"unpack\",\"input\":{\"level\":1.5,\"nested\":[null,true,\"é\"]},\"inputs\":[{\"rootId\":\"media\",\"segments\":[\"a.zip\"]}],\"declaredOutputs\":[{\"rootId\":\"media\",\"segments\":[\"a\"]}]}],\"conflictPolicy\":\"rename\"}",
+    "draft_json": null,
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"working\",\"bytesDone\":5,\"bytesTotal\":9,\"itemsDone\":1,\"itemsTotal\":4,\"currentItem\":{\"rootId\":\"media\",\"segments\":[\"a.txt\"]}}",
+    "error_json": "{\"schemaVersion\":1,\"code\":\"NO_SPACE\",\"message\":\"The target is full\",\"details\":{\"needed\":10,\"path\":\"/backup\"}}",
+    "result_json": "{\"schemaVersion\":2,\"itemsSkipped\":2,\"warnings\":[\"a link was skipped\"]}",
+    "attempt": 2,
+    "created_at": 1,
+    "started_at": 2,
+    "finished_at": 3,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": "retry",
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"plugin\",\"pluginId\":\"movies\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\"}"
+   },
+   {
+    "id": "stopped",
+    "kind": "plan",
+    "status": "interrupted",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": "{\"schemaVersion\":1,\"id\":\"plan-stopped\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\",\"origin\":{\"kind\":\"plugin\",\"pluginId\":\"movies\"},\"operations\":[{\"type\":\"copy\",\"from\":{\"rootId\":\"media\",\"segments\":[\"a.txt\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"a.txt\"]}},{\"type\":\"move\",\"from\":{\"rootId\":\"media\",\"mount\":{\"source\":{\"rootId\":\"media\",\"segments\":[\"a.zip\"]},\"providerId\":\"acme-zip.zip\"},\"segments\":[\"x\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"x\"]}},{\"type\":\"rename\",\"path\":{\"rootId\":\"media\",\"segments\":[\"b\"]},\"newName\":{\"bytes\":\"Yv8=\"}},{\"type\":\"delete\",\"path\":{\"rootId\":\"media\",\"segments\":[\"old\",{\"bytes\":\"Yv8=\"}]}},{\"type\":\"mkdir\",\"path\":{\"rootId\":\"media\",\"segments\":[\"new\"]}},{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"x.nfo\"]},\"contentBase64\":\"AQID/w==\"},{\"type\":\"pluginOperation\",\"pluginId\":\"archive-zip\",\"operationId\":\"unpack\",\"input\":{\"level\":1.5,\"nested\":[null,true,\"é\"]},\"inputs\":[{\"rootId\":\"media\",\"segments\":[\"a.zip\"]}],\"declaredOutputs\":[{\"rootId\":\"media\",\"segments\":[\"a\"]}]}],\"conflictPolicy\":\"rename\"}",
+    "draft_json": null,
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 1,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": "its plugin is gone",
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"plugin\",\"pluginId\":\"movies\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\"}"
+   },
+   {
+    "id": "upload",
+    "kind": "upload",
+    "status": "queued",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": null,
+    "draft_json": null,
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"working\",\"bytesDone\":0,\"bytesTotal\":3,\"itemsDone\":0,\"itemsTotal\":1}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 1,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"upload\",\"items\":{\"names\":[\"photos\",\"empty\"],\"count\":2},\"target\":{\"rootId\":\"media\",\"segments\":[\"in\"]}}"
+   },
+   {
+    "id": "download",
+    "kind": "download",
+    "status": "queued",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": null,
+    "draft_json": null,
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 1,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"download\",\"items\":{\"names\":[\"photos\",\"b.txt\"],\"count\":2},\"fileName\":\"in.zip\"}"
+   },
+   {
+    "id": "task",
+    "kind": "pluginTask",
+    "status": "succeeded",
+    "owner_id": "owner",
+    "label": "",
+    "plan_json": null,
+    "draft_json": null,
+    "task_json": "{\"schemaVersion\":2,\"pluginId\":\"checksum\",\"taskName\":\"hash\",\"input\":{\"files\":2},\"pluginVersion\":\"1.2.0\"}",
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": "{\"schemaVersion\":2,\"report\":{\"title\":\"SHA-256\",\"rows\":2}}",
+    "attempt": 1,
+    "created_at": 1,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"plugin\",\"pluginId\":\"checksum\",\"commandId\":\"checksum.sha256\",\"title\":\"Hash\"}"
+   },
+   {
+    "id": "cut",
+    "kind": "plan",
+    "status": "draft",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": null,
+    "draft_json": "{\"schemaVersion\":2,\"kind\":\"transfer\",\"mode\":\"cut\",\"sources\":[{\"rootId\":\"media\",\"segments\":[\"a.txt\"]}]}",
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 5,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"plugin\",\"pluginId\":\"movies\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\"}"
+   },
+   {
+    "id": "template",
+    "kind": "plan",
+    "status": "draft",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": null,
+    "draft_json": "{\"schemaVersion\":2,\"kind\":\"planTemplate\",\"title\":\"Unpack a.zip\",\"pluginId\":\"archive-zip\",\"pluginVersion\":\"1.1.0\",\"operations\":[{\"operationId\":\"unpack\",\"input\":{\"level\":1},\"inputs\":[{\"rootId\":\"media\",\"segments\":[\"a.zip\"]}],\"declaredOutputs\":[[\"a\"],[]]}],\"conflictPolicy\":\"skip\"}",
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 5,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"plugin\",\"pluginId\":\"movies\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\"}"
+   },
+   {
+    "id": "label0",
+    "kind": "plan",
+    "status": "queued",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": "{\"schemaVersion\":1,\"id\":\"plan-label0\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\",\"origin\":{\"kind\":\"plugin\",\"pluginId\":\"movies\"},\"operations\":[{\"type\":\"copy\",\"from\":{\"rootId\":\"media\",\"segments\":[\"a.txt\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"a.txt\"]}},{\"type\":\"move\",\"from\":{\"rootId\":\"media\",\"mount\":{\"source\":{\"rootId\":\"media\",\"segments\":[\"a.zip\"]},\"providerId\":\"acme-zip.zip\"},\"segments\":[\"x\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"x\"]}},{\"type\":\"rename\",\"path\":{\"rootId\":\"media\",\"segments\":[\"b\"]},\"newName\":{\"bytes\":\"Yv8=\"}},{\"type\":\"delete\",\"path\":{\"rootId\":\"media\",\"segments\":[\"old\",{\"bytes\":\"Yv8=\"}]}},{\"type\":\"mkdir\",\"path\":{\"rootId\":\"media\",\"segments\":[\"new\"]}},{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"x.nfo\"]},\"contentBase64\":\"AQID/w==\"},{\"type\":\"pluginOperation\",\"pluginId\":\"archive-zip\",\"operationId\":\"unpack\",\"input\":{\"level\":1.5,\"nested\":[null,true,\"é\"]},\"inputs\":[{\"rootId\":\"media\",\"segments\":[\"a.zip\"]}],\"declaredOutputs\":[{\"rootId\":\"media\",\"segments\":[\"a\"]}]}],\"conflictPolicy\":\"rename\"}",
+    "draft_json": null,
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 1,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"copy\",\"items\":{\"names\":[{\"bytes\":\"Yv8=\"}],\"count\":1}}"
+   },
+   {
+    "id": "label1",
+    "kind": "plan",
+    "status": "queued",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": "{\"schemaVersion\":1,\"id\":\"plan-label1\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\",\"origin\":{\"kind\":\"plugin\",\"pluginId\":\"movies\"},\"operations\":[{\"type\":\"copy\",\"from\":{\"rootId\":\"media\",\"segments\":[\"a.txt\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"a.txt\"]}},{\"type\":\"move\",\"from\":{\"rootId\":\"media\",\"mount\":{\"source\":{\"rootId\":\"media\",\"segments\":[\"a.zip\"]},\"providerId\":\"acme-zip.zip\"},\"segments\":[\"x\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"x\"]}},{\"type\":\"rename\",\"path\":{\"rootId\":\"media\",\"segments\":[\"b\"]},\"newName\":{\"bytes\":\"Yv8=\"}},{\"type\":\"delete\",\"path\":{\"rootId\":\"media\",\"segments\":[\"old\",{\"bytes\":\"Yv8=\"}]}},{\"type\":\"mkdir\",\"path\":{\"rootId\":\"media\",\"segments\":[\"new\"]}},{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"x.nfo\"]},\"contentBase64\":\"AQID/w==\"},{\"type\":\"pluginOperation\",\"pluginId\":\"archive-zip\",\"operationId\":\"unpack\",\"input\":{\"level\":1.5,\"nested\":[null,true,\"é\"]},\"inputs\":[{\"rootId\":\"media\",\"segments\":[\"a.zip\"]}],\"declaredOutputs\":[{\"rootId\":\"media\",\"segments\":[\"a\"]}]}],\"conflictPolicy\":\"rename\"}",
+    "draft_json": null,
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 1,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"move\",\"items\":{\"names\":[\"a\",{\"bytes\":\"Yv8=\"}],\"count\":12},\"target\":{\"rootId\":\"backup\",\"segments\":[\"x\"]}}"
+   },
+   {
+    "id": "label2",
+    "kind": "plan",
+    "status": "queued",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": "{\"schemaVersion\":1,\"id\":\"plan-label2\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\",\"origin\":{\"kind\":\"plugin\",\"pluginId\":\"movies\"},\"operations\":[{\"type\":\"copy\",\"from\":{\"rootId\":\"media\",\"segments\":[\"a.txt\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"a.txt\"]}},{\"type\":\"move\",\"from\":{\"rootId\":\"media\",\"mount\":{\"source\":{\"rootId\":\"media\",\"segments\":[\"a.zip\"]},\"providerId\":\"acme-zip.zip\"},\"segments\":[\"x\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"x\"]}},{\"type\":\"rename\",\"path\":{\"rootId\":\"media\",\"segments\":[\"b\"]},\"newName\":{\"bytes\":\"Yv8=\"}},{\"type\":\"delete\",\"path\":{\"rootId\":\"media\",\"segments\":[\"old\",{\"bytes\":\"Yv8=\"}]}},{\"type\":\"mkdir\",\"path\":{\"rootId\":\"media\",\"segments\":[\"new\"]}},{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"x.nfo\"]},\"contentBase64\":\"AQID/w==\"},{\"type\":\"pluginOperation\",\"pluginId\":\"archive-zip\",\"operationId\":\"unpack\",\"input\":{\"level\":1.5,\"nested\":[null,true,\"é\"]},\"inputs\":[{\"rootId\":\"media\",\"segments\":[\"a.zip\"]}],\"declaredOutputs\":[{\"rootId\":\"media\",\"segments\":[\"a\"]}]}],\"conflictPolicy\":\"rename\"}",
+    "draft_json": null,
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 1,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"delete\",\"items\":{\"names\":[],\"count\":3}}"
+   },
+   {
+    "id": "label3",
+    "kind": "plan",
+    "status": "queued",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": "{\"schemaVersion\":1,\"id\":\"plan-label3\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\",\"origin\":{\"kind\":\"plugin\",\"pluginId\":\"movies\"},\"operations\":[{\"type\":\"copy\",\"from\":{\"rootId\":\"media\",\"segments\":[\"a.txt\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"a.txt\"]}},{\"type\":\"move\",\"from\":{\"rootId\":\"media\",\"mount\":{\"source\":{\"rootId\":\"media\",\"segments\":[\"a.zip\"]},\"providerId\":\"acme-zip.zip\"},\"segments\":[\"x\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"x\"]}},{\"type\":\"rename\",\"path\":{\"rootId\":\"media\",\"segments\":[\"b\"]},\"newName\":{\"bytes\":\"Yv8=\"}},{\"type\":\"delete\",\"path\":{\"rootId\":\"media\",\"segments\":[\"old\",{\"bytes\":\"Yv8=\"}]}},{\"type\":\"mkdir\",\"path\":{\"rootId\":\"media\",\"segments\":[\"new\"]}},{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"x.nfo\"]},\"contentBase64\":\"AQID/w==\"},{\"type\":\"pluginOperation\",\"pluginId\":\"archive-zip\",\"operationId\":\"unpack\",\"input\":{\"level\":1.5,\"nested\":[null,true,\"é\"]},\"inputs\":[{\"rootId\":\"media\",\"segments\":[\"a.zip\"]}],\"declaredOutputs\":[{\"rootId\":\"media\",\"segments\":[\"a\"]}]}],\"conflictPolicy\":\"rename\"}",
+    "draft_json": null,
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 1,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"rename\",\"items\":{\"names\":[\"a.txt\"],\"count\":1},\"newName\":{\"bytes\":\"Yv8=\"}}"
+   },
+   {
+    "id": "label4",
+    "kind": "plan",
+    "status": "queued",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": "{\"schemaVersion\":1,\"id\":\"plan-label4\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\",\"origin\":{\"kind\":\"plugin\",\"pluginId\":\"movies\"},\"operations\":[{\"type\":\"copy\",\"from\":{\"rootId\":\"media\",\"segments\":[\"a.txt\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"a.txt\"]}},{\"type\":\"move\",\"from\":{\"rootId\":\"media\",\"mount\":{\"source\":{\"rootId\":\"media\",\"segments\":[\"a.zip\"]},\"providerId\":\"acme-zip.zip\"},\"segments\":[\"x\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"x\"]}},{\"type\":\"rename\",\"path\":{\"rootId\":\"media\",\"segments\":[\"b\"]},\"newName\":{\"bytes\":\"Yv8=\"}},{\"type\":\"delete\",\"path\":{\"rootId\":\"media\",\"segments\":[\"old\",{\"bytes\":\"Yv8=\"}]}},{\"type\":\"mkdir\",\"path\":{\"rootId\":\"media\",\"segments\":[\"new\"]}},{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"x.nfo\"]},\"contentBase64\":\"AQID/w==\"},{\"type\":\"pluginOperation\",\"pluginId\":\"archive-zip\",\"operationId\":\"unpack\",\"input\":{\"level\":1.5,\"nested\":[null,true,\"é\"]},\"inputs\":[{\"rootId\":\"media\",\"segments\":[\"a.zip\"]}],\"declaredOutputs\":[{\"rootId\":\"media\",\"segments\":[\"a\"]}]}],\"conflictPolicy\":\"rename\"}",
+    "draft_json": null,
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 1,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"newFolder\",\"items\":{\"names\":[\"new\"],\"count\":1},\"target\":{\"rootId\":\"media\",\"segments\":[]}}"
+   },
+   {
+    "id": "label5",
+    "kind": "plan",
+    "status": "queued",
+    "owner_id": "alice",
+    "label": "",
+    "plan_json": "{\"schemaVersion\":1,\"id\":\"plan-label5\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\",\"origin\":{\"kind\":\"plugin\",\"pluginId\":\"movies\"},\"operations\":[{\"type\":\"copy\",\"from\":{\"rootId\":\"media\",\"segments\":[\"a.txt\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"a.txt\"]}},{\"type\":\"move\",\"from\":{\"rootId\":\"media\",\"mount\":{\"source\":{\"rootId\":\"media\",\"segments\":[\"a.zip\"]},\"providerId\":\"acme-zip.zip\"},\"segments\":[\"x\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"x\"]}},{\"type\":\"rename\",\"path\":{\"rootId\":\"media\",\"segments\":[\"b\"]},\"newName\":{\"bytes\":\"Yv8=\"}},{\"type\":\"delete\",\"path\":{\"rootId\":\"media\",\"segments\":[\"old\",{\"bytes\":\"Yv8=\"}]}},{\"type\":\"mkdir\",\"path\":{\"rootId\":\"media\",\"segments\":[\"new\"]}},{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"x.nfo\"]},\"contentBase64\":\"AQID/w==\"},{\"type\":\"pluginOperation\",\"pluginId\":\"archive-zip\",\"operationId\":\"unpack\",\"input\":{\"level\":1.5,\"nested\":[null,true,\"é\"]},\"inputs\":[{\"rootId\":\"media\",\"segments\":[\"a.zip\"]}],\"declaredOutputs\":[{\"rootId\":\"media\",\"segments\":[\"a\"]}]}],\"conflictPolicy\":\"rename\"}",
+    "draft_json": null,
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 1,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"plugin\",\"pluginId\":\"checksum\",\"title\":\"SHA-256\",\"items\":{\"names\":[],\"count\":2}}"
+   },
+   {
+    "id": "label6",
+    "kind": "plan",
+    "status": "queued",
+    "owner_id": "alice",
+    "label": "Copy 2 items",
+    "plan_json": "{\"schemaVersion\":1,\"id\":\"plan-label6\",\"title\":\"Mixed \\\"ěš\\\" \\ud800\",\"origin\":{\"kind\":\"plugin\",\"pluginId\":\"movies\"},\"operations\":[{\"type\":\"copy\",\"from\":{\"rootId\":\"media\",\"segments\":[\"a.txt\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"a.txt\"]}},{\"type\":\"move\",\"from\":{\"rootId\":\"media\",\"mount\":{\"source\":{\"rootId\":\"media\",\"segments\":[\"a.zip\"]},\"providerId\":\"acme-zip.zip\"},\"segments\":[\"x\"]},\"to\":{\"rootId\":\"backup\",\"segments\":[\"x\"]}},{\"type\":\"rename\",\"path\":{\"rootId\":\"media\",\"segments\":[\"b\"]},\"newName\":{\"bytes\":\"Yv8=\"}},{\"type\":\"delete\",\"path\":{\"rootId\":\"media\",\"segments\":[\"old\",{\"bytes\":\"Yv8=\"}]}},{\"type\":\"mkdir\",\"path\":{\"rootId\":\"media\",\"segments\":[\"new\"]}},{\"type\":\"writeFile\",\"path\":{\"rootId\":\"media\",\"segments\":[\"x.nfo\"]},\"contentBase64\":\"AQID/w==\"},{\"type\":\"pluginOperation\",\"pluginId\":\"archive-zip\",\"operationId\":\"unpack\",\"input\":{\"level\":1.5,\"nested\":[null,true,\"é\"]},\"inputs\":[{\"rootId\":\"media\",\"segments\":[\"a.zip\"]}],\"declaredOutputs\":[{\"rootId\":\"media\",\"segments\":[\"a\"]}]}],\"conflictPolicy\":\"rename\"}",
+    "draft_json": null,
+    "task_json": null,
+    "progress_json": "{\"schemaVersion\":1,\"phase\":\"scanning\",\"bytesDone\":0,\"itemsDone\":0}",
+    "error_json": null,
+    "result_json": null,
+    "attempt": 1,
+    "created_at": 1,
+    "started_at": null,
+    "finished_at": null,
+    "expires_at": null,
+    "step_ref_format": 1,
+    "not_resumable": null,
+    "retried_as": null,
+    "label_json": "{\"schemaVersion\":3,\"kind\":\"text\",\"text\":\"Copy 2 items\"}"
+   }
+  ],
+  "plugin_kv": [
+   {
+    "plugin_id": "checksum",
+    "scope": "user",
+    "owner_id": "alice",
+    "key": "last",
+    "value_json": "{\"algorithm\":\"sha256\",\"n\":2,\"list\":[1.5,null]}"
+   },
+   {
+    "plugin_id": "checksum",
+    "scope": "global",
+    "owner_id": "",
+    "key": "last",
+    "value_json": "\"é \\ud800\""
+   }
+  ],
+  "schema_meta": [
+   {
+    "version": 9
+   }
+  ]
+ },
+ "files": {
+  "plugin-data/checksum/settings.json": "{\n  \"schemaVersion\": 2,\n  \"revision\": 1,\n  \"values\": {\n    \"algorithm\": \"sha256\",\n    \"limit\": 1.5\n  }\n}\n",
+  "plugins/state.json": "{\n  \"schemaVersion\": 1,\n  \"revision\": 1,\n  \"plugins\": [\n    {\n      \"id\": \"checksum\",\n      \"enabled\": false,\n      \"crashCount\": 0,\n      \"disabledBy\": \"owner\"\n    },\n    {\n      \"id\": \"zip\",\n      \"enabled\": false,\n      \"crashCount\": 3,\n      \"disabledBy\": \"crashes\",\n      \"reason\": \"3 crashes\",\n      \"installedVersion\": \"1.2.0\"\n    }\n  ]\n}\n",
+  "users/alice/notes.json": "{\n  \"schemaVersion\": 2,\n  \"revision\": 1,\n  \"value\": [\n    \"a\",\n    \"é \\ud800\"\n  ]\n}\n",
+  "users/alice/sets.json": "{\n  \"schemaVersion\": 1,\n  \"revision\": 1,\n  \"value\": [\n    {\n      \"id\": \"s1\",\n      \"value\": {\n        \"name\": \"One\"\n      },\n      \"updatedAt\": 7,\n      \"revision\": 1\n    }\n  ]\n}\n",
+  "users/alice/settings.json": "{\n  \"schemaVersion\": 3,\n  \"revision\": 1,\n  \"settings\": {\n    \"theme\": \"light\",\n    \"dateFormat\": \"locale\",\n    \"sizeFormat\": \"binary\",\n    \"keymap\": {\n      \"view.refresh\": [\n        \"F9\"\n      ]\n    },\n    \"defaultConflictPolicy\": \"ask\",\n    \"newTabLocation\": \"home\",\n    \"defaultViewMode\": \"details\",\n    \"defaultSort\": {\n      \"key\": \"name\",\n      \"dir\": \"asc\"\n    },\n    \"showHidden\": true,\n    \"actionBar\": {\n      \"browsing\": [\n        \"view.refresh\"\n      ],\n      \"selection\": [\n        \"entry.delete\"\n      ]\n    },\n    \"defaultViewers\": {},\n    \"homeFolder\": {\n      \"rootId\": \"media\",\n      \"segments\": [\n        \"Movies\",\n        {\n          \"bytes\": \"Yv8=\"\n        }\n      ]\n    }\n  }\n}\n"
+ }
+}

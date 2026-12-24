@@ -19,10 +19,10 @@ fdash-json.workspace = true
 fdash-job-runtime.workspace = true
 fdash-os.workspace = true
 futures-util.workspace = true
-http-body-util.workspace = true
 httpdate.workspace = true
 percent-encoding.workspace = true
-tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+url.workspace = true
 
 [dev-dependencies]
 fdash-application = { workspace = true, features = ["testing"] }

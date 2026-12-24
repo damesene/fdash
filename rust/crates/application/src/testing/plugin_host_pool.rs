@@ -11,6 +11,7 @@ use tokio::sync::oneshot;
 
 use super::Recording;
 use super::recording::lock;
+use super::tasks::others_first;
 use crate::ports::{
     PluginGuestAnswer, PluginGuestCall, PluginHelloAnswer, PluginHostCall, PluginHostEvent,
     PluginHostExitReason, PluginHostListener, PluginHostPool, PluginHostSpec,
@@ -137,7 +138,9 @@ impl PluginHostPool for FakePluginHostPool {
 
     async fn call_export(&self, request: PluginHostCall) -> GuestResult {
         self.calls.push(request.clone());
-        if !self.is_running(&request.plugin_id) {
+        let is_running = self.is_running(&request.plugin_id);
+        others_first().await;
+        if !is_running {
             return Err(plugin_error(&request.plugin_id, "No host"));
         }
         let behaviour = lock(&self.behaviour).clone();

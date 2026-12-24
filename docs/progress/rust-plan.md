@@ -34,7 +34,7 @@ Everything is in `rust/`, so TypeScript tools ignore one folder.
 | `fdash-os`          | none (ADR-0040, 6)           | nothing                                                               | `rustix`, `windows-sys`, `libc`                                                                                                                     |
 | `fdash-adapters`    | `adapters-node`              | domain, application, contracts, core-api (`wire`), json, os           | `async-trait`, `tokio`, `rusqlite`, `serde-saphyr`, `ureq`, `rustls`, `sha2`, `hmac`, `base64`, `uuid`, `flate2`, `semver`, `bytes`, `futures-util` |
 | `fdash-job-runtime` | `job-runtime`                | domain, application, contracts, core-api (`wire`), adapters, json, os | `sha2`                                                                                                                                              |
-| `fdash-server`      | `apps/server`, `apps/worker` | all                                                                   | `axum`, `tokio`, `futures-util`, `http-body-util`, `percent-encoding`, `httpdate`                                                                   |
+| `fdash-server`      | `apps/server`, `apps/worker` | all                                                                   | `axum`, `tokio`, `url`, `futures-util`, `percent-encoding`, `httpdate`                                                                              |
 
 `fdash-json` holds JavaScript's texts and JSON values. Without it the domain, which may not know the
 contracts, would need a second model of the plugin input, error details and form values it carries, and a
@@ -289,6 +289,9 @@ these rules from the foundation, on `rust-core` only.
    numbered names, name filter, plan validation, query decoding, ranges, resume decisions, job
    changes, drafts and templates, uploads, downloads, forms. When a function gets new vectors, change
    its conditions by hand and see that the test fails: random inputs miss rare cases.
+   Stored state has a file of its own: `stored-state.test.ts` (`adapters-node`) stores jobs, plugin data
+   and user files and keeps the schema, rows and files in `rust/crates/adapters/tests/server/node_state.snap`;
+   the Rust test reads them, stores the same again and expects the same text.
 2. **Conformance suite.** `tooling/conformance`, Vitest over HTTP and WebSocket against a started core:
    `pnpm test:conformance --core node|rust`, and `--worker rust` for the Node server with the Rust worker
    (docs/testing.md). Every case runs against both. A case that only one core

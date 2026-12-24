@@ -2,6 +2,7 @@
 //! none.
 
 use std::fmt;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -11,6 +12,7 @@ use fdash_domain::{
 
 use super::Recording;
 use super::recording::lock;
+use super::tasks::others_first;
 use crate::plugins::{
     PluginAdmin, PluginHosts, PluginLease, PluginManifestInfo, PluginOperationDeclaration,
     PluginPages, PluginView, VfsProviderDeclaration,
@@ -127,6 +129,9 @@ type Behaviour = Arc<
 pub struct FakePluginHosts {
     pub stopped: Recording<String>,
     pub recycled: Recording<String>,
+    /// The most calls that ran at the same time.
+    pub most_at_once: AtomicUsize,
+    running: AtomicUsize,
     behaviour: Mutex<Option<Behaviour>>,
 }
 
@@ -162,6 +167,10 @@ impl PluginHosts for FakePluginHosts {
         call: PluginGuestCall,
         caller: &UserIdentity,
     ) -> Result<PluginGuestAnswer, DomainError> {
+        let running = self.running.fetch_add(1, Ordering::SeqCst) + 1;
+        self.most_at_once.fetch_max(running, Ordering::SeqCst);
+        others_first().await;
+        self.running.fetch_sub(1, Ordering::SeqCst);
         let behaviour = lock(&self.behaviour).clone();
         match behaviour {
             Some(behaviour) => behaviour(plugin_id, call, caller),

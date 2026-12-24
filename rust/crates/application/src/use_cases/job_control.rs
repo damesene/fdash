@@ -1,9 +1,12 @@
 //! Counterpart of `packages/application/src/use-cases/job-control.ts`.
 
-use fdash_domain::{DomainError, JobId, UserIdentity};
+use fdash_domain::{DomainError, DomainErrorCode, JobId, JobStatus, UserIdentity};
 
-use super::not_ported::not_ported;
+use crate::ports::{AccessAction, JobListFilter, JobOwner};
 use crate::{JobAnswer, JobView};
+
+/// The statuses "Clear finished" removes: jobs that ended well. Failed ones stay (they carry Retry).
+const CLEARED_STATUSES: [JobStatus; 2] = [JobStatus::Succeeded, JobStatus::Cancelled];
 
 use_case! {
     /// Asks a job to stop: a queued job is cancelled at once, a running one through its worker.
@@ -16,7 +19,10 @@ impl CancelJob {
         identity: &UserIdentity,
         id: &JobId,
     ) -> Result<JobView, DomainError> {
-        not_ported("CancelJob", (&self.deps, identity, id)).await
+        let deps = &self.deps;
+        deps.own_job(identity, id, AccessAction::Control).await?;
+        deps.scheduler.cancel(id).await?;
+        deps.own_job(identity, id, AccessAction::Read).await
     }
 }
 
@@ -32,7 +38,10 @@ impl AnswerJob {
         id: &JobId,
         answer: JobAnswer,
     ) -> Result<JobView, DomainError> {
-        not_ported("AnswerJob", (&self.deps, identity, id, answer)).await
+        let deps = &self.deps;
+        deps.own_job(identity, id, AccessAction::Control).await?;
+        deps.scheduler.answer(id, answer).await?;
+        deps.own_job(identity, id, AccessAction::Read).await
     }
 }
 
@@ -49,7 +58,10 @@ impl ResumeJob {
         identity: &UserIdentity,
         id: &JobId,
     ) -> Result<JobView, DomainError> {
-        not_ported("ResumeJob", (&self.deps, identity, id)).await
+        let deps = &self.deps;
+        deps.own_job(identity, id, AccessAction::Control).await?;
+        deps.scheduler.resume(id).await?;
+        deps.own_job(identity, id, AccessAction::Read).await
     }
 }
 
@@ -61,7 +73,9 @@ use_case! {
 
 impl DiscardJob {
     pub async fn execute(&self, identity: &UserIdentity, id: &JobId) -> Result<(), DomainError> {
-        not_ported("DiscardJob", (&self.deps, identity, id)).await
+        let action = AccessAction::Control;
+        self.deps.own_job(identity, id, action).await?;
+        self.deps.scheduler.discard(id).await
     }
 }
 
@@ -76,6 +90,23 @@ use_case! {
 
 impl ClearFinishedJobs {
     pub async fn execute(&self, identity: &UserIdentity) -> Result<usize, DomainError> {
-        not_ported("ClearFinishedJobs", (&self.deps, identity)).await
+        let finished = JobListFilter {
+            owner: JobOwner::User(identity.id.clone()),
+            statuses: Some(CLEARED_STATUSES.into()),
+            limit: None,
+        };
+        let mut removed = 0;
+        for job in self.deps.jobs.list(finished).await? {
+            let allowed = self.deps.check_job(identity, AccessAction::Control, &job);
+            if allowed.await.is_err() {
+                continue;
+            }
+            match self.deps.scheduler.discard(&job.id).await {
+                Ok(()) => removed += 1,
+                Err(error) if error.code == DomainErrorCode::NotFound => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(removed)
     }
 }

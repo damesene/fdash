@@ -1,9 +1,9 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { type CoreInstance, launch } from "@fdash-app/bench/core-target";
 import { freePort } from "@fdash-app/bench/free-port";
 import { API_PREFIX } from "@fdash-app/contracts";
-import { afterAll, beforeAll } from "vitest";
+import { afterAll, beforeAll, expect } from "vitest";
 import { currentTarget, REPOSITORY, serverCommand } from "./target.ts";
 
 /** The version every core of the suite is told to be. */
@@ -21,16 +21,26 @@ export interface TestedCore {
    * second call answers the same.
    */
   stop(): Promise<number | null>;
+  /** Waits until the core ends on its own and answers its exit code. */
+  ended(): Promise<number | null>;
+}
+
+/** What the cases of a file need besides the usual core. */
+export interface CoreSetup {
+  /** More deployment variables. */
+  readonly env?: Readonly<Record<string, string>>;
+  /** The files of a web app to serve, by their path in its folder. */
+  readonly web?: Readonly<Record<string, string>>;
 }
 
 /**
  * One core for the cases of a file: starts it before them and ends it after them. Call it in `describe`
  * and the answer in a case.
  */
-export function useTestedCore(): () => TestedCore {
+export function useTestedCore(setup: CoreSetup = {}): () => TestedCore {
   let core: TestedCore | undefined;
   beforeAll(async () => {
-    core = await startTestedCore();
+    core = await startTestedCore(setup);
   });
   afterAll(async () => {
     await core?.stop();
@@ -42,17 +52,20 @@ export function useTestedCore(): () => TestedCore {
 }
 
 /** Starts the core of this run with a fresh configuration and waits until it is healthy. */
-async function startTestedCore(): Promise<TestedCore> {
+async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
   const parent = join(REPOSITORY, ".test-tmp");
   await mkdir(parent, { recursive: true });
   const folder = await mkdtemp(join(parent, "conformance-"));
   const media = join(folder, "media");
   await mkdir(media);
   const { command, env } = serverCommand(currentTarget());
-  const extraEnv = { ...env, FDASH_VERSION: TEST_VERSION };
-  const port = await freePort();
+  const webFolder = join(folder, "web");
+  const webEnv = setup.web === undefined ? {} : { FDASH_WEB_DIR: webFolder };
+  const extraEnv = { ...env, FDASH_VERSION: TEST_VERSION, ...webEnv, ...setup.env };
   let instance: CoreInstance;
   try {
+    await writeFiles(webFolder, setup.web ?? {});
+    const port = await freePort();
     const spec = { kind: "start", command, cwd: REPOSITORY, port, extraEnv } as const;
     ({ instance } = await launch(spec, join(folder, "config"), [{ id: "media", dir: media }]));
   } catch (error) {
@@ -67,15 +80,38 @@ async function startTestedCore(): Promise<TestedCore> {
     }
   };
   let ended: Promise<number | null> | undefined;
+  const stop = () => {
+    ended ??= end();
+    return ended;
+  };
   return {
     origin: instance.origin,
     media,
     request: (path, init) => fetch(`${instance.origin}${API_PREFIX}${path}`, init),
-    stop: () => {
-      ended ??= end();
-      return ended;
+    stop,
+    ended: async () => {
+      await expect.poll(() => isRunning(instance.pid), { timeout: 15_000 }).toBe(false);
+      return stop();
     },
   };
+}
+
+function isRunning(pid: number | undefined): boolean {
+  if (pid === undefined) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function writeFiles(folder: string, files: Readonly<Record<string, string>>): Promise<void> {
+  for (const [path, content] of Object.entries(files)) {
+    const file = join(folder, path);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, content);
+  }
 }
 
 /** On Windows a process that has just ended may hold its files for a moment. */

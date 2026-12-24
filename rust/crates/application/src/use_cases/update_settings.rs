@@ -2,8 +2,8 @@
 
 use fdash_domain::{DomainError, UserIdentity};
 
-use super::not_ported::not_ported;
-use crate::{Revisioned, UserSettings, UserSettingsPatch};
+use crate::ports::AccessAction;
+use crate::{CoreEvent, Revisioned, UserSettings, UserSettingsPatch};
 
 use_case! {
     /// Changes some of the caller's settings, based on the revision the client saw (ADR-0019): when
@@ -20,7 +20,14 @@ impl UpdateSettings {
         patch: &UserSettingsPatch,
         base_revision: u64,
     ) -> Result<Revisioned<UserSettings>, DomainError> {
-        let inputs = (&self.deps, identity, patch, base_revision);
-        not_ported("UpdateSettings", inputs).await
+        let deps = &self.deps;
+        deps.check_own(identity, AccessAction::Write).await?;
+        let settings = &deps.settings;
+        let updated = settings.update(&identity.id, patch, base_revision).await?;
+        deps.events.publish(CoreEvent::SettingsChanged {
+            user_id: identity.id.clone(),
+            revision: updated.revision,
+        });
+        Ok(updated)
     }
 }

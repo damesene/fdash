@@ -1,0 +1,105 @@
+import { type IncomingHttpHeaders, type OutgoingHttpHeaders, request } from "node:http";
+import {
+  ApiErrorSchema,
+  CSRF_HEADER,
+  CSRF_HEADER_VALUE,
+  type JobDto,
+  JobSchema,
+  type PlanDto,
+  PlanSchema,
+  type VfsPathDto,
+} from "@fdash-app/contracts";
+import { expect } from "vitest";
+import type { TestedCore } from "./core.ts";
+
+/** The header every request that changes something must carry. */
+export const CSRF: Readonly<Record<string, string>> = { [CSRF_HEADER]: CSRF_HEADER_VALUE };
+
+/** A path in the root `media` in its wire form. */
+export const inMedia = (...segments: string[]): VfsPathDto => ({ rootId: "media", segments });
+
+/** A request that changes something, as the web app sends it. */
+export function change(
+  core: TestedCore,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Readonly<Record<string, string>> = {},
+): Promise<Response> {
+  if (body === undefined) return core.request(path, { method, headers: { ...CSRF, ...headers } });
+  const json = { "content-type": "application/json" };
+  return core.request(path, {
+    method,
+    headers: { ...CSRF, ...json, ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Expects a refusal in the contract's error body and answers the error. */
+export async function refusal(response: Response, status: number, code: string) {
+  const text = await response.text();
+  expect(response.status, text).toBe(status);
+  const { error } = ApiErrorSchema.parse(JSON.parse(text));
+  expect(error.code).toBe(code);
+  return error;
+}
+
+export async function makePlan(core: TestedCore, kind: string, body: unknown): Promise<PlanDto> {
+  const response = await change(core, "POST", `/plans/${kind}`, body);
+  expect(response.status).toBe(200);
+  return PlanSchema.parse(await response.json());
+}
+
+/** Submits the plan and answers its job as it was accepted. */
+export async function submit(core: TestedCore, planId: string): Promise<JobDto> {
+  const response = await change(core, "POST", "/jobs", { planId });
+  expect(response.status).toBe(200);
+  return JobSchema.parse(await response.json());
+}
+
+export async function getJob(core: TestedCore, id: string): Promise<JobDto> {
+  const response = await core.request(`/jobs/${id}`);
+  expect(response.status).toBe(200);
+  return JobSchema.parse(await response.json());
+}
+
+/** The job once it is in one of `statuses`. */
+export function jobIn(core: TestedCore, id: string, ...statuses: JobDto["status"][]): Promise<JobDto> {
+  return expect
+    .poll(async () => (await getJob(core, id)).status, { timeout: 20_000 })
+    .toSatisfy((status: JobDto["status"]) => statuses.includes(status))
+    .then(() => getJob(core, id));
+}
+
+export interface RawAnswer {
+  readonly status: number;
+  readonly headers: IncomingHttpHeaders;
+  readonly body: string;
+}
+
+/**
+ * A request `fetch` cannot send: its target goes out exactly as given (with dot segments or a whole
+ * address), and a header with several values as several lines.
+ */
+export function rawRequest(
+  core: TestedCore,
+  method: string,
+  target: string,
+  headers: OutgoingHttpHeaders = {},
+  body = "",
+): Promise<RawAnswer> {
+  const { hostname, port } = new URL(core.origin);
+  return new Promise((resolve, reject) => {
+    const sent = request({ hostname, port, method, path: target, headers, agent: false }, (answer) => {
+      const chunks: Buffer[] = [];
+      answer.on("data", (chunk: Buffer) => chunks.push(chunk));
+      answer.on("error", reject);
+      answer.on("end", () => {
+        const text = Buffer.concat(chunks).toString("utf8");
+        resolve({ status: answer.statusCode ?? 0, headers: answer.headers, body: text });
+      });
+    });
+    sent.on("error", reject);
+    sent.end(body);
+  });
+}

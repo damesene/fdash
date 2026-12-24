@@ -14,7 +14,9 @@ use std::io::{self, Write as _};
 use std::process::ExitCode;
 
 pub use environment::{Environment, Installation};
+pub use http::{HttpOptions, serve};
 pub use mode::Mode;
+pub use static_files::WebApp;
 
 /// Runs what the arguments ask for and answers the exit code of the process.
 pub fn run(arguments: &[OsString], environment: &Environment) -> ExitCode {

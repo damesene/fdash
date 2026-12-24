@@ -29,7 +29,6 @@ bytes = "1.12.2"
 flate2 = "1.1.11"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 hmac = "0.13.0"
-http-body-util = "0.1.5"
 httpdate = "1.0.4"
 libc = "0.2.192"
 percent-encoding = "2.3.2"

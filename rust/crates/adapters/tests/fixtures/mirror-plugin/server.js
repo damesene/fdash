@@ -1,5 +1,6 @@
-// A VFS provider for the link test (../../link/plugin_host.rs): every file it opens is a folder with
-// one file, whose content is the opened file itself, read from the core while it is sent back.
+// A VFS provider for the tests with today's plugin host (../../link/plugin_host.rs and
+// ../../pools/plugin_hosts/real_host.rs): every file it opens is a folder with one file, whose content
+// is the opened file itself, read from the core while it is sent back. Its commands try what a host may.
 // biome-ignore lint/style/noDefaultExport: the plugin host loads the default export.
 export default {
   create(host) {
@@ -10,6 +11,16 @@ export default {
         hello: () => ({ sdkVersion: "0.1.0", requires: ["vfs.provider"], uses: [] }),
         activate: () => undefined,
         deactivate: () => undefined,
+      },
+      commands: {
+        async invoke(call, request) {
+          if (request.commandId === "exit") process.exit(3);
+          const stored = await host.kv.get(call.id, "user", "last");
+          const { writeFile } = await import("node:fs/promises");
+          const file = new URL("written", import.meta.url);
+          const refused = await writeFile(file, "").catch((error) => error.code);
+          return { tag: "showMessage", val: { level: "info", text: `${JSON.stringify(stored)} ${refused}` } };
+        },
       },
       vfs: {
         open(_call, request) {

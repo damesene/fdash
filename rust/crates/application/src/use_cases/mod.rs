@@ -19,11 +19,13 @@ macro_rules! use_case {
     };
 }
 
+mod bounded_cache;
 mod catalog;
 mod create_upload_job;
 mod deps;
 mod download_jobs;
 mod drafts;
+mod file_hint_types;
 mod file_hints;
 mod get_root;
 mod get_settings;
@@ -32,7 +34,6 @@ mod job_queries;
 mod list_directory;
 mod list_roots;
 mod mounts;
-mod not_ported;
 mod pending_plans;
 mod plan_checks;
 mod plugin_columns;
@@ -62,10 +63,11 @@ pub use create_upload_job::{CreateUploadJob, CreateUploadOutcome};
 pub use deps::{UseCaseDeps, UseCaseLimits};
 pub use download_jobs::{CreateDownloadJob, DownloadRequest, OpenDownload};
 pub use drafts::{AddToDraft, CreateDraft, PasteDraft};
-pub use file_hints::{
-    FileHint, FileHintRequest, GetFileHints, MAX_FILE_HINTS, ProbedType, RenditionFacts,
-    RenditionHint, RenditionLink,
+pub use file_hint_types::{
+    FileHint, FileHintError, FileHintRequest, ProbedType, RenditionFacts, RenditionHint,
+    RenditionLink,
 };
+pub use file_hints::{GetFileHints, MAX_FILE_HINTS};
 pub use get_root::GetRoot;
 pub use get_settings::GetSettings;
 pub use job_control::{AnswerJob, CancelJob, ClearFinishedJobs, DiscardJob, ResumeJob};
@@ -73,8 +75,8 @@ pub use job_queries::{GetJob, ListJobs};
 pub use list_directory::{ListDirectory, ListDirectoryOptions};
 pub use list_roots::ListRoots;
 pub use mounts::{ListMountProviders, MountProviderChoice, MountProviderChoices, OpenMount};
-pub(crate) use not_ported::not_ported;
 pub use pending_plans::{DiscardPlan, GetPlan};
+pub(crate) use plan_checks::{PlanChecks, check_plan};
 pub use plugin_columns::{ComputePluginColumn, MAX_COLUMN_BATCH, PluginColumnValue};
 pub use plugin_commands::{GetJobReport, InvokePluginCommand, PluginCommandOutcome};
 pub use plugin_forms::{CancelPluginForm, PluginFormView, SubmitPluginForm};
