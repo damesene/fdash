@@ -14,6 +14,7 @@ import { pluginHostArgs, type pluginRuntime } from "@fdash-app/contracts";
 import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
 import { processResidentBytes } from "../process/process-resident-bytes.ts";
 import type { PoolTimers } from "../process/worker-pool-options.ts";
+import type { PluginHostOwner } from "./leftover-plugin-hosts.ts";
 import { PluginHostProcess } from "./plugin-host-process.ts";
 import { pluginPackageDigest } from "./plugin-package-digest.ts";
 import { callRendition } from "./rendition-calls.ts";
@@ -54,6 +55,8 @@ export interface ForkPluginHostPoolOptions {
    * grants it. Empty by default.
    */
   readonly trustedWorkerPlugins?: readonly TrustedWorkerPlugin[];
+  /** Told to the hosts, so that a later start finds those this process leaves behind. */
+  readonly owner?: PluginHostOwner;
   /** Computes a package's digest; `pluginPackageDigest` by default (tests replace it). */
   readonly digestOf?: (location: string) => Promise<string>;
   /** Reads a process's resident set in bytes; `processResidentBytes` by default. */
@@ -98,7 +101,10 @@ export class ForkPluginHostPool implements PluginHostPool {
     try {
       const child = this.#options.launcher.spawn({
         entry: this.#options.hostEntry,
-        args: pluginHostArgs({ pluginId: spec.pluginId, location: spec.location, entry: spec.serverEntry }),
+        args: [
+          ...pluginHostArgs({ pluginId: spec.pluginId, location: spec.location, entry: spec.serverEntry }),
+          ...(this.#options.owner === undefined ? [] : [this.#options.owner.argument()]),
+        ],
         ...(this.#options.runtimeArgs === undefined ? {} : { runtimeArgs: this.#options.runtimeArgs }),
         permissions: {
           fsRead: [...this.#options.hostReadPaths, spec.location],
