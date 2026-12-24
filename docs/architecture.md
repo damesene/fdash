@@ -33,6 +33,8 @@ browser ──HTTP /api/v1──▶ server (apps/server)        one process, the
   (`ipc-boundary.test.ts`) forbids direct `process.send` and similar elsewhere, and Electron IPC
   (`ipcMain`, `ipcRenderer`, `parentPort`, `utilityProcess`, `MessageChannelMain`) outside the
   desktop files that implement `ChannelPort`.
+- The Rust core has the same port over the stdin and stdout of its children, in the frames of
+  `ipc/link-frames.ts` ([Rust processes](architecture/rust-processes.md)); this section describes the Node core.
 - Children are started by `ForkProcessLauncher`: own process group on POSIX, killed with
   `kill(-pid)`, explicit environment. `ManagedProcess` is a `MessageTransport` plus `pid`, `onExit`
   and `kill`. A worker exits when its link disconnects (ADR-0002).
@@ -270,5 +272,6 @@ touch input over CDP.
 - [Desktop app (desktop-v0.1.0, ADR-0006)](architecture/desktop.md): The Electron app: the same core and web build over a message port transport and the `fdash:` scheme, its windows, permissions, logs and packaging (ADR-0006).
 - [Packages: what each contains](architecture/packages.md): the detailed contents of every package.
 - [Transport of the Rust core](architecture/rust-transport.md): What of the HTTP and WebSocket API is where in the Rust core, requests that are given up, and the time limits of connections (ADR-0040).
+- [Processes of the Rust core](architecture/rust-processes.md): The link to workers and plugin processes over stdin and stdout, what a broken link does, and which part is where (ADR-0014).
 - [Start and end of the Rust core](architecture/rust-composition.md): How the Rust core is wired and started, its timers, the order in which it ends, and its child processes (ADR-0040).
 - [Files and job workers of the Rust core](architecture/rust-file-jobs.md): Where the rules of file jobs are in the Rust core, open folders instead of paths, how a hanging disk is noticed, and the limits (ADR-0040).

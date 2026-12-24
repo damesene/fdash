@@ -3,6 +3,7 @@
 
 mod calls;
 mod harness;
+mod hostile;
 mod hosts;
 mod real_host;
 mod trust;

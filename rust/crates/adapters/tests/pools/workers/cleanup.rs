@@ -382,4 +382,10 @@ async fn a_cleanup_worker_that_is_silent_or_breaks_the_protocol_is_killed() {
         assert_eq!(cleaner.signals.all(), [KillSignal::Kill], "{message}");
         setup.pool.cleanup_done().await;
     }
+
+    let (setup, cleaner) = cleaning().await;
+    cleaner.break_link();
+    settle().await;
+    assert_eq!(cleaner.signals.all(), [KillSignal::Kill]);
+    setup.pool.cleanup_done().await;
 }

@@ -1,12 +1,14 @@
 //! Counterpart of the message handling in `packages/adapters-node/src/plugins/plugin-host-process.ts`.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use fdash_application::ports::{KillSignal, LinkEvent, LinkEvents, LogLevel, PluginHostExitReason};
 use fdash_contracts::plugin_runtime::{self as runtime, ErrorCode, LogWriteParams};
 use fdash_json::{Json, WireText};
 use futures_util::StreamExt as _;
 use futures_util::stream::FuturesUnordered;
+use tokio::time::{Instant, sleep_until};
 
 use super::host_imports::serve;
 use super::{Imports, PluginProcessEvent, Shared};
@@ -15,11 +17,15 @@ use crate::plugins::runtime_peer::{Received, runtime_error};
 
 /// Longest log line of a plugin, in UTF-16 units.
 const MAX_LOG_UNITS: usize = 4_000;
+/// How long a process may go on after its link has ended without anybody asking for it. It is of no use any more,
+/// and a well-behaved one ends itself at once.
+const UNLINKED_GRACE: Duration = Duration::from_secs(2);
 
 /// Takes what arrives until the process has ended. The imports it serves run in this task too, so they
 /// begin in the order the plugin called them.
 pub(super) async fn run(shared: Arc<Shared>, mut events: LinkEvents) {
     let mut serving = FuturesUnordered::new();
+    let mut unlinked = None;
     loop {
         tokio::select! {
             event = events.recv() => match event {
@@ -30,10 +36,18 @@ pub(super) async fn run(shared: Arc<Shared>, mut events: LinkEvents) {
                     }
                 }
                 Some(LinkEvent::Stream(stream)) => shared.streams.arrive(stream),
-                Some(LinkEvent::Disconnected) => {}
+                Some(LinkEvent::Invalid(problem)) => {
+                    log_error(&shared, format!("The plugin process broke its link, so it was ended: {problem}"));
+                    broke_protocol(&shared);
+                }
+                Some(LinkEvent::Disconnected) => unlinked = Some(Instant::now() + UNLINKED_GRACE),
                 Some(LinkEvent::Exited(_)) | None => break,
             },
             Some((id, answer)) = serving.next() => shared.peer.reply(id, answer),
+            () = async { sleep_until(unlinked.unwrap_or_else(Instant::now)).await }, if unlinked.is_some() => {
+                unlinked = None;
+                end_unlinked(&shared);
+            }
         }
     }
     end(&shared);
@@ -48,12 +62,31 @@ fn receive(shared: &Shared, message: Json) -> Option<(u64, HostCall)> {
         Received::Stream { call, stream } => shared.streams.announced(call, stream),
         Received::Call { id: Some(id), call } => return Some((id, call)),
         Received::Call { id: None, call } => hear(shared, call),
-        Received::NotProtocol => {
-            shared.state().broke_protocol = true;
-            shared.process.kill(KillSignal::Kill);
-        }
+        Received::NotProtocol => broke_protocol(shared),
     }
     None
+}
+
+/// The process has ended its link and goes on. Whoever asked it to stop ends it by their own rules.
+fn end_unlinked(shared: &Shared) {
+    if shared.state().stop_requested {
+        return;
+    }
+    let message = "The plugin process closed its link but went on running, so it was ended";
+    log_error(shared, message.to_owned());
+    shared.process.kill(KillSignal::Kill);
+}
+
+fn log_error(shared: &Shared, message: String) {
+    (shared.listener)(PluginProcessEvent::Log {
+        level: LogLevel::Error,
+        message: message.into(),
+    });
+}
+
+fn broke_protocol(shared: &Shared) {
+    shared.state().broke_protocol = true;
+    shared.process.kill(KillSignal::Kill);
 }
 
 fn hear(shared: &Shared, call: HostCall) {

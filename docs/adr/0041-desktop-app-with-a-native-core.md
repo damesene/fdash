@@ -24,7 +24,7 @@ For the desktop app with the Rust core, which is the only one once the Node core
 ([plan](../progress/remove-node-core.md)):
 
 1. The core is a child process of the Electron main process, `fdash-server desktop`, over the framed pipe link of
-   ADR-0014 (JSON on the IPC channel, bytes on two pipes). It opens no port.
+   ADR-0014 (its stdin and stdout, amendment of 2026-12-24 there). It opens no port.
 2. The main process holds the other end of each window's `MessagePort` and passes the messages on as text, without
    looking into them. The page, the preload and the messages of the window's channel do not change.
 3. Byte streams on this link have a credit window each, so a stopped reader does not stop the others.

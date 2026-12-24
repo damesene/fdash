@@ -89,7 +89,11 @@ pub(super) async fn run_cleanup_worker(options: &WorkerPoolOptions, job: WorkerJ
                 let message = match event {
                     Some(LinkEvent::Message(message)) => message,
                     Some(LinkEvent::Exited(_)) | None => return succeeded,
-                    // Its bytes would hold up the link: a cleanup sends none.
+                    Some(LinkEvent::Invalid(problem)) => {
+                        kill(&format!("The cleanup worker broke its link: {problem}"));
+                        continue;
+                    }
+                    // A cleanup sends no streams.
                     Some(LinkEvent::Stream(_) | LinkEvent::Disconnected) => continue,
                 };
                 let Ok(message) = WorkerToSupervisor::parse(message) else {

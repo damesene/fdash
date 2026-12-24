@@ -45,7 +45,7 @@ impl PluginProcess {
         };
         let params = |call| RenditionsRenderParams { call, request };
         let answered = self
-            .call_with_stream(caller, Some(limit), params, |made| Some(made.bytes))
+            .call_with_stream(caller, limit, params, |made| Some(made.bytes))
             .await?;
         self.checked(answered, &render.formats).map_err(|reason| {
             let message = format!("The plugin answered an invalid rendition: {reason}");

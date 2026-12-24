@@ -1,8 +1,7 @@
 //! Counterpart of the streams in `apps/desktop/src/shared/core-link`: the core's side of the desktop app's
 //! link, whose byte streams have credit (`packages/contracts/src/ipc/desktop-link.ts`).
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -13,12 +12,12 @@ use fdash_contracts::{
     BYTE_FRAME_MAX_BYTES, DesktopLinkCoreMessage, DesktopLinkCoreMessageStreamCancel,
     DesktopLinkCoreMessageStreamCredit, LINK_STREAM_WINDOW_BYTES, Wire as _,
 };
-use tokio::sync::{Notify, oneshot};
+
+use super::stream_window::{OpenWindow, Window, Windows};
 
 /// Byte streams with credit over a link: a sender has at most [`LINK_STREAM_WINDOW_BYTES`] unread at the
-/// receiver, so a stopped reader holds up its own stream only. The transport must be started with
-/// [`super::UnreadLimit::PerStream`] of that size. Whoever reads the link's messages hands on those about
-/// streams.
+/// receiver, so a stopped reader holds up its own stream only. This credit is a part of the messages and stricter than
+/// that of the frames below. Whoever reads the link's messages hands on those about streams.
 #[derive(Debug)]
 pub struct CreditedLink {
     transport: Arc<dyn MessageTransport>,
@@ -30,7 +29,7 @@ impl CreditedLink {
     pub fn new(transport: Arc<dyn MessageTransport>) -> Self {
         Self {
             transport,
-            windows: Arc::default(),
+            windows: Arc::new(Windows::new(LINK_STREAM_WINDOW_BYTES)),
         }
     }
 
@@ -38,16 +37,8 @@ impl CreditedLink {
     /// on a closed link.
     pub fn open_stream(&self) -> Box<dyn OutgoingStream> {
         let stream = self.transport.open_stream();
-        let window = Arc::new(Window::default());
-        self.windows.lock().insert(stream.id(), Arc::clone(&window));
-        Box::new(Outgoing {
-            _registered: Registered {
-                id: stream.id(),
-                windows: Arc::clone(&self.windows),
-            },
-            stream,
-            window,
-        })
+        let window = self.windows.open(stream.id());
+        Box::new(Outgoing { stream, window })
     }
 
     /// The reading side of a stream the peer opened: grants credit for what is read, and tells the peer when
@@ -63,21 +54,21 @@ impl CreditedLink {
 
     /// The peer has read `bytes` more of `stream`, which may have ended meanwhile.
     pub fn granted(&self, stream: u64, bytes: u64) {
-        if let Some(window) = self.windows.get(stream) {
-            window.change(|state| state.credit = state.credit.saturating_add(bytes));
+        if let Some(window) = self.window(stream) {
+            window.grant(bytes);
         }
     }
 
     /// The peer reads no more of `stream`, which may have ended meanwhile.
     pub fn cancelled(&self, stream: u64) {
-        if let Some(window) = self.windows.get(stream) {
+        if let Some(window) = self.window(stream) {
             window.close();
         }
     }
 
     /// Waits until nobody reads the open `stream` any more, for a sender whose next bytes may take long.
     pub async fn unwanted(&self, stream: u32) {
-        if let Some(window) = self.windows.get(stream.into()) {
+        if let Some(window) = self.windows.get(stream) {
             window.closed().await;
         }
     }
@@ -85,126 +76,28 @@ impl CreditedLink {
     /// The link is gone: nobody waits for credit any more, now or later.
     pub fn disconnected(&self) {
         self.transport.close();
-        for window in self.windows.lock().values() {
-            window.close();
-        }
-    }
-}
-
-#[derive(Debug, Default)]
-struct Windows(Mutex<HashMap<u32, Arc<Window>>>);
-
-impl Windows {
-    fn lock(&self) -> MutexGuard<'_, HashMap<u32, Arc<Window>>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.windows.close();
     }
 
-    fn get(&self, stream: u64) -> Option<Arc<Window>> {
-        let id = u32::try_from(stream).ok()?;
-        self.lock().get(&id).cloned()
-    }
-}
-
-/// Takes the stream out of the windows when it ends.
-#[derive(Debug)]
-struct Registered {
-    id: u32,
-    windows: Arc<Windows>,
-}
-
-impl Drop for Registered {
-    fn drop(&mut self) {
-        self.windows.lock().remove(&self.id);
-    }
-}
-
-/// What a stream may still send.
-#[derive(Debug, Default)]
-struct Window {
-    state: Mutex<WindowState>,
-    closing: Notify,
-}
-
-#[derive(Debug)]
-struct WindowState {
-    credit: u64,
-    closed: bool,
-    /// The one write that waits.
-    waiting: Option<oneshot::Sender<()>>,
-}
-
-impl Default for WindowState {
-    fn default() -> Self {
-        Self {
-            credit: LINK_STREAM_WINDOW_BYTES,
-            closed: false,
-            waiting: None,
-        }
-    }
-}
-
-impl Window {
-    fn lock(&self) -> MutexGuard<'_, WindowState> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn close(&self) {
-        self.change(|state| state.closed = true);
-        self.closing.notify_waiters();
-    }
-
-    async fn closed(&self) {
-        // It hears of a close from here on.
-        let closing = self.closing.notified();
-        if !self.lock().closed {
-            closing.await;
-        }
-    }
-
-    fn change(&self, change: impl FnOnce(&mut WindowState)) {
-        let mut state = self.lock();
-        change(&mut state);
-        if let Some(waiting) = state.waiting.take() {
-            // The write may have been given up.
-            let _given_up = waiting.send(());
-        }
-    }
-
-    /// Takes the credit for `bytes`, or answers what to wait for before asking again.
-    fn take(&self, bytes: u64) -> Result<Option<oneshot::Receiver<()>>, LinkClosed> {
-        let mut state = self.lock();
-        if state.closed {
-            return Err(LinkClosed);
-        }
-        if let Some(left) = state.credit.checked_sub(bytes) {
-            state.credit = left;
-            return Ok(None);
-        }
-        let (waiting, change) = oneshot::channel();
-        state.waiting = Some(waiting);
-        Ok(Some(change))
+    fn window(&self, stream: u64) -> Option<Arc<Window>> {
+        self.windows.get(u32::try_from(stream).ok()?)
     }
 }
 
 #[derive(Debug)]
 struct Outgoing {
     stream: Box<dyn OutgoingStream>,
-    window: Arc<Window>,
-    _registered: Registered,
+    window: OpenWindow,
 }
 
 /// The parts of a write, each at most one frame of this link long. A part never waits for ever: the
 /// receiver keeps less than one frame of credit back.
-fn parts(mut chunk: Bytes) -> impl Iterator<Item = (u64, Bytes)> {
+fn parts(mut chunk: Bytes) -> impl Iterator<Item = Bytes> {
     let most = usize::try_from(BYTE_FRAME_MAX_BYTES).unwrap_or(usize::MAX);
     std::iter::from_fn(move || {
         let part = chunk.split_to(chunk.len().min(most));
-        (!part.is_empty()).then(|| (length(&part), part))
+        (!part.is_empty()).then_some(part)
     })
-}
-
-fn length(bytes: &Bytes) -> u64 {
-    u64::try_from(bytes.len()).unwrap_or(u64::MAX)
 }
 
 #[async_trait]
@@ -214,20 +107,16 @@ impl OutgoingStream for Outgoing {
     }
 
     async fn write(&mut self, chunk: Bytes) -> Result<(), LinkClosed> {
-        for (bytes, part) in parts(chunk) {
-            while let Some(change) = self.window.take(bytes)? {
-                change.await.map_err(|_| LinkClosed)?;
-            }
+        for part in parts(chunk) {
+            self.window.acquire(part.len()).await?;
             self.stream.write(part).await?;
         }
         Ok(())
     }
 
     fn write_blocking(&mut self, chunk: Bytes) -> Result<(), LinkClosed> {
-        for (bytes, part) in parts(chunk) {
-            while let Some(change) = self.window.take(bytes)? {
-                change.blocking_recv().map_err(|_| LinkClosed)?;
-            }
+        for part in parts(chunk) {
+            self.window.acquire_blocking(part.len())?;
             self.stream.write_blocking(part)?;
         }
         Ok(())
@@ -264,7 +153,7 @@ impl Incoming {
             self.ended = true;
             return part;
         };
-        self.ungranted += length(bytes);
+        self.ungranted += u64::try_from(bytes.len()).unwrap_or(u64::MAX);
         if self.ungranted >= BYTE_FRAME_MAX_BYTES {
             let credit = DesktopLinkCoreMessageStreamCredit {
                 stream: self.stream.id().into(),
@@ -376,7 +265,7 @@ mod tests {
             count += part.expect("the stream goes on").len();
         }
         assert_eq!(count, WINDOW + 1);
-        assert!(!link.windows.lock().contains_key(&1), "still registered");
+        assert!(link.windows.get(1).is_none(), "still registered");
     }
 
     #[test]

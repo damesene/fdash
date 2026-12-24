@@ -1,10 +1,10 @@
-//! No counterpart: starting a child with `CreateProcessW` and the C runtime's table of descriptors.
+//! No counterpart: starting a child with `CreateProcessW`.
 
 mod command_line;
 mod console;
-mod descriptors;
 mod job;
 mod pipe;
+mod standard;
 mod start;
 
 use std::io;
@@ -82,7 +82,7 @@ pub(super) fn spawn(spec: &ChildSpec) -> io::Result<(Child, LinkEnds)> {
 }
 
 pub(super) fn parent_link() -> io::Result<LinkEnds> {
-    descriptors::parent_link()
+    standard::parent_link()
 }
 
 /// The result of a system call that answers 0 on failure.

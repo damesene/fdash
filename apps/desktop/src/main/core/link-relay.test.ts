@@ -1,4 +1,4 @@
-import { FRAME_ABORT } from "@fdash-app/contracts";
+import { LINK_ABORT } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { ChannelMessage, ChannelPort } from "../../shared/channel-port.ts";
 import { FakeCore, settle } from "../../test-support/fake-core.ts";
@@ -158,7 +158,7 @@ describe("LinkRelay: requests of the scheme", () => {
     for (const id of [2, 3, 4]) core.tell(head(id, { body: id }));
     core.data(2, "whole");
     core.end(2);
-    core.end(3, FRAME_ABORT);
+    core.end(3, LINK_ABORT);
     const [, read, failed, left] = await Promise.all(open.slice(0, 4));
     expect(await sent()).toBe(1);
     expect(await read?.text()).toBe("whole");

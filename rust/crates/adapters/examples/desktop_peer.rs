@@ -8,15 +8,14 @@ use std::sync::Arc;
 use std::thread;
 
 use bytes::Bytes;
-use fdash_adapters::process::{CreditedLink, UnreadLimit, connect_to_parent_with};
+use fdash_adapters::process::{CreditedLink, connect_to_parent};
 use fdash_application::ports::{IncomingStream, LinkClosed, LinkEvent, MessageTransport};
 use fdash_contracts::{
     Contract as _, DesktopLinkClientMessage, DesktopLinkCoreMessage, DesktopLinkCoreMessageReady,
     DesktopLinkCoreMessageSchemeHead, DesktopLinkCoreMessageWindowMessage,
-    DesktopLinkCoreMessageWindowStream, LINK_STREAM_WINDOW_BYTES, Wire as _,
+    DesktopLinkCoreMessageWindowStream, Wire as _,
 };
 use fdash_json::WireText;
-use fdash_os::process::CHANNEL_FD_VARIABLE;
 
 /// More than one stream may have unread.
 const DOWNLOAD: usize = 4 << 20;
@@ -78,14 +77,8 @@ impl Peer {
     }
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "main reads the environment and answers an exit code"
-)]
 fn main() -> io::Result<ExitCode> {
-    let channel = std::env::var(CHANNEL_FD_VARIABLE).unwrap_or_default();
-    let limit = UnreadLimit::PerStream(LINK_STREAM_WINDOW_BYTES);
-    let (transport, mut events) = connect_to_parent_with(&channel, limit)?;
+    let (transport, mut events) = connect_to_parent()?;
     let transport: Arc<dyn MessageTransport> = Arc::new(transport);
     let peer = Arc::new(Peer {
         link: CreditedLink::new(Arc::clone(&transport)),
@@ -129,7 +122,7 @@ fn main() -> io::Result<ExitCode> {
                     _ => {}
                 }
             }
-            LinkEvent::Disconnected | LinkEvent::Exited(_) => break,
+            LinkEvent::Invalid(_) | LinkEvent::Disconnected | LinkEvent::Exited(_) => break,
         }
         if let (Some(id), Some(stream)) = (request, upload.take_if(|_| request.is_some())) {
             request = None;

@@ -111,7 +111,7 @@ impl PluginProcess {
             length: end.map(|end| end.saturating_sub(start)),
         };
         let answered = self
-            .call_with_stream(caller, Some(limit), params, |stream| Some(*stream))
+            .call_with_stream(caller, limit, params, |stream| Some(*stream))
             .await?;
         let stream = answered.stream.ok_or_else(|| {
             let message = "The plugin answered a read without its bytes";

@@ -10,14 +10,15 @@ use fdash_application::ports::{
 };
 use fdash_application::testing::{Recording, recorded_steps_of, test_path};
 use fdash_application::{Answer, JobAnswer};
-use fdash_contracts::{RECORDED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION};
+use fdash_contracts::{MAX_LINK_MESSAGE_BYTES, RECORDED_STEPS_PAGE_SIZE, WORKER_PROTOCOL_VERSION};
 use fdash_domain::{
-    ConflictResolution, DomainError, DomainErrorCode, FileContent, JobResult, Operation, StepRef,
+    ConflictResolution, DomainError, DomainErrorCode, FileContent, JobResult, Operation, Plan,
+    StepRef,
 };
 use fdash_json::Json;
 
 use super::harness::{PARTIAL, Setup, plan_job, request};
-use crate::fake_process::{advance, assert_event, ready, seconds, settle};
+use crate::fake_process::{advance, assert_event, ready, run_alone, seconds, settle};
 
 const DONE: &str = r#"{"type":"stepsDone","steps":[{"seq":1,"operationIndex":0,"ref":"0:a","status":"done","bytes":1}]}"#;
 
@@ -164,6 +165,41 @@ async fn recorded_steps_come_page_by_page_as_the_worker_asks() {
     );
 }
 
+#[test]
+fn a_plan_too_large_for_one_message_fails_its_job_before_the_start() {
+    let output = run_alone("workers::supervision::a_plan_too_large");
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{errors}");
+}
+
+#[tokio::test(start_paused = true)]
+#[ignore = "what the test above runs, because it needs much memory, not a test"]
+async fn a_plan_too_large() {
+    let mut setup = Setup::new();
+    let plan = Arc::unwrap_or_clone(setup.job.plan.take().expect("a plan"));
+    let title = "x".repeat(usize::try_from(MAX_LINK_MESSAGE_BYTES).expect("a size"));
+    setup.job.plan = Some(Arc::new(Plan {
+        title: title.into(),
+        ..plan
+    }));
+    let mut worker = setup.start();
+    worker.process.ready();
+    settle().await;
+    assert_eq!(worker.process.messages().len(), 0);
+    let events = worker.events().await;
+    let [
+        WorkerEvent::Result(WorkerResult::Failed {
+            error: Some(error), ..
+        }),
+        WorkerEvent::Exited { .. },
+    ] = events.as_slice()
+    else {
+        panic!("{} events", events.len());
+    };
+    assert_eq!(error.code, DomainErrorCode::Unsupported);
+    assert!(error.message.contains("too large"), "{}", error.message);
+}
+
 #[derive(Debug)]
 struct BrokenStore;
 
@@ -260,6 +296,21 @@ async fn a_worker_that_breaks_the_protocol_is_killed() {
         );
         assert_eq!(worker.process.signals.all(), [KillSignal::Kill]);
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_worker_that_breaks_its_link_is_killed() {
+    let setup = Setup::new();
+    let mut worker = setup.start();
+    worker.process.break_link();
+    assert_event!(
+        worker.events().await.last(),
+        WorkerEvent::Exited {
+            reason: WorkerExitReason::ProtocolError,
+            ..
+        }
+    );
+    assert_eq!(worker.process.signals.all(), [KillSignal::Kill]);
 }
 
 #[tokio::test(start_paused = true)]

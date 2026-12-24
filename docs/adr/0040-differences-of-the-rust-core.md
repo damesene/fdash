@@ -86,6 +86,12 @@ that is not in this list is a bug.
     blocking form of the plugin protocol would be about as large as the first.
 18. **The end of the server has a limit.** Requests that still run get 5 seconds, then they are cut off; Node
     waits for them, for a large download as long as it takes.
+19. **The link to a child is its stdin and stdout** in frames of our own (ADR-0014, amendment of 2026-12-24), not Node's
+    IPC channel and two more pipes. A child that writes anything else into it is ended with a protocol
+    error. What a worker or a plugin prints goes to the stderr of the server; in Node it goes to its stdout or stderr as
+    printed. At most 100 streamed answers of a plugin process are read at a time, a plugin process that goes on without its
+    link is killed after 2 s, and a job over 64 MiB fails before it starts; the Node core has none of these
+    limits.
 
 ## Alternatives considered
 

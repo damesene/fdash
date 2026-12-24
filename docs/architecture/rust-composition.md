@@ -43,6 +43,6 @@ The process then ends without waiting for threads that hang in a file call. A se
 
 ## Child processes
 
-A worker is this executable with `--fdash-job=<id>`, unless `FDASH_WORKER_ENTRY` names another one; a script runs
+How children are started and linked: [Rust processes](rust-processes.md). A worker is this executable with `--fdash-job=<id>`, unless `FDASH_WORKER_ENTRY` names another one; a script runs
 with Node, so each server runs with each worker. A worker inherits no environment, so it is told as
 `FDASH_NODE` which Node runs plugin sandboxes. The server looks that up in `PATH` once at its start.

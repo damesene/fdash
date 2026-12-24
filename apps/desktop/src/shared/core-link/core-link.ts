@@ -3,23 +3,22 @@ import {
   type DesktopLinkClientMessage,
   type DesktopLinkCoreMessage,
   DesktopLinkCoreMessageSchema,
-  FrameDecoder,
+  LINK_CREDIT_STEP_BYTES,
   LINK_TEXT_MAX_LENGTH,
+  LinkFrameDecoder,
   nextStreamId,
 } from "@fdash-app/contracts";
 import { CreditedIncomingStream } from "./incoming-stream.ts";
+import { LinkOutput } from "./link-output.ts";
 import { CreditedOutgoingStream, type OutgoingLinkStream } from "./outgoing-stream.ts";
 import { WindowTexts } from "./window-texts.ts";
 
-/** The app's ends of the link: the IPC channel of the core's process and its two byte pipes. */
+/** The app's ends of the link. */
 export interface CoreLinkEnds {
-  /** Sends one JSON message; nothing happens when the channel is closed. */
-  send(message: DesktopLinkClientMessage): void;
-  onMessage(listener: (message: unknown) => void): void;
-  onDisconnect(listener: () => void): void;
-  disconnect(): void;
-  readonly bytesOut: Writable;
-  readonly bytesIn: Readable;
+  /** The stdin of the core's process. */
+  readonly output: Writable;
+  /** Its stdout. */
+  readonly input: Readable;
 }
 
 /** What the link does not handle itself: the core's reports and the answers to scheme requests. */
@@ -37,31 +36,36 @@ export interface CoreLinkHandlers {
  * neither Electron nor how the core was started, so it runs in the main process or in a utility process.
  */
 export class CoreLink {
-  readonly #ends: CoreLinkEnds;
+  readonly #input: Readable;
+  readonly #output: LinkOutput;
   readonly #handlers: CoreLinkHandlers;
   readonly #windows = new Map<string, WindowTexts>();
   readonly #outgoing = new Map<number, CreditedOutgoingStream>();
   /** Streams until both their last frame came and a message claimed them. */
   readonly #incoming = new Map<number, IncomingEntry>();
+  /** The parts of a message that is not whole yet. */
+  #message: Uint8Array[] = [];
   #nextStream = 1;
   #closed = false;
 
   constructor(ends: CoreLinkEnds, handlers: CoreLinkHandlers) {
-    this.#ends = ends;
+    this.#input = ends.input;
+    this.#output = new LinkOutput(ends.output);
     this.#handlers = handlers;
-    const decoder = new FrameDecoder({
-      data: (id, bytes) => {
-        if (!this.#closed && !this.#entry(id).stream.push(bytes))
-          this.#close(`Stream ${id} exceeds its credit`);
-      },
+    const decoder = new LinkFrameDecoder({
+      message: (bytes, last) => this.#part(bytes, last),
+      data: (id, bytes) => this.#data(id, bytes),
       end: (id) => this.#lastFrame(id, (stream) => stream.end()),
       abort: (id) => this.#lastFrame(id, (stream) => stream.fail("The core failed the stream")),
+      // `stream.credit` is stricter, so the credit of the frames never holds up a stream to the core.
+      credit: () => undefined,
+      close: () => this.#close(),
       invalid: (reason) => this.#close(reason),
     });
-    ends.bytesIn.on("data", (chunk: Buffer) => decoder.push(chunk));
-    for (const pipe of [ends.bytesIn, ends.bytesOut]) pipe.on("error", () => this.#close());
-    ends.onMessage((message) => this.#receive(message));
-    ends.onDisconnect(() => this.#close());
+    ends.input.on("data", (chunk: Buffer) => decoder.push(chunk));
+    for (const event of ["end", "close", "error"]) ends.input.on(event, () => this.#close());
+    // The core went away; the input tells when, after the last the core sent.
+    ends.output.on("error", () => undefined);
   }
 
   /** Sends a message that is neither about a window nor about a stream of this link. */
@@ -103,7 +107,7 @@ export class CoreLink {
     this.#nextStream = nextStreamId(id);
     const stream = new CreditedOutgoingStream(
       id,
-      (header, payload) => this.#frame(header, payload),
+      (kind, payload) => this.#frame(kind, id, payload),
       () => this.#outgoing.delete(id),
     );
     if (this.#closed) stream.unwanted();
@@ -125,17 +129,41 @@ export class CoreLink {
   }
 
   #send(message: DesktopLinkClientMessage): void {
-    if (!this.#closed) this.#ends.send(message);
+    if (!this.#closed) this.#output.message(message);
   }
 
-  #frame(header: Uint8Array, payload?: Uint8Array): void {
+  #frame(kind: number, stream: number, payload?: Uint8Array): void {
+    if (!this.#closed) this.#output.frame(kind, stream, payload);
+  }
+
+  #part(bytes: Uint8Array, last: boolean): void {
     if (this.#closed) return;
-    const { bytesOut } = this.#ends;
-    // One vectored write: written apart, the header costs a system call of its own.
-    bytesOut.cork();
-    bytesOut.write(header);
-    if (payload !== undefined) bytesOut.write(payload);
-    bytesOut.uncork();
+    this.#message.push(bytes);
+    if (!last) return;
+    const whole = Buffer.concat(this.#message);
+    this.#message = [];
+    let message: unknown;
+    try {
+      message = JSON.parse(UTF8.decode(whole));
+    } catch {
+      this.#close("The core sent a message that is not JSON in UTF-8");
+      return;
+    }
+    this.#receive(message);
+  }
+
+  #data(id: number, bytes: Uint8Array): void {
+    if (this.#closed) return;
+    const entry = this.#entry(id);
+    if (!entry.stream.push(bytes)) {
+      this.#close(`Stream ${id} exceeds its credit`);
+      return;
+    }
+    // The frames have credit too, given on arrival: `stream.credit` already limits what is unread.
+    entry.arrived += bytes.length;
+    if (entry.arrived < LINK_CREDIT_STEP_BYTES) return;
+    this.#output.credit(id, entry.arrived);
+    entry.arrived = 0;
   }
 
   #receive(data: unknown): void {
@@ -179,7 +207,7 @@ export class CoreLink {
         onCredit: (bytes) => this.#send({ type: "stream.credit", stream: id, bytes }),
         onCancel: () => this.#send({ type: "stream.cancel", stream: id }),
       });
-      entry = { stream, claimed: false, finished: false };
+      entry = { stream, claimed: false, finished: false, arrived: 0 };
       if (this.#closed) stream.fail(LINK_ENDED);
       else this.#incoming.set(id, entry);
     }
@@ -207,17 +235,19 @@ export class CoreLink {
     this.#outgoing.clear();
     this.#incoming.clear();
     this.#windows.clear();
-    this.#ends.bytesOut.end();
-    this.#ends.bytesIn.destroy();
-    this.#ends.disconnect();
+    this.#output.close();
+    this.#input.destroy();
     this.#handlers.onClosed(problem);
   }
 }
 
 const LINK_ENDED = "The link to the core has ended";
+const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 interface IncomingEntry {
   readonly stream: CreditedIncomingStream;
   claimed: boolean;
   finished: boolean;
+  /** Bytes that arrived since the last credit of the frames. */
+  arrived: number;
 }

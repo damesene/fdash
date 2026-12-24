@@ -13,14 +13,13 @@ use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_os::process::{self, Child, ChildSpec, Signal};
 
 use super::child_environment::child_environment;
-use super::incoming_streams::UnreadLimit;
 use super::node_program::node_args;
 use super::signal_name::signal_name;
 use super::stream_transport::StreamTransport;
 
 const WAITER_STACK_BYTES: usize = 128 * 1024;
 
-/// Starts Node modules and executables and connects them as `child_process.fork` would (ADR-0014).
+/// Starts Node modules and executables and connects them through their stdin and stdout (ADR-0014).
 /// On Linux a child gets a new process group, so that the whole group can be signalled; on Windows it
 /// gets a job object, which also ends it with this process. Elsewhere children are not tied to the
 /// parent's life by the system; they must exit when the link disconnects.
@@ -73,16 +72,15 @@ impl ProcessLauncher for ChildProcessLauncher {
 fn start(spec: &ChildSpec) -> io::Result<StartedProcess> {
     let (child, ends) = process::spawn(spec)?;
     let child = Arc::new(child);
-    let connected =
-        StreamTransport::start(ends, UnreadLimit::Shared).and_then(|(transport, events)| {
-            let transport = Arc::new(transport);
-            let (waited, told) = (Arc::clone(&child), Arc::clone(&transport));
-            thread::Builder::new()
-                .name("process-exit".to_owned())
-                .stack_size(WAITER_STACK_BYTES)
-                .spawn(move || told.peer_exited(exit_status(&waited.wait())))?;
-            Ok((transport, events))
-        });
+    let connected = StreamTransport::start(ends).and_then(|(transport, events)| {
+        let transport = Arc::new(transport);
+        let (waited, told) = (Arc::clone(&child), Arc::clone(&transport));
+        thread::Builder::new()
+            .name("process-exit".to_owned())
+            .stack_size(WAITER_STACK_BYTES)
+            .spawn(move || told.peer_exited(exit_status(&waited.wait())))?;
+        Ok((transport, events))
+    });
     match connected {
         Ok((transport, events)) => Ok(StartedProcess {
             process: Arc::new(ChildProcess { child, transport }),

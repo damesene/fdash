@@ -54,22 +54,22 @@ Why not B, although it is the cheapest to write:
 `apps/desktop/src/main/core/core-process.ts` keeps its rules and its interface (`start`, `connectWindow`, `fetch`,
 `stop`); behind it `spawn` replaces `utilityProcess.fork`.
 
-**Start.** `spawn(<resources>/core/fdash-server, ["desktop"], { stdio: ["ignore", "pipe", "pipe", "ipc",
-"pipe", "pipe"], windowsHide: true })`, an explicit environment, no shell.
+**Start.** `spawn(<resources>/core/fdash-server, ["desktop"], { stdio: ["pipe", "pipe", "pipe"],
+windowsHide: true })`, an explicit environment, no shell. The link is stdin and stdout (ADR-0014, amendment of
+2026-12-24); the trials below still used Node's IPC channel and two more pipes.
 
 1. The first message on the link is `start`: state folder, app folder, version, the Node executable for
    plugin hosts and the home folder for the first `fdash.yaml`. It is not on the command line, where other
    users could read the paths.
 2. The core writes `fdash.yaml` when there is none (as `desktop-config.ts` does), starts, and answers `ready`
    with its version or `failed` with the text for the error box. The limit stays 60 s.
-3. Standard output and error go into the app's log as today. The Rust core writes one JSON object
-   per line in the same form; the two lines the e2e test looks for stay the same.
+3. Its standard error goes into the app's log. The Rust core writes one JSON object
+   per line in the form of today; the two lines the e2e test looks for stay the same.
 
 The new mode `Desktop` in `rust/crates/server/src/mode.rs` is chosen by the first argument. Without a link
 in its environment it ends with an explanation instead of waiting for ever.
 
-**End.** `shutdown`, then up to 10 s, then `kill`, as today. The core removes the link's variables
-(`NODE_CHANNEL_FD` and its companions) from what its children get.
+**End.** `shutdown`, then up to 10 s, then `kill`, as today.
 
 **The app dies.** The link closes and the core ends itself and its children, the same way workers do today. On
 Windows each child is also in a job object of the core (ADR-0040, 4). The core itself is a child of
@@ -84,13 +84,13 @@ channel when the new core is ready.
 ## 4. How windows talk to the core
 
 ```
-renderer ──MessagePort──▶ main process (CoreLink) ──IPC channel: JSON──▶ fdash-server desktop
-         ──fdash: request─▶ protocol.handle ─────────fd 4 and 5: frames─▶   ├─▶ workers (same executable)
-                                                                            └─▶ plugin hosts (Electron as Node)
+renderer ──MessagePort──▶ main process (CoreLink) ──stdin, stdout: frames──▶ fdash-server desktop
+         ──fdash: request─▶ protocol.handle ───────────────────────────────────▶   ├─▶ workers (same executable)
+                                                                                 └─▶ plugin hosts (the app's own Node)
 ```
 
 `CoreLink` is the app's end of the link: a small class over the framing of
-`packages/contracts/src/ipc/framing.ts`. It cannot be the one of `adapters-node`, which the
+`packages/contracts/src/ipc/link-frames.ts`. It cannot be the one of `adapters-node`, which the
 app must not import.
 
 The messages are zod schemas in `packages/contracts/src/ipc/desktop-link.ts`; the schemas of the window's channel do
@@ -170,17 +170,15 @@ from a port to the page, so nothing gets longer here.
   requests is a translation of `app-request-guard.ts` (CSRF header, origin `fdash://app`), not D's
   `OriginGuard`, whose rules are for hosts.
 
-**One slow reader must not stop the others.** The link has one receive buffer of 8 MiB for all streams of a
-direction, and stops reading the whole pipe when it is full. That is right between a server and a worker, but
-here a paused video or download would stop every thumbnail. So each stream gets a credit window
+**One slow reader must not stop the others.** A paused video or download must not stop a thumbnail. So each stream gets a credit window
 as large as the ports have today, 1 MiB (4 frames of 256 KiB), then the sender waits for `stream.credit`. Credit counts
 bytes, not frames as on the ports, because a pipe hands frames over in pieces. A side that sends more than its credit
 breaks the protocol, which ends the link.
 
-Eight stopped streams would still fill the 8 MiB and stop the pipe. On this link the limit over all streams is
-therefore switched off, since credit already bounds each one, and the number of open scheme requests is
-limited instead: one constant, `MAX_OPEN_SCHEME_REQUESTS`, 64 to begin with, that is at most 64 MiB in the
-worst case; more requests wait. In Rust this is `UnreadLimit::PerStream`; every other link keeps `Shared`.
+The number of open scheme requests is limited too: one constant, `MAX_OPEN_SCHEME_REQUESTS`, 64 to begin with, that is at
+most 64 MiB in the worst case; more requests wait. Since 2026-12-24 the frames of every link have credit of their own, 2 MiB
+for a stream. `stream.credit` is stricter, so that one never holds anything up here. It could take its place, which
+would save the message; that is left for later, because it changes the messages.
 
 A page that goes away cancels its request; the main process sends `stream.cancel`, and the core drops the
 stream and closes the file. A core that dies ends all open responses with an error.
@@ -204,6 +202,7 @@ stream and closes the file. A core that dies ends all open responses with an err
   - **A program that connects between the two steps** gets a pipe that libuv gives up at once: `spawn` fails with
     `EBUSY` and no child starts. A tight loop managed that in 19 of 328 starts, never saw a byte, and
     never got into a running link (19 opened pipes, 19 failed starts).
+  - The attempts were made on five pipes; now there are three (stdin, stdout, stderr), made by the same code.
   - So `CoreProcess` must treat `EBUSY` from `spawn` as a reason to try again, a few times, instead of showing the error box.
     Workers and plugin hosts of the Node core are started through the same libuv code, so this is not new to fdash.
   - Not tried, only concluded from the source: the same attempts by another user of the machine and over the network.

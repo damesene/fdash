@@ -1,6 +1,7 @@
 //! Start, handshake, crash and stop of plugin hosts.
 
 use std::sync::atomic::Ordering;
+use std::time::Duration;
 
 use fdash_application::plugins::PluginRuntime;
 use fdash_application::ports::{
@@ -155,6 +156,47 @@ async fn a_crash_fails_the_running_call_and_is_told_once() {
     assert_eq!(hosts.events().await, expected);
     assert_eq!(reason(hosts.command("echo.hi").await), "stopped");
     assert_eq!(hosts.pool.memory_usage("echo").await, None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_that_goes_on_without_its_link_is_killed_after_a_moment() {
+    let hosts = Hosts::new();
+    hosts.pool.activate(&echo()).await.expect("it starts");
+    let host = hosts.host();
+    host.close_link();
+    settle().await;
+    advance(Duration::from_millis(1_999)).await;
+    assert_eq!(host.signals.len(), 0);
+    advance(Duration::from_millis(1)).await;
+    assert_eq!(host.signals.all(), [KillSignal::Kill]);
+    let events = hosts.events().await;
+    let [
+        PluginHostEvent::Log {
+            level: LogLevel::Error,
+            ..
+        },
+        ended,
+    ] = events.as_slice()
+    else {
+        panic!("{events:?}");
+    };
+    assert_eq!(*ended, exited("echo", PluginHostExitReason::Crashed));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_host_that_was_asked_to_stop_is_ended_by_the_rules_of_the_stop() {
+    let hosts = Hosts::new();
+    hosts.pool.activate(&echo()).await.expect("it starts");
+    let host = hosts.host();
+    host.obedient.store(false, Ordering::SeqCst);
+    let released = async {
+        settle().await;
+        advance(seconds(2)).await;
+        assert_eq!(host.signals.all(), [KillSignal::Term]);
+    };
+    tokio::join!(hosts.pool.release("echo"), released);
+    let expected = [exited("echo", PluginHostExitReason::Stopped)];
+    assert_eq!(hosts.events().await, expected);
 }
 
 #[tokio::test(start_paused = true)]

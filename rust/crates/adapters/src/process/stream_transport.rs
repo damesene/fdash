@@ -1,6 +1,6 @@
-//! Counterpart of `packages/adapters-node/src/process/stream-transport.ts`.
+//! Counterpart of `packages/adapters-node/src/process/framed-transport.ts`.
 //!
-//! The pipes of a link block, so each has a thread of its own: two read, two write. The same code
+//! The pipes of a link block, so each has a thread of its own: one reads, one writes. The same code
 //! serves the server and the worker, whose job threads wait blocking. Only what is named after waiting waits
 //! in the caller's thread.
 
@@ -9,71 +9,46 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use std::{io, thread};
 
-use bytes::{Bytes, BytesMut};
-use fdash_application::ports::{LinkEvent, LinkEvents, OutgoingStream, StreamError};
-use fdash_contracts::{FrameDecoder, FrameEvent, next_stream_id};
+use fdash_application::ports::{ExitStatus, LinkEvent, LinkEvents, OutgoingStream, StreamError};
+use fdash_contracts::{LINK_WINDOW_BYTES, LinkFrameDecoder, LinkFrameEvent, next_stream_id};
 use fdash_json::Json;
-use fdash_os::process::{Channel, LinkEnds, PipeEnd};
+use fdash_os::process::{LinkEnds, PipeEnd};
 use tokio::sync::mpsc;
 
-use super::incoming_streams::{IncomingStreams, TooManyUnread, UnreadLimit};
-use super::internal_message::is_internal;
-use super::message_queue::{MessageQueue, MessagesEnd};
-use super::outgoing_stream::{ByteCommand, Outgoing};
+use super::incoming_streams::{IncomingStreams, TooMuch};
+use super::link_reader::{Chunk, LinkReader};
+use super::link_writer::{LinkWriter, is_too_long};
+use super::outgoing_stream::Outgoing;
+use super::stream_window::Windows;
 
-/// How long the incoming bytes of a peer that went away may take to end (see [`Shared::peer_gone`]).
+/// How long the link of a process that has ended may take to end (see [`StreamTransport::peer_exited`]).
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
-/// Most bytes one read asks for. The socket pairs of Linux hold about 200 KiB; a named pipe of
-/// Windows can hand over a whole frame with its header.
-const READ_BYTES: usize = if cfg!(windows) {
-    (1 << 20) + 8
-} else {
-    256 * 1024
-};
-/// Bytes of one allocation, which several reads fill.
-const SLAB_BYTES: usize = if cfg!(windows) {
-    4 * READ_BYTES
-} else {
-    2 << 20
-};
 /// A payload up to this length leaves in one write with its header.
 const JOINED_BYTES: usize = 64 * 1024;
-/// The stacks of the threads. A thread that reads messages parses them, nested up to a limit.
+/// The stacks of the threads. The one that reads parses messages, nested up to a limit.
 const STACK_BYTES: usize = 1 << 20;
-
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Phase {
-    #[default]
-    Open,
-    /// The peer's messages have ended; its bytes may still be on the way in.
-    PeerGone,
-    /// The link is gone, and its user was told.
-    Disconnected,
-}
 
 #[derive(Debug, Default)]
 struct State {
-    phase: Phase,
-    input_ended: bool,
-    /// The threads that write have ended, so everything sent is with the peer or lost.
-    messages_written: bool,
-    bytes_written: bool,
+    /// The link is gone, and its user was told.
+    disconnected: bool,
+    /// The thread that writes has ended, so everything sent is with the peer or lost.
+    written: bool,
 }
 
 #[derive(Debug)]
 struct Shared {
     state: Mutex<State>,
     changed: Condvar,
-    channel: Channel,
-    bytes_in: PipeEnd,
-    bytes_out: PipeEnd,
+    from_peer: PipeEnd,
+    to_peer: PipeEnd,
     incoming: IncomingStreams,
+    windows: Arc<Windows>,
+    writer: Arc<LinkWriter>,
     events: mpsc::UnboundedSender<LinkEvent>,
-    messages: MessageQueue,
-    bytes: mpsc::UnboundedSender<ByteCommand>,
 }
 
-/// One side of a link: JSON messages over Node's channel, frames over two byte pipes (ADR-0014).
+/// One side of a link: messages and byte streams in the frames of `link-frames.ts` (ADR-0014).
 #[derive(Debug)]
 pub(super) struct StreamTransport {
     shared: Arc<Shared>,
@@ -82,31 +57,26 @@ pub(super) struct StreamTransport {
 
 impl StreamTransport {
     /// Starts serving a link. What arrives waits in the events.
-    pub(super) fn start(ends: LinkEnds, unread: UnreadLimit) -> io::Result<(Self, LinkEvents)> {
+    pub(super) fn start(ends: LinkEnds) -> io::Result<(Self, LinkEvents)> {
         let (events, received) = mpsc::unbounded_channel();
-        let (bytes, byte_commands) = mpsc::unbounded_channel();
+        let writer = Arc::<LinkWriter>::default();
         let shared = Arc::new(Shared {
             state: Mutex::default(),
             changed: Condvar::new(),
-            channel: ends.messages,
-            bytes_in: ends.bytes_in,
-            bytes_out: ends.bytes_out,
-            incoming: IncomingStreams::new(unread),
+            from_peer: ends.from_peer,
+            to_peer: ends.to_peer,
+            incoming: IncomingStreams::new(Arc::clone(&writer)),
+            windows: Arc::new(Windows::new(LINK_WINDOW_BYTES)),
+            writer,
             events,
-            messages: MessageQueue::default(),
-            bytes,
         });
         let transport = Self {
             shared: Arc::clone(&shared),
             next_id: AtomicU32::new(1),
         };
         let started = [
-            serve("link-out", &shared, Shared::write_messages),
-            serve("link-bytes-out", &shared, |link| {
-                link.write_bytes(byte_commands);
-            }),
-            serve("link-bytes-in", &shared, Shared::read_bytes),
-            serve("link-in", &shared, Shared::read_messages),
+            serve("link-out", &shared, Shared::write),
+            serve("link-in", &shared, Shared::read),
         ];
         for thread in started {
             if let Err(error) = thread {
@@ -118,19 +88,24 @@ impl StreamTransport {
     }
 
     pub(super) fn send(&self, message: String) -> bool {
-        let phase = self.shared.lock().phase;
-        phase == Phase::Open && self.shared.messages.send(message)
+        if is_too_long(&message) {
+            // The other side waits for it, so the link is of no use without it.
+            let reason = format!("A message of {} bytes is too long to send", message.len());
+            self.shared.fail(reason);
+            return false;
+        }
+        self.shared.writer.send(message).is_ok()
     }
 
     pub(super) fn wait_until_sent(&self) -> bool {
         let Shared {
-            messages, channel, ..
+            writer, to_peer, ..
         } = &*self.shared;
-        messages.write_sent(|message| channel.write(message))
+        writer.write_sent(|header, payload| write_frame(to_peer, header, payload))
     }
 
     pub(super) fn waiting_bytes(&self) -> usize {
-        self.shared.messages.waiting_bytes()
+        self.shared.writer.waiting_bytes()
     }
 
     pub(super) fn open_stream(&self) -> Box<dyn OutgoingStream> {
@@ -139,38 +114,25 @@ impl StreamTransport {
             .next_id
             .try_update(Ordering::Relaxed, Ordering::Relaxed, next)
             .unwrap_or_else(|id| id);
-        Box::new(Outgoing::new(id, self.shared.bytes.clone()))
+        let window = self.shared.windows.open(id);
+        Box::new(Outgoing::new(id, Arc::clone(&self.shared.writer), window))
     }
 
     pub(super) fn close(&self) {
         self.shared.close();
     }
 
-    /// Closes the link as [`StreamTransport::close`] does, but its channel only once the peer has read
-    /// everything.
-    pub(super) fn finish(&self) {
-        // Before the `Close` of closing the link.
-        self.shared.messages.finish();
-        self.shared.close();
-    }
-
     /// Waits until everything that was sent before the link was closed is with the peer. False after
     /// `limit`.
     pub(super) fn wait_until_written(&self, limit: Duration) -> bool {
-        self.shared
-            .wait(limit, |state| state.messages_written && state.bytes_written)
+        self.shared.wait(limit, |state| state.written)
     }
 
     /// Reports the end of the peer's process, after what it sent before.
-    pub(super) fn peer_exited(&self, status: fdash_application::ports::ExitStatus) {
-        self.shared.incoming.peer_gone();
-        if !self
-            .shared
-            .wait(DRAIN_TIMEOUT, |state| state.phase == Phase::Disconnected)
-        {
+    pub(super) fn peer_exited(&self, status: ExitStatus) {
+        if !self.shared.wait(DRAIN_TIMEOUT, |state| state.disconnected) {
             // Something the process started holds the link open.
-            self.shared.channel.close();
-            self.shared.disconnect();
+            self.shared.close();
         }
         self.shared.tell(LinkEvent::Exited(status));
     }
@@ -189,14 +151,23 @@ fn serve(
         .map(drop)
 }
 
+fn write_frame(pipe: &PipeEnd, header: &[u8], payload: &[u8]) -> io::Result<()> {
+    // A header alone would cost its own system call and wake the reader for a few bytes.
+    let (first, rest) = payload.split_at(payload.len().min(JOINED_BYTES));
+    pipe.write_all(&[header, first].concat())?;
+    pipe.write_all(rest)
+}
+
+fn problem(refused: TooMuch, stream: u32) -> String {
+    match refused {
+        TooMuch::OnStream => format!("Stream {stream} exceeds its credit"),
+        TooMuch::OnLink => "Too much of its streams is unread".to_owned(),
+    }
+}
+
 impl Shared {
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn change(&self, change: impl FnOnce(&mut State)) {
-        change(&mut self.lock());
-        self.changed.notify_all();
     }
 
     fn wait(&self, limit: Duration, done: impl Fn(&State) -> bool) -> bool {
@@ -213,143 +184,125 @@ impl Shared {
         let _unheard = self.events.send(event);
     }
 
-    fn close(&self) {
-        // Behind everything that was sent.
-        self.messages.close();
-        self.disconnect();
-    }
-
-    fn disconnect(&self) {
-        // All of it under the lock: who sees the phase finds the event sent.
+    /// Ends the link behind everything that was sent. The first call says why.
+    fn end(&self, problem: Option<String>) {
+        self.writer.close();
+        // All of it under the lock: who sees the state finds the events sent.
         let mut state = self.lock();
-        if state.phase == Phase::Disconnected {
+        if state.disconnected {
             return;
         }
-        state.phase = Phase::Disconnected;
-        // The peer may wait for our bytes, which only their end ends.
-        let _ended = self.bytes.send(ByteCommand::Close);
-        self.bytes_in.close();
+        state.disconnected = true;
+        self.from_peer.close();
         self.incoming.disconnect();
+        self.windows.close();
+        if let Some(problem) = problem {
+            self.tell(LinkEvent::Invalid(problem));
+        }
         self.tell(LinkEvent::Disconnected);
         self.changed.notify_all();
     }
 
-    /// The peer's messages have ended (it exited or closed the link). They and the bytes travel on
-    /// independent pipes, so frames the peer wrote before it went may still be unread: the link ends
-    /// only when the incoming bytes have ended too, and every stream that completed before still
-    /// completes. Nothing is sent any more. Bytes that do not end (something the peer started holds the pipe
-    /// open) end the link after [`DRAIN_TIMEOUT`].
-    fn peer_gone(&self) {
-        self.change(|state| state.phase = state.phase.max(Phase::PeerGone));
-        self.incoming.peer_gone();
-        let _ended = self.bytes.send(ByteCommand::Close);
-        self.wait(DRAIN_TIMEOUT, |state| {
-            state.input_ended || state.phase == Phase::Disconnected
-        });
-        self.disconnect();
-        // The thread that writes messages ends as well.
-        self.messages.close();
+    fn close(&self) {
+        self.end(None);
     }
 
-    fn read_messages(&self) {
-        let mut reader = self.channel.reader();
-        while let Ok(Some(text)) = reader.read_message() {
-            let message = str::from_utf8(&text).ok().map(Json::parse);
-            match message {
-                Some(Ok(message)) if is_internal(&message) => {}
-                Some(Ok(message)) => {
-                    if self.lock().phase != Phase::Disconnected {
-                        self.tell(LinkEvent::Message(message));
-                    }
-                }
-                // Not messages: the peer is broken, so the link ends.
-                Some(Err(_)) | None => {
-                    self.close();
-                    break;
-                }
+    /// The peer, or this side, broke the rules of the link.
+    fn fail(&self, problem: String) {
+        self.end(Some(problem));
+    }
+
+    fn write(&self) {
+        self.writer
+            .write_until_closed(|header, payload| write_frame(&self.to_peer, header, payload));
+        // When a write has failed, the peer went away. The thread that reads sees that too, after the
+        // last that the peer sent.
+        self.to_peer.close();
+        self.lock().written = true;
+        self.changed.notify_all();
+    }
+
+    fn read(&self) {
+        let mut reader = LinkReader::default();
+        let mut decoder = LinkFrameDecoder::default();
+        let mut message = Vec::new();
+        while let Some(chunk) = reader.read(&self.from_peer) {
+            if let Err(problem) = self.receive(&mut decoder, &chunk, &mut message) {
+                self.fail(problem);
+                return;
             }
         }
-        self.peer_gone();
+        // The peer sends nothing more, or this side has closed the link.
+        self.close();
     }
 
-    fn write_messages(&self) {
-        let write = |message: &str| self.channel.write(message);
-        if self.messages.write_until_end(write) == MessagesEnd::Finish {
-            self.channel.wait_until_read();
-        }
-        self.channel.close();
-        self.change(|state| state.messages_written = true);
-    }
-
-    fn write_bytes(&self, mut commands: mpsc::UnboundedReceiver<ByteCommand>) {
-        while let Some(ByteCommand::Frame {
-            header,
-            payload,
-            written,
-        }) = commands.blocking_recv()
-        {
-            if self.write_frame(header, &payload).is_err() {
-                // The peer went away: its messages tell when the link ends, and may still hold the last.
-                break;
-            }
-            // The stream may be gone already.
-            let _unheard = written.send(());
-        }
-        self.bytes_out.close();
-        self.change(|state| state.bytes_written = true);
-    }
-
-    fn write_frame(&self, header: [u8; 8], payload: &[u8]) -> io::Result<()> {
-        // A header alone would cost its own system call and wake the reader for eight bytes.
-        let (first, rest) = payload.split_at(payload.len().min(JOINED_BYTES));
-        self.bytes_out.write_all(&[&header, first].concat())?;
-        self.bytes_out.write_all(rest)
-    }
-
-    fn read_bytes(&self) {
-        let mut decoder = FrameDecoder::default();
-        let mut slab = BytesMut::new();
-        loop {
-            if slab.len() < READ_BYTES {
-                slab = BytesMut::zeroed(SLAB_BYTES);
-            }
-            let space = slab.get_mut(..READ_BYTES).unwrap_or_default();
-            let Ok(read @ 1..) = self.bytes_in.read(space) else {
-                break;
-            };
-            let chunk = slab.split_to(read).freeze();
-            if !self.receive(&mut decoder, &chunk) {
-                // The peer is broken, so the link ends.
-                self.close();
-                break;
-            }
-            self.incoming.wait_for_readers();
-        }
-        self.change(|state| state.input_ended = true);
-    }
-
-    /// Payloads are handed on as views of `chunk`. False when the bytes are not frames or
-    /// more than the peer may send.
-    fn receive(&self, decoder: &mut FrameDecoder, chunk: &Bytes) -> bool {
-        let mut rest: &[u8] = chunk;
+    /// Hands on what is in `chunk`; `message` holds the parts of a message that is not whole. The error says
+    /// how the peer broke the rules.
+    fn receive(
+        &self,
+        decoder: &mut LinkFrameDecoder,
+        chunk: &Chunk<'_>,
+        message: &mut Vec<u8>,
+    ) -> Result<(), String> {
+        let mut rest = chunk.bytes();
         while let Some(event) = decoder.next(&mut rest) {
             let opened = match event {
-                FrameEvent::Data { stream_id, bytes } => {
-                    match self.incoming.data(stream_id, chunk.slice_ref(bytes)) {
-                        Ok(opened) => opened,
-                        Err(TooManyUnread) => return false,
+                LinkFrameEvent::Message { bytes, last } => {
+                    if last && message.is_empty() {
+                        self.message(bytes)?;
+                    } else {
+                        message.extend_from_slice(bytes);
+                        if last {
+                            // Its memory is given free too: most messages are short.
+                            self.message(&std::mem::take(message))?;
+                        }
                     }
+                    None
                 }
-                FrameEvent::End { stream_id } => self.incoming.finish(stream_id, None),
-                FrameEvent::Abort { stream_id } => {
-                    self.incoming.finish(stream_id, Some(StreamError::Aborted))
+                LinkFrameEvent::Data { stream, bytes } => self
+                    .incoming
+                    .data(stream, chunk.keep(bytes))
+                    .map_err(|refused| problem(refused, stream))?,
+                LinkFrameEvent::End { stream } => self
+                    .incoming
+                    .finish(stream, None)
+                    .map_err(|refused| problem(refused, stream))?,
+                LinkFrameEvent::Abort { stream } => self
+                    .incoming
+                    .finish(stream, Some(StreamError::Aborted))
+                    .map_err(|refused| problem(refused, stream))?,
+                LinkFrameEvent::Credit { stream, bytes } => {
+                    // The stream may have ended meanwhile.
+                    if let Some(window) = self.windows.get(stream) {
+                        window.grant(bytes.into());
+                    }
+                    None
                 }
-                FrameEvent::Invalid { .. } => return false,
+                LinkFrameEvent::Close => {
+                    self.close();
+                    None
+                }
+                LinkFrameEvent::Invalid { reason } => return Err(reason),
             };
             if let Some(stream) = opened {
-                self.tell(LinkEvent::Stream(stream));
+                self.arrived(LinkEvent::Stream(stream));
             }
         }
-        true
+        Ok(())
+    }
+
+    fn message(&self, text: &[u8]) -> Result<(), String> {
+        let text = str::from_utf8(text).map_err(|_| "A message that is not UTF-8")?;
+        let message = Json::parse(text).map_err(|_| "A message that is not JSON")?;
+        self.arrived(LinkEvent::Message(message));
+        Ok(())
+    }
+
+    /// Nothing arrives after the end of the link.
+    fn arrived(&self, event: LinkEvent) {
+        let state = self.lock();
+        if !state.disconnected {
+            self.tell(event);
+        }
     }
 }

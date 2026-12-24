@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { CoreLink } from "../../../../../apps/desktop/dist/shared/core-link/core-link.js";
 
 const child = spawn(process.argv[2], [], {
-  stdio: ["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"],
+  stdio: ["pipe", "pipe", "inherit"],
 });
 setTimeout(() => child.kill("SIGKILL"), 30_000).unref();
 const exit = new Promise((resolve) => child.on("exit", (code, signal) => resolve({ code, signal })));
@@ -12,14 +12,7 @@ const seen = { closed: [] };
 const heads = new Map();
 let ready;
 const link = new CoreLink(
-  {
-    send: (message) => child.connected && child.send(message),
-    onMessage: (listener) => child.on("message", listener),
-    onDisconnect: (listener) => child.on("disconnect", listener),
-    disconnect: () => child.connected && child.disconnect(),
-    bytesOut: child.stdio[4],
-    bytesIn: child.stdio[5],
-  },
+  { output: child.stdin, input: child.stdout },
   {
     onReport: (report) =>
       report.type === "scheme.head" ? heads.get(report.id)(link.claimStream(report.body)) : ready(report),

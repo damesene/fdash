@@ -145,6 +145,7 @@ pub fn run_worker(
                 worker.context.streams.offer(stream);
                 ControlFlow::Continue(())
             }
+            Some(LinkEvent::Invalid(_)) => ControlFlow::Break(WorkerExit::ProtocolError),
             // Closed by the job after its result, or by the supervisor.
             Some(LinkEvent::Disconnected | LinkEvent::Exited(_)) | None => {
                 ControlFlow::Break(WorkerExit::Completed)

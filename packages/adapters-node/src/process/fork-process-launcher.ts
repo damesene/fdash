@@ -4,6 +4,7 @@ import type {
   ExitListener,
   IncomingBinaryStream,
   ManagedProcess,
+  MessageTransport,
   OutgoingBinaryStream,
   ProcessLauncher,
   ProcessPermissions,
@@ -11,10 +12,13 @@ import type {
 } from "@fdash-app/application";
 import { CHILD_BINARY_IN_FD, CHILD_BINARY_OUT_FD } from "./binary-fds.ts";
 import { childEnvironment, parentEnvironment } from "./child-environment.ts";
+import { FramedTransport } from "./framed-transport.ts";
 import { StreamTransport } from "./stream-transport.ts";
 
-/** Input ignored, output and errors shared, then the message channel and the two byte pipes. */
-const STDIO: StdioOptions = ["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"];
+/** For a Node child: input ignored, output and errors shared, then the message channel and the two byte pipes. */
+const FORK_STDIO: StdioOptions = ["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"];
+/** For a program: the link is its input and output, its errors are shared. */
+const LINK_STDIO: StdioOptions = ["pipe", "pipe", "inherit"];
 const NODE_MODULE = /\.[cm]?[jt]s$/;
 
 /**
@@ -33,9 +37,9 @@ const LAST_MESSAGES_TIMEOUT_MS = 2_000;
  * lifetime by the OS; they must exit when the link disconnects (`connectToParent`). The child's
  * environment is the spec's (plus the OS variables Windows needs, {@link childEnvironment}).
  *
- * An entry that is not a JavaScript or TypeScript module is an executable that speaks the same link
- * (the worker of the Rust core, docs/progress/rust-plan.md section 5): it is started as it is, with
- * `runtimeArgs` before `args`.
+ * An entry that is not a JavaScript or TypeScript module is an executable (the worker of the Rust core,
+ * docs/progress/rust-plan.md section 5). It is started as it is, with `runtimeArgs` before `args`, and its link
+ * is its stdin and stdout ({@link FramedTransport}).
  */
 export class ForkProcessLauncher implements ProcessLauncher {
   readonly #platform: NodeJS.Platform;
@@ -58,19 +62,25 @@ export class ForkProcessLauncher implements ProcessLauncher {
       windowsHide: true,
       env: childEnvironment(spec.env, this.#platform, this.#systemEnv),
     } satisfies CommonOptions & { detached: boolean };
-    return new ForkedProcess(startChild(spec, options), ownGroup);
+    const { child, link } = startChild(spec, options);
+    return new ChildOfLauncher(child, link, ownGroup);
   }
 }
 
-function startChild(spec: ProcessSpec, options: CommonOptions & { detached: boolean }): ChildProcess {
+function startChild(
+  spec: ProcessSpec,
+  options: CommonOptions & { detached: boolean },
+): { readonly child: ChildProcess; readonly link: ChildLink } {
   const args = [...(spec.args ?? [])];
   const runtimeArgs = [...(spec.runtimeArgs ?? [])];
   if (NODE_MODULE.test(spec.entry)) {
     const execArgv = [...runtimeArgs, ...permissionArgs(spec.permissions)];
-    return fork(spec.entry, args, { ...options, execArgv, serialization: "json", stdio: STDIO });
+    const child = fork(spec.entry, args, { ...options, execArgv, serialization: "json", stdio: FORK_STDIO });
+    return { child, link: forkLink(child) };
   }
   if (spec.permissions !== undefined) throw new Error("Only a Node module runs under the permission model");
-  return spawn(spec.entry, [...runtimeArgs, ...args], { ...options, serialization: "json", stdio: STDIO });
+  const child = spawn(spec.entry, [...runtimeArgs, ...args], { ...options, stdio: LINK_STDIO });
+  return { child, link: stdioLink(child) };
 }
 
 /**
@@ -94,39 +104,77 @@ export function permissionArgs(permissions: ProcessPermissions | undefined): str
   ];
 }
 
-class ForkedProcess implements ManagedProcess {
+/** The link of a child, and what tells whether something more may come after its exit. */
+interface ChildLink {
+  readonly transport: MessageTransport;
+  isOpen(): boolean;
+  onMessage(listener: () => void): void;
+  onEnded(listener: () => void): void;
+}
+
+function forkLink(child: ChildProcess): ChildLink {
+  const pipes: readonly unknown[] = child.stdio;
+  const transport = new StreamTransport(
+    {
+      send: (message) =>
+        child.connected &&
+        child.send(message as object, (error) => {
+          // Delivery failures surface as a disconnect or exit; nothing to do per message.
+          void error;
+        }),
+      onMessage: (listener) => child.on("message", (message: unknown) => listener(message)),
+      onDisconnect: (listener) => child.once("disconnect", listener),
+      isConnected: () => child.connected,
+      close: () => {
+        if (child.connected) child.disconnect();
+      },
+    },
+    pipes[CHILD_BINARY_IN_FD] as Writable,
+    pipes[CHILD_BINARY_OUT_FD] as Readable,
+  );
+  return {
+    transport,
+    isOpen: () => child.connected,
+    onMessage: (listener) => child.on("message", listener),
+    onEnded: (listener) => child.once("disconnect", listener),
+  };
+}
+
+function stdioLink(child: ChildProcess): ChildLink {
+  const { stdin, stdout } = child;
+  if (stdin === null || stdout === null) throw new Error("The process was started without pipes");
+  let open = true;
+  const transport = new FramedTransport(stdout, stdin, (problem) => {
+    // Its user learns of it as of a crash.
+    process.stderr.write(`fdash: process ${child.pid} broke its link, so it is ended: ${problem}\n`);
+    child.kill("SIGKILL");
+  });
+  transport.onDisconnect(() => {
+    open = false;
+  });
+  return {
+    transport,
+    isOpen: () => open,
+    onMessage: (listener) => transport.onMessage(listener),
+    onEnded: (listener) => transport.onDisconnect(listener),
+  };
+}
+
+class ChildOfLauncher implements ManagedProcess {
   readonly #child: ChildProcess;
   readonly #ownGroup: boolean;
-  readonly #transport: StreamTransport;
+  readonly #link: ChildLink;
+  readonly #transport: MessageTransport;
   readonly #exitListeners: ExitListener[] = [];
   #exit: { code: number | null; signal: string | null } | undefined;
   /** The process has ended, so its pid may belong to another one; its last messages may still come. */
   #gone = false;
 
-  constructor(child: ChildProcess, ownGroup: boolean) {
+  constructor(child: ChildProcess, link: ChildLink, ownGroup: boolean) {
     this.#child = child;
     this.#ownGroup = ownGroup;
-    const pipes: readonly unknown[] = child.stdio;
-    const toChild = pipes[CHILD_BINARY_IN_FD] as Writable;
-    const fromChild = pipes[CHILD_BINARY_OUT_FD] as Readable;
-    this.#transport = new StreamTransport(
-      {
-        send: (message) =>
-          child.connected &&
-          child.send(message as object, (error) => {
-            // Delivery failures surface as a disconnect or exit; nothing to do per message.
-            void error;
-          }),
-        onMessage: (listener) => child.on("message", (message: unknown) => listener(message)),
-        onDisconnect: (listener) => child.once("disconnect", listener),
-        isConnected: () => child.connected,
-        close: () => {
-          if (child.connected) child.disconnect();
-        },
-      },
-      toChild,
-      fromChild,
-    );
+    this.#link = link;
+    this.#transport = link.transport;
     child.once("exit", (code, signal) => this.#exited(code, signal));
     // A spawn failure emits "error" and possibly no "exit".
     child.once("error", () => {
@@ -200,12 +248,12 @@ class ForkedProcess implements ManagedProcess {
    */
   #exited(code: number | null, signal: string | null): void {
     this.#gone = true;
-    if (!this.#child.connected) {
+    if (!this.#link.isOpen()) {
       this.#finish(code, signal);
       return;
     }
     let heard = false;
-    this.#child.on("message", () => {
+    this.#link.onMessage(() => {
       heard = true;
     });
     let late: NodeJS.Timeout;
@@ -223,7 +271,7 @@ class ForkedProcess implements ManagedProcess {
       );
     };
     wait();
-    this.#child.once("disconnect", () => {
+    this.#link.onEnded(() => {
       clearTimeout(late);
       this.#finish(code, signal);
     });

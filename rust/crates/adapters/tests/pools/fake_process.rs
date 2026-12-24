@@ -1,5 +1,6 @@
 //! Processes that a test plays over links in memory, and time that it moves.
 
+use std::process::{Command, Output};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -29,6 +30,14 @@ pub(crate) fn seconds(seconds: u64) -> Duration {
     Duration::from_secs(seconds)
 }
 
+/// Runs an ignored test in a process of its own: other tests measure the memory of the one they share.
+pub(crate) fn run_alone(test: &str) -> Output {
+    Command::new(std::env::current_exe().expect("this program"))
+        .args(["--ignored", "--exact", test, "--nocapture"])
+        .output()
+        .expect("the test runs")
+}
+
 /// A process played by the test.
 #[derive(Debug)]
 pub(crate) struct FakeProcess {
@@ -43,12 +52,14 @@ pub(crate) struct FakeProcess {
     /// Ends when the link closes and on SIGTERM, as a plugin host does; a worker does neither here.
     pub obedient: AtomicBool,
     exit: Mutex<Option<UnboundedSender<ExitStatus>>>,
+    to_pool: UnboundedSender<LinkEvent>,
 }
 
 impl FakeProcess {
     fn start() -> (Arc<Self>, LinkEvents) {
         let [(server, mut to_pool), (worker, from_server)] = transport_pair();
         let (events, pool_events) = mpsc::unbounded_channel();
+        let to_pool_directly = events.clone();
         let (exit, mut exited) = mpsc::unbounded_channel();
         // What a real process does: the exit is told after everything it had sent.
         tokio::spawn(async move {
@@ -72,6 +83,7 @@ impl FakeProcess {
             stuck: AtomicBool::default(),
             obedient: AtomicBool::default(),
             exit: Mutex::new(Some(exit)),
+            to_pool: to_pool_directly,
         });
         (process, pool_events)
     }
@@ -79,6 +91,18 @@ impl FakeProcess {
     /// The process sends a message.
     pub(crate) fn say(&self, message: &str) {
         self.worker.send(message.to_owned());
+    }
+
+    /// The process writes something into its link that is no frame, which ends the link.
+    pub(crate) fn break_link(&self) {
+        let event = LinkEvent::Invalid("Bytes that are no frame".to_owned());
+        drop(self.to_pool.send(event));
+        self.server.close();
+    }
+
+    /// The process ends its link, but not itself.
+    pub(crate) fn close_link(&self) {
+        self.worker.close();
     }
 
     pub(crate) fn ready(&self) {

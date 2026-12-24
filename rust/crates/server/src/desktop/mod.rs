@@ -14,14 +14,14 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{env, io};
 
-use fdash_adapters::process::{UnreadLimit, connect_to_parent_with};
+use fdash_adapters::process::connect_to_parent;
 use fdash_application::ports::{IncomingStream, LinkEvent, LinkEvents, MessageTransport};
 use fdash_contracts::{
     Contract as _, DesktopLinkClientMessage, DesktopLinkClientMessageStart, DesktopLinkCoreMessage,
-    DesktopLinkCoreMessageFailed, DesktopLinkCoreMessageReady, LINK_STREAM_WINDOW_BYTES,
+    DesktopLinkCoreMessageFailed, DesktopLinkCoreMessageReady,
 };
 use fdash_json::WireText;
-use fdash_os::process::{CHANNEL_FD_VARIABLE, close_inherited_files};
+use fdash_os::process::close_inherited_files;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
@@ -51,14 +51,13 @@ pub(crate) fn run_desktop(environment: &Environment) -> ExitCode {
             "The files of the app stay open in its core: {error}"
         ));
     }
-    let channel = environment.get(CHANNEL_FD_VARIABLE);
-    let limit = UnreadLimit::PerStream(LINK_STREAM_WINDOW_BYTES);
-    let link =
-        channel.and_then(|descriptor| connect_to_parent_with(descriptor.to_str()?, limit).ok());
-    let Some((transport, events)) = link else {
-        let reason =
-            "The core of the fdash desktop app must be started by the app (no IPC channel)";
-        return fail(EXIT_USAGE, &reason);
+    let (transport, events) = match connect_to_parent() {
+        Ok(connected) => connected,
+        Err(error) => {
+            let reason =
+                format!("The core of the fdash desktop app must be started by the app: {error}");
+            return fail(EXIT_USAGE, &reason);
+        }
     };
     let transport = Arc::new(transport);
     let link: Arc<dyn MessageTransport> = Arc::clone(&transport) as _;
@@ -193,6 +192,7 @@ async fn next(events: &mut LinkEvents) -> Result<Option<FromApp>, String> {
             message.map(|message| Some(FromApp::Message(message)))
         }
         Some(LinkEvent::Stream(stream)) => Ok(Some(FromApp::Stream(stream))),
+        Some(LinkEvent::Invalid(problem)) => Err(format!("The app broke the link: {problem}")),
         Some(LinkEvent::Disconnected | LinkEvent::Exited(_)) | None => Ok(None),
     }
 }

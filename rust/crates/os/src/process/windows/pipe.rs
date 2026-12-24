@@ -14,8 +14,8 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, FILE_READ_ATTRIBUTES,
-    FILE_WRITE_ATTRIBUTES, FlushFileBuffers, OPEN_EXISTING, PIPE_ACCESS_DUPLEX,
-    PIPE_ACCESS_INBOUND, PIPE_ACCESS_OUTBOUND, ReadFile, WriteFile,
+    FILE_WRITE_ATTRIBUTES, OPEN_EXISTING, PIPE_ACCESS_INBOUND, PIPE_ACCESS_OUTBOUND, ReadFile,
+    WriteFile,
 };
 use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 use windows_sys::Win32::System::Pipes::{
@@ -32,7 +32,6 @@ const BUFFER_BYTES: u32 = 64 * 1024;
 /// Which way the bytes of a pipe go, seen from this process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Direction {
-    Both,
     ToPeer,
     FromPeer,
 }
@@ -64,14 +63,9 @@ impl PipeEnd {
         })
     }
 
-    /// Takes over the channel or a byte pipe that a parent gave this process.
-    pub(super) fn inherited(handle: OwnedHandle, overlapped: bool) -> io::Result<Self> {
-        let mode = if overlapped {
-            Mode::Overlapped
-        } else {
-            Mode::Synchronous
-        };
-        Self::new(handle, mode)
+    /// Takes over an end that a parent gave this process.
+    pub(super) fn inherited(handle: OwnedHandle) -> io::Result<Self> {
+        Self::new(handle, Mode::Synchronous)
     }
 
     /// Waits for bytes; 0 when the peer or [`PipeEnd::close`] ended the pipe.
@@ -103,15 +97,6 @@ impl PipeEnd {
             bytes = bytes.get(written..).unwrap_or_default();
         }
         Ok(())
-    }
-
-    /// Waits until the peer has read everything that was written.
-    pub(in crate::process) fn flush(&self) -> io::Result<()> {
-        let open = self.lock().clone();
-        open.map_or(Ok(()), |open| {
-            // SAFETY: the handle is open as long as `open`.
-            succeeded(unsafe { FlushFileBuffers(open.as_raw_handle()) })
-        })
     }
 
     /// Ends the pipe: a waiting read or write returns. The peer still reads what was written. A read
@@ -213,7 +198,6 @@ pub(super) fn pair(direction: Direction) -> io::Result<(PipeEnd, OwnedHandle)> {
     let name = wide(&OsString::from(name))?;
     // Both ends may also read or write attributes: libuv asks for the pipe's state.
     let (ours, theirs) = match direction {
-        Direction::Both => (PIPE_ACCESS_DUPLEX, GENERIC_READ | GENERIC_WRITE),
         Direction::ToPeer => (PIPE_ACCESS_OUTBOUND, GENERIC_READ | FILE_WRITE_ATTRIBUTES),
         Direction::FromPeer => (PIPE_ACCESS_INBOUND, GENERIC_WRITE | FILE_READ_ATTRIBUTES),
     };
@@ -232,12 +216,7 @@ pub(super) fn pair(direction: Direction) -> io::Result<(PipeEnd, OwnedHandle)> {
     };
     let server = owned(server)?;
     let security = inheritable()?;
-    // Node reads and writes its channel at the same time, the byte pipes with blocking calls.
-    let flags = if direction == Direction::Both {
-        FILE_FLAG_OVERLAPPED
-    } else {
-        0
-    };
+    // Not overlapped: a program reads and writes its standard streams with blocking calls.
     // SAFETY: the name ends with a zero, `security` outlives the call, the template may be null.
     let client = unsafe {
         CreateFileW(
@@ -246,7 +225,7 @@ pub(super) fn pair(direction: Direction) -> io::Result<(PipeEnd, OwnedHandle)> {
             0,
             &raw const security,
             OPEN_EXISTING,
-            flags,
+            0,
             ptr::null_mut(),
         )
     };
@@ -260,33 +239,4 @@ pub(super) fn owned(handle: *mut core::ffi::c_void) -> io::Result<OwnedHandle> {
     }
     // SAFETY: the caller's system call made the handle, and nothing else owns it.
     Ok(unsafe { OwnedHandle::from_raw_handle(handle) })
-}
-
-#[cfg(test)]
-mod tests {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::mpsc;
-    use std::thread;
-
-    use super::*;
-
-    #[test]
-    fn a_flush_waits_until_the_peer_has_read() {
-        let (parent, child) = pair(Direction::Both).expect("a pipe");
-        let child = PipeEnd::inherited(child, true).expect("an end");
-        child.write_all(b"result").expect("written");
-        let is_reading = AtomicBool::new(false);
-        let (started, flushing) = mpsc::channel();
-        thread::scope(|scope| {
-            scope.spawn(|| {
-                started.send(()).expect("the test waits");
-                child.flush().expect("flushed");
-                assert!(is_reading.load(Ordering::SeqCst));
-            });
-            flushing.recv().expect("the thread runs");
-            is_reading.store(true, Ordering::SeqCst);
-            let mut buffer = [0; 16];
-            assert_eq!(parent.read(&mut buffer).expect("read"), 6);
-        });
-    }
 }

@@ -4,22 +4,23 @@ use std::ffi::{CString, OsStr, OsString};
 use std::io;
 use std::mem::MaybeUninit;
 use std::net::Shutdown;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+use std::os::fd::{AsFd, AsRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::net::UnixStream;
 use std::sync::{Mutex, PoisonError};
 
-use rustix::io::{Errno, fcntl_dupfd_cloexec, fcntl_setfd, retry_on_intr};
+use rustix::fs::{Mode, OFlags, open};
+use rustix::io::{Errno, fcntl_dupfd_cloexec, retry_on_intr};
+use rustix::net::SocketType;
 use rustix::process::{
     Pid, Signal as SystemSignal, WaitId, WaitIdOptions, kill_process, kill_process_group, waitid,
 };
+use rustix::stdio::{dup2_stdin, dup2_stdout};
 
-use super::{CHANNEL_VARIABLES, Channel, ChildSpec, ExitStatus, LinkEnds, Signal};
+use super::{ChildSpec, ExitStatus, LinkEnds, Signal};
 
-/// The child's descriptors: the channel, bytes in, bytes out.
-const CHILD_FDS: [RawFd; 3] = [3, 4, 5];
-/// The first descriptor that is neither a standard stream nor part of the link.
-pub(super) const FIRST_FD_AFTER_LINK: libc::c_uint = 6;
+/// The first descriptor that is no standard stream.
+pub(super) const FIRST_OTHER_FD: libc::c_uint = 3;
 /// Above every descriptor the child is given, so that none is overwritten while they are put in place.
 const FIRST_FREE_FD: RawFd = 10;
 
@@ -128,40 +129,33 @@ impl Child {
 }
 
 pub(super) fn spawn(spec: &ChildSpec) -> io::Result<(Child, LinkEnds)> {
-    let (messages, child_messages) = pair()?;
-    let (bytes_out, child_in) = pair()?;
-    let (bytes_in, child_out) = pair()?;
-    let ends = LinkEnds {
-        messages: Channel::new(messages),
-        bytes_out,
-        bytes_in,
-    };
-    let child = start(spec, &[child_messages, child_in, child_out])?;
-    Ok((child, ends))
+    let (to_peer, child_in) = pair()?;
+    let (from_peer, child_out) = pair()?;
+    let child = start(spec, &[child_in, child_out])?;
+    Ok((child, LinkEnds { to_peer, from_peer }))
 }
 
-/// Our end and the child's.
+/// Our end and the child's. A socket pair, because closing it ends a read that waits in another thread, which
+/// closing a pipe does not.
 fn pair() -> io::Result<(PipeEnd, OwnedFd)> {
     let (ours, theirs) = UnixStream::pair()?;
     let theirs = fcntl_dupfd_cloexec(&theirs, FIRST_FREE_FD)?;
     Ok((PipeEnd::new(ours.into())?, theirs))
 }
 
-fn start(spec: &ChildSpec, pipes: &[OwnedFd; 3]) -> io::Result<Child> {
+fn start(spec: &ChildSpec, pipes: &[OwnedFd; 2]) -> io::Result<Child> {
     let program = c_string(&spec.program)?;
     let args = spec.args.iter().map(|arg| c_string(arg));
     let args = std::iter::once(Ok(program.clone()))
         .chain(args)
         .collect::<io::Result<Vec<_>>>()?;
-    let ours =
-        CHANNEL_VARIABLES.map(|(name, value)| c_string(OsStr::new(&format!("{name}={value}"))));
     let env = spec.env.iter().map(|(name, value)| {
         let mut entry = OsString::from(name);
         entry.push("=");
         entry.push(value);
         c_string(&entry)
     });
-    let env = env.chain(ours).collect::<io::Result<Vec<_>>>()?;
+    let env = env.collect::<io::Result<Vec<_>>>()?;
     let actions = FileActions::new(pipes)?;
     let attributes = Attributes::new(!spec.same_group)?;
     let mut pid: libc::pid_t = 0;
@@ -209,22 +203,18 @@ fn check(code: libc::c_int) -> io::Result<()> {
 struct FileActions(libc::posix_spawn_file_actions_t);
 
 impl FileActions {
-    fn new(pipes: &[OwnedFd; 3]) -> io::Result<Self> {
+    fn new(pipes: &[OwnedFd; 2]) -> io::Result<Self> {
         let mut actions = MaybeUninit::uninit();
         // SAFETY: the call initialises the value it is given.
         check(unsafe { libc::posix_spawn_file_actions_init(actions.as_mut_ptr()) })?;
         // SAFETY: the call above succeeded.
         let mut actions = Self(unsafe { actions.assume_init() });
         let all = &raw mut actions.0;
-        // SAFETY: the actions are initialised and the path is a C string.
-        check(unsafe {
-            libc::posix_spawn_file_actions_addopen(all, 0, c"/dev/null".as_ptr(), libc::O_RDONLY, 0)
-        })?;
-        for (pipe, fd) in pipes.iter().zip(CHILD_FDS) {
+        for (pipe, fd) in pipes.iter().zip([libc::STDIN_FILENO, libc::STDOUT_FILENO]) {
             // SAFETY: the actions are initialised; the descriptor is open until the child has started.
             check(unsafe { libc::posix_spawn_file_actions_adddup2(all, pipe.as_raw_fd(), fd) })?;
         }
-        let first = libc::c_int::try_from(FIRST_FD_AFTER_LINK).map_err(io::Error::other)?;
+        let first = libc::c_int::try_from(FIRST_OTHER_FD).map_err(io::Error::other)?;
         // SAFETY: the actions are initialised.
         check(unsafe { libc::posix_spawn_file_actions_addclosefrom_np(all, first) })?;
         Ok(actions)
@@ -283,23 +273,21 @@ impl Drop for Attributes {
 }
 
 pub(super) fn parent_link() -> io::Result<LinkEnds> {
-    let [messages, bytes_in, bytes_out] = CHILD_FDS.map(take_inherited);
-    Ok(LinkEnds {
-        messages: Channel::new(messages?),
-        bytes_out: bytes_out?,
-        bytes_in: bytes_in?,
-    })
+    let from_peer = take(&io::stdin())?;
+    let to_peer = take(&io::stdout())?;
+    dup2_stdin(open(
+        "/dev/null",
+        OFlags::RDONLY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?)?;
+    dup2_stdout(io::stderr())?;
+    Ok(LinkEnds { to_peer, from_peer })
 }
 
-fn take_inherited(fd: RawFd) -> io::Result<PipeEnd> {
-    // SAFETY: `fcntl` with `F_GETFD` only tells whether the descriptor is open.
-    if unsafe { libc::fcntl(fd, libc::F_GETFD) } < 0 {
-        return Err(io::Error::last_os_error());
+/// The socket behind a standard stream, on a descriptor of its own that no child inherits.
+fn take(stream: &impl AsFd) -> io::Result<PipeEnd> {
+    if rustix::net::sockopt::socket_type(stream)? != SocketType::STREAM {
+        return Err(io::Error::other("a standard stream is no link"));
     }
-    // SAFETY: the descriptor is open, and it is ours: the parent made it for this process, nothing
-    // else in it knows the number, and `parent_link` runs once.
-    let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-    // A child of this process must not hold the link open.
-    fcntl_setfd(&fd, rustix::io::FdFlags::CLOEXEC)?;
-    PipeEnd::new(fd)
+    PipeEnd::new(fcntl_dupfd_cloexec(stream, FIRST_FREE_FD)?)
 }

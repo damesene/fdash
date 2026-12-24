@@ -16,7 +16,6 @@ use fdash_application::ports::{Clock, MessageTransport};
 use fdash_domain::JobId;
 use fdash_job_runtime::plugin_sandbox::PluginTools;
 use fdash_job_runtime::worker_runtime::{WorkerOptions, run_worker as serve_job};
-use fdash_os::process::CHANNEL_FD_VARIABLE;
 
 use self::disk_faults::DiskFaults;
 use self::local_roots::LocalRoots;
@@ -34,11 +33,12 @@ pub(crate) fn run_worker(environment: &Environment, job_id: JobId) -> ExitCode {
         Ok(faults) => faults,
         Err(reason) => return fail(EXIT_USAGE, &reason),
     };
-    let channel = environment.get(CHANNEL_FD_VARIABLE);
-    let link = channel.and_then(|descriptor| connect_to_parent(descriptor.to_str()?).ok());
-    let Some((link, events)) = link else {
-        let reason = "The fdash worker must be started by the fdash server (no IPC channel)";
-        return fail(EXIT_USAGE, &reason);
+    let (link, events) = match connect_to_parent() {
+        Ok(connected) => connected,
+        Err(error) => {
+            let reason = format!("The fdash worker must be started by the fdash server: {error}");
+            return fail(EXIT_USAGE, &reason);
+        }
     };
     let link = Arc::new(link);
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);

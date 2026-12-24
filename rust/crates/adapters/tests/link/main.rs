@@ -16,6 +16,7 @@ mod console;
 mod desktop_app;
 mod exchange;
 mod full_link;
+mod greedy_peer;
 mod node_parent;
 mod plugin_host;
 mod processes;

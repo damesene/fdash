@@ -1,8 +1,8 @@
 import {
   BYTE_FRAME_MAX_BYTES,
-  encodeFrameHeader,
-  FRAME_ABORT,
-  FRAME_END,
+  LINK_ABORT,
+  LINK_DATA,
+  LINK_END,
   LINK_STREAM_WINDOW_BYTES,
 } from "@fdash-app/contracts";
 
@@ -18,19 +18,19 @@ export interface OutgoingLinkStream {
 
 /**
  * The sending side of a stream with credit (`desktop-link.ts`): never more than
- * {@link LINK_STREAM_WINDOW_BYTES} that the receiver has not read, so the pipe's queue stays bounded too.
+ * {@link LINK_STREAM_WINDOW_BYTES} that the receiver has not read, so what waits for the pipe stays bounded too.
  */
 export class CreditedOutgoingStream implements OutgoingLinkStream {
   readonly id: number;
-  readonly #frame: (header: Uint8Array, payload?: Uint8Array) => void;
+  readonly #frame: (kind: number, payload?: Uint8Array) => void;
   readonly #onEnded: () => void;
   #credit = LINK_STREAM_WINDOW_BYTES;
   #wanted = true;
   #ended = false;
   #wake: (() => void) | undefined;
 
-  /** `frame` puts a frame into the pipe, `onEnded` hears that the stream sends no more. */
-  constructor(id: number, frame: (header: Uint8Array, payload?: Uint8Array) => void, onEnded: () => void) {
+  /** `frame` sends a frame of this stream, `onEnded` hears that the stream sends no more. */
+  constructor(id: number, frame: (kind: number, payload?: Uint8Array) => void, onEnded: () => void) {
     this.id = id;
     this.#frame = frame;
     this.#onEnded = onEnded;
@@ -46,17 +46,17 @@ export class CreditedOutgoingStream implements OutgoingLinkStream {
       }
       if (!this.#wanted || this.#ended) return false;
       this.#credit -= part.length;
-      this.#frame(encodeFrameHeader(this.id, part.length), part);
+      this.#frame(LINK_DATA, part);
     }
     return this.#wanted && !this.#ended;
   }
 
   end(): void {
-    this.#finish(FRAME_END);
+    this.#finish(LINK_END);
   }
 
   abort(): void {
-    this.#finish(FRAME_ABORT);
+    this.#finish(LINK_ABORT);
   }
 
   /** The receiver has read `bytes` more. */
@@ -71,10 +71,10 @@ export class CreditedOutgoingStream implements OutgoingLinkStream {
     this.#signal();
   }
 
-  #finish(length: number): void {
+  #finish(kind: number): void {
     if (this.#ended) return;
     this.#ended = true;
-    this.#frame(encodeFrameHeader(this.id, length));
+    this.#frame(kind);
     this.#signal();
     this.#onEnded();
   }

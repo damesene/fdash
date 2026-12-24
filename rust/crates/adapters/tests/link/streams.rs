@@ -4,7 +4,7 @@ use bytes::Bytes;
 use fdash_application::ports::{
     ExitStatus, IncomingStream, KillSignal, OutgoingStream, StreamError,
 };
-use fdash_contracts::MAX_BUFFERED_BYTES;
+use fdash_contracts::LINK_WINDOW_BYTES;
 use fdash_json::Json;
 use futures_util::future::join3;
 
@@ -139,12 +139,33 @@ fn a_stream_that_is_dropped_does_not_hold_up_others() {
     }
 }
 
-/// The link does not read on above 8 MiB that nobody has read, which must not cost the end of a stream whose
-/// sender has finished and gone: a download over a slow connection.
+/// A cancel and a heartbeat must come through while downloads wait for their readers.
+#[test]
+fn streams_that_nobody_reads_hold_up_neither_messages_nor_other_streams() {
+    for program in peers() {
+        run(async {
+            let mut child = start(&spec(program));
+            child.of_type("ready").await;
+            let mut stopped = Vec::new();
+            for _ in 0..6 {
+                child.send(&format!(r#"{{"type":"send","bytes":{}}}"#, 1 << 30));
+                stopped.push(child.stream().await);
+            }
+            child.send(r#"{"type":"cancel"}"#);
+            child.of_type("echo").await;
+            child.send(&format!(r#"{{"type":"send","bytes":{}}}"#, CHUNKS * CHUNK));
+            receive_all(&mut *child.stream().await).await;
+            send_all(child.started.process.open_stream()).await;
+            child.of_type("received").await;
+        });
+    }
+}
+
+/// Bytes that nobody has read must outlive a sender that has finished and gone: a download over a slow
+/// connection. The credit lets the sender finish at most this much without a reader.
 #[test]
 fn a_reader_slower_than_the_peer_gets_the_end_of_a_finished_stream() {
-    // The last part fits into the pipe, so that the peer can end while nobody reads.
-    let bytes = usize::try_from(MAX_BUFFERED_BYTES).expect("a size") + SEGMENT / 2;
+    let bytes = usize::try_from(LINK_WINDOW_BYTES).expect("a size");
     for program in peers() {
         run(async {
             let mut child = start(&spec(program));

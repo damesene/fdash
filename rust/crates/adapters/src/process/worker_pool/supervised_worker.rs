@@ -25,7 +25,7 @@ use super::options::WorkerPoolOptions;
 use super::plugin_jobs::serve_store_request;
 use super::recorded_steps::RecordedStepPager;
 use super::spawn_worker;
-use super::start_job::{plan_job, plugin_job, start_message};
+use super::start_job::{plan_job, plugin_job};
 use super::stop::{Escalation, WorkerStop};
 
 mod exit;
@@ -118,6 +118,9 @@ impl SupervisedWorker {
                         let file = self.download.arrive(stream);
                         self.hand_on(file);
                     }
+                    Some(LinkEvent::Invalid(problem)) => {
+                        self.protocol_error(&format!("The worker broke its link: {problem}"), &process);
+                    }
                     Some(LinkEvent::Disconnected) => {}
                     Some(LinkEvent::Exited(status)) => break status,
                     None => break ExitStatus::Unknown,
@@ -193,7 +196,9 @@ impl SupervisedWorker {
                     return Err(protocol_error("The worker announced itself twice"));
                 }
                 match plugin_job(&self.request, &self.roots, &self.options) {
-                    Some(job) => send(&**process, &start_message(job, &self.options)),
+                    Some(job) => {
+                        self.start(job, process);
+                    }
                     None => self.recorded.read(),
                 }
             }
@@ -292,8 +297,9 @@ impl SupervisedWorker {
             self.is_started = true;
             let (request, roots) = (&self.request, &self.roots);
             let (job, contents) = plan_job(request, plan, roots, page, &self.options, &**process);
-            send(&**process, &start_message(job, &self.options));
-            contents.send(Arc::clone(&self.options.logger), self.job_id().clone());
+            if self.start(job, process) {
+                contents.send(Arc::clone(&self.options.logger), self.job_id().clone());
+            }
         }
     }
 

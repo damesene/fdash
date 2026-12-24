@@ -75,8 +75,11 @@ pub type LinkEvents = mpsc::UnboundedReceiver<LinkEvent>;
 #[derive(Debug)]
 pub enum LinkEvent {
     Message(Json),
-    /// The peer opened a stream. It must be read or dropped: unread bytes hold up all others.
+    /// The peer opened a stream. It must be read or dropped: the peer waits until its bytes are taken.
     Stream(Box<dyn IncomingStream>),
+    /// What came is not what a link carries, for example the output of a program that writes past its link;
+    /// the text says how. The link ends with it: `Disconnected` follows.
+    Invalid(String),
     /// The link is gone. Comes once, after every message and with all streams ended.
     Disconnected,
     /// The process at the other end has ended. The last event; only of a process that a

@@ -1,6 +1,8 @@
 import {
   BYTE_FRAME_MAX_BYTES,
-  FRAME_ABORT,
+  LINK_ABORT,
+  LINK_CREDIT_STEP_BYTES,
+  LINK_MESSAGE,
   LINK_STREAM_WINDOW_BYTES,
   LINK_TEXT_MAX_LENGTH,
 } from "@fdash-app/contracts";
@@ -111,6 +113,16 @@ describe("CoreLink: streams from the core", () => {
     expect((await reader.read()).done).toBe(true);
   });
 
+  it("grants the credit of the frames on arrival, in steps", async () => {
+    const core = new FakeCore();
+    core.link.claimStream(1);
+    const frames = LINK_CREDIT_STEP_BYTES / BYTE_FRAME_MAX_BYTES;
+    for (let n = 0; n < frames - 1; n += 1) core.data(1, frame());
+    expect(core.granted.get(1)).toBeUndefined();
+    core.data(1, frame());
+    expect(core.granted.get(1)).toBe(LINK_CREDIT_STEP_BYTES);
+  });
+
   it("does not let stopped readers hold up another stream", async () => {
     const core = new FakeCore();
     // More than the 8 MiB at which other links pause their pipe.
@@ -142,7 +154,7 @@ describe("CoreLink: streams from the core", () => {
     const core = new FakeCore();
     const reader = core.link.claimStream(1).getReader();
     core.data(1, "part");
-    core.end(1, FRAME_ABORT);
+    core.end(1, LINK_ABORT);
     expect(Buffer.from((await reader.read()).value ?? []).toString()).toBe("part");
     await expect(reader.read()).rejects.toThrow("The core failed the stream");
     await core.link.claimStream(2).cancel();
@@ -198,9 +210,19 @@ describe("CoreLink: reports and the end", () => {
       "a text the core failed",
       (core) => {
         core.tell({ type: "window.stream", windowId: "1", stream: 1 });
-        core.end(1, FRAME_ABORT);
+        core.end(1, LINK_ABORT);
       },
       "The core failed a text for window 1",
+    ],
+    [
+      "bytes that are no frame",
+      (core) => core.arrive(Buffer.from("printed")),
+      "Bytes that are no frame of the link",
+    ],
+    [
+      "a message that is not JSON",
+      (core) => core.send(LINK_MESSAGE, 0, "{"),
+      "The core sent a message that is not JSON in UTF-8",
     ],
   ])("ends the link after %s", async (_what, act, problem) => {
     const core = new FakeCore();
@@ -222,6 +244,7 @@ describe("CoreLink: reports and the end", () => {
     await expect(reading).rejects.toThrow("The link to the core has ended");
     expect(await writing).toBe(false);
     const sent = core.messages.length;
+    expect(core.ended).toBe(true);
     core.link.sendWindowText("1", "late");
     expect(await core.link.openStream().write(new Uint8Array(1))).toBe(false);
     await expect(core.link.claimStream(9).getReader().read()).rejects.toThrow(

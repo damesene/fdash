@@ -6,12 +6,30 @@ use std::sync::Arc;
 use fdash_application::ports::{
     KillSignal, LogLevel, ManagedProcess, WorkerEvent, WorkerExitReason, WorkerResult,
 };
+use fdash_contracts::{Wire as _, WorkerJob};
 use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::JsonObject;
 
 use super::SupervisedWorker;
+use crate::process::link_writer::is_too_long;
+use crate::process::worker_pool::start_job::start_message;
 
 impl SupervisedWorker {
+    /// Sends the worker its job. One that no message can carry fails here, before anything of it is done.
+    pub(super) fn start(&mut self, job: WorkerJob, process: &Arc<dyn ManagedProcess>) -> bool {
+        let start = start_message(job, &self.options).to_json_text();
+        let fits = !is_too_long(&start);
+        if fits {
+            // A worker that is gone reads nothing more; its exit follows.
+            process.send(start);
+        } else {
+            let message = "The job is too large; run it in smaller parts";
+            let error = DomainError::new(DomainErrorCode::Unsupported, message);
+            self.fail_job(error, process);
+        }
+        fits
+    }
+
     /// The job cannot go on for a reason of the server (its recorded steps cannot be read).
     pub(super) fn fail_job(&mut self, error: DomainError, process: &Arc<dyn ManagedProcess>) {
         let fields = [self.job_field(), ("code", error.code.as_str().into())];

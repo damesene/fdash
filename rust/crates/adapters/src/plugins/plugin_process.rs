@@ -28,6 +28,7 @@ pub use host_imports::HostImports;
 use super::claimed_streams::ClaimedStreams;
 use super::host_calls::GuestMethod;
 use super::mapping::{from_runtime_error, to_runtime_caller};
+use super::open_reads::{OpenReads, PermittedStream};
 use super::runtime_peer::{GuestCall, RuntimePeer, runtime_error};
 use crate::process::SandboxHello;
 
@@ -68,6 +69,7 @@ struct Shared {
     process: Arc<dyn ManagedProcess>,
     peer: RuntimePeer,
     streams: ClaimedStreams,
+    reads: OpenReads,
     imports: Imports,
     listener: PluginProcessListener,
     state: Mutex<State>,
@@ -127,6 +129,7 @@ impl PluginProcess {
             process,
             peer: RuntimePeer::new(link),
             streams: ClaimedStreams::default(),
+            reads: OpenReads::default(),
             imports,
             listener,
             state: Mutex::default(),
@@ -215,32 +218,44 @@ impl PluginProcess {
         limit: Option<Duration>,
         params: impl FnOnce(CallInfo) -> M,
     ) -> Result<M::Answer, DomainError> {
-        let answered = self.call_with_stream(caller, limit, params, |_| None).await;
-        Ok(answered?.value)
+        self.check_running()?;
+        let (mut call, _running) = self.begin(caller, params);
+        let answer = within(limit, &mut call).await;
+        answer.map_err(|error| self.failure(&error))
     }
 
     /// A guest call whose answer names a stream the plugin opened for it (`stream_of`): the stream is
-    /// claimed before the call's other streams are dropped. Fails with `protocolError` when a named
-    /// stream never arrives.
+    /// claimed before the call's other streams are dropped. While too many of them are being read it waits,
+    /// at most for `limit`. Fails with `protocolError` when a named stream never arrives.
     pub(super) async fn call_with_stream<M: GuestMethod>(
         &self,
         caller: &UserIdentity,
-        limit: Option<Duration>,
+        limit: Duration,
         params: impl FnOnce(CallInfo) -> M,
         stream_of: impl FnOnce(&M::Answer) -> Option<u64>,
     ) -> Result<Answered<M::Answer>, DomainError> {
         self.check_running()?;
+        let permit = timeout(limit, self.0.reads.permit()).await.map_err(|_| {
+            let message = "Too many files of the plugin are being read";
+            failure(self.plugin_id(), message, "timeout")
+        })?;
+        self.check_running()?;
         let (mut call, _running) = self.begin(caller, params);
-        let answer = within(limit, &mut call).await;
+        let answer = within(Some(limit), &mut call).await;
         let value = answer.map_err(|error| self.failure(&error))?;
-        let stream = match stream_of(&value) {
-            Some(id) => Some(self.0.streams.take(id).await.ok_or_else(|| {
-                let message = "The plugin's stream did not arrive";
-                failure(self.plugin_id(), message, "protocolError")
-            })?),
-            None => None,
+        let Some(id) = stream_of(&value) else {
+            let stream = None;
+            return Ok(Answered { value, stream });
         };
-        Ok(Answered { value, stream })
+        let stream = self.0.streams.take(id).await.ok_or_else(|| {
+            let message = "The plugin's stream did not arrive";
+            failure(self.plugin_id(), message, "protocolError")
+        })?;
+        let stream: Box<dyn IncomingStream> = Box::new(PermittedStream::new(stream, permit));
+        Ok(Answered {
+            value,
+            stream: Some(stream),
+        })
     }
 
     /// Sends a guest call that acts for `caller`, who is remembered until the second value is dropped.

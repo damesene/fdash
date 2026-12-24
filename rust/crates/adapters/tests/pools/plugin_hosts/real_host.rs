@@ -10,14 +10,16 @@ use fdash_adapters::process::ChildProcessLauncher;
 use fdash_application::mounts::{MountHandle, MountSource};
 use fdash_application::plugins::PluginAction;
 use fdash_application::ports::{
-    ByteSource, OpenMount, PluginHostEvent, PluginHostExitReason, PluginHostPool as _,
-    PluginHostSpec, ReadMount,
+    ByteSource, OpenMount, PluginHostEvent, PluginHostExitReason, PluginHostPool, PluginHostSpec,
+    ReadMount,
 };
 use fdash_application::testing::RecordingLogger;
-use fdash_domain::{DomainError, EntryName};
+use fdash_domain::{DomainError, EntryName, UserIdentity};
+use futures_util::stream::FuturesUnordered;
 use futures_util::{StreamExt as _, stream};
 
 use super::harness::{Store, call, command, listen, options, reason, spec};
+use crate::fake_process::run_alone;
 
 const CHUNK: usize = 1 << 20;
 const CHUNKS: usize = 8;
@@ -38,7 +40,7 @@ fn text(path: &Path) -> String {
     path.to_str().expect("a readable path").to_owned()
 }
 
-fn pool() -> (ChildPluginHostPool, Store) {
+pub(super) fn pool() -> (ChildPluginHostPool, Store) {
     let repository = Path::new(env!("CARGO_MANIFEST_DIR"));
     let repository = repository.ancestors().nth(3).expect("the repository");
     let launcher = ChildProcessLauncher::new("node".into(), std::env::vars_os().collect());
@@ -53,11 +55,16 @@ fn pool() -> (ChildPluginHostPool, Store) {
     (ChildPluginHostPool::new(options), store)
 }
 
-fn mirror() -> PluginHostSpec {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mirror-plugin");
+pub(super) fn mirror() -> PluginHostSpec {
+    fixture("echo", "mirror-plugin")
+}
+
+/// A plugin in `tests/fixtures`.
+pub(super) fn fixture(plugin_id: &str, folder: &str) -> PluginHostSpec {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     PluginHostSpec {
         server_entry: "server.js".to_owned(),
-        ..spec("echo", &text(&folder))
+        ..spec(plugin_id, &text(&fixtures.join(folder)))
     }
 }
 
@@ -111,6 +118,66 @@ async fn a_plugin_is_loaded_called_and_released() {
         reason: PluginHostExitReason::Stopped,
     };
     assert_eq!(events.all(), [stopped]);
+}
+
+/// Downloads that wait for their readers must not count as an attack on the memory of the core: more of them than
+/// a link may keep unread wait for each other.
+#[test]
+fn many_slow_readers_do_not_end_the_host() {
+    let output = run_alone("plugin_hosts::real_host::many_slow_readers");
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{errors}");
+}
+
+#[tokio::test]
+#[ignore = "what the test above runs, because others measure the memory of their process, not a test"]
+async fn many_slow_readers() {
+    const READERS: usize = 140;
+    /// As many as a process may have open.
+    const TOGETHER: usize = 100;
+    let (pool, _) = pool();
+    pool.activate(&mirror()).await.expect("it starts");
+    let mount = MountHandle {
+        id: 7,
+        source: Arc::new(Chunks),
+    };
+    let open = OpenMount {
+        mount: mount.clone(),
+        provider_id: "mirror".to_owned(),
+        source_name: EntryName::parse("a").expect("a name"),
+        source_size: u64::try_from(CHUNK * CHUNKS).expect("a size"),
+    };
+    call(&pool, open).await.expect("it opens");
+    let waiting: &(dyn PluginHostPool + 'static) = &pool;
+    let reads = (0..READERS).map(|_| {
+        let read = ReadMount {
+            mount: mount.clone(),
+            path: Vec::new(),
+            range: None,
+        };
+        waiting.call("echo", read, UserIdentity::owner(), Duration::from_secs(60))
+    });
+    let mut opened: FuturesUnordered<_> = reads.collect();
+    let mut slow = Vec::new();
+    while slow.len() < TOGETHER {
+        slow.push(opened.next().await.expect("a read").expect("bytes").0);
+    }
+    let mut done = 0;
+    loop {
+        while let Some(mut copy) = slow.pop() {
+            let mut count = 0;
+            while let Some(chunk) = copy.next().await {
+                count += chunk.expect("the stream goes on").len();
+            }
+            assert_eq!(count, CHUNK * CHUNKS);
+            done += 1;
+        }
+        let Some(read) = opened.next().await else {
+            break;
+        };
+        slow.push(read.expect("bytes").0);
+    }
+    assert_eq!(done, READERS);
 }
 
 #[tokio::test]

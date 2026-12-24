@@ -1,39 +1,33 @@
-//! Counterpart of `openStream` in `packages/adapters-node/src/process/stream-transport.ts`.
+//! Counterpart of `OutgoingStream` in `packages/adapters-node/src/process/framed-transport.ts`.
+
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use bytes::Bytes;
 use fdash_application::ports::{LinkClosed, OutgoingStream};
-use fdash_contracts::{FRAME_ABORT, FRAME_END, MAX_FRAME_PAYLOAD, encode_frame_header};
-use tokio::sync::{mpsc, oneshot};
+use fdash_contracts::{LinkFrameKind, MAX_LINK_DATA_BYTES};
+use tokio::sync::oneshot;
 
-/// What the thread that writes the byte pipe is asked for, in this order.
-#[derive(Debug)]
-pub(super) enum ByteCommand {
-    Frame {
-        header: [u8; 8],
-        payload: Bytes,
-        /// Hears that the frame was written; dropped when it cannot be.
-        written: oneshot::Sender<()>,
-    },
-    /// Ends the pipe.
-    Close,
-}
+use super::link_writer::{LinkWriter, StreamFrame};
+use super::stream_window::OpenWindow;
 
 #[derive(Debug)]
 pub(super) struct Outgoing {
     id: u32,
-    commands: mpsc::UnboundedSender<ByteCommand>,
-    /// The last frame, not known to be written. A stream has at most two under way: the pipe gets the
-    /// next one without a pause, and the memory stays bounded.
+    writer: Arc<LinkWriter>,
+    window: OpenWindow,
+    /// The last frame, not known to be written. A stream has at most two under way: the link gets the
+    /// next one without a pause, and the streams take turns.
     under_way: Option<oneshot::Receiver<()>>,
     ended: bool,
 }
 
 impl Outgoing {
-    pub(super) fn new(id: u32, commands: mpsc::UnboundedSender<ByteCommand>) -> Self {
+    pub(super) fn new(id: u32, writer: Arc<LinkWriter>, window: OpenWindow) -> Self {
         Self {
             id,
-            commands,
+            writer,
+            window,
             under_way: None,
             ended: false,
         }
@@ -42,36 +36,29 @@ impl Outgoing {
     /// Hands a frame over and answers the one before it, to be waited for.
     fn frame(
         &mut self,
-        length: u64,
+        kind: LinkFrameKind,
         payload: Bytes,
     ) -> Result<Option<oneshot::Receiver<()>>, LinkClosed> {
-        let length = u32::try_from(length).map_err(|_| LinkClosed)?;
-        let header = encode_frame_header(self.id, length).map_err(|_| LinkClosed)?;
         let (written, done) = oneshot::channel();
-        self.commands
-            .send(ByteCommand::Frame {
-                header,
-                payload,
-                written,
-            })
-            .map_err(|_| LinkClosed)?;
+        self.writer.frame(StreamFrame {
+            kind,
+            stream: self.id,
+            payload,
+            written,
+        })?;
         Ok(self.under_way.replace(done))
-    }
-
-    fn payload(&mut self, part: Bytes) -> Result<Option<oneshot::Receiver<()>>, LinkClosed> {
-        self.frame(u64::try_from(part.len()).unwrap_or(u64::MAX), part)
     }
 
     fn last(&mut self) -> Result<[Option<oneshot::Receiver<()>>; 2], LinkClosed> {
         self.ended = true;
-        let before = self.frame(FRAME_END, Bytes::new())?;
+        let before = self.frame(LinkFrameKind::End, Bytes::new())?;
         Ok([before, self.under_way.take()])
     }
 }
 
-/// The parts of a write, each at most one frame long, so that streams interleave.
+/// The parts of a write, each at most one frame long.
 fn parts(mut chunk: Bytes) -> impl Iterator<Item = Bytes> {
-    let most = usize::try_from(MAX_FRAME_PAYLOAD).unwrap_or(usize::MAX);
+    let most = usize::try_from(MAX_LINK_DATA_BYTES).unwrap_or(usize::MAX);
     std::iter::from_fn(move || {
         let part = chunk.split_to(chunk.len().min(most));
         (!part.is_empty()).then_some(part)
@@ -99,14 +86,18 @@ impl OutgoingStream for Outgoing {
 
     async fn write(&mut self, chunk: Bytes) -> Result<(), LinkClosed> {
         for part in parts(chunk) {
-            let before = self.payload(part)?;
+            self.window.acquire(part.len()).await?;
+            let before = self.frame(LinkFrameKind::Data, part)?;
             written(before).await?;
         }
         Ok(())
     }
 
     fn write_blocking(&mut self, chunk: Bytes) -> Result<(), LinkClosed> {
-        parts(chunk).try_for_each(|part| written_blocking(self.payload(part)?))
+        parts(chunk).try_for_each(|part| {
+            self.window.acquire_blocking(part.len())?;
+            written_blocking(self.frame(LinkFrameKind::Data, part)?)
+        })
     }
 
     async fn end(mut self: Box<Self>) -> Result<(), LinkClosed> {
@@ -125,7 +116,7 @@ impl Drop for Outgoing {
     fn drop(&mut self) {
         if !self.ended {
             // On a closed link the stream has failed at the receiver anyway.
-            let _closed = self.frame(FRAME_ABORT, Bytes::new());
+            let _closed = self.frame(LinkFrameKind::Abort, Bytes::new());
         }
     }
 }

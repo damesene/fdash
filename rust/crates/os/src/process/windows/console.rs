@@ -65,11 +65,10 @@ mod tests {
     #[test]
     #[ignore = "a process that the tests below start, not a test"]
     fn child() {
-        let link = parent_link("3").expect("a link");
-        let mut messages = link.messages.reader();
-        while let Ok(Some(message)) = messages.read_message() {
-            let message = str::from_utf8(&message).expect("a text");
-            link.messages.write(message).expect("the parent reads");
+        let link = parent_link().expect("a link");
+        let mut byte = [0];
+        while link.from_peer.read(&mut byte).expect("the parent writes") > 0 {
+            link.to_peer.write_all(&byte).expect("the parent reads");
         }
     }
 
@@ -91,10 +90,12 @@ mod tests {
             same_group: false,
         })
         .expect("the child starts");
-        let mut messages = link.messages.reader();
-        let mut answers = || {
-            link.messages.write("1").expect("the child reads");
-            matches!(messages.read_message(), Ok(Some(_)))
+        let answers = || {
+            link.to_peer.write_all(b"\0").expect("the child reads");
+            let mut byte = [1];
+            // The test harness printed its lines before the child took the link.
+            while byte != [0] && link.from_peer.read(&mut byte).is_ok_and(|read| read > 0) {}
+            byte == [0]
         };
         assert!(answers());
         let mut processes = [0; 16];
@@ -113,7 +114,7 @@ mod tests {
             }
         }
         assert!(answers());
-        link.messages.close();
+        link.to_peer.close();
         assert_eq!(child.wait().expect("an end"), ExitStatus::Code(0));
         println!("console {has_console}, shared {shares}");
     }

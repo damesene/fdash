@@ -45,3 +45,8 @@ Probe results (`packages/adapters-node/src/process/fork-process-launcher.test.ts
   only, and a Windows adapter would need a job object. Recorded for the Windows change scenario.
 - Each job pays a Node start-up (tens of milliseconds); acceptable for long operations. Short
   operations still go through the same path for uniform cancellation and isolation.
+
+## Amendment 2026-12-24
+
+The Rust core links a worker through the worker's stdin and stdout instead of fork IPC and descriptors 4 and 5
+(ADR-0014, amendment of the same day). One process per job, the process group and the end with the link stay.

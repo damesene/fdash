@@ -1,10 +1,12 @@
-import { PassThrough } from "node:stream";
+import { PassThrough, Writable } from "node:stream";
 import {
   type DesktopLinkClientMessage,
   type DesktopLinkCoreMessage,
-  encodeFrameHeader,
-  FRAME_END,
-  FrameDecoder,
+  LINK_DATA,
+  LINK_END,
+  LINK_MESSAGE,
+  LinkFrameDecoder,
+  LinkFrameEncoder,
 } from "@fdash-app/contracts";
 import { CoreLink, type CoreReport } from "../shared/core-link/core-link.ts";
 
@@ -13,13 +15,15 @@ export class FakeCore {
   readonly messages: DesktopLinkClientMessage[] = [];
   readonly reports: CoreReport[] = [];
   readonly closed: (string | undefined)[] = [];
-  readonly toCore = new PassThrough();
-  readonly toApp = new PassThrough();
+  /** Bytes of each stream from the core that the app granted again. */
+  readonly granted = new Map<number, number>();
+  /** The app has said that it sends nothing more. */
+  ended = false;
+  readonly #toApp = new PassThrough();
+  readonly #encoder = new LinkFrameEncoder();
   /** What arrived on each stream from the app: bytes, and how it ended. */
   readonly streams = new Map<number, { bytes: number; text: string; end?: "ended" | "aborted" }>();
   readonly link: CoreLink;
-  #tell: (message: unknown) => void = () => undefined;
-  #disconnect: () => void = () => undefined;
 
   /** `onReport` hears the core's reports, which are also kept in `reports`. */
   constructor(
@@ -31,7 +35,20 @@ export class FakeCore {
       this.streams.set(id, found);
       return found;
     };
-    const decoder = new FrameDecoder({
+    let text = "";
+    const decoder = new LinkFrameDecoder({
+      message: (bytes, last) => {
+        text += Buffer.from(bytes).toString("latin1");
+        if (!last) return;
+        this.messages.push(JSON.parse(Buffer.from(text, "latin1").toString()) as DesktopLinkClientMessage);
+        text = "";
+      },
+      credit: (id, bytes) => {
+        this.granted.set(id, (this.granted.get(id) ?? 0) + bytes);
+      },
+      close: () => {
+        this.ended = true;
+      },
       data: (id, bytes) => {
         stream(id).bytes += bytes.length;
         stream(id).text += Buffer.from(bytes).toString("latin1");
@@ -46,20 +63,14 @@ export class FakeCore {
         throw new Error(reason);
       },
     });
-    this.toCore.on("data", (chunk: Buffer) => decoder.push(chunk));
-    this.link = new CoreLink(
-      {
-        send: (message) => this.messages.push(message),
-        onMessage: (listener) => {
-          this.#tell = listener;
-        },
-        onDisconnect: (listener) => {
-          this.#disconnect = listener;
-        },
-        disconnect: () => undefined,
-        bytesOut: this.toCore,
-        bytesIn: this.toApp,
+    const toCore = new Writable({
+      write: (chunk: Buffer, _encoding, written) => {
+        decoder.push(chunk);
+        written();
       },
+    });
+    this.link = new CoreLink(
+      { output: toCore, input: this.#toApp },
       {
         onReport: (report) => {
           this.reports.push(report);
@@ -74,20 +85,30 @@ export class FakeCore {
   }
 
   tell(message: DesktopLinkCoreMessage | Record<string, unknown>): void {
-    this.#tell(message);
+    this.send(LINK_MESSAGE, 0, JSON.stringify(message));
   }
 
   die(): void {
-    this.#disconnect();
+    this.#toApp.emit("end");
   }
 
   data(id: number, payload: Uint8Array | string): void {
-    const bytes = Buffer.from(payload);
-    this.toApp.write(Buffer.concat([encodeFrameHeader(id, bytes.length), bytes]));
+    this.send(LINK_DATA, id, payload);
   }
 
-  end(id: number, how: number = FRAME_END): void {
-    this.toApp.write(encodeFrameHeader(id, how));
+  end(id: number, how: number = LINK_END): void {
+    this.send(how, id);
+  }
+
+  /** Any frame. */
+  send(kind: number, id: number, payload: Uint8Array | string = ""): void {
+    const bytes = Buffer.from(payload);
+    this.arrive(Buffer.concat([this.#encoder.header(kind, id, bytes.length), bytes]));
+  }
+
+  /** Hands bytes to the app at once, as they come from the pipe. */
+  arrive(bytes: Uint8Array): void {
+    this.#toApp.emit("data", Buffer.from(bytes));
   }
 
   ofType(type: DesktopLinkClientMessage["type"]): DesktopLinkClientMessage[] {

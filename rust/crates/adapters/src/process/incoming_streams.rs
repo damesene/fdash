@@ -1,105 +1,126 @@
-//! Counterpart of `IncomingQueue` in `packages/adapters-node/src/process/stream-transport.ts`.
+//! Counterpart of `IncomingStreams` in `packages/adapters-node/src/process/framed-transport.ts`.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use async_trait::async_trait;
 use bytes::Bytes;
 use fdash_application::ports::{IncomingStream, StreamError};
-use fdash_contracts::MAX_BUFFERED_BYTES;
+use fdash_contracts::{LINK_CREDIT_STEP_BYTES, LINK_WINDOW_BYTES};
 use tokio::sync::mpsc;
+
+use super::link_writer::LinkWriter;
 
 type Part = Result<Bytes, StreamError>;
 
-/// What may be read above [`MAX_BUFFERED_BYTES`] once the peer is gone. All it can have left is what the
-/// pipe holds (hundreds of KiB) and the chunks it was writing, so only a peer that goes on writing after
-/// it closed its messages reaches this.
-const LAST_BYTES: u64 = MAX_BUFFERED_BYTES;
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a few MiB, on every platform"
+)]
+const WINDOW: usize = LINK_WINDOW_BYTES as usize;
+#[expect(clippy::cast_possible_truncation, reason = "smaller than the window")]
+const CREDIT_STEP: usize = LINK_CREDIT_STEP_BYTES as usize;
 
-/// How many bytes that nobody has read yet a link may hold.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub enum UnreadLimit {
-    /// [`MAX_BUFFERED_BYTES`] over all streams: above it the pipe is not read, which holds up every stream
-    /// of the direction.
-    #[default]
-    Shared,
-    /// So many bytes on each stream, for a protocol with credit: the pipe is always read, and a peer
-    /// that sends more breaks the protocol, which ends the link.
-    PerStream(u64),
+/// Most memory for what is unread of all streams of a link: a little less than 128 streams that nobody reads.
+/// Credit limits each stream, but a plugin could open any number of them to fill the memory of the core.
+const MAX_UNREAD: usize = 256 << 20;
+/// What a part counts besides its bytes, for its place in the queue and its allocation.
+const PART_COST: usize = 128;
+/// What a stream counts until its end has come and its reader is gone, for its queue and its places in tables. So a
+/// link has at most 131,072 streams at a time.
+const STREAM_COST: usize = 2 << 10;
+
+/// The peer sent more than this side keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TooMuch {
+    /// More on a stream than its credit allows.
+    OnStream,
+    /// More of all streams together than [`MAX_UNREAD`].
+    OnLink,
 }
 
-/// The peer sent more on a stream than [`UnreadLimit::PerStream`] allows.
-#[derive(Debug, PartialEq, Eq)]
-pub(super) struct TooManyUnread;
-
-/// The bytes that wait to be read, over all streams of a link.
-#[derive(Debug, Default)]
-struct Buffered {
-    bytes: Mutex<Count>,
-    fewer: Condvar,
-}
-
-#[derive(Debug, Default)]
-struct Count {
-    bytes: u64,
-    /// How much more than [`MAX_BUFFERED_BYTES`] may wait.
-    more: u64,
-    /// The link is gone: nobody waits any more.
-    ended: bool,
-}
-
-impl Count {
-    fn is_over(&self) -> bool {
-        self.bytes > MAX_BUFFERED_BYTES + self.more
-    }
-
-    fn is_over_half(&self) -> bool {
-        self.bytes > MAX_BUFFERED_BYTES / 2 + self.more
-    }
-}
-
-impl Buffered {
-    fn lock(&self) -> MutexGuard<'_, Count> {
-        self.bytes.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn remove(&self, bytes: usize) {
-        let mut count = self.lock();
-        count.bytes = count.bytes.saturating_sub(length(bytes));
-        if !count.is_over_half() {
-            self.fewer.notify_all();
-        }
-    }
-}
-
-fn length(bytes: usize) -> u64 {
-    u64::try_from(bytes).unwrap_or(u64::MAX)
-}
-
-/// The streams a peer is sending, by id. Only the thread that reads the pipe adds to them.
-#[derive(Debug, Default)]
+/// The streams a peer is sending, by id. Only the thread that reads the link adds to them.
+#[derive(Debug)]
 pub(super) struct IncomingStreams {
     open: Mutex<HashMap<u32, Open>>,
-    buffered: Arc<Buffered>,
-    limit: UnreadLimit,
+    /// The memory of all streams, also those that have ended.
+    memory: Arc<AtomicUsize>,
+    /// Tells the peer what its streams may send.
+    writer: Arc<LinkWriter>,
 }
 
 #[derive(Debug, Clone)]
 struct Open {
     parts: mpsc::UnboundedSender<Part>,
-    /// The bytes of this stream that wait to be read.
-    unread: Arc<AtomicU64>,
+    account: Arc<Account>,
+}
+
+/// The bytes of one stream that the peer has no credit for, and their part of the memory of the link.
+#[derive(Debug)]
+struct Account {
+    id: u32,
+    count: Mutex<Count>,
+    link_memory: Arc<AtomicUsize>,
+    writer: Arc<LinkWriter>,
+}
+
+#[derive(Debug, Default)]
+struct Count {
+    unread: usize,
+    /// Read, but the peer was not told yet.
+    ungranted: usize,
+    /// The peer sends nothing more.
+    ended: bool,
+}
+
+impl Account {
+    fn lock(&self) -> MutexGuard<'_, Count> {
+        self.count.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn arrived(&self, bytes: usize) -> Result<(), TooMuch> {
+        let memory = bytes + PART_COST;
+        let others = self.link_memory.fetch_add(memory, Ordering::Relaxed);
+        let mut count = self.lock();
+        count.unread += bytes;
+        if count.unread + count.ungranted > WINDOW {
+            return Err(TooMuch::OnStream);
+        }
+        if others + memory > MAX_UNREAD {
+            return Err(TooMuch::OnLink);
+        }
+        Ok(())
+    }
+
+    fn taken(&self, bytes: usize) {
+        self.link_memory
+            .fetch_sub(bytes + PART_COST, Ordering::Relaxed);
+        let mut count = self.lock();
+        count.unread = count.unread.saturating_sub(bytes);
+        count.ungranted += bytes;
+        if count.ungranted >= CREDIT_STEP && !count.ended {
+            let granted = std::mem::take(&mut count.ungranted);
+            self.writer.grant(self.id, granted);
+        }
+    }
+}
+
+impl Drop for Account {
+    fn drop(&mut self) {
+        self.link_memory.fetch_sub(STREAM_COST, Ordering::Relaxed);
+    }
 }
 
 /// What the first frame of a stream makes: the stream for its reader.
 type Opened = Option<Box<dyn IncomingStream>>;
 
 impl IncomingStreams {
-    pub(super) fn new(limit: UnreadLimit) -> Self {
+    pub(super) fn new(writer: Arc<LinkWriter>) -> Self {
         Self {
-            limit,
-            ..Self::default()
+            open: Mutex::default(),
+            memory: Arc::default(),
+            writer,
         }
     }
 
@@ -108,97 +129,72 @@ impl IncomingStreams {
     }
 
     /// Bytes of a stream. Answers the stream when it is new.
-    pub(super) fn data(&self, id: u32, bytes: Bytes) -> Result<Opened, TooManyUnread> {
+    pub(super) fn data(&self, id: u32, bytes: Bytes) -> Result<Opened, TooMuch> {
         let count = bytes.len();
-        self.buffered.lock().bytes += length(count);
-        let (open, stream) = self.stream(id);
-        let unread = open.unread.fetch_add(length(count), Ordering::Relaxed) + length(count);
+        let (open, stream) = self.stream(id)?;
+        open.account.arrived(count)?;
         if open.parts.send(Ok(bytes)).is_err() {
-            // Cancelled by its reader: what is still on the way counts neither for the link nor
-            // against the peer.
-            self.buffered.remove(count);
-        } else if matches!(self.limit, UnreadLimit::PerStream(most) if unread > most) {
-            return Err(TooManyUnread);
+            // Cancelled by its reader: the peer goes on, and what it sends is thrown away.
+            open.account.taken(count);
         }
         Ok(stream)
     }
 
     /// The end of a stream. Answers the stream when it is new.
-    pub(super) fn finish(&self, id: u32, error: Option<StreamError>) -> Opened {
-        let (open, stream) = self.stream(id);
+    pub(super) fn finish(&self, id: u32, error: Option<StreamError>) -> Result<Opened, TooMuch> {
+        let (open, stream) = self.stream(id)?;
+        open.account.lock().ended = true;
         if let Some(error) = error {
             // A reader that has cancelled does not care.
             let _cancelled = open.parts.send(Err(error));
         }
         self.lock().remove(&id);
-        stream
+        Ok(stream)
     }
 
-    fn stream(&self, id: u32) -> (Open, Opened) {
+    fn stream(&self, id: u32) -> Result<(Open, Opened), TooMuch> {
         let mut streams = self.lock();
         if let Some(open) = streams.get(&id) {
-            return (open.clone(), None);
+            return Ok((open.clone(), None));
         }
+        let others = self.memory.fetch_add(STREAM_COST, Ordering::Relaxed);
         let (sender, parts) = mpsc::unbounded_channel();
+        let account = Arc::new(Account {
+            id,
+            count: Mutex::default(),
+            link_memory: Arc::clone(&self.memory),
+            writer: Arc::clone(&self.writer),
+        });
+        if others + STREAM_COST > MAX_UNREAD {
+            return Err(TooMuch::OnLink);
+        }
         let open = Open {
             parts: sender,
-            unread: Arc::default(),
+            account: Arc::clone(&account),
         };
         streams.insert(id, open.clone());
-        let stream = Stream {
-            id,
-            parts,
-            unread: Arc::clone(&open.unread),
-            buffered: Arc::clone(&self.buffered),
-        };
-        (open, Some(Box::new(stream)))
-    }
-
-    /// Holds up the reader of the pipe while too many bytes wait, until half of them are read.
-    pub(super) fn wait_for_readers(&self) {
-        if self.limit != UnreadLimit::Shared {
-            return;
-        }
-        let count = self.buffered.lock();
-        if count.is_over() {
-            let fewer = &self.buffered.fewer;
-            let waiting = fewer.wait_while(count, |count| count.is_over_half() && !count.ended);
-            drop(waiting);
-        }
-    }
-
-    /// The peer is gone: the pipe is read to its end however slow the readers are, or a slow one would
-    /// lose the end of a stream that the peer completed.
-    pub(super) fn peer_gone(&self) {
-        self.buffered.lock().more = LAST_BYTES;
-        self.buffered.fewer.notify_all();
+        Ok((open, Some(Box::new(Stream { parts, account }))))
     }
 
     /// The link is gone: every open stream fails.
     pub(super) fn disconnect(&self) {
         for (_, open) in self.lock().drain() {
+            open.account.lock().ended = true;
             let _cancelled = open.parts.send(Err(StreamError::Disconnected));
         }
-        self.buffered.lock().ended = true;
-        self.buffered.fewer.notify_all();
     }
 }
 
 #[derive(Debug)]
 struct Stream {
-    id: u32,
     parts: mpsc::UnboundedReceiver<Part>,
-    unread: Arc<AtomicU64>,
-    buffered: Arc<Buffered>,
+    account: Arc<Account>,
 }
 
 impl Stream {
     fn taken(&self, part: Option<Part>) -> Option<Part> {
         if let Some(Ok(bytes)) = &part {
-            // Before the reader can grant the peer new credit for them.
-            self.unread
-                .fetch_sub(length(bytes.len()), Ordering::Relaxed);
-            self.buffered.remove(bytes.len());
+            self.account.taken(bytes.len());
         }
         part
     }
@@ -207,7 +203,7 @@ impl Stream {
 #[async_trait]
 impl IncomingStream for Stream {
     fn id(&self) -> u32 {
-        self.id
+        self.account.id
     }
 
     async fn next(&mut self) -> Option<Part> {
@@ -232,34 +228,61 @@ impl Drop for Stream {
 
 #[cfg(test)]
 mod tests {
+    use fdash_contracts::{LinkFrameDecoder, LinkFrameEvent};
+
     use super::*;
 
     fn part(bytes: usize) -> Bytes {
         Bytes::from(vec![7; bytes])
     }
 
+    fn streams() -> IncomingStreams {
+        IncomingStreams::new(Arc::default())
+    }
+
     fn data(streams: &IncomingStreams, id: u32, bytes: usize) -> Opened {
-        streams.data(id, part(bytes)).expect("within the limit")
+        streams.data(id, part(bytes)).expect("within the credit")
+    }
+
+    fn finish(streams: &IncomingStreams, id: u32, error: Option<StreamError>) -> Opened {
+        streams.finish(id, error).expect("few streams")
+    }
+
+    /// The credit the peer was given: stream and bytes.
+    fn granted(streams: &IncomingStreams) -> Vec<(u32, u32)> {
+        let written = Mutex::new(Vec::new());
+        streams.writer.close();
+        streams.writer.write_until_closed(|header, _| {
+            written.lock().expect("no panic").extend(header.to_vec());
+            Ok(())
+        });
+        let bytes = written.into_inner().expect("no panic");
+        let (mut rest, mut decoder) = (&bytes[..], LinkFrameDecoder::default());
+        std::iter::from_fn(|| match decoder.next(&mut rest)? {
+            LinkFrameEvent::Credit { stream, bytes } => Some((stream, bytes)),
+            LinkFrameEvent::Close => None,
+            other => panic!("no credit but {other:?}"),
+        })
+        .collect()
     }
 
     #[test]
     fn a_stream_ends_after_its_bytes() {
-        let streams = IncomingStreams::default();
+        let streams = streams();
         let mut stream = data(&streams, 1, 3).expect("a new stream");
         assert!(data(&streams, 1, 2).is_none());
-        assert!(streams.finish(1, None).is_none());
+        assert!(finish(&streams, 1, None).is_none());
         assert_eq!(stream.next_blocking(), Some(Ok(part(3))));
         assert_eq!(stream.next_blocking(), Some(Ok(part(2))));
         assert_eq!(stream.next_blocking(), None);
-        assert_eq!(streams.buffered.lock().bytes, 0);
     }
 
     #[test]
     fn an_aborted_and_a_disconnected_stream_fail_after_their_bytes() {
-        let streams = IncomingStreams::default();
+        let streams = streams();
         let mut aborted = data(&streams, 1, 1).expect("a new stream");
         let mut open = data(&streams, 2, 1).expect("a new stream");
-        streams.finish(1, Some(StreamError::Aborted));
+        finish(&streams, 1, Some(StreamError::Aborted));
         streams.disconnect();
         for (stream, error) in [
             (&mut aborted, StreamError::Aborted),
@@ -272,79 +295,93 @@ mod tests {
     }
 
     #[test]
-    fn a_dropped_stream_gives_its_bytes_free_and_is_not_offered_again() {
-        let streams = IncomingStreams::default();
-        drop(data(&streams, 1, 10));
-        assert!(data(&streams, 1, 5).is_none());
-        assert_eq!(streams.buffered.lock().bytes, 0);
+    fn credit_follows_what_was_read() {
+        let streams = streams();
+        let mut stream = data(&streams, 1, CREDIT_STEP - 1).expect("a new stream");
+        data(&streams, 1, 2);
+        stream.next_blocking();
+        assert_eq!(streams.writer.waiting_bytes(), 0);
+        stream.next_blocking();
+        data(&streams, 1, WINDOW);
+        let step = u32::try_from(CREDIT_STEP + 1).expect("a size");
+        assert_eq!(granted(&streams), [(1, step)]);
     }
 
     #[test]
-    fn the_pipe_waits_while_too_much_is_unread() {
-        let streams = IncomingStreams::default();
-        let half = usize::try_from(MAX_BUFFERED_BYTES / 2).expect("a size");
-        let mut stream = data(&streams, 1, half).expect("a new stream");
-        data(&streams, 1, half);
-        streams.wait_for_readers();
-        data(&streams, 1, 1);
-        std::thread::scope(|scope| {
-            let waiting = scope.spawn(|| {
-                streams.wait_for_readers();
-                streams.buffered.lock().bytes
-            });
-            stream.next_blocking();
-            stream.next_blocking();
-            let left = waiting.join().expect("the reader goes on");
-            assert!(left <= MAX_BUFFERED_BYTES, "{left}");
-        });
-    }
-
-    #[test]
-    fn once_the_peer_is_gone_its_last_bytes_wait_for_no_reader() {
-        let streams = IncomingStreams::default();
-        let most = usize::try_from(MAX_BUFFERED_BYTES).expect("a size");
-        let mut stream = data(&streams, 1, most + 1).expect("a new stream");
-        std::thread::scope(|scope| {
-            let waiting = scope.spawn(|| streams.wait_for_readers());
-            // Nobody has read anything.
-            streams.peer_gone();
-            waiting.join().expect("the pipe is read on");
-            data(&streams, 1, most - 1);
-            streams.wait_for_readers();
-            // A peer that goes on writing is held up as before.
-            data(&streams, 1, 1);
-            let waiting = scope.spawn(|| {
-                streams.wait_for_readers();
-                streams.buffered.lock().bytes
-            });
-            stream.next_blocking();
-            let left = waiting.join().expect("the pipe is read on");
-            assert_eq!(left, length(most));
-        });
-    }
-
-    #[test]
-    fn with_a_limit_per_stream_the_pipe_never_waits_and_a_peer_over_it_is_refused() {
-        let streams = IncomingStreams::new(UnreadLimit::PerStream(10));
-        let mut read = data(&streams, 1, 10).expect("a new stream");
-        let _unread = data(&streams, 2, 10).expect("a new stream");
-        // Far more than the shared limit, on streams that keep to theirs.
-        let shared = usize::try_from(MAX_BUFFERED_BYTES).expect("a size");
-        streams.buffered.lock().bytes += length(shared);
-        streams.wait_for_readers();
+    fn a_peer_over_its_credit_is_refused_and_other_streams_have_their_own() {
+        let streams = streams();
+        let _unread = data(&streams, 1, WINDOW);
+        let mut read = data(&streams, 2, 10).expect("a new stream");
         read.next_blocking();
-        assert!(data(&streams, 1, 10).is_none());
-        assert_eq!(streams.data(2, part(1)).err(), Some(TooManyUnread));
+        // Read, but not granted yet.
+        assert_eq!(streams.data(2, part(WINDOW)).err(), Some(TooMuch::OnStream));
+        assert_eq!(streams.data(1, part(1)).err(), Some(TooMuch::OnStream));
     }
 
     #[test]
-    fn the_bytes_of_a_cancelled_stream_do_not_count_against_the_peer() {
-        let streams = IncomingStreams::new(UnreadLimit::PerStream(10));
-        let cancelled = data(&streams, 1, 10);
-        drop(cancelled);
-        for _ in 0..3 {
-            assert!(data(&streams, 1, 10).is_none());
+    fn many_streams_that_nobody_reads_are_refused_also_when_they_have_ended() {
+        let streams = streams();
+        let bytes = part(WINDOW);
+        let each = WINDOW + PART_COST + STREAM_COST;
+        let most = u32::try_from(MAX_UNREAD / each).expect("a number of streams");
+        let mut unread = Vec::new();
+        for id in 1..=most {
+            unread.extend(streams.data(id, bytes.clone()).expect("within the limit"));
+            finish(&streams, id, None);
         }
-        assert_eq!(streams.buffered.lock().bytes, 0);
+        let mut first = unread.swap_remove(0);
+        first.next_blocking();
+        drop((first, unread.pop()));
+        for id in [most + 1, most + 2] {
+            unread.extend(streams.data(id, bytes.clone()).expect("room again"));
+        }
+        let refused = streams.data(most + 3, bytes).err();
+        assert_eq!(refused, Some(TooMuch::OnLink));
+    }
+
+    #[test]
+    fn streams_without_a_byte_and_parts_of_one_count_too() {
+        let streams = streams();
+        let most = u32::try_from(MAX_UNREAD / STREAM_COST).expect("a number of streams");
+        let mut unread: Vec<_> = (1..=most).map(|id| finish(&streams, id, None)).collect();
+        assert_eq!(streams.finish(most + 1, None).err(), Some(TooMuch::OnLink));
+        unread.clear();
+        let _stream = data(&streams, 1, 1).expect("a new stream");
+        let parts = (MAX_UNREAD - STREAM_COST) / (1 + PART_COST);
+        for _ in 1..parts {
+            data(&streams, 1, 1);
+        }
+        assert_eq!(streams.data(1, part(1)).err(), Some(TooMuch::OnLink));
+    }
+
+    #[test]
+    fn nothing_counts_once_the_streams_are_gone() {
+        let streams = streams();
+        let read = data(&streams, 1, 3);
+        drop(data(&streams, 2, 3));
+        data(&streams, 2, 3);
+        finish(&streams, 1, None);
+        finish(&streams, 2, Some(StreamError::Aborted));
+        assert_ne!(streams.memory.load(Ordering::Relaxed), 0);
+        drop(read);
+        assert_eq!(streams.memory.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn a_dropped_stream_gives_credit_for_its_bytes_and_is_not_offered_again() {
+        let streams = streams();
+        drop(data(&streams, 1, WINDOW));
+        assert!(data(&streams, 1, WINDOW).is_none());
+        let all = u32::try_from(WINDOW).expect("a size");
+        assert_eq!(granted(&streams), [(1, all), (1, all)]);
+    }
+
+    #[test]
+    fn a_stream_that_has_ended_needs_no_credit() {
+        let streams = streams();
+        let mut stream = data(&streams, 1, WINDOW).expect("a new stream");
+        finish(&streams, 1, None);
+        stream.next_blocking();
+        assert_eq!(granted(&streams), []);
     }
 }

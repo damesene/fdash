@@ -1,5 +1,5 @@
 //! Counterpart of `packages/adapters-node/test-fixtures/binary-peer.mjs`: a child for the tests of the
-//! link, started by this core and by the Node core. Sends and receives patterned streams on request.
+//! link, started by this core and by the Node core's launcher. Sends and receives patterned streams on request.
 
 use std::io;
 use std::process::ExitCode;
@@ -11,7 +11,6 @@ use bytes::Bytes;
 use fdash_adapters::process::connect_to_parent;
 use fdash_application::ports::{IncomingStream, LinkEvent, MessageTransport, StreamError};
 use fdash_json::Json;
-use fdash_os::process::CHANNEL_FD_VARIABLE;
 
 /// Messages of a child before its last. They fit into the buffer of the channel.
 const REPORTS: usize = 1000;
@@ -85,13 +84,8 @@ fn answer_stream(link: &dyn MessageTransport, stream: &mut dyn IncomingStream) {
     });
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "main reads the environment and answers an exit code"
-)]
 fn main() -> io::Result<ExitCode> {
-    let channel = std::env::var(CHANNEL_FD_VARIABLE).unwrap_or_default();
-    let (link, mut events) = connect_to_parent(&channel)?;
+    let (link, mut events) = connect_to_parent()?;
     let link = Arc::new(link);
     link.send("{\"type\":\"ready\"}".to_owned());
     while let Some(event) = events.blocking_recv() {
@@ -129,6 +123,7 @@ fn main() -> io::Result<ExitCode> {
                 link.send("{\"type\":\"last\"}".to_owned());
                 let sent = link.wait_until_sent();
                 // At once, as if it was killed: nothing more is written.
+                #[expect(clippy::disallowed_methods, reason = "it has to end at once")]
                 std::process::exit(if sent { 0 } else { 4 });
             }
             LinkEvent::Message(message) => {
@@ -140,6 +135,7 @@ fn main() -> io::Result<ExitCode> {
             LinkEvent::Stream(mut stream) => {
                 thread::spawn(move || answer_stream(&*link, &mut *stream));
             }
+            LinkEvent::Invalid(_) => return Ok(ExitCode::from(6)),
             LinkEvent::Disconnected | LinkEvent::Exited(_) => return Ok(ExitCode::SUCCESS),
         }
     }

@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { WorkerToSupervisorSchema } from "@fdash-app/contracts";
+import type { Readable } from "node:stream";
+import { LinkFrameDecoder, WorkerToSupervisorSchema } from "@fdash-app/contracts";
 import type { TargetSpec } from "../core-target.ts";
 import type { Repeats } from "../options.ts";
 import type { ScenarioResult } from "../result-schema.ts";
@@ -11,8 +12,8 @@ const UNITS = { firstMessageMs: "ms" };
 const TIMEOUT_MS = 30_000;
 
 /**
- * The start of a job worker alone, which every job pays for: from starting the process, as the core's
- * worker pool does (an IPC channel and two pipes), to its first message, `ready`.
+ * The start of a job worker alone, which every job pays for: from starting the process, as the Rust
+ * core does (the link is its stdin and stdout, ADR-0014), to its first message, `ready`.
  */
 export async function runWorkerStart(target: TargetSpec, repeats: Repeats): Promise<ScenarioResult> {
   const worker = target.kind === "start" ? target.worker : undefined;
@@ -56,15 +57,14 @@ async function startOnce([executable, ...args]: readonly string[], index: number
   const started = performance.now();
   const child = spawn(executable, [...args, `--fdash-job=bench-${index}`], {
     windowsHide: true,
-    serialization: "json",
-    stdio: ["ignore", "ignore", "inherit", "ipc", "pipe", "pipe"],
+    stdio: ["pipe", "pipe", "inherit"],
     env: systemEnvironment(),
   });
   const exited = once(child, "exit");
   const timer = setTimeout(() => child.kill("SIGKILL"), TIMEOUT_MS);
   try {
     const first = await Promise.race([
-      once(child, "message").then(([message]) => ({ message: message as unknown, at: performance.now() })),
+      firstMessage(child.stdout).then((message) => ({ message, at: performance.now() })),
       exited.then(([code]) => {
         throw new Error(`the worker ended with ${String(code)} before its first message`);
       }),
@@ -78,6 +78,26 @@ async function startOnce([executable, ...args]: readonly string[], index: number
     child.kill("SIGKILL");
     await exited;
   }
+}
+
+function firstMessage(link: Readable): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const parts: Uint8Array[] = [];
+    const other = (): void => reject(new Error("the worker's link does not begin with a message"));
+    const decoder = new LinkFrameDecoder({
+      message: (bytes, last) => {
+        parts.push(bytes);
+        if (last) resolve(JSON.parse(Buffer.concat(parts).toString()));
+      },
+      data: other,
+      end: other,
+      abort: other,
+      credit: other,
+      close: other,
+      invalid: (reason) => reject(new Error(`the worker broke its link: ${reason}`)),
+    });
+    link.on("data", (chunk: Buffer) => decoder.push(chunk));
+  });
 }
 
 /** What a core gives its worker: nothing, but on Windows what every process there needs. */

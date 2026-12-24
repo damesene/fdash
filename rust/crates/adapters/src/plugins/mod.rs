@@ -12,6 +12,7 @@ mod icons;
 mod leftover_hosts;
 mod manifest;
 pub mod mapping;
+mod open_reads;
 pub mod package;
 mod package_digest;
 mod plugin_process;

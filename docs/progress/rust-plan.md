@@ -172,22 +172,25 @@ database, and starts an async runtime only for a job that runs plugins (ADR-0040
 `FDASH_APP_DIR` names another folder, for a core that runs from cargo's folder. The other variables are
 those of the Node core.
 
-**One link for every child: Node's IPC channel**, as `child_process` speaks it, plus the two byte
-pipes of ADR-0014 with the same frames. Reasons: the plugin host needs it anyway, and with it the
-worker can be exchanged between the cores. The Rust worker runs under the Node server, so today's
-process tests check it long before the Rust server exists, and the gain of the worker and of the server
-can be measured apart. For this the Node launcher on `rust-core` starts an entry that is not
-JavaScript with `spawn` and an `ipc` stdio entry instead of `fork`; the worker protocol is the same.
+**One link for every child: its stdin and stdout**, in the frames of `packages/contracts/src/ipc/link-frames.ts`
+(ADR-0014, amendment of 2026-12-24), which carry messages and byte streams. Its stderr is the log. Until 2026-12-24 the
+core imitated Node's IPC channel; nothing passes through `NODE_CHANNEL_FD`, libuv's frame or the C runtime's table
+of handles any more. The Node launcher starts an entry that is not JavaScript with the same link, so the worker can
+still be exchanged between the cores.
 
 `fdash_os::process` starts children and has the blocking ends of a link; `adapters/src/process/` makes the
-port `MessageTransport` of them. Each side of a link has four threads (messages in and out, bytes in and
-out), and a parent one more that waits for the exit. The same code serves the server, where one waits in
-async code, and the worker, whose job threads wait blocking: streams and events can be waited for in both ways.
+port `MessageTransport` of them. Each side of a link has two threads (in and out), and a parent one more that
+waits for the exit. The same code serves the server, where one waits in async code, and the worker, whose
+job threads wait blocking: streams and events can be waited for in both ways.
 
-| Platform | How the child gets the link                                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Linux    | Socket pairs on fds 3, 4 and 5, `NODE_CHANNEL_FD=3`, `NODE_CHANNEL_SERIALIZATION_MODE=json`, one JSON text per line. Started with `posix_spawn`. The tests of the link run today's plugin host this way, with bytes both ways at once                                                                                                                                                                                         |
-| Windows  | Own `CreateProcessW` with the C runtime's table of handles in `lpReserved2` and a list of inherited handles; fd 3 is an overlapped named pipe, 4 and 5 are synchronous (Node opens them the same way for a child). Each write on fd 3 starts with libuv's 16-byte frame (`1, 0, length, 0` as little-endian `u32`). The tests of the link run today's plugin host under `--permission` this way, with bytes both ways at once |
+| Platform | How the child gets the link                                                                                                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Linux    | Socket pairs on fds 0 and 1. Started with `posix_spawn`                                                                                                                                                |
+| Windows  | Named pipes as `hStdInput` and `hStdOutput` of `CreateProcessW`, with a list of inherited handles. The parent's ends are overlapped, so that a close wakes a waiting read; the child's are synchronous |
+
+A child takes the two ends at its start; from then on its own stdin is empty and its stdout is its stderr. The
+tests of the link run today's plugin host under `--permission` on both systems, with bytes both ways at once, and
+a plugin that writes into the link.
 
 - **Start.** Explicit environment (`childEnvironment` rules), all other handles closed, no console
   window on Windows (the console of the parent, or `CREATE_NO_WINDOW` where it has none). Its own process group, except a
@@ -476,14 +479,13 @@ Not taken: `FsCalls`, `SlowCalls` and `EventLoopTurns` exist only because of Nod
 
 ## 11. Risks and fairness
 
-| Risk                                                                                     | Answer                                                                                     |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Node's IPC format on Windows is not a public contract and may change with a Node version | The test of F runs against the Node version that ships; the version is pinned in the image |
-| Subtle differences in file jobs lose files                                               | Kill matrix, process tests under both servers, no new shortcuts in the first version       |
-| The coordinator's order differs, because Rust tasks run in parallel                      | One fair lock, the translated tests of order, random kills                                 |
-| Lone surrogates, number format, sort order                                               | Vectors, solved in F before anything depends on them                                       |
-| `dev` moves on while two cores exist                                                     | Merge before each phase; the conformance suite shows what is missing                       |
-| Antivirus and disk cache distort file benchmarks                                         | Alternate the cores, same folders, medians, state the spread                               |
+| Risk                                                                | Answer                                                                               |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Subtle differences in file jobs lose files                          | Kill matrix, process tests under both servers, no new shortcuts in the first version |
+| The coordinator's order differs, because Rust tasks run in parallel | One fair lock, the translated tests of order, random kills                           |
+| Lone surrogates, number format, sort order                          | Vectors, solved in F before anything depends on them                                 |
+| `dev` moves on while two cores exist                                | Merge before each phase; the conformance suite shows what is missing                 |
+| Antivirus and disk cache distort file benchmarks                    | Alternate the cores, same folders, medians, state the spread                         |
 
 What would make the comparison unfair:
 
@@ -511,15 +513,32 @@ Work goes on with the defaults.
 
 ### Condition of switching to Rust
 
-Owner decision 2026-12-24. If the owner chooses the Rust core after the comparison, this comes right after
-it and before the first release (`v0.9.0`):
+The owner decided for the Rust core on 2026-12-24. This condition had to be met before the first release
+(`v0.9.0`):
 
-- Replace the link between the Rust core and the Node plugin hosts. Today the core imitates Node's own IPC
-  channel, on Windows through the C runtime's undocumented table of handles (section 5), which is hard to
-  maintain. The new link is our own framing over stdin and stdout, which is documented on every system.
-- Only the core and `apps/plugin-host` change, never the plugins or the SDK.
-- Check that a plugin's `console.log` cannot mix into the link, and that the throughput does not drop.
-- Look again at `cap-std` and the process libraries instead of our own system layer.
+- **Done:** the link between the Rust core and its children is our own framing over stdin and stdout (section 5,
+  ADR-0014). Only the core, `apps/plugin-host` and the desktop app's end of the link changed, no plugin and not the SDK.
+- **Done:** a plugin's `console.log` goes to the log, and what still reaches the link ends that plugin's process
+  alone (`tests/pools/plugin_hosts/hostile.rs`).
+- **Open:** that the throughput does not drop is not measured yet. `link_speed` (an example of `fdash-adapters`)
+  measures starts, messages and bytes; it builds against the old link too.
+- **Done:** a new look at `cap-std` and the process libraries, below.
 
-The owner chose the Rust core on 2026-12-24, so this applies; the Node core leaves the repository after
-[remove-node-core.md](remove-node-core.md).
+The Node core leaves the repository after [remove-node-core.md](remove-node-core.md). With it these go: in `packages/adapters-node/src/process/` `fork-parent-transport.ts`,
+`stream-transport.ts` with its tests, `binary-fds.ts`, and the `fork` half of `fork-process-launcher.ts`;
+`packages/contracts/src/ipc/framing.ts` and `pipe-read-stream.ts` with their tests; and the call of `connectToForkingParent` in `parent-transport.ts`.
+
+**Libraries instead of our own system layer** (recommendation: keep ours).
+
+- **`cap-std` 4.0.3: no.** Its documentation says that a link to an absolute path is always an error, also inside
+  the folder; Node follows it and so do we. Its `rename` always replaces the target; we need the form that does not.
+  We would keep our own calls for those, for looking up a listing on Windows (`NtQueryInformationByName`) and for Linux
+  without `openat2`, so there would be two systems of rules for one path.
+- **`process-wrap` 11.1.0** (the successor of `command-group`): **no.** It wraps the standard library's `Command` with a process
+  group or a job object, which are the short parts of our code (the job object has 56 lines). Its documentation does not mention
+  the list of inherited handles or ending what is left of a group before the process is collected.
+- **`std::process` on Windows: not yet.** Limiting what a child inherits (`spawn_with_attributes`, `inherit_handles`)
+  is only in nightly Rust. Without it a handle of the server that is inheritable for a moment could reach a plugin.
+- **`std::process` on Linux: possible now, and worth it when that file is touched next.** With only stdin and stdout to pass, `Command`
+  with `process_group(0)` and socket pairs as `Stdio` could replace our `posix_spawn` and its `unsafe` code. Waiting
+  and killing stay ours. Not tried.
