@@ -1,7 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_CORE, repositoryServer } from "@fdash-app/dev/repository-core";
 import { bundleRuntime, PLUGIN_HOST_ENTRY, SERVER_ENTRIES } from "../../../docker/bundle-runtime.mjs";
+import { debugExecutable } from "../../../rust/cargo.mjs";
 import type { ConformanceTarget } from "../options.ts";
 import { FAULT_TARGET_FOLDER } from "../rust-executables.ts";
 
@@ -10,16 +12,17 @@ export const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url)
 /** How the command line tells the test processes what they run against. */
 export const TARGET_VARIABLE = "FDASH_CONFORMANCE_TARGET";
 
-const EXECUTABLE = process.platform === "win32" ? "fdash-server.exe" : "fdash-server";
-const RUST_EXECUTABLE = join(REPOSITORY, "rust/target/debug", EXECUTABLE);
+const RUST_EXECUTABLE = debugExecutable(REPOSITORY);
 /** The one of `--faults`, in a folder of its own (`rust-executables.ts`). It is only ever a worker. */
-export const FAULT_EXECUTABLE = join(REPOSITORY, FAULT_TARGET_FOLDER, "debug", EXECUTABLE);
+export const FAULT_EXECUTABLE = join(REPOSITORY, FAULT_TARGET_FOLDER, "debug", basename(RUST_EXECUTABLE));
 export const NODE_WORKER = join(REPOSITORY, "apps/worker/dist/main.js");
 
-/** The target of this run: the Node core when Vitest was started without the command line. */
+/** The target of this run: the default core when Vitest was started without the command line. */
 export function currentTarget(): ConformanceTarget {
   const given = process.env[TARGET_VARIABLE];
-  return given === undefined ? { core: "node", worker: "node" } : (JSON.parse(given) as ConformanceTarget);
+  return given === undefined
+    ? { core: DEFAULT_CORE, worker: DEFAULT_CORE }
+    : (JSON.parse(given) as ConformanceTarget);
 }
 
 /** The Node of the plugins and the Node core, and what it must be told to be one. */
@@ -51,10 +54,10 @@ export function serverCommand(
     };
   }
   // The executable stands in cargo's folder, the plugins and their host in the application folder.
-  const env = { ...runtime.env, FDASH_APP_DIR: app, FDASH_NODE: runtime.path };
+  const rust = repositoryServer("rust", app, target.executable ?? RUST_EXECUTABLE);
+  const env = { ...rust.env, ...runtime.env, FDASH_NODE: runtime.path };
   const nodeWorker = { FDASH_WORKER_ENTRY: join(app, "apps/worker/dist/main.js") };
-  const executable = target.executable ?? RUST_EXECUTABLE;
-  return { command: [executable], env: target.worker === "node" ? { ...env, ...nodeWorker } : env };
+  return { command: rust.command, env: target.worker === "node" ? { ...env, ...nodeWorker } : env };
 }
 
 /**

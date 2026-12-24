@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { parseOptions } from "./options.ts";
 
 describe("conformance options", () => {
-  it("runs the Node core unless told otherwise, with the worker of the same core", () => {
-    expect(parseOptions([]).target).toEqual({ core: "node", worker: "node" });
-    expect(parseOptions(["--core", "rust"]).target).toEqual({ core: "rust", worker: "rust" });
+  it("runs the Rust core unless told otherwise, with the worker of the same core", () => {
+    expect(parseOptions([]).target).toEqual({ core: "rust", worker: "rust" });
+    expect(parseOptions(["--core", "node"]).target).toEqual({ core: "node", worker: "node" });
     expect(parseOptions(["--core", "node", "--worker", "rust"]).target).toEqual({
       core: "node",
       worker: "rust",
@@ -50,7 +50,7 @@ describe("conformance options", () => {
   });
 
   it("refuses an unknown core or worker", () => {
-    expect(() => parseOptions(["--core", "go"])).toThrow("--core must be node or rust");
-    expect(() => parseOptions(["--worker", "go"])).toThrow("--worker must be node or rust");
+    expect(() => parseOptions(["--core", "go"])).toThrow("--core must be rust or node");
+    expect(() => parseOptions(["--worker", "go"])).toThrow("--worker must be rust or node");
   });
 });

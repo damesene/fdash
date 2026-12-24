@@ -13,7 +13,7 @@ import { FdashApp } from "../pages/fdash-app.ts";
 
 /**
  * The desktop app (Electron, ADR-0006) end to end: the core in a process of its own, the page over
- * the IPC channel and the `fdash:` scheme. `FDASH_DESKTOP_CORE=rust` runs it with the Rust core. Run by `pnpm test:e2e:desktop` (needs `pnpm build` and
+ * the IPC channel and the `fdash:` scheme. It runs the Rust core, with `FDASH_DESKTOP_CORE=node` the Node core. Run by `pnpm test:e2e:desktop` (needs `pnpm build` and
  * a display, `xvfb-run` on a server; docs/testing.md "Desktop app"); `FDASH_DESKTOP_EXECUTABLE`
  * runs it against a packaged app.
  */

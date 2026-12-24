@@ -3,14 +3,20 @@
 # Serves only the generated dummy data in <repo>/.preview-data. Also serves HTTPS on the next port with
 # a development CA (needed for the service worker, PWA install and share target on a phone).
 # Usage: tooling/preview/run-preview.sh [address:port]
+# It runs the Rust core; FDASH_PREVIEW_CORE=node takes the image with the Node core.
 set -eu
 cd "$(dirname "$0")/../.."
 BIND="${1:-10.102.0.10:8090}"
 HOST="${BIND%:*}"
 PORT="${BIND##*:}"
 TLS_BIND="$HOST:$((PORT + 1))"
+case "${FDASH_PREVIEW_CORE:-rust}" in
+  rust) TARGET=runtime-rust ;;
+  node) TARGET=runtime ;;
+  *) echo "FDASH_PREVIEW_CORE must be rust or node" >&2; exit 64 ;;
+esac
 VERSION="$(git describe --tags --always --dirty)"
-docker build --build-arg FDASH_VERSION="$VERSION" -t fdash:preview .
+docker build --target "$TARGET" --build-arg FDASH_VERSION="$VERSION" -t fdash:preview .
 # The data is reset only after the build, so the running preview keeps its folders until the restart.
 node tooling/preview/make-dummy-data.mjs .preview-data
 tooling/preview/make-dev-cert.sh .preview-data/tls "$HOST"

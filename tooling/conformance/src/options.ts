@@ -1,8 +1,7 @@
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-
-type CoreKind = "node" | "rust";
+import { type CoreKind, coreKind } from "@fdash-app/dev/repository-core";
 
 /** Which core the suite runs against. */
 export interface ConformanceTarget {
@@ -23,13 +22,8 @@ export interface ConformanceOptions {
   readonly vitestArgs: readonly string[];
 }
 
-const USAGE =
-  "Usage: pnpm test:conformance [--core node|rust] [--worker node|rust] [--node electron|<executable>] [--packaged <resources folder>] [--faults] [files or Vitest options after --]";
-
-function coreKind(option: string, value: string): CoreKind {
-  if (value === "node" || value === "rust") return value;
-  throw new Error(`--${option} must be node or rust, got '${value}'\n${USAGE}`);
-}
+export const USAGE =
+  "Usage: pnpm test:conformance [--core rust|node] [--worker rust|node] [--node electron|<executable>] [--packaged <resources folder>] [--faults] [files or Vitest options after --]";
 
 /** `electron` is what the desktop app with the Node core runs plugins on. */
 function nodeRuntime(value: string): { readonly path: string; readonly electron: boolean } {
@@ -51,7 +45,7 @@ export function parseOptions(argv: readonly string[]): ConformanceOptions {
   const { values, positionals } = parseArgs({
     args: [...argv],
     options: {
-      core: { type: "string", default: "node" },
+      core: { type: "string" },
       worker: { type: "string" },
       node: { type: "string" },
       faults: { type: "boolean", default: false },
@@ -63,8 +57,8 @@ export function parseOptions(argv: readonly string[]): ConformanceOptions {
     if (values.faults) throw new Error("A packaged app has no worker with --faults");
     return { target: packagedApp(values.packaged), faults: false, vitestArgs: positionals };
   }
-  const core = coreKind("core", values.core);
-  const worker = values.worker === undefined ? core : coreKind("worker", values.worker);
+  const core = coreKind("--core", values.core);
+  const worker = values.worker === undefined ? core : coreKind("--worker", values.worker);
   if (values.node === "electron" && (core === "rust" || worker === "rust")) {
     throw new Error("Only the Node core with its own worker runs plugins on Electron (ADR-0041)");
   }

@@ -14,6 +14,7 @@ export default defineConfig({
   testDir: "e2e/electron",
   // Only a packaged app with the Rust core has a Node of its own.
   testIgnore: isRustPackage ? [] : ["**/desktop-package.spec.ts"],
+  globalSetup: "./e2e/electron/build-core.ts",
   outputDir: ".test-tmp/playwright-electron",
   workers: 1,
   reporter: "list",

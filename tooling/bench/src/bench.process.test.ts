@@ -24,6 +24,9 @@ describe("core benchmark smoke run", () => {
     const command = parseCommand(
       [
         "--smoke",
+        // Cargo is not needed for this suite, and the scenarios are the same.
+        "--core",
+        "node",
         "--port",
         // The bench restarts its core on one fixed port, so it cannot take 0; a fixed number would
         // collide with another run.

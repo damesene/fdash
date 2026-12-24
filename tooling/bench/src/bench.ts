@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { buildRelease } from "../../rust/build-release.mjs";
 import { ApiClient } from "./api-client.ts";
 import { stageCoreBundle } from "./core-bundle.ts";
 import { type BenchRoot, launch } from "./core-target.ts";
@@ -54,6 +55,7 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
     process.stdout.write("building the runtime bundle\n");
     await stageCoreBundle(repo, options.bundleInto);
   }
+  if (options.buildsRust) await buildRelease(repo);
   const sampled = options.target.kind === "start" || options.target.pid !== undefined;
   const sampler = sampled ? await openProcessSampler() : undefined;
   let build = "unknown";

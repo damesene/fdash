@@ -13,9 +13,9 @@ export type CoreChoice = { readonly kind: "node" } | { readonly kind: "rust"; re
 
 /**
  * The one place that chooses the core (ADR-0041). A packaged app has one core, chosen when it was packaged, and
- * runs no executable from outside its application folder. In development it is the Node core, unless
- * `FDASH_DESKTOP_CORE=rust` asks for the Rust core: cargo's debug build, or the one
- * `FDASH_DESKTOP_CORE_EXECUTABLE` names.
+ * runs no executable from outside its application folder. In development it is the Rust core,
+ * cargo's debug build or the one `FDASH_DESKTOP_CORE_EXECUTABLE` names, unless `FDASH_DESKTOP_CORE=node` asks for
+ * the Node core.
  */
 export function chooseCore({ env, packagedCore, appDir, platform }: CoreChoiceInputs): CoreChoice {
   const asked = env.FDASH_DESKTOP_CORE;
@@ -24,7 +24,7 @@ export function chooseCore({ env, packagedCore, appDir, platform }: CoreChoiceIn
       `FDASH_DESKTOP_CORE asks for the ${asked} core, but this app has the ${packagedCore} core`,
     );
   }
-  const wanted = packagedCore ?? asked ?? "node";
+  const wanted = packagedCore ?? asked ?? "rust";
   if (wanted === "node") return { kind: "node" };
   if (wanted !== "rust") throw new Error(`The core must be node or rust, not ${wanted}`);
   const name = platform === "win32" ? "fdash-server.exe" : "fdash-server";

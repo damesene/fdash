@@ -133,7 +133,15 @@ async function runCore(
   const target = { kind: "start" as const, ...start, port };
   try {
     const { result } = await runBench(
-      { ...options, target, runtime, bundleInto: undefined, label: `${id}-round-${round}`, outDir },
+      {
+        ...options,
+        target,
+        runtime,
+        bundleInto: undefined,
+        buildsRust: false,
+        label: `${id}-round-${round}`,
+        outDir,
+      },
       repo,
     );
     return { core: id, round, result };

@@ -1,7 +1,16 @@
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { coreKind } from "@fdash-app/dev/repository-core";
+import { releaseExecutable } from "../../rust/build-release.mjs";
 import type { BenchRoot, TargetSpec } from "./core-target.ts";
-import { CORE_IDS, nodeCore, WASM_CORE_IDS, type WasmPlugins } from "./cores.ts";
+import {
+  CORE_IDS,
+  type CoreStart,
+  comparedCore,
+  nodeCore,
+  WASM_CORE_IDS,
+  type WasmPlugins,
+} from "./cores.ts";
 import type { Runtime } from "./result-schema.ts";
 
 /** Sizes of the scenarios' data. */
@@ -82,6 +91,8 @@ export interface BenchOptions {
   readonly runtime: Runtime;
   /** Where the runtime bundle is built before the first start; undefined when there is nothing to build. */
   readonly bundleInto: string | undefined;
+  /** Whether the release build of the Rust core is made before the first start. */
+  readonly buildsRust: boolean;
   /** Roots of an attached core; a started core gets roots under `workDir`. */
   readonly attachedRoots: readonly BenchRoot[] | undefined;
   readonly workDir: string;
@@ -110,8 +121,10 @@ export type Command =
   | { readonly kind: "compare"; readonly files: readonly [string, string] };
 
 export const USAGE = `Usage:
-  pnpm bench:core [--smoke] [--label node] [--reps N] [--warmup N] [--only id,id] [--keep]
-                  [--runtime bundle|tsc | --command "<core argv>"] [--port 18084] [--work-dir dir] [--out-dir dir]
+  pnpm bench:core [--smoke] [--core rust|node] [--label name] [--reps N] [--warmup N] [--only id,id] [--keep]
+                  [--port 18084] [--work-dir dir] [--out-dir dir]
+  pnpm bench:core --core node [--runtime bundle|tsc] ...
+  pnpm bench:core --command "<core argv>" ...
   pnpm bench:core --url http://host:port --root a=/dir --root b=/dir [--pid N] ...
   pnpm bench:core --compare a.json b.json
   pnpm bench:core --matrix [--cores ${CORE_IDS.join(",")}] [--rounds N] [--rust-binary file] [--smoke] ...
@@ -135,15 +148,19 @@ function parseRoots(values: readonly string[]): BenchRoot[] {
   });
 }
 
-/** The built-in Node core runs as it ships unless `--runtime tsc` asks for the compiler's output. */
-function parseRuntime(values: { runtime?: string; command?: string; url?: string }): Runtime {
-  const { runtime, command, url } = values;
-  if (runtime !== undefined && (command !== undefined || url !== undefined))
+/** The core of the repository runs as it ships, but for the Node core with `--runtime tsc`: the compiler's output. */
+function parseRuntime(values: { core?: string; runtime?: string; command?: string; url?: string }): Runtime {
+  const { core, runtime, command, url } = values;
+  if ((core ?? runtime) !== undefined && (command ?? url) !== undefined)
     throw new Error(
-      "--runtime chooses the built-in Node core; it cannot be combined with --command or --url",
+      "--core and --runtime choose a core of the repository; they cannot be combined with --command or --url",
     );
   if (url !== undefined) return "attached";
   if (command !== undefined) return "command";
+  if (coreKind("--core", core) === "rust") {
+    if (runtime !== undefined) throw new Error("--runtime belongs to --core node");
+    return "rust-release";
+  }
   if (runtime !== undefined && runtime !== "bundle" && runtime !== "tsc")
     throw new Error(`--runtime must be bundle or tsc, got '${runtime}'`);
   return runtime ?? "bundle";
@@ -162,6 +179,7 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
       warmup: { type: "string" },
       only: { type: "string" },
       keep: { type: "boolean" },
+      core: { type: "string" },
       command: { type: "string" },
       runtime: { type: "string" },
       port: { type: "string" },
@@ -192,10 +210,12 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
     throw new Error("--cores, --rounds, --rust-binary and --wasm-* belong to --matrix");
   if (
     matrix &&
-    [values.command, values.url, values.runtime, values.label].some((value) => value !== undefined)
+    [values.core, values.command, values.url, values.runtime, values.label].some(
+      (value) => value !== undefined,
+    )
   )
     throw new Error(
-      "--matrix chooses the cores with --cores, not with --command, --url, --runtime or --label",
+      "--matrix chooses the cores with --cores, not with --core, --command, --url, --runtime or --label",
     );
   // The rounds repeat every scenario too.
   const matrixReps = matrix && !smoke ? 3 : undefined;
@@ -217,15 +237,15 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
   const workDir = resolve(values["work-dir"] ?? `${repo}/.test-tmp/bench/work`);
   const bundleDir = join(workDir, "runtime");
   const port = integer(values.port, 18084, "port");
+  const start = (): CoreStart => {
+    if (values.command !== undefined)
+      return { command: values.command.split(/\s+/).filter(Boolean), cwd: repo, extraEnv: {} };
+    if (runtime === "rust-release") return comparedCore("rust", bundleDir, releaseExecutable(repo)).start;
+    return nodeCore(runtime === "bundle" ? bundleDir : repo);
+  };
   const target: TargetSpec =
     values.url === undefined
-      ? {
-          kind: "start",
-          ...(values.command === undefined
-            ? nodeCore(runtime === "bundle" ? bundleDir : repo)
-            : { command: values.command.split(/\s+/).filter(Boolean), cwd: repo, extraEnv: {} }),
-          port,
-        }
+      ? { kind: "start", ...start(), port }
       : {
           kind: "attach",
           origin: values.url,
@@ -237,11 +257,12 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
     repeats,
     target,
     runtime,
-    bundleInto: runtime === "bundle" ? bundleDir : undefined,
+    bundleInto: runtime === "bundle" || runtime === "rust-release" ? bundleDir : undefined,
+    buildsRust: runtime === "rust-release",
     attachedRoots,
     workDir,
     outDir: resolve(values["out-dir"] ?? `${repo}/.test-tmp/bench`),
-    label: values.label ?? "node",
+    label: values.label ?? (runtime === "rust-release" ? "rust" : "node"),
     only: values.only === undefined ? undefined : new Set(values.only.split(",")),
     keep: values.keep === true,
   };
