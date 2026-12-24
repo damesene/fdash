@@ -75,14 +75,10 @@ pub(super) fn remaining_of(
         if found.kind != EntryKind::Directory || state.is_one_item(source, &found)? {
             return Ok(Remaining::Again);
         }
-        if !may_be_renamed(state, step_ref, source, target, taking) {
-            return Ok(Remaining::Into(target.clone()));
-        }
-        // Nothing of another folder goes into the renamed one, where it could replace what was taken.
-        return Ok(match intent.folder_at_source(source, &found) {
-            FolderAtSource::Recorded => Remaining::Into(target.clone()),
-            FolderAtSource::Other => Remaining::Done,
-            FolderAtSource::Unsure => Remaining::Other,
+        return Ok(if taking == Taking::Copy {
+            Remaining::Into(target.clone())
+        } else {
+            remaining_of_folder(state, step_ref, intent, source, &found)
         });
     }
     if !has_landed {
@@ -99,19 +95,28 @@ pub(super) fn remaining_of(
     Ok(Remaining::Other)
 }
 
-/// Whether the folder `target` may be the one recorded, renamed as a whole. Steps recorded below it show that
-/// its contents went one by one, where a filesystem refuses to rename a folder. It may number a folder
-/// anew then and change its creation time (a layered one does when the first item leaves).
-fn may_be_renamed(
+/// What is left of a move of the folder `source` when another folder is at the target:
+///
+/// | At the target               | At the source                    | Left                          |
+/// | --------------------------- | -------------------------------- | ----------------------------- |
+/// | the recorded creation time  | certainly another one            | nothing, the new folder stays |
+/// | another creation time       | the recorded folder              | its contents                  |
+/// | anything else               |                                  | nothing, both stay            |
+///
+/// The last row does not hold when steps below the folder are recorded: its contents went one by one, where
+/// a filesystem refuses to rename it. That may change its number and creation time (a layered one).
+fn remaining_of_folder(
     state: &ExecutionState<'_>,
     step_ref: &StepRef,
+    intent: &StepIntent,
     source: &Entry,
-    target: &VfsPath,
-    taking: Taking,
-) -> bool {
-    taking != Taking::Copy
-        && state.input.roots.same_device(&source.path, target)
-        && !state.has_steps_below(step_ref)
+    found: &Entry,
+) -> Remaining {
+    match intent.folder_at_source(source, found) {
+        FolderAtSource::Other => Remaining::Done,
+        FolderAtSource::Unsure if !state.has_steps_below(step_ref) => Remaining::Other,
+        FolderAtSource::Recorded | FolderAtSource::Unsure => Remaining::Into(found.path.clone()),
+    }
 }
 
 /// Whether `source` is the item the step was about to take, changed or not, as far as that can be told.

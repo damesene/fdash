@@ -106,15 +106,17 @@ that is not in this list is a bug.
     server's own log gets the lines from the coordinator too, so it misses the same ones. Node stores each line by
     itself, keeps all that wait in memory, and at a restart drops those not stored yet; here they are stored.
 23. **A failed plugin task says how its plugin broke the protocol**, also when it did not read what it was told.
-24. **A new folder never goes into the one a killed job moved.** A worker renames a folder as a whole and is
+24. **A new folder does not go into the one a killed job moved.** A worker renames a folder as a whole and is
     killed before it says so; the user makes a new folder under the old name; the job is resumed or retried.
-    Rust recognises the moved folder by its creation time, and where it cannot tell the two apart it leaves both
-    alone with a warning (docs/architecture/file-jobs.md, "A folder renamed as a whole"). Node, run through the same cases in memory on
+    Rust recognises the moved folder by its creation time, leaves the new one with a warning, and keeps it from a
+    later delete of the plan. Where it cannot tell the two apart it leaves both; one case with several attempts
+    stays open (docs/architecture/file-jobs.md, "A folder renamed as a whole" and "Still open"). Node, run through the same cases in memory on
     2026-12-24: where the rename changed the number of the folder (FAT), the new folder goes into the moved one. A
     file of the same name replaces the moved one with `overwrite` and `overwriteIfNewer`, so the original is
     lost and the job reports success; with `skip` it stays and with `rename` it gets a number. Also, where the number was
     kept and the folder was one inside a merged folder, Node ends the job with `IO_ERROR` (`notEmpty`) when it
-    removes the folder around the new one, without a loss; Rust leaves that folder and goes on. The Node core
+    removes the folder around the new one, without a loss; Rust leaves that folder and goes on. (When the rename was
+    reported before the job was killed, Rust ends with that error too.) The Node core
     is not changed, because it is to be removed.
 
 ## Alternatives considered

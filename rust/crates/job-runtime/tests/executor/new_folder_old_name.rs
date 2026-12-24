@@ -4,13 +4,16 @@
 //! goes into the moved one.
 
 use std::fs;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use fdash_application::testing::{CreationTimes, Identities, InMemoryVfs, test_path};
 use fdash_domain::{ConflictPolicy, ConflictResolution, DomainError, DomainErrorCode, Operation};
+use fdash_job_runtime::executor::{ExecutionOutcome, ExecutionStatus};
 
 use crate::support::{
-    Call, Env, How, Kill, KillableJob, LocalEnv, Place, Tree, When, copy, kills_of, mv, rename,
-    succeeded, tree, tree_of,
+    Call, Env, HookedRoots, How, Kill, KillableJob, LocalEnv, Place, Tree, When, copy, delete,
+    kills_of, left_alone, mv, rename, succeeded, tree, tree_of,
 };
 
 const TIME: i64 = 1_700_000_000_000;
@@ -35,7 +38,7 @@ struct Told {
     identities: Identities,
     moved: (&'static str, u64),
     new: (&'static str, u64),
-    /// Whether the new folder is certainly another one, so there is nothing to warn about.
+    /// Whether the new folder is certainly another one, as far as the filesystem tells.
     is_certain: bool,
 }
 
@@ -215,13 +218,7 @@ fn leaves_a_new_folder_and_the_moved_one_alone() {
                     tell(&env, told, &renaming);
                     let outcome = how.go_on(&mut job);
                     assert_eq!(env.tree(), both_folders(&renaming), "{at}");
-                    let warning = format!(
-                        "Left alone, because it may not be the item the job began to move: /media{}",
-                        renaming.from
-                    );
-                    let warnings = [warning.as_str()];
-                    let warnings = if told.is_certain { &[][..] } else { &warnings };
-                    assert_eq!(outcome, succeeded(0, warnings), "{at}");
+                    assert_eq!(outcome, stays(&renaming, 0, &[]), "{at}");
                 }
             }
         }
@@ -408,10 +405,11 @@ fn goes_on_with_a_folder_whose_rename_was_refused_after_every_kill() {
     }
 }
 
-/// Nothing was renamed as a whole here, so the new folder goes on into the one the job made: a copy on one
-/// device, and a move to another one. A file has the asked name, so that one got a number.
+/// The job made a folder with a number, because a file has the asked name, and was killed before anything went
+/// into it. A copy goes on with the new folder. A move leaves it, also on another device: whether the numbered
+/// folder is the renamed one cannot be told.
 #[test]
-fn goes_on_into_the_folder_it_made_where_no_folder_was_renamed() {
+fn a_copy_goes_on_into_its_numbered_folder_and_a_move_does_not() {
     let ways: [(&str, Take); 2] = [("media", copy), ("backup", mv)];
     for (device, take) in ways {
         for how in How::ALL {
@@ -432,17 +430,19 @@ fn goes_on_into_the_folder_it_made_where_no_folder_was_renamed() {
             env.remove("/media/d/a.txt");
             env.remove("/media/d");
             env.media.seed_file_at("/d/b.txt", "NEW", TIME + 160_000);
-            assert_eq!(how.go_on(&mut job), succeeded(0, &[]), "{device}, {how:?}");
+            let outcome = how.go_on(&mut job);
             let mut expected = tree(&[
+                ("/media/d", "directory"),
+                ("/media/d/b.txt", "file NEW"),
                 ("/backup/d", "file FILE"),
                 ("/backup/d (2)", "directory"),
-                ("/backup/d (2)/b.txt", "file NEW"),
             ]);
             if device == "media" {
-                expected.extend(tree(&[
-                    ("/media/d", "directory"),
-                    ("/media/d/b.txt", "file NEW"),
-                ]));
+                assert_eq!(outcome, succeeded(0, &[]), "{how:?}");
+                expected.extend(tree(&[("/backup/d (2)/b.txt", "file NEW")]));
+            } else {
+                let warning = left_alone("/media/d", "/backup/d (2)");
+                assert_eq!(outcome, succeeded(0, &[&warning]), "{how:?}");
             }
             assert_eq!(env.tree(), expected, "{device}, {how:?}");
         }
@@ -478,7 +478,153 @@ fn leaves_both_folders_alone_on_a_real_disk() {
                 ("/backup/z", "file Z"),
             ]);
             assert_eq!(tree_of(&*env.roots()), expected, "{policy:?}, {how:?}");
-            assert_eq!(outcome, succeeded(0, &[]), "{policy:?}, {how:?}");
+            let warning = left_alone("/media/d", "/backup/d");
+            assert_eq!(outcome, succeeded(0, &[&warning]), "{policy:?}, {how:?}");
+        }
+    }
+}
+
+/// What the outcome says of the folder `/media<from>` that stays, and then `more`.
+fn stays(renaming: &Renaming, items_skipped: u64, more: &[&str]) -> ExecutionOutcome {
+    let from = format!("/media{}", renaming.from);
+    let warning = left_alone(&from, renaming.to);
+    let warnings: Vec<&str> = [&[warning.as_str()], more].concat();
+    succeeded(items_skipped, &warnings)
+}
+
+/// The first attempt took a file into a folder that was there, so its step is recorded; then the user removed
+/// that folder, and the second attempt renamed the rest as a whole. The steps of the first say nothing of it.
+#[test]
+fn leaves_both_folders_alone_when_an_earlier_attempt_took_items_one_by_one() {
+    let renaming = Renaming {
+        operations: vec![mv("/media/d", "/backup/d"), mv("/media/z", "/backup/z")],
+        from: "/d",
+        to: "/backup/d",
+        existing: None,
+    };
+    // What cannot be told apart is not covered then (docs/architecture/file-jobs.md, "Still open").
+    for told in TOLD.iter().filter(|told| told.is_certain) {
+        for how in How::ALL {
+            let at = format!("{}, {how:?}", told.by);
+            let env = setup(told, &renaming);
+            env.media.seed_file_at("/d/0.txt", "FIRST", TIME);
+            // Stops the first attempt before it comes to `a.txt`.
+            env.media.seed_dir("/d/1");
+            env.media.reuse_identity("/d", OLD_NUMBER);
+            env.media.repeat_born("/d", OLD_BORN);
+            env.backup.seed_file_at("/d/there", "THERE", TIME);
+            let is_full = Arc::new(AtomicBool::new(true));
+            let fails = Arc::clone(&is_full);
+            let refused = test_path("/backup/d/1");
+            let hooked = env.hooked(move |moment| {
+                let is_refused = *moment.path == refused && moment.when == When::Before;
+                if moment.call == Call::Rename && is_refused && fails.load(Ordering::Relaxed) {
+                    return Err(DomainError::new(DomainErrorCode::IoError, "No"));
+                }
+                Ok(())
+            });
+            let policy = ConflictPolicy::Overwrite;
+            let mut job = KillableJob::new(&hooked, renaming.operations.clone(), policy, None);
+            let failed = job.run(None).expect("not killed");
+            assert!(matches!(failed.status, ExecutionStatus::Failed(_)), "{at}");
+            assert!(env.backup.exists("/d/0.txt") && !env.media.exists("/d/0.txt"));
+            is_full.store(false, Ordering::Relaxed);
+            for path in [
+                "/media/d/1",
+                "/backup/d/0.txt",
+                "/backup/d/there",
+                "/backup/d",
+            ] {
+                env.remove(path);
+            }
+            assert!(How::Retry.prepare(&mut job), "{at}");
+            job.run(Some(Kill {
+                at: 1,
+                when: When::After,
+            }));
+            assert!(!env.media.exists("/d"), "{at}");
+            tell(&env, told, &renaming);
+            let outcome = how.go_on(&mut job);
+            assert_eq!(env.tree(), both_folders(&renaming), "{at}");
+            assert_eq!(outcome, stays(&renaming, 0, &[]), "{at}");
+        }
+    }
+}
+
+/// A later delete of what the plan emptied does not take the user's new folder along.
+#[test]
+fn a_later_delete_keeps_the_new_folder() {
+    let kept = |path: &str| {
+        let message = "Kept, because an earlier step left it or an item in it alone, or its copy was changed or removed";
+        format!("{message}: {path}")
+    };
+    for told in &TOLD {
+        for (first, from, to, deleted) in [
+            (
+                mv("/media/p/d", "/backup/d"),
+                "/p/d",
+                "/backup/d",
+                "/media/p",
+            ),
+            (
+                rename("/media/p/d", "e"),
+                "/p/d",
+                "/media/p/e",
+                "/media/p/d",
+            ),
+        ] {
+            let renaming = Renaming {
+                operations: vec![first, delete(deleted)],
+                from,
+                to,
+                existing: None,
+            };
+            for how in How::ALL {
+                let at = format!("{}, to {to}, {how:?}", told.by);
+                let policy = ConflictPolicy::Overwrite;
+                let (env, mut job) = killed_after_rename(told, &renaming, policy, None);
+                tell(&env, told, &renaming);
+                if !how.prepare(&mut job) {
+                    // Refused: a later step deletes under a name an earlier one gave away.
+                    assert_eq!((how, to), (How::Retry, "/media/p/e"), "{at}");
+                    continue;
+                }
+                let outcome = job.run(None).expect("not killed");
+                let texts = [&env.media, &env.backup].map(|root| root.read_text("/p/d/a.txt"));
+                assert_eq!(texts, [Some("NEW".into()), None], "{at}");
+                let tree = env.tree();
+                let moved = tree.get(&format!("{to}/a.txt")).map(String::as_str);
+                assert_eq!(moved, Some("file OLD"), "{at}");
+                let kept = kept(deleted);
+                assert_eq!(outcome, stays(&renaming, 1, &[&kept]), "{at}");
+            }
+        }
+    }
+}
+
+/// A device number that cannot be read for a moment does not make the target a folder of the job's own.
+#[test]
+fn leaves_both_folders_alone_when_the_devices_cannot_be_read() {
+    let [renaming, ..] = renamings();
+    for told in &TOLD {
+        for how in How::ALL {
+            let at = format!("{}, {how:?}", told.by);
+            let env = setup(told, &renaming);
+            let hides = Arc::new(AtomicBool::new(false));
+            let roots = HookedRoots::new(Arc::clone(&env.roots), |_| Ok(()));
+            let hiding = env.over(roots.hiding_devices(&hides));
+            let policy = ConflictPolicy::Overwrite;
+            let mut job = KillableJob::new(&hiding, renaming.operations.clone(), policy, None);
+            job.run(Some(Kill {
+                at: 1,
+                when: When::After,
+            }));
+            assert!(!env.media.exists("/d"), "{at}");
+            tell(&env, told, &renaming);
+            hides.store(true, Ordering::Relaxed);
+            let outcome = how.go_on(&mut job);
+            assert_eq!(env.tree(), both_folders(&renaming), "{at}");
+            assert_eq!(outcome, stays(&renaming, 0, &[]), "{at}");
         }
     }
 }

@@ -6,15 +6,15 @@
 use fdash_application::testing::InMemoryVfs;
 use fdash_domain::{ConflictPolicy, Operation};
 
-use crate::support::{Env, How, Kill, KillableJob, When, kills_of, mv, succeeded, tree};
+use crate::support::{
+    Env, How, Kill, KillableJob, When, kills_of, left_alone, mv, succeeded, tree,
+};
 
 const TIME: i64 = 1_700_000_000_000;
 const NUMBER: &str = "1:10";
 const JUST_BEFORE: u64 = 1_700_000_099_900_000_001;
 const LONG_AGO_ON_FAT: u64 = 1_600_000_000_010_000_000;
 const LONG_AGO: u64 = 1_600_000_000_012_345_600;
-const WARNING: &str =
-    "Left alone, because it may not be the item the job began to move: /media/app.log";
 
 fn plan() -> Vec<Operation> {
     vec![mv("/media/app.log", "/backup/app.log")]
@@ -58,7 +58,8 @@ fn killed(env: &Env, policy: ConflictPolicy, at: usize) -> KillableJob {
 /// The rest of the job leaves both files as they are and says so.
 fn check_left_alone(how: How, env: &Env, mut job: KillableJob, files: [&str; 2], at: &str) {
     let outcome = how.go_on(&mut job);
-    let expected = succeeded(outcome.result.items_skipped.unwrap_or(0), &[WARNING]);
+    let warning = left_alone("/media/app.log", "/backup/app.log");
+    let expected = succeeded(outcome.result.items_skipped.unwrap_or(0), &[&warning]);
     assert_eq!(outcome, expected, "{at}");
     let [source, copy] = files.map(|content| format!("file {content}"));
     let both = tree(&[("/media/app.log", &source), ("/backup/app.log", &copy)]);

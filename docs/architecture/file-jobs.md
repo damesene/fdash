@@ -76,7 +76,7 @@ A resumed job reads the recorded steps first (`remainingOf`):
 | `started` | source gone, target proves nothing                          | `NOT_FOUND`: the file was lost for another reason         |
 | `started` | source unchanged, the same contents at the target           | a copy is done; a move removes the source                 |
 | `started` | folder at the target (see "A folder renamed as a whole")    | its contents go into it, also when it has a numbered name |
-| `started` | another item at the source, the source itself at the target | done; a later step may have put the other one there       |
+| `started` | another item at the source, the source itself at the target | done; the new item stays, with a warning                  |
 | `started` | a move: another item at the source, its copy at the target  | done; the new item stays, with a warning                  |
 | `started` | the folder itself at the target (another case of its name)  | renamed afresh                                            |
 | `started` | another item at the source, any other item at the target    | nothing is touched; both stay, with a warning             |
@@ -130,22 +130,32 @@ files, and no comparison that was not made before.
 
 **A folder renamed as a whole.** On FAT a folder gets another number: from the rename on Windows, on Linux when
 the volume is mounted again. So the number does not show that it is at the target. A new folder under the old
-name was taken for one whose contents still have to go: its files went into the moved folder and replaced those of the same name with the policy `overwrite` or
-`overwriteIfNewer`. The Node core still does this (ADR-0040, 22). The Rust core lets the contents of a folder
-go into the one at the target, after a rename that was begun and not reported, only when that is certainly not
-the moved folder (`StepIntent::folder_at_source`):
+name was taken for one whose contents still have to go: its files went into the moved folder and replaced those
+of the same name with the policy `overwrite` or `overwriteIfNewer`. The Node core still does this (ADR-0040,
+22). The Rust core asks the creation time, which goes along (`remaining_of_folder`), after a rename that was
+begun and not reported:
 
-| At the target                      | At the source                              | Result                                                       |
-| ---------------------------------- | ------------------------------------------ | ------------------------------------------------------------ |
-| the recorded creation time         | certainly another one                      | done; the new folder stays, without a warning                |
-| not the recorded creation time     | the recorded number and creation time      | the rename did not happen; the contents go into the target   |
-| anything else, or nothing is known | for example the same creation time on both | both folders stay as they are, with the warning "Left alone" |
+| At the target                      | At the source                              | Result                                                     |
+| ---------------------------------- | ------------------------------------------ | ---------------------------------------------------------- |
+| the recorded creation time         | certainly another one                      | done; the new folder stays, with a warning                 |
+| not the recorded creation time     | the recorded number and creation time      | the rename did not happen; the contents go into the target |
+| anything else, or nothing is known | for example the same creation time on both | both folders stay as they are, with a warning              |
 
-It does not apply to a copy or a move to another device, which rename no folder, nor once a step below the
-folder was recorded: then its contents went one by one, because the filesystem refuses to rename it (a layered
-one does so for a folder of a lower layer, and may change its number and creation time when the first item
-leaves). The price: where neither numbers nor creation times are known, a folder whose contents had not begun
-to go stays too, with the warning. The user moves it again; nothing is lost.
+A copy renames no folder, so its contents go on into the target. The last row does not hold once a step below
+the folder was recorded: then its contents went one by one, because the filesystem refuses to rename it (a
+layered one does so for a folder of a lower layer, and may change its number and creation time when the first
+item leaves). The devices of the two are not asked, because one that cannot be read at that moment would count
+as another.
+
+Whatever stays under the old name, a later delete of the same plan keeps it. The warning names both places and
+asks the user to compare the two and to move the one that stayed again if it is still needed.
+
+The price is a folder left behind with the warning although it is the job's own, when it cannot be told from a
+new one. Nothing is lost then. It takes a folder at the target that the job did not get there by the rename
+(one the user made, or one with a number that the job made on another device), and a filesystem without numbers
+or creation times, or FAT32 on Linux that was mounted again since. And only a rename that was not reported is
+looked at: when it was, and the job was killed later, a new folder inside a merged one still ends the job with
+an error, because the folder around it is not empty.
 
 **Measured on FAT32 on Windows** (2026-12-24, a USB stick of 8 GB on Windows 11, through Node's `stat`). All creation times
 were whole numbers of 10 ms.
@@ -171,7 +181,12 @@ Not tested: exFAT on any system, and on Windows a rename on FAT onto a name that
 
 Still open: a filesystem whose clock is more than 2 s behind the one of the server (a network share), for
 files made just before the move; and a file renamed on FAT whose target got the creation time of another file that
-had its name just before, if Windows does that.
+had its name just before, if Windows does that. And a folder that several attempts took, when it cannot be told
+from a new one: the first attempt recorded steps for some of its items, the user removed the target, the second
+renamed the rest as a whole and was killed before it said so, and the user made a new folder under the old name.
+The recorded steps then count as a sign that the contents went one by one, so the new folder goes into the moved
+one by the conflict policy. Where the creation time tells the two apart, as on NTFS, ext4 and FAT32, this does not
+happen.
 
 **While the source is still there, kind, size and time are never enough.** A file the user put at the
 target meanwhile can have them too. So the contents are compared first, by checksum whatever

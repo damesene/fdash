@@ -12,10 +12,12 @@ use super::transfer_item::{Item, Transfer};
 impl ExecutionState<'_> {
     /// Another item has the name of the one the job began to take: it stays, and no later operation
     /// deletes it.
-    pub(super) fn leave_other(&mut self, step_ref: &StepRef, path: &VfsPath) {
+    pub(super) fn leave_other(&mut self, step_ref: &StepRef, path: &VfsPath, target: &VfsPath) {
         self.kept.keep(step_ref);
-        let message = "Left alone, because it may not be the item the job began to move";
-        self.warn(message, path);
+        let message = format!(
+            "Left alone, because it may not be the item the job began to move to {target} (compare the two, and move it again if it is still needed)"
+        );
+        self.warn(&message, path);
     }
 }
 
@@ -36,16 +38,13 @@ impl Transfer<'_, '_> {
             Remaining::Into(_) | Remaining::Again => return Ok(false),
             // A copy takes what is at the source now.
             Remaining::Other if self.mode == TransferMode::Copy => return Ok(false),
-            Remaining::Other => {
-                self.leave_source(item, target, intent);
+            Remaining::Done if source.is_none() => {
+                self.report_done(item, target, intent, false);
                 return Ok(true);
             }
-            Remaining::Done => {
-                // Another item has its name by now, so the folder around it is not empty.
-                if source.is_some() {
-                    item.tally.set_partly();
-                }
-                self.report_done(item, target, intent, source.is_some());
+            // Done or not, another item has its name by now.
+            Remaining::Done | Remaining::Other => {
+                self.leave_source(item, target, intent);
                 return Ok(true);
             }
             Remaining::Compare(copy) => copy,
@@ -87,7 +86,7 @@ impl Transfer<'_, '_> {
     /// Ends the step without the item its source's name holds now.
     fn leave_source(&mut self, item: &Item, target: &VfsPath, intent: &StepIntent) {
         item.tally.set_partly();
-        self.state.leave_other(&item.step_ref, &item.from);
+        self.state.leave_other(&item.step_ref, &item.from, target);
         self.report_done(item, target, intent, true);
     }
 
