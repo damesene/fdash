@@ -161,16 +161,16 @@ function setup(
     launcher,
     workerEntry: "/app/worker.js",
     describeRoot: (rootId) =>
-      rootId === "media"
+      rootId === "media" || rootId === "usb"
         ? {
-            id: "media",
+            id: rootId,
             capabilities: {
               writable: true,
               caseSensitive: true,
               supportsSymlinks: true,
               supportsPosixPermissions: true,
             },
-            provider: { type: "local", osPath: "/data/media" },
+            provider: { type: "local", osPath: `/data/${rootId}` },
           }
         : undefined,
     roots,
@@ -770,7 +770,38 @@ describe("ForkWorkerPool", () => {
     if (complete) cleaner.worker.send({ type: "result", status: "succeeded" });
     await settle();
     cleaner.exit(complete ? 0 : null, complete ? null : "SIGKILL");
-    expect(await searched).toBe(complete);
+    expect(await searched).toEqual(complete ? ["job-1"] : []);
+  });
+
+  it("searches again in one worker for each set of roots, so a dead disk stops no other job", async () => {
+    const { pool, job, specs } = setup();
+    const copyTo = (id: string, to: string): Job => {
+      if (job.plan === undefined) throw new Error("No plan");
+      const operations = [{ type: "copy", from: p("/media/a.txt"), to: p(to) } as const];
+      return { ...job, id: id as JobId, plan: { ...job.plan, operations } };
+    };
+    const jobs = [
+      job,
+      copyTo("job-2", "/usb/a.txt"),
+      copyTo("job-3", "/media/b.txt"),
+      copyTo("job-4", "/unplugged/a.txt"),
+    ];
+    const searched = pool.searchAgain(jobs);
+    expect(specs).toHaveLength(2);
+    const [healthy, dead] = specs.map((spec) => spawned.get(spec));
+    const received: unknown[] = [];
+    healthy?.worker.onMessage((message) => received.push(message));
+    healthy?.worker.send({ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION });
+    await settle();
+    expect(received[0]).toMatchObject({
+      job: { roots: [{ id: "media" }], jobs: [{ jobId: "job-1" }, { jobId: "job-3" }] },
+    });
+    healthy?.worker.send({ type: "result", status: "succeeded" });
+    await settle();
+    healthy?.exit(0);
+    dead?.exit(null, "SIGKILL");
+    // Nothing of a root that is no longer configured can be reached, so its search is over.
+    expect(await searched).toEqual(["job-1", "job-3", "job-4"]);
   });
 });
 

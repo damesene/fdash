@@ -162,9 +162,23 @@ export class ForkWorkerPool implements WorkerPool {
     return { searched: this.#removePartials("cleanup", searchOf(jobs)) ?? Promise.resolve(true) };
   }
 
-  async searchAgain(jobs: readonly Job[]): Promise<boolean> {
-    const work = searchOf(jobs).map((entry) => ({ ...entry, unbounded: true as const }));
-    return (await this.#removePartials("cleanup-again", work)) ?? true;
+  /** One worker for all jobs that use the same roots, so a disk that hangs stops no other search. */
+  async searchAgain(jobs: readonly Job[]): Promise<readonly JobId[]> {
+    const groups = new Map<string, CleanupWork[]>();
+    for (const { jobId, places, files } of searchOf(jobs)) {
+      const reachable = places.filter(({ dir }) => this.#options.describeRoot(dir.rootId) !== undefined);
+      const roots = [...new Set(reachable.map(({ dir }) => dir.rootId))].sort().join("/");
+      const work: CleanupWork = { jobId, places: reachable, files, unbounded: true };
+      groups.set(roots, [...(groups.get(roots) ?? []), work]);
+    }
+    const unfinished = new Set<JobId>();
+    await Promise.all(
+      [...groups.values()].map(async (work, index) => {
+        if ((await this.#removePartials(`cleanup-again-${index}`, work)) === false)
+          for (const { jobId } of work) unfinished.add(jobId);
+      }),
+    );
+    return jobs.map(({ id }) => id).filter((id) => !unfinished.has(id));
   }
 
   /** In a worker of its own, so a disk that still hangs holds up no other resumed job. */

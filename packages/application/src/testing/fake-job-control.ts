@@ -178,6 +178,8 @@ export class FakeWorkerPool implements WorkerPool {
   readonly secondSearches: (readonly Job[])[] = [];
   /** What a search for temporary files answers, and when: `false` when it was cut off. */
   searched: Promise<boolean> = Promise.resolve(true);
+  /** Jobs whose folders do not answer a second search. */
+  readonly unreachable = new Set<JobId>();
   readonly leftCleanups: (readonly LeftFiles[])[] = [];
   /** Whether `removeLeftFiles` succeeds; not when the disk still hangs. */
   removesLeftFiles = true;
@@ -201,9 +203,10 @@ export class FakeWorkerPool implements WorkerPool {
     return { searched: this.searched };
   }
 
-  async searchAgain(jobs: readonly Job[]): Promise<boolean> {
+  async searchAgain(jobs: readonly Job[]): Promise<readonly JobId[]> {
     this.secondSearches.push(jobs);
-    return this.searched;
+    const searched = await this.searched;
+    return searched ? jobs.map(({ id }) => id).filter((id) => !this.unreachable.has(id)) : [];
   }
 
   async removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean> {

@@ -3,6 +3,7 @@ import type {
   DownloadRun,
   IntendedStep,
   Job,
+  JobId,
   JobProgress,
   JobResult,
   JobStep,
@@ -195,9 +196,10 @@ export interface WorkerPool {
 
   /**
    * Searches once more for temporary files of jobs whose search did not end, now without a limit on
-   * the entries it looks at. Answers like `searched` of `cleanupOrphans`.
+   * the entries it looks at. Answers the jobs of which it looked everywhere and removed all it found: a
+   * root that does not answer only holds up the jobs that use it.
    */
-  searchAgain(jobs: readonly Job[]): Promise<boolean>;
+  searchAgain(jobs: readonly Job[]): Promise<readonly JobId[]>;
 
   /**
    * Removes temporary files that stayed after jobs of an earlier run had ended, in a worker process.

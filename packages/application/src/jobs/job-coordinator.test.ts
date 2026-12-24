@@ -292,20 +292,34 @@ describe("JobCoordinator", () => {
       return { ...all, id: copying.id, succeed, again };
     };
 
-    it("is made once more after the job has ended when it was cut off, and only once", async () => {
-      const { jobs, coordinator, id, succeed, again } = await interrupted(Promise.resolve(false));
+    it("is made again after the job has ended when it was cut off, until it ends well", async () => {
+      const { jobs, pool, coordinator, id, succeed, again } = await interrupted(Promise.resolve(false));
       expect(unwrap(await jobs.unsearchedJobs())).toEqual([id]);
       await succeed();
+      unwrap(await coordinator.start());
+      await coordinator.idle();
+      expect(unwrap(await jobs.unsearchedJobs())).toEqual([id]);
+      pool.searched = Promise.resolve(true);
       for (let start = 0; start < 2; start += 1) {
         unwrap(await coordinator.start());
         await coordinator.idle();
-        // It was cut off again: a folder that can never be read is given up.
-        expect(again()).toEqual([[id]]);
+        expect(again()).toEqual([[id], [id]]);
         expect(unwrap(await jobs.unsearchedJobs())).toEqual([]);
       }
     });
 
-    it("is made once more when the server ended before it did", async () => {
+    it("ends for each job by itself: one whose folder does not answer keeps only its own mark", async () => {
+      const { jobs, pool, coordinator } = setup();
+      const [dead, other] = [job([copy()]), job([copy()])];
+      for (const one of [dead, other]) unwrap(await jobs.save({ ...one, status: "succeeded" }));
+      unwrap(await jobs.markUnsearched([dead.id, other.id]));
+      pool.unreachable.add(dead.id);
+      unwrap(await coordinator.start());
+      await coordinator.idle();
+      expect(unwrap(await jobs.unsearchedJobs())).toEqual([dead.id]);
+    });
+
+    it("is made again when the server ended before it did", async () => {
       const { jobs, pool, coordinator, id, succeed, again } = await interrupted(new Promise(() => undefined));
       expect(unwrap(await jobs.unsearchedJobs())).toEqual([id]);
       await succeed();

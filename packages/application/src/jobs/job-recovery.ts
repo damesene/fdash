@@ -48,8 +48,8 @@ async function removeLeftFiles({ jobs, pool, logger }: JobRecoveryDeps): Promise
  * Kills leftover workers and starts to search the folders of `interrupted` jobs for temporary files.
  * A search can be cut off (a killed worker, a disk that hangs, too many entries), and a job that was
  * resumed and ended meanwhile is not searched at the next start any more. So each is marked until its
- * search has ended well, and a marked job that is no longer interrupted is searched once more, and
- * only once: a folder that can never be read costs no worker at every start.
+ * search has ended well, and a marked job that is no longer interrupted is searched again at each start
+ * until then, or until the job leaves the history.
  */
 async function removePartialFiles(deps: JobRecoveryDeps, interrupted: readonly Job[]): Promise<void> {
   const { jobs, pool, logger } = deps;
@@ -70,10 +70,11 @@ async function removePartialFiles(deps: JobRecoveryDeps, interrupted: readonly J
     if (complete && ids.length > 0) note(await jobs.clearUnsearched(ids));
   });
   if (again.length === 0) return;
-  void pool.searchAgain(again).then(async (complete) => {
-    const jobIds = again.map(({ id }) => id);
-    if (!complete) logger.warn("Temporary files of these jobs may stay in their folders", { jobIds });
-    note(await jobs.clearUnsearched(jobIds));
+  void pool.searchAgain(again).then(async (done) => {
+    const jobIds = again.map(({ id }) => id).filter((id) => !done.includes(id));
+    if (jobIds.length > 0)
+      logger.warn("Folders of these jobs are searched again at the next start", { jobIds });
+    if (done.length > 0) note(await jobs.clearUnsearched(done));
   });
 }
 
