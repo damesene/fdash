@@ -55,12 +55,14 @@ export function partialFilePlaces(job: Job): PartialFilePlace[] {
 /**
  * Removes the partial files of job `jobId` found in `places`; only names of this job are removed and
  * links are never followed. Runs in a cleanup worker, never in the server (P-8). Returns how many
- * were removed, and `complete: false` when a folder could not be read or a file not removed.
+ * were removed, and `complete: false` when a folder could not be read, a file not removed, or
+ * more than `maxVisited` entries were there.
  */
 export async function removePartialFiles(
   roots: RootRegistry,
   jobId: JobId,
   places: readonly PartialFilePlace[],
+  maxVisited = MAX_VISITED,
 ): Promise<{ readonly removed: number; readonly complete: boolean }> {
   let removed = 0;
   let complete = true;
@@ -82,7 +84,7 @@ export async function removePartialFiles(
     }
     for (const entry of listing.value.entries) {
       visited += 1;
-      if (visited > MAX_VISITED) {
+      if (visited > maxVisited) {
         complete = false;
         return;
       }

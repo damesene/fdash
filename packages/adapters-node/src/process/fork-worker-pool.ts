@@ -1,6 +1,7 @@
 import type {
   LeftFiles,
   ManagedProcess,
+  OrphanCleanup,
   WorkerEvent,
   WorkerHandle,
   WorkerPool,
@@ -50,6 +51,8 @@ interface CleanupWork {
   readonly jobId: JobId;
   readonly places: readonly PartialFilePlace[];
   readonly files: readonly VfsPath[];
+  /** No limit on the entries it looks at. */
+  readonly unbounded?: true;
 }
 
 /** Marks a worker's command line so orphans are found by job id, never by PID alone. */
@@ -148,18 +151,20 @@ export class ForkWorkerPool implements WorkerPool {
    * resumed meanwhile starts its worker only after the cleanup worker ended, or after its time limit
    * passed (R-B1).
    */
-  async cleanupOrphans(jobs: readonly Job[]): Promise<void> {
-    if (jobs.length === 0) return;
+  async cleanupOrphans(jobs: readonly Job[]): Promise<OrphanCleanup> {
+    if (jobs.length === 0) return { searched: Promise.resolve(true) };
     const ids = new Set<string>(jobs.map((job) => job.id));
     const pids = (await this.#options.findOrphans?.(ids)) ?? [];
     for (const pid of pids) {
       this.#options.logger.warn("Killing a worker left over from a previous run", { pid });
       this.#options.killPid?.(pid);
     }
-    const work = jobs
-      .map((job) => ({ jobId: job.id, places: partialFilePlaces(job), files: [] }))
-      .filter((entry) => entry.places.length > 0);
-    void this.#removePartials("cleanup", work);
+    return { searched: this.#removePartials("cleanup", searchOf(jobs)) ?? Promise.resolve(true) };
+  }
+
+  async searchAgain(jobs: readonly Job[]): Promise<boolean> {
+    const work = searchOf(jobs).map((entry) => ({ ...entry, unbounded: true as const }));
+    return (await this.#removePartials("cleanup-again", work)) ?? true;
   }
 
   /** In a worker of its own, so a disk that still hangs holds up no other resumed job. */
@@ -199,6 +204,7 @@ export class ForkWorkerPool implements WorkerPool {
           jobId: entry.jobId,
           places: entry.places.map((place) => ({ dir: toPathDto(place.dir), deep: place.deep })),
           files: entry.files.map(toPathDto),
+          ...(entry.unbounded === undefined ? {} : { unbounded: entry.unbounded }),
         })),
       },
     );
@@ -243,6 +249,12 @@ export class ForkWorkerPool implements WorkerPool {
     supervised.begin();
     return ok(supervised);
   }
+}
+
+function searchOf(jobs: readonly Job[]): CleanupWork[] {
+  return jobs
+    .map((job) => ({ jobId: job.id, places: partialFilePlaces(job), files: [] }))
+    .filter(({ places }) => places.length > 0);
 }
 
 function rootIdsOf(job: Job): string[] {

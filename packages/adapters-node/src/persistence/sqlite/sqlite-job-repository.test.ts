@@ -126,6 +126,19 @@ describe("SqliteJobRepository", () => {
     expect((await paths()).map(([id]) => id)).toEqual(["j2"]);
   });
 
+  it("keeps the mark of a job still to be searched until it is cleared or the job is removed", async () => {
+    const ids = ["j1", "j2", "j3"] as JobId[];
+    for (const id of ids) unwrap(await repository.save(planJob(id)));
+    unwrap(await repository.markUnsearched([...ids, "unknown" as JobId]));
+    unwrap(await repository.markUnsearched(ids.slice(0, 1)));
+    // Saving the job again, as when it is resumed and ends, does not lose it.
+    unwrap(await repository.save({ ...planJob("j1"), status: "queued" }));
+    expect([...unwrap(await repository.unsearchedJobs())].sort()).toEqual(ids);
+    unwrap(await repository.clearUnsearched(ids.slice(1, 2)));
+    unwrap(await repository.delete("j3" as JobId));
+    expect(unwrap(await repository.unsearchedJobs())).toEqual(["j1"]);
+  });
+
   it("updates a job in place and filters lists by owner and status, newest first", async () => {
     unwrap(await repository.save(planJob("j1", alice, 1)));
     unwrap(await repository.save(planJob("j2", bob, 2)));

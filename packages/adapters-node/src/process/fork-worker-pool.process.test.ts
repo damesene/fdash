@@ -746,13 +746,31 @@ describe("ForkWorkerPool", () => {
     expect(specs).toHaveLength(2);
   });
 
-  it("kills a cleanup worker that stops responding", async () => {
+  it("kills a cleanup worker that stops responding, and says that it did not end", async () => {
     const { pool, job, specs, timers } = setup();
-    await pool.cleanupOrphans([job]);
+    const { searched } = await pool.cleanupOrphans([job]);
     timers.advance(15_000);
     await settle();
     expect(cleanupProcess(specs).signals).toEqual(["SIGKILL"]);
+    expect(await searched).toBe(false);
     await pool.cleanupDone();
+  });
+
+  it.each([true, false])("searches again without a limit on the entries: complete %s", async (complete) => {
+    const { pool, job, specs } = setup();
+    const searched = pool.searchAgain([job]);
+    const cleaner = cleanupProcess(specs);
+    const received: unknown[] = [];
+    cleaner.worker.onMessage((message) => received.push(message));
+    cleaner.worker.send({ type: "ready", protocolVersion: WORKER_PROTOCOL_VERSION });
+    await settle();
+    expect(received[0]).toMatchObject({
+      job: { kind: "cleanup", jobs: [{ jobId: "job-1", unbounded: true }] },
+    });
+    if (complete) cleaner.worker.send({ type: "result", status: "succeeded" });
+    await settle();
+    cleaner.exit(complete ? 0 : null, complete ? null : "SIGKILL");
+    expect(await searched).toBe(complete);
   });
 });
 
@@ -907,6 +925,21 @@ describe("removePartialFiles", () => {
     const roots = new InMemoryRootRegistry([media]);
     expect(await removePartialFiles(roots, "job-1" as JobId, places)).toEqual({ removed: 2, complete: true });
     expect(media.exists("/out/shown/.fdash-partial-job-1-3")).toBe(true);
+  });
+
+  it("says when it reached its limit of entries", async () => {
+    const media = new InMemoryVfs({ rootId: "media" as never, clock: new FakeClock(1) });
+    for (const name of ["a", "b", "c"]) media.seedFile(`/out/${name}`, "x");
+    media.seedFile("/out/tree/.fdash-partial-job-1-1", "x");
+    const search = (limit?: number) =>
+      removePartialFiles(
+        new InMemoryRootRegistry([media]),
+        "job-1" as JobId,
+        [{ dir: p("/media/out"), deep: true }],
+        limit,
+      );
+    expect(await search(2)).toEqual({ removed: 0, complete: false });
+    expect(await search(Number.POSITIVE_INFINITY)).toEqual({ removed: 1, complete: true });
   });
 
   it("says when a folder does not answer, and not when it is gone", async () => {

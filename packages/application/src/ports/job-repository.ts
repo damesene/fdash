@@ -117,6 +117,17 @@ export interface JobRepository {
 
   forgetLeftFiles(jobIds: readonly JobId[]): Promise<Result<void, DomainError>>;
 
+  /**
+   * Marks stored jobs whose folders are about to be searched for temporary files. The mark goes with
+   * the job, or with `clearUnsearched` once the search has ended.
+   */
+  markUnsearched(jobIds: readonly JobId[]): Promise<Result<void, DomainError>>;
+
+  /** The marked jobs, in no particular order. */
+  unsearchedJobs(): Promise<Result<readonly JobId[], DomainError>>;
+
+  clearUnsearched(jobIds: readonly JobId[]): Promise<Result<void, DomainError>>;
+
   /** Removes a job with its steps and logs. Missing job: `NOT_FOUND`. */
   delete(id: JobId): Promise<Result<void, DomainError>>;
 

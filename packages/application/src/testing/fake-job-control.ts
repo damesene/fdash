@@ -15,7 +15,13 @@ import type { JobAnswer } from "../jobs.ts";
 import type { FileWatcher, Unsubscribe } from "../ports/file-watcher.ts";
 import type { JobRepository, LeftFiles } from "../ports/job-repository.ts";
 import type { JobScheduler, LiveJob } from "../ports/job-scheduler.ts";
-import type { WorkerEvent, WorkerHandle, WorkerPool, WorkerStartRequest } from "../ports/worker-pool.ts";
+import type {
+  OrphanCleanup,
+  WorkerEvent,
+  WorkerHandle,
+  WorkerPool,
+  WorkerStartRequest,
+} from "../ports/worker-pool.ts";
 
 /**
  * Records what use cases ask the scheduler to do. Like the real scheduler it saves submitted jobs
@@ -169,6 +175,9 @@ export class FakeWorker implements WorkerHandle {
 export class FakeWorkerPool implements WorkerPool {
   readonly workers: FakeWorker[] = [];
   readonly orphanCleanups: (readonly Job[])[] = [];
+  readonly secondSearches: (readonly Job[])[] = [];
+  /** What a search for temporary files answers, and when: `false` when it was cut off. */
+  searched: Promise<boolean> = Promise.resolve(true);
   readonly leftCleanups: (readonly LeftFiles[])[] = [];
   /** Whether `removeLeftFiles` succeeds; not when the disk still hangs. */
   removesLeftFiles = true;
@@ -187,8 +196,14 @@ export class FakeWorkerPool implements WorkerPool {
     return ok(worker);
   }
 
-  async cleanupOrphans(jobs: readonly Job[]): Promise<void> {
+  async cleanupOrphans(jobs: readonly Job[]): Promise<OrphanCleanup> {
     this.orphanCleanups.push(jobs);
+    return { searched: this.searched };
+  }
+
+  async searchAgain(jobs: readonly Job[]): Promise<boolean> {
+    this.secondSearches.push(jobs);
+    return this.searched;
   }
 
   async removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean> {

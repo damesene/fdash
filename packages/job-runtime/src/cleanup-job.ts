@@ -31,7 +31,12 @@ export async function runCleanupJob(
       if (path.ok) files.push(path.value);
     }
     const jobId = entry.jobId as JobId;
-    const found = await removePartialFiles(roots, jobId, places);
+    const found = await removePartialFiles(
+      roots,
+      jobId,
+      places,
+      entry.unbounded === true ? Number.POSITIVE_INFINITY : undefined,
+    );
     const exact = await removeExactPartialFiles(roots, jobId, files);
     const count = found.removed + exact.removed;
     if (count > 0) removed(entry.jobId, count);

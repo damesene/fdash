@@ -239,6 +239,8 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
         jobId: IdSchema,
         places: z.array(z.object({ dir: VfsPathSchema, deep: z.boolean() })),
         files: z.array(VfsPathSchema),
+        /** Look at every entry of `places`, however many there are. */
+        unbounded: z.literal(true).optional(),
       }),
     ),
   }),

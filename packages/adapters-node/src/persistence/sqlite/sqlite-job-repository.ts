@@ -32,7 +32,7 @@ import {
   recordedStepFromRow,
   stepFromRow,
 } from "./job-row.ts";
-import { forgetLeftFiles, readLeftFiles, saveLeftFiles } from "./left-files.ts";
+import * as leftFiles from "./left-files.ts";
 import { migrate, RECORDED_STEP_SQL } from "./migrations.ts";
 import type { SqliteDatabase } from "./sqlite-database.ts";
 import { intentToColumn } from "./step-intent-codec.ts";
@@ -289,15 +289,27 @@ export class SqliteJobRepository implements JobRepository {
   }
 
   async saveLeftFiles(left: LeftFiles): Promise<Result<void, DomainError>> {
-    return this.#run(() => saveLeftFiles(this.#db, left));
+    return this.#run(() => leftFiles.saveLeftFiles(this.#db, left));
   }
 
   async leftFiles(): Promise<Result<readonly LeftFiles[], DomainError>> {
-    return this.#query(() => readLeftFiles(this.#db));
+    return this.#query(() => leftFiles.readLeftFiles(this.#db));
   }
 
   async forgetLeftFiles(jobIds: readonly JobId[]): Promise<Result<void, DomainError>> {
-    return this.#run(() => forgetLeftFiles(this.#db, jobIds));
+    return this.#run(() => leftFiles.forgetLeftFiles(this.#db, jobIds));
+  }
+
+  async markUnsearched(jobIds: readonly JobId[]): Promise<Result<void, DomainError>> {
+    return this.#run(() => leftFiles.markUnsearched(this.#db, jobIds));
+  }
+
+  async unsearchedJobs(): Promise<Result<readonly JobId[], DomainError>> {
+    return this.#query(() => leftFiles.readUnsearched(this.#db));
+  }
+
+  async clearUnsearched(jobIds: readonly JobId[]): Promise<Result<void, DomainError>> {
+    return this.#run(() => leftFiles.clearUnsearched(this.#db, jobIds));
   }
 
   async delete(id: JobId): Promise<Result<void, DomainError>> {

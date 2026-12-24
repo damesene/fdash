@@ -274,6 +274,67 @@ describe("JobCoordinator", () => {
     });
   });
 
+  describe("the search for temporary files of an interrupted job", () => {
+    /** A server that starts with an interrupted job, whose search ends as `answer` says. */
+    const interrupted = async (answer: Promise<boolean>) => {
+      const all = setup();
+      const copying = job([copy()]);
+      await all.submit(copying);
+      await all.coordinator.interruptRunning();
+      all.pool.searched = answer;
+      unwrap(await all.coordinator.start());
+      await all.coordinator.idle();
+      expect(all.pool.orphanCleanups.at(-1)?.map(({ id }) => id)).toEqual([copying.id]);
+      const succeed = async () => {
+        unwrap(await all.jobs.save({ ...copying, status: "succeeded", startedAt: 1, finishedAt: 2 }));
+      };
+      const again = () => all.pool.secondSearches.map((jobs) => jobs.map(({ id }) => id));
+      return { ...all, id: copying.id, succeed, again };
+    };
+
+    it("is made once more after the job has ended when it was cut off, and only once", async () => {
+      const { jobs, coordinator, id, succeed, again } = await interrupted(Promise.resolve(false));
+      expect(unwrap(await jobs.unsearchedJobs())).toEqual([id]);
+      await succeed();
+      for (let start = 0; start < 2; start += 1) {
+        unwrap(await coordinator.start());
+        await coordinator.idle();
+        // It was cut off again: a folder that can never be read is given up.
+        expect(again()).toEqual([[id]]);
+        expect(unwrap(await jobs.unsearchedJobs())).toEqual([]);
+      }
+    });
+
+    it("is made once more when the server ended before it did", async () => {
+      const { jobs, pool, coordinator, id, succeed, again } = await interrupted(new Promise(() => undefined));
+      expect(unwrap(await jobs.unsearchedJobs())).toEqual([id]);
+      await succeed();
+      pool.searched = Promise.resolve(true);
+      unwrap(await coordinator.start());
+      await coordinator.idle();
+      expect(again()).toEqual([[id]]);
+      expect(unwrap(await jobs.unsearchedJobs())).toEqual([]);
+    });
+
+    it("is not repeated when it looked everywhere", async () => {
+      const { jobs, coordinator, succeed, again } = await interrupted(Promise.resolve(true));
+      expect(unwrap(await jobs.unsearchedJobs())).toEqual([]);
+      await succeed();
+      unwrap(await coordinator.start());
+      expect(again()).toEqual([]);
+    });
+
+    it("stays with the usual search while the job is interrupted", async () => {
+      const { jobs, pool, coordinator, id, again } = await interrupted(Promise.resolve(false));
+      pool.searched = Promise.resolve(true);
+      unwrap(await coordinator.start());
+      await coordinator.idle();
+      expect(again()).toEqual([]);
+      expect(pool.orphanCleanups.at(-1)?.map((job) => job.id)).toEqual([id]);
+      expect(unwrap(await jobs.unsearchedJobs())).toEqual([]);
+    });
+  });
+
   it("remembers files a killed job had to leave, and removes them at the next start", async () => {
     const { jobs, pool, coordinator, submit, status } = setup();
     const copying = job([copy()]);

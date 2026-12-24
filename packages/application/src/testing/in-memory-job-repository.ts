@@ -38,6 +38,7 @@ export class InMemoryJobRepository implements JobRepository {
   readonly #logs = new Map<JobId, JobLogEntry[]>();
   readonly #left = new Map<JobId, readonly VfsPath[]>();
   readonly #reports = new Map<JobId, JobReport>();
+  readonly #unsearched = new Set<JobId>();
 
   async save(job: Job): Promise<Result<void, DomainError>> {
     this.#jobs.set(job.id, job);
@@ -135,6 +136,20 @@ export class InMemoryJobRepository implements JobRepository {
 
   async forgetLeftFiles(jobIds: readonly JobId[]): Promise<Result<void, DomainError>> {
     for (const id of jobIds) this.#left.delete(id);
+    return ok();
+  }
+
+  async markUnsearched(jobIds: readonly JobId[]): Promise<Result<void, DomainError>> {
+    for (const id of jobIds) if (this.#jobs.has(id)) this.#unsearched.add(id);
+    return ok();
+  }
+
+  async unsearchedJobs(): Promise<Result<readonly JobId[], DomainError>> {
+    return ok([...this.#unsearched].filter((id) => this.#jobs.has(id)));
+  }
+
+  async clearUnsearched(jobIds: readonly JobId[]): Promise<Result<void, DomainError>> {
+    for (const id of jobIds) this.#unsearched.delete(id);
     return ok();
   }
 

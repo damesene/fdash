@@ -143,6 +143,11 @@ export interface WorkerHandle {
   kill(): Promise<void>;
 }
 
+/** The search for temporary files that `cleanupOrphans` began and does not wait for. */
+export interface OrphanCleanup {
+  readonly searched: Promise<boolean>;
+}
+
 /**
  * Starts and controls job worker processes. Process mechanics only: no queueing, no limits, no
  * status changes and no persistence (those belong to `JobCoordinator`, ADR-0007).
@@ -183,9 +188,16 @@ export interface WorkerPool {
    * alone) and removes their temporary files. Called once at startup. Resolves once the leftover
    * workers are killed; the temporary files are removed by a worker process in the background
    * (principle 3, brief 14 item 9), and a job of `jobs` started meanwhile waits for it, reporting
-   * a `progress` event with `waiting: true` until its worker starts (R-B1).
+   * a `progress` event with `waiting: true` until its worker starts (R-B1). `searched` resolves when
+   * that worker has ended, with whether it looked everywhere and removed all it found.
    */
-  cleanupOrphans(jobs: readonly Job[]): Promise<void>;
+  cleanupOrphans(jobs: readonly Job[]): Promise<OrphanCleanup>;
+
+  /**
+   * Searches once more for temporary files of jobs whose search did not end, now without a limit on
+   * the entries it looks at. Answers like `searched` of `cleanupOrphans`.
+   */
+  searchAgain(jobs: readonly Job[]): Promise<boolean>;
 
   /**
    * Removes temporary files that stayed after jobs of an earlier run had ended, in a worker process.

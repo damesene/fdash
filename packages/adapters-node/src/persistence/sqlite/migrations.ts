@@ -97,6 +97,11 @@ export const MIGRATIONS: readonly string[] = [
      path TEXT NOT NULL,
      PRIMARY KEY (job_id, path)
    );`,
+  // 9 -> 10: jobs whose folders are still to be searched for temporary files, because the search was
+  // cut off. The places come from the job's plan, so the mark goes with the job.
+  `CREATE TABLE job_unsearched (
+     job_id TEXT PRIMARY KEY REFERENCES jobs (id) ON DELETE CASCADE
+   );`,
 ];
 
 /** SQL rewriting a step path column from `rootId:/rest` to `/rootId/rest`; other values stay. */

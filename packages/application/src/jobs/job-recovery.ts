@@ -45,6 +45,39 @@ async function removeLeftFiles({ jobs, pool, logger }: JobRecoveryDeps): Promise
 }
 
 /**
+ * Kills leftover workers and starts to search the folders of `interrupted` jobs for temporary files.
+ * A search can be cut off (a killed worker, a disk that hangs, too many entries), and a job that was
+ * resumed and ended meanwhile is not searched at the next start any more. So each is marked until its
+ * search has ended well, and a marked job that is no longer interrupted is searched once more, and
+ * only once: a folder that can never be read costs no worker at every start.
+ */
+async function removePartialFiles(deps: JobRecoveryDeps, interrupted: readonly Job[]): Promise<void> {
+  const { jobs, pool, logger } = deps;
+  const note = (done: Result<unknown, DomainError>) => {
+    if (!done.ok) logger.warn("Cannot note which jobs are still to be searched", { error: done.error });
+  };
+  const ids = interrupted.map(({ id }) => id);
+  const marked = await jobs.unsearchedJobs();
+  note(marked);
+  const again: Job[] = [];
+  for (const id of marked.ok ? marked.value : []) {
+    const job = ids.includes(id) ? undefined : await jobs.get(id);
+    if (job?.ok === true) again.push(job.value);
+  }
+  if (ids.length > 0) note(await jobs.markUnsearched(ids));
+  const { searched } = await pool.cleanupOrphans(interrupted);
+  void searched.then(async (complete) => {
+    if (complete && ids.length > 0) note(await jobs.clearUnsearched(ids));
+  });
+  if (again.length === 0) return;
+  void pool.searchAgain(again).then(async (complete) => {
+    const jobIds = again.map(({ id }) => id);
+    if (!complete) logger.warn("Temporary files of these jobs may stay in their folders", { jobIds });
+    note(await jobs.clearUnsearched(jobIds));
+  });
+}
+
+/**
  * Startup recovery (brief 7.4): jobs left active by a previous run become `interrupted` (a plugin
  * task whose plugin was removed also `notResumable`, OQ-5), except uploads, which fail: their bytes
  * came from a browser request that is gone, so they cannot be resumed (ADR-0029), and downloads,
@@ -89,7 +122,7 @@ export async function recoverJobs(
     await saver.save(marked);
     interrupted.push(marked);
   }
-  await deps.pool.cleanupOrphans([...before.value, ...interrupted]);
+  await removePartialFiles(deps, [...before.value, ...interrupted]);
   await removeLeftFiles(deps);
   const queued = await deps.jobs.list({ owner: "all", statuses: ["queued"] });
   if (!queued.ok) return queued;
