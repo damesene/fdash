@@ -14,7 +14,7 @@ import {
   startVictims,
   type Targets,
 } from "../harness/intruder-targets.ts";
-import { reportOf, runCommand, sendCommand } from "../harness/plugins.ts";
+import { addPlugin, reportOf, runCommand, sendCommand } from "../harness/plugins.ts";
 import { inMedia, jobIn, refusal, succeeded } from "../harness/requests.ts";
 import { currentTarget, REPOSITORY, runtimeOf } from "../harness/target.ts";
 
@@ -236,5 +236,73 @@ describe("a plugin that fills its heap", { timeout: 60_000 }, () => {
     expect(failed.error).toMatchObject({ code: "PLUGIN_ERROR", details: { reason: "crashed" } });
     expect((await core().request("/health")).status).toBe(200);
     expect((await endedTask(core(), "inherited")).status).toBe("succeeded");
+  });
+});
+
+/** A component that does nothing but ask for the variables of its process, `wasi:cli/environment@0.2.0`. */
+const ASKS_FOR_VARIABLES = Buffer.concat([
+  Buffer.from([0, 0x61, 0x73, 0x6d, 0x0d, 0, 1, 0, 7, 3, 1, 0x42, 0, 10, 0x1f, 1, 0, 0x1a]),
+  Buffer.from("wasi:cli/environment@0.2.0"),
+  Buffer.from([5, 0]),
+]);
+
+/** A component has no way out but the functions it imports, so there is little to probe. */
+describe("a hostile WebAssembly plugin", { timeout: 120_000 }, () => {
+  const core = useTestedCore({
+    plugins: true,
+    settings: { plugins: { maxWasmMegabytes: 64, callTimeoutSeconds: 20 } },
+    async prepare({ plugins, media }) {
+      const commands = ["echo", "hog", "start-sizes", "start-hog", "start-foreign"];
+      for (const id of ["hostile", "wasi"]) await addPlugin(plugins, id, "wasm", { commands });
+      await addPlugin(plugins, "blind", "wasm", { commands, fs: "none" });
+      await writeFile(join(plugins, "wasi", "plugin.wasm"), ASKS_FOR_VARIABLES);
+      await writeFile(join(media, "secret.json"), "{}");
+    },
+  });
+  const ended = async (command: string) => {
+    const { job } = await runCommand(core(), "task", command, [inMedia("secret.json")]);
+    return jobIn(core(), job.id, "succeeded", "failed");
+  };
+  const answersOf = async (command: string) => {
+    const done = await ended(command);
+    succeeded(done);
+    return JSON.parse(String((await reportOf(core(), done.id)).rows[0]?.answer)) as unknown;
+  };
+
+  it("asks the core in vain for what lies outside of the roots", async () => {
+    expect(await answersOf("hostile.start-foreign")).toEqual({
+      inside: "REACHED",
+      "unknown root": "permissionDenied",
+      "folder above": "invalidInput",
+      "folder above in one name": "invalidInput",
+      "folder above behind a file": "invalidInput",
+    });
+  });
+
+  it("without the permission to read files gets none from the core either", async () => {
+    expect(await answersOf("blind.start-foreign")).toMatchObject({ inside: "permissionDenied" });
+  });
+
+  it("does not start when it asks for more than the core's functions", async () => {
+    const response = await sendCommand(core(), "wasi.echo");
+    const { message, details } = await refusal(response, 502, "PLUGIN_ERROR");
+    expect(message).toContain("wasi:cli/environment");
+    expect(details).toMatchObject({ reason: "loadFailed" });
+  });
+
+  it("that takes all memory ends alone, and starts again for the next call", async () => {
+    const { details } = await refusal(await sendCommand(core(), "hostile.hog"), 502, "PLUGIN_ERROR");
+    expect(details).toMatchObject({ reason: "crashed" });
+    expect((await core().request("/health")).status).toBe(200);
+    const answers = async () => (await sendCommand(core(), "hostile.echo")).status;
+    await expect.poll(answers, { timeout: 15_000 }).toBe(200);
+  });
+
+  it("that takes all memory in a job ends that job alone", async () => {
+    const failed = await ended("hostile.start-hog");
+    expect(failed.status).toBe("failed");
+    expect(failed.error).toMatchObject({ code: "PLUGIN_ERROR", details: { reason: "crashed" } });
+    expect((await core().request("/health")).status).toBe(200);
+    expect((await ended("hostile.start-sizes")).status).toBe("succeeded");
   });
 });

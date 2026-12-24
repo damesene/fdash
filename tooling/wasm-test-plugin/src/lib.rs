@@ -48,6 +48,14 @@ fn hang() -> ! {
     }
 }
 
+/// Asks for memory until there is none left. It never uses it, so a host without a limit does not either.
+fn hog() -> ! {
+    let mut kept: Vec<Vec<u8>> = vec![];
+    loop {
+        kept.push(std::hint::black_box(Vec::with_capacity(16 << 20)));
+    }
+}
+
 fn segment_json(segment: &PathSegment) -> Value {
     match segment {
         PathSegment::Text(val) => json!({ "tag": "text", "val": val }),
@@ -142,12 +150,13 @@ impl commands::Guest for Plugin {
             })),
             "crash" => panic!("crash requested"),
             "hang" => hang(),
+            "hog" => hog(),
             "plan" => {
                 let mut path = request.cwd.ok_or_else(|| error(ErrorCode::InvalidInput, "no folder shown"))?;
                 path.segments.push(PathSegment::Text("from-plugin".into()));
                 Ok(Action::SubmitPlan(mkdir_plan("Create from-plugin", path)))
             }
-            _ => match name.strip_prefix("task-") {
+            _ => match name.strip_prefix("task-").or_else(|| name.strip_prefix("start-")) {
                 Some(task) => {
                     let selection: Vec<Value> = request.selection.iter().map(path_json).collect();
                     Ok(Action::StartTask(TaskStart {
@@ -226,6 +235,41 @@ async fn count_runs(call: &CallInfo) -> Result<TaskResult, PluginError> {
     Ok(report(None, &[("runs", "Runs", ColumnKind::Number)], json!([{ "runs": runs }])))
 }
 
+fn code_name(code: ErrorCode) -> &'static str {
+    match code {
+        ErrorCode::PermissionDenied => "permissionDenied",
+        ErrorCode::InvalidInput => "invalidInput",
+        ErrorCode::NotFound => "notFound",
+        _ => "another error",
+    }
+}
+
+/// Asks the core for a file it may see and for what lies outside of the roots, as the plugin `intruder` of the
+/// conformance suite does.
+async fn foreign(call: &CallInfo, inside: &VfsPath) -> TaskResult {
+    let at = |names: &[&str]| VfsPath {
+        segments: names.iter().map(|name| PathSegment::Text((*name).into())).collect(),
+        ..inside.clone()
+    };
+    let paths = [
+        ("inside", inside.clone()),
+        ("unknown root", VfsPath { root_id: "secret".into(), mounts: vec![], segments: vec![] }),
+        ("folder above", at(&["..", "config", "secret.json"])),
+        ("folder above in one name", at(&["../config/secret.json"])),
+        ("folder above behind a file", at(&["secret.json", "..", "..", "config", "secret.json"])),
+    ];
+    let mut answers = serde_json::Map::new();
+    for (what, path) in paths {
+        let answer = match files::stat(call.id, path).await {
+            Ok(_) => "REACHED",
+            Err(refused) => code_name(refused.code),
+        };
+        answers.insert(what.into(), answer.into());
+    }
+    let answer = Value::Object(answers).to_string();
+    report(None, &[("answer", "Answer", ColumnKind::Text)], json!([{ "answer": answer }]))
+}
+
 impl tasks::Guest for Plugin {
     async fn run(call: CallInfo, request: TaskRequest) -> Result<TaskResult, PluginError> {
         let input: Value = serde_json::from_str(&request.input).map_err(|e| error(ErrorCode::InvalidInput, e.to_string()))?;
@@ -234,7 +278,7 @@ impl tasks::Guest for Plugin {
             None => vec![],
         };
         match request.task_id.as_str() {
-            "hash" => hash(&call, &selection).await,
+            "hash" | "sizes" => hash(&call, &selection).await,
             "plan" => {
                 let at = selection.first().ok_or_else(|| error(ErrorCode::InvalidInput, "nothing selected"))?;
                 let path =
@@ -245,6 +289,11 @@ impl tasks::Guest for Plugin {
             "kv" => count_runs(&call).await,
             "crash" => panic!("crash requested"),
             "hang" => hang(),
+            "hog" => hog(),
+            "foreign" => {
+                let inside = selection.first().ok_or_else(|| error(ErrorCode::InvalidInput, "nothing selected"))?;
+                Ok(foreign(&call, inside).await)
+            }
             "escape" => {
                 files::stat(call.id, VfsPath { root_id: "secret".into(), mounts: vec![], segments: vec![] }).await?;
                 Ok(TaskResult { plan: None, report: None })

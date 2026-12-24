@@ -18,20 +18,26 @@ import { REPOSITORY } from "./target.ts";
 /** The formats of a plugin's server code. */
 export const PLUGIN_RUNTIMES = ["js", "wasm"] as const;
 
+/** What both forms of the plugin do: commands, and tasks that a command starts. */
+const TWIN_COMMANDS = [
+  ...["echo", "crash", "hang"],
+  ...["sizes", "plan", "ask", "crash", "hang"].map((task) => `start-${task}`),
+];
+
 interface AddedPlugin {
   readonly commands?: readonly string[];
   readonly fs?: "none" | "read";
 }
 
 /**
- * Adds a plugin with `commands` (all of them have `echo`, `crash` and `hang`) to the built-in ones, for `CoreSetup.prepare`: the
- * plugin `tasks` of the suite under another id, or its counterpart in Rust (`tooling/wasm-test-plugin`).
+ * Adds a plugin with `commands` ({@link TWIN_COMMANDS} by default) to the built-in ones, for `CoreSetup.prepare`:
+ * the plugin `tasks` of the suite under another id, or its counterpart in Rust (`tooling/wasm-test-plugin`).
  */
 export async function addPlugin(
   plugins: string,
   id: string,
   runtime: (typeof PLUGIN_RUNTIMES)[number],
-  { commands = ["echo", "crash", "hang"], fs = "read" }: AddedPlugin = {},
+  { commands = TWIN_COMMANDS, fs = "read" }: AddedPlugin = {},
 ): Promise<void> {
   const folder = join(plugins, id);
   await mkdir(folder, { recursive: true });
