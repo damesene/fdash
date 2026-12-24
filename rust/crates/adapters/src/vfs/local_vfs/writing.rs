@@ -45,6 +45,9 @@ pub(super) struct NewFile {
     mtime_ms: Option<i64>,
     signal: Option<CancelSignal>,
     disk: Arc<WatchedRoot>,
+    /// What closing answers, as a storage that sends the content only then.
+    #[cfg(test)]
+    close_error: Option<ErrorKind>,
 }
 
 impl NewFile {
@@ -101,11 +104,17 @@ impl NewFile {
         let Some(file) = self.file.take() else {
             return Ok(());
         };
+        let close = || {
+            let closed = file.close();
+            #[cfg(test)]
+            let closed = closed.and(self.close_error.map_or(Ok(()), |kind| Err(kind.into())));
+            closed
+        };
         if self.written <= SMALL_FILE_BYTES {
-            let close = |_: &Folder, _: &OsStr| file.close();
+            let close = |_: &Folder, _: &OsStr| close();
             self.into.call(&self.disk, DiskUse::Metadata, close)
         } else {
-            file.close()
+            close()
         }
     }
 }
@@ -202,6 +211,8 @@ impl LocalVfs {
             mtime_ms: options.mtime_ms,
             signal: options.signal.clone(),
             disk: Arc::clone(&self.disk),
+            #[cfg(test)]
+            close_error: None,
         })
     }
 
@@ -342,11 +353,72 @@ fn relative(from: &[OsString], to: &[OsString]) -> PathBuf {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test prepares files and looks at them"
+)]
 mod tests {
     use std::ffi::OsString;
+    use std::fs;
+    use std::io::ErrorKind;
     use std::path::Path;
+    use std::sync::Arc;
 
-    use super::relative;
+    use fdash_application::ports::WriteOptions;
+    use fdash_application::testing::test_path;
+    use fdash_domain::{DomainErrorCode, RootCapabilities};
+
+    use super::super::{LocalVfs, LocalVfsOptions};
+    use super::{SMALL_FILE_BYTES, relative};
+    use crate::system::SystemClock;
+
+    /// Writes `/media/a` below `disk` to a storage that reports only on close that it is full.
+    fn written_to_a_full_storage(disk: &Path, bytes: usize, overwrite: bool) -> DomainErrorCode {
+        let vfs = LocalVfs::new(LocalVfsOptions {
+            root: test_path("/media"),
+            os_path: disk.to_owned(),
+            capabilities: RootCapabilities {
+                writable: true,
+                case_sensitive: true,
+                supports_symlinks: false,
+                supports_posix_permissions: false,
+                name_rules: None,
+            },
+            clock: Arc::new(SystemClock),
+            calls: Arc::default(),
+            expected_disk: None,
+        });
+        let options = WriteOptions {
+            overwrite,
+            ..WriteOptions::default()
+        };
+        let mut file = vfs.new_file(&test_path("/media/a"), &options).unwrap();
+        file.close_error = Some(ErrorKind::StorageFull);
+        file.append(&vec![b'n'; bytes]).unwrap();
+        file.complete().unwrap_err().code
+    }
+
+    #[test]
+    fn a_new_file_whose_content_fails_on_close_is_removed() {
+        for bytes in [1, SMALL_FILE_BYTES + 1] {
+            let disk = tempfile::tempdir().unwrap();
+            let code = written_to_a_full_storage(disk.path(), bytes, false);
+            assert_eq!(code, DomainErrorCode::NoSpace);
+            assert_eq!(fs::read_dir(disk.path()).unwrap().count(), 0);
+        }
+    }
+
+    #[test]
+    fn a_file_to_overwrite_stays_when_the_new_content_fails_on_close() {
+        for bytes in [1, SMALL_FILE_BYTES + 1] {
+            let disk = tempfile::tempdir().unwrap();
+            fs::write(disk.path().join("a"), "old").unwrap();
+            let code = written_to_a_full_storage(disk.path(), bytes, true);
+            assert_eq!(code, DomainErrorCode::NoSpace);
+            assert_eq!(fs::read(disk.path().join("a")).unwrap(), b"old");
+            assert_eq!(fs::read_dir(disk.path()).unwrap().count(), 1);
+        }
+    }
 
     #[test]
     fn a_relative_way_goes_up_to_the_common_folder() {
