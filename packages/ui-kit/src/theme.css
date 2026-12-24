@@ -373,17 +373,21 @@
      * is as tall as its content (`TitleBar`).
      */
     --fd-titlebar-start: env(titlebar-area-x, 0px);
-    --fd-titlebar-end: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+    /* With a square before the buttons that no tab strip fills, so the window can always be dragged. */
+    --fd-titlebar-end: calc(
+      100vw -
+      env(titlebar-area-x, 0px) -
+      env(titlebar-area-width, 100vw) +
+      env(titlebar-area-height, 0px)
+    );
     --fd-titlebar-top: env(titlebar-area-y, 0px);
     --fd-header-height: env(titlebar-area-height, auto);
     /*
      * The desktop header (owner decision 2026-12-21): the app menu (logo, "fdash" and a chevron)
-     * is this wide, and each panel's tabs start this far from their panel's left edge, the left
-     * panel's after the menu, the right panel's after an empty space as wide (one token, so both
-     * offsets stay equal).
+     * is this wide, and the left panel's tabs follow it; the right panel's start at their panel's
+     * left edge (owner decision 2026-12-24).
      */
     --fd-app-menu-width: 8rem;
-    --fd-tabs-offset: calc(var(--fd-titlebar-start) + var(--fd-app-menu-width));
     /*
      * A tab is at least and at most this wide (its name ends in an ellipsis) and, in the active
      * panel, draws an accent line this thick on top.

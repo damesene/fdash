@@ -25,6 +25,7 @@ test("starts, lists 10,000 entries and copies a file as a job", async () => {
   try {
     const app = new FdashApp(page);
     await expect(app.left.row("big")).toBeVisible({ timeout: 30_000 });
+    await app.header.expectRoomToDrag();
     await app.left.goTo("/big");
     await expect(app.left.row(listingFile(0))).toBeVisible();
     await app.press("End");

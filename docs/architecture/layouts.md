@@ -94,8 +94,9 @@ right one, and leaves its panel only when it is wider than the panel.
 **Header and native title bar** (owner decisions 2026-12-21, ADR-0028): the header
 is one row. On a desktop it uses the panels' columns (`split-columns.ts`, the same grid as the
 panels and the status lines): the app menu (ui-kit `AppMenuButton`: logo, "fdash", chevron) and
-the left panel's tabs above the left panel, and the right panel's tabs above the right one after
-an empty space as wide as the menu, so both start `--fd-tabs-offset` from their panel's edge. On a
+the left panel's tabs above the left panel, and the right panel's tabs above the right one, from its
+left edge (owner decision 2026-12-24). Under the overlay `--fd-titlebar-end` keeps a square before
+the OS buttons free, so the window can be dragged also when both strips are full. On a
 phone it holds the app menu (logo and chevron) and the one tab strip. The header is ui-kit
 `TitleBar`, which is the window's title bar when the installed PWA runs with the Window Controls
 Overlay (`display_override` in the manifest; Electron later with `titleBarStyle: "hidden"` and
@@ -144,7 +145,7 @@ strip across its separator. A drag: `useTabStripDrag` (`features/tab-drag/`) reg
 and turns a mouse press moved 6 px on a tab, or a finger's long-press then move, into a tab drag;
 `TabDragLayer` (inside the drag layer) finds the strip whose drop region holds the pointer (by the
 registered strips' boxes; ui-kit `stripDropBox`: the nearest element marked `STRIP_DROP_REGION_MARK`,
-which is the desktop header's column above each panel, app menu and empty space included, and the
+which is the desktop header's column above each panel, app menu included, and the
 phone header's area after the app menu), reads its tabs' centres (ui-kit `stripGeometry`) and asks
 web-core `tabSlotAt` for the slot: past the last tab is the end, before the first the start (across
 the phone strip's separator its centre decides the panel). So a tab reaches the other panel anywhere
@@ -164,7 +165,10 @@ command and `placeTab`, so `canCloseTab` only refuses locked tabs. A locked last
 closed but may be moved out, with the same replacement.
 
 **More tabs than fit** (owner decision 2026-12-22): ui-kit `TabStrip` (`tab-strip-scroll.ts`)
-scrolls the active tab into view, clear of the fades, whenever it or the tabs change; fades an end
+scrolls the active tab into view, clear of the fades, whenever it or the tabs change; when the last
+tab is the active one, to the strip's very end, so the New tab button shows too, and a strip that
+stands there stays there when the All tabs button narrows it or a title grows, unless it was
+scrolled away (owner decision 2026-12-24); fades an end
 that hides tabs (`--fd-tab-fade-width`); turns a vertical wheel into sideways scrolling; shows
 "All tabs" (`AllTabsButton`, a ui-kit `Menu` of web-core `allTabsEntries`) after the strip only
 while it overflows; and while a tab or files are dragged scrolls near its ends with

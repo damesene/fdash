@@ -59,10 +59,10 @@ v1"). Both can give a web page the title bar area while the OS keeps drawing its
   element with its own click handler would sit in the drag region.
 - The desktop header keeps the right panel's tabs clear of the OS buttons through
   `--fd-titlebar-end`; on macOS the logo moves right of the traffic lights through
-  `--fd-titlebar-start`, which both panels' tab offsets include (`--fd-tabs-offset`), so they stay
-  equal.
+  `--fd-titlebar-start`. (Owner decision 2026-12-24: the right panel's tabs start at their panel's
+  left edge; the token `--fd-tabs-offset`, which kept both offsets equal, is gone.)
 - **Cannot be tested here.** Playwright cannot turn the overlay on. The end-to-end tests check that
-  the tokens fall back (zero insets, `--fd-tabs-offset` equal to the app menu's width, no top
+  the tokens fall back (zero insets, no top
   inset), the drag and no-drag regions by computed style, and the manifest's `display_override`.
   The owner verifies the overlay on real Windows (install the PWA from Chrome or Edge, choose
   "Hide title bar" or let the overlay apply, check that the tabs sit next to the OS buttons, that

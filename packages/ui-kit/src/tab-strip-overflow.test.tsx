@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TabStrip, type TabStripProps } from "./tab-strip.tsx";
 import { stripGeometry, stripTabAt } from "./tab-strip-geometry.ts";
 
 // More tabs than fit, and dragging tabs (owner decisions 2026-12-22).
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const tabs = ["a", "b", "c", "d", "e"].map((id) => ({ id, label: `Tab ${id}`, locked: id === "c" }));
 
@@ -71,6 +74,72 @@ describe("TabStrip with more tabs than fit", () => {
       list.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, cancelable: true }));
     });
     expect(list.scrollLeft).toBe(120);
+  });
+});
+
+describe("TabStrip whose last tab is active (owner decision 2026-12-24)", () => {
+  /** A strip of 900 px of tabs in 300 px whose last tab was just opened, and its observers' callback. */
+  function openLast() {
+    const observers: (() => void)[] = [];
+    const observed: Element[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          observers.push(callback);
+        }
+        observe(element: Element) {
+          observed.push(element);
+        }
+        disconnect() {
+          observed.length = 0;
+        }
+      },
+    );
+    const { view, props } = renderStrip([]);
+    const list = screen.getByTestId("tab-strip-scroller");
+    layout(list, 900, 300);
+    view.rerender(<TabStrip {...props} activeTabId="e" />);
+    const measureAgain = () =>
+      act(() => {
+        for (const callback of observers) callback();
+      });
+    return { view, props, list, observed, measureAgain };
+  }
+
+  it("scrolls to its very end, where the New tab button is", () => {
+    const { list } = openLast();
+    expect(list.scrollLeft).toBe(600);
+    expect(screen.queryByTestId("tab-strip-hidden-end")).toBeNull();
+  });
+
+  it("stays at its end when the All tabs button narrows it and when a title grows", () => {
+    const { list, observed, measureAgain } = openLast();
+    expect(observed).toEqual([list, screen.getByRole("tablist")]);
+    layout(list, 900, 260);
+    // The scroll event of the first jump arrives before the observer's callback.
+    fireEvent.scroll(list);
+    expect(list.scrollLeft).toBe(640);
+    layout(list, 950, 260);
+    measureAgain();
+    expect(list.scrollLeft).toBe(690);
+  });
+
+  it("does not jump back when it was scrolled away and is measured again", () => {
+    const { list, measureAgain } = openLast();
+    list.scrollLeft = 400;
+    fireEvent.scroll(list);
+    layout(list, 950, 260);
+    measureAgain();
+    expect(list.scrollLeft).toBe(400);
+  });
+
+  it("stays where it is when another tab is active", () => {
+    const { view, props, list, measureAgain } = openLast();
+    view.rerender(<TabStrip {...props} activeTabId="d" />);
+    layout(list, 950, 260);
+    measureAgain();
+    expect(list.scrollLeft).toBe(600);
   });
 });
 

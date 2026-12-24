@@ -89,7 +89,7 @@ function useTabStop(activeTabId: string) {
  * focus between the tabs, Enter or Space activates the focused one, Tab goes on to what follows.
  *
  * More tabs than fit (owner decision 2026-12-22): the strip scrolls sideways (a vertical mouse
- * wheel too), keeps the active tab in view, fades an end that hides tabs, and offers "All tabs" at
+ * wheel too), keeps the active tab in view (the last one with the New tab button), fades an end that hides tabs, and offers "All tabs" at
  * its end; while something is dragged it scrolls near its ends (`useStripScroll`).
  */
 export function TabStrip(props: TabStripProps) {
