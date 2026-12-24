@@ -76,14 +76,14 @@ pub(super) struct PreparedStep {
 }
 
 impl PreparedStep {
-    /// What is recorded of the step before it runs, when `source` is what it takes.
-    fn intended(&self, source: &Entry) -> IntendedStep {
+    /// What is recorded of the step at `now`, before it runs, when `source` is what it takes.
+    fn intended(&self, source: &Entry, now: i64) -> IntendedStep {
         IntendedStep {
             operation_index: self.operation_index,
             step_ref: self.step_ref.clone(),
             source: self.source.path.clone(),
             target: self.target.to.clone(),
-            intent: StepIntent::new(source, self.replaced.as_ref()),
+            intent: StepIntent::new(source, self.replaced.as_ref(), now),
         }
     }
 
@@ -143,9 +143,10 @@ impl ExecutionState<'_> {
         if steps.is_empty() {
             return Ok(());
         }
+        let now = self.input.clock.now();
         let intended: Vec<_> = steps
             .iter()
-            .map(|step| step.intended(&step.source))
+            .map(|step| step.intended(&step.source, now))
             .collect();
         self.intend(&intended)?;
         let mut copied = Vec::new();
@@ -182,7 +183,7 @@ impl ExecutionState<'_> {
     /// Records a step again whose source turned out to have changed since it was recorded, so that a
     /// resumed job recognises what the step puts at the target. Call it before that.
     pub(super) fn amend(&self, step: &PreparedStep, source: &Entry) -> Result<(), DomainError> {
-        self.intend(&[step.intended(source)])
+        self.intend(&[step.intended(source, self.input.clock.now())])
     }
 
     fn finish_copied(&mut self, copied: &[(PreparedStep, StartedStep)]) -> Result<(), DomainError> {
@@ -210,13 +211,16 @@ impl ExecutionState<'_> {
     }
 
     /// Where the target held an item that looked like the source, finding one there after the source
-    /// is gone would prove nothing: that the copy is made is recorded first, for the group at once.
-    /// After a cancel too, because the sources still go.
+    /// is gone would prove nothing; where a new file under the source's name could not be told from it
+    /// (a weak proof, judged now, just before the source goes), it would be moved over the copy. So that the
+    /// copy is made is recorded first, for the group at once. After a cancel too, because the sources
+    /// still go.
     fn record_copied(&self, copied: &[(PreparedStep, StartedStep)]) {
+        let now = self.input.clock.now();
         let mut unproven: Vec<_> = copied
             .iter()
-            .map(|(step, _)| step.intended(&step.source))
-            .filter(|step| step.intent.lookalike)
+            .map(|(step, _)| step.intended(&step.source, now))
+            .filter(|step| step.intent.lookalike || step.intent.proof.is_weak())
             .collect();
         for step in &mut unproven {
             step.intent.copied = true;

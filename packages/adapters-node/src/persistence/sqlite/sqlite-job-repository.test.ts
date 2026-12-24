@@ -259,6 +259,8 @@ describe("SqliteJobRepository", () => {
     const intent: StepIntent = {
       source: { kind: "file", size: 10, mtimeMs: 5, identity: "local:1:2", born: "1734990000123456789" },
       lookalike: true,
+      copied: true,
+      weak: true,
     };
     const intended = { operationIndex: 0, ref, source: p("/media/a"), target, intent };
     unwrap(await repository.saveIntents(job.id, [intended]));

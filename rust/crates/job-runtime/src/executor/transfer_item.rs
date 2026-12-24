@@ -52,14 +52,14 @@ impl Item {
 }
 
 impl Transfer<'_, '_> {
-    /// What is recorded of an item before it goes to `target`.
-    pub(super) fn intended(&self, item: &Item, source: &Entry, target: &VfsPath) -> IntendedStep {
+    /// What is recorded of a folder before it goes to `target`.
+    pub(super) fn intended(&self, item: &Item, folder: &Entry, target: &VfsPath) -> IntendedStep {
         IntendedStep {
             operation_index: self.index,
             step_ref: item.step_ref.clone(),
             source: item.from.clone(),
             target: target.clone(),
-            intent: StepIntent::new(source, None),
+            intent: StepIntent::of_folder(folder),
         }
     }
 

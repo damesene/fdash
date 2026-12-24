@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::slice;
 
 use fdash_domain::{
-    DomainError, Entry, EntryKind, EntryName, Operation, PluginOperation, RecordedOutcome,
+    DomainError, Entry, EntryKind, EntryName, Operation, PluginOperation, Proof, RecordedOutcome,
     StepIntent, StepRef, VfsPath, looks_copied,
 };
 
@@ -310,6 +310,7 @@ impl<'s, 'a> DoneSteps<'s, 'a> {
                 lookalike: false,
                 emptied: false,
                 copied: false,
+                proof: Proof::Strong,
             };
             written.has_landed(Some(output), None)
         })

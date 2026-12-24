@@ -144,7 +144,7 @@ impl ExecutionState<'_> {
                 step_ref: step_ref.clone(),
                 source: path.clone(),
                 target: path.clone(),
-                intent: StepIntent::new(source, None),
+                intent: StepIntent::new(source, None, self.input.clock.now()),
             };
             // A cancelled job ends below, before anything is deleted.
             let reporter = self.input.reporter;
@@ -220,7 +220,7 @@ impl ExecutionState<'_> {
             step_ref: step_ref.clone(),
             source: path.clone(),
             target: target.clone(),
-            intent: StepIntent::new(&file, destination.existing.as_ref()),
+            intent: StepIntent::new(&file, destination.existing.as_ref(), self.input.clock.now()),
         }])?;
         let started = self.start_step(index, &step_ref, Some(path), Some(target));
         let provider = self.provider(target)?;

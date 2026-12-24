@@ -51,8 +51,8 @@ impl Transfer<'_, '_> {
         };
         if compare_contents(self.state.input, source, copy)? != Comparison::Same {
             // A new item of the same size and time under the old name does not replace what was taken.
-            let is_other =
-                self.mode == TransferMode::Move && intent.source.may_be_other_item(source);
+            let is_other = self.mode == TransferMode::Move
+                && (intent.source.may_be_other_item(source) || intent.may_have_gone(copy));
             if is_other {
                 self.leave_source(item, target, intent);
             }

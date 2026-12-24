@@ -19,6 +19,9 @@ use futures_util::future::join;
 
 use super::support::{Setup, code, guest, job_id, name, root};
 
+/// Long after every item here was made.
+const NOW: i64 = 100_000;
+
 const A: &str = "/media/docs/a.txt";
 const B: &str = "/media/docs/b.txt";
 const C: &str = "/media/docs/c.txt";
@@ -83,7 +86,7 @@ impl Failed {
             step_ref: StepRef::new(index, &[]),
             source,
             target: test_path(to),
-            intent: StepIntent::new(&entry, None),
+            intent: StepIntent::new(&entry, None, NOW),
         }
     }
 

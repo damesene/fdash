@@ -21,6 +21,7 @@ mod overlapping_roots;
 mod plan_executor;
 mod plugin_operation;
 mod refused_marker;
+mod repeated_creation_time;
 mod replaced_copy;
 mod resumed_plan;
 mod step_order;

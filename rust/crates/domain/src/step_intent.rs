@@ -43,8 +43,29 @@ pub struct StepIntent {
     /// to remove.
     pub emptied: bool,
     /// The copy of a moved file is at the target and on disk, only the source was left to remove:
-    /// what looks like the source there is the copy, also when the target held a `lookalike` before.
+    /// what looks like the source there is the copy, also when the target held a `lookalike` before. Recorded
+    /// only for a `lookalike` or a weak proof.
     pub copied: bool,
+    /// What an equal file number and creation time say later. Judged when the intent is made.
+    pub proof: Proof,
+}
+
+/// Whether an equal file number and creation time prove that an item is the marked one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Proof {
+    Strong,
+    /// Once the item has gone, a new file under its name may have both (`may_repeat`).
+    Weak,
+}
+
+impl Proof {
+    pub fn weak_if(is_weak: bool) -> Self {
+        if is_weak { Self::Weak } else { Self::Strong }
+    }
+
+    pub fn is_weak(self) -> bool {
+        self == Self::Weak
+    }
 }
 
 /// A step about to begin: recorded before anything changes, replaced when the step ends.
@@ -181,11 +202,54 @@ impl ItemMark {
     }
 }
 
+const NS_PER_MS: i128 = 1_000_000;
+/// An item created longer ago than this got its time in an earlier step of any filesystem's clock.
+const FRESH_MS: i64 = 2_000;
+/// The precision of creation times on FAT and exFAT.
+const COARSE_NS: i128 = 10 * NS_PER_MS;
+
+/// Whether a new item may get the creation time `born` of one that goes away after `now`:
+/// - it was created just now (or in the future, by a wrong clock), so both may fall into one step of
+///   the filesystem's clock;
+/// - it is a whole number of 10 ms, as every one on FAT and exFAT is. There Windows gives a new file
+///   the creation time of the one that had its name up to 15 s before, and FAT numbers files by their
+///   place in the folder. Elsewhere a time is that round only by chance or because a program set it.
+fn may_repeat(born: Option<&str>, now: i64) -> bool {
+    born.is_some_and(|born| {
+        nanoseconds(born).is_none_or(|time| {
+            is_coarse(time) || time > i128::from(now.saturating_sub(FRESH_MS)) * NS_PER_MS
+        })
+    })
+}
+
+fn nanoseconds(born: &str) -> Option<i128> {
+    let is_number = !born.is_empty() && born.bytes().all(|byte| byte.is_ascii_digit());
+    is_number.then(|| born.parse().ok()).flatten()
+}
+
+fn is_coarse(time: i128) -> bool {
+    time % COARSE_NS == 0
+}
+
 impl StepIntent {
-    /// The intent to take `source` to a target where `replaced` stands now (`None`: nothing).
-    pub fn new(source: &Entry, replaced: Option<&Entry>) -> Self {
+    /// The intent to take a folder. Never a weak proof: what a folder holds is decided one by one, and
+    /// only an empty one is removed.
+    pub fn of_folder(folder: &Entry) -> Self {
+        Self {
+            source: ItemMark::of(folder),
+            lookalike: false,
+            emptied: false,
+            copied: false,
+            proof: Proof::Strong,
+        }
+    }
+
+    /// The intent, made at `now`, to take `source` to a target where `replaced` stands (`None`:
+    /// nothing).
+    pub fn new(source: &Entry, replaced: Option<&Entry>, now: i64) -> Self {
         let source = ItemMark::of(source);
         Self {
+            proof: Proof::weak_if(may_repeat(source.born.as_deref(), now)),
             lookalike: replaced.is_some_and(|replaced| source.looks_like(replaced)),
             source,
             emptied: false,
@@ -213,6 +277,21 @@ impl StepIntent {
         !self.source.has_reused_number(target)
             && (!self.lookalike || self.copied)
             && self.source.looks_like(target)
+    }
+
+    /// Whether the item at the source's path may be another one although its number and creation time
+    /// are those of the marked item: they are a weak proof, and the marked item may have gone to
+    /// `target`. That is so when its copy was recorded as made, or when it may have been renamed on FAT:
+    /// a rename changes the number there and keeps the creation time. Elsewhere it keeps the number too
+    /// (`was_renamed`), and an equal creation time only shows that both items were made in one step of
+    /// the clock. Ask it only of a source that no longer is as it was marked, or of one whose contents
+    /// differ from what is at the target.
+    pub fn may_have_gone(&self, target: &Entry) -> bool {
+        let may_be_renamed = || {
+            let born = self.source.born.as_deref();
+            born.and_then(nanoseconds).is_some_and(is_coarse) && target.born.as_deref() == born
+        };
+        self.proof.is_weak() && (self.copied || may_be_renamed())
     }
 
     /// Whether the item itself is at the target. A later step may have put another item under the

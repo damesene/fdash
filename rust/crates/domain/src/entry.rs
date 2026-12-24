@@ -35,9 +35,10 @@ pub struct Entry {
     /// when the provider cannot tell. Hard links of one file share it, so equal identities of files
     /// still need `RootRegistry::same_entry`. Never sent to a client.
     pub identity: Option<String>,
-    /// When the item was created (an opaque text, compared only for equality): a rename or an edit
-    /// keeps it, and it tells an item from a later one that got the file number of a deleted one. Only
-    /// `VfsProvider::stat` fills it. Never sent to a client.
+    /// When the item was created, in nanoseconds since 1970 as decimal text: a rename or an edit keeps
+    /// it, and it tells an item from a later one that got the file number of a deleted one, unless the
+    /// creation time can repeat (`StepIntent::proof`). Only `VfsProvider::stat` fills it. Never sent to a
+    /// client.
     pub born: Option<String>,
     /// `born` may be the time of the last change instead: they are equal, as for every item written at
     /// once, and a filesystem that keeps no creation time reports that one in its place.

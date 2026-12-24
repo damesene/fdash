@@ -86,7 +86,7 @@ fn tells_the_recorded_item_from_another_with_its_number() {
 
 #[test]
 fn finds_a_rename_whose_change_time_stands_for_the_creation_time_by_size_and_time() {
-    let intent = StepIntent::new(&file(Some("7"), true), None);
+    let intent = StepIntent::new(&file(Some("7"), true), None, 1_700_000_000_000);
     let later = file(Some("8"), true);
     assert!(intent.was_renamed(&later, None));
     let grown = Entry {

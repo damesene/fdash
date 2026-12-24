@@ -163,11 +163,14 @@ export class InMemoryVfs implements VfsProvider {
     markChanged(node.value);
   }
 
-  /** Gives the item at `pathText` the `identity` of a removed one, as filesystems reuse file numbers. */
-  reuseIdentity(pathText: string, identity: string): void {
+  /**
+   * Gives the item at `pathText` the `identity` of a removed one, as filesystems reuse file numbers,
+   * and the creation time `born`, where they repeat too.
+   */
+  reuseIdentity(pathText: string, identity: string, born?: string): void {
     const node = this.#resolve(this.#parse(pathText));
     if (!node.ok) throw new Error("reuseIdentity: no such item");
-    reuseIdentity(node.value, identity);
+    reuseIdentity(node.value, identity, born);
   }
 
   /** Content of a file as text, or `undefined` when it is missing or a directory. */
