@@ -214,6 +214,8 @@ impl Streams {
 
 #[cfg(test)]
 mod tests {
+    use std::future::pending;
+
     use fdash_application::ports::LinkEvent;
     use fdash_application::testing::transport_pair;
     use futures_util::FutureExt as _;
@@ -242,7 +244,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_stream_given_up_ends_the_call_that_waits_for_it() {
-        let [(core, _unread), (plugin, mut arriving)] = transport_pair();
+        let [(core, _), (plugin, mut arriving)] = transport_pair();
         let streams = Streams::new(Arc::new(plugin));
         let incoming = core.open_stream();
         let Ok(LinkEvent::Stream(arrived)) = arriving.try_recv() else {
@@ -255,13 +257,12 @@ mod tests {
         let given_up = read.now_or_never().expect("it ends").unwrap_err();
         assert_eq!(given_up.code, ErrorCode::IoError);
 
-        // Nobody reads it, so it takes only so much.
-        let id = streams.open().unwrap();
-        let write = async { while streams.write(id, vec![0; 1 << 20].into()).await.is_ok() {} };
-        let mut write = Box::pin(write);
-        assert!((&mut write).now_or_never().is_none());
-        streams.abort(id);
-        assert!(write.now_or_never().is_some());
+        // A write waits in the same way.
+        let stream = InUse::new(());
+        let mut wait = Box::pin(stream.unless_given_up(pending::<Result<(), _>>()));
+        assert!((&mut wait).now_or_never().is_none());
+        stream.give_up();
+        assert!(wait.now_or_never().expect("it ends").is_err());
     }
 
     #[test]
