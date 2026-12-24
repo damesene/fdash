@@ -61,7 +61,7 @@ fn run_job(
     steps: &RecordedSteps,
     calls: Option<Arc<FileCallWatch>>,
     options: &WorkerOptions,
-    context: &JobContext,
+    context: &Arc<JobContext>,
 ) -> WorkerToSupervisorResult {
     let roots = match options.roots.open(roots_of(job), calls) {
         Ok(roots) => roots,
@@ -69,12 +69,12 @@ fn run_job(
     };
     let plugins = options.plugins.as_deref();
     let outcome = match (job, plugins) {
-        (WorkerJob::Plan(job), plugins) => run_plan_job(job, steps, &*roots, plugins, context),
+        (WorkerJob::Plan(job), plugins) => run_plan_job(job, steps, &roots, plugins, context),
         (WorkerJob::Cleanup(job), _) => run_cleanup_job(job, &*roots, context),
         (WorkerJob::PluginTask(job), Some(plugins)) => {
-            return plugins.run_task(job, roots, context);
+            return plugins.run_task(job, &roots, context);
         }
-        (WorkerJob::Download(job), Some(plugins)) => plugins.run_download(job, &*roots, context),
+        (WorkerJob::Download(job), Some(plugins)) => plugins.run_download(job, &roots, context),
         (WorkerJob::PluginTask(_), None) => {
             return results::failed(&unsupported("This worker cannot start plugin sandboxes"));
         }

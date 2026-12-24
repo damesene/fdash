@@ -17,3 +17,4 @@ pub use file_call_watch::FileCallWatch;
 pub use local_root_registry::LocalRootRegistry;
 pub use local_roots::{LocalRoot, LocalRoots};
 pub use local_vfs::{LocalVfs, LocalVfsOptions};
+pub(crate) use pooled_vfs::PooledVfs;

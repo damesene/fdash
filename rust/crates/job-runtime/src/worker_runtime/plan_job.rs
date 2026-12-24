@@ -1,6 +1,7 @@
 //! Counterpart of `packages/job-runtime/src/plan-job.ts`.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use fdash_application::ports::BlockingRoots;
 use fdash_contracts::WorkerJobPlan;
@@ -29,9 +30,9 @@ pub type RunPlan<'a> = &'a dyn Fn(&PlanPluginSupport<'_>) -> ExecutionOutcome;
 pub(super) fn run_plan_job(
     job: &WorkerJobPlan,
     recorded_steps: &RecordedSteps,
-    roots: &dyn BlockingRoots,
+    roots: &Arc<dyn BlockingRoots>,
     plugins: Option<&dyn PluginJobs>,
-    context: &JobContext,
+    context: &Arc<JobContext>,
 ) -> ExecutionOutcome {
     let (job_id, plan) = match received(job, context) {
         Ok(received) => received,
@@ -41,10 +42,10 @@ pub(super) fn run_plan_job(
         execute_plan(&ExecutionInput {
             job_id: &job_id,
             plan: &plan,
-            roots,
+            roots: &**roots,
             recorded_steps,
             signal: context.signal(),
-            reporter: context,
+            reporter: &**context,
             clock: context.clock(),
             verify_checksum: job.verify_cross_device_move_with_checksum,
             mounts,

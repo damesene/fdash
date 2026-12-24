@@ -51,13 +51,13 @@ impl FileThreads {
 
 /// A [`BlockingVfs`] for the server.
 #[derive(Debug, Clone)]
-pub(super) struct PooledVfs {
+pub(crate) struct PooledVfs {
     vfs: Arc<dyn BlockingVfs>,
     threads: Arc<FileThreads>,
 }
 
 impl PooledVfs {
-    pub(super) fn new(vfs: Arc<dyn BlockingVfs>) -> Self {
+    pub(crate) fn new(vfs: Arc<dyn BlockingVfs>) -> Self {
         let threads = Arc::new(FileThreads::new());
         Self { vfs, threads }
     }

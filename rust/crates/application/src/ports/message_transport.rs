@@ -45,7 +45,7 @@ impl std::error::Error for StreamError {}
 /// - When the link is gone, `send` returns false and open streams fail.
 ///
 /// Streams and events have a method that waits in async code and one (`..._blocking`) for the threads
-/// of a worker, which has no async runtime. The second panics in async code.
+/// of a job in a worker. The second panics in async code.
 pub trait MessageTransport: fmt::Debug + Send + Sync {
     /// Sends one message, a JSON text on one line as the contracts write it; false when the link is
     /// closed. Never waits.

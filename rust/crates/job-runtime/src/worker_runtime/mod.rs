@@ -14,7 +14,7 @@ mod pending_questions;
 mod plan_job;
 mod recorded_steps;
 mod replies;
-mod results;
+pub(crate) mod results;
 mod step_reports;
 mod stream_claims;
 mod write_file_contents;
@@ -93,16 +93,16 @@ pub trait PluginJobs: fmt::Debug + Send + Sync {
     fn run_task(
         &self,
         job: &WorkerJobPluginTask,
-        roots: Arc<dyn BlockingRoots>,
-        context: &JobContext,
+        roots: &Arc<dyn BlockingRoots>,
+        context: &Arc<JobContext>,
     ) -> WorkerToSupervisorResult;
 
     /// Runs a download: its file goes on [`JobContext::open_download`] (ADR-0033).
     fn run_download(
         &self,
         job: &WorkerJobDownload,
-        roots: &dyn BlockingRoots,
-        context: &JobContext,
+        roots: &Arc<dyn BlockingRoots>,
+        context: &Arc<JobContext>,
     ) -> ExecutionOutcome;
 
     /// Opens the mounts a plan reads from, starts the plugins of its operations, and calls `run` with
@@ -111,8 +111,8 @@ pub trait PluginJobs: fmt::Debug + Send + Sync {
         &self,
         job: &WorkerJobPlan,
         plan: &Plan,
-        roots: &dyn BlockingRoots,
-        context: &JobContext,
+        roots: &Arc<dyn BlockingRoots>,
+        context: &Arc<JobContext>,
         run: RunPlan<'_>,
     ) -> ExecutionOutcome;
 }
