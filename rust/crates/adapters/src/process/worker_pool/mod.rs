@@ -4,6 +4,7 @@ mod announced_partials;
 mod cleanup_worker;
 mod download_stream;
 mod handle;
+mod leftover_workers;
 mod messages;
 mod options;
 mod plugin_jobs;
@@ -33,6 +34,7 @@ pub use options::{
 use super::partial_files::{PartialFilePlace, partial_file_places};
 use cleanup_worker::{cleanup_job, run_cleanup_worker};
 use handle::worker_channel;
+use leftover_workers::LeftoverWorkers;
 use start_job::roots_of;
 use supervised_worker::SupervisedWorker;
 use waiting_worker::{Gate, start_when_open};
@@ -52,6 +54,7 @@ pub struct ProcessWorkerPool {
     options: Arc<WorkerPoolOptions>,
     /// The startup cleanup worker and the jobs it cleans (P-8).
     cleanup: Mutex<Option<StartupCleanup>>,
+    leftovers: Arc<LeftoverWorkers>,
 }
 
 #[derive(Debug)]
@@ -65,9 +68,11 @@ type CleanupWork = Vec<(JobId, Vec<PartialFilePlace>)>;
 
 impl ProcessWorkerPool {
     pub fn new(options: WorkerPoolOptions) -> Self {
+        let (orphans, logger) = (options.orphans.clone(), Arc::clone(&options.logger));
         Self {
             options: Arc::new(options),
             cleanup: Mutex::new(None),
+            leftovers: Arc::new(LeftoverWorkers::new(orphans, logger)),
         }
     }
 
@@ -124,8 +129,17 @@ impl WorkerPool for ProcessWorkerPool {
         let roots = roots_of(&request, &self.options)?;
         let (started, link) = worker_channel();
         let worker = SupervisedWorker::new(Arc::clone(&self.options), request, roots, link);
-        if let Some(gate) = self.gate_of(worker.job_id()) {
-            tokio::spawn(start_when_open(gate, worker));
+        let job = worker.job_id().clone();
+        let gate = self.gate_of(&job);
+        if gate.is_some() || self.leftovers.may_have(&job) {
+            let leftovers = Arc::clone(&self.leftovers);
+            let opened = async move {
+                if let Some(gate) = gate {
+                    gate.opened().await;
+                }
+                leftovers.gone(&job).await;
+            };
+            tokio::spawn(start_when_open(opened, worker));
         } else {
             let process = worker.spawn()?;
             tokio::spawn(worker.supervise(process));
@@ -137,13 +151,8 @@ impl WorkerPool for ProcessWorkerPool {
         if jobs.is_empty() {
             return;
         }
-        if let Some(orphans) = &self.options.orphans {
-            let ids = jobs.iter().map(|job| job.id.clone()).collect();
-            for pid in orphans.kill_workers(ids).await {
-                let message = "Killed a worker left over from a previous run";
-                self.options.logger.warn(message, [("pid", pid.into())]);
-            }
-        }
+        let ids = jobs.iter().map(|job| job.id.clone()).collect();
+        self.leftovers.kill(ids).await;
         let work: CleanupWork = jobs
             .iter()
             .map(|job| (job.id.clone(), partial_file_places(job)))
@@ -153,6 +162,7 @@ impl WorkerPool for ProcessWorkerPool {
             return;
         };
         let options = Arc::clone(&self.options);
+        let leftovers = Arc::clone(&self.leftovers);
         // Dropped when the task ends, however it does: that opens the gate.
         let (running, gate) = watch::channel(());
         *self.cleanup() = Some(StartupCleanup {
@@ -161,6 +171,7 @@ impl WorkerPool for ProcessWorkerPool {
         });
         tokio::spawn(async move {
             run_cleanup_worker(&options, job).await;
+            leftovers.look_again().await;
             drop(running);
         });
     }

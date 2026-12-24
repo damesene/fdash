@@ -24,6 +24,8 @@ pub struct FakeWorker {
     pub recorded_batches: Recording<u64>,
     /// What the worker still reports when it is stopped, before it exits.
     pub last_events: Recording<WorkerEvent>,
+    /// Set while it hangs in the kernel: it is still there after it was killed.
+    pub stuck: AtomicBool,
     stopped: AtomicBool,
     killed: AtomicBool,
     events: Mutex<Option<mpsc::UnboundedSender<WorkerEvent>>>,
@@ -75,12 +77,16 @@ impl WorkerHandle for FakeWorker {
         self.recorded_batches.push(batch);
     }
 
-    async fn stop(&self) {
+    async fn stop(&self) -> bool {
         self.stopped.store(true, Ordering::SeqCst);
+        if self.stuck.load(Ordering::SeqCst) {
+            return false;
+        }
         for event in self.last_events.take() {
             self.emit(event);
         }
         self.exit(WorkerExitReason::Completed, ExitStatus::Code(0));
+        true
     }
 
     async fn kill(&self) {
@@ -124,6 +130,7 @@ impl WorkerPool for FakeWorkerPool {
             answers: Recording::default(),
             recorded_batches: Recording::default(),
             last_events: Recording::default(),
+            stuck: AtomicBool::default(),
             stopped: AtomicBool::default(),
             killed: AtomicBool::default(),
             events: Mutex::new(Some(sender)),

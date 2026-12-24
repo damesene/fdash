@@ -42,6 +42,13 @@ pub fn kill_process_group(process: &RunningProcess) -> io::Result<bool> {
     system::kill_process_group(process)
 }
 
+/// Whether `parent` started the process and still runs; `None` when that cannot be told. `parent` is the id
+/// that process knows itself by, which in a container differs from the one seen from outside. Once the
+/// parent has ended, another process takes its place, so the answer never changes back.
+pub fn is_child_of(pid: u32, parent: u32) -> Option<bool> {
+    system::is_child_of(pid, parent)
+}
+
 /// The memory of a process that is resident now, in bytes; `None` when there is no reading.
 pub fn resident_bytes(pid: u32) -> Option<u64> {
     system::resident_bytes(pid)

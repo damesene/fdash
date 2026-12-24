@@ -7,6 +7,9 @@ use async_trait::async_trait;
 use fdash_application::JobAnswer;
 use fdash_application::ports::{StartedWorker, WorkerEvent, WorkerHandle};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
+use tokio::time::timeout;
+
+use super::stop::{KILLED_GRACE, RESTART_GRACE};
 
 #[derive(Debug)]
 pub(super) enum Command {
@@ -78,9 +81,10 @@ impl WorkerHandle for Handle {
         self.send(Command::IntentsRecorded { batch });
     }
 
-    async fn stop(&self) {
+    async fn stop(&self) -> bool {
         self.send(Command::Stop);
-        self.0.closed().await;
+        let limit = RESTART_GRACE + KILLED_GRACE;
+        timeout(limit, self.0.closed()).await.is_ok()
     }
 
     async fn kill(&self) {

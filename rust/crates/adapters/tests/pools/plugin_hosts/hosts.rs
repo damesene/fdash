@@ -173,6 +173,29 @@ async fn log_lines_are_events_and_long_ones_are_cut() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_host_that_is_still_there_after_the_kill_holds_up_nobody() {
+    let hosts = Hosts::new();
+    for stops_all in [true, false] {
+        hosts.pool.activate(&echo()).await.expect("it starts");
+        let host = hosts.host();
+        host.obedient.store(false, Ordering::SeqCst);
+        host.stuck.store(true, Ordering::SeqCst);
+        // The paused clock moves on by itself while everything waits.
+        if stops_all {
+            hosts.pool.stop_all().await;
+        } else {
+            hosts.pool.kill("echo").await;
+        }
+        assert_eq!(host.signals.all().last(), Some(&KillSignal::Kill));
+    }
+    let records = hosts.logger.records.all();
+    let given_up = records
+        .iter()
+        .filter(|it| it.message.contains("does not end"));
+    assert_eq!(given_up.count(), 2);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_host_that_does_not_end_is_stopped_with_signals() {
     let hosts = Hosts::new();
     hosts.pool.activate(&echo()).await.expect("it starts");

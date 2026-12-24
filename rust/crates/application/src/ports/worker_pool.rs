@@ -171,9 +171,10 @@ pub trait WorkerHandle: fmt::Debug + Send + Sync {
     fn intents_recorded(&self, batch: u64);
 
     /// Ends the worker for a restart: it is asked to stop, so it reports the steps it finished and
-    /// removes its partial file, and is killed when it does not within a short grace period. Returns
-    /// once it has exited; its events are in the queue before that.
-    async fn stop(&self);
+    /// removes its partial file, and is killed when it does not within a short grace period. Answers
+    /// true once it has exited; its events are in the queue before that. False when it is still there
+    /// some time after the kill: it hangs in the kernel, and nothing can end it now.
+    async fn stop(&self) -> bool;
 
     /// Kills the worker's whole process group immediately. Returns once it has exited.
     async fn kill(&self);

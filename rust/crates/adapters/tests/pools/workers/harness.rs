@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use fdash_adapters::process::{
@@ -45,13 +46,21 @@ impl WorkerRoots for MediaRoot {
 
 /// A process with the id 111 is left of `job-1`.
 #[derive(Debug, Default)]
-struct OneOrphan;
+pub(crate) struct OneOrphan {
+    gone: AtomicBool,
+    /// It hangs in the kernel: a kill does not end it.
+    pub stuck: AtomicBool,
+}
 
 #[async_trait]
 impl OrphanWorkers for OneOrphan {
     async fn kill_workers(&self, jobs: HashSet<JobId>) -> Vec<u32> {
         let left = JobId::parse("job-1").expect("an id");
-        jobs.contains(&left).then_some(111).into_iter().collect()
+        let is_there = !self.gone.load(Ordering::SeqCst) && jobs.contains(&left);
+        if !self.stuck.load(Ordering::SeqCst) {
+            self.gone.store(true, Ordering::SeqCst);
+        }
+        is_there.then_some(111).into_iter().collect()
     }
 }
 
@@ -60,6 +69,7 @@ pub(crate) struct Setup {
     pub media: Arc<InMemoryVfs>,
     pub logger: Arc<RecordingLogger>,
     pub launcher: FakeLauncher,
+    pub orphan: Arc<OneOrphan>,
     pub job: Job,
 }
 
@@ -86,7 +96,7 @@ pub(crate) fn options(
         limits: WorkerLimits::default(),
         verify_cross_device_move_with_checksum: false,
         synchronous_file_calls: true,
-        orphans: Some(Arc::new(OneOrphan)),
+        orphans: Some(Arc::new(OneOrphan::default())),
         plugins: None,
     }
 }
@@ -149,12 +159,18 @@ impl Setup {
         }
         let logger = Arc::new(RecordingLogger::default());
         let launcher = FakeLauncher::default();
+        let orphan = Arc::new(OneOrphan::default());
         let options = options(Arc::new(launcher.clone()), roots, Arc::clone(&logger));
         Self {
-            pool: ProcessWorkerPool::new(WorkerPoolOptions { plugins, ..options }),
+            pool: ProcessWorkerPool::new(WorkerPoolOptions {
+                plugins,
+                orphans: Some(Arc::clone(&orphan) as _),
+                ..options
+            }),
             media,
             logger,
             launcher,
+            orphan,
             job: plan_job("job-1", vec![copy()]),
         }
     }

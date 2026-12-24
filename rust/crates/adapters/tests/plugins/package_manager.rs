@@ -1,7 +1,8 @@
 //! Counterpart of `packages/adapters-node/src/plugins/package/fs-plugin-package-manager.test.ts`.
 
 use std::fmt::Debug;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
 
 use fdash_adapters::plugins::FsPluginDiscovery;
 use fdash_adapters::plugins::package::{
@@ -10,8 +11,8 @@ use fdash_adapters::plugins::package::{
 };
 use fdash_application::plugins::{PluginHostOffer, PluginPendingChange};
 use fdash_application::ports::{
-    PluginDiscovery as _, PluginPackageManager as _, PluginPackageUpload, StagedPluginPackage,
-    byte_source,
+    Clock, PluginDiscovery as _, PluginPackageManager as _, PluginPackageUpload,
+    StagedPluginPackage, byte_source,
 };
 use fdash_application::testing::{FakeClock, RecordingLogger};
 use fdash_domain::{DomainError, DomainErrorCode, PluginSource};
@@ -20,9 +21,26 @@ use futures_util::{StreamExt as _, stream};
 use crate::folder::{Folder, run};
 use crate::zip_writer::{Entry, entry, zip};
 
+/// A clock that can hold up who asks it for the time.
+#[derive(Debug, Default)]
+struct HoldingClock {
+    /// The next question says that it has come, and is answered when this ends.
+    hold: Mutex<Option<(mpsc::Sender<()>, mpsc::Receiver<()>)>>,
+}
+
+impl Clock for HoldingClock {
+    fn now(&self) -> i64 {
+        let hold = self.hold.lock().unwrap().take();
+        if let Some((come, release)) = hold {
+            come.send(()).unwrap();
+            assert!(release.recv().is_err());
+        }
+        1_000
+    }
+}
+
 struct Setup {
     folder: Folder,
-    clock: Arc<FakeClock>,
     manager: FsPluginPackageManager,
     discovery: FsPluginDiscovery,
 }
@@ -32,9 +50,12 @@ fn setup() -> Setup {
 }
 
 fn setup_with(limits: PluginPackageLimits) -> Setup {
+    setup_at(limits, Arc::new(FakeClock::new(1_000)))
+}
+
+fn setup_at(limits: PluginPackageLimits, clock: Arc<dyn Clock>) -> Setup {
     let folder = Folder::new();
     folder.make("builtin/checksum");
-    let clock = Arc::new(FakeClock::new(1_000));
     let logger = Arc::new(RecordingLogger::default());
     let manager = FsPluginPackageManager::new(FsPluginPackageManagerOptions {
         plugins_dir: folder.file("plugins"),
@@ -44,7 +65,7 @@ fn setup_with(limits: PluginPackageLimits) -> Setup {
             sdk_versions: vec!["0.1.0".to_owned()],
             capabilities: Vec::new(),
         },
-        clock: Arc::<FakeClock>::clone(&clock),
+        clock,
         logger: Arc::<RecordingLogger>::clone(&logger),
         limits,
     });
@@ -55,7 +76,6 @@ fn setup_with(limits: PluginPackageLimits) -> Setup {
     };
     Setup {
         folder,
-        clock,
         manager,
         discovery,
     }
@@ -323,10 +343,11 @@ fn an_upload_that_breaks_off_leaves_nothing_staged() {
 
 #[test]
 fn forgets_a_staged_package_that_expired_or_was_never_confirmed_before_a_restart() {
-    let setup = setup();
+    let clock = Arc::new(FakeClock::new(1_000));
+    let setup = setup_at(PLUGIN_PACKAGE_LIMITS, Arc::<FakeClock>::clone(&clock));
     run(async {
         let staged = setup.stage("movies", "1.0.0").await;
-        setup.clock.advance(30 * 60_000 + 1);
+        clock.advance(30 * 60_000 + 1);
         let late = setup.manager.commit(&staged.token).await;
         assert_eq!(code(late), DomainErrorCode::NotFound);
         // The next upload discards it.
@@ -338,6 +359,39 @@ fn forgets_a_staged_package_that_expired_or_was_never_confirmed_before_a_restart
             assert_eq!(code(gone), DomainErrorCode::NotFound, "{token}");
         }
     });
+}
+
+/// The second confirmation is held up after it has read the staged package, until the first has ended or
+/// is seen to wait for it.
+#[test]
+fn of_two_confirmations_at_once_one_stages_the_package_and_one_finds_nothing() {
+    let clock = Arc::new(HoldingClock::default());
+    let setup = setup_at(PLUGIN_PACKAGE_LIMITS, Arc::<HoldingClock>::clone(&clock));
+    let staged = run(setup.stage("movies", "1.0.0"));
+    let (come, has_come) = mpsc::channel();
+    let (release, released) = mpsc::channel();
+    *clock.hold.lock().unwrap() = Some((come, released));
+    let confirm = || run(setup.manager.commit(&staged.token)).map(|pending| pending.change);
+    let mut confirmed = std::thread::scope(|scope| {
+        let held = scope.spawn(confirm);
+        has_come.recv().unwrap();
+        let (ended, has_ended) = mpsc::channel::<()>();
+        let other = scope.spawn(move || {
+            let confirmed = confirm();
+            drop(ended);
+            confirmed
+        });
+        // Only a wrong order ends it before this limit; the right one is right without waiting.
+        let _ended = has_ended.recv_timeout(Duration::from_millis(100));
+        drop(release);
+        [held, other].map(|thread| thread.join().unwrap().map_err(|error| error.code))
+    });
+    confirmed.sort_by_key(Result::is_err);
+    assert_eq!(
+        confirmed,
+        [Ok(install("1.0.0")), Err(DomainErrorCode::NotFound)]
+    );
+    assert_eq!(run(setup.pending()), [("movies".to_owned(), false)]);
 }
 
 #[test]

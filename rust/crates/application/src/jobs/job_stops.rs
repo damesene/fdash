@@ -1,5 +1,8 @@
 //! Counterpart of `packages/application/src/jobs/job-stops.ts`.
 
+use std::collections::HashSet;
+use std::sync::Arc;
+
 use fdash_domain::{
     DomainError, DownloadInterruption, JobId, JobKind, JobStatus, download_interrupted,
 };
@@ -56,17 +59,33 @@ impl Coordination {
     /// Stops every running job's worker for a restart (brief 8.4) and settles the jobs: interrupted, to
     /// be resumed after it, except downloads, which fail (their browser request ends with this process,
     /// ADR-0033). A worker is asked to stop first, so the steps it finished are saved and need not be
-    /// found again by a resume.
+    /// found again by a resume. A job whose worker cannot be ended keeps its stored status, except a
+    /// download: the next start takes it for one that was running, and lets nothing work on it beside that
+    /// worker (`job_recovery`).
     pub(super) async fn interrupt_all(&self) {
         let workers: Vec<_> = {
             let state = self.state();
-            let workers = state.running.iter().filter_map(|job| job.worker.as_ref());
-            workers.map(|worker| worker.handle.clone()).collect()
+            let workers = state.running.iter().filter_map(|entry| {
+                let handle = Arc::clone(&entry.worker.as_ref()?.handle);
+                Some((entry.job.id.clone(), handle))
+            });
+            workers.collect()
         };
-        join_all(workers.iter().map(|worker| worker.stop())).await;
+        let stopping = workers
+            .iter()
+            .map(|(id, handle)| async move { (!handle.stop().await).then_some(id) });
+        let left: HashSet<_> = join_all(stopping).await.into_iter().flatten().collect();
         let running = std::mem::take(&mut self.state().running);
         for entry in running {
             self.keep_last_steps(&entry).await;
+            if left.contains(&entry.job.id) {
+                let message = "A killed worker does not end; the server stops without it";
+                let fields = [("jobId", entry.job.id.as_str().into())];
+                self.deps.logger.error(message, fields);
+                if entry.job.kind != JobKind::Download {
+                    continue;
+                }
+            }
             let (to, error) = if entry.job.kind == JobKind::Download {
                 let error = download_interrupted(DownloadInterruption::ServerRestarted);
                 (JobStatus::Failed, Some(error))

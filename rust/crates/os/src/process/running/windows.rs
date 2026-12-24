@@ -114,6 +114,11 @@ pub(super) fn kill_process_group(process: &RunningProcess) -> io::Result<bool> {
     Ok(true)
 }
 
+/// Not looked up: here a child ends with its parent.
+pub(super) fn is_child_of(_: u32, _: u32) -> Option<bool> {
+    None
+}
+
 pub(super) fn resident_bytes(pid: u32) -> Option<u64> {
     let process = open(pid, PROCESS_QUERY_LIMITED_INFORMATION).ok()?;
     let mut counters = PROCESS_MEMORY_COUNTERS::default();

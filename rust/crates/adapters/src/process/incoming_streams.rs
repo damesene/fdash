@@ -12,6 +12,11 @@ use tokio::sync::mpsc;
 
 type Part = Result<Bytes, StreamError>;
 
+/// What may be read above [`MAX_BUFFERED_BYTES`] once the peer is gone. All it can have left is what the
+/// pipe holds (hundreds of KiB) and the chunks it was writing, so only a peer that goes on writing after
+/// it closed its messages reaches this.
+const LAST_BYTES: u64 = MAX_BUFFERED_BYTES;
+
 /// How many bytes that nobody has read yet a link may hold.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum UnreadLimit {
@@ -38,8 +43,20 @@ struct Buffered {
 #[derive(Debug, Default)]
 struct Count {
     bytes: u64,
+    /// How much more than [`MAX_BUFFERED_BYTES`] may wait.
+    more: u64,
     /// The link is gone: nobody waits any more.
     ended: bool,
+}
+
+impl Count {
+    fn is_over(&self) -> bool {
+        self.bytes > MAX_BUFFERED_BYTES + self.more
+    }
+
+    fn is_over_half(&self) -> bool {
+        self.bytes > MAX_BUFFERED_BYTES / 2 + self.more
+    }
 }
 
 impl Buffered {
@@ -50,7 +67,7 @@ impl Buffered {
     fn remove(&self, bytes: usize) {
         let mut count = self.lock();
         count.bytes = count.bytes.saturating_sub(length(bytes));
-        if count.bytes <= MAX_BUFFERED_BYTES / 2 {
+        if !count.is_over_half() {
             self.fewer.notify_all();
         }
     }
@@ -143,12 +160,18 @@ impl IncomingStreams {
             return;
         }
         let count = self.buffered.lock();
-        if count.bytes > MAX_BUFFERED_BYTES {
-            let waiting = self.buffered.fewer.wait_while(count, |count| {
-                count.bytes > MAX_BUFFERED_BYTES / 2 && !count.ended
-            });
+        if count.is_over() {
+            let fewer = &self.buffered.fewer;
+            let waiting = fewer.wait_while(count, |count| count.is_over_half() && !count.ended);
             drop(waiting);
         }
+    }
+
+    /// The peer is gone: the pipe is read to its end however slow the readers are, or a slow one would
+    /// lose the end of a stream that the peer completed.
+    pub(super) fn peer_gone(&self) {
+        self.buffered.lock().more = LAST_BYTES;
+        self.buffered.fewer.notify_all();
     }
 
     /// The link is gone: every open stream fails.
@@ -273,6 +296,30 @@ mod tests {
             stream.next_blocking();
             let left = waiting.join().expect("the reader goes on");
             assert!(left <= MAX_BUFFERED_BYTES, "{left}");
+        });
+    }
+
+    #[test]
+    fn once_the_peer_is_gone_its_last_bytes_wait_for_no_reader() {
+        let streams = IncomingStreams::default();
+        let most = usize::try_from(MAX_BUFFERED_BYTES).expect("a size");
+        let mut stream = data(&streams, 1, most + 1).expect("a new stream");
+        std::thread::scope(|scope| {
+            let waiting = scope.spawn(|| streams.wait_for_readers());
+            // Nobody has read anything.
+            streams.peer_gone();
+            waiting.join().expect("the pipe is read on");
+            data(&streams, 1, most - 1);
+            streams.wait_for_readers();
+            // A peer that goes on writing is held up as before.
+            data(&streams, 1, 1);
+            let waiting = scope.spawn(|| {
+                streams.wait_for_readers();
+                streams.buffered.lock().bytes
+            });
+            stream.next_blocking();
+            let left = waiting.join().expect("the pipe is read on");
+            assert_eq!(left, length(most));
         });
     }
 

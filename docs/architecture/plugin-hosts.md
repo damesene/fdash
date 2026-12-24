@@ -33,6 +33,12 @@ Part of the [architecture overview](../architecture.md).
   `tasklist` on Windows) and releases a host above `plugins.recycleAboveMegabytes` (default 600) so the next call
   starts a fresh one, without counting a failure; 3 recycles within the crash window are logged as
   an error once per streak (`memory-recycling.ts`, `plugin-memory-recycling.process.test.ts`).
+- A plugin process ends when its link does, but one in an endless loop never hears of it. So a job worker
+  kills its sandboxes before it ends, also when its server was killed, and on Linux the start of a server
+  kills the hosts a killed one left behind (on Windows children end with their parent). A host names its
+  owner on its command line, `--fdash-host-of=<device>:<inode>:<server pid>` of the data folder, and is
+  killed only when the folder is this server's and its parent is no longer the server that started it: a
+  host of another instance, or of a server that still runs, is never hit.
 - **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
   context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
   the plugin's SDK version and its required and used capabilities. The coordinator refuses an

@@ -8,8 +8,8 @@ use fdash_adapters::plugins::package::{
     FsPluginPackageManager, FsPluginPackageManagerOptions, PLUGIN_PACKAGE_LIMITS,
 };
 use fdash_adapters::plugins::{
-    ChildPluginHostPool, FsPluginAssetReader, FsPluginDiscovery, PluginHostPoolOptions,
-    RotatingUrlSigner, TrustedWorkerPlugin, plugin_package_digest,
+    ChildPluginHostPool, FsPluginAssetReader, FsPluginDiscovery, HostOwner, PluginHostPoolOptions,
+    RotatingUrlSigner, TrustedWorkerPlugin, kill_leftover_hosts, plugin_package_digest,
 };
 use fdash_adapters::process::{SandboxHello, WorkerPluginOptions};
 use fdash_adapters::server::JsonPluginStateRepository;
@@ -128,6 +128,10 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         hello: hello.clone(),
         store: Arc::clone(&store),
     };
+    let owner = HostOwner::of_folder(state_dir);
+    if let Some(owner) = owner.clone() {
+        end_leftover_hosts(owner, host_entry.clone(), Arc::clone(&logger));
+    }
     let hosts = ChildPluginHostPool::new(PluginHostPoolOptions {
         launcher,
         host_entry,
@@ -139,6 +143,7 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         handshake_timeout: call_timeout.max(SHORTEST_HANDSHAKE),
         stop_grace: STOP_GRACE,
         trusted_worker_plugins: trusted_worker_plugins(builtin_dir),
+        owner,
     });
     let installed_dir = state_dir.join("plugins");
     // Installed packages and their staged changes, applied at the next start (brief 8.4).
@@ -182,6 +187,16 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         offer,
     };
     (adapters, tasks)
+}
+
+/// Kills the hosts a server that was killed left on this data folder. Nothing waits for it.
+fn end_leftover_hosts(owner: HostOwner, host_entry: String, logger: Arc<dyn Logger>) {
+    tokio::task::spawn_blocking(move || {
+        for pid in kill_leftover_hosts(&owner, &host_entry) {
+            let message = "Killed a plugin host left over from a previous run";
+            logger.warn(message, [("pid", pid.into())]);
+        }
+    });
 }
 
 /// The built-in renditions plugin with the digest of its package as shipped in the application folder,

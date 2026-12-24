@@ -156,6 +156,7 @@ pub(super) fn options(
         handshake_timeout: Duration::from_secs(10),
         stop_grace: Duration::from_secs(2),
         trusted_worker_plugins: Vec::new(),
+        owner: None,
     }
 }
 

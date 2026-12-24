@@ -80,6 +80,42 @@ async fn a_job_started_after_the_cleanup_does_not_wait() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn no_worker_starts_beside_one_of_a_previous_run_that_does_not_end() {
+    let setup = Setup::new();
+    setup.orphan.stuck.store(true, Ordering::SeqCst);
+    let jobs = std::slice::from_ref(&setup.job);
+    setup.pool.cleanup_orphans(jobs).await;
+    settle().await;
+    let cleaner = setup.launcher.processes.all().remove(0);
+    cleaner.exit(ExitStatus::Code(0));
+    settle().await;
+
+    let mut worker = setup.start();
+    for _ in 0..10 {
+        settle().await;
+        advance(seconds(1)).await;
+    }
+    assert_eq!(setup.launcher.specs.len(), 1);
+    let events = worker.events().await;
+    assert_eq!(events.len(), 1);
+    assert_event!(events.last(), WorkerEvent::Progress(progress) if progress.waiting);
+    let records = setup.logger.records.all();
+    let told = records
+        .iter()
+        .filter(|it| it.message.contains("which does not end"));
+    assert_eq!(told.count(), 1);
+
+    setup.orphan.stuck.store(false, Ordering::SeqCst);
+    for _ in 0..2 {
+        advance(seconds(1)).await;
+        settle().await;
+    }
+    let specs = setup.launcher.specs.all();
+    assert_eq!(specs.len(), 2);
+    assert_eq!(specs[1].args, ["--fdash-job=job-1"]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn files_left_by_ended_jobs_are_removed_by_a_worker_no_job_waits_for() {
     for status in ["succeeded", "failed"] {
         let setup = Setup::new();
