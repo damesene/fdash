@@ -17,7 +17,7 @@ use fdash_json::Json;
 use fdash_os::process::{LinkEnds, PipeEnd};
 use tokio::sync::mpsc;
 
-use super::incoming_streams::{IncomingStreams, TooMuch};
+use super::incoming_streams::{IncomingStreams, OverCredit, room_for};
 use super::link_memory::{LinkMemory, message_cost};
 use super::link_reader::{Chunk, LinkReader};
 use super::link_writer::{LinkWriter, is_too_long};
@@ -28,8 +28,6 @@ use super::stream_window::Windows;
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
 /// A payload up to this length leaves in one write with its header.
 const JOINED_BYTES: usize = 64 * 1024;
-/// What the end or a part of a stream takes besides its bytes, at most.
-const PART_ROOM: usize = 4 << 10;
 /// The stacks of the threads. The one that reads parses messages, nested up to a limit.
 const STACK_BYTES: usize = 1 << 20;
 
@@ -39,6 +37,10 @@ struct State {
     disconnected: bool,
     /// The thread that writes has ended, so everything sent is with the peer or lost.
     written: bool,
+    /// The process at the other end has ended, so what is still on the way is taken without room: what the pipe holds,
+    /// with at most one message put together before, which can count up to the whole limit again. A process that
+    /// inherited the link could go on for [`DRAIN_TIMEOUT`].
+    peer_exited: bool,
 }
 
 #[derive(Debug)]
@@ -149,6 +151,8 @@ impl StreamTransport {
 
     /// Reports the end of the peer's process, after what it sent before.
     pub(super) fn peer_exited(&self, status: ExitStatus) {
+        self.shared.lock().peer_exited = true;
+        self.shared.changed.notify_all();
         if !self.shared.wait(DRAIN_TIMEOUT, |state| state.disconnected) {
             // Something the process started holds the link open.
             self.shared.close();
@@ -175,13 +179,6 @@ fn write_frame(pipe: &PipeEnd, header: &[u8], payload: &[u8]) -> io::Result<()> 
     let (first, rest) = payload.split_at(payload.len().min(JOINED_BYTES));
     pipe.write_all(&[header, first].concat())?;
     pipe.write_all(rest)
-}
-
-fn problem(refused: TooMuch, stream: u32) -> String {
-    match refused {
-        TooMuch::OnStream => format!("Stream {stream} exceeds its credit"),
-        TooMuch::OnLink => "Too much of its streams is unread".to_owned(),
-    }
 }
 
 impl Shared {
@@ -265,12 +262,8 @@ impl Shared {
     ) -> Result<(), String> {
         let mut rest = chunk.bytes();
         while let Some(event) = decoder.next(&mut rest) {
-            match &event {
-                LinkFrameEvent::Data { bytes, .. } => self.wait_for_room(bytes.len() + PART_ROOM),
-                LinkFrameEvent::End { .. } | LinkFrameEvent::Abort { .. } => {
-                    self.wait_for_room(PART_ROOM);
-                }
-                _ => {}
+            if !self.has_room(room_for(&event)) {
+                return Err("Too much of its streams is unread".to_owned());
             }
             let opened = match event {
                 LinkFrameEvent::Message { bytes, last } => {
@@ -288,15 +281,11 @@ impl Shared {
                 LinkFrameEvent::Data { stream, bytes } => self
                     .incoming
                     .data(stream, chunk.keep(bytes))
-                    .map_err(|refused| problem(refused, stream))?,
-                LinkFrameEvent::End { stream } => self
-                    .incoming
-                    .finish(stream, None)
-                    .map_err(|refused| problem(refused, stream))?,
-                LinkFrameEvent::Abort { stream } => self
-                    .incoming
-                    .finish(stream, Some(StreamError::Aborted))
-                    .map_err(|refused| problem(refused, stream))?,
+                    .map_err(|OverCredit| format!("Stream {stream} exceeds its credit"))?,
+                LinkFrameEvent::End { stream } => self.incoming.finish(stream, None),
+                LinkFrameEvent::Abort { stream } => {
+                    self.incoming.finish(stream, Some(StreamError::Aborted))
+                }
                 LinkFrameEvent::Credit { stream, bytes } => {
                     // The stream may have ended meanwhile.
                     if let Some(window) = self.windows.get(stream) {
@@ -323,9 +312,10 @@ impl Shared {
             Peer::Parent => Held::default(),
             Peer::Child => {
                 let cost = message_cost(text)?;
-                self.wait_for_room(cost);
-                let held = self.memory.hold(cost);
-                held.ok_or("Too much of what it sent is not handled yet")?
+                if !self.has_room(cost) {
+                    return Err("Too much of what it sent is not handled yet".to_owned());
+                }
+                self.memory.add(cost)
             }
         };
         let message = Json::parse(text).map_err(|_| "A message that is not JSON")?;
@@ -333,10 +323,10 @@ impl Shared {
         Ok(())
     }
 
-    /// Reads nothing more until there is room, or the link has ended.
-    fn wait_for_room(&self, bytes: usize) {
-        let pause = |time| self.wait(time, |state| state.disconnected);
-        self.memory.wait_for_room(bytes, pause);
+    /// Waits for room as long as that makes sense.
+    fn has_room(&self, bytes: usize) -> bool {
+        let pause = |time| self.wait(time, |state| state.disconnected || state.peer_exited);
+        self.memory.wait_for_room(bytes, pause)
     }
 
     /// Nothing arrives after the end of the link.

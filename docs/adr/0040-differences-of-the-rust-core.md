@@ -91,7 +91,7 @@ that is not in this list is a bug.
     error. What a worker or a plugin prints goes to the stderr of the server; in Node it goes to its stdout or stderr as
     printed. At most 100 streamed answers of a plugin process are read at a time, a plugin process that goes on without its
     link is killed after 2 s, a job over 64 MiB fails before it starts, and a child for which 256 MiB of unread streams
-    and unhandled messages are kept is not read further, and is ended when none of it is handled for 3 s. One message
+    and unhandled messages are kept is not read further, and is ended when none of it is handled for 10 s. One message
     whose values are estimated at more than 256 MiB ends it at once as too large. The Node core has none of these limits.
 20. **On Windows a file that another program holds for a moment is replaced once it is free.** A rename that
     may replace is tried again for about 1.3 s after a sharing violation. In a root Node fails at once.

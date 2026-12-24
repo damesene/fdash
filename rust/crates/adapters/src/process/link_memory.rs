@@ -1,7 +1,7 @@
 //! No counterpart: the Node core has no limit for what a process makes it keep.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use fdash_application::ports::Held;
@@ -18,47 +18,44 @@ const MESSAGE_COST: usize = 1 << 10;
 const ENTRY_COST: usize = 64;
 const GROUP_COST: usize = 128;
 
-/// How often a link that is full looks whether there is room, and how often in vain before it gives up (3 s).
-const ROOM_CHECK: Duration = Duration::from_millis(20);
-const VAIN_CHECKS: usize = 150;
+/// How often a full link looks whether there is room, and how often in vain before it gives up (10 s): longer than
+/// `SQLite` waits for a lock.
+const ROOM_CHECK: Duration = Duration::from_millis(100);
+const VAIN_CHECKS: usize = 100;
 
 /// What a link holds, in bytes.
 #[derive(Debug, Clone, Default)]
-pub(super) struct LinkMemory {
-    bytes: Arc<AtomicUsize>,
-    /// It waited for room in vain, and there has been none since: the little that is left is not waited for again.
-    is_stuck: Arc<AtomicBool>,
-}
+pub(super) struct LinkMemory(Arc<AtomicUsize>);
 
 impl LinkMemory {
-    /// Adds `bytes`, or refuses them when they are more than [`MAX_HELD`] with what is there.
-    pub(super) fn hold(&self, bytes: usize) -> Option<Held> {
-        let held = Held::new(&self.bytes, bytes);
-        (self.bytes() <= MAX_HELD).then_some(held)
+    /// Adds `bytes` for which [`Self::wait_for_room`] found room. Only the thread that reads the link adds, so that
+    /// is still there.
+    pub(super) fn add(&self, bytes: usize) -> Held {
+        Held::new(&self.0, bytes)
     }
 
-    /// Waits until `bytes` more have room, as long as what is there gets less: a process that says much in a short time
-    /// is slowed down, and only one whose messages and streams nobody will ever handle is ended. `pause` waits
-    /// and answers whether to stop waiting.
-    pub(super) fn wait_for_room(&self, bytes: usize, pause: impl Fn(Duration) -> bool) {
+    /// Whether `bytes` more have room. Waits for it as long as what is there gets less: a process that says much in a
+    /// short time is slowed down, and only one whose messages and streams nobody will ever handle is ended.
+    /// `pause` waits, and answers whether to go on without room: only what is left of a link that has ended may do
+    /// that, and it goes over the limit then.
+    pub(super) fn wait_for_room(&self, bytes: usize, pause: impl Fn(Duration) -> bool) -> bool {
         let (mut before, mut in_vain) = (self.bytes(), 0);
         while before.saturating_add(bytes) > MAX_HELD {
-            if in_vain == VAIN_CHECKS || self.is_stuck.load(Ordering::Relaxed) {
-                self.is_stuck.store(true, Ordering::Relaxed);
-                return;
+            if in_vain == VAIN_CHECKS {
+                return false;
             }
             if pause(ROOM_CHECK) {
-                return;
+                break;
             }
             let now = self.bytes();
             in_vain = if now < before { 0 } else { in_vain + 1 };
             before = now;
         }
-        self.is_stuck.store(false, Ordering::Relaxed);
+        true
     }
 
     pub(super) fn bytes(&self) -> usize {
-        self.bytes.load(Ordering::Relaxed)
+        self.0.load(Ordering::Relaxed)
     }
 }
 
@@ -116,11 +113,13 @@ mod tests {
     #[test]
     fn what_is_dropped_makes_room() {
         let memory = LinkMemory::default();
-        let half = memory.hold(MAX_HELD / 2).expect("room");
-        let other = memory.hold(MAX_HELD / 2).expect("room");
-        assert!(memory.hold(1).is_none());
+        let has_room = |bytes| memory.wait_for_room(bytes, |_| false);
+        let half = memory.add(MAX_HELD / 2);
+        assert!(has_room(MAX_HELD / 2));
+        let other = memory.add(MAX_HELD / 2);
+        assert!(!has_room(1));
         drop(half);
-        assert!(memory.hold(1).is_some());
+        assert!(has_room(1));
         drop(other);
         assert_eq!(memory.bytes(), 0);
     }
@@ -129,30 +128,32 @@ mod tests {
     fn a_full_link_waits_as_long_as_it_gets_emptier() {
         let memory = LinkMemory::default();
         let many = VAIN_CHECKS * 3;
-        let held = (0..many).map(|_| memory.hold(MAX_HELD / many).expect("room"));
+        let held = (0..many).map(|_| memory.add(MAX_HELD / many));
         let held = std::cell::RefCell::new(held.collect::<Vec<_>>());
         let pauses = std::cell::Cell::new(0_usize);
         // Something is handled at every second look.
-        memory.wait_for_room(MAX_HELD, |_| {
+        let has_room = memory.wait_for_room(MAX_HELD, |_| {
             pauses.set(pauses.get() + 1);
             if pauses.get().is_multiple_of(2) {
                 held.borrow_mut().pop();
             }
             false
         });
+        assert!(has_room);
         assert_eq!((memory.bytes(), pauses.get()), (0, 2 * many));
     }
 
     #[test]
     fn a_full_link_gives_up_when_nothing_is_handled_or_it_is_told_to() {
         let memory = LinkMemory::default();
-        let _held = memory.hold(MAX_HELD).expect("room");
-        for (stops, expected) in [(true, 1), (false, VAIN_CHECKS), (false, 0)] {
+        let _held = memory.add(MAX_HELD);
+        for (goes_on, expected) in [(true, 1), (false, VAIN_CHECKS)] {
             let pauses = std::cell::Cell::new(0_usize);
-            memory.wait_for_room(1, |_| {
+            let has_room = memory.wait_for_room(1, |_| {
                 pauses.set(pauses.get() + 1);
-                stops
+                goes_on
             });
+            assert_eq!(has_room, goes_on);
             assert_eq!(pauses.get(), expected);
         }
     }

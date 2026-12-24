@@ -153,7 +153,7 @@ vectors. The port `MessageTransport` and the messages do not change.
   answers at a time, so that only a hostile process reaches that limit. The messages of a child count into the same
   256 MiB until they are handled: a request until it is answered, an announced stream id (`$/stream`) until the
   stream is taken or dropped, a log line of a job until it is stored or dropped. A full link is not read for as long as
-  what it holds gets less, so a child that sends much is slowed down; after 3 s without any progress the child is
+  what it holds gets less, so a child that sends much is slowed down; after 10 s without any progress the child is
   ended. A single message whose values alone are estimated at more than 256 MiB is refused at once as too large. A
   plugin process that leaves more than 256 MiB of messages to it unread is ended too. Messages of a parent have no
   such limit, because a plan may be large.

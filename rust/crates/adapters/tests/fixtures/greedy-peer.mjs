@@ -58,6 +58,16 @@ const attacks = {
       write(Array.from({ length: BATCH }, () => [header(MESSAGE, 0, value.length), value]).flat());
     }
   },
+  /** Exactly as many small messages, then a part of a stream and two more messages, and it is killed. */
+  lastWords() {
+    const value = Buffer.from('{"a":0}');
+    const message = () => [header(MESSAGE, 0, value.length), value];
+    for (let sent = 0; sent < count; sent += BATCH) {
+      write(Array.from({ length: Math.min(BATCH, count - sent) }, message).flat());
+    }
+    write([header(DATA, 1, 1), ONE, ...message(), ...message()]);
+    process.kill(process.pid, "SIGKILL");
+  },
   /** One message of many short lists. */
   nestedMessage() {
     const text = Buffer.from(`[${"[0],".repeat(count)}0]`);
