@@ -6,7 +6,7 @@ Server side (brief 8.7, 14.1 item 6):
 
 - Page files. `GET /plugins/:id/:version/assets/*` (`ReadPluginAsset`) serves a file of an
   enabled plugin, of its current version only, and only below the folder of one of its declared
-  pages or `assets/` (`PluginManager.pages`), so server code and the manifest are never served; a
+  pages or `assets/`, so server code and the manifest are never served; a
   page must lie in a folder of its own (`checkManifest`) and exist (`FsPluginDiscovery`). Files go
   through the `PluginAssetReader` port (`FsPluginAssetReader`: links are followed only inside the
   plugin folder). Every answer, errors included, carries `Content-Security-Policy: sandbox
@@ -24,7 +24,7 @@ Server side (brief 8.7, 14.1 item 6):
   (`ReadContentByCapability`, no identity, cookies ignored) checks the signature, the expiry and
   that the plugin is still enabled and may read files, then reads as the token's user (access
   checked again). Answers support `Range` (shared with `GET /fs/content` in
-  `content-response.ts`), carry the file content CSP, `nosniff`, `Access-Control-Allow-Origin: *`,
+  `fdash-core-api` `streams/content_answer.rs`), carry the file content CSP, `nosniff`, `Access-Control-Allow-Origin: *`,
   exposed range headers and `Cross-Origin-Resource-Policy: cross-origin`; `OPTIONS` answers a
   preflight for `Range`. A restart ends every token. The token is in the query because it carries
   the path and may be longer than a path parameter.

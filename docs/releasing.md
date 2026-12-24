@@ -22,8 +22,7 @@ headers and the web bundle carries as its build id; About shows it as the core v
 outside a release keep their own ids (CI the commit SHA, the preview `git describe`, a plain
 `docker build` `dev`).
 
-Both lines ship the core in Rust, the release build of `rust/`, and nothing of the core on Node, which stays in the
-repository for now. The plugin host and the desktop app's main process are the `tsc` output bundled into one file per
+Both lines ship the release build of the core in `rust/`. The plugin host and the desktop app's main process are the `tsc` output bundled into one file per
 process (docs/architecture.md "Runtime bundles"), not minified; the web bundle is minified by
 Vite; nothing is obfuscated.
 
@@ -184,7 +183,7 @@ itself needs 2.25. So the runner of the workflow is `ubuntu-24.04`, not `ubuntu-
 
 ### Sizes
 
-Measured on 2026-12-24, in MB of 1,000,000 bytes. "Before" is the last build with the Node core.
+Measured on 2026-12-24, in MB of 1,000,000 bytes. "Before" is the last build with the former Node core.
 
 | What                       | Before       | Now   | Budget | Where the budget is                   |
 | -------------------------- | ------------ | ----- | ------ | ------------------------------------- |
@@ -226,7 +225,7 @@ decision 2026-12-23); say so in its notes and move to a stable 46.x when it exis
 
 **macOS.** The first release has no macOS package (owner, 2026-12-24), so the workflow does not build one; the `mac`
 settings of `electron-builder.config.cjs` stay. A dmg needs a core that runs
-on macOS, which the Rust core does not yet. After that, to bring it back:
+on macOS, which it does not yet. After that, to bring it back:
 
 - in `release.yml`, a matrix entry of `desktop-build` (`os: macos`, `runner: macos-latest`, `targets: --mac dmg`,
   `experimental: false`), `fdash-desktop-*.dmg` among its uploaded files and `*.dmg` in the check of `desktop-draft`;

@@ -1,6 +1,78 @@
 # Packages: what each contains
 
-Part of the [architecture overview](../architecture.md): the detailed contents of each package. A TypeScript package's public API is its `src/index.ts`. The crates of the core are listed in the overview; [Rust processes](rust-processes.md), [Rust file jobs](rust-file-jobs.md), [Rust transport](rust-transport.md) and [Rust composition](rust-composition.md) describe their parts.
+Part of the [architecture overview](../architecture.md): the detailed contents of each crate of the core (`rust/crates/`) and of each package. A package's public API is its `src/index.ts`.
+
+## `fdash-json`
+
+JSON values, parser and writer with the results of JavaScript: numbers written as JavaScript writes them, text in UTF-16 order, the order of object keys
+
+## `fdash-domain`
+
+`DomainError` codes, ids, `EntryName` (surrogate escape for invalid UTF-8), structured `VfsPath` with text form and `RootKey` (also in nested mounted roots), mount helpers (`mount.rs`), case-aware `path_key`, partial file names, `Root`, `Entry`, name rules, `Operation`, `Plan` with its builder and validation, `Job` and its state machine, steps and their intents, job labels, retries and plan templates, identity. No I/O and no async code
+
+## `fdash-contracts`
+
+`generated/` (wire types and schema tables from the zod schemas of `packages/contracts`, `pnpm gen:rust-contracts`), `schema/` (the checks those tables describe), `codec/` (`Wire`: messages read and written), `http/`, `plugins/` (manifest rules, `when` expressions in `when/`), `ipc/link_frames.rs` (the frames of process links). The vectors in `rust/vectors/` hold it to the TypeScript schemas
+
+## `fdash-application`
+
+All ports (`src/ports/`, traits with promises, errors and invariants, including `ApplicationLifecycle`, `PluginPackageManager`, `PluginHostPool`, `AccessPolicy`, `MessageTransport`), the use cases (`use_cases/`) with clipboard drafts (`drafts.rs`: create, add, paste; a copy draft pastes as a new job each time, a cut draft becomes the job of its first paste), jobs that wait for Start (`start_draft.rs`, `template_drafts.rs`; ADR-0027) and the per-user data store of feature modules (`user_data_store.rs`, announced as `userData.changed`), the `JobCoordinator` (all job status changes, including submission, drafts, resume and removal; pure rules in `jobs/job_rules.rs`; upload jobs, which have no worker, through `jobs/upload_jobs.rs` behind the `UploadScheduler` port, ADR-0029), `Maintenance` (plan sweep, job pruning and failing stalled uploads), idempotency, the restart state model (`restart.rs`), the mount lifetime model and `RootResolver` (`mounts/`), provider detection, settings, plugin coordination (`plugins/`); `testing` with in-memory fakes of the ports
+
+## `fdash-core-api`
+
+The transport-neutral core API (OQ-3 A): `dispatch/` (`match_route` and `CoreApi`: request validation against the contracts in a fixed order, identity through `IdentityProvider`, idempotency keys, `ApiErrors` with OS path redaction), `handlers/` (one handler per JSON route), `streams/` (the byte routes: file content with `Range`, uploads, downloads, renditions, plugin pages; they take a `StreamRequest` and answer a `StreamResponse` of status, headers and a body of bytes, with every `Content-Security-Policy` and the one error-code-to-status table), `events/` (`EventSession`, the event protocol without its framing), `mapping/` (domain to DTO mapping, error bodies) and `wire/` (domain to wire codecs for paths, plans, labels, progress and errors, which the adapters and the job runtime use too)
+
+## `fdash-os`
+
+The calls of the operating system, with the same types for Linux and Windows and all `unsafe` code. `fs/`: a `Root` is opened by path; from there a `Folder` is reached by names (`openat2` with `RESOLVE_BENEATH`, on Windows calls relative to an open folder), and its items by their own name, never through a link. `process/`: children with exactly their handles, waiting and killing, running processes and their memory, the limits of open files and of free memory. On Windows the core needs Windows 10 version 1709 or Windows Server 2019: listings ask [`NtQueryInformationByName`](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntqueryinformationbyname) for `FileStatInformation`, which exists since then
+
+## `fdash-adapters`
+
+- `system/`: clock, UUID version 7 ids, `SingleUserIdentityProvider`, `AllowAllAccessPolicy`, `InProcessEventBus`, `JsonLogger`, `ProcessExitLifecycle` (restart is exit code 75).
+- `vfs/`: `LocalRootRegistry` with `LocalVfs`, a root that blocks (writable roots are probed for case, symlinks and modes at startup; moves between roots on one device are one rename). The server uses it through `PooledVfs` (at most 16 calls of a root at once, each on a thread), a job directly.
+- `process/`: `ChildProcessLauncher`, the link ([Processes](rust-processes.md)) and `ProcessWorkerPool`, one worker per job: heartbeat interval derived from the timeout, cancel escalation, partial files tracked per step and removed when a worker ends unfinished, recorded steps paged on request, an incompatible protocol reported as `UNSUPPORTED`. At startup orphans found by the `--fdash-job=<id>` marker are killed, partial files of interrupted jobs are removed by a `cleanup` worker in the background, and a resumed job waits for it and for its killed worker to be gone.
+- `plugins/`: discovery, packages, `ChildPluginHostPool`, plugin processes and sandboxes, runtime peer, icons, signed URLs. `http/`: `UreqHttpClient`, the requests of plugins. `renditions/`: `FsRenditionCache`. `config/`: `fdash.yaml` and the `FDASH_*` overrides.
+- `server/`: what only the server may use, so that one process writes the state (principle 5): per-user JSON files, `SqliteDatabase`, `SqliteJobRepository` with numbered schema migrations, `MemoryPlanStore`.
+
+## `fdash-job-runtime`
+
+`worker_runtime/` (over `MessageTransport`: ready, validation, heartbeat, exit on disconnect, steps in batches, questions and answers, cancel; one thread reads the link, one runs the job, one sends heartbeats), `executor/` (a plan on the `RootRegistry` and VFS ports: scan phase, free-space check, copy and move with partial files, merge into folders, one rename on one device, copy-sync-verify-delete across devices, delete, mkdir, rename, writeFile, conflict policies, resume by recorded steps; [File jobs](file-jobs.md)), `plugin_task/` and `plugin_sandbox/` (plugin tasks, plugin operations and downloads in plugin sandboxes); a `cleanup` job removes partial files of interrupted jobs
+
+## `fdash-wasm-host`
+
+WebAssembly plugins in wasmtime: the process of one plugin and the compiler ([WebAssembly plugins](wasm-plugins.md))
+
+## `fdash-server`
+
+The executable. `mode.rs` chooses what it is: the server, a worker (`--fdash-job=<id>`, `worker/`) the core of the desktop app (`desktop`, [Desktop app](desktop.md)), a WebAssembly plugin (`--fdash-plugin=<id>`) or the compiler of one (`--fdash-compile-plugin`, [WebAssembly plugins](wasm-plugins.md)).
+
+**Start.** `start_core` (`composition/start_core.rs`) reads the configuration, chooses the adapters (`stores.rs`, `workers.rs`, `plugin_adapters.rs`), wires the core (`core.rs`) and starts it. It takes the environment, the installation and what ends the process from its caller, and opens no port, so the desktop app uses it with a transport of its own. An operator's mistake is answered as a text. `run_server` adds the HTTP transport, the signals and the exit code (0 after a signal, 75 for a restart, 1 for a failed start or end). A worker inherits no environment, so it is told as `FDASH_NODE` which Node runs plugin sandboxes; the server looks that up in `PATH` once at its start.
+
+**Timers.** `timers.rs` runs maintenance at the start and every 10 minutes, and looks for idle plugin hosts (30 s) and mounts (15 s). A run never overlaps the one before; one that fails is logged and the next one comes. On Linux it also gives freed memory back to the system: glibc keeps what a very large answer needed. It limits what stays at the end of a heap once at the start (`keep_little_free_memory`) and returns the rest every 10 seconds (`return_free_memory`). The allocator of Windows needs neither.
+
+**The end.** `Shutdown` runs once, whoever asks: a signal, a restart or a failed start. Later callers wait for the same end.
+
+1. The timers stop.
+2. Queued jobs are held and running ones interrupted; their last steps are saved.
+3. The transports close, for at most 5 seconds. Meanwhile the mounts close and then the plugin hosts.
+4. The database and the cache of renditions close.
+
+The process then ends without waiting for threads that hang in a file call. A second signal ends it at once.
+
+**HTTP.** `http/` is all that is HTTP, and the only place besides `ws/` and `static_files/` with types of `axum` or `hyper`: the CSRF and Origin rules (`origin_guard.rs`), JSON bodies and their limits, and what is left of a refused body (`incoming_body.rs`: up to 1 MiB is read, for more the connection is closed). `ws/` gives each client of `WS /api/v1/events` an `EventSession` and an outbox (Origin check before the upgrade). Publishers never wait for a client: one that is more than 1 MiB behind is closed with 1013 and reloads its state when it reconnects. `static_files/` holds the built web app in memory, read once at the start, so no path of a request reaches the file system.
+
+When a browser goes away, the future of its request is dropped. Work that must not stop half way therefore runs in a task of its own (`core-api/src/dispatch/own_task.rs`). A panic in a request becomes an `IO_ERROR` answer.
+
+`serve.rs` accepts connections itself and serves each with `hyper` in a task (`connection.rs`), because `axum::serve` has no time limits (`HttpOptions`):
+
+| Waiting for                           | Limit |
+| ------------------------------------- | ----- |
+| all headers of a request              | 60 s  |
+| the next request on a kept connection | 72 s  |
+| the `hello` of a WebSocket client     | 10 s  |
+| the pong of a ping, sent every 30 s   | 30 s  |
+
+A request whose headers have come is never cut, however long its body, its answer or its WebSocket lasts. A connection over a limit is closed without an answer. At its end the server takes no more connections, closes the event connections and those that wait for a request, and waits for the requests that still run; the caller limits how long.
 
 ## `contracts`
 
@@ -20,11 +92,11 @@ Presentational components, props in and events out: `FileList` (virtualised list
 
 ## `apps/plugin-host`
 
-Process entry point of plugin hosts and plugin sandboxes. The plugin host imports only `contracts`: `runtime-peer.ts` (its side of the runtime interface) and `link/` (its side of the process link, `FramedTransport` over stdin and stdout) are its own
+Entry point of the plugin hosts and plugin sandboxes. It imports only `contracts`: `runtime-peer.ts` (its side of the runtime interface) and `link/` (its side of the process link) are its own
 
 ## `apps/desktop`
 
-Electron app (desktop-v0.1.0, [Desktop app](desktop.md)): `src/main` (window, `fdash:` scheme, core process supervision, permission policy `permission-policy.ts` granting only `clipboard-sanitized-write` to the app page, title bar colours), `src/preload` (the window bridge), `electron-builder.config.cjs`
+Electron app (desktop-v0.1.0, [Desktop app](desktop.md)): `src/main` (window, `fdash:` scheme, core process supervision and the relay to it (`main/core/`), permission policy `permission-policy.ts` granting only `clipboard-sanitized-write` to the app page, title bar colours), `src/preload` (the window bridge), `electron-builder.config.cjs`
 
 ## `apps/web`
 
