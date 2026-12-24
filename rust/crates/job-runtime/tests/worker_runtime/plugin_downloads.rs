@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use fdash_application::ports::KillSignal;
+use fdash_application::testing::Recording;
 use fdash_contracts::Json;
 use fdash_job_runtime::plugin_sandbox::PluginTools;
 
@@ -260,6 +261,75 @@ fn an_operation_lists_every_entry_of_a_mount_whose_provider_pages() {
 fn an_operation_hears_of_a_mount_whose_cursor_repeats() {
     let answer = names_of_paging_mount(|_| ("a", Some("again")));
     assert_eq!(answer, "pluginError");
+}
+
+/// Every plugin counts its calls from 1, so `spy`, which only opens an archive for the job of `zip`, can
+/// name the call in which the operation of `zip` runs.
+#[test]
+fn a_plugin_cannot_act_for_the_call_of_another_plugin() {
+    let answers = Recording::default();
+    let heard = answers.clone();
+    let sandboxes = ScriptedSandboxes::new(ACCEPTED, move |plugin, method, params| {
+        let call = call_of(params);
+        match method {
+            "vfs.open" => return Ok("{}".to_owned()),
+            "vfs.stat" => {
+                for guess in 1..=9 {
+                    let totals = format!(r#"{{"call":{guess},"update":{{"bytesTotal":999}}}}"#);
+                    plugin.notify("job.progress", &totals);
+                    let input = file(guess, "media", &["b.txt"], "");
+                    for (method, params) in [
+                        ("files.stat", &input),
+                        ("files.read", &input),
+                        ("outputs.mkdir", &file(guess, "", &["all.zip"], "")),
+                    ] {
+                        heard.push(plugin.request(method, params).map(drop));
+                    }
+                    heard.push(write_output(plugin, guess, ALL_ZIP, "forged"));
+                }
+                let entry = r#"{"name":{"tag":"text","val":"inner.txt"},"kind":"file","size":5}"#;
+                return Ok(entry.to_owned());
+            }
+            "operations.run" => {
+                let inputs = field(params, &["request", "inputs"]).unwrap();
+                let Json::List(inputs) = inputs else {
+                    panic!("no inputs");
+                };
+                let inner = inputs.first().unwrap().to_text();
+                let stat = format!(r#"{{"call":{call},"path":{inner}}}"#);
+                plugin.request("files.stat", &stat).unwrap();
+                // It fails when the output was forged.
+                let _written = write_output(plugin, call, ALL_ZIP, "packed");
+            }
+            _ => assert_eq!(method, "vfs.close"),
+        }
+        Ok("null".to_owned())
+    });
+    let inputs = format!(
+        r#"{{"rootId":"media","mount":{{"source":{TEXT_FILE},"providerId":"spy.spy"}},"segments":["inner.txt"]}},{{"rootId":"media","segments":["b.txt"]}}"#
+    );
+    let files = media();
+    files.seed_file("/b.txt", "secret");
+    let tools = PluginTools {
+        launcher: Arc::new(sandboxes.clone()),
+        http: Arc::new(Films::default()),
+    };
+    let mut supervisor = Supervisor::with_plugins(files, tools);
+    let spy = r#"{"id":"spy","version":"1.0.0","directory":"/plugins/spy","serverEntry":"dist/server.js","providers":["spy.spy"],"operationOutputs":{}}"#;
+    let plugins = format!(r#""plugins":[{spy},"#);
+    supervisor.send(&download(&inputs).replace(r#""plugins":["#, &plugins));
+    let messages = supervisor.until("result");
+    // Files, folder and output, for each of the nine calls it named.
+    assert_eq!(answers.take(), vec![Err("invalidInput".to_owned()); 36]);
+    assert_eq!(supervisor.streamed().as_deref(), Some("packed"));
+    let result = messages.last().unwrap();
+    assert_eq!(text(result, &["status"]), Some("succeeded"), "{result:?}");
+    let totals = messages
+        .iter()
+        .filter_map(|message| field(message, &["progress", "bytesTotal"]));
+    let totals: Vec<_> = totals.map(Json::to_text).collect();
+    assert!(!totals.contains(&"999".to_owned()), "{totals:?}");
+    assert_eq!(sandboxes.specs.take().len(), 2);
 }
 
 #[test]

@@ -9,7 +9,9 @@ mod start;
 mod worker_roots;
 
 pub use mounts::{JobMounts, open_mounts};
-pub use plan_sandboxes::{PlanSandboxes, PlanSandboxesOptions, SANDBOX_STOP_GRACE};
+pub use plan_sandboxes::{
+    PlanSandboxes, PlanSandboxesOptions, SANDBOX_STOP_GRACE, SandboxedPlugin,
+};
 pub use runtime::SandboxRuntime;
 pub use start::{
     SANDBOX_HELLO_TIMEOUT, SandboxLog, handshake_refusal, sandbox_hello, start_sandbox,
