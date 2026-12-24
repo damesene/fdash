@@ -110,8 +110,8 @@ impl MessageQueue {
 
 #[cfg(test)]
 mod tests {
-    use std::io;
-    use std::sync::Mutex;
+    use std::sync::{Mutex, mpsc};
+    use std::{io, thread};
 
     use super::{MessageQueue, MessagesEnd};
 
@@ -129,6 +129,54 @@ mod tests {
         assert!(queue.write_sent(write));
         assert_eq!(queue.waiting_bytes(), 0);
         assert_eq!(*written.lock().unwrap(), ["a", "b"]);
+    }
+
+    #[test]
+    fn messages_stay_in_order_when_the_thread_of_the_link_and_a_waiting_one_write() {
+        let queue = MessageQueue::default();
+        let written = Mutex::new(Vec::new());
+        let write = |message: &str| {
+            // Between taking a message and writing it the other one gets its chance.
+            thread::yield_now();
+            written.lock().unwrap().push(message.parse().unwrap());
+            Ok(())
+        };
+        thread::scope(|scope| {
+            scope.spawn(|| queue.write_until_end(write));
+            for number in 0..5000 {
+                queue.send(number.to_string());
+                if number % 3 == 0 {
+                    assert!(queue.write_sent(write));
+                    assert_eq!(written.lock().unwrap().last(), Some(&number));
+                }
+            }
+            queue.close();
+        });
+        assert!(written.lock().unwrap().iter().copied().eq(0..5000));
+    }
+
+    #[test]
+    fn sending_goes_on_while_a_write_waits_for_a_full_link() {
+        let queue = MessageQueue::default();
+        let (started, writing) = mpsc::channel();
+        let (go_on, full) = mpsc::channel::<()>();
+        queue.send("a".into());
+        thread::scope(|scope| {
+            let queue = &queue;
+            let caller = scope.spawn(move || {
+                queue.write_sent(|_| {
+                    started.send(()).unwrap();
+                    // The link ends without the message.
+                    full.recv().map_err(|_| io::ErrorKind::BrokenPipe.into())
+                })
+            });
+            writing.recv().unwrap();
+            assert!(queue.send("b".into()));
+            assert_eq!(queue.waiting_bytes(), 2);
+            drop(go_on);
+            assert!(!caller.join().unwrap());
+        });
+        assert_eq!(queue.waiting_bytes(), 0);
     }
 
     #[test]
