@@ -96,6 +96,23 @@ export const KILL_CASES: readonly KillCase[] = [
     answer: "rename",
   },
   {
+    name: "a folder renamed after a file moved into it across devices",
+    operations: [move("/media/one", "/backup/full/one"), rename("/backup/full", "done")],
+  },
+  {
+    name: "a folder renamed after a file moved out of it across devices",
+    operations: [move("/media/Docs/a.txt", "/backup/new.txt"), rename("/media/Docs", "Papers")],
+  },
+  {
+    name: "a folder renamed after a copy into it and a rename in it",
+    operations: [
+      copy("/backup/a.txt", "/media/other/x"),
+      move("/media/one", "/media/other/one"),
+      rename("/media/other", "all"),
+      copy("/media/two", "/media/all/two"),
+    ],
+  },
+  {
     name: "a folder renamed to another case of its name",
     operations: [move("/media/Docs", "/media/docs"), rename("/media/one", "ONE")],
     caseSensitive: false,

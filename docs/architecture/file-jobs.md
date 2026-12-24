@@ -168,6 +168,16 @@ A folder of a whole operation is recorded as `emptied` before its source folder 
 `done` after it. Steps of a folder that was moved with one rename are that one step.
 A folder that kept a skipped item ends as `done` too, because a later operation may take what stayed.
 
+Known limits, in which a resumed job ends otherwise than an undisturbed one, without losing content:
+
+- A `mkdir` records nothing before it begins, so a step that ended just before it may not be stored
+  yet. A file moved to another device, then a folder made under its old name: killed right there, the
+  resume takes the new empty folder for the source and moves it too, under a numbered name.
+- A folder moved into another one across devices, and that one moved back to the first name: killed
+  between the two, the resume can fail with `notEmpty` and leave the items spread over both places.
+- A file moved to another device and a later operation that cannot work: killed before the source is
+  removed, the resume fails in its scan and leaves the file at both places.
+
 A controlled restart and a shutdown (`docker stop`) ask each worker to stop first
 (`WorkerHandle.stop`, at most 2 s, then SIGKILL) and store the steps it still reports.
 
@@ -193,7 +203,7 @@ the source, although the target holds another file. Resumed or retried, the same
 Limits: an item a later step moved elsewhere is not followed, nor is the same item named through
 another root or a link. A `writeFile` names no source, so its skip protects nothing. An edit of a finished
 copy that keeps its size and its time (within 2 s) is not seen. When a plan copies a copy and deletes both
-sources, a lost second copy is not made again from the first source.
+sources, a lost second copy is not made again from the first source; what is left of the sources is kept.
 
 ## Groups of steps
 
@@ -204,6 +214,11 @@ sources. Whatever else touches files (a folder, another kind of operation, a que
 numbered name) runs the waiting steps first, and so does an item whose source or final target (after
 name rules) has the same name as one of theirs, in any folder: links and overlapping roots give one
 folder several paths.
+
+A folder may hold the files of waiting steps under any path, so names do not tell. When an operation
+takes a whole folder, or a link, which may lead to one, the waiting steps run first and the item is
+looked up again when it leaves its place (they change its time), and it goes before anything later is decided. The same holds
+for a file that replaces a link.
 
 A failure or a cancellation stops the group, but files already copied are still finished, checksums
 included, so none stays in two places. Only a file above 8 MiB is not checksummed after a
@@ -284,8 +299,10 @@ None of the guarantees above depends on the mode.
 `changed-results` (the user removes, moves or edits a finished result after every kill of those plans),
 `new-item-old-name` and `new-item-old-name-local` (a new item under the old name of a moved one, in memory
 with and without creation times, and on real folders with a reused file number, skipped where the
-filesystem reuses none), `dependent-operations` (later operations that rely on a step the kill or the user's file prevented), `step-order`, `fewer-calls`, and `killed-plan`, which kills the worker before and after every single
-change of 13 plans, resumes (also after a second kill) and expects the files of an undisturbed run;
+filesystem reuses none),
+`dependent-operations` (later operations that rely on a step the kill or the user's file prevented),
+`folder-order` (a folder or link that goes after files in it), `step-order`, `fewer-calls`, and `killed-plan`, which kills the worker before and after every single
+change of 16 plans, resumes (also after a second kill) and expects the files of an undisturbed run;
 the same with a retry in place of the resume; `killed-plan-local`, both on real folders with
 asynchronous and with synchronous calls, without the disk syncs (slow, and they prove
 nothing here, `step-order` pins them);
