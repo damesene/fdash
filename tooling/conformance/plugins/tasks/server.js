@@ -80,9 +80,13 @@ export default {
       },
       crash,
       hang,
-      /** The total of its progress is the id of its process. */
+      /** The total of its progress is the id of its process, its total of bytes that of the job's worker. */
       async "tell-and-hang"(call) {
-        host.job.progress(call.id, { itemsDone: 0, itemsTotal: process.pid });
+        host.job.progress(call.id, {
+          itemsDone: 0,
+          itemsTotal: process.pid,
+          bytesTotal: process.ppid,
+        });
         await new Promise((sent) => setTimeout(sent, 100));
         hang();
       },
