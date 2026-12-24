@@ -4,11 +4,11 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Once;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use std::{fs, process, thread};
+use std::{fs, thread};
 
 use super::awake_disk::DiskUse;
+use super::rename_stop::{Moment, RenameStop};
 
 /// What the disk below a folder does, given by the parameters of the fixture.
 #[derive(Debug)]
@@ -16,23 +16,7 @@ pub struct DiskFaults {
     disk: Disk,
     /// The path of a root that says it is on another device.
     apart: Option<PathBuf>,
-    stop: Option<Stop>,
-}
-
-/// Holds the worker once, at the rename from or to a file called `name`, while the file `stopped`, which
-/// then has its pid, is there.
-#[derive(Debug)]
-struct Stop {
-    name: String,
-    moment: Moment,
-    stopped: PathBuf,
-    used: AtomicBool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Moment {
-    Before,
-    After,
+    stop: Option<RenameStop>,
 }
 
 #[derive(Debug)]
@@ -105,38 +89,9 @@ impl DiskFaults {
 
     /// Makes a rename between items with these names.
     pub(super) fn rename<T>(&self, names: [&OsStr; 2], rename: impl FnOnce() -> T) -> T {
-        let hold = |moment| {
-            if let Some(stop) = &self.stop {
-                stop.hold(moment, names);
-            }
-        };
-        hold(Moment::Before);
-        let renamed = rename();
-        hold(Moment::After);
-        renamed
-    }
-}
-
-impl Stop {
-    fn new(name: String, moment: Moment, stopped: PathBuf) -> Self {
-        // A worker that starts while the file is there is never held.
-        let used = AtomicBool::new(is_there(&stopped));
-        Self {
-            name,
-            moment,
-            stopped,
-            used,
-        }
-    }
-
-    fn hold(&self, moment: Moment, names: [&OsStr; 2]) {
-        let is_here = moment == self.moment && names.contains(&OsStr::new(&self.name));
-        if !is_here || self.used.swap(true, Ordering::Relaxed) {
-            return;
-        }
-        tell_pid(&self.stopped);
-        while is_there(&self.stopped) {
-            rest(Duration::from_millis(10));
+        match &self.stop {
+            Some(stop) => stop.rename(names, rename),
+            None => rename(),
         }
     }
 }
@@ -188,7 +143,7 @@ impl Values {
             None => None,
             Some((name, moment)) => {
                 let stopped = given(self.stopped, "stopped")?;
-                Some(Stop::new(name, moment, stopped.into()))
+                Some(RenameStop::new(name, moment, stopped.into()))
             }
         };
         let disk = match self.disk.as_deref() {
@@ -246,37 +201,20 @@ fn is_below(dir: &str, disk_use: DiskUse, folder: &Path) -> bool {
     clippy::disallowed_methods,
     reason = "a simulated disk holds up the thread that calls it, as a real one does"
 )]
-fn rest(time: Duration) {
+pub(super) fn rest(time: Duration) {
     thread::sleep(time);
 }
 
 #[expect(clippy::disallowed_methods, reason = "asks for the switch of a test")]
-fn is_there(file: &Path) -> bool {
+pub(super) fn is_there(file: &Path) -> bool {
     fs::exists(file).unwrap_or(false)
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "tells a test which worker is held"
-)]
-#[expect(clippy::expect_used, reason = "a test must not pass without its fault")]
-fn tell_pid(file: &Path) {
-    fs::write(file, process::id().to_string()).expect("the file of a held worker can be written");
-}
-
 #[cfg(test)]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test looks at the file of a held worker"
-)]
 mod tests {
-    use std::ffi::OsStr;
     use std::path::Path;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::time::Duration;
-    use std::{fs, thread};
 
-    use super::{DiskFaults, DiskUse, is_below, rest};
+    use super::{DiskFaults, DiskUse, is_below};
 
     fn faults(parameters: &[(&str, &str)]) -> Result<DiskFaults, String> {
         let owned = parameters.iter().copied();
@@ -307,45 +245,6 @@ mod tests {
         let faults = faults(&[("apart", "/other")]).unwrap();
         assert!(faults.is_apart(Path::new("/other")));
         assert!(!faults.is_apart(Path::new("/media")));
-    }
-
-    #[test]
-    fn stops_once_before_or_after_the_rename_of_a_name() {
-        let folder = tempfile::tempdir().unwrap();
-        let held = folder.path().join("held");
-        let path = held.to_str().unwrap();
-        for (parameter, is_before) in [("stopAt", true), ("stopAfter", false)] {
-            let faults = faults(&[(parameter, "b"), ("stopped", path)]).unwrap();
-            let renamed = AtomicBool::new(false);
-            let rename = |names: [&str; 2]| {
-                let names = names.map(OsStr::new);
-                faults.rename(names, || renamed.store(true, Ordering::SeqCst));
-            };
-            rename(["a", "c"]);
-            assert!(renamed.swap(false, Ordering::SeqCst));
-            thread::scope(|scope| {
-                let holding = scope.spawn(|| rename(["a", "b"]));
-                while fs::read_to_string(&held).unwrap_or_default().is_empty() {
-                    rest(Duration::from_millis(1));
-                }
-                assert!(!holding.is_finished());
-                assert_eq!(renamed.load(Ordering::SeqCst), !is_before);
-                fs::remove_file(&held).unwrap();
-            });
-            assert!(renamed.load(Ordering::SeqCst));
-            rename(["b", "a"]);
-            assert!(!held.exists());
-        }
-    }
-
-    #[test]
-    fn a_worker_that_starts_after_the_stop_is_not_held() {
-        let folder = tempfile::tempdir().unwrap();
-        let held = folder.path().join("held");
-        fs::write(&held, "not again").unwrap();
-        let faults = faults(&[("stopAt", "b"), ("stopped", held.to_str().unwrap())]).unwrap();
-        faults.rename([OsStr::new("a"), OsStr::new("b")], || ());
-        assert_eq!(fs::read_to_string(&held).unwrap(), "not again");
     }
 
     #[test]
