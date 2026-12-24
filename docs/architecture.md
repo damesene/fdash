@@ -49,20 +49,26 @@ browser ──HTTP /api/v1──▶ fdash-server (rust/crates/server)   one proc
 
 ## Packages and dependencies
 
-Dependencies point inwards and are enforced by dependency-cruiser (`tooling/architecture`), with one
-generated violation test per forbidden pair or category.
+Dependencies point inwards. The core is the Rust workspace in `rust/crates/`, one crate for each layer; the crates each may
+use are `RUST_CRATES` in `tooling/architecture/src/rust-workspace.ts`. The rules of the TypeScript packages are enforced by dependency-cruiser
+(`tooling/architecture`), with one generated violation test per forbidden pair or category.
 
-| Package            | Role                                                                                                  |
-| ------------------ | ----------------------------------------------------------------------------------------------------- |
-| `domain`           | Entities, value objects, domain services and errors; pure TypeScript.                                 |
-| `application`      | Use cases, port interfaces, `JobCoordinator`; pure TypeScript.                                        |
-| `contracts`        | zod schemas for every wire format (HTTP, WebSocket, IPC, plugin RPC, manifest, `fdash.yaml`).         |
-| `plugin-sdk`       | Public semver API for plugin authors (`server`, `web`, `testing`).                                    |
-| `web-core`         | Frontend model and logic without React.                                                               |
-| `ui-kit`           | Presentational React components, props in and events out.                                             |
-| `apps/plugin-host` | Process entry point of a plugin host and a plugin sandbox.                                            |
-| `apps/desktop`     | Electron desktop app: main process and preload; it starts the core as a process, IPC instead of HTTP. |
-| `apps/web`         | React SPA: UI, feature modules and browser adapters (`infrastructure/`).                              |
+| Package                         | Role                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `fdash-domain`                  | Entities, value objects, domain services and errors; no I/O.                                          |
+| `fdash-application`             | Use cases, port traits, `JobCoordinator`; no I/O.                                                     |
+| `fdash-core-api`                | Core API without a transport: dispatch by route name, validation, identity, DTOs, errors, events.     |
+| `fdash-adapters`, `fdash-os`    | Implementations of the ports; `fdash-os` holds the calls of the operating system.                     |
+| `fdash-job-runtime`             | Code that runs inside worker processes.                                                               |
+| `fdash-server`                  | The executable: composition, HTTP, WebSocket, the link of the desktop app, the worker.                |
+| `fdash-contracts`, `fdash-json` | The wire formats, generated from the zod schemas, and the JSON they are read from.                    |
+| `contracts`                     | zod schemas for every wire format (HTTP, WebSocket, IPC, plugin RPC, manifest, `fdash.yaml`).         |
+| `plugin-sdk`                    | Public semver API for plugin authors (`server`, `web`, `testing`).                                    |
+| `web-core`                      | Frontend model and logic without React.                                                               |
+| `ui-kit`                        | Presentational React components, props in and events out.                                             |
+| `apps/plugin-host`              | Process entry point of a plugin host and a plugin sandbox.                                            |
+| `apps/desktop`                  | Electron desktop app: main process and preload; it starts the core as a process, IPC instead of HTTP. |
+| `apps/web`                      | React SPA: UI, feature modules and browser adapters (`infrastructure/`).                              |
 
 What each package contains in detail: [architecture/packages.md](architecture/packages.md).
 
@@ -88,11 +94,11 @@ What each package contains in detail: [architecture/packages.md](architecture/pa
 
 - Workspace packages export TypeScript source under the `@fdash-app/source` condition (Vitest, Vite,
   `node --conditions=@fdash-app/source` in development) and compiled `dist` for production (ADR-0009).
-- Pure packages (`domain`, `application`, `web-core`) compile with `lib: es2024` and no host types, so
-  any use of a host API is a compile error.
+- `web-core` and `contracts` compile with `lib: es2024` and no host types, so any use of a host API is a compile error. In
+  Rust, clippy's `disallowed_methods` keeps files, processes, clock and random numbers behind the ports.
 - Errors: domain `Result` values inside the core; the core API turns them into the contracts'
   error bodies (`ApiErrors`, transport-neutral codes); one table (`fdash-core-api`, `streams/response.rs`) maps error codes to
-  HTTP statuses; a test asserts the domain and contract error code lists are identical.
+  HTTP statuses; `error_code_to_dto` names every domain code, so one without a wire code does not compile.
 - Transports (OQ-3 A): everything that is not HTTP-specific lives in `fdash-core-api`. A second
   transport, such as the desktop app's IPC channel (brief 14), is an adapter only: it builds
   `ApiRequest` (params, query, body, `baseRevision`, `idempotencyKey`) and `RequestMeta` (headers,

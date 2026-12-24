@@ -6,8 +6,6 @@ import type { IForbiddenRuleType } from "dependency-cruiser";
  */
 
 export const PACKAGE_KEYS = [
-  "domain",
-  "application",
   "contracts",
   "plugin-sdk",
   "web-core",
@@ -29,8 +27,6 @@ interface PackageRule {
 }
 
 export const PACKAGE_RULES: Readonly<Record<PackageKey, PackageRule>> = {
-  domain: { dir: "packages/domain", allowed: [] },
-  application: { dir: "packages/application", allowed: ["domain"] },
   contracts: { dir: "packages/contracts", allowed: [] },
   "plugin-sdk": { dir: "packages/plugin-sdk", allowed: ["contracts"] },
   "web-core": { dir: "packages/web-core", allowed: ["contracts"] },
@@ -45,17 +41,7 @@ export const PACKAGE_RULES: Readonly<Record<PackageKey, PackageRule>> = {
 };
 
 /** Packages that must not use Node built-ins (pure TypeScript or browser code). */
-export const NO_NODE_BUILTINS: readonly PackageKey[] = [
-  "domain",
-  "application",
-  "contracts",
-  "web-core",
-  "ui-kit",
-  "web",
-];
-
-/** Packages that must not use any third-party library (tests excepted). */
-export const NO_THIRD_PARTY: readonly PackageKey[] = ["domain", "application"];
+export const NO_NODE_BUILTINS: readonly PackageKey[] = ["contracts", "web-core", "ui-kit", "web"];
 
 /** Node built-ins with I/O that plugin code must never import (section 14.1). */
 export const PLUGIN_FORBIDDEN_BUILTINS = [
@@ -111,13 +97,6 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
       severity: "error",
       from: { path: dirsOf(NO_NODE_BUILTINS) },
       to: { dependencyTypes: ["core"] },
-    },
-    {
-      name: "no-third-party-in-core",
-      comment: "domain and application are pure TypeScript without libraries",
-      severity: "error",
-      from: { path: dirsOf(NO_THIRD_PARTY), pathNot: TEST_FILE },
-      to: { path: THIRD_PARTY },
     },
     {
       name: "contracts-only-zod",
@@ -182,7 +161,7 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
           // The SDK's build entry `@fdash-app/plugin-sdk/vite`, for plugin page builds (ADR-0035).
           "^packages/plugin-sdk/vite/index\\.(js|d\\.ts)$",
           // In-memory fakes for tests (AGENTS.md "Allowed imports").
-          "^packages/(application|web-core)/src/testing/index\\.ts$",
+          "^packages/web-core/src/testing/index\\.ts$",
           // The one style file (AGENTS.md "Styling"), a package export the web app imports once.
           "^packages/ui-kit/src/theme\\.css$",
         ],

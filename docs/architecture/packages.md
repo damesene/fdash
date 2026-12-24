@@ -1,14 +1,6 @@
 # Packages: what each contains
 
-Part of the [architecture overview](../architecture.md): the detailed contents of each package. Each package's public API is its `src/index.ts`.
-
-## `domain`
-
-`Result`, `DomainError` codes, ids, `EntryName` (surrogate escape for invalid UTF-8), structured `VfsPath` with text form and `RootKey` (also in nested mounted roots), mount helpers (`mount.ts`), case-aware `pathKey` and `pathContains`, partial file names, `Root`, `Entry`, `Operation`, `Plan`, `PlanBuilder`, `PlanValidator`, `Job` and its state machine, `StepRef`, identity
-
-## `application`
-
-All ports (`src/ports/`, TSDoc with promises, errors and invariants, including `ApplicationLifecycle`, `PluginPackageManager`, `PluginHostPool`, `AccessPolicy`, `MessageTransport`), `createUseCases` with `ListRoots`, clipboard drafts (`use-cases/drafts.ts`: create, add, paste; a copy draft pastes as a new job each time, a cut draft becomes the job of its first paste), jobs that wait for Start (`use-cases/start-draft.ts`, `template-drafts.ts`; ADR-0027), the per-user data store of feature modules (`use-cases/user-data-store.ts`, announced as `userData.changed`), the `JobCoordinator` (all job status changes, including submission, drafts, resume and removal; pure rules in `jobs/job-rules.ts`; upload jobs, which have no worker, through `jobs/upload-jobs.ts` behind the `UploadScheduler` port, ADR-0029), upload use cases (`use-cases/create-upload-job.ts`, `send-upload-file.ts`), `Maintenance` (plan sweep, job pruning and failing stalled uploads), `IdempotencyCache`, `Revisioned` user data, the restart state model (`restart.ts`), the mount lifetime model and `RootResolver` (`mounts/`), provider detection, settings, job and plugin types; `testing` entry with in-memory fakes (VFS, root registry, repositories, plan store, worker pool, clock, ids, logger, identity, access policy, transport pair)
+Part of the [architecture overview](../architecture.md): the detailed contents of each package. A TypeScript package's public API is its `src/index.ts`. The crates of the core are listed in the overview; [Rust processes](rust-processes.md), [Rust file jobs](rust-file-jobs.md), [Rust transport](rust-transport.md) and [Rust composition](rust-composition.md) describe their parts.
 
 ## `contracts`
 
