@@ -206,7 +206,7 @@ fn skips_steps_completed_in_an_earlier_attempt() {
     let env = setup();
     let done = StepRef::new(0, &[name("a.txt")]);
     let options = RunOptions {
-        recorded: HashMap::from([(done, RecordedOutcome::DONE)]),
+        recorded: Some(HashMap::from([(done, RecordedOutcome::DONE)])),
         ..RunOptions::default()
     };
     let run = run_plan(&env, vec![copy("/media/docs", "/backup/docs")], options);

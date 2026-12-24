@@ -1,6 +1,6 @@
 //! Counterpart of `packages/job-runtime/src/test-support/execute-plan.ts`.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::fmt;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,10 +11,11 @@ use fdash_application::testing::Recording;
 use fdash_domain::{
     ConflictPolicy, ConflictResolution, DomainErrorCode, IntendedStep, JobId, JobProgress, JobStep,
     JobStepStatus, Operation, Plan, PlanId, PlanOrigin, RecordedOutcome, StepRef, VfsPath,
+    ended_outcome,
 };
 use fdash_job_runtime::executor::{
     ConflictAnswer, ExecutionInput, ExecutionOutcome, ExecutionReporter, ExecutionStatus, Mounts,
-    PluginOperationRunner, RecordedSteps, execute_plan,
+    PluginOperationRunner, RecordedSteps, WhenCancelled, execute_plan,
 };
 use fdash_json::{Json, JsonObject};
 
@@ -46,7 +47,8 @@ pub(crate) struct RunOptions<'a> {
     pub(crate) policy: ConflictPolicy,
     /// Every question after the last answer is cancelled.
     pub(crate) answers: Vec<ConflictAnswer>,
-    pub(crate) recorded: RecordedSteps,
+    /// Of an earlier attempt; `None` in a first one.
+    pub(crate) recorded: Option<RecordedSteps>,
     pub(crate) verify_checksum: bool,
     pub(crate) cancel: CancelSource,
     /// Called with each question, while the job waits for its answer.
@@ -64,7 +66,7 @@ impl Default for RunOptions<'_> {
         Self {
             policy: ConflictPolicy::Ask,
             answers: Vec::new(),
-            recorded: HashMap::new(),
+            recorded: None,
             verify_checksum: false,
             cancel: CancelSource::new(),
             on_asked: &|| (),
@@ -184,14 +186,17 @@ impl ExecutionReporter for Reporter<'_> {
             return;
         }
         self.steps.push(step.clone());
-        match step.status {
-            JobStepStatus::Done => self.record(&step.step_ref, RecordedOutcome::DONE),
-            JobStepStatus::Skipped => self.record(&step.step_ref, RecordedOutcome::Skipped),
-            JobStepStatus::Failed => {}
+        let mut recorded = self.recorded.lock().unwrap();
+        let begun = match recorded.get(&step.step_ref) {
+            Some(RecordedOutcome::Started { intent, .. }) => Some(intent),
+            _ => None,
+        };
+        if let Some(outcome) = ended_outcome(step, begun) {
+            recorded.insert(step.step_ref.clone(), outcome);
         }
     }
 
-    fn steps_intended(&self, steps: &[IntendedStep]) {
+    fn steps_intended(&self, steps: &[IntendedStep], _: WhenCancelled) {
         if self.is_cut() {
             return;
         }
@@ -239,7 +244,8 @@ pub(crate) fn run_on(
     mut options: RunOptions<'_>,
 ) -> PlanRun {
     let answers = std::mem::take(&mut options.answers);
-    let recorded = std::mem::take(&mut options.recorded);
+    let continues = options.recorded.is_some();
+    let recorded = options.recorded.take().unwrap_or_default();
     let reporter = Reporter {
         options: &options,
         answers: Mutex::new(answers.into()),
@@ -257,6 +263,7 @@ pub(crate) fn run_on(
         plan: &plan_of(operations, options.policy),
         roots,
         recorded_steps: &recorded,
+        continues,
         signal: &options.cancel.signal(),
         reporter: &reporter,
         clock,

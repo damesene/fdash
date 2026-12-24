@@ -1,11 +1,13 @@
 //! Counterpart of `packages/job-runtime/src/executor/file-copy.ts`.
 
 use fdash_application::ports::{RenameOptions, WriteOptions};
-use fdash_domain::{DomainError, DomainErrorCode, Entry, EntryKind, ItemMark, VfsPath};
+use fdash_domain::{
+    DomainError, DomainErrorCode, Entry, EntryKind, ItemMark, VfsPath, is_same_item,
+};
 
 use super::byte_readers::Counted;
 use super::execution_state::ExecutionState;
-use super::same_contents::{READ_ALL, same_contents};
+use super::same_contents::{Comparison, READ_ALL, compare_contents};
 use super::step_window::{PlacedTarget, PreparedStep};
 use super::temporary_file::{make_temporary, remove_temporary};
 
@@ -73,13 +75,13 @@ impl ExecutionState<'_> {
 
     /// Removes the source of a move that copied, as the last step. It is kept when it is the copy
     /// itself (two mounts lead to one item, `CYCLE`), when it changed since the copy began, or when the
-    /// copy differs. `compared` is a copy made by an earlier attempt, as it was when its contents were
-    /// found to be those of the source.
+    /// copy differs. `compared`: for a copy made by an earlier attempt, both items (the source,
+    /// the copy) as they were when their contents were found to be the same.
     pub(super) fn remove_copied_source(
         &self,
         entry: &Entry,
         target: &VfsPath,
-        compared: Option<&Entry>,
+        compared: Option<(&Entry, &Entry)>,
     ) -> Result<(), DomainError> {
         let source = self.stat(&entry.path)?;
         let copy = self.stat(target)?;
@@ -91,32 +93,36 @@ impl ExecutionState<'_> {
             let message = "The source changed while it was moved; it was kept";
             return Err(kept(message, &entry.path, "sourceChanged"));
         }
-        if !self.is_verified(&source, &copy, compared)? {
-            let message = "The copy differs from the source; the source was kept";
-            return Err(kept(message, target, "verifyFailed"));
+        match self.verify_copy(&source, &copy, compared)? {
+            Comparison::Same => {}
+            Comparison::Different => {
+                let message = "The copy differs from the source; the source was kept";
+                return Err(kept(message, target, "verifyFailed"));
+            }
+            Comparison::Unreadable(error) => return Err(error),
         }
         self.provider(&entry.path)?.remove(&entry.path, false)
     }
 
     /// The copy has the same size, and the same checksum when configured. One made by an earlier
-    /// attempt must hold the same whatever the setting: it was `compared` before, and is again when it
-    /// changed since.
-    fn is_verified(
+    /// attempt must hold the same whatever the setting: it was `compared` before, and is again when one
+    /// of the two changed or was replaced since.
+    fn verify_copy(
         &self,
         source: &Entry,
         copy: &Entry,
-        compared: Option<&Entry>,
-    ) -> Result<bool, DomainError> {
+        compared: Option<(&Entry, &Entry)>,
+    ) -> Result<Comparison, DomainError> {
         let is_known = if let Some(compared) = compared {
-            compared.identity == copy.identity && ItemMark::of(compared).is_unchanged(copy)
+            is_same_item(compared.0, source) && is_same_item(compared.1, copy)
         } else {
             source.kind != EntryKind::File
                 || source.size == copy.size && !self.input.verify_checksum
         };
         if is_known {
-            return Ok(true);
+            return Ok(Comparison::Same);
         }
-        same_contents(self, source, copy)
+        compare_contents(self.input, source, copy)
     }
 }
 

@@ -26,6 +26,16 @@ pub struct ConflictAnswer {
     pub apply_to_all: bool,
 }
 
+/// What becomes of the wait for a record when the job is cancelled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhenCancelled {
+    /// The steps are not going to begin: the wait ends, and new ones are not even sent.
+    GiveUp,
+    /// The job goes on after them all the same. The wait ends with the worker at the latest, which the
+    /// supervisor kills some time after a cancel.
+    WaitOn,
+}
+
 /// Where the executor reports to; the worker runtime turns these into messages.
 pub trait ExecutionReporter: fmt::Debug + Send + Sync {
     /// Already throttled by the executor (at most four per second, brief 7.3).
@@ -38,9 +48,10 @@ pub trait ExecutionReporter: fmt::Debug + Send + Sync {
         partial: Option<&VfsPath>,
     );
     fn step_done(&self, step: &JobStep);
-    /// Returns when the steps are recorded durably, so they may begin, or when the job is cancelled
-    /// (check that before going on). Until then nothing of them may change a file.
-    fn steps_intended(&self, steps: &[IntendedStep]);
+    /// Returns when the steps are recorded durably, so they may begin, or, with
+    /// [`WhenCancelled::GiveUp`], when the job is cancelled (check that before going on). Until then
+    /// nothing of them may change a file.
+    fn steps_intended(&self, steps: &[IntendedStep], when_cancelled: WhenCancelled);
     /// Asks the user about a conflict or a name and waits; `None` when the job is cancelled meanwhile.
     fn ask(&self, question: Question) -> Option<ConflictAnswer>;
     fn warn(&self, message: &str, fields: Option<JsonObject>);
@@ -54,6 +65,8 @@ pub struct ExecutionInput<'a> {
     pub roots: &'a dyn BlockingRoots,
     /// Finished steps are not done again (brief 7.4).
     pub recorded_steps: &'a RecordedSteps,
+    /// An earlier attempt began the plan, also when it recorded no step (a resumed or retried job).
+    pub continues: bool,
     pub signal: &'a CancelSignal,
     pub reporter: &'a dyn ExecutionReporter,
     pub clock: &'a dyn Clock,

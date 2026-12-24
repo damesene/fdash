@@ -6,18 +6,19 @@ use fdash_domain::{
     StepIntent, StepRef, VfsPath,
 };
 
-use super::conflict_resolver::Taking;
+use super::conflict_resolver::{Decision, Taking};
 use super::earlier_attempts::Begun;
-use super::execution_state::{ExecutionState, StepPaths};
-use super::item_steps::invalid_target;
+use super::execution_state::{ExecutionState, SkipReason, StepPaths};
+use super::item_steps::{invalid_target, may_hold_items};
 use super::resumed_step::{Remaining, remaining_of};
 use super::same_contents::has_content;
 use super::scanner::look_up;
 use super::step_window::{PlacedTarget, PreparedStep, StepAction, Tally};
 use super::temporary_file::{make_temporary, remove_temporary};
+use super::types::WhenCancelled;
 
 impl<'p> StepPaths<'p> {
-    fn only_target(target: &'p VfsPath) -> Self {
+    pub(super) fn only_target(target: &'p VfsPath) -> Self {
         Self {
             source: None,
             target: Some(target),
@@ -61,20 +62,25 @@ impl ExecutionState<'_> {
         let to = parent.child(new_name);
         self.settle(path)?;
         self.settle(&to)?;
-        let source = self.stat(path);
+        let mut source = self.stat(path);
+        self.settle_items_in(&mut source)?;
         if let Some(Begun { target, intent }) = self.begun_before(&step_ref)
-            && let Ok(Remaining::Done) = remaining_of(self, target, intent, &source)
+            && let Ok(remaining @ (Remaining::Done | Remaining::Other)) =
+                remaining_of(self, target, intent, &source)
         {
+            if matches!(remaining, Remaining::Other) {
+                self.leave_other(&step_ref, path);
+            }
             let started = self.start_step(index, &step_ref, Some(path), None);
             self.finish_step(&started, StepPaths::between(path, target), 0);
             return Ok(());
         }
         let decided = source.and_then(|source| {
-            let destination = self.destination(&source, &to, Taking::Rename)?;
-            Ok((source, destination))
+            let decision = self.decide(&source, &to, Taking::Rename)?;
+            Ok((source, decision))
         });
         let paths = StepPaths::between(path, &to);
-        let (source, destination) = match decided {
+        let (source, decision) = match decided {
             Ok(decided) => decided,
             Err(error) => {
                 let started = self.start_step(index, &step_ref, Some(path), None);
@@ -82,14 +88,18 @@ impl ExecutionState<'_> {
                 return Err(error);
             }
         };
-        let Some(destination) = destination else {
-            let started = self.start_step(index, &step_ref, Some(path), None);
-            self.skip_step(&started, paths);
-            self.progress.add_items(1);
-            return Ok(());
+        let destination = match decision {
+            Decision::Write(destination) => destination,
+            Decision::Skip(reason) => {
+                let started = self.start_step(index, &step_ref, Some(path), None);
+                self.skip_step(&started, paths, reason);
+                self.progress.add_items(1);
+                return Ok(());
+            }
         };
-        let is_folder = source.kind == EntryKind::Directory;
-        self.add_step(PreparedStep {
+        let goes_alone =
+            may_hold_items(&source) || destination.existing.as_ref().is_some_and(may_hold_items);
+        let step = PreparedStep {
             operation_index: index,
             step_ref,
             source,
@@ -102,41 +112,54 @@ impl ExecutionState<'_> {
             tally: Tally::default(),
             action: StepAction::Rename,
             removes_source: false,
-        })?;
-        // The paths below a folder change with it, so nothing may be decided about them before.
-        if is_folder {
-            return self.run_steps();
-        }
-        Ok(())
+        };
+        self.add_whole_step(step, goes_alone)
     }
 
     /// Deletes an item and everything below it, one item at a time so it can be cancelled and shows
     /// progress; links are removed, never followed. Permanent in v1. A missing item counts as done.
+    /// One that an earlier step did not take stays (`KeptSources`).
     /// `after_others`: a step of another kind ran before, and it must be recorded as ended before its
-    /// result may be deleted (a resumed job would look for it).
+    /// result may be deleted (a resumed job would look for it). Answers whether the delete was recorded
+    /// before it began, which stores the reports of the steps before too.
     pub(super) fn delete_item(
         &mut self,
         index: usize,
         path: &VfsPath,
         after_others: bool,
-    ) -> Result<(), DomainError> {
+    ) -> Result<bool, DomainError> {
         let step_ref = StepRef::new(index, &[]);
-        if after_others && let Ok(source) = self.stat(path) {
-            // A cancelled job ends below, before anything is deleted.
-            self.input.reporter.steps_intended(&[IntendedStep {
+        let paths = StepPaths::only_source(path);
+        // One that is gone already was deleted by an attempt that could not report it.
+        if self.kept.has(path) && !self.is_missing(path) && self.must_keep(path) {
+            let started = self.start_step(index, &step_ref, Some(path), None);
+            self.skip_step(&started, paths, SkipReason::Kept);
+            self.progress.add_items(1);
+            return Ok(false);
+        }
+        let source = after_others.then(|| self.stat(path).ok()).flatten();
+        if let Some(source) = &source {
+            let step = IntendedStep {
                 operation_index: index,
                 step_ref: step_ref.clone(),
                 source: path.clone(),
                 target: path.clone(),
-                intent: StepIntent::new(&source, None),
-            }]);
+                intent: StepIntent::new(source, None),
+            };
+            // A cancelled job ends below, before anything is deleted.
+            let reporter = self.input.reporter;
+            reporter.steps_intended(&[step], WhenCancelled::GiveUp);
         }
         let started = self.start_step(index, &step_ref, Some(path), None);
-        let paths = StepPaths::only_source(path);
         let deleted = self.delete_tree(path, None);
         deleted.inspect_err(|error| self.fail_step(&started, paths, error))?;
         self.record_done(&started, paths, 0);
-        Ok(())
+        Ok(source.is_some())
+    }
+
+    fn is_missing(&self, path: &VfsPath) -> bool {
+        let found = self.stat(path);
+        found.is_err_and(|error| error.code == DomainErrorCode::NotFound)
     }
 
     fn delete_tree(&mut self, path: &VfsPath, listed: Option<Entry>) -> Result<(), DomainError> {
@@ -173,7 +196,7 @@ impl ExecutionState<'_> {
         if let Some(Begun { target, intent }) = self.begun_before(&step_ref)
             && let Ok(written) = self.stat(target)
             && intent.has_landed(Some(&written), None)
-            && has_content(self, &written, content)?
+            && has_content(self.input, &written, content)?
         {
             let started = self.start_step(index, &step_ref, Some(path), None);
             self.progress.add_bytes(bytes);
@@ -182,11 +205,14 @@ impl ExecutionState<'_> {
         }
         // The time is set on the file too, so a resumed job recognises it.
         let file = new_file(path, Some(bytes), self.input.clock.now());
-        let Some(destination) = self.destination(&file, path, Taking::Content)? else {
-            let started = self.start_step(index, &step_ref, Some(path), None);
-            self.skip_step(&started, StepPaths::only_target(path));
-            self.progress.add_items(1);
-            return Ok(());
+        let destination = match self.decide(&file, path, Taking::Content)? {
+            Decision::Write(destination) => destination,
+            Decision::Skip(reason) => {
+                let started = self.start_step(index, &step_ref, Some(path), None);
+                self.skip_step(&started, StepPaths::only_target(path), reason);
+                self.progress.add_items(1);
+                return Ok(());
+            }
         };
         let target = &destination.to;
         self.intend(&[IntendedStep {

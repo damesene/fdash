@@ -9,8 +9,9 @@ use fdash_domain::{
     DomainError, Entry, IntendedStep, RootKey, StepIntent, StepRef, VfsPath, loose_name_key,
 };
 
-use super::execution_state::{ExecutionState, StartedStep, StepPaths};
+use super::execution_state::{ExecutionState, SkipReason, StartedStep, StepPaths};
 use super::item_steps::run_action;
+use super::types::WhenCancelled;
 
 /// How a step ran.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,8 +20,8 @@ pub(super) enum StepEnd {
     Renamed,
     /// A move then still has to remove its source.
     Copied,
-    /// The target cannot hold the item (the step has warned about it).
-    Skipped,
+    /// The target cannot hold the item (the step has warned about it), so it stays.
+    Kept,
 }
 
 /// Whether anything of a folder stayed in place: then its source must not be removed.
@@ -107,6 +108,12 @@ pub(super) struct StepWindow {
     touched: HashSet<String>,
 }
 
+impl StepWindow {
+    pub(super) fn is_waiting(&self) -> bool {
+        !self.steps.is_empty()
+    }
+}
+
 impl ExecutionState<'_> {
     pub(super) fn add_step(&mut self, step: PreparedStep) -> Result<(), DomainError> {
         let window = &mut self.window;
@@ -123,7 +130,7 @@ impl ExecutionState<'_> {
     /// Runs the waiting steps when one of them may change `path`, so a lookup sees the result. Call it
     /// for the source, and for the target once its name is final.
     pub(super) fn settle(&mut self, path: &VfsPath) -> Result<(), DomainError> {
-        if !self.window.steps.is_empty() && self.window.touched.contains(&touch_key(path)) {
+        if self.window.is_waiting() && self.window.touched.contains(&touch_key(path)) {
             return self.run_steps();
         }
         Ok(())
@@ -187,7 +194,7 @@ impl ExecutionState<'_> {
         let mut result = Ok(());
         for (step, started) in copied {
             let compared = match &step.action {
-                StepAction::Finish(copy) => Some(copy),
+                StepAction::Finish(copy) => Some((&step.source, copy)),
                 _ => None,
             };
             let removed = self.remove_copied_source(&step.source, &step.target.to, compared);
@@ -204,6 +211,7 @@ impl ExecutionState<'_> {
 
     /// Where the target held an item that looked like the source, finding one there after the source
     /// is gone would prove nothing: that the copy is made is recorded first, for the group at once.
+    /// After a cancel too, because the sources still go.
     fn record_copied(&self, copied: &[(PreparedStep, StartedStep)]) {
         let mut unproven: Vec<_> = copied
             .iter()
@@ -214,16 +222,16 @@ impl ExecutionState<'_> {
             step.intent.copied = true;
         }
         if !unproven.is_empty() {
-            // A cancelled job still finishes the copied files.
-            self.input.reporter.steps_intended(&unproven);
+            let reporter = self.input.reporter;
+            reporter.steps_intended(&unproven, WhenCancelled::WaitOn);
         }
     }
 
     fn end_step(&mut self, step: &PreparedStep, started: &StartedStep, end: StepEnd) {
         let bytes = match end {
-            StepEnd::Skipped => {
+            StepEnd::Kept => {
                 step.tally.set_partly();
-                self.skip_step(started, step.paths());
+                self.skip_step(started, step.paths(), SkipReason::Kept);
                 self.progress.add_items(1);
                 return;
             }

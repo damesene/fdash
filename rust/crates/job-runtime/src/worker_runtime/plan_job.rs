@@ -44,6 +44,7 @@ pub(super) fn run_plan_job(
             plan: &plan,
             roots: &**roots,
             recorded_steps,
+            continues: job.attempt > 1,
             signal: context.signal(),
             reporter: &**context,
             clock: context.clock(),

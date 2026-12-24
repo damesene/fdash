@@ -5,13 +5,15 @@ use std::sync::Arc;
 use fdash_application::ports::{ByteReader, BytesReader};
 use fdash_application::testing::test_path;
 use fdash_domain::{
-    ConflictPolicy, DomainError, DomainErrorCode, JobStepStatus, Operation, OutputKind,
-    PluginOperation,
+    ConflictPolicy, DomainError, DomainErrorCode, IntendedStep, JobStepStatus, Operation,
+    OutputKind, PluginOperation, RecordedOutcome,
 };
-use fdash_job_runtime::executor::{InputTotals, Mounts, OperationIo, PluginOperationRunner};
+use fdash_job_runtime::executor::{
+    InputTotals, Mounts, OperationIo, PluginOperationRunner, RecordedSteps,
+};
 use fdash_json::Json;
 
-use crate::support::{Env, PlanRun, RunOptions, copy, name, run_plan};
+use crate::support::{Env, PlanRun, RunOptions, copy, delete, name, names_in, run_plan, succeeded};
 
 /// Gives its text, then fails.
 #[derive(Debug)]
@@ -148,6 +150,100 @@ fn skips_existing_files_with_the_skip_policy() {
     assert!(run.succeeded(), "{:?}", run.outcome);
     assert_eq!(env.media.read_text("/out/a.txt").as_deref(), Some("old"));
     assert_eq!(run.steps[0].status, JobStepStatus::Skipped);
+}
+
+/// The plan that unpacks to a new folder and deletes the archive.
+fn unpack_and_delete() -> Vec<Operation> {
+    vec![operation("unpack", "/media/new"), delete("/media/in.zip")]
+}
+
+/// An archive unpacked to a new folder; the records are those of a job that ended there, or, without
+/// the reports, of one that was cut off before it told of its outputs.
+fn unpacked(are_reported: bool) -> (Env, RecordedSteps) {
+    let env = setup();
+    let unpack = operation("unpack", "/media/new");
+    let runner = FakeRunner::default();
+    let first = run(&env, unpack, ConflictPolicy::Ask, Some(&runner));
+    assert!(first.succeeded(), "{:?}", first.outcome);
+    if are_reported {
+        return (env, first.recorded);
+    }
+    let begun = |step: IntendedStep| {
+        let IntendedStep {
+            step_ref,
+            target,
+            intent,
+            ..
+        } = step;
+        (step_ref, RecordedOutcome::Started { target, intent })
+    };
+    (env, first.intended.into_iter().map(begun).collect())
+}
+
+fn go_on(env: &Env, policy: ConflictPolicy, recorded: RecordedSteps) -> PlanRun {
+    let options = RunOptions {
+        policy,
+        plugins: Some(&FakeRunner::default()),
+        recorded: Some(recorded),
+        ..RunOptions::default()
+    };
+    run_plan(env, unpack_and_delete(), options)
+}
+
+#[test]
+fn takes_outputs_put_in_place_without_a_report_as_done_when_the_plugin_writes_the_same() {
+    let (env, recorded) = unpacked(false);
+    let before = env.stat("/media/new/a.txt");
+    let run = go_on(&env, ConflictPolicy::Rename, recorded);
+    assert_eq!(run.outcome, succeeded(0, &[]));
+    assert_eq!(names_in(&*env.roots, "/media/new"), ["a.txt", "sub"]);
+    assert_eq!(env.stat("/media/new/a.txt").identity, before.identity);
+    assert!(!env.media.exists("/in.zip"));
+}
+
+#[test]
+fn meets_a_file_of_the_users_at_an_output_without_a_report_and_loses_nothing() {
+    for (policy, left, second, archive) in [
+        // The archive stays when one of its files was skipped.
+        (ConflictPolicy::Skip, "UU", None, Some("zip bytes")),
+        (ConflictPolicy::Rename, "UU", Some("aa"), None),
+        (ConflictPolicy::Overwrite, "aa", None, None),
+    ] {
+        let (env, recorded) = unpacked(false);
+        env.media.seed_file_at("/new/a.txt", "UU", 7_000);
+        let run = go_on(&env, policy, recorded);
+        assert!(run.succeeded(), "{:?}", run.outcome);
+        let text = |path| env.media.read_text(path);
+        assert_eq!(text("/new/a.txt").as_deref(), Some(left), "{policy:?}");
+        assert_eq!(text("/new/a (2).txt").as_deref(), second, "{policy:?}");
+        assert_eq!(text("/in.zip").as_deref(), archive, "{policy:?}");
+    }
+}
+
+#[test]
+fn writes_an_output_that_is_gone_again_before_what_it_was_made_from_is_deleted() {
+    let (env, recorded) = unpacked(true);
+    env.remove("/media/new/a.txt");
+    let run = go_on(&env, ConflictPolicy::Ask, recorded);
+    assert_eq!(run.outcome, succeeded(0, &[]));
+    assert_eq!(env.media.read_text("/new/a.txt").as_deref(), Some("aa"));
+    let refs: Vec<_> = run.ended().into_iter().map(|(step, _)| step).collect();
+    assert_eq!(refs, ["0:a.txt", "0:", "1:"]);
+    assert!(!env.media.exists("/in.zip"));
+}
+
+#[test]
+fn keeps_what_an_edited_output_was_made_from() {
+    let (env, recorded) = unpacked(true);
+    env.media.edit_file_at("/new/a.txt", "MY NOTES", 50_000);
+    let run = go_on(&env, ConflictPolicy::Ask, recorded);
+    assert!(run.succeeded(), "{:?}", run.outcome);
+    assert_eq!(run.skipped(), 1);
+    // The plugin does not run again: it would announce its files.
+    assert_eq!(run.partials, []);
+    let text = env.media.read_text("/new/a.txt");
+    assert_eq!(text.as_deref(), Some("MY NOTES"));
+    assert_eq!(env.media.read_text("/in.zip").as_deref(), Some("zip bytes"));
 }
 
 #[test]

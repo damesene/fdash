@@ -11,7 +11,9 @@ says where they are and what differs.
   `PooledVfs` (at most 16 calls of a root at once, each on a thread), a job directly.
 - **`fdash-job-runtime`, `src/executor/`** runs a plan. `remaining_of` (`resumed_step.rs`) is the one place that
   decides what is left of a step an earlier attempt began, `ended_before` (`earlier_attempts.rs`) the one
-  that accepts a step as ended.
+  that accepts a step as ended. A resumed or retried job (`ExecutionInput::continues`) first looks at its
+  finished steps again (`done_steps.rs`), follows what later steps did with them (`later_changes.rs`) and
+  keeps the sources that may be the last of their kind (`kept_sources.rs`).
 - **`fdash-job-runtime`, `src/worker_runtime/`** has the threads of a worker: one reads the link, one runs the
   job, one sends heartbeats.
 
@@ -39,6 +41,15 @@ A thread writes the messages of a link, so one that was sent may still wait when
 partial file a step is about to make and the steps about to begin are different: `Outbox::send`
 (`comes_before_the_disk`) returns only when they are in the pipe, where they outlive the worker. The job's
 own thread then writes what waits (`MessageQueue`), which is faster than waking the other one.
+
+A cancel ends every wait for the server except one: the group whose files are already copied still records
+that (`WhenCancelled::WaitOn`) before its sources go. That wait ends with the answer or with the link.
+
+## Plugin outputs
+
+A plugin writes an output in pieces, so it is not known before its end whether a file already at the target
+holds the same. `NewOutput` writes it under its partial name and compares then. The time of an output that
+names none is taken once, for its record and for the file.
 
 ## Limits
 
