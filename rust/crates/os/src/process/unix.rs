@@ -18,6 +18,8 @@ use super::{CHANNEL_VARIABLES, Channel, ChildSpec, ExitStatus, LinkEnds, Signal}
 
 /// The child's descriptors: the channel, bytes in, bytes out.
 const CHILD_FDS: [RawFd; 3] = [3, 4, 5];
+/// The first descriptor that is neither a standard stream nor part of the link.
+pub(super) const FIRST_FD_AFTER_LINK: libc::c_uint = 6;
 /// Above every descriptor the child is given, so that none is overwritten while they are put in place.
 const FIRST_FREE_FD: RawFd = 10;
 
@@ -217,8 +219,9 @@ impl FileActions {
             // SAFETY: the actions are initialised; the descriptor is open until the child has started.
             check(unsafe { libc::posix_spawn_file_actions_adddup2(all, pipe.as_raw_fd(), fd) })?;
         }
+        let first = libc::c_int::try_from(FIRST_FD_AFTER_LINK).map_err(io::Error::other)?;
         // SAFETY: the actions are initialised.
-        check(unsafe { libc::posix_spawn_file_actions_addclosefrom_np(all, 6) })?;
+        check(unsafe { libc::posix_spawn_file_actions_addclosefrom_np(all, first) })?;
         Ok(actions)
     }
 }

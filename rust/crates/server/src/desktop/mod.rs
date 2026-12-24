@@ -20,7 +20,7 @@ use fdash_contracts::{
     DesktopLinkCoreMessageFailed, DesktopLinkCoreMessageReady, LINK_STREAM_WINDOW_BYTES,
 };
 use fdash_json::WireText;
-use fdash_os::process::CHANNEL_FD_VARIABLE;
+use fdash_os::process::{CHANNEL_FD_VARIABLE, close_inherited_files};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
@@ -33,7 +33,7 @@ use crate::composition::{
 };
 use crate::environment::{Environment, Installation};
 use crate::static_files::WebApp;
-use crate::{EXIT_USAGE, fail};
+use crate::{EXIT_USAGE, fail, say};
 
 /// How long the last messages may take to reach the app before the process ends anyway.
 const EXIT_GRACE: Duration = Duration::from_secs(2);
@@ -43,6 +43,12 @@ const SHUTDOWN_LIMIT: Duration = Duration::from_secs(10);
 const FAILED_MAX_LENGTH: usize = 10_000;
 
 pub(crate) fn run_desktop(environment: &Environment) -> ExitCode {
+    if let Err(error) = close_inherited_files() {
+        // The core works with them; they only stay open as long as it runs.
+        say(&format!(
+            "The files of the app stay open in its core: {error}"
+        ));
+    }
     let channel = environment.get(CHANNEL_FD_VARIABLE);
     let limit = UnreadLimit::PerStream(LINK_STREAM_WINDOW_BYTES);
     let link =

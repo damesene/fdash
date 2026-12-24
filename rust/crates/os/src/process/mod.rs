@@ -17,7 +17,7 @@ use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use channel::{Channel, ChannelReader, MessageError};
-pub use open_files::raise_open_file_limit;
+pub use open_files::{close_inherited_files, raise_open_file_limit};
 pub use running::{RunningProcess, kill_process_group, resident_bytes, running_processes};
 
 #[cfg(unix)]
