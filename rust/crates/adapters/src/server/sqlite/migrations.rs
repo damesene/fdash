@@ -197,7 +197,8 @@ mod tests {
         connection.execute_batch(job).unwrap();
         connection.execute_batch(more).unwrap();
         connection.close().unwrap();
-        let jobs = SqliteJobRepository::new(Arc::new(open(&file).unwrap()));
+        let logger = Arc::new(fdash_application::testing::RecordingLogger::default());
+        let jobs = SqliteJobRepository::new(Arc::new(open(&file).unwrap()), logger);
         (folder, jobs)
     }
 

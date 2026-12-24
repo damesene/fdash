@@ -1,19 +1,21 @@
 //! Counterpart of `packages/adapters-node/src/persistence/sqlite/sqlite-job-repository.ts`.
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use fdash_application::plugins::ReportTable;
 use fdash_application::ports::{
-    JobListFilter, JobLogEntry, JobOwner, JobRepository, LeftFiles, LogLevel, RecordedStepPage,
+    JobListFilter, JobLogEntry, JobRepository, LeftFiles, LogLevel, Logger, RecordedStepPage,
     RecordedStepPageRequest,
 };
 use fdash_domain::{DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobStep};
 use fdash_json::WireText;
-use rusqlite::{OptionalExtension as _, params, params_from_iter};
+use rusqlite::{OptionalExtension as _, params};
 
 use super::database::{SqliteDatabase, SqliteError};
-use super::job_row::{find_job, integer, job_from_row, named, save_job};
+use super::job_list::{UnknownJob, known_kinds, list_jobs};
+use super::job_row::{find_job, integer, named, save_job};
 use super::left_files::{forget_left_files, read_left_files, save_left_files};
 use super::migrations::recorded_step;
 use super::report_codec::{report_from_column, report_to_column};
@@ -25,16 +27,33 @@ pub const MAX_LOG_LINES_PER_JOB: usize = 1000;
 
 /// Jobs, their steps and logs in SQLite (brief 10.3). JSON columns are versioned formats
 /// (ADR-0018): a job whose plan, draft or task cannot be decoded is still listed, marked
-/// `not_resumable` with the reason, so startup never stops on it. Rows are encoded and decoded on the
-/// thread of the database: a plan can have 50,000 operations.
+/// `not_resumable` with the reason, so startup never stops on it. One of a kind or status this build does
+/// not know is left out with a warning and stays as it is. Rows are encoded and decoded on the thread of
+/// the database: a plan can have 50,000 operations.
 #[derive(Debug)]
 pub struct SqliteJobRepository {
     database: Arc<SqliteDatabase>,
+    logger: Arc<dyn Logger>,
+    /// Ids of the unknown jobs that were logged: jobs are listed often.
+    warned: Mutex<HashSet<String>>,
 }
 
 impl SqliteJobRepository {
-    pub fn new(database: Arc<SqliteDatabase>) -> Self {
-        Self { database }
+    pub fn new(database: Arc<SqliteDatabase>, logger: Arc<dyn Logger>) -> Self {
+        Self {
+            database,
+            logger,
+            warned: Mutex::default(),
+        }
+    }
+
+    fn warn_once(&self, job: UnknownJob) {
+        let mut warned = self.warned.lock().unwrap_or_else(PoisonError::into_inner);
+        if warned.insert(job.id.clone()) {
+            let message = "A stored job that this version does not know is left out";
+            let fields = [("jobId", job.id.into()), ("reason", job.reason.into())];
+            self.logger.warn(message, fields);
+        }
     }
 
     /// Ended steps of a job in order (for the job details view and tests).
@@ -91,33 +110,17 @@ impl JobRepository for SqliteJobRepository {
     }
 
     async fn list(&self, filter: JobListFilter) -> Result<Vec<Job>, DomainError> {
-        let list = self.database.run(move |connection| {
-            let mut conditions = Vec::new();
-            let mut values: Vec<String> = Vec::new();
-            if let JobOwner::User(id) = &filter.owner {
-                conditions.push("owner_id = ?".to_owned());
-                values.push(id.to_string());
+        let list = self
+            .database
+            .run(move |connection| list_jobs(connection, &filter));
+        let mut jobs = Vec::new();
+        for row in list.await.map_err(unusable)? {
+            match row {
+                Ok(job) => jobs.push(job),
+                Err(unknown) => self.warn_once(unknown),
             }
-            if let Some(statuses) = &filter.statuses {
-                let places = vec!["?"; statuses.len()].join(", ");
-                conditions.push(format!("status IN ({places})"));
-                values.extend(statuses.iter().map(ToString::to_string));
-            }
-            let conditions = match conditions.as_slice() {
-                [] => String::new(),
-                some => format!("WHERE {}", some.join(" AND ")),
-            };
-            // Without a limit it is negative, which SQLite takes for none.
-            let limit = filter.limit.map_or(-1, |limit| integer(limit as u64));
-            let sql = format!(
-                "SELECT * FROM jobs {conditions} ORDER BY created_at DESC, id DESC LIMIT {limit}"
-            );
-            let mut select = connection.prepare(&sql)?;
-            let jobs =
-                select.query_map(params_from_iter(values), |row| Ok(job_from_row(row)?.job))?;
-            jobs.collect()
-        });
-        list.await.map_err(unusable)
+        }
+        Ok(jobs)
     }
 
     async fn save_steps(&self, job_id: &JobId, steps: &[JobStep]) -> Result<(), DomainError> {
@@ -298,11 +301,12 @@ impl JobRepository for SqliteJobRepository {
 
     async fn prune(&self, finished_before: i64) -> Result<usize, DomainError> {
         let prune = self.database.run(move |connection| {
-            connection.execute(
+            let kinds = known_kinds();
+            let sql = format!(
                 "DELETE FROM jobs WHERE status IN ('succeeded', 'failed', 'cancelled')
-                   AND finished_at < ?1",
-                [finished_before],
-            )
+                   AND kind IN ({kinds}) AND finished_at < ?1"
+            );
+            connection.execute(&sql, [finished_before])
         });
         prune.await.map_err(unusable)
     }

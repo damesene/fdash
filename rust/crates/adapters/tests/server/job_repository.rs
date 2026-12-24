@@ -107,6 +107,58 @@ fn it_is_never_stored_that_a_job_waits_for_the_startup_cleanup() {
     });
 }
 
+/// As a newer version may have stored it, before the user went back to this one.
+#[test]
+fn a_job_of_an_unknown_kind_or_status_is_left_out_with_a_warning_and_stays_as_it_is() {
+    run(async {
+        let db = JobDatabase::new();
+        for job in ["kind", "status", "known"] {
+            let job = finished(job, JobStatus::Failed, 5);
+            db.jobs.save(&job).await.unwrap();
+            let left = LeftFiles {
+                files: vec![path(&format!("/media/.fdash-partial-{}-1", job.id))],
+                job_id: job.id,
+            };
+            db.jobs.save_left_files(&left).await.unwrap();
+        }
+        db.execute("UPDATE jobs SET kind = 'later' WHERE id = 'kind'");
+        db.execute("UPDATE jobs SET status = 'later' WHERE id = 'status'");
+        let all = JobListFilter {
+            owner: JobOwner::All,
+            statuses: None,
+            limit: None,
+        };
+        let failed = JobListFilter {
+            statuses: Some(vec![JobStatus::Failed]),
+            ..all.clone()
+        };
+        for filter in [all.clone(), all, failed] {
+            let jobs = db.jobs.list(filter).await.unwrap();
+            let ids: Vec<_> = jobs.iter().map(|job| job.id.as_str()).collect();
+            assert_eq!(ids, ["known"]);
+        }
+        let warnings = db.logger.records.all().into_iter();
+        let mut named: Vec<_> = warnings
+            .map(|record| {
+                assert_eq!(record.level, LogLevel::Warn);
+                let text = |key| record.fields.get(key).unwrap().to_text();
+                (text("jobId"), text("reason"))
+            })
+            .collect();
+        named.sort();
+        let unknown = |id: &str| (format!("\"{id}\""), format!("\"unknown {id} 'later'\""));
+        assert_eq!(named, [unknown("kind"), unknown("status")]);
+
+        // Neither are its files somebody's leftovers, nor is it too old.
+        let left = db.jobs.left_files().await.unwrap();
+        let owners: Vec<_> = left.iter().map(|left| left.job_id.as_str()).collect();
+        assert_eq!(owners, ["known"]);
+        assert_eq!(db.jobs.prune(100).await.unwrap(), 1);
+        let rows: i64 = db.value("SELECT count(*) FROM jobs WHERE 'later' IN (kind, status)");
+        assert_eq!(rows, 2);
+    });
+}
+
 #[test]
 fn files_a_job_left_behind_are_kept_after_the_job_is_removed_until_they_are_forgotten() {
     run(async {
