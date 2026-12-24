@@ -1,21 +1,14 @@
-//! Counterpart of `apps/server/src/composition/start-core.ts`: the start of the server. Written by step I
-//! of rust-plan.md; until then the server says that it cannot serve.
-//!
-//! Notes for that step: `serve` (`http/serve.rs`) takes a `CoreApi`, built from `CoreApiParts`; response
-//! validation is on in debug builds and with `FDASH_VALIDATE_RESPONSES=1` (ADR-0040, point 7).
-//! `WorkerPoolOptions.synchronous_file_calls` comes from the setting `jobs.synchronousFileCalls`.
+//! Counterpart of `apps/server/src/composition` and `apps/server/src/main.ts`: the start of the core, and
+//! the server, which is the core with the HTTP and WebSocket transport.
 
-use std::process::ExitCode;
+mod core;
+mod event_bus;
+mod plugin_adapters;
+mod run_server;
+mod shutdown;
+mod start_core;
+mod stores;
+mod timers;
+mod workers;
 
-use crate::environment::{Environment, Installation};
-use crate::fail;
-
-pub(crate) fn run_server(environment: &Environment) -> ExitCode {
-    match environment.installation() {
-        Ok(Installation { version, .. }) => {
-            let reason = format!("fdash {version}: the Rust server is not ported yet");
-            fail(1, &reason)
-        }
-        Err(error) => fail(1, &format!("The installation cannot be found: {error}")),
-    }
-}
+pub(crate) use run_server::run_server;

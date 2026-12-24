@@ -27,6 +27,7 @@ url.workspace = true
 [dev-dependencies]
 fdash-application = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

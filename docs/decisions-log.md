@@ -799,3 +799,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-24: In Rust the reason of a missing file hint is a type of its own (`FileHintError`). Reason: Node answers `NOT_A_FILE` there, which is no error code of the domain.
 - 2026-12-24: The Rust core takes random bytes for keys and tokens from the crate `getrandom`. Reason: `uuid` brings it already, and the ring provider of `rustls`, the other source at hand, is deprecated.
 - 2026-12-24: An HTTP request of a plugin has a thread of its own in the Rust worker. Reason: on Windows, closing a connection does not wake a read that waits for it, and a name lookup cannot be interrupted anywhere, but a cancel has to end the wait at once.
+- 2026-12-24: The Rust server looks up `node` in `PATH` once at startup and hands the found file on as `FDASH_NODE`. Reason: a job worker starts plugin sandboxes, but inherits no environment and so has no `PATH`.
+- 2026-12-24: `FDASH_WORKER_ENTRY` names another worker for the Rust server too: a script runs with Node, anything else as it is. Reason: each server has to run with each worker, to tell which of the two has a fault.
