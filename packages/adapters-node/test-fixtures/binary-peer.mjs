@@ -42,18 +42,27 @@ transport.onStream((stream) => {
   );
 });
 
+let finishing = false;
+
 transport.onMessage(async (message) => {
-  if (message.type === "send") {
+  if (message.type === "send" || message.type === "sendAndExit") {
     const stream = transport.openStream();
     transport.send({ type: "sending", id: stream.id });
     for (let index = 0; index * CHUNK < message.bytes; index += 1) {
-      await stream.write(patternChunk(index));
+      await stream.write(patternChunk(index).subarray(0, message.bytes - index * CHUNK));
     }
     if (message.abort) stream.abort();
     else await stream.end();
+    if (message.type === "sendAndExit") {
+      // As a job that writes a download: the process ends once everything is written.
+      finishing = true;
+      transport.close();
+    }
     return;
   }
   transport.send({ type: "echo", message });
 });
-transport.onDisconnect(() => process.exit(0));
+transport.onDisconnect(() => {
+  if (!finishing) process.exit(0);
+});
 transport.send({ type: "ready" });

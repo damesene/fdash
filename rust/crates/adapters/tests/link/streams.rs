@@ -4,6 +4,7 @@ use bytes::Bytes;
 use fdash_application::ports::{
     ExitStatus, IncomingStream, KillSignal, OutgoingStream, StreamError,
 };
+use fdash_contracts::MAX_BUFFERED_BYTES;
 use fdash_json::Json;
 use futures_util::future::join3;
 
@@ -134,6 +135,28 @@ fn a_stream_that_is_dropped_does_not_hold_up_others() {
             child.send(&request);
             let mut second = child.stream().await;
             receive_all(&mut *second).await;
+        });
+    }
+}
+
+/// The link does not read on above 8 MiB that nobody has read, which must not cost the end of a stream whose
+/// sender has finished and gone: a download over a slow connection.
+#[test]
+fn a_reader_slower_than_the_peer_gets_the_end_of_a_finished_stream() {
+    // The last part fits into the pipe, so that the peer can end while nobody reads.
+    let bytes = usize::try_from(MAX_BUFFERED_BYTES).expect("a size") + SEGMENT / 2;
+    for program in peers() {
+        run(async {
+            let mut child = start(&spec(program));
+            child.of_type("ready").await;
+            child.send(&format!(r#"{{"type":"sendAndExit","bytes":{bytes}}}"#));
+            let mut stream = child.stream().await;
+            assert_eq!(child.exit().await, ExitStatus::Code(0));
+            let mut count = 0;
+            while let Some(part) = stream.next().await {
+                count += part.expect("the peer finished the stream").len();
+            }
+            assert_eq!(count, bytes);
         });
     }
 }

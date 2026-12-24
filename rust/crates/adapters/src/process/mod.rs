@@ -3,6 +3,7 @@
 mod child_environment;
 mod credited_link;
 mod incoming_streams;
+mod internal_message;
 mod node_program;
 mod orphan_workers;
 mod outgoing_stream;

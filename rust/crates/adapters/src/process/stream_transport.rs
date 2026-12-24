@@ -16,6 +16,7 @@ use fdash_os::process::{Channel, LinkEnds, PipeEnd};
 use tokio::sync::mpsc;
 
 use super::incoming_streams::{IncomingStreams, TooManyUnread, UnreadLimit};
+use super::internal_message::is_internal;
 use super::outgoing_stream::{ByteCommand, Outgoing};
 
 /// How long the incoming bytes of a peer that went away may take to end (see [`Shared::peer_gone`]).
@@ -165,6 +166,7 @@ impl StreamTransport {
 
     /// Reports the end of the peer's process, after what it sent before.
     pub(super) fn peer_exited(&self, status: fdash_application::ports::ExitStatus) {
+        self.shared.incoming.peer_gone();
         if !self
             .shared
             .wait(DRAIN_TIMEOUT, |state| state.phase == Phase::Disconnected)
@@ -238,10 +240,11 @@ impl Shared {
     /// The peer's messages have ended (it exited or closed the link). They and the bytes travel on
     /// independent pipes, so frames the peer wrote before it went may still be unread: the link ends
     /// only when the incoming bytes have ended too, and every stream that completed before still
-    /// completes. Nothing is sent any more. Bytes that do not end (a stream nobody reads holds them up)
-    /// end the link after [`DRAIN_TIMEOUT`].
+    /// completes. Nothing is sent any more. Bytes that do not end (something the peer started holds the pipe
+    /// open) end the link after [`DRAIN_TIMEOUT`].
     fn peer_gone(&self) {
         self.change(|state| state.phase = state.phase.max(Phase::PeerGone));
+        self.incoming.peer_gone();
         let _ended = self.bytes.send(ByteCommand::Close);
         self.wait(DRAIN_TIMEOUT, |state| {
             state.input_ended || state.phase == Phase::Disconnected
@@ -357,15 +360,4 @@ impl Shared {
         }
         true
     }
-}
-
-/// Whether Node's channel sent the message for itself, which its own receiver hides too.
-fn is_internal(message: &Json) -> bool {
-    let command = message.as_object().and_then(|object| object.get("cmd"));
-    let Some(Json::Text(command)) = command else {
-        return false;
-    };
-    command
-        .as_str()
-        .is_some_and(|command| command.starts_with("NODE_"))
 }

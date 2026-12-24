@@ -60,7 +60,9 @@ fn send_stream(link: &dyn MessageTransport, message: &Json) {
     let mut stream = link.open_stream();
     link.send(format!("{{\"type\":\"sending\",\"id\":{}}}", stream.id()));
     for index in 0..bytes.div_ceil(CHUNK) {
-        if stream.write_blocking(chunk(index)).is_err() {
+        let mut chunk = chunk(index);
+        chunk.truncate(bytes - index * CHUNK);
+        if stream.write_blocking(chunk).is_err() {
             return;
         }
     }
@@ -95,6 +97,13 @@ fn main() -> io::Result<ExitCode> {
     while let Some(event) = events.blocking_recv() {
         let link = Arc::clone(&link);
         match event {
+            LinkEvent::Message(message) if is_type(&message, "sendAndExit") => {
+                // As a job that writes a download.
+                send_stream(&*link, &message);
+                link.close();
+                let written = link.close_and_wait(Duration::from_secs(5));
+                return Ok(ExitCode::from(if written { 0 } else { 4 }));
+            }
             LinkEvent::Message(message) if is_type(&message, "send") => {
                 thread::spawn(move || send_stream(&*link, &message));
             }
