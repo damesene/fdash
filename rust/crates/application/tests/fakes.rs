@@ -9,6 +9,7 @@ mod fakes {
     pub(crate) mod files;
     pub(crate) mod files_more;
     pub(crate) mod mounts;
+    pub(crate) mod plugin_mounts;
     pub(crate) mod stores;
     pub(crate) mod transport;
 }

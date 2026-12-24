@@ -11,6 +11,7 @@ pub mod ports;
 mod questions;
 pub mod renditions;
 mod restart;
+mod restart_coordinator;
 mod settings;
 #[cfg(any(test, feature = "testing"))]
 #[expect(
@@ -31,6 +32,7 @@ pub use questions::{
 pub use restart::{
     RestartControl, RestartJobs, RestartMode, RestartState, RestartView, RunningJobsListener,
 };
+pub use restart_coordinator::{PendingChanges, RestartCoordinator, RestartCoordinatorDeps};
 pub use settings::{
     ActionBarOrder, DateFormat, HomeFolderChange, NewTabLocation, Revisioned, SizeFormat, Sort,
     SortDirection, SortKey, Theme, UserSettings, UserSettingsPatch, ViewMode,

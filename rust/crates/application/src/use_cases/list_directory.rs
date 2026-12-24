@@ -1,9 +1,8 @@
 //! Counterpart of `packages/application/src/use-cases/list-directory.ts`.
 
-use fdash_domain::{DirectoryListing, DomainError, UserIdentity, VfsPath};
+use fdash_domain::{DirectoryListing, DomainError, Entry, NameFilter, UserIdentity, VfsPath};
 
-use super::not_ported::not_ported;
-use crate::ports::CancelSignal;
+use crate::ports::{CancelSignal, ListOptions};
 
 #[derive(Debug, Clone, Default)]
 pub struct ListDirectoryOptions {
@@ -29,6 +28,33 @@ impl ListDirectory {
         dir: &VfsPath,
         options: ListDirectoryOptions,
     ) -> Result<DirectoryListing, DomainError> {
-        not_ported("ListDirectory", (&self.deps, identity, dir, options)).await
+        let provider = self.deps.readable_provider(identity, dir).await?;
+        let filter = options.filter.as_deref().map(NameFilter::new);
+        let matches = |entry: &Entry| {
+            let name = entry.path.name().map(ToString::to_string);
+            let filter = filter.as_ref();
+            filter.is_none_or(|filter| filter.matches(&name.unwrap_or_default()))
+        };
+        let keep = |entry: &Entry| (options.show_hidden || !entry.is_hidden) && matches(entry);
+        // With a filter `limit` counts matches, so the provider's pages have their own size.
+        let page_limit = options.limit.filter(|_| filter.is_none());
+        let is_enough =
+            |found: usize| filter.is_none() || options.limit.is_some_and(|wanted| found >= wanted);
+        let mut entries = Vec::new();
+        let mut cursor = options.cursor;
+        loop {
+            let page = ListOptions {
+                signal: options.signal.clone(),
+                cursor,
+                limit: page_limit,
+                ..ListOptions::default()
+            };
+            let page = provider.list(dir, page).await?;
+            entries.extend(page.entries.into_iter().filter(keep));
+            cursor = page.cursor;
+            if cursor.is_none() || is_enough(entries.len()) {
+                return Ok(DirectoryListing { entries, cursor });
+            }
+        }
     }
 }
