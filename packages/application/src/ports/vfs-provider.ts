@@ -33,6 +33,32 @@ export interface ByteRange {
   readonly end?: number;
 }
 
+/** Size, time and mode of a file as they were when the provider opened it. */
+export interface OpenedFile {
+  readonly size: number;
+  readonly mtimeMs: number;
+  /** Absent where the root has no POSIX permissions. */
+  readonly mode?: number;
+}
+
+/** The bytes of a file. */
+export interface OpenedContent extends ByteSource {
+  /**
+   * The file the bytes come from, where the provider knows it. An `Entry` looked up before may be
+   * older: a copy takes what it keeps of a file (size, time, mode) from here.
+   */
+  readonly opened?: OpenedFile;
+}
+
+/** Options of {@link VfsProvider.read}. */
+export interface ReadOptions {
+  /**
+   * The caller reads all of it now, so a provider may already read a small file while it opens it
+   * instead of opening it again.
+   */
+  readonly now?: boolean;
+}
+
 /** Options of {@link VfsProvider.list}. */
 export interface ListOptions {
   readonly signal?: CancellationSignal;
@@ -40,6 +66,8 @@ export interface ListOptions {
   readonly cursor?: string;
   /** Upper bound of entries per page; v1 providers may ignore it and return everything. */
   readonly limit?: number;
+  /** `false` when the caller does not need `Entry.childCount`, which costs a look into every folder. */
+  readonly childCounts?: boolean;
 }
 
 /**
@@ -115,7 +143,7 @@ export interface VfsProvider {
   folderLineage(dir: VfsPath): Promise<Result<readonly string[], DomainError>>;
 
   /** Reads a file, optionally a byte range. A directory fails with `VALIDATION_ERROR`. */
-  read(path: VfsPath, range?: ByteRange): Promise<Result<ByteSource, DomainError>>;
+  read(path: VfsPath, range?: ByteRange, options?: ReadOptions): Promise<Result<OpenedContent, DomainError>>;
 
   /** Free bytes on the root's volume, or `undefined` when the provider cannot tell. */
   freeSpace(): Promise<Result<number | undefined, DomainError>>;
@@ -126,7 +154,8 @@ export interface VfsProvider {
   /**
    * Writes a file from a stream. On failure no partially written target is left under `path`
    * (callers that need an atomic replace write to a partial file and `rename` it, brief 7.5). An
-   * error the storage reports only when the file is closed fails the write too.
+   * error the storage reports only when the file is closed fails the write too. `ALREADY_EXISTS` is
+   * answered before anything of `data` is read, so the same source can be written again.
    */
   write(path: VfsPath, data: ByteSource, options: WriteOptions): Promise<Result<void, DomainError>>;
 

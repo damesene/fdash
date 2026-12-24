@@ -22,7 +22,7 @@ import { PlanSchema } from "../plans.ts";
  * Messages between the server (supervisor side) and a job worker process over the IPC channel.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 10;
+export const WORKER_PROTOCOL_VERSION = 11;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -285,6 +285,8 @@ export const SupervisorToWorkerSchema = z.discriminatedUnion("type", [
     protocolVersion: z.literal(WORKER_PROTOCOL_VERSION),
     job: WorkerJobSchema,
     heartbeatIntervalMs: z.int().positive(),
+    /** Whether the worker may call local filesystems synchronously (`jobs.synchronousFileCalls`). */
+    synchronousFileCalls: z.boolean(),
   }),
   z.object({ type: z.literal("cancel"), reason: z.string() }),
   /** The next page of recorded steps, the answer to `nextRecordedSteps` (F-07). */

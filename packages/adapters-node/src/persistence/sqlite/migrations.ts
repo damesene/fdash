@@ -1,5 +1,9 @@
 import type { SqliteDatabase } from "./sqlite-database.ts";
 
+/** Steps a resumed or retried job is told about, as the index `job_steps_recorded` holds them. */
+export const RECORDED_STEP_SQL =
+  "(status IN ('started', 'done', 'skipped') OR (status = 'failed' AND intent_json IS NOT NULL))";
+
 /**
  * Numbered schema migrations of `fdash.db` (brief 10.3, ADR-0018), applied in order at startup.
  * `MIGRATIONS[n]` takes the schema from version `n` to `n + 1`; `schema_meta` holds the version.
@@ -83,6 +87,16 @@ export const MIGRATIONS: readonly string[] = [
    DROP INDEX job_steps_completed;
    CREATE INDEX job_steps_recorded ON job_steps (job_id, ref)
      WHERE status IN ('started', 'done', 'skipped');`,
+  // 7 -> 8: a step that failed keeps its `intent_json`, so a retry can prove what it did before.
+  `DROP INDEX job_steps_recorded;
+   CREATE INDEX job_steps_recorded ON job_steps (job_id, ref) WHERE ${RECORDED_STEP_SQL};`,
+  // 8 -> 9: temporary files of ended jobs that could not be removed yet. They outlive their job, so
+  // the table does not refer to it.
+  `CREATE TABLE job_left_files (
+     job_id TEXT NOT NULL,
+     path TEXT NOT NULL,
+     PRIMARY KEY (job_id, path)
+   );`,
 ];
 
 /** SQL rewriting a step path column from `rootId:/rest` to `/rootId/rest`; other values stay. */

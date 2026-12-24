@@ -12,6 +12,7 @@ import {
   stepRef,
   type VfsPath,
 } from "@fdash-app/domain";
+import { makeTemporary } from "./temporary-file.ts";
 
 /** What the markers need from the execution: lookups, providers and names for temporary files. */
 export interface FolderMarkersHost {
@@ -138,9 +139,9 @@ export class FolderMarkers {
     const path = this.#host.temporaryIn(ref, folder, standing.names.get(relative.length));
     const provider = this.#host.provider(path);
     if (!provider.ok) return provider;
-    // One of the same name may survive from a killed earlier attempt.
-    await provider.value.remove(path, { recursive: false });
-    const made = await provider.value.write(path, nothing(), { overwrite: false });
+    const made = await makeTemporary(provider.value, path, () =>
+      provider.value.write(path, nothing(), { overwrite: false }),
+    );
     if (!made.ok) return made;
     if (path.name !== undefined) standing.names.set(relative.length, path.name);
     standing.paths.push(path);

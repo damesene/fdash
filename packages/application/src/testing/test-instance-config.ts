@@ -12,6 +12,7 @@ export function testInstanceConfig(overrides: Partial<InstanceConfig> = {}): Ins
       cancelGraceSeconds: 5,
       heartbeatTimeoutSeconds: 15,
       verifyCrossDeviceMoveWithChecksum: false,
+      synchronousFileCalls: true,
       maxWriteFileBytes: 1024 * 1024,
     },
     plans: { ttlMinutes: 30, maxPerUser: 50, maxTotalMegabytes: 50 },

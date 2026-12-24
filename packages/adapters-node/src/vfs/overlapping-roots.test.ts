@@ -12,11 +12,12 @@ import { join } from "node:path";
 import { testPath as p } from "@fdash-app/application/testing";
 import { unwrap } from "@fdash-app/domain";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FILE_CALLS } from "../test-support/file-calls.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 import { LocalRootRegistry } from "./local-root-registry.ts";
 
 /** Two roots where one shows a folder of the other, so every file below it has two paths. */
-describe("LocalRootRegistry with overlapping roots", () => {
+describe.each(FILE_CALLS)("LocalRootRegistry with overlapping roots ($calls calls)", ({ fs }) => {
   let temp: TempDir;
   let media: string;
   let roots: LocalRootRegistry;
@@ -26,10 +27,15 @@ describe("LocalRootRegistry with overlapping roots", () => {
     media = join(temp.path, "media");
     mkdirSync(join(media, "sub"), { recursive: true });
     writeFileSync(join(media, "a.txt"), "content");
-    roots = await LocalRootRegistry.open([
-      { id: "all", path: temp.path, writable: true },
-      { id: "media", path: media, writable: true },
-    ]);
+    roots = new LocalRootRegistry(
+      [
+        { id: "all", path: temp.path, writable: true },
+        { id: "media", path: media, writable: true },
+      ],
+      process.platform,
+      undefined,
+      fs,
+    );
   });
 
   afterEach(async () => {

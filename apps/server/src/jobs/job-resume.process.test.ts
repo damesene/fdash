@@ -4,8 +4,11 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  statSync,
   unlinkSync,
+  utimesSync,
   watch,
   writeFileSync,
 } from "node:fs";
@@ -39,6 +42,7 @@ import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
  * real folders: a step the job did is found again by what it recorded before it, never done twice
  * and never guessed.
  */
+const DISK_FIXTURE = new URL("../../../worker/src/test-support/disk-fixture.ts", import.meta.url).href;
 const SERVER_FIXTURE = fileURLToPath(new URL("../test-support/isolation-plan-server.ts", import.meta.url));
 
 describe("a job cut off in the middle", () => {
@@ -77,11 +81,11 @@ describe("a job cut off in the middle", () => {
     });
   }
 
-  const eachFile = (type: "copy" | "move", count: number): Operation[] =>
+  const eachFile = (type: "copy" | "move", count: number, to = "/media/out"): Operation[] =>
     Array.from({ length: count }, (_, index) => ({
       type,
       from: p(`/media/in/${nameOf(index)}`),
-      to: p(`/media/out/${nameOf(index)}`),
+      to: p(`${to}/${nameOf(index)}`),
     }));
 
   /** Resolves when `folder` holds at least `count` finished items. */
@@ -133,8 +137,12 @@ describe("a job cut off in the middle", () => {
     }
   }
 
-  async function start(): Promise<IsolationCore> {
-    isolated = await createIsolationCore(dir.path, { extraRoots: ["other"] });
+  async function start(
+    synchronousFileCalls = true,
+    workerArgs: readonly string[] = [],
+  ): Promise<IsolationCore> {
+    const options = { extraRoots: ["other"], synchronousFileCalls, workerArgs };
+    isolated = await createIsolationCore(dir.path, options);
     return isolated;
   }
 
@@ -175,31 +183,87 @@ describe("a job cut off in the middle", () => {
     expect(ended.job.error?.code).toBe("NOT_FOUND");
   }, 60_000);
 
-  it("retries moves after the worker was killed", async () => {
-    seed(2000);
-    const { core } = await start();
-    const reached = untilHolds(out, 500);
-    const job = createPlanJob({
-      id: "job-crashed" as JobId,
-      ownerId: OWNER_IDENTITY.id,
-      plan: planOf(eachFile("move", 2000), "ask"),
-      now: Date.now(),
-    });
-    unwrap(await core.coordinator.submit(job));
-    await untilStatus(core, job.id, ["running"]);
-    const pid = (await findWorkerOrphans(WORKER_ENTRY, WORKER_JOB_ARG, new Set([job.id])))[0];
-    await reached;
-    if (pid !== undefined) killProcessGroup(pid);
-    const crashed = await untilStatus(core, job.id, ["failed", "succeeded"]);
-    // On a machine so fast that the job ended first there is nothing to retry.
-    if (crashed.job.status === "failed") {
+  it.each([
+    { synchronous: true, devices: "one device" },
+    { synchronous: false, devices: "one device" },
+    { synchronous: true, devices: "two devices" },
+    { synchronous: false, devices: "two devices" },
+  ])(
+    "retries moves on $devices after the worker was killed (synchronous: $synchronous)",
+    async (mode) => {
+      const apart = mode.devices === "two devices";
+      const target = apart ? join(dir.path, "other") : out;
+      seed(2000);
+      const query = new URLSearchParams({ apart: realpathSync.native(target) });
+      const { core } = await start(mode.synchronous, apart ? ["--import", `${DISK_FIXTURE}?${query}`] : []);
+      // In the middle of a group: across devices its files are copied, and their sources still there.
+      const reached = untilHolds(target, 500);
+      const job = createPlanJob({
+        id: "job-crashed" as JobId,
+        ownerId: OWNER_IDENTITY.id,
+        plan: planOf(eachFile("move", 2000, apart ? "/other" : "/media/out"), "ask"),
+        now: Date.now(),
+      });
+      unwrap(await core.coordinator.submit(job));
+      await untilStatus(core, job.id, ["running"]);
+      const pid = (await findWorkerOrphans(WORKER_ENTRY, WORKER_JOB_ARG, new Set([job.id])))[0];
+      await reached;
+      if (pid !== undefined) killProcessGroup(pid);
+      const crashed = await untilStatus(core, job.id, ["failed", "succeeded"]);
+      // On a machine so fast that the job ended first there is nothing to retry.
+      if (crashed.job.status === "failed") {
+        const retried = unwrap(await core.useCases.retryJob.execute(OWNER_IDENTITY, job.id));
+        const ended = await untilStatus(core, retried.job.id, ["succeeded", "failed"], 30_000);
+        expect(ended.job.error).toBeUndefined();
+        expect(ended.job.result?.itemsSkipped).toBeUndefined();
+      }
+      expect(readdirSync(source)).toEqual([]);
+      expectAllAt(target, 2000);
+    },
+    60_000,
+  );
+
+  it.each(["skip", "overwrite"] as const)(
+    "keeps every moved file when the user replaced copies before a retry with %s",
+    async (policy) => {
+      seed(2000);
+      const other = join(dir.path, "other");
+      const query = new URLSearchParams({ apart: realpathSync.native(other) });
+      const { core } = await start(true, ["--import", `${DISK_FIXTURE}?${query}`]);
+      const reached = untilHolds(other, 500);
+      const plan = planOf(eachFile("move", 2000, "/other"), policy);
+      const job = createPlanJob({
+        id: "job-crashed" as JobId,
+        ownerId: OWNER_IDENTITY.id,
+        plan,
+        now: Date.now(),
+      });
+      unwrap(await core.coordinator.submit(job));
+      await untilStatus(core, job.id, ["running"]);
+      const pid = (await findWorkerOrphans(WORKER_ENTRY, WORKER_JOB_ARG, new Set([job.id])))[0];
+      await reached;
+      if (pid !== undefined) killProcessGroup(pid);
+      const crashed = await untilStatus(core, job.id, ["failed", "succeeded"]);
+      if (crashed.job.status !== "failed") return;
+      // The files of the group that was cut off: copied, and still at their sources.
+      const both = readdirSync(source).filter((name) => existsSync(join(other, name)));
+      for (const name of both) {
+        const { size, mtimeMs } = statSync(join(source, name));
+        writeFileSync(join(other, name), "U".repeat(size));
+        utimesSync(join(other, name), mtimeMs / 1000, mtimeMs / 1000);
+      }
       const retried = unwrap(await core.useCases.retryJob.execute(OWNER_IDENTITY, job.id));
       const ended = await untilStatus(core, retried.job.id, ["succeeded", "failed"], 30_000);
       expect(ended.job.error).toBeUndefined();
-    }
-    expect(readdirSync(source)).toEqual([]);
-    expectAllAt(out, 2000);
-  }, 60_000);
+      expect(ended.job.result?.itemsSkipped ?? 0).toBe(policy === "skip" ? both.length : 0);
+      expect(readdirSync(source)).toEqual(policy === "skip" ? both : []);
+      for (let index = 0; index < 2000; index += 1) {
+        const kept = join(policy === "skip" && both.includes(nameOf(index)) ? source : other, nameOf(index));
+        expect(readFileSync(kept, "utf8")).toBe(`content of ${index}`);
+      }
+    },
+    60_000,
+  );
 
   it("resumes moves stopped by a controlled restart", async () => {
     seed(2000);

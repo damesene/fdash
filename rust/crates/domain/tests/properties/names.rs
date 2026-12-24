@@ -59,7 +59,7 @@ proptest! {
         name in any_name(),
         charset in prop::sample::select(NameCharset::ALL),
         requires_utf8: bool,
-        max_length in 8_usize..=255,
+        max_length in prop_oneof![1_usize..=24, 25_usize..=255],
     ) {
         let rules = NameRules { charset, requires_utf8, max_length };
         let suggested = safe_name(&name, &rules);

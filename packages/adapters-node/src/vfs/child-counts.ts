@@ -88,7 +88,7 @@ export async function countDirectChildren(
 
 async function countOne(dir: Buffer, inTime: () => boolean): Promise<number | undefined> {
   try {
-    const before = await lstat(dir);
+    const before = await lstat(dir, { bigint: true });
     if (!before.isDirectory()) return undefined;
     let count = 0;
     const handle = await opendir(dir);
@@ -100,7 +100,7 @@ async function countOne(dir: Buffer, inTime: () => boolean): Promise<number | un
     } finally {
       await handle.close();
     }
-    const after = await lstat(dir);
+    const after = await lstat(dir, { bigint: true });
     return after.isDirectory() && after.ino === before.ino && after.dev === before.dev ? count : undefined;
   } catch {
     return undefined; // Permission denied, vanished or swapped: the count is simply unknown.

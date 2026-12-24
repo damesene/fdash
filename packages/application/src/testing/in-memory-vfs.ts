@@ -19,6 +19,7 @@ import {
   ByteSourceError,
   type Confinement,
   type ListOptions,
+  type OpenedContent,
   type VfsProvider,
   type WriteOptions,
 } from "../ports/vfs-provider.ts";
@@ -222,7 +223,7 @@ export class InMemoryVfs implements VfsProvider {
     return ok(lineage);
   }
 
-  async read(path: VfsPath, range?: ByteRange): Promise<Result<ByteSource, DomainError>> {
+  async read(path: VfsPath, range?: ByteRange): Promise<Result<OpenedContent, DomainError>> {
     const node = this.#resolve(path);
     if (!node.ok) {
       return node;
@@ -230,13 +231,15 @@ export class InMemoryVfs implements VfsProvider {
     if (node.value.kind !== "file") {
       return err(domainError("VALIDATION_ERROR", "Cannot read a directory", { path: path.toString() }));
     }
-    const content = node.value.content;
+    const { content, mtimeMs, mode } = node.value;
+    const opened = { size: content.byteLength, mtimeMs, ...(mode === undefined ? {} : { mode }) };
     const start = Math.min(range?.start ?? 0, content.byteLength);
     const end = Math.min(range?.end ?? content.byteLength, content.byteLength);
     const slice = content.slice(start, Math.max(start, end));
     // Like a real provider: a range past the end of the file fails when read (it shrank).
-    if (range?.end !== undefined && range.end > content.byteLength) return ok(shrank(slice));
-    return ok(chunks(slice));
+    if (range?.end !== undefined && range.end > content.byteLength)
+      return ok(Object.assign(shrank(slice), { opened }));
+    return ok(Object.assign(chunks(slice), { opened }));
   }
 
   async freeSpace(): Promise<Result<number | undefined, DomainError>> {

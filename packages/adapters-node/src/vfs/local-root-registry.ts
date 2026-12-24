@@ -16,9 +16,10 @@ import {
   VfsPath,
 } from "@fdash-app/domain";
 import { equalButForCase, type LocatedItem, relateEntries } from "./entry-relation.ts";
+import { ASYNC_FS, type FsCalls } from "./fs-calls.ts";
 import { fsError } from "./fs-error.ts";
-import { lstatExact } from "./item-identity.ts";
 import { LocalVfsProvider } from "./local-vfs-provider.ts";
+import { lstatOrUndefined } from "./lstat-or-undefined.ts";
 import { defaultNameRules, type ProbedNameRules, probeNameRules } from "./probe-name-rules.ts";
 import { renameLocated } from "./rename-located.ts";
 
@@ -41,6 +42,7 @@ export class LocalRootRegistry implements RootRegistry {
   readonly #providers = new Map<RootId, LocalVfsProvider>();
   readonly #osPaths = new Map<RootId, string>();
   readonly #platform: NodeJS.Platform;
+  readonly #fsFor: (rootId: string) => FsCalls;
 
   /** Builds the registry with capabilities probed on disk. */
   static async open(
@@ -57,13 +59,16 @@ export class LocalRootRegistry implements RootRegistry {
     return new LocalRootRegistry(roots, platform, probed);
   }
 
+  /** `fsFor` makes the calls of one root to the operating system (`FsCalls`). */
   constructor(
     roots: readonly RootConfig[],
     platform: NodeJS.Platform = process.platform,
     probed: ReadonlyMap<string, ProbedCapabilities> = new Map(),
+    fsFor: (rootId: string) => FsCalls = () => ASYNC_FS,
   ) {
     const posix = platform !== "win32";
     this.#platform = platform;
+    this.#fsFor = fsFor;
     this.#roots = roots.map((root) => {
       const id = parseRootId(root.id);
       if (!id.ok) {
@@ -108,6 +113,7 @@ export class LocalRootRegistry implements RootRegistry {
       osPath,
       capabilities: root.capabilities,
       platform: this.#platform,
+      fs: this.#fsFor(id),
     });
     this.#providers.set(id, provider);
     return ok(provider);
@@ -126,9 +132,10 @@ export class LocalRootRegistry implements RootRegistry {
     if (a.mount !== undefined || b.mount !== undefined) return false;
     const first = this.#osPaths.get(a.rootId);
     const second = this.#osPaths.get(b.rootId);
-    if (first === undefined || second === undefined) return false;
+    const fs = this.#local(a.rootId)?.fs;
+    if (first === undefined || second === undefined || fs === undefined) return false;
     try {
-      const [x, y] = await Promise.all([stat(first), stat(second)]);
+      const [x, y] = await Promise.all([fs.stat(first), fs.stat(second)]);
       return x.dev === y.dev;
     } catch {
       return false;
@@ -137,18 +144,20 @@ export class LocalRootRegistry implements RootRegistry {
 
   async sameEntry(a: VfsPath, b: VfsPath): Promise<Result<boolean, DomainError>> {
     const items: LocatedItem[] = [];
+    let fs = ASYNC_FS;
     for (const path of [a, b]) {
       const provider = path.mount === undefined ? this.#local(path.rootId) : undefined;
       if (provider === undefined) return ok(false);
+      fs = provider.fs;
       const at = await provider.locate(path);
       if (!at.ok) return at;
-      const stats = await lstatExact(at.value.full);
+      const stats = await lstatOrUndefined(provider.fs, at.value.full);
       if (stats === undefined) return err(domainError("NOT_FOUND", "Not found", { path: path.toString() }));
       items.push({ at: at.value, stats });
     }
     const [first, second] = items;
     if (first === undefined || second === undefined) return ok(false);
-    const relation = await relateEntries(first, second);
+    const relation = await relateEntries(fs, first, second);
     if (!relation.ok) return err(fsError(relation.error, b.toString()));
     // Two links of one file in one folder, and no entry named exactly like the second: names that
     // differ only in case are then one entry on a volume that ignores case.
@@ -191,7 +200,7 @@ export class LocalRootRegistry implements RootRegistry {
     if (!located.ok) return located;
     const destination = await target.locate(to);
     if (!destination.ok) return destination;
-    return renameLocated(from, located.value, to, destination.value, options.overwrite);
+    return renameLocated(source.fs, from, located.value, to, destination.value, options.overwrite);
   }
 
   #local(id: RootId): LocalVfsProvider | undefined {
@@ -230,8 +239,8 @@ export async function probeWritableRoot(osPath: string): Promise<ProbedCapabilit
     const file = join(dir, "probe-a");
     await writeFile(file, "");
     try {
-      const original = await lstat(file);
-      const other = await lstat(join(dir, "PROBE-A")).catch(() => undefined);
+      const original = await lstat(file, { bigint: true });
+      const other = await lstat(join(dir, "PROBE-A"), { bigint: true }).catch(() => undefined);
       result.caseSensitive = !(
         other !== undefined &&
         other.ino === original.ino &&
@@ -281,9 +290,9 @@ export async function probeCaseSensitivity(osPath: string): Promise<boolean | un
       // Only simple one-to-one case pairs decide (`ß` becomes `SS`, which proves nothing).
       if (swapped === name || swapped.length !== name.length || swapCase(swapped) !== name) continue;
       if (names.includes(swapped)) continue;
-      const original = await lstat(join(real, name));
+      const original = await lstat(join(real, name), { bigint: true });
       try {
-        const other = await lstat(join(real, swapped));
+        const other = await lstat(join(real, swapped), { bigint: true });
         return !(other.ino === original.ino && other.dev === original.dev);
       } catch (error) {
         if ((error as { code?: unknown }).code === "ENOENT") return true;
