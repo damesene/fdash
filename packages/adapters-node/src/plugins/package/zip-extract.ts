@@ -2,7 +2,16 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { crc32, inflateRaw } from "node:zlib";
-import { type DomainError, domainError, err, ok, type Result } from "@fdash-app/domain";
+import {
+  type DomainError,
+  domainError,
+  err,
+  type NameRules,
+  nameProblem,
+  ok,
+  parseEntryName,
+  type Result,
+} from "@fdash-app/domain";
 
 const inflate = promisify(inflateRaw);
 
@@ -24,6 +33,7 @@ const METHOD_STORED = 0;
 const METHOD_DEFLATED = 8;
 const S_IFMT = 0o170000;
 const S_IFLNK = 0o120000;
+const WINDOWS_NAMES: NameRules = { charset: "windows", requiresUtf8: true, maxLength: 255 };
 
 interface ZipEntry {
   readonly segments: readonly string[];
@@ -41,7 +51,7 @@ const invalid = (message: string, details?: Record<string, unknown>) =>
 /**
  * Unpacks a plugin package (a zip, brief 8.2) into the empty folder `target`. Plugin packages are
  * small, so the archive is read whole; every entry is checked before anything is written: no
- * absolute or `..` paths, no links, no encryption, no Zip64, at most `limits` entries and bytes.
+ * absolute or `..` paths, no names Windows cannot store, no links, no encryption, no Zip64, at most `limits` entries and bytes.
  * Each file's size and CRC-32 are verified while it is written; a failure leaves a partly written
  * `target` that the caller removes.
  */
@@ -92,6 +102,7 @@ function readCentralDirectory(data: Buffer, limits: ZipLimits): Result<readonly 
     if ((mode & S_IFMT) === S_IFLNK) return invalid("links are not allowed", { name });
     const segments = name === undefined ? undefined : safeSegments(name);
     if (segments === undefined) return invalid("an entry name is not a safe relative path", { name });
+    if (!segments.every(isPortable)) return invalid("an entry name cannot be stored on Windows", { name });
     // Compared case-folded: names that differ only in case are one file on a case-insensitive
     // filesystem (M5-24).
     const key = segments.join("/").toLowerCase();
@@ -142,6 +153,15 @@ function safeSegments(name: string): readonly string[] | undefined {
   return segments.every((segment) => segment.length > 0 && segment !== "." && segment !== "..")
     ? segments
     : undefined;
+}
+
+/**
+ * Whether every system stores the name as it is given. A plugin must run on each, and Windows would
+ * drop a dot or space at the end without a word and write `NUL` to nowhere.
+ */
+function isPortable(name: string): boolean {
+  const parsed = parseEntryName(name);
+  return parsed.ok && nameProblem(parsed.value, WINDOWS_NAMES) === undefined;
 }
 
 async function entryContent(data: Buffer, entry: ZipEntry): Promise<Result<Buffer, DomainError>> {

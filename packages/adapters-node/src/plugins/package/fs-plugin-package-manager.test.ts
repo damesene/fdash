@@ -3,12 +3,15 @@ import { join } from "node:path";
 import type { PluginPackageUpload } from "@fdash-app/application";
 import { FakeClock, RecordingLogger } from "@fdash-app/application/testing";
 import { unwrap } from "@fdash-app/domain";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as renaming from "../../system/rename-with-retry.ts";
 import { createTempDir, type TempDir } from "../../test-support/temp-dir.ts";
 import { type TestZipEntry, testZip } from "../../test-support/zip-writer.ts";
 import { FsPluginDiscovery } from "../fs-plugin-discovery.ts";
 import { FsPluginPackageManager } from "./fs-plugin-package-manager.ts";
 import { PLUGIN_PACKAGE_LIMITS } from "./package-staging.ts";
+
+vi.mock("../../system/rename-with-retry.ts", { spy: true });
 
 const temps: TempDir[] = [];
 
@@ -94,6 +97,28 @@ describe("FsPluginPackageManager", () => {
     expect(unwrap(await manager.listPending())).toEqual([]);
     expect((await readdir(join(config, "plugins"))).sort()).toEqual([".pending", "movies"]);
     expect(await readdir(join(config, "plugins", ".pending"))).toEqual([]);
+  });
+
+  // The second confirmation comes when the first has moved the package, which is held up until the
+  // second has ended or is seen to wait for it.
+  it("of two confirmations at once stages the package for one and finds nothing for the other", async () => {
+    const { manager } = await setup();
+    const { token } = unwrap(
+      await manager.stageInstall(pkg([{ name: "manifest.json", content: manifest("movies", "1.0.0") }])),
+    );
+    const actual = await vi.importActual<typeof renaming>("../../system/rename-with-retry.ts");
+    let second: ReturnType<typeof manager.commit> | undefined;
+    vi.mocked(renaming.renameWithRetry).mockImplementationOnce(async (from, to) => {
+      await actual.renameWithRetry(from, to);
+      second = manager.commit(token);
+      // Only a wrong order ends it before this limit; the right one is right without waiting.
+      await Promise.race([second, new Promise((resolve) => setTimeout(resolve, 100))]);
+    });
+    const first = await manager.commit(token);
+    expect(first.ok).toBe(true);
+    const other = await second;
+    expect(other?.ok === false ? other.error.code : other).toBe("NOT_FOUND");
+    expect(unwrap(await manager.listPending()).map((change) => change.pluginId)).toEqual(["movies"]);
   });
 
   it("upgrades an installed plugin, replacing its version folder", async () => {
