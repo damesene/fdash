@@ -31,7 +31,7 @@ use fdash_domain::VfsPath;
 pub use self::core::TestCore;
 pub use archive_factory::FakeArchiveFactory;
 pub use clock::{FakeClock, SequentialIds};
-pub use identity::{FakeIdentityProvider, FixedAccessPolicy};
+pub use identity::{FakeIdentityProvider, FixedAccessPolicy, HeldIdentityProvider};
 pub use job_repository::{InMemoryJobRepository, recorded_steps_of};
 pub use job_scheduler::FakeJobScheduler;
 pub use package_manager::InMemoryPluginPackageManager;

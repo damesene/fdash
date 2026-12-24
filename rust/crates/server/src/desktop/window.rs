@@ -27,8 +27,15 @@ pub(super) enum Heard {
     Text(WireText),
     /// A long text.
     Stream(Announced),
-    /// The core ended this event connection.
+    /// The core ended the event connection of this name, which may be a new one by now.
     Ended(WireText),
+}
+
+/// An event connection the window has not closed. Dropping it ends its session.
+#[derive(Debug)]
+struct OpenEvents {
+    session: EventSession,
+    sink: Arc<WindowEvents>,
 }
 
 /// Serves JSON routes by name through the core API, and event connections that speak the WebSocket
@@ -62,7 +69,7 @@ impl Window {
                         Some(LongText::TooLong(beginning)) => self.refuse_long(&beginning),
                         None => {}
                     },
-                    Some(Heard::Ended(id)) => drop(sessions.remove(&id)),
+                    Some(Heard::Ended(id)) => forget_ended(&id, &mut sessions),
                     None => return,
                 },
                 Some(_) = calls.join_next() => {}
@@ -73,7 +80,7 @@ impl Window {
     async fn receive(
         &self,
         text: &WireText,
-        sessions: &mut HashMap<WireText, EventSession>,
+        sessions: &mut HashMap<WireText, OpenEvents>,
         calls: &mut JoinSet<()>,
     ) {
         let json = text.as_str().and_then(|text| Json::parse(text).ok());
@@ -91,8 +98,8 @@ impl Window {
                 self.open_events(open.id, sessions).await;
             }
             Some(DesktopClientMessage::EventsSend(sent)) => {
-                if let Some(session) = sessions.get(&sent.id) {
-                    session.receive(sent.text.as_str());
+                if let Some(open) = sessions.get(&sent.id) {
+                    open.session.receive(sent.text.as_str());
                 }
             }
             Some(DesktopClientMessage::EventsClose(closed)) => {
@@ -120,7 +127,7 @@ impl Window {
         self.logger.warn(message, window);
     }
 
-    async fn open_events(&self, id: WireText, sessions: &mut HashMap<WireText, EventSession>) {
+    async fn open_events(&self, id: WireText, sessions: &mut HashMap<WireText, OpenEvents>) {
         let sink = Arc::new(WindowEvents {
             link: Arc::clone(&self.link),
             window_id: self.id.clone(),
@@ -129,14 +136,26 @@ impl Window {
             window: self.own.clone(),
         });
         let caller = self.api.identify(&RequestMeta::default()).await;
+        // The page may open the name again before `Heard::Ended` of the last connection arrives here.
+        forget_ended(&id, sessions);
         let (Ok(caller), false) = (caller, sessions.contains_key(&id)) else {
             sink.tell_closed("Not identified");
             return;
         };
         let (window, connection) = (self.id.to_string_lossy(), id.to_string_lossy());
         let client_id = format!("desktop-{window}-{connection}");
-        let session = self.api.open_events(&caller, client_id, sink);
-        sessions.insert(id, session);
+        let session = self
+            .api
+            .open_events(&caller, client_id, Arc::clone(&sink) as _);
+        sessions.insert(id, OpenEvents { session, sink });
+    }
+}
+
+/// Drops the event connection `id` if the core has ended it, and leaves one that is open.
+fn forget_ended(id: &WireText, sessions: &mut HashMap<WireText, OpenEvents>) {
+    let open = sessions.get(id);
+    if open.is_some_and(|open| open.sink.has_ended.load(Ordering::Acquire)) {
+        drop(sessions.remove(id));
     }
 }
 
@@ -251,7 +270,7 @@ impl WindowEvents {
 
 impl EventSink for WindowEvents {
     fn send(&self, message: String) {
-        if self.has_ended.load(Ordering::Relaxed) {
+        if self.has_ended.load(Ordering::Acquire) {
             return;
         }
         if self.link.is_behind() {
@@ -267,7 +286,8 @@ impl EventSink for WindowEvents {
     }
 
     fn close(&self, reason: &'static str) {
-        if !self.has_ended.swap(true, Ordering::Relaxed) {
+        // Before the page hears of it, for it may open the name again at once.
+        if !self.has_ended.swap(true, Ordering::AcqRel) {
             self.tell_closed(reason);
             // The window may have closed meanwhile.
             drop(self.window.send(Heard::Ended(self.id.clone())));
@@ -277,10 +297,189 @@ impl EventSink for WindowEvents {
 
 #[cfg(test)]
 mod tests {
-    use fdash_contracts::{ErrorBody, ErrorCode};
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    use fdash_application::ports::{IdentityProvider, MessageTransport, OutgoingStream};
+    use fdash_application::testing::{
+        FakeIdentityProvider, FixedAccessPolicy, HeldIdentityProvider, TestCore,
+    };
+    use fdash_application::use_cases::UseCases;
+    use fdash_contracts::{DesktopLinkCoreMessage, ErrorBody, ErrorCode};
+    use fdash_core_api::{CoreApiParts, EventListener, EventSource, EventSubscription};
     use fdash_json::Json;
+    use tokio::runtime::Handle;
+    use tokio::sync::mpsc::unbounded_channel;
+    use tokio::time::timeout;
 
     use super::*;
+
+    const OPEN: &str = r#"{"type":"events.open","id":"e1"}"#;
+    const HELLO: &str = r#"{"type":"events.send","id":"e1","text":"{\"type\":\"hello\",\"apiVersion\":\"1.0.0\"}"}"#;
+    const BROKEN: &str = r#"{"type":"events.send","id":"e1","text":"not json"}"#;
+    const INVALID: &str = r#"{"type":"events.closed","id":"e1","reason":"Invalid message"}"#;
+    const REFUSED: &str = r#"{"type":"events.closed","id":"e1","reason":"Not identified"}"#;
+
+    /// The app's end of the link with the page of one window. The page answers the end of a connection
+    /// with `answers` before the core does anything else.
+    #[derive(Debug)]
+    struct Page {
+        said: UnboundedSender<String>,
+        window: UnboundedSender<Heard>,
+        answers: Mutex<Vec<&'static str>>,
+    }
+
+    impl MessageTransport for Page {
+        fn send(&self, message: String) -> bool {
+            let message = DesktopLinkCoreMessage::parse(Json::parse(&message).unwrap()).unwrap();
+            let DesktopLinkCoreMessage::WindowMessage(message) = message else {
+                panic!("no text of a window but {message:?}");
+            };
+            let text = message.text.into_string().unwrap();
+            if text.starts_with(r#"{"type":"events.closed""#) {
+                for answer in self.answers.lock().unwrap().drain(..) {
+                    self.window.send(Heard::Text(answer.into())).unwrap();
+                }
+            }
+            self.said.send(text).is_ok()
+        }
+
+        fn wait_until_sent(&self) -> bool {
+            true
+        }
+
+        fn open_stream(&self) -> Box<dyn OutgoingStream> {
+            panic!("No text is that long")
+        }
+
+        fn close(&self) {}
+    }
+
+    #[derive(Debug)]
+    struct NoEvents;
+
+    impl EventSource for NoEvents {
+        fn subscribe(&self, _: EventListener) -> EventSubscription {
+            Box::new(())
+        }
+    }
+
+    struct TestWindow {
+        heard: UnboundedSender<Heard>,
+        said: UnboundedReceiver<String>,
+    }
+
+    impl TestWindow {
+        /// A window that finds `texts` waiting when it begins.
+        fn start(
+            identity: Arc<dyn IdentityProvider>,
+            texts: &[&str],
+            answers: &[&'static str],
+        ) -> Self {
+            let core = TestCore::new(FixedAccessPolicy::allow());
+            let deps = core.deps();
+            let api = CoreApi::new(CoreApiParts {
+                identity,
+                logger: core.logger.clone(),
+                clock: core.clock.clone(),
+                tasks: Arc::new(core.tasks.clone()),
+                events: Arc::new(NoEvents),
+                mounts: deps.resolver.clone(),
+                user_data: &[],
+                max_upload_bytes: 1024,
+                version: "1.2.3".into(),
+                start_id: "start-1".into(),
+                os_paths: Vec::new(),
+                validate_responses: true,
+                use_cases: UseCases::new(deps),
+            });
+            let (heard, hearing) = unbounded_channel();
+            let (said, texts_said) = unbounded_channel();
+            let page = Page {
+                said,
+                window: heard.clone(),
+                answers: Mutex::new(answers.to_vec()),
+            };
+            let window = Window {
+                api,
+                link: Arc::new(AppLink::new(Arc::new(page), Handle::current())),
+                logger: core.logger.clone(),
+                id: "1".into(),
+                own: heard.clone(),
+            };
+            let started = Self {
+                heard,
+                said: texts_said,
+            };
+            for text in texts {
+                started.hear(text);
+            }
+            tokio::spawn(window.run(hearing));
+            started
+        }
+
+        fn hear(&self, text: &str) {
+            self.heard.send(Heard::Text(text.into())).unwrap();
+        }
+
+        async fn said(&mut self) -> String {
+            let said = timeout(Duration::from_secs(20), self.said.recv()).await;
+            said.expect("a text in time").unwrap()
+        }
+
+        async fn welcomed(&mut self) {
+            let said = self.said().await;
+            let welcome = r#"{"type":"events.message","id":"e1","text":"{\"type\":\"welcome\""#;
+            assert!(said.starts_with(welcome), "{said}");
+        }
+    }
+
+    fn known() -> Arc<dyn IdentityProvider> {
+        Arc::new(FakeIdentityProvider::default())
+    }
+
+    #[tokio::test]
+    async fn what_follows_the_opening_waits_for_a_slow_identity() {
+        for is_broken in [false, true] {
+            let identity = Arc::new(HeldIdentityProvider::default());
+            let next = if is_broken { BROKEN } else { HELLO };
+            let mut window = TestWindow::start(Arc::clone(&identity) as _, &[OPEN, next], &[]);
+            identity.asked().await;
+            assert!(window.said.try_recv().is_err(), "nothing is judged yet");
+            identity.answer();
+            if is_broken {
+                assert_eq!(window.said().await, INVALID);
+            } else {
+                window.welcomed().await;
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_name_can_be_opened_again_the_moment_the_page_hears_of_its_end() {
+        let texts = [OPEN, HELLO, BROKEN];
+        let mut window = TestWindow::start(known(), &texts, &[OPEN, HELLO]);
+        window.welcomed().await;
+        assert_eq!(window.said().await, INVALID);
+        window.welcomed().await;
+        // The late news of the first end has not ended the second connection.
+        window.hear(BROKEN);
+        assert_eq!(window.said().await, INVALID);
+    }
+
+    #[tokio::test]
+    async fn a_name_can_be_opened_again_before_the_page_hears_of_its_end() {
+        let mut window = TestWindow::start(known(), &[OPEN, BROKEN, OPEN, HELLO], &[]);
+        assert_eq!(window.said().await, INVALID);
+        window.welcomed().await;
+    }
+
+    #[tokio::test]
+    async fn a_name_that_is_open_is_not_opened_twice() {
+        let mut window = TestWindow::start(known(), &[OPEN, OPEN, HELLO], &[]);
+        assert_eq!(window.said().await, REFUSED);
+        window.welcomed().await;
+    }
 
     #[test]
     fn a_reply_is_one_of_the_contract() {

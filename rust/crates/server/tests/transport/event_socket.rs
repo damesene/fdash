@@ -1,8 +1,10 @@
 //! Counterpart of `apps/server/src/transport/ws/register-event-socket.test.ts`.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use fdash_application::CoreEvent;
+use fdash_application::testing::HeldIdentityProvider;
 use fdash_contracts::API_VERSION;
 use fdash_domain::{JobId, UserId};
 use fdash_server::HttpOptions;
@@ -45,8 +47,12 @@ impl Socket {
         socket
     }
 
-    /// Sends a frame, masked with zeros: a mask must be there, not secret.
     async fn send(&mut self, kind: u8, payload: &[u8]) {
+        self.0.write(&Self::frame(kind, payload)).await;
+    }
+
+    /// A frame, masked with zeros: a mask must be there, not secret.
+    fn frame(kind: u8, payload: &[u8]) -> Vec<u8> {
         let mut frame = vec![0x80 | kind];
         match u16::try_from(payload.len()).unwrap_or(u16::MAX) {
             length @ 0..126 => frame.push(0x80 | u8::try_from(length).unwrap()),
@@ -61,7 +67,7 @@ impl Socket {
         }
         frame.extend_from_slice(&[0; 4]);
         frame.extend_from_slice(payload);
-        self.0.write(&frame).await;
+        frame
     }
 
     /// The next frame: its kind and its payload; nothing at the end of the connection.
@@ -130,6 +136,30 @@ async fn answers_hello_with_welcome_and_sends_the_events_of_its_user() {
     server.events.publish(&removed("mine", "owner"));
     let expected = r#"{"type":"job.removed","version":1,"seq":1,"payload":{"id":"mine"}}"#;
     assert_eq!(socket.text().await, expected);
+}
+
+/// Even of a client that does not wait for the upgrade: what it says is read once the caller is known.
+#[tokio::test]
+async fn what_follows_the_upgrade_waits_for_a_slow_identity() {
+    let identity = Arc::new(HeldIdentityProvider::default());
+    let provider = Arc::clone(&identity) as _;
+    let server = TestServer::start_with(provider, HttpOptions::default()).await;
+    let origin = ("origin", "http://files.local");
+    let upgrade = request("GET", EVENTS, &[&UPGRADE[..], &[origin]].concat(), "");
+    for message in [HELLO, "not json"] {
+        let mut connection = server.connect().await;
+        let early = [upgrade.as_bytes(), &Socket::frame(TEXT, message.as_bytes())].concat();
+        connection.write(&early).await;
+        identity.asked().await;
+        identity.answer();
+        assert_eq!(connection.head().await.status, 101);
+        let mut socket = Socket(connection);
+        if message == HELLO {
+            assert!(socket.text().await.contains(r#""type":"welcome""#));
+        } else {
+            assert_eq!(socket.close_code().await, Some(1008));
+        }
+    }
 }
 
 #[tokio::test]

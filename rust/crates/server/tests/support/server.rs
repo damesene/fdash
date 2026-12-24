@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use fdash_application::CoreEvent;
-use fdash_application::ports::TaskSpawner;
+use fdash_application::ports::{IdentityProvider, TaskSpawner};
 use fdash_application::testing::{FakeIdentityProvider, FixedAccessPolicy, TestCore, TestTasks};
 use fdash_application::use_cases::UseCases;
 use fdash_core_api::{CoreApi, CoreApiParts, EventListener, EventSource, EventSubscription};
@@ -34,11 +34,19 @@ impl TestServer {
 
     /// Requests without `x-test-user` come from `caller`.
     pub(crate) async fn start_for(caller: Option<UserIdentity>, options: HttpOptions) -> Self {
+        let identity = FakeIdentityProvider { fallback: caller };
+        Self::start_with(Arc::new(identity), options).await
+    }
+
+    pub(crate) async fn start_with(
+        identity: Arc<dyn IdentityProvider>,
+        options: HttpOptions,
+    ) -> Self {
         let core = TestCore::new(FixedAccessPolicy::allow());
         let deps = core.deps();
         let events = Arc::new(TestEvents::default());
         let api = CoreApi::new(CoreApiParts {
-            identity: Arc::new(FakeIdentityProvider { fallback: caller }),
+            identity,
             logger: core.logger.clone(),
             clock: core.clock.clone(),
             tasks: Arc::new(TokioTasks),
