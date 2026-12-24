@@ -1,6 +1,7 @@
 //! Counterpart of `in-memory-job-repository.ts`.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -16,11 +17,17 @@ use crate::ports::{
     RecordedStepPageRequest, RecordedStepSource,
 };
 
+type JobTest = fn(&Job) -> bool;
+
 #[derive(Debug, Default)]
 pub struct InMemoryJobRepository {
     jobs: Mutex<HashMap<JobId, Stored>>,
     /// They outlive their jobs, and steps may come before their job.
     left: Mutex<Vec<LeftFiles>>,
+    /// Whether saving this job fails (a full disk, a locked database); none by default.
+    refuses: Mutex<Option<JobTest>>,
+    /// Whether saving begun steps fails.
+    pub refuses_intents: AtomicBool,
 }
 
 #[derive(Debug, Default)]
@@ -43,6 +50,15 @@ fn no_job(id: &JobId, message: &str) -> DomainError {
 }
 
 impl InMemoryJobRepository {
+    /// From now on saving fails for the jobs `refuses` names.
+    pub fn refuse_saves_of(&self, refuses: JobTest) {
+        *lock(&self.refuses) = Some(refuses);
+    }
+
+    pub fn save_again(&self) {
+        *lock(&self.refuses) = None;
+    }
+
     /// Steps of a job that were begun and did not end.
     pub fn intents_of(&self, id: &JobId) -> Vec<IntendedStep> {
         self.look(id, |stored| {
@@ -67,6 +83,10 @@ impl InMemoryJobRepository {
 #[async_trait]
 impl JobRepository for InMemoryJobRepository {
     async fn save(&self, job: &Job) -> Result<(), DomainError> {
+        if lock(&self.refuses).is_some_and(|refuses| refuses(job)) {
+            let message = "Simulated save failure";
+            return Err(DomainError::new(DomainErrorCode::IoError, message));
+        }
         self.look(&job.id, |stored| stored.job = Some(job.clone()));
         Ok(())
     }
@@ -117,6 +137,10 @@ impl JobRepository for InMemoryJobRepository {
         job_id: &JobId,
         steps: &[IntendedStep],
     ) -> Result<(), DomainError> {
+        if self.refuses_intents.load(Ordering::SeqCst) {
+            let message = "The disk is full";
+            return Err(DomainError::new(DomainErrorCode::IoError, message));
+        }
         self.look(job_id, |stored| {
             let begun = steps.iter().cloned();
             stored

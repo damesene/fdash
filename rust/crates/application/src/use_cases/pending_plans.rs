@@ -2,8 +2,25 @@
 
 use fdash_domain::{DomainError, PlanId, UserIdentity};
 
-use super::not_ported::not_ported;
-use crate::ports::StoredPlan;
+use super::UseCaseDeps;
+use crate::ports::{AccessAction, AccessResource, StoredPlan};
+
+impl UseCaseDeps {
+    /// Asks the access policy for `action` on a pending plan, taken for the user's own: the store
+    /// shows nobody else's.
+    pub(super) async fn check_plan(
+        &self,
+        identity: &UserIdentity,
+        action: AccessAction,
+        id: &PlanId,
+    ) -> Result<(), DomainError> {
+        let resource = AccessResource::Plan {
+            plan_id: id.clone(),
+            owner_id: identity.id.clone(),
+        };
+        self.access.check(identity, action, resource).await
+    }
+}
 
 use_case! {
     /// A pending plan of the user, for the preview (brief 9). Others' plans look expired.
@@ -16,7 +33,9 @@ impl GetPlan {
         identity: &UserIdentity,
         id: &PlanId,
     ) -> Result<StoredPlan, DomainError> {
-        not_ported("GetPlan", (&self.deps, identity, id)).await
+        let deps = &self.deps;
+        deps.check_plan(identity, AccessAction::Read, id).await?;
+        deps.plans.get(id, &identity.id).await
     }
 }
 
@@ -27,6 +46,9 @@ use_case! {
 
 impl DiscardPlan {
     pub async fn execute(&self, identity: &UserIdentity, id: &PlanId) -> Result<(), DomainError> {
-        not_ported("DiscardPlan", (&self.deps, identity, id)).await
+        let deps = &self.deps;
+        deps.check_plan(identity, AccessAction::Control, id).await?;
+        deps.plans.delete(id, &identity.id).await;
+        Ok(())
     }
 }
