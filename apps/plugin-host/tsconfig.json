@@ -9,9 +9,6 @@
   "references": [
     {
       "path": "../../packages/contracts"
-    },
-    {
-      "path": "../../packages/adapters-node"
     }
   ]
 }

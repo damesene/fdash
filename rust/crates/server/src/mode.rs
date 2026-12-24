@@ -2,6 +2,7 @@
 
 use std::ffi::OsString;
 
+use fdash_adapters::plugins::{COMPILER_ARGUMENT, WasmPluginArgs};
 use fdash_domain::JobId;
 
 /// What the process is.
@@ -14,6 +15,10 @@ pub enum Mode {
     /// With `--fdash-job=<id>` alone, as the pools of both cores start a worker. The id stands in the
     /// arguments so that the next start of the server can find a worker left behind.
     Worker { job_id: JobId },
+    /// With `--fdash-plugin=<id>` first, as the core and its workers start a WebAssembly plugin (ADR-0042).
+    Plugin(WasmPluginArgs),
+    /// With `--fdash-compile-plugin` alone, as the core starts the compiler of one WebAssembly plugin.
+    Compiler,
 }
 
 /// `WORKER_JOB_ARG` of the Node core.
@@ -33,9 +38,15 @@ impl Mode {
                 texts.join(" ")
             )
         };
+        if WasmPluginArgs::are_meant(arguments) {
+            return WasmPluginArgs::parse(arguments)
+                .map(Self::Plugin)
+                .ok_or_else(unknown);
+        }
         match arguments {
             [] => Ok(Self::Server),
             [argument] if argument == DESKTOP_ARGUMENT => Ok(Self::Desktop),
+            [argument] if argument == COMPILER_ARGUMENT => Ok(Self::Compiler),
             [argument] => {
                 let id = argument
                     .to_str()
@@ -65,6 +76,7 @@ mod tests {
     fn is_what_the_arguments_ask_for() {
         assert_eq!(mode(&[]), Some(Mode::Server));
         assert_eq!(mode(&["desktop"]), Some(Mode::Desktop));
+        assert_eq!(mode(&["--fdash-compile-plugin"]), Some(Mode::Compiler));
         let job_id = JobId::parse("job-1").unwrap();
         assert_eq!(mode(&["--fdash-job=job-1"]), Some(Mode::Worker { job_id }));
     }
@@ -76,7 +88,14 @@ mod tests {
             &["--help"],
             &["worker"],
             &["desktop", "more"],
+            &["--fdash-compile-plugin", "more"],
             &["--fdash-job=job-1", "more"],
+            &["--fdash-plugin=p"],
+            &[
+                "--fdash-plugin=p",
+                "--plugin-dir=/p",
+                "--plugin-entry=p.wasm",
+            ],
         ] {
             assert_eq!(mode(arguments), None, "{arguments:?}");
         }

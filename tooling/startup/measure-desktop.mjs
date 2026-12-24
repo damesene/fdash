@@ -5,7 +5,7 @@
 //   - roots: from spawning to the roots list shown (the core started, the page talks to it);
 //   - first listing: from spawning to the first rows of a 10,000-entry folder shown, opened through
 //     the path bar right after the roots list;
-// and the memory of every process of the app (Electron's processes, the core's utility process,
+// and the memory of every process of the app (Electron's processes, the core,
 // plugin hosts) 3 s after the listing: PSS (shared pages split between processes, so the sum is
 // not double counted) and RSS, from /proc (Linux only), as the Electron spike measured them.
 //

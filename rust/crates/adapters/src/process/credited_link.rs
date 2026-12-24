@@ -235,7 +235,7 @@ mod tests {
     fn messages(events: &mut LinkEvents) -> Vec<String> {
         std::iter::from_fn(|| events.try_recv().ok())
             .filter_map(|event| match event {
-                LinkEvent::Message(message) => Some(message.to_text()),
+                LinkEvent::Message(message, _) => Some(message.to_text()),
                 _ => None,
             })
             .collect()

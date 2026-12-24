@@ -1,7 +1,11 @@
 //! Counterpart of `packages/job-runtime/src/executor/resumed-step.ts`.
 
-use fdash_domain::{DomainError, DomainErrorCode, Entry, EntryKind, StepIntent, VfsPath};
+use fdash_domain::{
+    DomainError, DomainErrorCode, Entry, EntryKind, FolderAtSource, StepIntent, StepRef, VfsPath,
+};
 
+use super::conflict_resolver::Taking;
+use super::earlier_attempts::Begun;
 use super::execution_state::ExecutionState;
 
 /// What is left of a step an earlier attempt began and did not report.
@@ -28,9 +32,10 @@ pub(super) enum Remaining {
 /// the answer, never a success (brief 7.4).
 pub(super) fn remaining_of(
     state: &ExecutionState<'_>,
-    target: &VfsPath,
-    intent: &StepIntent,
+    step_ref: &StepRef,
+    Begun { target, intent }: Begun<'_>,
     source: &Result<Entry, DomainError>,
+    taking: Taking,
 ) -> Result<Remaining, DomainError> {
     let is_missing = |error: &DomainError| error.code == DomainErrorCode::NotFound;
     if let Err(error) = source
@@ -70,7 +75,11 @@ pub(super) fn remaining_of(
         if found.kind != EntryKind::Directory || state.is_one_item(source, &found)? {
             return Ok(Remaining::Again);
         }
-        return Ok(Remaining::Into(target.clone()));
+        return Ok(if taking == Taking::Copy {
+            Remaining::Into(target.clone())
+        } else {
+            remaining_of_folder(state, step_ref, intent, source, &found)
+        });
     }
     if !has_landed {
         return Ok(Remaining::Again);
@@ -84,6 +93,30 @@ pub(super) fn remaining_of(
         return Ok(Remaining::Again);
     }
     Ok(Remaining::Other)
+}
+
+/// What is left of a move of the folder `source` when another folder is at the target:
+///
+/// | At the target               | At the source                    | Left                          |
+/// | --------------------------- | -------------------------------- | ----------------------------- |
+/// | the recorded creation time  | certainly another one            | nothing, the new folder stays |
+/// | another creation time       | the recorded folder              | its contents                  |
+/// | anything else               |                                  | nothing, both stay            |
+///
+/// The last row does not hold when steps below the folder are recorded: its contents went one by one, where
+/// a filesystem refuses to rename it. That may change its number and creation time (a layered one).
+fn remaining_of_folder(
+    state: &ExecutionState<'_>,
+    step_ref: &StepRef,
+    intent: &StepIntent,
+    source: &Entry,
+    found: &Entry,
+) -> Remaining {
+    match intent.folder_at_source(source, found) {
+        FolderAtSource::Other => Remaining::Done,
+        FolderAtSource::Unsure if !state.has_steps_below(step_ref) => Remaining::Other,
+        FolderAtSource::Recorded | FolderAtSource::Unsure => Remaining::Into(found.path.clone()),
+    }
 }
 
 /// Whether `source` is the item the step was about to take, changed or not, as far as that can be told.

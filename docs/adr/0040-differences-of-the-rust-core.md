@@ -90,8 +90,9 @@ that is not in this list is a bug.
     IPC channel and two more pipes. A child that writes anything else into it is ended with a protocol
     error. What a worker or a plugin prints goes to the stderr of the server; in Node it goes to its stdout or stderr as
     printed. At most 100 streamed answers of a plugin process are read at a time, a plugin process that goes on without its
-    link is killed after 2 s, and a job over 64 MiB fails before it starts; the Node core has none of these
-    limits.
+    link is killed after 2 s, a job over 64 MiB fails before it starts, and a child for which 256 MiB of unread streams
+    and unhandled messages are kept is not read further, and is ended when none of it is handled for 10 s. One message
+    whose values are estimated at more than 256 MiB ends it at once as too large. The Node core has none of these limits.
 20. **On Windows a file that another program holds for a moment is replaced once it is free.** A rename that
     may replace is tried again for about 1.3 s after a sharing violation. In a root Node fails at once.
 21. **Setting the system's clock changes no wait or limit inside a process.** The `Clock` port has a second reading,
@@ -100,6 +101,35 @@ that is not in this list is a bug.
     time for child counts. In Node all of them go by the wall clock: set back by an hour, it keeps a crashed plugin
     waiting for an hour; set forward, it fails a running upload. Times that are stored, signed or shown stay on the wall
     clock in both (retention of jobs, drafts, staged packages, links to files, the cache of renditions).
+22. **Logging never ends a job, but a flood loses lines.** The coordinator stores the waiting lines of a job together.
+    When more than 500 wait it drops the oldest, and one line says how many; a job keeps its newest 1,000 anyway. The
+    server's own log gets the lines from the coordinator too, so it misses the same ones. Node stores each line by
+    itself, keeps all that wait in memory, and at a restart drops those not stored yet; here they are stored.
+23. **A failed plugin task or command says how its plugin broke the protocol**, also when it did not read what it was
+    told. A plan that is too large for a message (point 19) says so, and to select fewer items: 50,000 moves with names
+    of 39 characters pass between folders six deep and not between folders eight deep, whatever the plugin is written
+    in. The plugin is ended for it and starts again. Node passes that plan.
+24. **A new folder does not go into the one a killed job moved.** A worker renames a folder as a whole and is
+    killed before it says so; the user makes a new folder under the old name; the job is resumed or retried.
+    Rust recognises the moved folder by its creation time, leaves the new one with a warning, and keeps it from a
+    later delete of the plan. Where it cannot tell the two apart it leaves both; one case with several attempts
+    stays open (docs/architecture/file-jobs.md, "A folder renamed as a whole" and "Still open"). Node, run through the same cases in memory on
+    2026-12-24: where the rename changed the number of the folder (FAT), the new folder goes into the moved one. A
+    file of the same name replaces the moved one with `overwrite` and `overwriteIfNewer`, so the original is
+    lost and the job reports success; with `skip` it stays and with `rename` it gets a number. Also, where the number was
+    kept and the folder was one inside a merged folder, Node ends the job with `IO_ERROR` (`notEmpty`) when it
+    removes the folder around the new one, without a loss; Rust leaves that folder and goes on. (When the rename was
+    reported before the job was killed, Rust ends with that error too.) The Node core
+    is not changed, because it is to be removed.
+25. **WebAssembly plugins run in wasmtime** (ADR-0042), in a process of the server's own executable, not in Node. They
+    are compiled once per start of the server in a further process, so a job may wait for that before it starts, and it
+    fails when its plugin does not compile. The first call may wait for the compiler too, up to five minutes that do not
+    count against the time limit of the call. `plugins.maxWasmMegabytes` limits the memory of a plugin. One that passes
+    more than 64 MB in calls that wait, or is more than 64 MiB of messages ahead of the core, is ended as crashed.
+    `$/cancel` ends what the cancelled call asks the core at that moment, or else its next request; Node ends neither.
+    A text with half a surrogate pair is refused as invalid instead of being changed.
+26. **Only the last of a plugin's overlapping activations starts a host**, and none does when the plugin was stopped
+    meanwhile. In Node both would, and the first would run until the server ends.
 
 ## Alternatives considered
 
@@ -113,7 +143,7 @@ that is not in this list is a bug.
 
 ## Consequences
 
-- Shared black-box tests cannot tell the cores apart except for points 2, 4 and 20, which have their own
+- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20 and 22, which have their own
   tests.
 - Points 3 and 4 are stronger than in Node; point 7 is work the Rust core does not do. The comparison
   names all three.

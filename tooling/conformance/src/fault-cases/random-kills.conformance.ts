@@ -1,20 +1,11 @@
+import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type TestedCore, useTestedCore } from "../harness/core.ts";
 import { at, submitOperations, type TestOperation } from "../harness/operations.ts";
 import { currentSeed, type Random, randomFrom } from "../harness/random.ts";
-import {
-  answerAll,
-  inMedia,
-  jobIn,
-  makePlan,
-  resume,
-  retry,
-  stopped,
-  submit,
-  succeeded,
-} from "../harness/requests.ts";
+import { answerAll, jobIn, resume, retry, succeeded } from "../harness/requests.ts";
 import { until } from "../harness/until.ts";
 
 const ROUNDS = 16;
@@ -90,15 +81,17 @@ async function write(folder: string, tree: Tree): Promise<void> {
   }
 }
 
+/** Partial files are named only: they may be removed at this moment, and nobody asks what is in them. */
 async function read(folder: string): Promise<Tree> {
   const tree: Tree = {};
   // Gone when the whole folder was moved.
-  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => []);
+  if (!existsSync(folder)) return tree;
+  const entries = await readdir(folder, { recursive: true, withFileTypes: true });
   for (const entry of entries) {
     if (!entry.isFile()) continue;
     const file = join(entry.parentPath, entry.name);
     const path = file.slice(folder.length + 1).replaceAll("\\", "/");
-    tree[path] = await readFile(file, "utf8");
+    tree[path] = PARTIAL.test(path) ? "" : await readFile(file, "utf8");
   }
   return tree;
 }
@@ -175,7 +168,6 @@ describe("jobs killed at random file calls", { timeout: 60_000 }, () => {
         if (victim === "server") {
           await core().startAgain();
           await jobIn(core(), id, "interrupted");
-          await untilCleanedUp(core(), `${name}-${kills}`);
         } else await jobIn(core(), id, "failed");
         const left = await foldersOf(name, round.target);
         expectNothingLost(round, left.source, left.target);
@@ -226,10 +218,4 @@ function heldOrEnded(core: TestedCore, id: string): Promise<"held" | "ended"> {
     return "held" as const;
   });
   return Promise.race([held, answerAll(core, id, "rename", () => isHeld).then(() => "ended" as const)]);
-}
-
-/** The start removes what killed jobs left before it runs a job, so one that ends tells that it is through. */
-async function untilCleanedUp(core: TestedCore, name: string): Promise<void> {
-  const { id } = await makePlan(core, "mkdir", { parent: inMedia(), name: `after-${name}` });
-  succeeded(await stopped(core, (await submit(core, id)).id));
 }

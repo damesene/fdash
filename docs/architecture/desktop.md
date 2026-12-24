@@ -1,4 +1,4 @@
-# Desktop app (desktop-v0.1.0, ADR-0006)
+# Desktop app (desktop-v0.1.0, ADR-0006, ADR-0041)
 
 Part of the [architecture overview](../architecture.md).
 
@@ -7,27 +7,23 @@ loads the same web build; only the transport and the frame around the page diffe
 
 ```
 Electron main process (apps/desktop/src/main)       window, `fdash:` scheme, single instance lock
-  │  utilityProcess.fork ─▶ core process (apps/desktop/src/core)    startCore() of apps/server, no Fastify
-  │                           ├─ fork (Node mode, ForkProcessLauncher) ─▶ workers, plugin hosts (as in the server)
-  │                           └─ createCoreApi() + createFetchHandler()
-  ├─ MessagePort per window ───────────────▶ core: JSON route calls and the event protocol
-  └─ protocol.handle("fdash") ─ port per request ─▶ core: stream routes and the web build
+  │  spawn ─▶ core process (`fdash-server desktop`), one framed link over its stdin and stdout
+  │             └─ workers and plugin hosts, as in the server
+  ├─ MessagePort per window ─ LinkRelay ─▶ core: JSON route calls and the event protocol
+  └─ protocol.handle("fdash") ─ LinkRelay ─▶ core: stream routes and the web build
 renderer (apps/web build, sandboxed, context isolation)
   preload: forwards the window's port, exposes `window.fdashDesktop` (version, window buttons)
 ```
 
-- **One composition.** `apps/server/src/composition/start-core.ts` (`startCore`) holds all core
-  wiring (config, SQLite, roots, plugins, worker pool, timers); `apps/server/src/main.ts` adds
-  Fastify, the desktop core process (`core-main.ts`) adds the IPC servers. The desktop app imports
-  only `@fdash-app/server/core-host` (dependency-cruiser `ENTRY_ONLY`); its main process, preload
-  and shared code never import the core (`desktop-main-no-core`).
-- **Which core.** `CoreProcess` (`main/core/core-process.ts`) supervises a core of either kind: it starts
-  it, restarts it, gives windows new channels and writes its log, and reaches it only through
-  `RunningCore`. `chooseCore` is the one place that chooses: the Node core below (`utility-core.ts`) or the Rust core
-  (`native-core.ts`, ADR-0041). A packaged app holds the Rust core only; it
-  refuses to start when `FDASH_DESKTOP_CORE` asks for the other. In development the core is the Rust one, `rust/target/debug/fdash-server`
-  or the path in `FDASH_DESKTOP_CORE_EXECUTABLE`, which a packaged app ignores; `FDASH_DESKTOP_CORE=node` chooses the Node core. The log names the core at start.
-- **Rust core.** A child process on the framed pipe link (`CoreLink`), with an environment of a few named
+- **One composition.** `fdash-server desktop` wires the core as the server does and opens no port
+  (`rust/crates/server/src/desktop`). The desktop app imports only `contracts` of the workspace and starts the core
+  as a process.
+- **Core process.** `CoreProcess` (`main/core/core-process.ts`) supervises the core and reaches it only through
+  `RunningCore`: it starts it, restarts it after exit code 75 (plugin restart) or a crash (at most 3 quick crashes a
+  minute, then an error box), hands every window a new channel and writes its log. A crash or a memory blow-up of the core
+  cannot close the windows. `coreExecutable` names the executable: that of the package in a packaged app, in development
+  `rust/target/debug/fdash-server` or the path in `FDASH_DESKTOP_CORE_EXECUTABLE`, which a packaged app ignores.
+- **Link.** The core is a child process on the framed pipe link (`CoreLink`, `native-core.ts`), with an environment of a few named
   variables. Plugin processes run on the app's own Node (`pluginNode`: `resources/node` in a packaged app, in development
   `FDASH_NODE` or the Node that runs pnpm), which the app names in the link's `start` message; Electron's executable is no Node in a package
   (fuses off, `electron-builder.config.cjs`). On Linux `LD_LIBRARY_PATH` names the folder of the `libatomic` it needs, and the
@@ -37,11 +33,7 @@ renderer (apps/web build, sandboxed, context isolation)
   channels, which fails their pending calls. At most 64 requests of the scheme are open at once
   (`MAX_OPEN_SCHEME_REQUESTS`), more wait: each may hold 1 MiB while its page does not read. A start that another program's hold on a pipe
   prevented (`EBUSY`, Windows) is tried up to 5 times.
-- **Core process.** The Node core, for development only, is a `utilityProcess`, never the main process: a crash or a memory blow-up of
-  the core cannot close the windows. The main process restarts it after exit code 75 (plugin
-  restart) or a crash (at most 3 quick crashes a minute, then an error box) and hands every window
-  a new channel. Workers and plugin hosts are forked from it in Node mode exactly as in the server.
-- **Logs.** The core's stdout and stderr are piped (a packaged app on Windows has no console)
+- **Logs.** The core's stderr is piped (a packaged app on Windows has no console)
   into `<userData>/logs/fdash.log` (`app.setAppLogsPath`), together with the main process's own
   entries and its uncaught errors, one JSON object per line in pino's shape like the server's
   (`main/logging/`: `RotatingLogFile` rotates at 5 MiB and keeps 3 older files, `DesktopLog` keeps
@@ -49,20 +41,19 @@ renderer (apps/web build, sandboxed, context isolation)
   its exit code (NTSTATUS codes in hexadecimal) and the core's latest error lines; the failure
   dialog shows those lines and the log file's path and offers to open the log folder.
 - **Window channel.** The main process creates a `MessageChannelMain` per window and gives one end
-  to the core (`window` control message) and the other to the page (through the preload, as a
-  window message). Messages are JSON text, never structured clones of large objects
+  to the page (through the preload, as a window message); `LinkRelay` joins the other one with the link
+  to the core, where a text over 64 KiB is a byte stream. Messages are JSON text, never structured clones of large objects
   (`DesktopClientMessageSchema`, `DesktopCoreMessageSchema` in `contracts/src/ipc`): a `call`
   carries a route name and its request (params, query, body, revision, idempotency key) to
   `core-api`'s handler of that name and gets the outcome and the versions back; `events.*` carry the
   WebSocket protocol's text messages per connection. Stream routes are refused on the channel.
 - **`fdash:` scheme.** A privileged standard, secure scheme with fetch, CORS and streaming. Each
-  request gets its own port to the core; bodies move as byte frames of at most 256 KiB with a
-  credit window of 4 frames in each direction (`ByteChannel`), so neither side buffers a whole
-  file. The core answers with `createFetchHandler` (`apps/server/src/transport/fetch`): the stream
+  request is a message on the link; bodies are byte streams with at most 1 MiB unread in each
+  direction, so neither side buffers a whole file. The core (`desktop/scheme.rs`) answers with the stream
   routes of the HTTP API (content with `Range`, capability content, renditions, plugin assets,
-  downloads, uploads, plugin installs) with the same headers as Fastify, and the web build with
+  downloads, uploads, plugin installs) with the same headers as over HTTP, and the web build with
   an SPA fallback; JSON routes are not served there. Mutating requests need the CSRF header and,
-  when an `Origin` is sent, `fdash://app` (`checkAppRequest`, since the URL standard gives custom
+  when an `Origin` is sent, `fdash://app` (`check_change`, since the URL standard gives custom
   schemes the origin `"null"`). Plugin pages keep their CSP sandbox (opaque origin).
 - **Web side.** `appEnvironment()` (`apps/web/src/infrastructure/app-environment.ts`) picks the
   desktop adapters when the preload's bridge is present: `createHttpCoreClient` with a
@@ -94,10 +85,9 @@ renderer (apps/web build, sandboxed, context isolation)
   licence (`stage-node.mjs`, version in `.node-version`). electron-builder keeps Electron's
   `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html` next to the executable. Release flow in
   docs/releasing.md "Desktop line".
-- **Tests.** Unit tests of both scheme ends and the window server over Node message ports, a
-  process test of the core process under plain Node (`test-fixtures/node-core.mjs` stands in for
-  Electron's `parentPort`), and an end-to-end test driving Electron (`e2e/electron`,
-  `pnpm test:e2e:desktop`, docs/testing.md "Desktop app"). Measurements:
+- **Tests.** Unit tests of the link and the relay against a fake core, `rust/crates/server/tests/desktop.rs` with the
+  app's own `CoreProcess` and the real executable under plain Node, and an end-to-end test driving Electron
+  (`e2e/electron`, `pnpm test:e2e:desktop`, docs/testing.md "Desktop app"). Measurements:
   `tooling/startup/measure-desktop.mjs`, results in docs/progress/m6-performance.md "Desktop".
 - **Not yet.** Detached windows (ADR-0038), auto-update, signing with a developer identity and the other
   Electron fuses (M6-28).

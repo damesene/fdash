@@ -8,12 +8,13 @@ use fdash_domain::{
     DomainError, DownloadRun, IntendedStep, Job, JobId, JobProgress, JobResult, JobStep,
     ProviderId, RootId, StepRef, UserIdentity, VfsPath, text_enum,
 };
+use fdash_json::JsonObject;
 use futures_util::future::BoxFuture;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::{
-    ExitStatus, IncomingStream, JobLogEntry, LeftFiles, PluginHostSpec, RecordedStepPage,
-    RecordedStepPageRequest,
+    ExitStatus, Held, IncomingStream, JobLogEntry, LeftFiles, PluginHostSpec, RecordedStepPage,
+    RecordedStepPageRequest, WaitingLines,
 };
 use crate::plugins::PluginTaskOutput;
 use crate::{JobAnswer, JobQuestion};
@@ -52,7 +53,9 @@ pub enum WorkerEvent {
     Question(JobQuestion),
     /// The file of a download job begins; its bytes come on this stream (ADR-0033).
     Download(Box<dyn IncomingStream>),
-    Log(JobLogEntry),
+    /// There are lines to take. It comes only for the first that waits, because a plugin can write them faster than
+    /// they are stored.
+    Log(WaitingLines),
     Result(WorkerResult),
     /// Always the last event of a worker.
     Exited {
@@ -179,6 +182,15 @@ pub trait WorkerHandle: fmt::Debug + Send + Sync {
 
     /// Kills the worker's whole process group immediately. Returns once it has exited.
     async fn kill(&self);
+}
+
+/// A line for the log of the job, and with its fields for that of the server.
+#[derive(Debug)]
+pub struct WorkerLogLine {
+    pub entry: JobLogEntry,
+    pub fields: JsonObject,
+    /// Until it is stored.
+    pub held: Held,
 }
 
 #[derive(Debug)]

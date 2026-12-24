@@ -4,6 +4,7 @@ import {
   API_VERSION_HEADER,
   BUILD_VERSION_HEADER,
   CSRF_HEADER,
+  MAX_PLAN_SOURCES,
 } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { TEST_VERSION, useTestedCore } from "../harness/core.ts";
@@ -112,6 +113,19 @@ describe("requests that change something", () => {
     ]);
     const folders = { parent: inMedia(), folders: [["new"]], padding: "x".repeat(1024 * 1024) };
     expect((await change(core(), "POST", "/plans/folders", folders)).status).toBe(200);
+    // Long enough for every file of a large folder, by its name.
+    const gone = Array.from({ length: 20_000 }, (_, index) => inMedia("many", `file-${index}.txt`));
+    const transfer = { kind: "copy", sources: gone, targetDir: inMedia(), conflictPolicy: "ask" };
+    expect(JSON.stringify(transfer).length).toBeGreaterThan(1024 * 1024);
+    await refusal(await change(core(), "POST", "/plans/transfer", transfer), 404, "NOT_FOUND");
+    await refusal(await change(core(), "POST", "/plans/delete", { paths: gone }), 404, "NOT_FOUND");
+    const tooMany = Array.from({ length: MAX_PLAN_SOURCES + 1 }, () => inMedia("a"));
+    const { details } = await refusal(
+      await change(core(), "POST", "/plans/delete", { paths: tooMany }),
+      400,
+      "VALIDATION_ERROR",
+    );
+    expect(details).toMatchObject({ issues: [{ path: "paths" }] });
   });
 });
 

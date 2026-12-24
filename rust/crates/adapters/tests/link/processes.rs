@@ -8,7 +8,7 @@ use fdash_application::ports::{
 use fdash_domain::DomainErrorCode;
 use fdash_json::Json;
 
-use super::{executable, file, fixture, launcher, number, run, spec, start};
+use super::{FIXTURES, executable, file, fixture, launcher, number, run, spec, start};
 
 #[test]
 fn the_child_gets_the_environment_of_the_spec_only() {
@@ -43,13 +43,10 @@ fn permissions_hold_in_the_child() {
     }
     let [allowed, forbidden] = paths.map(|path| path.to_str().expect("a readable path").to_owned());
     let mut asked = spec(Program::Node {
-        entry: file("packages/adapters-node/test-fixtures/permission-probe.mjs"),
+        entry: file(&format!("{FIXTURES}/permission-probe.mjs")),
         runtime_args: Vec::new(),
         permissions: Some(ProcessPermissions {
-            fs_read: vec![
-                file("packages/adapters-node/test-fixtures"),
-                allowed.clone(),
-            ],
+            fs_read: vec![file(FIXTURES), allowed.clone()],
             fs_write: vec![allowed.clone()],
             ..ProcessPermissions::default()
         }),
@@ -90,6 +87,13 @@ fn is_alive(pid: u32) -> bool {
     })
 }
 
+/// Waits for the end of a process, at most as long as a case may take.
+pub(super) async fn until_gone(pid: u32) {
+    while is_alive(pid) {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 #[test]
 fn a_kill_reaches_what_the_child_started() {
     run(async {
@@ -102,9 +106,7 @@ fn a_kill_reaches_what_the_child_started() {
         assert!(is_alive(grandchild));
         child.started.process.kill(KillSignal::Term);
         assert_eq!(child.exit().await, ExitStatus::Signal("SIGTERM".to_owned()));
-        while is_alive(grandchild) {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+        until_gone(grandchild).await;
         // Nothing is signalled any more: the number may be another process's.
         child.started.process.kill(KillSignal::Kill);
     });
@@ -135,15 +137,7 @@ fn what_the_child_started_ends_with_it_when_something_else_killed_it() {
         assert!(is_alive(grandchild));
         kill_from_outside(child.started.process.pid());
         child.exit().await;
-        // It would end by itself after 15 s.
-        let ended = async {
-            while is_alive(grandchild) {
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        };
-        let limit = Duration::from_secs(5);
-        let ended = tokio::time::timeout(limit, ended).await;
-        assert!(ended.is_ok(), "the grandchild runs on");
+        until_gone(grandchild).await;
     });
 }
 
@@ -161,8 +155,9 @@ fn a_child_in_the_callers_group_is_killed_alone() {
         let grandchild = format!("{}", number(&started, "pid"));
         child.started.process.kill(KillSignal::Kill);
         assert_eq!(child.exit().await, ExitStatus::Signal("SIGKILL".to_owned()));
-        // It ends by itself after 15 s.
-        assert!(is_alive(grandchild.parse().expect("a process id")));
+        let grandchild = grandchild.parse().expect("a process id");
+        assert!(is_alive(grandchild));
+        kill_from_outside(grandchild);
     });
 }
 

@@ -3,7 +3,7 @@ export type ChannelMessage = string | Uint8Array;
 
 /**
  * One end of a message channel between the desktop app's processes, independent of where it
- * comes from: an Electron `MessagePortMain` in the app, a Node `MessagePort` in tests.
+ * comes from: an Electron `MessagePortMain` in the app, a fake in tests.
  */
 export interface ChannelPort {
   post(message: ChannelMessage): void;
@@ -40,31 +40,6 @@ export function electronChannel(port: ElectronPortLike): ChannelPort {
     close: () => port.close(),
   };
   return channel;
-}
-
-/** The parts of Node's `worker_threads` `MessagePort` a channel uses (tests and Node mode). */
-export interface NodePortLike {
-  postMessage(message: unknown): void;
-  on(event: "message", listener: (data: unknown) => void): unknown;
-  on(event: "close", listener: () => void): unknown;
-  close(): void;
-}
-
-/** A Node `MessagePort` as a {@link ChannelPort}. */
-export function nodeChannel(port: NodePortLike): ChannelPort {
-  return {
-    post: (message) => port.postMessage(message),
-    onMessage: (listener) => {
-      port.on("message", (data) => {
-        const message = asChannelMessage(data);
-        if (message !== undefined) listener(message);
-      });
-    },
-    onClose: (listener) => {
-      port.on("close", listener);
-    },
-    close: () => port.close(),
-  };
 }
 
 function asChannelMessage(data: unknown): ChannelMessage | undefined {

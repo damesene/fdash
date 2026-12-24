@@ -149,7 +149,8 @@ fn ended_or(plugin: &PluginProcess, error: impl FnOnce() -> DomainError) -> Doma
     match plugin.end_reason() {
         None => error(),
         Some(PluginHostExitReason::ProtocolError) => {
-            let message = "The plugin broke the protocol: A message is not a JSON-RPC envelope";
+            let problem = plugin.protocol_problem().unwrap_or_default();
+            let message = format!("The plugin broke the protocol: {problem}");
             failure(plugin, message, "protocolError")
         }
         Some(_) => failure(plugin, "The plugin process ended unexpectedly", "crashed"),

@@ -281,25 +281,20 @@ jobs:
       - name: Tests (process)
         if: ${{ !cancelled() }}
         run: pnpm exec vitest run --project process $VITEST_REPORTERS
-      # Smoke start of the desktop app built from the repository, once with each core: Electron starts
+      # Smoke start of the desktop app built from the repository: Electron starts
       # the core in a process of its own, the page lists a folder and a copy job runs in a worker
       # (e2e/electron, docs/testing.md "Desktop app"). Windows runners have a desktop session, so
       # no display server is needed.
       - name: Build the desktop app
         if: ${{ !cancelled() }}
         run: pnpm build
-      - name: Desktop app smoke start (Node core)
-        if: ${{ !cancelled() }}
-        env:
-          FDASH_DESKTOP_CORE: node
-        run: pnpm test:e2e:desktop
       - uses: ./.github/actions/rust
         if: ${{ !cancelled() }}
       # In a step of its own, so the time of a build without a cache is seen as such.
       - name: Build the Rust core
         if: ${{ !cancelled() }}
         run: node tooling/rust/cargo.mjs
-      - name: Desktop app smoke start (Rust core)
+      - name: Desktop app smoke start
         if: ${{ !cancelled() }}
         run: pnpm test:e2e:desktop
       - name: Desktop app log

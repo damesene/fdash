@@ -41,6 +41,7 @@ open until the measurement (below).
      wasmtime's version and settings. Another package or another fdash therefore never finds an old file.
    - The file begins with an HMAC-SHA256 over that name and the bytes. The plugin process gets the key over its link,
      checks, and loads the very bytes it checked, never the file again.
+     The server's own key never leaves it: each file has a key of its own, derived from it and the name.
    - Whatever does not match is not loaded: it is compiled again and replaced, with a warning.
    - **The key is random, made at each start of the server, and lives only in its memory** (owner 2026-12-24, on
      condition that the measurement shows a short compile). Files from before a restart can no longer be checked, so the
@@ -48,7 +49,8 @@ open until the measurement (below).
      that starts again, after idling, recycling or a crash, does not wait for the compiler.
    - **The server compiles the enabled Wasm plugins in the background after its start**, so that nobody waits for it: one
      after another in the compile process, at low priority, never before the server answers and never in the way of the
-     first listing. A plugin that is needed earlier goes first. A failed compile is logged and affects that plugin only.
+     first listing. A plugin that is needed earlier is compiled beside it, at most two at a time; one whose own compile runs already
+     waits for that, at its low priority, because Linux lets no process raise a priority again. A failed compile is logged and affects that plugin only.
    - Fallback if compiling takes too long: a key on disk that only the server's user can read. Compiled files then
      outlive a restart, with the weakness described below.
 6. **The current wasmtime release (52.0.1), and wasmtime 60 when it comes out** (owner 2026-12-24; "Which release"
@@ -158,6 +160,38 @@ memory of the server's process.
 The sandbox changes as well. Today a hole in the Wasm runtime still meets Node's permission model. The wasmtime
 process is native and has the rights of the server's user, so an escape from wasmtime reaches what fdash reaches. On
 Linux the process could give up file and network access before it loads the plugin (Landlock, seccomp); this was not tried.
+
+## As built
+
+The host, the compiler and the cache are in the Rust core (docs/architecture/wasm-plugins.md, "In the Rust core").
+Besides the decisions above:
+
+- The executable as shipped grew from 17.3 to 30.6 MB on Windows (17,336,320 to 30,594,560 bytes) and has 28.0 MB on Linux
+  (27,951,744 bytes). `tooling/release` refuses one above 33 MB. The whole staged runtime with the Windows executable has
+  58.8 MB, of 62 MB allowed.
+- Compiling is limited to five minutes, 256 MiB of output and 1 GiB of memory (`RLIMIT_DATA` on Linux, a job object on
+  Windows; `renditions`, our largest plugin, needs 98 MB). At most two plugins are compiled at a time.
+- A failed compile is the plugin's fault when the component is missing, refused, too large or not finished in the time
+  somebody waited for it. It counts as
+  a failure of the plugin and is not tried again until the component changes or the server restarts. A compiler that
+  does not start or crashes, a file that cannot be read or written and a background compile that takes too long are the
+  machine's fault: `IO_ERROR` with the reason
+  `unavailable`, which never disables a plugin, and no new try within a minute. A compiler that reaches its memory limit
+  crashes, so it counts as the machine's fault too: the core cannot tell the two apart. Running without the file was
+  not chosen: a disk without room for it has none for the state of fdash either.
+- The server reads a compiled file again, in pieces, only when its size or time changed. Who changes it and hides that
+  is found out by the plugin's process, which checks what it loads. That plugin then fails until the server restarts.
+- **What a plugin passes to the core is bounded besides its memory**, because wasmtime copies the parameters of a call
+  before fdash sees them: 64 MB in all calls that wait, 10,000 calls that wait, 1,024 open outgoing streams, and 256 MB of
+  values in one call or answer. As wasmtime counts them, a plan of 50,000 moves between deep folders, 58 MB of JSON, needs
+  between 128 and 160 MB; the link to the core refuses that one, and takes it between folders six deep (ADR-0040, 19). A hostile component in a process with a limit of 64 MB stayed below 320 MB; without these bounds it took
+  1.4 GB before the measurement ended. What the core sends to a plugin that is busy waits in the plugin's process.
+  Above 256 MiB of it the process reads nothing more, and ends when nothing is taken for 10 s; what waits in the core then
+  has the same limit there, as for a plugin in Node.
+- Two servers with one configuration folder are not supported, as for all state of fdash. They would remove and
+  replace each other's files, but neither loads a file of the other.
+- The background compile starts two seconds after the server, at a lower priority of the system.
+- A job is not started before its plugins are compiled; when one does not compile, the job fails.
 
 ## Alternatives considered
 

@@ -35,7 +35,8 @@ the built JavaScript plugin (`pnpm --filter @fdash-app/plugin-renditions build`)
 
 ```sh
 node spikes/wasmtime/plugin-build/build-plugins.mjs
-(cd spikes/wasmtime/host && CARGO_TARGET_DIR=../../../.test-tmp/plugin-zip/target-host cargo build --release)
+target="$(pwd -W 2>/dev/null || pwd)/.test-tmp/plugin-zip/target-host"  # absolute: a relative one is too long for link.exe
+(cd spikes/wasmtime/host && CARGO_TARGET_DIR="$target" cargo build --release)
 pnpm exec tsc -b && pnpm exec vitest run --config spikes/wasmtime/vitest.config.ts
 ```
 

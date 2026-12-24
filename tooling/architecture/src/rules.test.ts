@@ -213,21 +213,6 @@ function buildCases(): Case[] {
       rule: undefined,
     },
     {
-      file: "apps/desktop/src/main/core.ts",
-      content: importFrom("apps/desktop/src/main/core.ts", "apps/server/src/core-host.ts"),
-      rule: "desktop-main-no-core",
-    },
-    {
-      file: "apps/desktop/src/shared/window.ts",
-      content: importFrom("apps/desktop/src/shared/window.ts", "apps/desktop/src/core/host.ts"),
-      rule: "desktop-main-no-core",
-    },
-    {
-      file: "apps/desktop/src/core/host.ts",
-      content: importFrom("apps/desktop/src/core/host.ts", "apps/server/src/core-host.ts"),
-      rule: undefined,
-    },
-    {
       file: "apps/server/src/persist.ts",
       content: importFrom("apps/server/src/persist.ts", "packages/adapters-node/src/server.ts"),
       rule: undefined,

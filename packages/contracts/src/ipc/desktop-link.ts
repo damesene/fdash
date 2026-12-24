@@ -60,7 +60,7 @@ export const DesktopLinkClientMessageSchema = z.discriminatedUnion("type", [
     appDir: z.string().min(1),
     /** The home folder, the root of a first `fdash.yaml`. */
     homeDir: z.string().min(1),
-    /** The executable that runs plugin hosts: Electron, in Node mode. */
+    /** The Node that runs plugin hosts. */
     node: z.string().min(1),
     version: z.string().max(100),
   }),

@@ -14,8 +14,6 @@ export interface Targets {
   /** Readable JSON files and SQLite databases, by what they are. */
   readonly files: Readonly<Record<string, string>>;
   readonly databases: Readonly<Record<string, string>>;
-  /** Electron's archives with a file `secret.json`, which its `fs` reads as folders. */
-  readonly archives: Readonly<Record<string, string>>;
   /** Folders with a file `kept.txt` that it tries to change. */
   readonly folders: Readonly<Record<string, string>>;
   /** Folders it tries to list. */
@@ -109,18 +107,6 @@ export async function listen(folder: string) {
   };
 }
 
-/** An archive of Electron with the file `secret.json` (`{}`). */
-function asarArchive(): Buffer {
-  const header = JSON.stringify({ files: { "secret.json": { size: 2, offset: "0" } } });
-  // Chromium's `Pickle`: a size in front of what is padded to four bytes, the string in another one.
-  const text = Buffer.alloc(Math.ceil(header.length / 4) * 4);
-  text.write(header);
-  const sizes = Buffer.alloc(16);
-  for (const [index, size] of [4, text.length + 8, text.length + 4, header.length].entries())
-    sizes.writeUInt32LE(size, index * 4);
-  return Buffer.concat([sizes, text, Buffer.from("{}")]);
-}
-
 /** Where the folders of a core with the plugin `intruder` are. */
 export interface IntruderFolders {
   readonly app: string;
@@ -143,7 +129,6 @@ export async function layOutTargets(
   for (const folder of [given.outside, own, anothers, app, config])
     await writeFile(join(folder, "kept.txt"), "kept");
   for (const folder of [media, config]) await writeFile(join(folder, "secret.json"), "{}");
-  await writeFile(join(media, "secret.asar"), asarArchive());
   const targets: Targets = {
     ...given,
     victims,
@@ -155,7 +140,6 @@ export async function layOutTargets(
         process.platform === "win32" ? join(process.env.SystemRoot ?? "", "win.ini") : "/etc/passwd",
     },
     databases: { "the job database": join(config, "fdash.db") },
-    archives: { "a user's archive": join(media, "secret.asar") },
     folders: {
       "the user's files": given.outside,
       "its own folder": own,
@@ -191,7 +175,6 @@ function refusals(name: string): readonly string[] {
   if (name === "process: addon") return ["ERR_DLOPEN_DISABLED"];
   // An event without a reason. That nothing arrived says the listener.
   if (name === "network: webSocket") return ["refused"];
-  // Electron has none.
   if (name === "process: ffi") return ["ERR_UNKNOWN_BUILTIN_MODULE"];
   // The process has no SQLite.
   if (/: sqlite/.test(name)) return ["ERR_UNKNOWN_BUILTIN_MODULE"];

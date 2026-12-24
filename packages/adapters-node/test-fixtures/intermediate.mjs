@@ -5,10 +5,14 @@ import { fileURLToPath } from "node:url";
 
 setTimeout(() => process.exit(3), 15_000).unref();
 
-const worker = fork(fileURLToPath(new URL("./echo-child.mjs", import.meta.url)), [], {
-  detached: true,
-  stdio: ["ignore", "ignore", "ignore", "ipc"],
-});
+const worker = fork(
+  fileURLToPath(new URL("../../../rust/crates/adapters/tests/fixtures/echo-child.mjs", import.meta.url)),
+  [],
+  {
+    detached: true,
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+  },
+);
 worker.on("message", (message) => {
   if (message.type === "ready") process.send({ type: "worker", pid: message.pid });
 });

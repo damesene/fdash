@@ -17,11 +17,7 @@
     "start": "node ../../tooling/rust/cargo.mjs && electron ."
   },
   "dependencies": {
-    "@fdash-app/application": "workspace:*",
-    "@fdash-app/contracts": "workspace:*",
-    "@fdash-app/core-api": "workspace:*",
-    "@fdash-app/domain": "workspace:*",
-    "@fdash-app/server": "workspace:*"
+    "@fdash-app/contracts": "workspace:*"
   },
   "devDependencies": {
     "electron": "46.0.0-beta.7",

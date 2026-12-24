@@ -6,15 +6,15 @@
 use fdash_application::testing::InMemoryVfs;
 use fdash_domain::{ConflictPolicy, Operation};
 
-use crate::support::{Env, How, Kill, KillableJob, When, kills_of, mv, succeeded, tree};
+use crate::support::{
+    Env, How, Kill, KillableJob, When, kills_of, left_alone, mv, succeeded, tree,
+};
 
 const TIME: i64 = 1_700_000_000_000;
 const NUMBER: &str = "1:10";
 const JUST_BEFORE: u64 = 1_700_000_099_900_000_001;
 const LONG_AGO_ON_FAT: u64 = 1_600_000_000_010_000_000;
 const LONG_AGO: u64 = 1_600_000_000_012_345_600;
-const WARNING: &str =
-    "Left alone, because it may not be the item the job began to move: /media/app.log";
 
 fn plan() -> Vec<Operation> {
     vec![mv("/media/app.log", "/backup/app.log")]
@@ -58,7 +58,8 @@ fn killed(env: &Env, policy: ConflictPolicy, at: usize) -> KillableJob {
 /// The rest of the job leaves both files as they are and says so.
 fn check_left_alone(how: How, env: &Env, mut job: KillableJob, files: [&str; 2], at: &str) {
     let outcome = how.go_on(&mut job);
-    let expected = succeeded(outcome.result.items_skipped.unwrap_or(0), &[WARNING]);
+    let warning = left_alone("/media/app.log", "/backup/app.log");
+    let expected = succeeded(outcome.result.items_skipped.unwrap_or(0), &[&warning]);
     assert_eq!(outcome, expected, "{at}");
     let [source, copy] = files.map(|content| format!("file {content}"));
     let both = tree(&[("/media/app.log", &source), ("/backup/app.log", &copy)]);
@@ -106,6 +107,52 @@ fn leaves_a_new_file_alone_after_a_rename_on_fat_that_changed_the_number() {
             env.backup.reuse_identity("/app.log", "1:77");
             write_anew(&env, "a new log", LONG_AGO_ON_FAT, TIME + 60_000);
             check_left_alone(how, &env, job, ["a new log", "OLD LOG"], at);
+        }
+    }
+}
+
+/// As measured on FAT32 on Windows: the target's name was free for less than 15 s, or the rename replaced a
+/// file. So the moved file has another number and the creation time of the former one, and the new file
+/// under the old name has the creation time of the moved one with a number of its own.
+#[test]
+fn leaves_both_files_alone_when_the_moved_one_got_the_creation_time_of_the_file_before_it() {
+    let formers = [
+        None,
+        Some(("SOMETHING", TIME - 90_000)),
+        Some(("ANOTHER", TIME)),
+    ];
+    let new_files = [
+        ("a new log", TIME + 60_000),
+        ("NEW LOG", TIME + 60_000),
+        ("NEW LOG", TIME),
+    ];
+    let policies = [
+        ConflictPolicy::Overwrite,
+        ConflictPolicy::OverwriteIfNewer,
+        ConflictPolicy::Skip,
+        ConflictPolicy::Rename,
+    ];
+    for (former, how, policy) in formers.into_iter().flat_map(|former| {
+        let ways = How::ALL.into_iter();
+        ways.flat_map(move |how| policies.map(|policy| (former, how, policy)))
+    }) {
+        for (content, mtime_ms) in new_files {
+            let at = &format!("{former:?}, {how:?}, {policy:?}, {content}, {mtime_ms}");
+            let env = setup(LONG_AGO_ON_FAT, false);
+            if let Some((former, mtime_ms)) = former {
+                env.backup.seed_file_at("/app.log", former, mtime_ms);
+            }
+            let job = killed(&env, policy, 1);
+            // The policy kept the file at the target, so nothing was renamed onto it.
+            if env.backup.read_text("/app.log").as_deref() != Some("OLD LOG") {
+                assert!(former.is_some(), "{at}");
+                continue;
+            }
+            env.backup.reuse_identity("/app.log", "1:77");
+            env.backup.repeat_born("/app.log", LONG_AGO);
+            write_anew(&env, content, LONG_AGO_ON_FAT, mtime_ms);
+            env.media.reuse_identity("/app.log", "1:78");
+            check_left_alone(how, &env, job, [content, "OLD LOG"], at);
         }
     }
 }

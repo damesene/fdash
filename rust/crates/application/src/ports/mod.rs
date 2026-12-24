@@ -36,6 +36,7 @@ mod url_signer;
 mod user_data_store;
 mod user_settings_repository;
 mod vfs_provider;
+mod waiting_lines;
 mod worker_pool;
 
 pub use access_policy::{AccessAction, AccessPolicy, AccessResource};
@@ -56,7 +57,7 @@ pub use job_repository::{
 pub use job_scheduler::{DraftChange, JobScheduler};
 pub use logger::{LogLevel, Logger, error_field};
 pub use message_transport::{
-    IncomingStream, LinkClosed, LinkEvent, LinkEvents, MessageTransport, OutgoingStream,
+    Held, IncomingStream, LinkClosed, LinkEvent, LinkEvents, MessageTransport, OutgoingStream,
     StreamError,
 };
 pub use plan_store::{PlanStore, StoredPlan};
@@ -69,8 +70,8 @@ pub use plugin_guest::{
     Render, StatMount,
 };
 pub use plugin_host_pool::{
-    PluginHelloAnswer, PluginHostCall, PluginHostEvent, PluginHostExitReason, PluginHostListener,
-    PluginHostPool, PluginHostSpec,
+    HOST_UNAVAILABLE, PluginHelloAnswer, PluginHostCall, PluginHostEvent, PluginHostExitReason,
+    PluginHostListener, PluginHostPool, PluginHostSpec,
 };
 pub use plugin_kv_store::{PluginKvScope, PluginKvStore};
 pub use plugin_package_manager::{
@@ -100,8 +101,9 @@ pub use vfs_provider::{
     ByteRange, ListOptions, OpenedContent, OpenedFile, ReadOptions, RenameOptions, VfsProvider,
     WriteOptions,
 };
+pub use waiting_lines::WaitingLines;
 pub use worker_pool::{
     DownloadLaunch, JobSearch, NoRecordedSteps, OrphanCleanup, PlanPlugin, PlanPluginsLaunch,
     PluginTaskLaunch, RecordedStepSource, StartedWorker, StepOutput, WorkerEvent, WorkerExitReason,
-    WorkerHandle, WorkerPool, WorkerResult, WorkerStartRequest,
+    WorkerHandle, WorkerLogLine, WorkerPool, WorkerResult, WorkerStartRequest,
 };

@@ -4,14 +4,21 @@ use std::process::Command;
 
 use fdash_json::Json;
 
-use super::{file, rust_peer};
+use super::{FIXTURES, assert_built, file, rust_peer};
 
 const BYTES: usize = 24 << 20;
 
 #[test]
 fn the_node_core_starts_a_rust_child_and_uses_its_link() {
+    assert_built(&[
+        "packages/contracts",
+        "packages/domain",
+        "packages/application",
+        "packages/core-api",
+        "packages/adapters-node",
+    ]);
     let output = Command::new("node")
-        .arg(file("rust/crates/adapters/tests/fixtures/node-parent.mjs"))
+        .arg(file(&format!("{FIXTURES}/node-parent.mjs")))
         .args([rust_peer(), BYTES.to_string()])
         .output()
         .expect("node runs");

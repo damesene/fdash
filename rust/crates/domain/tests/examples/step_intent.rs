@@ -1,7 +1,7 @@
 //! Counterpart of `step-intent.test.ts`: the evidence that a step was done. Whether an item is the
 //! recorded one or another with its number is in `tests/step_intent.rs`.
 
-use fdash_domain::{Entry, EntryKind, ItemMark, StepIntent};
+use fdash_domain::{Entry, EntryKind, FolderAtSource, ItemMark, StepIntent};
 
 use crate::support::path;
 
@@ -201,4 +201,31 @@ fn knows_when_the_marked_item_may_have_gone_to_the_target_and_another_got_its_nu
     assert!(!exact.may_have_gone(&born(&exact_time, copy())));
     assert!(!copied(&strong).may_have_gone(&copy()));
     assert!(!strong.may_have_gone(&born("7", copy())));
+}
+
+/// Of the Rust core alone (ADR-0040, 22).
+#[test]
+fn tells_a_folder_from_the_renamed_one_by_the_creation_time_that_goes_along() {
+    let recorded = folder(file());
+    let intent = intent(&recorded);
+    let unknown = |entry| Entry {
+        born: None,
+        ..entry
+    };
+    let at = |source: Entry, target: Entry| intent.folder_at_source(&source, &target);
+    let renumbered = || numbered("1:77", recorded.clone());
+    let new = || numbered("1:30", born("9", recorded.clone()));
+
+    assert_eq!(at(new(), renumbered()), FolderAtSource::Other);
+    // Also when the new one got the number of the renamed one.
+    let reused = born("9", recorded.clone());
+    assert_eq!(at(reused, renumbered()), FolderAtSource::Other);
+    // The rename did not happen: a folder that was there or was made for the contents.
+    assert_eq!(at(recorded.clone(), new()), FolderAtSource::Recorded);
+    // The recorded creation time at both, at neither, or not known.
+    assert_eq!(at(recorded.clone(), renumbered()), FolderAtSource::Unsure);
+    let another = numbered("1:77", born("8", recorded.clone()));
+    assert_eq!(at(new(), another), FolderAtSource::Unsure);
+    let untold = at(unknown(new()), unknown(renumbered()));
+    assert_eq!(untold, FolderAtSource::Unsure);
 }

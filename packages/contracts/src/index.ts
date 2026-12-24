@@ -9,6 +9,7 @@ export * from "./http/query-string.ts";
 export * from "./http/rendition-routes.ts";
 export * from "./http/route.ts";
 export * from "./http/routes.ts";
+export * from "./ipc/compiler-protocol.ts";
 export * from "./ipc/desktop-channel.ts";
 export * from "./ipc/desktop-link.ts";
 export * from "./ipc/framing.ts";

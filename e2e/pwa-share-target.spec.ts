@@ -12,6 +12,8 @@ import { ShareTargetSharing } from "./pages/share-target-sharing.ts";
  * asks where they go. Playwright's Chromium on 127.0.0.1 is a secure context.
  */
 
+test.use({ serviceWorkers: "allow" });
+
 test("the manifest offers fdash as a share target for files", async ({ page }) => {
   const app = new FdashApp(page);
   const sharing = new ShareTargetSharing(page);

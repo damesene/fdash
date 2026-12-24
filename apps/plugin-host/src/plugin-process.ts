@@ -1,13 +1,7 @@
-import {
-  namedParams,
-  type PeerTimers,
-  positionalArgs,
-  RuntimeFailure,
-  RuntimePeer,
-} from "@fdash-app/adapters-node";
 import { type PluginModule, type PluginRuntimeServices, pluginRuntime } from "@fdash-app/contracts";
 import { PluginBytes, type StreamLink } from "./plugin-bytes.ts";
 import { messageOf, PluginCallError, pluginErrorOf } from "./plugin-errors.ts";
+import { namedParams, type PeerTimers, positionalArgs, RuntimeFailure, RuntimePeer } from "./runtime-peer.ts";
 
 /** The process link (`MessageTransport` from `connectToParent`) as far as the session uses it. */
 interface PluginLink extends StreamLink {

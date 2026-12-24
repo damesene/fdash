@@ -8,7 +8,6 @@
   "main": "./dist/main.js",
   "dependencies": {
     "@bytecodealliance/jco-transpile": "0.26.0",
-    "@fdash-app/adapters-node": "workspace:*",
     "@fdash-app/contracts": "workspace:*"
   }
 }

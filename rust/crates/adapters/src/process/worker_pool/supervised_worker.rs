@@ -3,14 +3,13 @@
 use std::sync::Arc;
 
 use fdash_application::ports::{
-    ExitStatus, IncomingStream, JobLogEntry, KillSignal, LinkEvent, ManagedProcess, StartedProcess,
-    WorkerEvent, WorkerExitReason, WorkerStartRequest,
+    ExitStatus, Held, IncomingStream, JobLogEntry, KillSignal, LinkEvent, ManagedProcess,
+    StartedProcess, WorkerEvent, WorkerExitReason, WorkerLogLine, WorkerStartRequest,
 };
 use fdash_contracts::{
-    Contract as _, SupervisorToWorker, SupervisorToWorkerIntentsRecorded,
-    SupervisorToWorkerRecordedSteps, WORKER_PROTOCOL_VERSION, Wire as _, WorkerRecordedStep,
-    WorkerRoot, WorkerToSupervisor, WorkerToSupervisorLog, announced_worker_protocol_version,
-    incompatible_worker_protocol_details,
+    Contract as _, SupervisorToWorker, SupervisorToWorkerIntentsRecorded, WORKER_PROTOCOL_VERSION,
+    Wire as _, WorkerRoot, WorkerToSupervisor, WorkerToSupervisorLog,
+    announced_worker_protocol_version, incompatible_worker_protocol_details,
 };
 use fdash_core_api::wire::{progress_from_dto, question_from_dto, step_from_dto};
 use fdash_domain::{DomainError, DomainErrorCode, JobId, JobStep, JobStepStatus};
@@ -18,6 +17,7 @@ use fdash_json::{Json, from_integer};
 use tokio::time::{Instant, sleep_until};
 
 use super::announced_partials::AnnouncedPartials;
+use super::compiled_forms::CompiledForms;
 use super::download_stream::DownloadStream;
 use super::handle::{Command, WorkerLink};
 use super::messages::{answer_message, log_level, step_started, steps_intended, worker_result};
@@ -25,11 +25,12 @@ use super::options::WorkerPoolOptions;
 use super::plugin_jobs::serve_store_request;
 use super::recorded_steps::RecordedStepPager;
 use super::spawn_worker;
-use super::start_job::{plan_job, plugin_job};
+use super::start_job::plugin_job;
 use super::stop::{Escalation, WorkerStop};
 
 mod exit;
 mod failures;
+mod start;
 
 /// One job's worker process under supervision (brief 7.1, 7.3, 7.4): checks every message, enforces
 /// the heartbeat timeout and the cancel escalation, pages recorded steps on request, and removes the
@@ -41,6 +42,7 @@ pub(super) struct SupervisedWorker {
     options: Arc<WorkerPoolOptions>,
     request: WorkerStartRequest,
     roots: Vec<WorkerRoot>,
+    compiled: CompiledForms,
     link: WorkerLink,
     stop: WorkerStop,
     partials: AnnouncedPartials,
@@ -70,6 +72,7 @@ impl SupervisedWorker {
             options,
             request,
             roots,
+            compiled: CompiledForms::new(),
             link,
             stop: WorkerStop::default(),
             heartbeat: None,
@@ -113,7 +116,7 @@ impl SupervisedWorker {
                 command = WorkerLink::command(&mut self.link.commands) => self.obey(command, &process),
                 escalation = self.stop.due() => self.escalate(escalation, &process),
                 event = events.recv() => match event {
-                    Some(LinkEvent::Message(message)) => self.receive(message, &process),
+                    Some(LinkEvent::Message(message, held)) => self.receive(message, held, &process),
                     Some(LinkEvent::Stream(stream)) => {
                         let file = self.download.arrive(stream);
                         self.hand_on(file);
@@ -167,7 +170,7 @@ impl SupervisedWorker {
         self.kill(WorkerExitReason::Unresponsive, process);
     }
 
-    fn receive(&mut self, message: Json, process: &Arc<dyn ManagedProcess>) {
+    fn receive(&mut self, message: Json, held: Held, process: &Arc<dyn ManagedProcess>) {
         let version = announced_worker_protocol_version(&message, "ready");
         let own = Json::Number(own_version());
         if let Some(version) = version.filter(|version| **version != own) {
@@ -180,7 +183,7 @@ impl SupervisedWorker {
             return;
         };
         self.expect_message();
-        if let Err(error) = self.handle(message, process) {
+        if let Err(error) = self.handle(message, held, process) {
             self.protocol_error(&error.message, process);
         }
     }
@@ -188,6 +191,7 @@ impl SupervisedWorker {
     fn handle(
         &mut self,
         message: WorkerToSupervisor,
+        held: Held,
         process: &Arc<dyn ManagedProcess>,
     ) -> Result<(), DomainError> {
         match message {
@@ -195,7 +199,7 @@ impl SupervisedWorker {
                 if std::mem::replace(&mut self.is_ready, true) {
                     return Err(protocol_error("The worker announced itself twice"));
                 }
-                match plugin_job(&self.request, &self.roots, &self.options) {
+                match plugin_job(&self.request, &self.roots, &self.options, &self.compiled) {
                     Some(job) => {
                         self.start(job, process);
                     }
@@ -239,10 +243,11 @@ impl SupervisedWorker {
                 let question = question_from_dto(&message.question)?;
                 self.link.emit(WorkerEvent::Question(question));
             }
-            WorkerToSupervisor::Log(message) => self.log(message),
+            WorkerToSupervisor::Log(message) => self.log(message, held),
             WorkerToSupervisor::StoreRequest(message) => {
                 let plugins = self.options.plugins.as_ref();
-                serve_store_request(&self.request.job, message, plugins, Arc::clone(process))?;
+                let process = Arc::clone(process);
+                serve_store_request(&self.request.job, message, held, plugins, process)?;
             }
             WorkerToSupervisor::Result(message) => {
                 self.has_result = true;
@@ -257,49 +262,23 @@ impl SupervisedWorker {
         Ok(())
     }
 
-    fn log(&self, message: WorkerToSupervisorLog) {
-        let level = log_level(message.level);
-        let fields = message.fields.unwrap_or_default().into_iter();
-        // The worker's fields never replace the server's own (a worker cannot forge `jobId`).
-        let own = ("jobId".into(), self.job_id().as_str().into());
-        let text = message.message.to_string_lossy();
-        self.options
-            .logger
-            .log(level, &text, fields.chain([own]).collect());
-        self.link.emit(WorkerEvent::Log(JobLogEntry {
+    fn log(&self, message: WorkerToSupervisorLog, held: Held) {
+        let entry = JobLogEntry {
             ts: self.options.clock.now(),
-            level,
+            level: log_level(message.level),
             message: message.message,
-        }));
+        };
+        let fields = message.fields.unwrap_or_default();
+        self.link.log(WorkerLogLine {
+            entry,
+            fields,
+            held,
+        });
     }
 
     fn hand_on(&self, file: Option<Box<dyn IncomingStream>>) {
         if let Some(file) = file {
             self.link.emit(WorkerEvent::Download(file));
-        }
-    }
-
-    /// Sends `start` with the first page of recorded steps (F-07), and the others as they are read.
-    fn send_recorded(
-        &mut self,
-        page: Result<(Vec<WorkerRecordedStep>, bool), DomainError>,
-        process: &Arc<dyn ManagedProcess>,
-    ) {
-        let page = match page {
-            Ok(page) => page,
-            Err(error) => return self.fail_job(error, process),
-        };
-        if self.is_started {
-            let (steps, more) = page;
-            let page = SupervisorToWorkerRecordedSteps { steps, more };
-            send(&**process, &SupervisorToWorker::RecordedSteps(page));
-        } else if let Some(plan) = &self.request.job.plan {
-            self.is_started = true;
-            let (request, roots) = (&self.request, &self.roots);
-            let (job, contents) = plan_job(request, plan, roots, page, &self.options, &**process);
-            if self.start(job, process) {
-                contents.send(Arc::clone(&self.options.logger), self.job_id().clone());
-            }
         }
     }
 

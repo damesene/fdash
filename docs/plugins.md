@@ -65,7 +65,8 @@ folder, no writes, no network, no child processes. "No network" holds whatever t
 `permissions.network` lists: a task reaches those hosts only through `t.http`, whose requests its
 job worker makes. Each process also runs under a heap limit (`plugins.maxHeapMegabytes` in
 `fdash.yaml`, default 256 MiB); a plugin that allocates past it ends as crashed (a host counts a
-failure, a task or operation fails its job). WebAssembly linear memory is not part of that limit.
+failure, a task or operation fails its job). WebAssembly linear memory is not part of that limit; the
+Rust core limits it for a WebAssembly plugin with `plugins.maxWasmMegabytes` (default 512 MiB).
 A plugin host whose resident memory (heap, WebAssembly memory and buffers together) is above
 `plugins.recycleAboveMegabytes` (default 600 MiB) once its calls have ended is stopped and started
 afresh before the next call, never during one; this is not counted as a failure.
@@ -89,11 +90,11 @@ plugins you trust**.
   - signals: `process.kill` and what lies under it (`process._kill`, `process._debugProcess`), and
     `os.setPriority`. `process.exit` still ends the plugin's own process;
   - `v8.setFlagsFromString`, because some flags make V8 write files wherever they say;
-  - `process.binding` and `process._linkedBinding`. In the desktop app with the Node core, whose plugins run on Electron's Node, the
-    latter leads to modules that start programs and move files.
+  - `process.binding` and `process._linkedBinding`, which lead to Node's own native modules and to those somebody
+    linked into the Node that runs plugins.
 
   This is hardening inside the JavaScript realm the plugin shares with its host, no security boundary: it stops a
-  plugin that tries, not one that finds a flaw in Node, V8 or Electron.
+  plugin that tries, not one that finds a flaw in Node or V8.
 - A worker thread has a `process` of its own, with all of these but the V8 flags. Only fdash's renditions plugin
   may start threads (see `wasm.threads` below), so only its code could use that.
 - A link inside a plugin's folder is followed when the plugin reads it, wherever it leads. A plugin cannot
@@ -362,7 +363,9 @@ Every handler gets a context: `ctx.call` (`{ id, caller: { userId, displayName }
 fdash 1.x), `ctx.signal` (`aborted`, `onAbort(listener)`: the call is no longer needed),
 `ctx.log.write(level, message, fields?)` (structured, never file content or secrets),
 `ctx.kv.get/set/delete/list(scope, ...)` with the scopes `global` (the whole instance) and `user`
-(the caller), and `ctx.settings()`. Server code must not import Node I/O modules (`node:fs`,
+(the caller), and `ctx.settings()`. Many parallel calls of the host count into the memory fdash
+keeps for the plugin until they are answered (at most 256 MiB, then the plugin is ended), so work
+through long lists in portions. Server code must not import Node I/O modules (`node:fs`,
 `node:net`, `node:child_process`, ...), read environment variables or use native addons: they fail
 under the permission model, and a later fdash may run plugins elsewhere. The SDK uses no Node or
 DOM types.
@@ -736,11 +739,20 @@ The template's `npm run package` packs it like any file under `dist/`.
 - A trap (a Rust panic, `unreachable`, out-of-bounds memory) ends the plugin process: fdash counts
   it as a crash, restarts the host after a backoff and disables the plugin after repeated crashes,
   and a task fails with reason `crashed`. Return errors instead of panicking.
-- Cancellation arrives as `cancelled` errors of host calls; a long computation without host calls
+- Cancellation arrives as `cancelled` errors of host calls: of those that wait, or else of the next one. In the Rust
+  core later calls are served again, so that you can clean up. A long computation without host calls
   is ended by the call timeout or the job's cancel, which kills the process.
+- In the Rust core all calls of a plugin that wait may together carry at most 64 MB, and at most 10,000 may wait. The
+  values of one call or one answer may take 256 MB as fdash counts them, about four times their text: enough for a plan
+  of 50,000 moves between folders six deep. More ends the process as a crash. The core counts the values of a
+  message too, in its own way and for a plugin in JavaScript as well, and ends a plugin whose message has over 256 MiB of
+  them: the call fails and says to select fewer items. The same plan between folders eight deep, 58 MB of JSON, is too large for it. It may have 1,024 outgoing streams open.
+  Write a large result in pieces of about 256 KiB and wait for each: with pieces of 1 MB, 64 writes that wait at one
+  time already use up the 64 MB.
 - Loading a component takes about half a second and a Wasm plugin process uses about 110 MB of
   memory, against about 40 MB for a JavaScript plugin, because fdash generates the component's
-  JavaScript bindings when the process starts (ADR-0037).
+  JavaScript bindings when the process starts (ADR-0037). The Rust core needs neither: it compiles the
+  component once after each start of the server, in the background (ADR-0042).
 - The SDK's test harness (`@fdash-app/plugin-sdk/testing`) runs JavaScript plugins only; test a
   component's logic with your language's tests and the component through a local fdash.
 - Panic messages are not shown (`panic = "abort"` on `wasm32-unknown-unknown`); log with

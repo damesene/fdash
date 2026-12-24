@@ -63,8 +63,9 @@ impl Transfer<'_, '_> {
         if self.mode == TransferMode::Move && item.is_whole() {
             state.settle_items_in(&mut source)?;
         }
-        if let Some(Begun { target, intent }) = begun {
-            let remaining = remaining_of(state, target, intent, &source)?;
+        if let Some(begun @ Begun { target, intent }) = begun {
+            let taking = self.taking();
+            let remaining = remaining_of(self.state, &item.step_ref, begun, &source, taking)?;
             if self.finish_resumed(item, target, intent, &remaining, source.as_ref().ok())? {
                 return Ok(());
             }

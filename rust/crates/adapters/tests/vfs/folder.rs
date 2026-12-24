@@ -85,16 +85,26 @@ impl TestFolder {
 
     /// Roots at `(id, path, writable)`.
     pub(crate) fn registry(&self, roots: &[(&str, &str, bool)]) -> LocalRootRegistry {
-        let roots = roots.iter().map(|(id, path, writable)| RootConfig {
-            id: (*id).to_owned(),
+        let roots = roots
+            .iter()
+            .map(|(id, path, writable)| self.config(id, path, *writable));
+        open(&roots.collect::<Vec<_>>())
+    }
+
+    pub(crate) fn config(&self, id: &str, path: &str, writable: bool) -> RootConfig {
+        RootConfig {
+            id: id.to_owned(),
             path: self.path(path).to_str().unwrap().into(),
-            writable: *writable,
+            writable,
             label: None,
             windows_names: None,
-        });
-        let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-        LocalRootRegistry::open(&roots.collect::<Vec<_>>(), &clock).unwrap()
+        }
     }
+}
+
+pub(crate) fn open(roots: &[RootConfig]) -> LocalRootRegistry {
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    LocalRootRegistry::open(roots, &clock).unwrap()
 }
 
 /// Makes a link to a folder; on Windows a junction, which needs no privilege.

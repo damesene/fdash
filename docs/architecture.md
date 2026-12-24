@@ -21,11 +21,10 @@ browser ──HTTP /api/v1──▶ server (apps/server)        one process, the
                             └─MessageTransport──▶ plugin host (apps/plugin-host) one per plugin, --permission (M5)
 ```
 
-- The desktop app runs the same core in an Electron utility process and talks to it over IPC
-  instead of HTTP ([Desktop app](architecture/desktop.md)). Its links (main process, core utility process, windows)
+- The desktop app runs the same core as a child process and talks to it over the framed link of the Rust core
+  instead of HTTP ([Desktop app](architecture/desktop.md)). Only the links between its main process and its windows
   are Electron message ports behind `ChannelPort`, the one decided exception to the next point
-  (C-135, ADR-0014 amendment); the core's own children (workers, plugin hosts) still use
-  `MessageTransport` exactly as in the server.
+  (C-135, ADR-0014 amendment).
 - Every process link of the server's core is a `MessageTransport` (ADR-0014): zod-validated JSON messages over fork IPC
   (`serialization: "json"`) plus raw binary streams on two extra pipes (fd 4 parent to child, fd 5
   child to parent), framed as "Binary stream framing" below describes. `StreamTransport` implements
@@ -101,7 +100,7 @@ generated violation test per forbidden pair or category.
 | `core-api`                        | Transport-neutral core API: dispatch by route name, validation, identity, DTOs, errors, events; `wire` codecs. |
 | `apps/server`                     | Composition root and the Fastify glue over `core-api`.                                                         |
 | `apps/worker`, `apps/plugin-host` | Process entry points.                                                                                          |
-| `apps/desktop`                    | Electron desktop app: main process, preload and the core process, IPC instead of HTTP.                         |
+| `apps/desktop`                    | Electron desktop app: main process and preload; it starts the core as a process, IPC instead of HTTP.          |
 | `apps/web`                        | React SPA: UI, feature modules and browser adapters (`infrastructure/`).                                       |
 
 What each package contains in detail: [architecture/packages.md](architecture/packages.md).

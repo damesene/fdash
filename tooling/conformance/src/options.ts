@@ -1,4 +1,3 @@
-import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { type CoreKind, coreKind } from "@fdash-app/dev/repository-core";
@@ -9,7 +8,7 @@ export interface ConformanceTarget {
   /** The job worker, when it is another core's: each worker runs under each server. */
   readonly worker: CoreKind;
   /** What runs plugins and the Node core instead of the Node of the suite. */
-  readonly node?: { readonly path: string; readonly electron: boolean; readonly libraries?: string };
+  readonly node?: { readonly path: string; readonly libraries?: string };
   /** The executable of the Rust core instead of cargo's debug build. */
   readonly executable?: string;
 }
@@ -23,20 +22,13 @@ export interface ConformanceOptions {
 }
 
 export const USAGE =
-  "Usage: pnpm test:conformance [--core rust|node] [--worker rust|node] [--node electron|<executable>] [--packaged <resources folder>] [--faults] [files or Vitest options after --]";
-
-/** `electron` is what the desktop app with the Node core runs plugins on. */
-function nodeRuntime(value: string): { readonly path: string; readonly electron: boolean } {
-  if (value !== "electron") return { path: resolve(value), electron: false };
-  const desktop = createRequire(new URL("../../../apps/desktop/package.json", import.meta.url));
-  return { path: desktop("electron") as string, electron: true };
-}
+  "Usage: pnpm test:conformance [--core rust|node] [--worker rust|node] [--node <executable>] [--packaged <resources folder>] [--faults] [files or Vitest options after --]";
 
 /** The Rust core and the Node of a packaged desktop app, by its `resources` folder. */
 function packagedApp(resources: string): ConformanceTarget {
   const file = (folder: string, name: string) =>
     resolve(resources, folder, process.platform === "win32" ? `${name}.exe` : name);
-  const node = { path: file("node", "node"), electron: false, libraries: resolve(resources, "node", "lib") };
+  const node = { path: file("node", "node"), libraries: resolve(resources, "node", "lib") };
   return { core: "rust", worker: "rust", node, executable: file("core", "fdash-server") };
 }
 
@@ -59,10 +51,6 @@ export function parseOptions(argv: readonly string[]): ConformanceOptions {
   }
   const core = coreKind("--core", values.core);
   const worker = values.worker === undefined ? core : coreKind("--worker", values.worker);
-  if (values.node === "electron" && (core === "rust" || worker === "rust")) {
-    throw new Error("Only the Node core with its own worker runs plugins on Electron (ADR-0041)");
-  }
-  // Only now: looking for Electron downloads it where it is not installed.
-  const node = values.node === undefined ? {} : { node: nodeRuntime(values.node) };
+  const node = values.node === undefined ? {} : { node: { path: resolve(values.node) } };
   return { target: { core, worker, ...node }, faults: values.faults, vitestArgs: positionals };
 }

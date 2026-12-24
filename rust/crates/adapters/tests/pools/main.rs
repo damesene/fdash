@@ -7,6 +7,10 @@
     reason = "a test starts processes and fails with a panic"
 )]
 
+mod compiled_plugins;
+mod fake_compiler;
 mod fake_process;
+#[path = "../support/node_build.rs"]
+mod node_build;
 mod plugin_hosts;
 mod workers;

@@ -7,22 +7,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use fdash_application::ports::MessageTransport;
 use fdash_contracts::plugin_runtime::{ErrorCode, PluginError};
 use fdash_contracts::{
-    Contract as _, PLUGIN_RPC_CANCEL, PLUGIN_RPC_STREAM, PluginRpcFailure, PluginRpcFailureError,
-    PluginRpcMessage, PluginRpcStreamParams, PluginRpcSuccess, Wire as _,
+    CompiledPlugin, Contract as _, PLUGIN_RPC_CANCEL, PLUGIN_RPC_COMPILED, PLUGIN_RPC_STREAM,
+    PluginRpcFailure, PluginRpcFailureError, PluginRpcMessage, PluginRpcNotification,
+    PluginRpcStreamParams, PluginRpcSuccess, Wire as _, rpc_codes as code,
 };
 use fdash_json::{Json, WireText};
 use tokio::sync::oneshot;
 
 use super::host_calls::{BadCall, GuestMethod, HostCall, read_answer};
-
-/// The errors of JSON-RPC, as `PLUGIN_RPC_ERRORS` of the contracts lists them.
-mod code {
-    pub(super) const INVALID_REQUEST: i64 = -32_600;
-    pub(super) const METHOD_NOT_FOUND: i64 = -32_601;
-    pub(super) const INVALID_PARAMS: i64 = -32_602;
-    pub(super) const PLUGIN_ERROR: i64 = -32_000;
-    pub(super) const CANCELLED: i64 = -32_800;
-}
 
 /// A failure as plugin code sees it.
 pub fn runtime_error(code: ErrorCode, message: impl Into<WireText>) -> PluginError {
@@ -130,6 +122,16 @@ impl RuntimePeer {
         self.link.send(format!(
             r#"{{"jsonrpc":"2.0","method":"{PLUGIN_RPC_CANCEL}","params":{{"id":{id}}}}}"#
         ));
+    }
+
+    /// Tells the process of a WebAssembly plugin where its compiled form is.
+    pub(super) fn name_compiled(&self, compiled: &CompiledPlugin) {
+        let Json::Object(params) = compiled.to_json() else {
+            return;
+        };
+        let method = PLUGIN_RPC_COMPILED.into();
+        self.link
+            .send(PluginRpcNotification { method, params }.to_json_text());
     }
 
     /// Fails every call that waits, and every later one; the link is gone.
@@ -270,7 +272,6 @@ fn error_of(error: PluginRpcFailureError) -> PluginError {
 mod tests {
     use fdash_application::ports::{LinkEvent, LinkEvents};
     use fdash_application::testing::{InMemoryTransport, run, transport_pair};
-    use fdash_contracts::PLUGIN_RPC_ERRORS;
     use fdash_contracts::plugin_runtime::{LifecycleActivateParams, LifecycleDeactivateParams};
 
     use super::*;
@@ -295,7 +296,7 @@ mod tests {
         fn sent(&mut self) -> Vec<String> {
             let events = std::iter::from_fn(|| self.sent.try_recv().ok());
             let messages = events.map(|event| match event {
-                LinkEvent::Message(message) => message.to_text(),
+                LinkEvent::Message(message, _) => message.to_text(),
                 other => panic!("no message: {other:?}"),
             });
             messages.collect()
@@ -313,18 +314,6 @@ mod tests {
             assert_eq!(self.receive(&answer), Received::Settled);
             run(call.answer())
         }
-    }
-
-    #[test]
-    fn the_codes_are_those_of_the_contracts() {
-        let own = [
-            ("invalidRequest", code::INVALID_REQUEST),
-            ("methodNotFound", code::METHOD_NOT_FOUND),
-            ("invalidParams", code::INVALID_PARAMS),
-            ("pluginError", code::PLUGIN_ERROR),
-            ("cancelled", code::CANCELLED),
-        ];
-        assert!(own.iter().all(|own| PLUGIN_RPC_ERRORS.contains(own)));
     }
 
     #[test]

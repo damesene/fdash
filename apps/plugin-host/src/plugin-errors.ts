@@ -1,5 +1,5 @@
-import type { RuntimeError } from "@fdash-app/adapters-node";
 import { pluginRuntime } from "@fdash-app/contracts";
+import type { RuntimeError } from "./runtime-peer.ts";
 
 /**
  * How a host import fails inside plugin code: an `Error` carrying the WIT `plugin-error` fields, so

@@ -124,7 +124,7 @@ async fn run_calls(
             loop {
                 tokio::select! {
                     event = events.recv() => match event {
-                        Some(LinkEvent::Message(Json::Object(message))) => {
+                        Some(LinkEvent::Message(Json::Object(message), _)) => {
                             if let Some(asked) = link.receive(&message) {
                                 running.push(run(asked));
                             }
@@ -152,7 +152,7 @@ pub async fn serve(
     // The first call is `hello`; a plugin that cannot start answers it with the reason.
     let first = loop {
         match events.recv().await {
-            Some(LinkEvent::Message(Json::Object(message))) => {
+            Some(LinkEvent::Message(Json::Object(message), _)) => {
                 if let Some(first) = link.receive(&message) {
                     break first;
                 }

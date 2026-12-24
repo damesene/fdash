@@ -72,6 +72,10 @@ pub enum PluginHostEvent {
 /// Called for every event, in order. It must not wait.
 pub type PluginHostListener = Arc<dyn Fn(PluginHostEvent) + Send + Sync>;
 
+/// `details.reason` of an activation that failed for a reason that is not the plugin's: no room on the disk, no memory.
+/// It does not count as a failure of the plugin.
+pub const HOST_UNAVAILABLE: &str = "unavailable";
+
 /// Starts, calls and releases plugin hosts. Process mechanics only: when to activate, idle shutdown,
 /// crash counting, backoff, capability checks and auto-disable belong to the application's
 /// `PluginHostCoordinator` (ADR-0011, mirroring `JobCoordinator` and `WorkerPool` in ADR-0007).
@@ -92,6 +96,12 @@ pub type PluginHostListener = Arc<dyn Fn(PluginHostEvent) + Send + Sync>;
 pub trait PluginHostPool: fmt::Debug + Send + Sync {
     /// Receives events of every host. Set once by the coordinator.
     fn on_event(&self, listener: PluginHostListener);
+
+    /// Does now what would make the first [`Self::activate`] of the plugin wait, and starts nothing. Errors
+    /// are those of `activate`.
+    async fn prepare(&self, _spec: &PluginHostSpec) -> Result<(), DomainError> {
+        Ok(())
+    }
 
     /// Loads the plugin into a host (starting one when needed), exchanges `hello` and `helloReply`,
     /// and answers the plugin's reply. The plugin's own `activate` is the coordinator's next call.

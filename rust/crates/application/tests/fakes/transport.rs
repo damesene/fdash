@@ -28,7 +28,7 @@ fn messages_and_streams_arrive_until_either_end_closes_the_link() {
     assert!(near.send(r#"{"a":1}"#.to_owned()));
     let message = next(&mut events);
     let expected = Json::parse(r#"{"a":1}"#).unwrap();
-    assert!(matches!(message, LinkEvent::Message(json) if json == expected));
+    assert!(matches!(message, LinkEvent::Message(json, _) if json == expected));
 
     let mut outgoing = near.open_stream();
     run(outgoing.write("ab".into())).unwrap();

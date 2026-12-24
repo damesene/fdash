@@ -49,3 +49,10 @@ pub(crate) fn kept(path: &str) -> String {
          removed: {path}"
     )
 }
+
+/// The warning about the item at `path` that may not be the one that went to `target`.
+pub(crate) fn left_alone(path: &str, target: &str) -> String {
+    format!(
+        "Left alone, because it may not be the item the job began to move to {target} (compare the two, and move it again if it is still needed): {path}"
+    )
+}

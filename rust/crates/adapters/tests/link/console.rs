@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 
 use fdash_application::ports::Program;
 
-use super::{file, run, spec, start};
+use super::{FIXTURES, file, run, spec, start};
 
 const DETACHED_PROCESS: u32 = 8;
 
@@ -15,7 +15,7 @@ const DETACHED_PROCESS: u32 = 8;
 fn parent_without_a_console() {
     run(async {
         let mut child = start(&spec(Program::Node {
-            entry: file("packages/adapters-node/test-fixtures/console-probe.mjs"),
+            entry: file(&format!("{FIXTURES}/console-probe.mjs")),
             runtime_args: vec!["--disable-warning=ExperimentalWarning".to_owned()],
             permissions: None,
         }));

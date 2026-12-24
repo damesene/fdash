@@ -6,11 +6,5 @@
     "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
   "include": ["src"],
-  "references": [
-    { "path": "../../packages/domain" },
-    { "path": "../../packages/application" },
-    { "path": "../../packages/contracts" },
-    { "path": "../../packages/core-api" },
-    { "path": "../server" }
-  ]
+  "references": [{ "path": "../../packages/contracts" }]
 }

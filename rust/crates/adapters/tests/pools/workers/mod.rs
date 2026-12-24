@@ -4,6 +4,7 @@
 
 mod cleanup;
 mod harness;
+mod log_flood;
 mod partial_files;
 mod plugin_jobs;
 mod real_processes;

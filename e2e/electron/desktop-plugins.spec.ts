@@ -15,7 +15,7 @@ import { PluginsPage, POSTERS_PACKAGE } from "../pages/plugins-page.ts";
 import { expectThumbnails } from "../pages/thumbnails-rows.ts";
 
 /**
- * Plugins in the desktop app (ADR-0006, ADR-0041): their processes run on Electron's own executable as Node, for a
+ * Plugins in the desktop app (ADR-0006, ADR-0041): their processes run for a
  * command, for a rendition and for a download, and a package is installed with a restart of the core.
  */
 const WORK = join(DESKTOP_ROOT, "work");

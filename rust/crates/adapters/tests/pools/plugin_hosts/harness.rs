@@ -102,7 +102,7 @@ impl ProcessLauncher for PluginLauncher {
             let mut events = host.listen();
             while let Some(event) = events.recv().await {
                 match event {
-                    LinkEvent::Message(Json::Object(message)) => plugin(&host, &message),
+                    LinkEvent::Message(Json::Object(message), _) => plugin(&host, &message),
                     LinkEvent::Stream(stream) => host.keep_stream(stream),
                     _ => {}
                 }
@@ -112,7 +112,7 @@ impl ProcessLauncher for PluginLauncher {
     }
 }
 
-/// Answers every request with `{"n":1}`.
+/// Answers every request with `{"n":1}`, but never one for the key `stuck`, and after a second for `late`.
 #[derive(Debug, Default, Clone)]
 pub(super) struct Store(pub Recording<(PluginStoreCaller, PluginStoreRequest)>);
 
@@ -123,7 +123,16 @@ impl PluginStoreAccess for Store {
         caller: &PluginStoreCaller,
         request: PluginStoreRequest,
     ) -> Result<Option<Json>, DomainError> {
+        let key = match &request {
+            PluginStoreRequest::KvGet { key, .. } => key.to_string_lossy().into_owned(),
+            _ => String::new(),
+        };
         self.0.push((caller.clone(), request));
+        match &*key {
+            "stuck" => std::future::pending().await,
+            "late" => tokio::time::sleep(Duration::from_secs(1)).await,
+            _ => {}
+        }
         Ok(Some(Json::parse(r#"{"n":1}"#).expect("JSON")))
     }
 }
@@ -144,6 +153,7 @@ pub(super) fn options(
     PluginHostPoolOptions {
         launcher,
         host_entry: "/app/apps/plugin-host/dist/main.js".to_owned(),
+        wasm: None,
         runtime_args: Vec::new(),
         host_read_paths: vec!["/app".to_owned()],
         hello: SandboxHello {
@@ -230,7 +240,14 @@ pub(super) async fn call<E: GuestExport>(
     pool: &(dyn PluginHostPool + 'static),
     export: E,
 ) -> Result<E::Answer, DomainError> {
-    let limit = Duration::from_secs(5);
+    call_within(pool, export, Duration::from_secs(5)).await
+}
+
+pub(super) async fn call_within<E: GuestExport>(
+    pool: &(dyn PluginHostPool + 'static),
+    export: E,
+    limit: Duration,
+) -> Result<E::Answer, DomainError> {
     pool.call("echo", export, UserIdentity::owner(), limit)
         .await
 }

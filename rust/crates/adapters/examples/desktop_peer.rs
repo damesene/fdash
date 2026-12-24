@@ -90,7 +90,7 @@ fn main() -> io::Result<ExitCode> {
     while let Some(event) = events.blocking_recv() {
         match event {
             LinkEvent::Stream(stream) => upload = Some(peer.link.receive(stream)),
-            LinkEvent::Message(message) => {
+            LinkEvent::Message(message, _) => {
                 match DesktopLinkClientMessage::parse(message)
                     .map_err(|_| io::ErrorKind::InvalidData)?
                 {

@@ -43,7 +43,6 @@ export {
   CallSignal,
   type IncomingCall,
   namedParams,
-  type PeerLink,
   type PeerTimers,
   positionalArgs,
   type RuntimeError,

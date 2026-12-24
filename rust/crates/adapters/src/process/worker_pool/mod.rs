@@ -3,6 +3,7 @@
 mod announced_partials;
 mod cleanup_worker;
 mod cleanups;
+mod compiled_forms;
 mod download_stream;
 mod handle;
 mod leftover_workers;
@@ -40,6 +41,7 @@ pub use options::{
 
 use cleanup_worker::{cleanup_job, run_cleanup_worker};
 use cleanups::{CleanupWork, Cleanups, SearchGroup, search_of, second_search_of};
+use compiled_forms::{CompiledForms, Uncompiled};
 use handle::worker_channel;
 use leftover_workers::LeftoverWorkers;
 use start_job::roots_of;
@@ -49,6 +51,9 @@ use waiting_worker::{Gate, start_when_open};
 
 /// Marks a worker's command line so orphans are found by job id, never by PID alone.
 pub const WORKER_JOB_ARG: &str = "--fdash-job=";
+
+/// What the ids of cleanup workers begin with, which stand in their command lines like those of jobs.
+pub const CLEANUP_ID: &str = "cleanup";
 
 /// How many second searches run at a time: a small NAS has to serve its users meanwhile.
 const MAX_SECOND_SEARCHES: usize = 2;
@@ -103,7 +108,7 @@ impl ProcessWorkerPool {
         if roots.is_empty() {
             return None;
         }
-        let id = format!("{name}-{}", self.options.clock.now());
+        let id = format!("{CLEANUP_ID}{name}-{}", self.options.clock.now());
         let job = cleanup_job(id, roots, work);
         let options = Arc::clone(&self.options);
         let leftovers = Arc::clone(&self.leftovers);
@@ -151,10 +156,12 @@ impl WorkerPool for ProcessWorkerPool {
     fn start(&self, request: WorkerStartRequest) -> Result<StartedWorker, DomainError> {
         let roots = roots_of(&request, &self.options)?;
         let (started, link) = worker_channel();
+        let wasm = self.options.plugins.as_ref();
+        let uncompiled = Uncompiled::of(&request, wasm.and_then(|plugins| plugins.wasm.as_ref()));
         let worker = SupervisedWorker::new(Arc::clone(&self.options), request, roots, link);
         let job = worker.job_id().clone();
         let gates = self.cleanups.gates_of(&job);
-        if gates.is_empty() && !self.leftovers.may_have(&job) {
+        if gates.is_empty() && !self.leftovers.may_have(&job) && uncompiled.is_none() {
             let process = worker.spawn()?;
             tokio::spawn(worker.supervise(process));
         } else {
@@ -162,6 +169,10 @@ impl WorkerPool for ProcessWorkerPool {
             let opened = async move {
                 Gate::all_opened(gates).await;
                 leftovers.gone(&job).await;
+                match uncompiled {
+                    Some(uncompiled) => uncompiled.compiled().await,
+                    None => Ok(CompiledForms::new()),
+                }
             };
             tokio::spawn(start_when_open(opened, worker));
         }
@@ -173,7 +184,7 @@ impl WorkerPool for ProcessWorkerPool {
             let ids = jobs.iter().map(|job| job.id.clone()).collect();
             self.leftovers.kill(ids).await;
         }
-        let search = self.remove_partials("cleanup", &search_of(jobs), None);
+        let search = self.remove_partials("", &search_of(jobs), None);
         OrphanCleanup {
             searched: ended_well(search).boxed(),
         }
@@ -187,7 +198,7 @@ impl WorkerPool for ProcessWorkerPool {
             let SearchGroup { roots, work } = group;
             // Without a root there is nothing to look at, so nothing to wait for.
             let turn = (!roots.is_empty()).then(|| self.searches.ask(roots));
-            let search = self.remove_partials(&format!("cleanup-again-{index}"), &work, turn);
+            let search = self.remove_partials(&format!("-again-{index}"), &work, turn);
             JobSearch {
                 job_ids: work.into_iter().map(|work| work.job_id).collect(),
                 searched: ended_well(search).boxed(),
@@ -221,6 +232,6 @@ impl WorkerPool for ProcessWorkerPool {
             let files = ("files", Json::List(unreachable));
             self.options.logger.warn(message, [files]);
         }
-        ended_well(self.remove_partials("cleanup-left", &work, None)).boxed()
+        ended_well(self.remove_partials("-left", &work, None)).boxed()
     }
 }

@@ -8,6 +8,9 @@
     reason = "tests start processes and end where their own setup is wrong"
 )]
 
+#[path = "../../adapters/tests/support/node_build.rs"]
+mod node_build;
+
 use std::fs;
 use std::net::TcpListener;
 use std::path::Path;
@@ -82,7 +85,7 @@ impl Core {
         loop {
             match self.next().await {
                 LinkEvent::Stream(stream) => streams.push(stream),
-                LinkEvent::Message(message) => {
+                LinkEvent::Message(message, _) => {
                     match DesktopLinkCoreMessage::parse(message).expect("a message of the link") {
                         DesktopLinkCoreMessage::WindowMessage(said) => {
                             assert_eq!(said.window_id, id);
@@ -114,7 +117,7 @@ impl Core {
 
     async fn message(&mut self) -> DesktopLinkCoreMessage {
         match self.next().await {
-            LinkEvent::Message(message) => {
+            LinkEvent::Message(message, _) => {
                 DesktopLinkCoreMessage::parse(message).expect("a message of the link")
             }
             other => panic!("no message but {other:?}"),
@@ -312,7 +315,9 @@ async fn serves_the_web_app_over_the_scheme() {
         while head.is_none() || stream.is_none() {
             match core.next().await {
                 LinkEvent::Stream(came) => stream = Some(came),
-                LinkEvent::Message(message) => head = DesktopLinkCoreMessage::parse(message).ok(),
+                LinkEvent::Message(message, _) => {
+                    head = DesktopLinkCoreMessage::parse(message).ok();
+                }
                 other => panic!("no answer but {other:?}"),
             }
         }
@@ -423,6 +428,7 @@ async fn reads_no_roots_from_the_environment() {
 /// Runs `fixture`, the app without Electron, with the core in a prepared folder, and answers its output.
 #[track_caller]
 fn run_app(fixture: &str) -> String {
+    node_build::assert_built(&["packages/contracts", "apps/desktop"]);
     let folder = tempfile::tempdir().expect("a folder");
     prepare(folder.path());
     let output = Command::new("node")

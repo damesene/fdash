@@ -10,7 +10,7 @@ use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 
 use super::recording::lock;
 use crate::ports::{
-    IncomingStream, LinkClosed, LinkEvent, LinkEvents, MessageTransport, OutgoingStream,
+    Held, IncomingStream, LinkClosed, LinkEvent, LinkEvents, MessageTransport, OutgoingStream,
     StreamError,
 };
 
@@ -70,7 +70,8 @@ impl Link {
 impl MessageTransport for InMemoryTransport {
     fn send(&self, message: String) -> bool {
         let message = Json::parse(&message).expect("a message is JSON");
-        self.link.deliver(self.peer, LinkEvent::Message(message))
+        self.link
+            .deliver(self.peer, LinkEvent::Message(message, Held::default()))
     }
 
     fn wait_until_sent(&self) -> bool {

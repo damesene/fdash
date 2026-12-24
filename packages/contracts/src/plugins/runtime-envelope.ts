@@ -76,15 +76,29 @@ export const PluginRpcMessageSchema = z.union([
  * - `$/stream { call, stream }`: the plugin opened its outgoing binary stream `stream` for the
  *   call `call` (WIT `bytes.open`). Sent before any byte, so the host reads it while the plugin is
  *   still writing; the call's result then names the same stream.
+ * - `$/compiled { file, key }`: where a WebAssembly plugin's process finds its compiled form. Only from the
+ *   Rust core to the process it starts for such a plugin, before `lifecycle.hello` (ADR-0042); the plugin's
+ *   code never sees it.
  */
 export const PLUGIN_RPC_CANCEL = "$/cancel";
 export const PLUGIN_RPC_STREAM = "$/stream";
+export const PLUGIN_RPC_COMPILED = "$/compiled";
 
 export const PluginRpcCancelParamsSchema = z.object({ id: PluginRpcIdSchema });
 
 export const PluginRpcStreamParamsSchema = z.object({
   call: PluginRpcIdSchema,
   stream: z.int().min(0).max(4_294_967_295),
+});
+
+/**
+ * The compiled form of a WebAssembly plugin (ADR-0042). It is machine code, so its process loads the file
+ * only when `key` proves that the core wrote it. The key is for this one file and never on a command line.
+ */
+export const CompiledPluginSchema = z.object({
+  /** OS path. */
+  file: z.string().min(1),
+  key: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
 export type PluginRpcMessage = z.infer<typeof PluginRpcMessageSchema>;

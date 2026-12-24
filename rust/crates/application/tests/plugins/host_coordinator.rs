@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use fdash_application::plugins::{PluginAdmin as _, PluginHosts as _};
 use fdash_application::ports::{
-    DisabledBy, OpenMount, PluginGuestCall, PluginHelloAnswer, PluginHostExitReason,
-    PluginRegistry as _, Render, TaskSpawner as _,
+    DisabledBy, HOST_UNAVAILABLE, OpenMount, PluginGuestCall, PluginHelloAnswer,
+    PluginHostExitReason, PluginRegistry as _, Render, TaskSpawner as _,
 };
 use fdash_application::testing::{
     FakePluginHostPool, default_answer, discovered, test_manifest, timed_out,
@@ -73,6 +73,20 @@ fn activates_a_plugin_on_its_first_call() {
     assert_eq!(calls[1].caller, UserIdentity::owner());
     assert_eq!(calls[1].timeout, Duration::from_secs(5));
     assert!(hosts.coordinator.is_active("echo"));
+}
+
+#[test]
+fn prepares_enabled_plugins_and_goes_on_after_a_failure() {
+    let Setup { plugins, hosts } = setup();
+    *hosts.pool.unprepared.lock().unwrap() = Some("echo".to_owned());
+    let ids = ["echo", "unknown", "other"].map(String::from);
+    hosts.tasks.run(hosts.coordinator.prepare(&ids));
+    assert_eq!(hosts.pool.prepared.all(), ["echo", "other"]);
+    assert_eq!(hosts.pool.activated.all(), Vec::<String>::new());
+    let records = plugins.logger.records.all();
+    let messages: Vec<_> = records.iter().map(|record| &*record.message).collect();
+    let message = "A plugin could not be prepared for its first use";
+    assert_eq!(messages, [message]);
 }
 
 #[test]
@@ -329,6 +343,39 @@ fn counts_a_failed_activation_once_and_backs_off() {
     greet(&hosts, Err(load_failed()));
     hosts.run_call().unwrap_err();
     assert_eq!(retry_after(&hosts.run_call()), Some(1_000.0));
+}
+
+/// A full disk is not the plugin's fault.
+#[test]
+fn an_activation_the_machine_prevents_is_no_failure() {
+    let Setup { hosts, .. } = setup();
+    let unavailable = DomainError::new(DomainErrorCode::IoError, "No space left")
+        .with_details([("reason", HOST_UNAVAILABLE.into())]);
+    greet(&hosts, Err(unavailable.clone()));
+    for _ in 0..5 {
+        assert_eq!(hosts.run_call().unwrap_err(), unavailable);
+    }
+    greet(&hosts, Ok(FakePluginHostPool::accepted()));
+    hosts.run_call().unwrap();
+}
+
+#[test]
+fn an_activation_that_was_stopped_is_no_failure() {
+    let Setup { hosts, .. } = setup();
+    let stopped = DomainError::new(DomainErrorCode::PluginError, "The plugin was stopped")
+        .with_details([("reason", "stopped".into())]);
+    greet(&hosts, Err(stopped.clone()));
+    for _ in 0..5 {
+        assert_eq!(hosts.run_call().unwrap_err(), stopped);
+    }
+    greet(&hosts, Ok(FakePluginHostPool::accepted()));
+    hosts.pool.answer_with({
+        let stopped = stopped.clone();
+        move |_| Err(stopped.clone())
+    });
+    for _ in 0..5 {
+        assert_eq!(hosts.run_call().unwrap_err(), stopped);
+    }
 }
 
 #[test]

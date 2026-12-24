@@ -1,17 +1,18 @@
 //! Processes that a test plays over links in memory, and time that it moves.
 
 use std::process::{Command, Output};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use fdash_application::ports::{
-    ExitStatus, IncomingStream, KillSignal, LinkEvent, LinkEvents, ManagedProcess,
+    ExitStatus, Held, IncomingStream, KillSignal, LinkEvent, LinkEvents, ManagedProcess,
     MessageTransport, OutgoingStream, ProcessLauncher, ProcessSpec, StartedProcess,
 };
 use fdash_application::testing::{InMemoryTransport, Recording, transport_pair};
 use fdash_contracts::WORKER_PROTOCOL_VERSION;
 use fdash_domain::DomainError;
+use fdash_json::Json;
 use tokio::sync::mpsc::{self, UnboundedSender};
 
 /// Lets every task run until all of them wait. The clock stands still meanwhile.
@@ -51,6 +52,10 @@ pub(crate) struct FakeProcess {
     pub stuck: AtomicBool,
     /// Ends when the link closes and on SIGTERM, as a plugin host does; a worker does neither here.
     pub obedient: AtomicBool,
+    /// What the process has not read of the messages it was sent.
+    pub unread_bytes: AtomicUsize,
+    /// What each message adds to them: a process that reads no more.
+    pub unread_per_message: AtomicUsize,
     exit: Mutex<Option<UnboundedSender<ExitStatus>>>,
     to_pool: UnboundedSender<LinkEvent>,
 }
@@ -82,6 +87,8 @@ impl FakeProcess {
             signals: Recording::default(),
             stuck: AtomicBool::default(),
             obedient: AtomicBool::default(),
+            unread_bytes: AtomicUsize::default(),
+            unread_per_message: AtomicUsize::default(),
             exit: Mutex::new(Some(exit)),
             to_pool: to_pool_directly,
         });
@@ -91,6 +98,13 @@ impl FakeProcess {
     /// The process sends a message.
     pub(crate) fn say(&self, message: &str) {
         self.worker.send(message.to_owned());
+    }
+
+    /// The process sends a message that counts one in `memory` until it is handled.
+    pub(crate) fn say_counted(&self, message: &str, memory: &Arc<AtomicUsize>) {
+        let message = Json::parse(message).expect("JSON");
+        let event = LinkEvent::Message(message, Held::new(memory, 1));
+        drop(self.to_pool.send(event));
     }
 
     /// The process writes something into its link that is no frame, which ends the link.
@@ -140,7 +154,7 @@ impl FakeProcess {
     /// The messages among them, as text.
     pub(crate) fn messages(&self) -> Vec<String> {
         let message = |event| match event {
-            LinkEvent::Message(message) => Some(message.to_text()),
+            LinkEvent::Message(message, _) => Some(message.to_text()),
             _ => None,
         };
         self.received().into_iter().filter_map(message).collect()
@@ -161,7 +175,13 @@ pub(crate) fn ready(version: u64) -> String {
 
 impl MessageTransport for FakeProcess {
     fn send(&self, message: String) -> bool {
+        let unread = self.unread_per_message.load(Ordering::SeqCst);
+        self.unread_bytes.fetch_add(unread, Ordering::SeqCst);
         self.server.send(message)
+    }
+
+    fn waiting_bytes(&self) -> usize {
+        self.unread_bytes.load(Ordering::SeqCst)
     }
 
     fn wait_until_sent(&self) -> bool {

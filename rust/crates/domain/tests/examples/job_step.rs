@@ -14,3 +14,15 @@ fn a_step_ref_is_well_formed_and_unambiguous_for_any_name() {
         StepRef::new(0, &names(&["b/c"]))
     );
 }
+
+/// Of the Rust core alone (ADR-0040, 22).
+#[test]
+fn a_step_ref_knows_the_items_below_a_folder() {
+    let at = |index, relative: &[&str]| StepRef::new(index, &names(relative));
+    assert!(at(1, &["d"]).is_below(&at(1, &[])));
+    assert!(at(1, &["d", "a"]).is_below(&at(1, &["d"])));
+    assert!(!at(1, &["d"]).is_below(&at(1, &["d"])));
+    assert!(!at(1, &[]).is_below(&at(1, &[])));
+    assert!(!at(1, &["d2"]).is_below(&at(1, &["d"])));
+    assert!(!at(11, &["d"]).is_below(&at(1, &[])));
+}

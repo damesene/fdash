@@ -53,6 +53,8 @@ export const MAX_WRITE_FILE_KILOBYTES = 1024;
 const UPLOADS_DEFAULTS = { maxFileMegabytes: 4096 } as const;
 /** Heap limit of one plugin process when `plugins.maxHeapMegabytes` is not set (M5-17). */
 export const DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES = 256;
+/** Memory limit of one WebAssembly plugin in the Rust core when `plugins.maxWasmMegabytes` is not set (ADR-0042). */
+export const DEFAULT_PLUGIN_MAX_WASM_MEGABYTES = 512;
 /**
  * Resident set above which a plugin host is started afresh between calls (ADR-0034 follow-up d):
  * the renditions plugin's `wasm-vips` peaks at about 230 to 350 MB, so twice that is a leak or
@@ -63,6 +65,7 @@ const PLUGINS_DEFAULTS = {
   idleShutdownMinutes: 5,
   callTimeoutSeconds: 5,
   maxHeapMegabytes: DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES,
+  maxWasmMegabytes: DEFAULT_PLUGIN_MAX_WASM_MEGABYTES,
   recycleAboveMegabytes: DEFAULT_PLUGIN_RECYCLE_ABOVE_MEGABYTES,
 } as const;
 
@@ -128,6 +131,11 @@ export const FdashConfigSchema = z.strictObject({
        * container's memory. WebAssembly linear memory is not counted in it.
        */
       maxHeapMegabytes: z.int().min(32).default(PLUGINS_DEFAULTS.maxHeapMegabytes),
+      /**
+       * What the memories and tables of a WebAssembly plugin may take together in the Rust core, which runs
+       * them without Node (ADR-0042). A plugin that needs more ends as crashed.
+       */
+      maxWasmMegabytes: z.int().min(32).max(4096).default(PLUGINS_DEFAULTS.maxWasmMegabytes),
       /**
        * A plugin host whose resident set (heap, WebAssembly memory and buffers together) is above
        * this after its calls is stopped and started afresh before the next call, never during one.

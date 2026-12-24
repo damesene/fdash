@@ -144,6 +144,7 @@ fn installation(start: DesktopLinkClientMessageStart) -> Result<Installation, St
     let not_found = |error: io::Error| format!("The installation cannot be found: {error}");
     let folder = |given: WireText| path::absolute(text(given)?).map_err(not_found);
     let app_dir = folder(start.app_dir)?;
+    let executable = env::current_exe().map_err(not_found)?;
     Ok(Installation {
         config_file: folder(start.state_dir)?.join("fdash.yaml"),
         builtin_plugins_dir: app_dir.join("plugins"),
@@ -151,7 +152,8 @@ fn installation(start: DesktopLinkClientMessageStart) -> Result<Installation, St
         web_dir: Some(app_dir.join("apps/web/dist")),
         app_dir,
         node: PathBuf::from(text(start.node)?),
-        worker: env::current_exe().map_err(not_found)?,
+        worker: executable.clone(),
+        executable,
         version: text(start.version)?,
     })
 }
@@ -183,7 +185,7 @@ enum FromApp {
 /// What the app sends next; nothing when the link has closed.
 async fn next(events: &mut LinkEvents) -> Result<Option<FromApp>, String> {
     match events.recv().await {
-        Some(LinkEvent::Message(message)) => {
+        Some(LinkEvent::Message(message, _)) => {
             let message = DesktopLinkClientMessage::parse(message);
             // Both ends come in one package, so this is a bug.
             let message = message.map_err(|error| {

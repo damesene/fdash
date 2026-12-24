@@ -3,7 +3,6 @@
 
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
 
 use fdash_contracts::{LinkFrameDecoder, LinkFrameEncoder, LinkFrameEvent, LinkFrameKind};
 use fdash_json::Json;
@@ -11,8 +10,8 @@ use fdash_os::process::{self, Child, ChildSpec, ExitStatus, LinkEnds, Signal};
 
 use super::{LIMIT, rust_peer};
 
-/// Time for the child to fill the link and to wait.
-const FILLED: Duration = Duration::from_millis(500);
+/// What the child says first, before it is asked for anything.
+const READY: &str = r#"{"type":"ready"}"#;
 
 fn start_peer() -> (Child, LinkEnds) {
     let spec = ChildSpec {
@@ -23,15 +22,23 @@ fn start_peer() -> (Child, LinkEnds) {
     process::spawn(&spec).expect("the process starts")
 }
 
-/// A child that waits until 8 MB of messages are written. Nobody reads them yet.
-fn child_at_a_full_link() -> (Child, LinkEnds) {
+/// A child in the middle of a message of 4 MB, far more than the link holds, with others behind it, that waits
+/// until they are written. With it comes what was read to know that: the beginning of the message.
+fn child_at_a_full_link() -> (Child, LinkEnds, Vec<u8>) {
     let (child, ends) = start_peer();
-    let ask = r#"{"type":"vanish","bytes":8000}"#;
+    let ask = r#"{"type":"vanish","bytes":4000000}"#;
     let header = header(&mut LinkFrameEncoder::default(), ask.len());
     let frame = [&header, ask.as_bytes()].concat();
     ends.to_peer.write_all(&frame).expect("the child reads");
-    thread::sleep(FILLED);
-    (child, ends)
+    let ready = header.len() + READY.len();
+    let mut seen = Vec::new();
+    while seen.len() <= ready {
+        let mut buffer = [0; 64];
+        let read = ends.from_peer.read(&mut buffer).expect("the child writes");
+        assert_ne!(read, 0, "the child ended");
+        seen.extend_from_slice(buffer.get(..read).unwrap_or_default());
+    }
+    (child, ends, seen)
 }
 
 /// The header of a message.
@@ -52,17 +59,13 @@ fn type_of(message: &Json) -> Option<&Json> {
     message.as_object()?.get("type")
 }
 
-/// Everything the child sends until its end.
-fn messages(ends: &LinkEnds) -> Vec<Json> {
+/// Everything the child sends until its end; `seen` was read already.
+fn messages(ends: &LinkEnds, seen: &[u8]) -> Vec<Json> {
     let mut decoder = LinkFrameDecoder::default();
     let (mut messages, mut message) = (Vec::new(), Vec::new());
     let mut buffer = vec![0; 1 << 16];
+    let mut rest = seen;
     loop {
-        let read = ends.from_peer.read(&mut buffer).expect("the link goes on");
-        if read == 0 {
-            return messages;
-        }
-        let mut rest = buffer.get(..read).unwrap_or_default();
         while let Some(event) = decoder.next(&mut rest) {
             if event == LinkFrameEvent::Close {
                 return messages;
@@ -76,13 +79,18 @@ fn messages(ends: &LinkEnds) -> Vec<Json> {
                 messages.push(Json::parse(&text).expect("a message"));
             }
         }
+        let read = ends.from_peer.read(&mut buffer).expect("the link goes on");
+        if read == 0 {
+            return messages;
+        }
+        rest = buffer.get(..read).unwrap_or_default();
     }
 }
 
 #[test]
 fn a_late_reader_gets_everything_in_order() {
-    let (child, ends) = child_at_a_full_link();
-    let mut messages = messages(&ends).into_iter();
+    let (child, ends, seen) = child_at_a_full_link();
+    let mut messages = messages(&ends, &seen).into_iter();
     let last = messages.next_back().expect("a message");
     assert_eq!(type_of(&last), Some(&"last".into()));
     let indexes = messages.filter_map(|message| {
@@ -95,7 +103,7 @@ fn a_late_reader_gets_everything_in_order() {
 
 #[test]
 fn the_waiting_ends_with_the_link() {
-    let (child, ends) = child_at_a_full_link();
+    let (child, ends, _) = child_at_a_full_link();
     drop(ends);
     // The exit code of a child that learnt that its messages are lost.
     assert_eq!(end_of(child), ExitStatus::Code(4));
@@ -103,7 +111,7 @@ fn the_waiting_ends_with_the_link() {
 
 #[test]
 fn a_kill_ends_a_child_that_waits() {
-    let (child, _ends) = child_at_a_full_link();
+    let (child, _ends, _) = child_at_a_full_link();
     child.kill(Signal::Kill).expect("the child is killed");
     assert_eq!(end_of(child), ExitStatus::Signal(9));
 }

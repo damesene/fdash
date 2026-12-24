@@ -8,6 +8,9 @@ use fdash_contracts::{
     WorkerToSupervisorResult,
 };
 
+/// Most bytes that wait to be written when a log line is added.
+const MOST_WAITING_BYTES: usize = 1 << 20;
+
 /// The messages to the supervisor. Threads send in turn, and nothing follows the result.
 #[derive(Debug)]
 pub struct Outbox {
@@ -24,7 +27,10 @@ impl Outbox {
     /// Sends a message. On a closed link it is lost: the job is about to be cancelled.
     pub fn send(&self, message: &WorkerToSupervisor) {
         self.send_text(message.to_json_text(), false);
-        if comes_before_the_disk(message) {
+        // A plugin that logs faster than the server reads is slowed down; the lines would fill the worker's memory.
+        let is_behind = matches!(message, WorkerToSupervisor::Log(_))
+            && self.link.waiting_bytes() > MOST_WAITING_BYTES;
+        if is_behind || comes_before_the_disk(message) {
             let _closed = self.link.wait_until_sent();
         }
     }
@@ -82,12 +88,13 @@ mod tests {
 
     use fdash_application::ports::{MessageTransport, OutgoingStream};
     use fdash_contracts::{
-        WorkerToSupervisor, WorkerToSupervisorStepStarted, WorkerToSupervisorStepsIntended,
+        WorkerToSupervisor, WorkerToSupervisorLogLevel, WorkerToSupervisorStepStarted,
+        WorkerToSupervisorStepsIntended,
     };
     use fdash_core_api::wire::to_path_dto;
     use fdash_domain::{RootId, VfsPath};
 
-    use super::Outbox;
+    use super::{MOST_WAITING_BYTES, Outbox};
 
     /// Its thread that writes gets no time until somebody waits for it.
     #[derive(Debug, Default)]
@@ -100,6 +107,10 @@ mod tests {
         fn send(&self, message: String) -> bool {
             self.queued.lock().unwrap().push(message);
             true
+        }
+
+        fn waiting_bytes(&self) -> usize {
+            self.queued.lock().unwrap().iter().map(String::len).sum()
         }
 
         fn wait_until_sent(&self) -> bool {
@@ -138,5 +149,16 @@ mod tests {
             },
         ));
         assert_eq!(link.written.lock().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn log_lines_wait_when_the_server_does_not_read_as_fast_as_they_come() {
+        let link = Arc::new(HeldLink::default());
+        let outbox = Outbox::new(Arc::clone(&link) as _);
+        let half = "a".repeat(MOST_WAITING_BYTES / 2);
+        outbox.log(WorkerToSupervisorLogLevel::Info, &half, None);
+        assert_eq!(link.written.lock().unwrap().len(), 0);
+        outbox.log(WorkerToSupervisorLogLevel::Info, &half, None);
+        assert_eq!(link.written.lock().unwrap().len(), 2);
     }
 }

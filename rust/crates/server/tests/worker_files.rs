@@ -74,7 +74,7 @@ impl Worker {
     fn next(&mut self) -> WorkerToSupervisor {
         loop {
             match self.0.events.blocking_recv() {
-                Some(LinkEvent::Message(message)) => {
+                Some(LinkEvent::Message(message, _)) => {
                     let message = WorkerToSupervisor::parse(message).expect("a valid message");
                     if let WorkerToSupervisor::StepsIntended(intended) = &message {
                         let batch = intended.batch;

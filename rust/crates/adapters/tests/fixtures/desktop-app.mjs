@@ -9,6 +9,10 @@ const child = spawn(process.argv[2], [], {
 setTimeout(() => child.kill("SIGKILL"), 30_000).unref();
 const exit = new Promise((resolve) => child.on("exit", (code, signal) => resolve({ code, signal })));
 const seen = { closed: [] };
+let hasClosed;
+const closed = new Promise((resolve) => {
+  hasClosed = resolve;
+});
 const heads = new Map();
 let ready;
 const link = new CoreLink(
@@ -16,7 +20,10 @@ const link = new CoreLink(
   {
     onReport: (report) =>
       report.type === "scheme.head" ? heads.get(report.id)(link.claimStream(report.body)) : ready(report),
-    onClosed: (problem) => seen.closed.push(problem ?? null),
+    onClosed: (problem) => {
+      seen.closed.push(problem ?? null);
+      hasClosed();
+    },
   },
 );
 let nextRequest = 1;
@@ -57,4 +64,6 @@ seen.downloaded = (await new Response(first).arrayBuffer()).byteLength;
 
 link.send({ type: "shutdown" });
 seen.exit = await exit;
+// Node may report the end of the process before the end of its output.
+await closed;
 process.stdout.write(JSON.stringify(seen));

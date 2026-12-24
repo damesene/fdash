@@ -4,8 +4,8 @@ import { ApiErrorSchema } from "../common.ts";
 /**
  * The desktop app's channels (ADR-0006): every message is JSON text, never a structured clone of
  * a large object (the spike measured parsing text 5 to 8 times faster). Bytes never travel in
- * these messages: they go through the `fdash:` scheme, whose bodies are byte frames of at most
- * {@link BYTE_FRAME_MAX_BYTES} with credit-based flow control (ADR-0014).
+ * these messages: they go through the `fdash:` scheme, whose bodies are byte streams of the link to the core
+ * (`desktop-link.ts`).
  */
 
 /** The window's channel to the core: the page sends one of these per message. */
@@ -61,51 +61,10 @@ export const DesktopCoreMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("events.closed"), id: z.string().min(1).max(64), reason: z.string().max(200) }),
 ]);
 
-/** The largest byte frame on a scheme request's port (well below the 1 MiB rule of ADR-0014). */
+/** The largest part of a byte stream of the link to the core (well below the 1 MiB rule of ADR-0014). */
 export const BYTE_FRAME_MAX_BYTES = 256 * 1024;
-/** Frames a sender may have outstanding before the receiver grants more credit. */
+/** Parts of that size a sender may have outstanding before the receiver grants more credit. */
 export const BYTE_FRAME_WINDOW = 4;
-
-/**
- * A request of the `fdash:` scheme, sent from the Electron main process to the core with a port of
- * its own: the request body (when `body` is true) and the response travel over that port.
- */
-export const SchemeRequestSchema = z.object({
-  type: z.literal("request"),
-  method: z.string().min(1).max(16),
-  url: z.string().max(65_536),
-  headers: z.array(z.tuple([z.string().max(256), z.string().max(65_536)])).max(200),
-  body: z.boolean(),
-});
-
-/**
- * The control frames on a scheme request's port, in both directions; byte frames (binary
- * messages) carry the bodies between them. The responder sends `head`, then bytes, then `end` (or
- * `error`); a receiver grants `credit` for frames it consumed and sends `cancel` when it stops.
- */
-export const ByteChannelFrameSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("head"),
-    status: z.number().int().min(100).max(599),
-    headers: z.array(z.tuple([z.string().max(256), z.string().max(65_536)])).max(200),
-  }),
-  z.object({ type: z.literal("end") }),
-  z.object({ type: z.literal("credit"), frames: z.number().int().positive().max(1024) }),
-  z.object({ type: z.literal("cancel") }),
-  z.object({ type: z.literal("error"), message: z.string().max(1000) }),
-]);
-
-/**
- * The Electron main process's control messages to the core process (with a port where named):
- * a window's channel, a scheme request, or the request to shut down.
- */
-export const CoreControlMessageSchema = z.discriminatedUnion("type", [
-  /** Carries the core's end of a window's channel. */
-  z.object({ type: z.literal("window"), windowId: z.string().min(1).max(64) }),
-  /** Carries the core's end of one scheme request's port. */
-  z.object({ type: z.literal("scheme"), request: SchemeRequestSchema }),
-  z.object({ type: z.literal("shutdown") }),
-]);
 
 /** The core process's reports to the main process. */
 export const CoreStatusMessageSchema = z.discriminatedUnion("type", [
@@ -117,7 +76,4 @@ export const CoreStatusMessageSchema = z.discriminatedUnion("type", [
 
 export type DesktopClientMessage = z.infer<typeof DesktopClientMessageSchema>;
 export type DesktopCoreMessage = z.infer<typeof DesktopCoreMessageSchema>;
-export type SchemeRequest = z.infer<typeof SchemeRequestSchema>;
-export type ByteChannelFrame = z.infer<typeof ByteChannelFrameSchema>;
-export type CoreControlMessage = z.infer<typeof CoreControlMessageSchema>;
 export type CoreStatusMessage = z.infer<typeof CoreStatusMessageSchema>;

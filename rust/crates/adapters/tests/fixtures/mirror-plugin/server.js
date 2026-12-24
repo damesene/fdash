@@ -6,6 +6,14 @@ export default {
   create(host) {
     const sizes = new Map();
     const name = { tag: "text", val: "copy" };
+    /** As many moves as a selection of fdash may have, between folders `depth` deep. */
+    const largePlan = (depth) => {
+      const segment = { tag: "text", val: "a name of thirty-nine characters or so." };
+      const path = (rootId) => ({ rootId, mounts: [], segments: Array(depth).fill(segment) });
+      const move = { tag: "move", val: { from: path("a"), to: path("b") } };
+      const operations = Array(50_000).fill(move);
+      return { tag: "submitPlan", val: { title: "Move everything", operations, conflictPolicy: "skip" } };
+    };
     return {
       lifecycle: {
         hello: () => ({ sdkVersion: "0.1.0", requires: ["vfs.provider"], uses: [] }),
@@ -15,6 +23,8 @@ export default {
       commands: {
         async invoke(call, request) {
           if (request.commandId === "exit") process.exit(3);
+          if (request.commandId === "large-plan") return largePlan(6);
+          if (request.commandId === "too-large-plan") return largePlan(8);
           const stored = await host.kv.get(call.id, "user", "last");
           const { writeFile } = await import("node:fs/promises");
           const file = new URL("written", import.meta.url);

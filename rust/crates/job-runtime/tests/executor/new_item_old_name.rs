@@ -6,7 +6,9 @@
 use fdash_application::testing::{CreationTimes, InMemoryVfs};
 use fdash_domain::{ConflictPolicy, Operation};
 
-use crate::support::{Env, How, Kill, KillableJob, When, kills_of, mv, succeeded, tree};
+use crate::support::{
+    Env, How, Kill, KillableJob, When, kills_of, left_alone, mv, succeeded, tree,
+};
 
 const TIME: i64 = 1_700_000_000_000;
 const TIMES: [CreationTimes; 3] = [
@@ -46,10 +48,9 @@ fn check_new_file(how: How, times: CreationTimes, policy: ConflictPolicy, old: b
         env.media.edit_file_at("/app.log", "new log", TIME + 60_000);
     }
     env.media.reuse_identity("/app.log", &identity);
-    let warning =
-        "Left alone, because it may not be the item the job began to move: /media/app.log";
+    let warning = left_alone("/media/app.log", "/backup/app.log");
     let outcome = how.go_on(&mut job);
-    let expected = succeeded(outcome.result.items_skipped.unwrap_or(0), &[warning]);
+    let expected = succeeded(outcome.result.items_skipped.unwrap_or(0), &[&warning]);
     assert_eq!(outcome, expected, "{at}");
     let both = tree(&[
         ("/media/app.log", "file new log"),
