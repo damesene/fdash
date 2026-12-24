@@ -324,7 +324,8 @@ their own). The Rust test ends the executor before and after every change of a
 plan, resumes or retries, also after a second kill, and expects the files of an undisturbed run. It runs over the
 in-memory file system and over real folders, also with file times just below a millisecond boundary and
 before 1970 with a fraction. A process test then kills the real worker (SIGKILL, on Windows
-`TerminateProcess`) at random points under both servers.
+`TerminateProcess`), or the server and then the worker, at random file calls under both servers
+(`tooling/conformance/src/fault-cases/random-kills.conformance.ts`, seeded).
 
 **Mixed runs.** Conformance and bench run in three combinations: Node server and Node worker, Node
 server and Rust worker, Rust server and Rust worker.

@@ -145,6 +145,8 @@ and tasks, a download format, renditions, worker threads, a movie organizer) tha
 read no more than there; `prepare` changes a copy of the plugins or adds files before the core starts. `harness/requests.ts` sends requests as
 the web app does, or exactly as given where `fetch` would change them; `harness/events.ts` is a client of the
 event stream that checks every message against the contract; `harness/plugins.ts` runs plugin commands.
+`harness/operations.ts` starts a job with any operations: the plugin `plans` asks for a plan in a form and
+proposes it, because the routes of the core make only one kind of plan each.
 
 What the cases prove about real plugin processes:
 
@@ -156,12 +158,31 @@ What the cases prove about real plugin processes:
 | `plugin-package`     | The template with the packed SDK, built as an author does, installed over the API, run and removed      |
 | `bundled-host`       | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                          |
 | `movie-organizer`    | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job |
+| `plugin-pages`       | A page's files, reading one file with a token, refused tokens; the columns a plugin computes            |
 
 A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe
 without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.
 
 A case never imports the code of a core. One that only one core passes is a bug in one of them or a line in
 ADR-0040; never skip it for a core.
+
+### Killed jobs and bad disks
+
+`pnpm test:conformance --core rust --faults` runs the cases of `src/fault-cases/` instead: job workers whose disk
+hangs, sleeps or is slow in one call, and servers and workers that are really killed in the middle of a file job, which then is
+resumed or retried. They take longer, so CI runs them in a job of their own, for Rust also on Windows.
+
+- `useTestedCore({ workerDisk: true })` runs the workers from a folder of the test, where each reads at its start
+  what its disk does (`core().disk`, `harness/worker-disk.ts`). The server is the usual one and knows nothing of
+  it. The Node worker loads `disk-fixture.ts`; the Rust worker is an executable of its own with the cargo feature
+  `disk-faults`, which the command builds into `rust/target/disk-faults` (`src/rust-executables.ts`, the only place
+  that may).
+- `disk.holdAt(point)` holds the worker before or after the rename of a file, or at its nth file call. The test then
+  kills it, or its server and it, so a kill comes at a known step and never after a time.
+- `random-kills.conformance.ts` draws jobs (copy or move, policy, devices, files that are there already) and kills
+  them up to three times at random file calls. Whatever happened, no original is lost or overwritten against
+  the policy and no partial file stays. The name of each case has the seed: `FDASH_TEST_SEED=<seed>` repeats a run,
+  with `-- -t "round 7"` one round alone. The number of rounds is fixed, and with it the time.
 
 ## End-to-end tests in parallel
 
@@ -215,7 +236,7 @@ are and Windows gets its own:
 
 ## One folder mounted twice
 
-`overlapping-roots.process.test.ts` runs jobs on two roots that show the same files. One root inside
+`overlapping-roots.process.test.ts` and `overlapping-roots.conformance.ts` run jobs on two roots that show the same files. One root inside
 the other works everywhere. Two separate mounts, where the kernel refuses to rename across, need
 root to make, so that variant runs only with `FDASH_TEST_MOUNTED_ROOTS=<folder>:<folder>`, in a
 container started with `--cap-add SYS_ADMIN`:
@@ -224,6 +245,7 @@ container started with `--cap-add SYS_ADMIN`:
 mkdir -p .test-tmp/mounted /mnt/one /mnt/two   # as root
 mount --bind .test-tmp/mounted /mnt/one && mount --bind .test-tmp/mounted /mnt/two
 FDASH_TEST_MOUNTED_ROOTS=/mnt/one:/mnt/two pnpm test:process overlapping-roots   # as the test user
+FDASH_TEST_MOUNTED_ROOTS=/mnt/one:/mnt/two pnpm test:conformance --core rust overlapping-roots
 ```
 
 The same cases run over an overlay mount and its upper folder, which show one file with two numbers,

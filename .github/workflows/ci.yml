@@ -102,6 +102,38 @@ jobs:
           echo "OTHER_NODE=--node .test-tmp/oldest-node/bin/node" >> "$GITHUB_ENV"
       - run: pnpm run test:conformance --core ${{ matrix.core }} --worker ${{ matrix.worker }} $OTHER_NODE
 
+  conformance-faults:
+    name: Killed jobs and bad disks (${{ matrix.core }} core, ${{ matrix.os }})
+    # The cases of `--faults` (docs/testing.md "Killed jobs and bad disks"), too slow for `pnpm check`.
+    runs-on: ${{ matrix.os }}
+    # The worker with faults is built from nothing, on top of the Rust core.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { core: node, os: ubuntu-latest }
+          - { core: rust, os: ubuntu-latest }
+          - { core: rust, os: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+      CARGO_INCREMENTAL: 0
+      CARGO_DENY_VERSION: 0.22.3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup
+      - run: pnpm run typecheck
+      - uses: ./.github/actions/rust
+        if: matrix.core == 'rust'
+      - run: pnpm run test:conformance --core ${{ matrix.core }} --faults
+      # Files, links and processes differ most between the systems; the job "Conformance" runs on Linux.
+      - name: Job cases on Windows
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: pnpm run test:conformance --core rust job-isolation overlapping-roots
+
   startup:
     name: Startup time
     runs-on: ubuntu-latest
@@ -304,7 +336,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [static, types, test, perf, conformance, startup, e2e, docker, windows, rust]
+    needs: [static, types, test, perf, conformance, conformance-faults, startup, e2e, docker, windows, rust]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed
