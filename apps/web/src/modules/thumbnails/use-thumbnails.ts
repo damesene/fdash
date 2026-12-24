@@ -68,6 +68,8 @@ export function useThumbnails(
       retry: false,
       staleTime: RENDITION_TOKEN_STEP_MS,
       refetchInterval: RENDITION_TOKEN_STEP_MS,
+      // The interval rests while the page is hidden: tokens past their step are renewed on return.
+      refetchOnWindowFocus: true,
       queryFn: async () =>
         (await callValue(client.fileHints({ body: { items: [...items], edge: LIST_THUMBNAIL_EDGE } }))).items,
     })),

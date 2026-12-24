@@ -31,6 +31,12 @@ export interface Platform {
    */
   onCoarsePointerChange(listener: (coarse: boolean) => void): () => void;
   /**
+   * Reports the window losing and getting the focus, being hidden and shown ({@link WindowSignal});
+   * a page that starts without the focus or hidden reports it at once. Returns a function that
+   * stops it.
+   */
+  onWindowSignal(listener: (signal: WindowSignal) => void): () => void;
+  /**
    * The environment's back and forward navigation and its address (brief 11.12). Only the
    * navigation controller uses it; back entries for selection mode and dialogs go through the
    * controller, so folders, selection and dialogs share one history.
@@ -74,6 +80,14 @@ export interface Platform {
    */
   followTheme(element: object | null): void;
 }
+
+/**
+ * What happens to the window fdash runs in: another window takes the focus (`blurred`) or gives it
+ * back (`focused`), it goes out of sight (`hidden`: another tab in front, minimised) or comes back
+ * (`shown`). The focus moving into a plugin's page inside the window is no `blurred`; its return
+ * may report a `focused` alone.
+ */
+export type WindowSignal = "blurred" | "focused" | "hidden" | "shown";
 
 /** The app's end of a plugin page's message channel. */
 export interface FrameConnection {

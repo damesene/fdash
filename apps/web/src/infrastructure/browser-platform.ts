@@ -4,6 +4,7 @@ import { BrowserNavigationHistory } from "./browser-navigation-history.ts";
 import { connectFrame, themeTokens } from "./frame-channel.ts";
 import { randomUuid } from "./random-uuid.ts";
 import { CacheStorageSharedFiles } from "./shared-files.ts";
+import { onWindowSignal } from "./window-signals.ts";
 
 const COARSE_POINTER = "(pointer: coarse)";
 
@@ -62,6 +63,8 @@ export const browserPlatform: Platform = {
     query.addEventListener("change", handle);
     return () => query.removeEventListener("change", handle);
   },
+
+  onWindowSignal: (listener) => onWindowSignal(listener),
 
   history: new BrowserNavigationHistory(window),
 

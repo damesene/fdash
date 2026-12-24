@@ -13,14 +13,13 @@ import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useCallback, useEffect, useState } from "react";
 import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
-import { rootsQueryKey } from "../panel/use-panel-view.ts";
+import { listingsQueryKey, rootsQueryKey } from "../panel/use-panel-view.ts";
 import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { type StoredSettings, settingsQueryKey } from "../settings/use-settings.ts";
 import { restartQueryKey } from "../system/restart-keys.ts";
 import { userDataQueryKey } from "../user-data/user-data-sync.ts";
 
 export const jobsQueryKey = ["jobs"] as const;
-const listingsKey = ["listing"] as const;
 
 /** The user's jobs, newest and active first; kept current by {@link useCoreEvents}. */
 export function useJobs(): {
@@ -39,12 +38,13 @@ export function useJobs(): {
 
 /**
  * Applies a live signal to the query cache: job events patch the job list, a finished job and a
- * resync refresh listings (file watching arrives in M4), `settings.changed` and `userData.changed`
- * reload newer data. Exported for tests.
+ * resync refresh listings, `settings.changed` and `userData.changed` reload newer data. The core
+ * reports no changes other programs make to files: coming back to the window reloads the listings
+ * (`useReloadOnReturn`). Exported for tests.
  */
 export function applySignal(queryClient: QueryClient, signal: CoreSignal): void {
   if (signal.type === "resync") {
-    const keys = [jobsQueryKey, settingsQueryKey, listingsKey, rootsQueryKey, ["userData"]];
+    const keys = [jobsQueryKey, settingsQueryKey, listingsQueryKey, rootsQueryKey, ["userData"]];
     for (const key of [...keys, pluginsQueryKey, restartQueryKey]) {
       void queryClient.invalidateQueries({ queryKey: key });
     }
@@ -92,7 +92,7 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
     void queryClient.invalidateQueries({ queryKey: jobsQueryKey });
   }
   if (message.type === "job.updated" && isFinished(message.payload.job)) {
-    void queryClient.invalidateQueries({ queryKey: listingsKey });
+    void queryClient.invalidateQueries({ queryKey: listingsQueryKey });
   }
 }
 

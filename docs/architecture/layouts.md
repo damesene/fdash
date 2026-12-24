@@ -210,6 +210,19 @@ panel for both. Chip buttons run `job.start`, a module's job action (the `retry`
 (`targetJobId`); the jobs button at the end of the status line (ui-kit `JobsButton`, "All jobs"
 on a desktop, "Jobs" on a phone, always there) runs `jobs.toggle`.
 
+**Coming back to the window** (the same in every layout, in a browser and in the desktop app): the
+core reports no changes other programs make to files, so the listings and roots shown are loaded
+again when the window gets the focus it had lost or is shown again after being hidden. The
+infrastructure's `window-signals.ts` reports these moments (`Platform.onWindowSignal`) and leaves out
+the focus moving into a plugin's page and back, where `document.hasFocus()` stays true; web-core
+`sync/window-return.ts` decides, at most one reload a second, so a return that reports both the focus
+and the visibility loads once; `features/panel/use-reload-on-return.ts` reloads the queries. A request
+already running is left to finish, and the old rows stay until the new listing is there. Everything
+else is kept current by live events, so TanStack Query's own `refetchOnWindowFocus` is off (except for
+thumbnails, whose tokens expire while a page is hidden). Limit: with the focus in a plugin's page, the
+browser tells fdash nothing about the window losing the focus or getting it back, only about being
+hidden and shown.
+
 **Status line and messages** (owner decision 2026-12-21, brief 11.6, 11.7 item 13): the app's
 messages left the header. `useShellNotices` posts them through `useStatusMessages` (an info, or an
 error where something failed); web-core `status/status-messages.ts` decides what shows
@@ -220,7 +233,7 @@ not load, invalid keys) and `status/status-commands.ts` acts on it (`status.open
 the jobs list and dismisses it, `status.dismissMessage`). An explicit reload (`view.refresh`: the
 key, the action bar, a menu, pull to refresh) posts an info when the listing loaded
 (`BrowseContext.reloaded`, "Reloaded /work/dst", "Roots reloaded"); automatic reloads from live
-events post nothing, a failed reload shows its error in the panel. `LayoutProps.status` carries it; ui-kit
+events and on coming back to the window post nothing, a failed reload shows its error in the panel. `LayoutProps.status` carries it; ui-kit
 `StatusLine` draws a panel's count (`PanelCount`), the message (icon, text, ellipsis; a button
 when it can be opened, an X where the layout asks for one) and the jobs button at its end. The
 dual layout's status lines sit under the jobs row in a grid that follows the splitter
