@@ -1,0 +1,20 @@
+//! Counterpart of the tests of `storage`, `plugins/json-*` and `plans` in
+//! `packages/adapters-node/src`: the state that only the server process keeps.
+
+#![expect(
+    clippy::disallowed_methods,
+    clippy::unwrap_used,
+    reason = "a test prepares files and ends where its setup is wrong"
+)]
+
+mod folder;
+mod memory_plan_store;
+mod plugin_settings;
+mod plugin_state;
+mod user_data;
+mod user_settings;
+
+fn run<T>(case: impl Future<Output = T>) -> T {
+    let runtime = tokio::runtime::Builder::new_current_thread().build();
+    runtime.unwrap().block_on(case)
+}
