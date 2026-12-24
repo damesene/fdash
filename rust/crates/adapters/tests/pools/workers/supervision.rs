@@ -1,6 +1,7 @@
 //! What a worker is sent, and what its messages become.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use async_trait::async_trait;
 use fdash_application::ports::{
@@ -280,6 +281,26 @@ async fn a_silent_worker_is_killed_and_the_partial_file_of_its_step_removed() {
         WorkerEvent::Exited { reason: WorkerExitReason::Unresponsive, status: ExitStatus::Signal(signal), .. } if signal == "SIGKILL"
     );
     assert!(!setup.media.exists("/out/.fdash-partial-job-1-1"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_worker_that_died_before_it_was_taken_for_silent_has_crashed() {
+    let mut worker = Setup::new().start();
+    // The signal comes too late for it.
+    worker.process.stuck.store(true, Ordering::SeqCst);
+    settle().await;
+    advance(seconds(15)).await;
+    settle().await;
+    assert_eq!(worker.process.signals.all(), [KillSignal::Kill]);
+    worker.process.exit(ExitStatus::Code(134));
+    assert_event!(
+        worker.events().await.last(),
+        WorkerEvent::Exited {
+            reason: WorkerExitReason::Crashed,
+            status: ExitStatus::Code(134),
+            ..
+        }
+    );
 }
 
 #[tokio::test(start_paused = true)]
