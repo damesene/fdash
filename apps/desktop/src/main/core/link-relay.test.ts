@@ -1,7 +1,8 @@
+import { FRAME_ABORT } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { ChannelMessage, ChannelPort } from "../../shared/channel-port.ts";
 import { FakeCore, settle } from "../../test-support/fake-core.ts";
-import { LinkRelay } from "./link-relay.ts";
+import { LinkRelay, MAX_OPEN_SCHEME_REQUESTS } from "./link-relay.ts";
 
 /** The core's end of a page's channel, with the page played by the test. */
 class FakePort implements ChannelPort {
@@ -100,6 +101,7 @@ describe("LinkRelay: requests of the scheme", () => {
   it("answers each request with its own head, whatever the order", async () => {
     const { core, relay } = connected();
     const answers = [relay.fetch(new Request(PAGE)), relay.fetch(new Request(PAGE))];
+    await settle();
     core.tell(head(2, { status: 204 }));
     core.tell(head(1, { status: 304 }));
     const responses = await Promise.all(answers);
@@ -113,6 +115,7 @@ describe("LinkRelay: requests of the scheme", () => {
     const { core, relay } = connected();
     const page = new AbortController();
     const answer = relay.fetch(new Request(PAGE, { signal: page.signal }));
+    await settle();
     page.abort();
     expect((await answer).status).toBe(502);
     expect(core.ofType("scheme.cancel")).toEqual([{ type: "scheme.cancel", id: 1 }]);
@@ -124,6 +127,7 @@ describe("LinkRelay: requests of the scheme", () => {
   it("fails open requests when the core goes away, and later ones", async () => {
     const { core, relay } = connected();
     const open = relay.fetch(new Request(PAGE));
+    await settle();
     core.die();
     expect((await open).status).toBe(502);
     expect((await relay.fetch(new Request(PAGE))).status).toBe(502);
@@ -136,5 +140,41 @@ describe("LinkRelay: requests of the scheme", () => {
     await settle();
     expect([...core.streams.values()].map(({ end }) => end)).toEqual(["aborted"]);
     core.die();
+  });
+
+  it("lets a request over the limit wait until the page is done with another one", async () => {
+    const { core, relay } = connected();
+    const ids = Array.from({ length: MAX_OPEN_SCHEME_REQUESTS }, (_, index) => index + 1);
+    const open = ids.map(() => relay.fetch(new Request(PAGE)));
+    const later = [1, 2, 3, 4].map(() => relay.fetch(new Request(PAGE)));
+    const sent = async () => {
+      await settle();
+      return core.ofType("scheme.request").length - ids.length;
+    };
+    expect(await sent()).toBe(0);
+    // One without a body, one read to its end, one whose body fails and one that is given up while read.
+    core.tell(head(1, { status: 204 }));
+    expect(await sent()).toBe(1);
+    for (const id of [2, 3, 4]) core.tell(head(id, { body: id }));
+    core.data(2, "whole");
+    core.end(2);
+    core.end(3, FRAME_ABORT);
+    const [, read, failed, left] = await Promise.all(open.slice(0, 4));
+    expect(await sent()).toBe(1);
+    expect(await read?.text()).toBe("whole");
+    expect(await sent()).toBe(2);
+    await expect(failed?.text()).rejects.toThrow();
+    expect(await sent()).toBe(3);
+    const reader = left?.body?.getReader();
+    const reading = reader?.read();
+    await reader?.cancel();
+    await reading;
+    expect(await sent()).toBe(4);
+    // Each gave back one place only.
+    void relay.fetch(new Request(PAGE));
+    expect(await sent()).toBe(4);
+    core.die();
+    const ends = await Promise.all([...open.slice(4), ...later]);
+    expect(new Set(ends.map(({ status }) => status))).toEqual(new Set([502]));
   });
 });

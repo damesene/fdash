@@ -51,7 +51,8 @@ pub(super) async fn answer(
 }
 
 const EVENTS_PATH: &str = "/api/v1/events";
-const CAPABILITY_PATH: &str = "/api/v1/fs/cap";
+/// The one stream route a page of another origin reads, so the one with a preflight.
+pub(crate) const CAPABILITY_PATH: &str = "/api/v1/fs/cap";
 
 impl Transport {
     fn send(&self, answer: StreamResponse) -> Response {

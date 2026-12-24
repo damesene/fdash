@@ -2,7 +2,8 @@
 
 Design, 2026-12-24, accepted by the coordinating session as a working basis. Done so far: the trial (step 1;
 results in sections 4 and 6, its code is not part of the repository), the two ends of the link (step 2), the start
-and end of the core (step 3) and the windows (step 4). Part of [rust-plan.md](rust-plan.md);
+and end of the core (step 3), the windows (step 4) and
+the scheme (step 5). Part of [rust-plan.md](rust-plan.md);
 today's app is described in [desktop.md](../architecture/desktop.md). Linux and Windows only. What was
 not checked is marked **(unverified)**; every such point is listed again in section 11.
 
@@ -313,7 +314,10 @@ package I.
 4. **Done on 2026-12-24.** Window server: route calls and events. The app starts the core (`FDASH_DESKTOP_CORE=rust`), tries
    again after `EBUSY`, relays the windows and restarts it. The scheme serves the web build already, because without it there
    is no page. In the real app the folder of 10,000 entries was listed and a file copied.
-5. Scheme server: web build, content, renditions, plugin pages, downloads, uploads, installs.
+5. **Done on 2026-12-24.** Scheme server: web build, content, renditions, plugin pages, downloads, uploads, installs. The app limits the
+   open requests, because an answer waits there for its page. Tried with this Electron: a page that gives up a request before the
+   answer begins is not reported (`request.signal` never fires), but the body of the late answer is then read or
+   cancelled, so no request keeps its place.
 6. Plugin hosts and sandboxes on Electron's executable.
 7. Crash and restart, `e2e/electron` with both cores.
 8. Staging, packaging, release workflow, size check.
