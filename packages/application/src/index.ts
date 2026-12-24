@@ -25,6 +25,7 @@ export {
   type JobAnswer,
   type JobQuestion,
 } from "./jobs.ts";
+export { listAllEntries } from "./listing-pages.ts";
 export { detectVfsProviders, signatureLength } from "./mounts/detect-vfs-providers.ts";
 export {
   MOUNT_CLOSED_REASON,
