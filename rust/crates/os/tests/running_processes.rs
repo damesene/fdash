@@ -37,11 +37,17 @@ fn a_child_is_listed_with_its_arguments_until_it_is_killed() {
     let mut spec = waiting_child(program.into());
     spec.args.push("a \"quoted\" name\\".into());
     let (child, _link) = spawn(&spec).expect("a child");
-    let found = running_processes().expect("the processes");
-    let listed = found.iter().find(|process| process.pid == child.pid());
-    let listed = listed.expect("the child is listed");
-    assert_eq!(listed.args.first(), Some(&spec.program));
-    assert_eq!(listed.args.get(1..), Some(spec.args.as_slice()));
+    let mut args = vec![spec.program.clone()];
+    args.extend(spec.args.iter().cloned());
+    // Linux says that a program has started just before it shows the program's arguments.
+    let listed = &loop {
+        let mut found = running_processes().expect("the processes").into_iter();
+        if let Some(listed) = found.find(|process| process.args == args) {
+            break listed;
+        }
+        std::thread::yield_now();
+    };
+    assert_eq!(listed.pid, child.pid());
 
     let mut other = listed.clone();
     other.args.push("--another".into());
@@ -97,6 +103,8 @@ fn a_process_is_the_child_of_its_parent_until_that_ends() {
         args: ["-c", "/bin/sleep 3218 & wait"]
             .map(OsString::from)
             .to_vec(),
+        // So that the end of the shell does not end the other one.
+        same_group: true,
         ..ChildSpec::default()
     };
     let (shell, _link) = spawn(&spec).expect("a child");
@@ -110,7 +118,6 @@ fn a_process_is_the_child_of_its_parent_until_that_ends() {
         std::thread::yield_now();
     };
     assert_eq!(is_child_of(sleep.pid, shell.pid()), Some(true));
-    // Only the shell: the group would take the other one along.
     kill(shell.pid());
     shell.wait().expect("the shell has ended");
     assert_eq!(is_child_of(sleep.pid, shell.pid()), Some(false));
