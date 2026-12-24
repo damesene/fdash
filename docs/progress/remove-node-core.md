@@ -156,7 +156,7 @@ Every step passes `pnpm check` and is a commit of its own or a few. Steps with t
   that, step 1 could not check the new plugin cases against the Node core. Steps 1a, 1b, 1c and 2 do not wait.
 - **The mark in the history.** "Stays in the git history" holds only if the commit is reachable. The Rust commits are squashed, so the
   removal is separate commits on top of `dev`, which is not rewritten. No tag: the hash of the last commit with both cores is
-  recorded here and in ADR-0021 by the first commit that deletes a part of the Node core (step 6). `24d138d2`, the squashed Rust
+  recorded in ADR-0043 by the first commit that deletes a part of the Node core (step 6). `24d138d2`, the squashed Rust
   core, has both. That commit is also the only place that can generate the domain vectors.
 - **Order inside 6 to 9** follows the imports: `desktop` uses `server`; `worker` uses `job-runtime`; that uses `adapters-node`; that uses
   `core-api/wire`; that uses `application` and `domain`.
@@ -218,7 +218,7 @@ new plugins have the same tests as the old ones.
 `docs/architecture.md`, `testing.md`, `benchmarks.md`, `releasing.md`, README, CONTRIBUTING, `review-checklist.md`
 (item 14 "the Rust option stays open" has served its purpose; its content about neutral formats stays).
 
-**ADRs.** An accepted ADR is not rewritten. A new ADR-0042 "The core is written in Rust" records the state after the removal and:
+**ADRs.** An accepted ADR is not rewritten. [ADR-0043](../adr/0043-the-core-is-written-in-rust.md) records the decision and the state after the removal. It:
 
 - supersedes ADR-0039 (synchronous calls in the Node worker) and ADR-0008 (the route layer on Fastify; the contract-driven table stays);
 - amends ADR-0001 (language, runtime, libraries), 0005 and 0007 (names of packages), 0006 (reason for Electron, with ADR-0041), 0009 (`tsc`
@@ -230,7 +230,7 @@ new plugins have the same tests as the old ones.
 
 | Line               | Today                                                                        | Proposed                                                                                                                                                                                                  |
 | ------------------ | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 34                 | last entry of the change history                                             | Add: "2026-12-24: the core is written in Rust; the Node core left the repository (ADR-0021, ADR-0042): 1, 2, 3, 4, 5.3, 7, 9, 10, 13, 14, 15."                                                            |
+| 34                 | last entry of the change history                                             | Add: "2026-12-24: the core is written in Rust; the Node core left the repository (ADR-0021, ADR-0043): 1, 2, 3, 4, 5.3, 7, 9, 10, 13, 14, 15."                                                            |
 | 53                 | "TypeScript everywhere: Node.js + Fastify backend, ..."                      | "Core in Rust (one executable for server and job workers), web client and plugins in TypeScript (React + Vite), SQLite, one monorepo with pnpm and cargo."                                                |
 | 95                 | "... no Node built-ins, no DOM, no React, no zod."                           | "Domain and application contain no framework, no I/O and no async runtime. In the web client the model (`web-core`) contains no React and no DOM."                                                        |
 | 100                | Storage formats "belong to `adapters-node`"                                  | "belong to the adapters (`fdash-adapters`)". And: "The Rust types of the wire formats are generated from the zod schemas."                                                                                |
