@@ -65,7 +65,7 @@ jobs:
       - run: pnpm run test:perf
 
   conformance:
-    name: Conformance (${{ matrix.core }} core, ${{ matrix.worker }} worker)
+    name: Conformance (${{ matrix.core }} core, ${{ matrix.worker }} worker${{ matrix.oldest && ', oldest Node' || '' }})
     # The same cases over HTTP and WebSocket against each core (docs/testing.md "Conformance suite").
     runs-on: ubuntu-latest
     # Without a cache the Rust core is built from nothing.
@@ -78,6 +78,8 @@ jobs:
           - { core: node, worker: rust }
           - { core: rust, worker: node }
           - { core: rust, worker: rust }
+          # Plugins on the oldest Node that may run them (`engines.node`).
+          - { core: rust, worker: rust, oldest: true }
     env:
       RUSTUP_TOOLCHAIN: 1.100.1
       CARGO_INCREMENTAL: 0
@@ -88,7 +90,17 @@ jobs:
       - run: pnpm run typecheck
       - uses: ./.github/actions/rust
         if: matrix.core == 'rust' || matrix.worker == 'rust'
-      - run: pnpm run test:conformance --core ${{ matrix.core }} --worker ${{ matrix.worker }}
+      - name: Get the oldest Node for plugins
+        if: matrix.oldest
+        run: |
+          version="v$(node -p 'require("./package.json").engines.node.slice(2)')"
+          archive="node-$version-linux-x64.tar.xz"
+          mkdir -p .test-tmp/oldest-node && cd .test-tmp/oldest-node
+          curl -fsSO "https://nodejs.org/dist/$version/$archive"
+          curl -fsS "https://nodejs.org/dist/$version/SHASUMS256.txt" | grep " $archive\$" | sha256sum --check
+          tar xf "$archive" --strip-components=1
+          echo "OTHER_NODE=--node .test-tmp/oldest-node/bin/node" >> "$GITHUB_ENV"
+      - run: pnpm run test:conformance --core ${{ matrix.core }} --worker ${{ matrix.worker }} $OTHER_NODE
 
   startup:
     name: Startup time
@@ -199,7 +211,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Also builds the worker and plugin host entries the process suite starts.
