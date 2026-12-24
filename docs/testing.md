@@ -348,6 +348,11 @@ Electron spike did: medians of spawn to the first window, to the roots list and 
 of the 10,000-entry folder, and PSS and RSS of all its processes (Linux); results in
 docs/progress/m6-performance.md "Desktop".
 
+`node tooling/startup/compare-desktop.mjs <folder for data> <runs> <name>=<executable> <name>=<executable>`
+compares two packaged apps, one per core, in alternating runs with fresh data: start, large listings, thumbnails,
+a copy, and memory split into core and Electron (Windows and Linux); results in docs/progress/rust-desktop.md
+"Measurement".
+
 The desktop app's core side has ordinary tests: both ends of the `fdash:` scheme and the window
 server over Node message ports (node suite) and the core process under plain Node
 (`core-main.process.test.ts`, with `apps/desktop/test-fixtures/node-core.mjs` standing in for

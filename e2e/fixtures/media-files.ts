@@ -59,6 +59,12 @@ export function writePhotoFiles(): void {
   }
 }
 
+/** `count` different photos of 1200 by 800 pixels in `folder` (`tooling/startup/compare-desktop.mjs`). */
+export function writePhotos(folder: string, count: number): void {
+  mkdirSync(folder, { recursive: true });
+  for (let n = 1; n <= count; n += 1) writeFileSync(join(folder, `photo-${n}.png`), noisyPng(1200, 800, n));
+}
+
 /**
  * A PNG that compresses like a photo, not like a flat colour: a gradient with every fourth row of
  * pseudo-random pixels (a fixed seed, so every run writes the same bytes).
