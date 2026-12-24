@@ -174,6 +174,7 @@ export async function startCore(options: StartCoreOptions): Promise<StartCoreRes
     cancelGraceMs: config.jobs.cancelGraceSeconds * 1000,
     killGraceMs: 3_000,
     verifyCrossDeviceMoveWithChecksum: config.jobs.verifyCrossDeviceMoveWithChecksum,
+    synchronousFileCalls: config.jobs.synchronousFileCalls,
     findOrphans: (jobIds) => findWorkerOrphans(workerEntry, WORKER_JOB_ARG, jobIds),
     killPid: killProcessGroup,
     pluginTasks: pluginTaskOptions(pluginWiring),

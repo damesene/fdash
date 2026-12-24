@@ -28,7 +28,7 @@ export function nameCalls(many: Many): Calls[] {
       many("numbered", (maker) => [maker.name(), 2 + maker.random.below(20)] as const),
       ([name, number]) => domain.numberedName(name, number),
     ),
-    domainCalls("nameRules", many("rules", nameAndRules, 3), ([name, rules]) => ({
+    domainCalls("nameRules", [...shortNames(), ...many("rules", nameAndRules, 3)], ([name, rules]) => ({
       problem: domain.nameProblem(name, rules) ?? null,
       safe: domain.safeName(name, rules),
       device: domain.isWindowsDeviceName(name),
@@ -60,10 +60,26 @@ const nameAndRules = (maker: DomainMaker): [domain.EntryName, domain.NameRules] 
     {
       charset: random.pick(["posix", "windows"]),
       requiresUtf8: random.chance(0.5),
-      maxLength: random.pick([8, 12, 20, 255]),
+      maxLength: random.pick([1, 3, 5, 8, 12, 20, 255]),
     },
   ];
 };
+
+/** Limits a suggestion meets only by giving up its extension or its first character. */
+const shortNames = () =>
+  (
+    [
+      ["\u{1F300}.a\uD7B00a \u{11800}", "posix", 13],
+      ["\u{1F300}\u{1F300}.abcdefgh", "posix", 13],
+      ["\u{1F300}.txt", "posix", 3],
+      ["\u{1F300}\u{1F300}", "windows", 1],
+      ["CONSOLE.txt", "windows", 7],
+      ["..abc", "posix", 2],
+    ] as const
+  ).map(
+    ([text, charset, maxLength]) =>
+      [text as domain.EntryName, { charset, requiresUtf8: true, maxLength }] as const,
+  );
 
 const filterVectors = () => NAME_FILTER_VECTORS.map(([name, query]) => [name, query] as const);
 

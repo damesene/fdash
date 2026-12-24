@@ -228,6 +228,7 @@ export class SupervisedWorker implements WorkerHandle {
       protocolVersion: WORKER_PROTOCOL_VERSION,
       job: job.value,
       heartbeatIntervalMs: this.#options.heartbeatIntervalMs,
+      synchronousFileCalls: this.#options.synchronousFileCalls,
     });
     void this.#writeFiles?.send(this.#options.logger, this.#jobId);
   }
@@ -320,11 +321,18 @@ export class SupervisedWorker implements WorkerHandle {
     this.#ended = true;
     if (this.#heartbeat !== undefined) this.#options.timers.clearTimeout(this.#heartbeat);
     this.#stop.end();
-    await this.#partials.removeAll(this.#options.roots, this.#options.logger);
+    const { roots, logger, timers } = this.#options;
+    const leftFiles = await this.#partials.removeAll(roots, logger, timers);
     // A download's file is handed on before the job ends.
     await this.#download.settled();
     const reason: WorkerExitReason = this.#reason ?? (this.#result ? "completed" : "crashed");
-    this.#listener({ type: "exited", reason, exitCode, signal });
+    this.#listener({
+      type: "exited",
+      reason,
+      exitCode,
+      signal,
+      ...(leftFiles.length === 0 ? {} : { leftFiles }),
+    });
     this.#resolveExited();
   }
 }

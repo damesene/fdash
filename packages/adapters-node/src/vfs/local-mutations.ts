@@ -1,8 +1,8 @@
-import { lstat, mkdir, readdir, rename, rmdir, symlink, unlink } from "node:fs/promises";
 import type { ByteSource, Confinement, WriteOptions } from "@fdash-app/application";
 import {
   type DomainError,
   domainError,
+  type EntryName,
   entryNameToBytes,
   err,
   ok,
@@ -10,6 +10,7 @@ import {
   type RootCapabilities,
   type VfsPath,
 } from "@fdash-app/domain";
+import type { FsCalls } from "./fs-calls.ts";
 import { createError, fsError } from "./fs-error.ts";
 import type { Location } from "./location.ts";
 import { lstatOrUndefined } from "./lstat-or-undefined.ts";
@@ -19,6 +20,7 @@ import { writeNewFile } from "./write-new-file.ts";
 
 /** What the mutations need from the provider; implemented by `LocalVfsProvider`. */
 export interface MutationHost {
+  readonly fs: FsCalls;
   readonly root: VfsPath;
   capabilities(): RootCapabilities;
   /** The real path of the root directory. */
@@ -27,6 +29,8 @@ export interface MutationHost {
   resolve(path: VfsPath): Promise<Result<Buffer, DomainError>>;
   /** Parent resolved and checked, final name not followed; the root itself is refused. */
   locate(path: VfsPath): Promise<Result<Location, DomainError>>;
+  /** `path`, named `name`, in the folder of an item located just now. */
+  locateBeside(path: VfsPath, name: EntryName, located: Location): Result<Location, DomainError>;
 }
 
 /**
@@ -38,16 +42,18 @@ export interface MutationHost {
  */
 export class LocalMutations {
   readonly #host: MutationHost;
+  readonly #fs: FsCalls;
 
   constructor(host: MutationHost) {
     this.#host = host;
+    this.#fs = host.fs;
   }
 
   async mkdir(path: VfsPath, options?: Confinement): Promise<Result<void, DomainError>> {
     const target = await this.#prepare(path, options, false);
     if (!target.ok) return target;
     try {
-      await mkdir(target.value.full);
+      await this.#fs.mkdir(target.value.full);
     } catch (error) {
       return err(createError(error, path.toString()));
     }
@@ -58,21 +64,22 @@ export class LocalMutations {
     const target = await this.#prepare(path, options, true);
     if (!target.ok) return target;
     const { dir, full } = target.value;
-    const existing = await lstatOrUndefined(full);
-    if (existing !== undefined && (!options.overwrite || existing.isDirectory())) {
+    // Without overwrite nothing is looked up first: the exclusive create below refuses what exists.
+    const existing = options.overwrite ? await lstatOrUndefined(this.#fs, full) : undefined;
+    if (existing?.isDirectory() === true) {
       return err(domainError("ALREADY_EXISTS", "Already exists", { path: path.toString() }));
     }
     // Without overwrite the file is created exclusively in place; with it, the content goes to a
     // temporary sibling renamed over the target, so a failure never leaves a half-replaced file.
     const into = existing === undefined ? full : temporarySibling(dir);
     const applyMode = options.mode !== undefined && this.#host.capabilities().supportsPosixPermissions;
-    const written = await writeNewFile(path, into, data, options, applyMode);
+    const written = await writeNewFile(this.#fs, path, into, data, options, applyMode);
     if (!written.ok) return written;
     if (into !== full) {
       try {
-        await rename(into, full);
+        await this.#fs.rename(into, full);
       } catch (error) {
-        await unlink(into).catch(() => undefined);
+        await this.#fs.unlink(into).catch(() => undefined);
         return err(createError(error, path.toString()));
       }
     }
@@ -101,7 +108,7 @@ export class LocalMutations {
     const to = linkTarget.segments.map((segment) => Buffer.from(entryNameToBytes(segment)));
     const text = relativeOs(from, to);
     try {
-      await symlink(text, located.value.full);
+      await this.#fs.symlink(text, located.value.full);
     } catch (error) {
       return err(createError(error, path.toString()));
     }
@@ -123,23 +130,23 @@ export class LocalMutations {
     }
     const source = await this.#prepare(from, options, true);
     if (!source.ok) return source;
-    const target = await this.#prepare(to, options, true);
+    const target = await this.#prepareTarget(from, source.value, to, options);
     if (!target.ok) return target;
-    return renameLocated(from, source.value, to, target.value, options.overwrite);
+    return renameLocated(this.#fs, from, source.value, to, target.value, options.overwrite);
   }
 
   async remove(path: VfsPath, options: { readonly recursive: boolean }): Promise<Result<void, DomainError>> {
     const target = await this.#prepare(path, undefined, false);
     if (!target.ok) return target;
-    const stats = await lstatOrUndefined(target.value.full);
+    const stats = await lstatOrUndefined(this.#fs, target.value.full);
     if (stats === undefined) return err(domainError("NOT_FOUND", "Not found", { path: path.toString() }));
     try {
       if (!stats.isDirectory()) {
-        await unlink(target.value.full);
+        await this.#fs.unlink(target.value.full);
       } else if (options.recursive) {
-        await removeTree(target.value.full);
+        await removeTree(this.#fs, target.value.full);
       } else {
-        await rmdir(target.value.full);
+        await this.#fs.rmdir(target.value.full);
       }
     } catch (error) {
       const code = (error as { code?: unknown }).code;
@@ -151,6 +158,20 @@ export class LocalMutations {
       return err(fsError(error, path.toString()));
     }
     return this.#unchanged(path, target.value);
+  }
+
+  /** Where a rename puts its item: a target in the source's own folder is not located again. */
+  async #prepareTarget(
+    from: VfsPath,
+    source: Location,
+    to: VfsPath,
+    confinement: Confinement,
+  ): Promise<Result<Location, DomainError>> {
+    const folder = to.parent();
+    const beside = folder !== undefined && from.parent()?.equals(folder) === true;
+    return beside && to.name !== undefined && confinement.confineTo === undefined
+      ? this.#host.locateBeside(to, to.name, source)
+      : this.#prepare(to, confinement, true);
   }
 
   /** Writable root, located target, and the confinement checked (the item itself too for `self`). */
@@ -188,7 +209,7 @@ export class LocalMutations {
     let current = base.value;
     for (const segment of checked) {
       current = joinOs(current, Buffer.from(entryNameToBytes(segment)));
-      const stats = await lstatOrUndefined(current);
+      const stats = await lstatOrUndefined(this.#fs, current);
       if (stats === undefined) return ok();
       if (stats.isSymbolicLink()) {
         return err(
@@ -218,12 +239,12 @@ export class LocalMutations {
 }
 
 /** Removes a directory tree without following links; names are handled as bytes. */
-async function removeTree(dir: Buffer): Promise<void> {
-  for (const name of await readdir(dir, { encoding: "buffer" })) {
+async function removeTree(fs: FsCalls, dir: Buffer): Promise<void> {
+  for (const name of await fs.readdir(dir)) {
     const child = joinOs(dir, name);
-    const stats = await lstat(child);
-    if (stats.isDirectory()) await removeTree(child);
-    else await unlink(child);
+    const stats = await fs.lstat(child);
+    if (stats.isDirectory()) await removeTree(fs, child);
+    else await fs.unlink(child);
   }
-  await rmdir(dir);
+  await fs.rmdir(dir);
 }

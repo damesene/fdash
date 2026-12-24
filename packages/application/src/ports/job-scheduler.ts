@@ -1,4 +1,4 @@
-import type { DomainError, Job, JobId, Plan, Result } from "@fdash-app/domain";
+import type { DomainError, IntendedStep, Job, JobId, Plan, Result } from "@fdash-app/domain";
 import type { JobAnswer, JobQuestion } from "../jobs.ts";
 
 /**
@@ -48,10 +48,12 @@ export interface JobScheduler {
   /**
    * Retries a failed job by a new one (owner decision 2026-12-21): marks the failed job with
    * `retriedAs` (domain `markRetried`, published with `job.updated`), then saves and queues
-   * `retry`, a new `queued` job, like `submit`. `INVALID_TRANSITION` when the job is not failed,
+   * `retry`, a new `queued` job, like `submit`. `carried` are the steps the failed job began
+   * (domain `carriedSteps`), stored as the retry's own before its worker starts, so it judges them
+   * like a resumed job. `INVALID_TRANSITION` when the job is not failed,
    * `CONFLICT` when it was retried already; nothing changes then.
    */
-  retry(failedId: JobId, retry: Job): Promise<Result<Job, DomainError>>;
+  retry(failedId: JobId, retry: Job, carried: readonly IntendedStep[]): Promise<Result<Job, DomainError>>;
 
   /**
    * Removes a finished, interrupted or draft job with its steps and logs, and publishes

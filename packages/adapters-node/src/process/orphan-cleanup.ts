@@ -1,5 +1,6 @@
 import type { RootRegistry } from "@fdash-app/application";
 import {
+  type DomainError,
   isPartialFileFor,
   type Job,
   type JobId,
@@ -47,28 +48,43 @@ export function partialFilePlaces(job: Job): PartialFilePlace[] {
 /**
  * Removes the partial files of job `jobId` found in `places`; only names of this job are removed and
  * links are never followed. Runs in a cleanup worker, never in the server (P-8). Returns how many
- * were removed.
+ * were removed, and `complete: false` when a folder could not be read or a file not removed.
  */
 export async function removePartialFiles(
   roots: RootRegistry,
   jobId: JobId,
   places: readonly PartialFilePlace[],
-): Promise<number> {
+): Promise<{ readonly removed: number; readonly complete: boolean }> {
   let removed = 0;
+  let complete = true;
+  const failed = (error: DomainError) => {
+    // Gone, or the target was a file, which holds nothing.
+    if (error.code !== "NOT_FOUND" && error.code !== "NOT_A_DIRECTORY") complete = false;
+  };
   let visited = 0;
   const visit = async (dir: VfsPath, deep: boolean): Promise<void> => {
     if (dir.mount !== undefined) return;
     const provider = roots.provider(dir.rootId);
-    if (!provider.ok) return;
+    if (!provider.ok) {
+      complete = false;
+      return;
+    }
     const listing = await provider.value.list(dir);
-    if (!listing.ok) return;
+    if (!listing.ok) {
+      failed(listing.error);
+      return;
+    }
     for (const entry of listing.value.entries) {
       visited += 1;
-      if (visited > MAX_VISITED) return;
+      if (visited > MAX_VISITED) {
+        complete = false;
+        return;
+      }
       // A copied link is made under a partial name too; removing it never touches what it points to.
       if (entry.kind !== "directory" && isPartialFileFor(entry.path, jobId)) {
         const result = await provider.value.remove(entry.path, { recursive: false });
         if (result.ok) removed += 1;
+        else failed(result.error);
       } else if (deep && entry.kind === "directory") {
         await visit(entry.path, true);
       }
@@ -78,7 +94,7 @@ export async function removePartialFiles(
     if (!deep) await visit(dir, false);
     else for await (const given of givenNames(roots, dir)) await visit(given, true);
   }
-  return removed;
+  return { removed, complete };
 }
 
 /** A target folder under every name it may have got: the asked one, a storable one, a numbered one. */

@@ -5,18 +5,29 @@ import { removeCopiedSource } from "./file-copy.ts";
 import type { PlacedTarget } from "./folder-views.ts";
 import { invalidTarget } from "./item-steps.ts";
 import type { Remaining, StartedStep } from "./resumed-step.ts";
+import { sameContents } from "./same-contents.ts";
+import { makeTemporary } from "./temporary-file.ts";
 import type { Item, Transfer } from "./transfer-item.ts";
 
-/** Ends a step that an earlier attempt did (almost); `undefined` when the item still has to go. */
+/**
+ * Ends a step that an earlier attempt did (almost); `undefined` when the item still has to go. An
+ * item at the target that only looks like the copy is compared with the source first: when it holds
+ * something else it is somebody's own, and the conflict policy decides about it.
+ */
 export async function finishResumed(
-  { state, index }: Transfer,
+  { state, index, mode }: Transfer,
   item: Item,
   started: StartedStep,
   source: Result<Entry, DomainError>,
   remaining: Remaining,
 ): Promise<Result<void, DomainError> | undefined> {
   const { target } = started;
-  if (remaining.kind === "done") {
+  if (remaining.kind === "compare") {
+    const same = await sameContents(state, remaining.source, remaining.copy);
+    if (!same.ok) return same;
+    if (!same.value) return undefined;
+  }
+  if (remaining.kind === "done" || (remaining.kind === "compare" && mode === "copy")) {
     const { seq } = state.startStep(item.ref, item.from);
     const bytes = started.intent.source.size ?? 0;
     if (source.ok) state.progress.addBytes(bytes);
@@ -24,8 +35,8 @@ export async function finishResumed(
     state.progress.addItems(1);
     return ok();
   }
-  if (remaining.kind !== "removeSource" || !source.ok) return undefined;
-  const entry = source.value;
+  if (remaining.kind !== "compare") return undefined;
+  const { source: entry, copy } = remaining;
   return state.window.add({
     operationIndex: index,
     ref: item.ref,
@@ -45,7 +56,7 @@ export async function finishResumed(
       state.progress.addBytes(entry.size ?? 0);
       return ok("copied");
     },
-    finish: () => removeCopiedSource(state, entry, target),
+    finish: () => removeCopiedSource(state, entry, target, copy),
   });
 }
 
@@ -59,8 +70,9 @@ async function refuseItself(
   const provider = state.provider(target.to);
   if (!provider.ok) return provider;
   if (partial === undefined) return err(invalidTarget(target.to));
-  await provider.value.remove(partial, { recursive: false });
-  const probe = await provider.value.write(partial, single(new Uint8Array()), { overwrite: false });
+  const probe = await makeTemporary(provider.value, partial, () =>
+    provider.value.write(partial, single(new Uint8Array()), { overwrite: false }),
+  );
   if (!probe.ok) return probe;
   const other = await state.views.refuseOntoItself(source.path, target, partial);
   await provider.value.remove(partial, { recursive: false });

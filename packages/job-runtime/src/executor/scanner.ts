@@ -1,5 +1,6 @@
 import {
   type DomainError,
+  type Entry,
   type EntryName,
   err,
   ok,
@@ -156,7 +157,7 @@ export async function scanIntoTarget(
 /**
  * Adds a tree's items (and their bytes) to the totals; a missing item counts nothing. With `to`,
  * where the tree is written, every name is checked against the target root's rules (G45); an item
- * the user skips is not counted, nor anything below it.
+ * the user skips is not counted, nor anything below it. `listed`: see {@link lookUp}.
  */
 export async function scanTree(
   state: ExecutionState,
@@ -164,6 +165,7 @@ export async function scanTree(
   path: VfsPath,
   to?: VfsPath,
   relative: readonly EntryName[] = [],
+  listed?: Entry,
 ): Promise<Result<void, DomainError>> {
   const cancelled = state.checkCancelled();
   if (!cancelled.ok) return cancelled;
@@ -173,7 +175,7 @@ export async function scanTree(
     totals.items += 1;
     return ok();
   }
-  const entry = await state.stat(path);
+  const entry = await lookUp(state, path, listed);
   if (!entry.ok) return entry.error.code === "NOT_FOUND" ? ok() : entry;
   if (tree.mode !== undefined && isTargetFolder(entry.value.identity, tree.targetFolders)) {
     return err(intoItself(tree.mode, entry.value, to ?? path));
@@ -197,13 +199,23 @@ export async function scanTree(
   if (!listing.ok) return listing;
   for (const child of listing.value) {
     if (state.markers.isMarker(child.name)) continue;
-    const scanned = await scanTree(state, tree, child.path, target?.child(child.name), [
-      ...relative,
-      child.name,
-    ]);
+    const below = [...relative, child.name];
+    const scanned = await scanTree(state, tree, child.path, target?.child(child.name), below, child);
     if (!scanned.ok) return scanned;
   }
   return ok();
+}
+
+/**
+ * An item of a folder just listed. Only a folder is looked up again: the listing has no identity, and
+ * a folder may have become a link that must not be followed.
+ */
+export async function lookUp(
+  state: ExecutionState,
+  path: VfsPath,
+  listed: Entry | undefined,
+): Promise<Result<Entry, DomainError>> {
+  return listed === undefined || listed.kind === "directory" ? state.stat(path) : ok(listed);
 }
 
 function isTargetFolder(identity: string | undefined, folders: TargetFolders | undefined): boolean {

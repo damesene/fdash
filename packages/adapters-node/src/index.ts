@@ -72,4 +72,6 @@ export type {
 export { ProcessExitLifecycle, RESTART_EXIT_CODE } from "./system/process-exit-lifecycle.ts";
 export { SystemClock } from "./system/system-clock.ts";
 export { UuidV7IdGenerator } from "./system/uuid-v7-id-generator.ts";
+export { ASYNC_FS, type FsCalls, type OpenFile } from "./vfs/fs-calls.ts";
 export { LocalRootRegistry } from "./vfs/local-root-registry.ts";
+export { synchronousFsFor } from "./vfs/synchronous-fs.ts";

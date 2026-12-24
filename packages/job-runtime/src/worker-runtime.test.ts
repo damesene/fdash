@@ -107,6 +107,7 @@ function startPlan(
       verifyCrossDeviceMoveWithChecksum: false,
     },
     heartbeatIntervalMs: 2000,
+    synchronousFileCalls: true,
   };
 }
 
@@ -342,6 +343,7 @@ describe("WorkerRuntime", () => {
         hello: { hostVersion: "test", sdkVersions: ["0.1.0"], capabilities: ["tasks"] },
       },
       heartbeatIntervalMs: 2000,
+      synchronousFileCalls: true,
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(channel.sent.at(-1)).toMatchObject({

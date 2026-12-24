@@ -21,12 +21,16 @@ that is not in this list is a bug.
 2. **The heartbeat has its own thread and watches the file thread.** In Node a hung synchronous call
    stops the heartbeat by itself; a separate thread would hide it. The file thread therefore marks the
    beginning and end of each watched call, and the heartbeat stops while one is running for longer than
-   a heartbeat interval. Watched are the calls that Node makes synchronously (metadata, small
-   files). Data of larger files and every `fsync` are not, because they may rightly take long.
-   A disk that has to wake up must not get its job killed: a call is watched only under the condition
-   under which Node makes it synchronously, that a call of the same kind was answered in the same folder a
-   moment before (ADR-0039, "Sleeping disks", has the exact rule). So the first metadata call, the first
-   read of data and the first write or sync on a root are never watched.
+   a heartbeat interval. Watched are the calls that Node makes synchronously (metadata, and the first
+   256 KiB of a file). The rest of a larger file and every `fsync` are not, because they may rightly
+   take long.
+   A disk that has to wake up must not get its job killed: a call is watched only when one of the same
+   kind was answered within the last 5 seconds, which is the condition under which Node makes it
+   synchronously (ADR-0039, "Sleeping disks"). A listing, metadata and reading count for their folder;
+   changes (creating, renaming, removing) and writing count for the whole root. The first listing of a
+   folder takes its proof for metadata back, a folder the job makes is proven, and a call that failed
+   counts as answered. So the first call of each kind is never watched. Node lets no other call on the root
+   begin while an unwatched one runs; the one file thread of Rust gives that by itself.
    With `jobs.synchronousFileCalls: false` nothing is watched. Node stops watching a root it found
    slow (its 16 points); Rust has no such switch.
 3. **Files are opened relative to a directory handle.** Linux `openat2` with `RESOLVE_BENEATH`, an

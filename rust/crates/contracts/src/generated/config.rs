@@ -27,7 +27,7 @@ pub struct FdashConfig {
 wire_object!(FdashConfig = FDASH_CONFIG_SCHEMA, ["version" = Literal::Number(1.0)], {
     or_default server "server" (r#"{"host":"127.0.0.1","port":8080,"publicUrl":null,"logLevel":"info"}"#),
     required roots "roots",
-    or_default jobs "jobs" (r#"{"maxConcurrent":4,"maxConcurrentPerRoot":2,"fastLaneSlots":2,"retentionDays":30,"draftExpiryHours":24,"cancelGraceSeconds":5,"heartbeatTimeoutSeconds":15,"verifyCrossDeviceMoveWithChecksum":false}"#),
+    or_default jobs "jobs" (r#"{"maxConcurrent":4,"maxConcurrentPerRoot":2,"fastLaneSlots":2,"retentionDays":30,"draftExpiryHours":24,"cancelGraceSeconds":5,"heartbeatTimeoutSeconds":15,"verifyCrossDeviceMoveWithChecksum":false,"synchronousFileCalls":true}"#),
     or_default plans "plans" (r#"{"ttlMinutes":30,"maxPerUser":50,"maxTotalMegabytes":50,"maxWriteFileKilobytes":1024}"#),
     or_default uploads "uploads" (r#"{"maxFileMegabytes":4096}"#),
     or_default plugins "plugins" (r#"{"idleShutdownMinutes":5,"callTimeoutSeconds":5,"maxHeapMegabytes":256,"recycleAboveMegabytes":600}"#),
@@ -89,6 +89,7 @@ pub struct FdashConfigJobs {
     pub cancel_grace_seconds: u64,
     pub heartbeat_timeout_seconds: u64,
     pub verify_cross_device_move_with_checksum: bool,
+    pub synchronous_file_calls: bool,
 }
 
 wire_object!(FdashConfigJobs = FDASH_CONFIG_JOBS_SCHEMA, [], {
@@ -100,6 +101,7 @@ wire_object!(FdashConfigJobs = FDASH_CONFIG_JOBS_SCHEMA, [], {
     or_default cancel_grace_seconds "cancelGraceSeconds" ("5"),
     or_default heartbeat_timeout_seconds "heartbeatTimeoutSeconds" ("15"),
     or_default verify_cross_device_move_with_checksum "verifyCrossDeviceMoveWithChecksum" ("false"),
+    or_default synchronous_file_calls "synchronousFileCalls" ("true"),
 });
 
 pub static FDASH_CONFIG_JOBS_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
@@ -111,6 +113,7 @@ pub static FDASH_CONFIG_JOBS_SCHEMA: Schema = Schema::Object { others: OtherFiel
     Field { name: "cancelGraceSeconds", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
     Field { name: "heartbeatTimeoutSeconds", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
     Field { name: "verifyCrossDeviceMoveWithChecksum", required: false, schema: &Schema::Bool },
+    Field { name: "synchronousFileCalls", required: false, schema: &Schema::Bool },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
