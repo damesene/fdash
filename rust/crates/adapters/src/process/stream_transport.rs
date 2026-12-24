@@ -273,19 +273,14 @@ impl Shared {
     }
 
     fn write_messages(&self, mut commands: mpsc::UnboundedReceiver<MessageCommand>) {
-        loop {
+        let last = loop {
             match commands.blocking_recv() {
-                Some(MessageCommand::Send(message)) => {
-                    if self.channel.write(&message).is_err() {
-                        break;
-                    }
-                }
-                Some(MessageCommand::Finish) => {
-                    self.channel.wait_until_read();
-                    break;
-                }
-                Some(MessageCommand::Close) | None => break,
+                Some(MessageCommand::Send(message)) if self.channel.write(&message).is_ok() => {}
+                command => break command,
             }
+        };
+        if let Some(MessageCommand::Finish) = last {
+            self.channel.wait_until_read();
         }
         self.channel.close();
         self.change(|state| state.messages_written = true);
