@@ -1,4 +1,4 @@
-import type { CoreClient } from "@fdash-app/web-core";
+import { type CoreClient, DEFAULT_INPUT } from "@fdash-app/web-core";
 import { QueryClient } from "@tanstack/react-query";
 import { userDataAccess } from "../features/user-data/user-data-sync.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
@@ -7,7 +7,7 @@ import { iconOf } from "../ui/command-icon.ts";
 
 /**
  * A module's host for tests: the store, `run`, `focusList` and `notify` doing nothing unless given,
- * `newId` answering `new-id`,
+ * no rows in the panels, the default input, `newId` answering `new-id`,
  * `t` returning the key, every command enabled, no jobs, no plugins, `download` doing nothing, no
  * shared files, a folder picker the user cancels, every folder writable, uploads that start, and
  * the core (`client`, also behind the per-user data, with its own query cache, `queryClient`).
@@ -24,6 +24,8 @@ export function testModuleHost(
     store,
     run: parts.run ?? (() => undefined),
     focusList: parts.focusList ?? (() => undefined),
+    rowsOf: parts.rowsOf ?? (() => []),
+    input: parts.input ?? (() => DEFAULT_INPUT),
     t: parts.t ?? (((key: string) => key) as unknown as ModuleHost["t"]),
     commandState: parts.commandState ?? (() => ({ enabled: true, icon: iconOf(undefined) })),
     notify: parts.notify ?? (() => undefined),

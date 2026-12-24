@@ -4,7 +4,7 @@
  *   browser there (F5 would reload the page and lose what the dialog holds);
  * - a key panel (the jobs panel, m6-accessibility item 1) is a dialog whose own commands' keys
  *   work in it: Alt+J closes it and a key bound to a job command acts on the focused row;
- * - in a text field only Escape is taken, where stored settings bind it, so `*` and every other character are typed there;
+ * - in a text field only Escape is taken, where a command has it, so `*` and every other character are typed there;
  * - on other controls (buttons, the path bar) plain keys such as Tab, Enter and Space keep their
  *   usual meaning; chords with Ctrl, Alt or Meta, function keys and Escape still work;
  * - in a file list a chord's command runs, else a character binding's (`*` inverts the selection,
@@ -25,8 +25,11 @@ export type KeyPressAction =
 
 const IGNORE: KeyPressAction = { kind: "ignore" };
 
-/** Chords that keep their browser meaning while their command cannot run (Tab moves focus on). */
-const PASS_WHEN_DISABLED: ReadonlySet<string> = new Set(["Tab"]);
+/**
+ * Chords that keep their browser meaning while their command cannot run (Tab moves focus on, Escape
+ * has nothing to close).
+ */
+const PASS_WHEN_DISABLED: ReadonlySet<string> = new Set(["Tab", "Escape"]);
 
 /** The command namespaces whose keys work while focus is in a key panel (the jobs panel's). */
 const PANEL_COMMAND_NAMESPACES = ["jobs.", "job."] as const;
