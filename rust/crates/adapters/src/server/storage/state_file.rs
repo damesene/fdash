@@ -74,15 +74,21 @@ impl StateFiles {
 /// One JSON file. Its methods block. Their errors are texts for `details.reason`: a code, or what is
 /// wrong with the content, never a path or a part of the content.
 #[derive(Debug)]
-pub(super) struct StateFile {
+pub(crate) struct StateFile {
     path: PathBuf,
     writes: Arc<AtomicU64>,
 }
 
 impl StateFile {
+    /// A file with one writer, which needs no queue.
+    pub(crate) fn new(path: PathBuf) -> Self {
+        let writes = Arc::default();
+        Self { path, writes }
+    }
+
     /// The file's JSON, `None` when there is no file. The error of an invalid file names the file and
     /// the position, never the text around it, which can be part of a stored secret (M5-28).
-    pub(super) fn read(&self) -> Result<Option<Json>, String> {
+    pub(crate) fn read(&self) -> Result<Option<Json>, String> {
         let bytes = match fs::read(&self.path) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
@@ -103,7 +109,7 @@ impl StateFile {
     /// Writes the file so that readers and a crash see the old or the new content, never a mix: the
     /// data goes to a temporary file in the same folder, is flushed to disk, renamed over the target,
     /// and the folder is flushed so that the rename survives a power loss.
-    pub(super) fn write(&self, value: &Json) -> Result<(), &'static str> {
+    pub(crate) fn write(&self, value: &Json) -> Result<(), &'static str> {
         self.replace(&format!("{}\n", pretty_json(value)))
             .map_err(|error| error_code(&error))
     }
