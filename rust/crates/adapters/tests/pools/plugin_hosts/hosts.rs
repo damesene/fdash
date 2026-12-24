@@ -144,6 +144,36 @@ async fn a_host_that_does_not_read_what_it_is_told_is_ended() {
     assert_eq!(hosts.events().await, expected);
 }
 
+/// It asks much at once, then it neither reads nor sends anything.
+#[tokio::test(start_paused = true)]
+async fn a_silent_host_that_does_not_read_its_answers_is_ended() {
+    let hosts = Hosts::with(|host, message| {
+        if text(message, "method") != "commands.invoke" {
+            return well_behaved(host, message);
+        }
+        let call = json(object(object(message, "params"), "call"), "id");
+        for id in 9001..9004 {
+            let params = format!(r#"{{"call":{call},"scope":"user","key":"late"}}"#);
+            host.say(&format!(
+                r#"{{"jsonrpc":"2.0","id":{id},"method":"kv.get","params":{params}}}"#
+            ));
+        }
+        host.unread_per_message.store(100 << 20, Ordering::SeqCst);
+    });
+    hosts.pool.activate(&echo()).await.expect("it starts");
+    let checks = async {
+        settle().await;
+        assert_eq!(hosts.store.0.all().len(), 3);
+        assert_eq!(hosts.events().await, []);
+        advance(seconds(1)).await;
+        let heard = hosts.events().await;
+        let end = exited("echo", PluginHostExitReason::ProtocolError);
+        assert_eq!(heard.last(), Some(&end), "{heard:?}");
+    };
+    let (answer, ()) = tokio::join!(hosts.command("any"), checks);
+    assert_eq!(reason(answer), "protocolError");
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_request_counts_until_it_is_answered_and_an_announced_stream_until_it_is_dropped() {
     let memory = Arc::<AtomicUsize>::default();

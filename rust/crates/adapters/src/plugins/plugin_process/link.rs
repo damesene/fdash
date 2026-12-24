@@ -38,9 +38,6 @@ pub(super) async fn run(shared: Arc<Shared>, mut events: LinkEvents) {
                         let served = serve(Arc::clone(&shared), call);
                         serving.push(async move { (id, served.await, held) });
                     }
-                    if shared.process.waiting_bytes() > MOST_UNREAD_BYTES {
-                        broke_link(&shared, "It does not read what it is told");
-                    }
                 }
                 Some(LinkEvent::Stream(stream)) => shared.streams.arrive(stream),
                 Some(LinkEvent::Invalid(problem)) => {
@@ -54,6 +51,10 @@ pub(super) async fn run(shared: Arc<Shared>, mut events: LinkEvents) {
                 unlinked = None;
                 end_unlinked(&shared);
             }
+        }
+        // Whatever happened may have told the process something; it need not send anything itself for that.
+        if shared.process.waiting_bytes() > MOST_UNREAD_BYTES {
+            broke_link(&shared, "It does not read what it is told");
         }
     }
     end(&shared);

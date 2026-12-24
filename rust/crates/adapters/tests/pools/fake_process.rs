@@ -54,6 +54,8 @@ pub(crate) struct FakeProcess {
     pub obedient: AtomicBool,
     /// What the process has not read of the messages it was sent.
     pub unread_bytes: AtomicUsize,
+    /// What each message adds to them: a process that reads no more.
+    pub unread_per_message: AtomicUsize,
     exit: Mutex<Option<UnboundedSender<ExitStatus>>>,
     to_pool: UnboundedSender<LinkEvent>,
 }
@@ -86,6 +88,7 @@ impl FakeProcess {
             stuck: AtomicBool::default(),
             obedient: AtomicBool::default(),
             unread_bytes: AtomicUsize::default(),
+            unread_per_message: AtomicUsize::default(),
             exit: Mutex::new(Some(exit)),
             to_pool: to_pool_directly,
         });
@@ -172,6 +175,8 @@ pub(crate) fn ready(version: u64) -> String {
 
 impl MessageTransport for FakeProcess {
     fn send(&self, message: String) -> bool {
+        let unread = self.unread_per_message.load(Ordering::SeqCst);
+        self.unread_bytes.fetch_add(unread, Ordering::SeqCst);
         self.server.send(message)
     }
 

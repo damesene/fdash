@@ -112,7 +112,7 @@ impl ProcessLauncher for PluginLauncher {
     }
 }
 
-/// Answers every request with `{"n":1}`, but never one for the key `stuck`.
+/// Answers every request with `{"n":1}`, but never one for the key `stuck`, and after a second for `late`.
 #[derive(Debug, Default, Clone)]
 pub(super) struct Store(pub Recording<(PluginStoreCaller, PluginStoreRequest)>);
 
@@ -123,10 +123,15 @@ impl PluginStoreAccess for Store {
         caller: &PluginStoreCaller,
         request: PluginStoreRequest,
     ) -> Result<Option<Json>, DomainError> {
-        let is_stuck = matches!(&request, PluginStoreRequest::KvGet { key, .. } if *key == "stuck");
+        let key = match &request {
+            PluginStoreRequest::KvGet { key, .. } => key.to_string_lossy().into_owned(),
+            _ => String::new(),
+        };
         self.0.push((caller.clone(), request));
-        if is_stuck {
-            std::future::pending::<()>().await;
+        match &*key {
+            "stuck" => std::future::pending().await,
+            "late" => tokio::time::sleep(Duration::from_secs(1)).await,
+            _ => {}
         }
         Ok(Some(Json::parse(r#"{"n":1}"#).expect("JSON")))
     }
