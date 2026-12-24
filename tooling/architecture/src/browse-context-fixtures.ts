@@ -17,7 +17,7 @@ export const FAKE_BROWSE_CONTEXT_FILE = "packages/web-core/src/testing/fake-brow
 const PAIR = ["pageSize", "rowsOf"] as const;
 
 /** Whether a file is a test or test support: the files this rule covers. */
-function isTestFile(file: string): boolean {
+export function isTestFile(file: string): boolean {
   return /\.test\.tsx?$/.test(file) || /\/(?:test-support|testing)\//.test(file) || file.startsWith("e2e/");
 }
 

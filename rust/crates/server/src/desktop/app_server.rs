@@ -81,7 +81,10 @@ impl AppServer {
             Message::SchemeRequest(asked) => {
                 self.requests.retain(|_, request| !request.is_finished());
                 let id = asked.id;
-                let task = self.tasks.spawn(Arc::clone(&self.scheme).serve(asked));
+                // Here, so that it is known also when the request ends before its task begins.
+                let body = asked.body.map(|stream| self.link.announced(stream));
+                let serving = Arc::clone(&self.scheme).serve(asked, body);
+                let task = self.tasks.spawn(serving);
                 self.requests.insert(id, task);
             }
             Message::SchemeCancel(cancelled) => {

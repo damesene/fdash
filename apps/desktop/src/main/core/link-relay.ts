@@ -2,6 +2,13 @@ import type { DesktopLinkCoreMessage } from "@fdash-app/contracts";
 import type { ChannelPort } from "../../shared/channel-port.ts";
 import type { CoreLink } from "../../shared/core-link/core-link.ts";
 import type { OutgoingLinkStream } from "../../shared/core-link/outgoing-stream.ts";
+import { Slots } from "./slots.ts";
+
+/**
+ * How many requests of the scheme may be open at once; more wait. Each may hold up to a stream's credit
+ * (1 MiB) in this process while the page does not read, and one that waits holds nothing.
+ */
+export const MAX_OPEN_SCHEME_REQUESTS = 64;
 
 type SchemeHead = Extract<DesktopLinkCoreMessage, { type: "scheme.head" }>;
 
@@ -14,6 +21,7 @@ export class LinkRelay {
   readonly #link: CoreLink;
   readonly #ports = new Set<ChannelPort>();
   readonly #requests = new Map<number, (head: SchemeHead | undefined) => void>();
+  readonly #slots = new Slots(MAX_OPEN_SCHEME_REQUESTS);
   #nextRequest = 1;
   #closed = false;
 
@@ -39,6 +47,27 @@ export class LinkRelay {
 
   /** The body of the answer is read from the link only as fast as the page takes it. */
   async fetch(request: Request): Promise<Response> {
+    await this.#slots.take();
+    let holds = true;
+    const free = (): void => {
+      if (holds) this.#slots.free();
+      holds = false;
+    };
+    try {
+      const response = await this.#answered(request);
+      if (response.body !== null) {
+        const { status, headers } = response;
+        return new Response(whenEnded(response.body, free), { status, headers });
+      }
+      free();
+      return response;
+    } catch (error) {
+      free();
+      throw error;
+    }
+  }
+
+  async #answered(request: Request): Promise<Response> {
     const { signal } = request;
     if (this.#closed || signal.aborted) return coreWentAway();
     const id = this.#nextRequest;
@@ -87,6 +116,35 @@ export class LinkRelay {
     for (const answered of this.#requests.values()) answered(undefined);
     this.#requests.clear();
   }
+}
+
+/** `body`, and `ended` is called (perhaps twice) when it was read to its end, failed or is no longer wanted. */
+function whenEnded(body: ReadableStream<Uint8Array>, ended: () => void): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>(
+    {
+      pull: async (controller) => {
+        try {
+          const part = await reader.read();
+          if (!part.done) {
+            controller.enqueue(part.value);
+            return;
+          }
+          ended();
+          controller.close();
+        } catch (error) {
+          ended();
+          controller.error(error);
+        }
+      },
+      cancel: (reason) => {
+        ended();
+        return reader.cancel(reason);
+      },
+    },
+    // Nothing is read ahead: credit follows what the page takes.
+    { highWaterMark: 0 },
+  );
 }
 
 function coreWentAway(): Response {

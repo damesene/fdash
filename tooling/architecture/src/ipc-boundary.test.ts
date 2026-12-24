@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 
 /**
@@ -40,19 +41,22 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-function directIpcUsers(dirs: readonly string[], pattern = DIRECT_IPC, allowed = ALLOWED): string[] {
-  return dirs
-    .flatMap(sourceFiles)
-    .filter((file) => !allowed.has(file) && pattern.test(readFileSync(join(repo, file), "utf8")));
+async function directIpcUsers(
+  dirs: readonly string[],
+  pattern = DIRECT_IPC,
+  allowed = ALLOWED,
+): Promise<string[]> {
+  const files = dirs.flatMap(sourceFiles).filter((file) => !allowed.has(file));
+  return (await readSources(files)).filter(({ source }) => pattern.test(source)).map(({ file }) => file);
 }
 
 describe("IPC boundary", () => {
-  it("uses Node's IPC channel only in the transport adapter", () => {
-    expect(directIpcUsers(["apps", "packages", "plugins"])).toEqual([]);
+  it("uses Node's IPC channel only in the transport adapter", async () => {
+    expect(await directIpcUsers(["apps", "packages", "plugins"])).toEqual([]);
   });
 
-  it("uses Electron's IPC only where the desktop app opens its channels", () => {
-    expect(directIpcUsers(["apps", "packages", "plugins"], ELECTRON_IPC, ELECTRON_ALLOWED)).toEqual([]);
+  it("uses Electron's IPC only where the desktop app opens its channels", async () => {
+    expect(await directIpcUsers(["apps", "packages", "plugins"], ELECTRON_IPC, ELECTRON_ALLOWED)).toEqual([]);
   });
 
   it("detects an Electron IPC violation", () => {
