@@ -33,9 +33,35 @@ section 9). Memory is private memory on Windows and PSS on Linux.
 - Only the totals of memory compare, because shared pages move between Electron and the core.
 - The app gets larger with the Rust core, not smaller.
 
-**The server cores** were compared with `pnpm bench:core --matrix` ([benchmarks.md](../benchmarks.md) describes the method).
-**The results are not in the repository**, so this ADR gives no figure of them. The result in `docs/benchmarks/` is of the
-Node core alone, measured its `tsc` output and must not be used for a comparison.
+**The server cores**, with `pnpm bench:core --matrix` on the same machine on 2026-12-24
+([results and how to read them](../benchmarks/cores-2026-12-24/README.md)). Medians; in brackets the ratio to Node, below 1 is less.
+
+With the same work as Node, so with response validation on (3 rounds;
+[Windows](../benchmarks/cores-2026-12-24/windows-listings.md), [Linux](../benchmarks/cores-2026-12-24/linux-listings-pinned.md) pinned to two processors):
+
+|                            | Windows, Node | Windows, Rust    | Linux, Node | Linux, Rust     |
+| -------------------------- | ------------- | ---------------- | ----------- | --------------- |
+| Listing of 100,000 entries | 606 ms        | 406 ms (0.67x)   | 722 ms      | 263 ms (0.36x)  |
+| Its peak memory            | 401 MiB       | 128 MiB (0.32x)  | 476 MiB     | 330 MiB (0.69x) |
+| 200 small copy jobs        | 12,291 ms     | 1,043 ms (0.08x) | 5,735 ms    | 470 ms (0.08x)  |
+
+As the Rust core ships, without response validation (2 rounds; [Windows](../benchmarks/cores-2026-12-24/windows-all.md),
+[Linux](../benchmarks/cores-2026-12-24/linux-all.md) not pinned):
+
+|                               | Windows, Node | Windows, Rust    | Linux, Node | Linux, Rust      |
+| ----------------------------- | ------------- | ---------------- | ----------- | ---------------- |
+| Start to the health answer    | 192 ms        | 57.6 ms (0.30x)  | 175 ms      | 36.5 ms (0.21x)  |
+| Copy of 10,000 files of 1 KiB | 14,072 ms     | 6,931 ms (0.49x) | 2,782 ms    | 1,330 ms (0.48x) |
+| Delete of 10,000 files        | 2,501 ms      | 1,103 ms (0.44x) | 424 ms      | 113 ms (0.27x)   |
+| Download of 1 GiB             | 711 ms        | 518 ms (0.73x)   | 440 ms      | 277 ms (0.63x)   |
+| Upload of 512 MiB as a job    | 404 ms        | 359 ms (0.89x)   | 730 ms      | 140 ms (0.19x)   |
+| Checksum of 1 GiB by a plugin | 4,371 ms      | 4,341 ms (0.99x) | 5,010 ms    | 5,131 ms (1.02x) |
+
+- Work done in JavaScript plugins gets no faster: they run in the same Node process under both cores.
+- Uploads on Windows gain little, and the ranges of both cores overlap.
+- Linux is WSL2 again, which hurts Node: without the two processors its listing of 100,000 takes 3,840 ms.
+- An older Rust executable was **slower than Node in the listings on Windows** (3.63x for 100,000 entries); the listing was rewritten
+  before these runs.
 
 ## Decision
 
@@ -93,7 +119,7 @@ The first commit that deletes a part of the Node core fills this in. Until then 
 
 **Easier**
 
-- Less time and memory in the desktop app, as measured above.
+- Less time and memory in the server and in the desktop app, as measured above, most of all with many small jobs.
 - One place for each change of behaviour. About 77,700 lines of TypeScript go, tests included.
 - Files are opened relative to open folders and all children of a process end with it on Windows, which Node does not offer
   ([ADR-0040](0040-differences-of-the-rust-core.md), points 3 and 4).

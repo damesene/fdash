@@ -155,6 +155,9 @@ The Node baseline lives in `docs/benchmarks/` and its numbers in `docs/progress/
 bundle** (its result has no `runtime` field), so it is unfair to the product, most of all in
 `many-jobs`. Do not compare another core with it; it is replaced by a baseline of the bundle.
 
+**Results of 2026-12-24**, the Node core against the Rust core on Windows and Linux, from which the owner chose the Rust core
+(ADR-0021, ADR-0043): [benchmarks/cores-2026-12-24](benchmarks/cores-2026-12-24/README.md).
+
 ## Running against another core
 
 A core runs under this suite unchanged when it:
