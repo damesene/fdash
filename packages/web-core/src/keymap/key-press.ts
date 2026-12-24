@@ -4,11 +4,12 @@
  *   browser there (F5 would reload the page and lose what the dialog holds);
  * - a key panel (the jobs panel, m6-accessibility item 1) is a dialog whose own commands' keys
  *   work in it: Alt+J closes it and a key bound to a job command acts on the focused row;
- * - in a text field only Escape is taken, where a command has it, so `*` and every other character are typed there;
+ * - in a text field only Escape is taken, where a command has it, so `*`, `/` and every other character are typed
+ *   there;
  * - on other controls (buttons, the path bar) plain keys such as Tab, Enter and Space keep their
  *   usual meaning; chords with Ctrl, Alt or Meta, function keys and Escape still work;
- * - in a file list a chord's command runs, else a character binding's (`*` inverts the selection,
- *   from Shift+8 or the numpad); other printable characters are typed text (type to filter);
+ * - in a file list a chord's command runs, else a character binding's (`*` inverts the selection
+ *   and `/` clears it, from the main keys or the numpad); other printable characters are typed text (type to filter);
  * - Tab switches panels (Total Commander) while that command can run; where it cannot (the single
  *   layout, one panel) Tab keeps its browser meaning and moves focus on (m6-accessibility item 9).
  */

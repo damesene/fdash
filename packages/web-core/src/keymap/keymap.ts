@@ -31,6 +31,8 @@ const CORE_KEYMAP: KeymapBindings = {
   "selection.all": ["Ctrl+A"],
   // A character binding: Shift+8 or the numpad's key (owner decision 2026-12-21).
   "selection.invert": ["*"],
+  // A character binding too, from any layout or the numpad; Escape keeps the marks (owner decision 2026-12-24).
+  "selection.clear": ["/"],
   "entry.rename": ["F2", "Shift+F6"],
   "entry.view": ["F3"],
   "entry.copy": ["F5"],
