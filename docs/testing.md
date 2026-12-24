@@ -129,7 +129,9 @@ take their folders from `run-folders.ts`, never a fixed path in `.test-tmp`.
 
 `FDASH_E2E_CORE=rust` runs either command against the Rust server with the Rust worker, which it builds with
 cargo first (`e2e/fixtures/server-core.ts`). The specs and page objects are the same for both cores: a spec
-that fails only with Rust shows a fault of the Rust core.
+that fails only with Rust shows a fault of the Rust core, or a race in the web app that the slower Node core
+hides (delay the reply with `page.route` under Node to tell). On Linux run the suite as a normal user: root may
+write to the folders the specs make read-only, so the jobs that should fail succeed.
 
 ## Type-aware lint
 
