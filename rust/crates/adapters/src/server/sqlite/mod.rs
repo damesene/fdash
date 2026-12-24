@@ -3,6 +3,7 @@
 mod database;
 mod draft_codec;
 mod job_codec;
+mod job_list;
 mod job_repository;
 mod job_row;
 mod label_codec;

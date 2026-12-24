@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type CoreInstance, launch } from "@fdash-app/bench/core-target";
 import { freePort } from "@fdash-app/bench/free-port";
@@ -35,6 +35,8 @@ export interface CoreSetup {
   readonly web?: Readonly<Record<string, string>>;
   /** Whether the core has the plugins of the suite (`plugins/`) built in, instead of its own. */
   readonly plugins?: boolean;
+  /** The hosts that the plugin `tasks` of the suite may reach. */
+  readonly network?: readonly string[];
   /** Settings of `fdash.yaml`. */
   readonly settings?: Readonly<Record<string, unknown>>;
 }
@@ -70,11 +72,12 @@ async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
   const webFolder = join(folder, "web");
   // The folder the core gets for its configuration is emptied at its start, so a given file has its own.
   const settingsFolder = join(folder, "settings");
+  const pluginsFolder = setup.network === undefined ? PLUGINS : join(folder, "plugins");
   const extraEnv = {
     ...env,
     FDASH_VERSION: TEST_VERSION,
     ...(setup.web === undefined ? {} : { FDASH_WEB_DIR: webFolder }),
-    ...(setup.plugins === true ? { FDASH_BUILTIN_PLUGINS_DIR: PLUGINS } : {}),
+    ...(setup.plugins === true ? { FDASH_BUILTIN_PLUGINS_DIR: pluginsFolder } : {}),
     ...(setup.settings === undefined ? {} : { FDASH_CONFIG: join(settingsFolder, "fdash.yaml") }),
     ...setup.env,
   };
@@ -89,6 +92,7 @@ async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
     // JSON is YAML too.
     if (setup.settings !== undefined)
       await writeFiles(settingsFolder, { "fdash.yaml": JSON.stringify(setup.settings) });
+    if (setup.network !== undefined) await copyPlugins(pluginsFolder, setup.network);
     instance = await start(port, false);
   } catch (error) {
     await removeFolder(folder);
@@ -129,6 +133,15 @@ function isRunning(pid: number | undefined): boolean {
   } catch {
     return false;
   }
+}
+
+/** The plugins of the suite, with the network permission a case needs. */
+async function copyPlugins(folder: string, network: readonly string[]): Promise<void> {
+  await cp(PLUGINS, folder, { recursive: true });
+  const file = join(folder, "tasks/manifest.json");
+  const manifest = JSON.parse(await readFile(file, "utf8")) as { permissions: object };
+  const permissions = { ...manifest.permissions, network };
+  await writeFile(file, JSON.stringify({ ...manifest, permissions }));
 }
 
 async function writeFiles(folder: string, files: Readonly<Record<string, string>>): Promise<void> {

@@ -8,7 +8,7 @@ use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
 use fdash_application::ports::RequestMeta;
-use fdash_contracts::{API_PREFIX, ApiError, decode_query};
+use fdash_contracts::{ApiError, decode_query};
 use fdash_core_api::{ApiRequest, CoreApi, RouteMatch, StreamRequest, StreamResponse, match_route};
 use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::JsonObject;
@@ -52,7 +52,6 @@ pub(super) async fn answer(
 
 const EVENTS_PATH: &str = "/api/v1/events";
 const CAPABILITY_PATH: &str = "/api/v1/fs/cap";
-const API_FOLDER: &str = "/api/v1/";
 
 impl Transport {
     fn send(&self, answer: StreamResponse) -> Response {
@@ -102,14 +101,8 @@ impl Transport {
         if *method == Method::OPTIONS && path == CAPABILITY_PATH {
             return Ok(StreamResponse::capability_preflight());
         }
-        let file = self.web.as_ref().and_then(|web| {
-            let is_api = path == API_PREFIX || path.starts_with(API_FOLDER);
-            match *method {
-                Method::GET if !is_api => web.serve(path, &meta).or_else(|| web.page(path, &meta)),
-                Method::GET | Method::HEAD => web.serve(path, &meta),
-                _ => None,
-            }
-        });
+        let web = self.web.as_ref();
+        let file = web.and_then(|web| web.respond(method.as_str(), path, &meta));
         file.ok_or_else(|| {
             let message = format!("No route {method} {}", parts.uri);
             DomainError::new(DomainErrorCode::NotFound, message)

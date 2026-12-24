@@ -319,14 +319,17 @@ runs a JavaScript and a WebAssembly plugin in it, able to read only the bundle a
 Electron app with Playwright: it starts the repository's build (`pnpm build` first) or the packaged
 executable in `FDASH_DESKTOP_EXECUTABLE`, with a fresh data folder under `.test-tmp/e2e-desktop`
 (`--fdash-data-dir`) whose `fdash.yaml` names a 10,000-file root and a work root
-(`e2e/fixtures/desktop-app.ts`). The test lists the large folder, opens the text viewer (its page
-must come from `fdash://`), copies a file as a job, checks that the app does not suggest a
+(`e2e/fixtures/desktop-app.ts`). One test opens the text viewer (its page
+must come from `fdash://` and show the file). The other lists the large folder, copies a file as a job, checks that the app does not suggest a
 reload (the web build matches the core; meaningful against a packaged app), and finds the main
 process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
 `xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the
 Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
 locally after changing apps/desktop, the fetch transport or the desktop adapters.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
+`FDASH_DESKTOP_CORE=rust` runs the same tests with the Rust core (build it first:
+`cargo build -p fdash-server` in `rust/`); the viewer test fails with it until step 5 of
+docs/progress/rust-desktop.md.
 
 `xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the
 Electron spike did: medians of spawn to the first window, to the roots list and to the first rows
@@ -336,7 +339,10 @@ docs/progress/m6-performance.md "Desktop".
 The desktop app's core side has ordinary tests: both ends of the `fdash:` scheme and the window
 server over Node message ports (node suite) and the core process under plain Node
 (`core-main.process.test.ts`, with `apps/desktop/test-fixtures/node-core.mjs` standing in for
-Electron's `parentPort`).
+Electron's `parentPort`). For the Rust core, the relay runs against a fake core
+(`link-relay.test.ts`, `test-support/fake-core.ts`), and `rust/crates/server/tests/desktop.rs` lets the app's own
+`CoreProcess` start the real executable from plain Node (`tests/fixtures/desktop-app.mjs`): a listing, events, a
+restart with exit code 75, a crash and the end. It needs `tsc -b`.
 
 ## Page objects
 
@@ -497,11 +503,9 @@ rules (AGENTS.md "Styling") concern the app, not these test helpers.
 - **The one exception** is `desktop-viewer-timeline.spec.ts`, which measures the viewer's real
   speed: it opts out with `test.use({ realClock: true, reducedMotion: "no-preference" })` and polls
   its marks every 20 ms with `expect.poll`.
-- **Server time is not the page's.** Moving the page's clock moves it ahead of the server's, and the
-  app compares the two where a job's end time (server) meets the page's `now`: a finished job's chip
-  lingers 3 s counted from the server's end time, so a test that moved the clock on by seconds
-  before a job ends sees that chip for a shorter time. Tests that look at the linger stop the clock
-  first and move it in small steps.
+- **Server time is not the page's.** Moving the page's clock moves it ahead of the server's. A
+  finished job's chip does not mix the two: it lingers 3 s counted from when the page saw the job
+  end, on the page's clock. Tests that look at the linger stop the clock first and move it in small steps.
 
 ## Accessibility scans
 

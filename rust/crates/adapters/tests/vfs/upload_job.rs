@@ -107,7 +107,8 @@ async fn writes_the_files_and_folders_and_a_cancel_mid_file_leaves_no_temporary_
             tokio::time::sleep(Duration::from_millis(1)).await;
         }
         coordinator.cancel(&job.id).await.unwrap();
-        go_on.send(()).unwrap();
+        // The cancelled upload may have let go of its source already.
+        let _ = go_on.send(());
     };
     let (result, ()) = tokio::join!(sending, cancelled);
     assert_eq!(code(result), Some(Code::Cancelled));

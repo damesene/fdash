@@ -12,6 +12,7 @@ mod plugins {
     pub(crate) mod memory_recycling;
     pub(crate) mod setup;
     pub(crate) mod shutdown;
+    pub(crate) mod stop_inside_a_call;
     pub(crate) mod store;
     pub(crate) mod task_jobs;
     pub(crate) mod tasks;

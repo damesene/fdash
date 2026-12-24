@@ -1,8 +1,8 @@
 import { MessageChannel } from "node:worker_threads";
 import { BYTE_FRAME_MAX_BYTES, BYTE_FRAME_WINDOW, type SchemeRequest } from "@fdash-app/contracts";
 import { afterEach, describe, expect, it } from "vitest";
-import { serveSchemeRequest } from "../core/scheme-server.ts";
-import { type ChannelMessage, type ChannelPort, nodeChannel } from "../shared/channel-port.ts";
+import { serveSchemeRequest } from "../../core/scheme-server.ts";
+import { type ChannelMessage, type ChannelPort, nodeChannel } from "../../shared/channel-port.ts";
 import { schemeFetch } from "./scheme-client.ts";
 
 const opened: MessageChannel[] = [];
@@ -30,7 +30,7 @@ function recorded(port: ChannelPort, log: ChannelMessage[]): ChannelPort {
  */
 function joined(handle: (request: Request) => Promise<Response>, coreLog: ChannelMessage[] = []) {
   const requests: SchemeRequest[] = [];
-  const fetchScheme = schemeFetch(async (request) => {
+  const fetchScheme = schemeFetch((request) => {
     requests.push(request);
     const channel = new MessageChannel();
     opened.push(channel);
@@ -130,10 +130,5 @@ describe("the fdash: scheme between the main process and the core", () => {
     expect(head.body).toBeNull();
     expect((await fetchScheme(new Request("fdash://app/none", { method: "DELETE" }))).status).toBe(204);
     expect((await fetchScheme(new Request("fdash://app/broken"))).status).toBe(500);
-  });
-
-  it("answers 503 while the core is not running", async () => {
-    const response = await schemeFetch(async () => undefined)(new Request("fdash://app/"));
-    expect(response.status).toBe(503);
   });
 });

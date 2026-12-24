@@ -210,7 +210,7 @@ async code, and the worker, whose job threads wait blocking: streams and events 
 (ADR-0040, 2). They share atomics and bounded channels, no async code.
 
 **The server** runs tokio with at most 4 worker threads, one thread that owns SQLite and takes requests
-through a channel, and a pool for file calls (16 threads). `JobCoordinator` keeps its strict order: its
+through a channel, and a pool for file calls (16 threads; one that waits for a client holds none, so a write goes in pieces through `BlockingVfs::create`). `JobCoordinator` keeps its strict order: its
 state is behind one `tokio::sync::Mutex`, which is served first come, first served, as the promise
 chain is today.
 

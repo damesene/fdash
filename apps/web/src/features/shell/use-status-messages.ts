@@ -9,7 +9,8 @@ import {
   type StatusMessageKind,
   statusLineMessage,
 } from "@fdash-app/web-core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
+import { usePassingTime } from "../use-passing-time.ts";
 
 /**
  * Posts a message to the status line: an info by default, an error when something failed; with
@@ -27,22 +28,15 @@ export type StatusMessages = ReturnType<typeof useStatusMessages>;
  */
 export function useStatusMessages(now: () => number) {
   const [posted, setPosted] = useState<PostedMessage | null>(null);
-  const [time, setTime] = useState(now);
-  const clock = useRef(now);
-  clock.current = now;
+  const { time, look } = usePassingTime(now, (at) => nextStatusMessageChange(posted, at));
 
-  const post: PostMessage = useCallback((text, kind = "info", action) => {
-    const at = clock.current();
-    setPosted((current) => postStatusMessage(current, kind, text, at, action));
-    setTime(at);
-  }, []);
-
-  const wait = nextStatusMessageChange(posted, time);
-  useEffect(() => {
-    if (wait === undefined) return;
-    const timer = setTimeout(() => setTime(clock.current()), Math.max(0, wait));
-    return () => clearTimeout(timer);
-  }, [wait]);
+  const post: PostMessage = useCallback(
+    (text, kind = "info", action) => {
+      const at = look();
+      setPosted((current) => postStatusMessage(current, kind, text, at, action));
+    },
+    [look],
+  );
 
   const id = posted?.id;
   const dismiss = useCallback(() => {

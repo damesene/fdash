@@ -11,10 +11,12 @@ use fdash_domain::{DomainError, DomainErrorCode};
 use rustls::crypto::CryptoProvider;
 use tokio::runtime::{self, Runtime};
 use tokio::sync::{mpsc, oneshot};
-use ureq::http::header::{CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue, SET_COOKIE};
+use ureq::http::header::{CONTENT_TYPE, HeaderMap, HeaderValue, SET_COOKIE};
 use ureq::http::{Method, Request, Response};
 use ureq::tls::{RootCerts, TlsConfig};
 use ureq::{Agent, Body};
+
+use super::request_headers::request_headers;
 
 const READ_CHUNK: usize = 64 * 1024;
 
@@ -119,23 +121,19 @@ fn io_error(message: &str, reason: String) -> DomainError {
 fn send(agent: &Agent, request: &HttpRequest) -> Result<Response<Body>, String> {
     let method = method(&request.method)?;
     let takes_body = method != Method::GET && method != Method::HEAD;
-    let expects_body = method == Method::POST || method == Method::PUT;
+    let expects_body = [Method::PATCH, Method::POST, Method::PUT].contains(&method);
     let mut outgoing = Request::new(());
     *outgoing.method_mut() = method;
     *outgoing.uri_mut() = request.url.parse().map_err(|_| "Invalid URL".to_owned())?;
-    let headers = outgoing.headers_mut();
-    for (name, value) in &request.headers {
-        let invalid = || format!("Invalid header '{name}'");
-        let header = HeaderName::try_from(name).map_err(|_| invalid())?;
-        headers.append(header, header_value(value).ok_or_else(invalid)?);
-    }
+    let body_length = request.body.as_ref().map(String::len);
+    *outgoing.headers_mut() = request_headers(&request.headers, body_length)?;
     let answer = match &request.body {
         Some(_) if !takes_body => {
             return Err("Request with GET/HEAD method cannot have body".into());
         }
         Some(body) => {
             let text = HeaderValue::from_static("text/plain;charset=UTF-8");
-            headers.entry(CONTENT_TYPE).or_insert(text);
+            outgoing.headers_mut().entry(CONTENT_TYPE).or_insert(text);
             agent.run(outgoing.map(|()| body))
         }
         // `Content-Length: 0`, which servers want to see.
@@ -159,16 +157,6 @@ fn method(name: &str) -> Result<Method, String> {
         name
     };
     name.parse().map_err(|_| invalid())
-}
-
-/// A header is bytes; JavaScript sees each as the character with its number.
-fn header_value(text: &str) -> Option<HeaderValue> {
-    let trimmed = text.trim_matches([' ', '\t', '\r', '\n']);
-    let bytes: Option<Vec<_>> = trimmed
-        .chars()
-        .map(|char| u8::try_from(char).ok())
-        .collect();
-    HeaderValue::from_bytes(&bytes?).ok()
 }
 
 /// The headers as `fetch` lists them: by name, the values of one name in one text, but every cookie

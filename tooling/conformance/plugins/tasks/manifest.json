@@ -15,6 +15,7 @@
       { "id": "tasks.start-sizes", "title": "Sizes", "placements": ["palette"] },
       { "id": "tasks.start-plan", "title": "Plan", "placements": ["palette"] },
       { "id": "tasks.start-ask", "title": "Ask", "placements": ["palette"] },
+      { "id": "tasks.start-fetch", "title": "Fetch", "placements": ["palette"] },
       { "id": "tasks.start-crash", "title": "Crash in a job", "placements": ["palette"] },
       { "id": "tasks.start-hang", "title": "Hang in a job", "placements": ["palette"] }
     ]

@@ -12,6 +12,16 @@ of `apps/server/src/composition/` and `main.ts` (ADR-0040, [plan](../progress/ru
 - **`timers.rs`** runs maintenance at the start and every 10 minutes, and looks for idle plugin hosts (30 s) and
   mounts (15 s). A run never overlaps the one before; one that fails is logged and the next one comes.
 
+- **`run_desktop`** (`rust/crates/server/src/desktop/`, `fdash-server desktop`) is the core of the desktop app
+  ([ADR-0041](../adr/0041-desktop-app-with-a-native-core.md), proposed). The app says over the link where things
+  are; of the environment's `FDASH_*` variables only the log level counts. A first start writes `fdash.yaml`. It answers
+  `ready` or `failed`, opens no port, and ends when the app asks, when the link closes or after a signal, within 10
+  seconds. `AppServer` has a `Window` task per window: JSON route calls side by side and the event protocol, through
+  the same `CoreApi` as HTTP. A text longer than a message may be goes as a stream. The event connection of a page that lets
+  more than 8 MiB wait is closed, as over a WebSocket. The `fdash:` scheme (`scheme.rs`) serves the web build; the stream routes
+  of the API are not found there yet ([steps](../progress/rust-desktop.md)).
+- **`run_async.rs` and `stop_signals.rs`** are what both share: the threads, the exit code, the signals.
+
 ## The end
 
 `Shutdown` runs once, whoever asks: a signal, a restart or a failed start. Later callers wait for the same end.

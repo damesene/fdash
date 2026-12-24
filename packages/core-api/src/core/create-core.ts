@@ -160,6 +160,7 @@ export function createCore(deps: CoreDependencies): Core {
         events: deps.events,
         downloads: coordinator.downloads,
       }),
+      deps.logger,
     ),
     clock: deps.clock,
     logger: deps.logger,

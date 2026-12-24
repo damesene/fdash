@@ -13,6 +13,7 @@ use rusqlite::types::FromSql;
 
 use crate::folder::ConfigFolder;
 
+use fdash_application::testing::RecordingLogger;
 pub(crate) use fdash_application::testing::test_path as path;
 
 pub(crate) fn id(text: &str) -> JobId {
@@ -88,14 +89,17 @@ pub(crate) struct JobDatabase {
     folder: ConfigFolder,
     pub(crate) database: Arc<SqliteDatabase>,
     pub(crate) jobs: SqliteJobRepository,
+    pub(crate) logger: Arc<RecordingLogger>,
 }
 
 impl JobDatabase {
     pub(crate) fn new() -> Self {
         let folder = ConfigFolder::new();
+        let logger = Arc::new(RecordingLogger::default());
         let database = Arc::new(SqliteDatabase::open(&folder.file("fdash.db")).unwrap());
         Self {
-            jobs: SqliteJobRepository::new(database.clone()),
+            jobs: SqliteJobRepository::new(database.clone(), logger.clone()),
+            logger,
             database,
             folder,
         }
@@ -104,7 +108,7 @@ impl JobDatabase {
     pub(crate) fn reopen(&mut self) {
         self.database.close();
         self.database = Arc::new(SqliteDatabase::open(&self.folder.file("fdash.db")).unwrap());
-        self.jobs = SqliteJobRepository::new(self.database.clone());
+        self.jobs = SqliteJobRepository::new(self.database.clone(), self.logger.clone());
     }
 
     pub(crate) fn raw(&self) -> Connection {

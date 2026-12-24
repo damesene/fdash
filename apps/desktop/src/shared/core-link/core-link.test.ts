@@ -1,96 +1,11 @@
-import { PassThrough } from "node:stream";
 import {
   BYTE_FRAME_MAX_BYTES,
-  type DesktopLinkClientMessage,
-  type DesktopLinkCoreMessage,
-  encodeFrameHeader,
   FRAME_ABORT,
-  FRAME_END,
-  FrameDecoder,
   LINK_STREAM_WINDOW_BYTES,
   LINK_TEXT_MAX_LENGTH,
 } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
-import { CoreLink, type CoreReport } from "./core-link.ts";
-
-/** The core's side of a link, driven by the test. */
-class FakeCore {
-  readonly messages: DesktopLinkClientMessage[] = [];
-  readonly reports: CoreReport[] = [];
-  readonly closed: (string | undefined)[] = [];
-  readonly toCore = new PassThrough();
-  readonly toApp = new PassThrough();
-  /** What arrived on each stream from the app: bytes, and how it ended. */
-  readonly streams = new Map<number, { bytes: number; text: string; end?: "ended" | "aborted" }>();
-  readonly link: CoreLink;
-  #tell: (message: unknown) => void = () => undefined;
-  #disconnect: () => void = () => undefined;
-
-  constructor() {
-    const stream = (id: number) => {
-      const found = this.streams.get(id) ?? { bytes: 0, text: "" };
-      this.streams.set(id, found);
-      return found;
-    };
-    const decoder = new FrameDecoder({
-      data: (id, bytes) => {
-        stream(id).bytes += bytes.length;
-        stream(id).text += Buffer.from(bytes).toString("latin1");
-      },
-      end: (id) => {
-        stream(id).end = "ended";
-      },
-      abort: (id) => {
-        stream(id).end = "aborted";
-      },
-      invalid: (reason) => {
-        throw new Error(reason);
-      },
-    });
-    this.toCore.on("data", (chunk: Buffer) => decoder.push(chunk));
-    this.link = new CoreLink(
-      {
-        send: (message) => this.messages.push(message),
-        onMessage: (listener) => {
-          this.#tell = listener;
-        },
-        onDisconnect: (listener) => {
-          this.#disconnect = listener;
-        },
-        disconnect: () => undefined,
-        bytesOut: this.toCore,
-        bytesIn: this.toApp,
-      },
-      { onReport: (report) => this.reports.push(report), onClosed: (problem) => this.closed.push(problem) },
-    );
-  }
-
-  tell(message: DesktopLinkCoreMessage | Record<string, unknown>): void {
-    this.#tell(message);
-  }
-
-  die(): void {
-    this.#disconnect();
-  }
-
-  data(id: number, payload: Uint8Array | string): void {
-    const bytes = Buffer.from(payload);
-    this.toApp.write(Buffer.concat([encodeFrameHeader(id, bytes.length), bytes]));
-  }
-
-  end(id: number, how: number = FRAME_END): void {
-    this.toApp.write(encodeFrameHeader(id, how));
-  }
-
-  ofType(type: DesktopLinkClientMessage["type"]): DesktopLinkClientMessage[] {
-    return this.messages.filter((message) => message.type === type);
-  }
-}
-
-/** Lets pipes and promises that need no time run dry. */
-async function settle(): Promise<void> {
-  for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setImmediate(resolve));
-}
+import { FakeCore, settle } from "../../test-support/fake-core.ts";
 
 const frame = (byte = 1): Uint8Array => new Uint8Array(BYTE_FRAME_MAX_BYTES).fill(byte);
 const FRAMES_IN_WINDOW = LINK_STREAM_WINDOW_BYTES / BYTE_FRAME_MAX_BYTES;
