@@ -136,8 +136,9 @@ async fn stopped_by<T>(
         stop.cancel();
         future::pending::<std::convert::Infallible>().await
     };
-    match future::select(pin!(work), pin!(watch)).await {
-        Either::Left((done, _)) => done,
-        Either::Right((never, _)) => match never {},
+    // The watch is asked first: bytes that came after the request ended are not written.
+    match future::select(pin!(watch), pin!(work)).await {
+        Either::Left((never, _)) => match never {},
+        Either::Right((done, _)) => done,
     }
 }

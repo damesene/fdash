@@ -58,7 +58,7 @@ impl SourceRoots {
     async fn resolve(
         &mut self,
         resolver: &RootResolver,
-        sources: impl IntoIterator<Item = &VfsPath>,
+        sources: &[VfsPath],
     ) -> Result<(), DomainError> {
         for path in sources {
             if path.is_root() {
@@ -214,8 +214,8 @@ impl AddToDraft {
         let (_, draft) = own_clipboard_draft(deps, identity, id).await?;
         check_source_access(deps, identity, draft.mode, &sources).await?;
         let mut roots = SourceRoots::default();
-        let all = draft.sources.iter().chain(&sources);
-        roots.resolve(&deps.resolver, all).await?;
+        roots.resolve(&deps.resolver, &draft.sources).await?;
+        roots.resolve(&deps.resolver, &sources).await?;
         roots.check_writable(draft.mode, &sources)?;
         // The change runs on the draft as it is then, which another addition may have given sources on
         // roots resolved by nobody here. Resolving takes I/O, which must not run inside the
