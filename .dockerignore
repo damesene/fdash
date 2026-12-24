@@ -26,5 +26,5 @@ templates
 # The plugin template is a workspace project: its manifest only, so the frozen install finds it.
 !templates/plugin/package.json
 tooling/wit-rust-guest/target
-# The Rust core is not part of the image yet (docs/progress/rust-plan.md).
-rust
+# The Rust core is built in the image build (target `runtime-rust`), never copied from here.
+rust/target
