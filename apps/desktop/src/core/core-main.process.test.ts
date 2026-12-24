@@ -10,7 +10,7 @@ import {
   encodeQuery,
 } from "@fdash-app/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { schemeFetch } from "../main/scheme-client.ts";
+import { schemeFetch } from "../main/core/scheme-client.ts";
 import { LinkedChannels, type LinkMessage } from "../test-support/linked-channels.ts";
 
 const repo = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -97,7 +97,7 @@ describe("the desktop core process (real process, plain Node)", () => {
   });
 
   it("serves file content and the web app over the scheme", async () => {
-    const fetchScheme = schemeFetch(async (request) => open({ type: "scheme", request }));
+    const fetchScheme = schemeFetch((request) => open({ type: "scheme", request }));
     const content = await fetchScheme(
       new Request(`fdash://app/api/v1/fs/content${encodeQuery({ path: "/media/docs/a.txt" })}`, {
         headers: { range: "bytes=6-" },

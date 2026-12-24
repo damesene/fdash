@@ -1,12 +1,9 @@
 import type { SchemeRequest } from "@fdash-app/contracts";
-import { ByteChannel } from "../shared/byte-channel.ts";
-import type { ChannelPort } from "../shared/channel-port.ts";
+import { ByteChannel } from "../../shared/byte-channel.ts";
+import type { ChannelPort } from "../../shared/channel-port.ts";
 
-/**
- * Sends a scheme request to the core with a new port for its bodies; `undefined` while the core is
- * not running (between a crash and its restart).
- */
-export type SchemeRequestSender = (request: SchemeRequest) => Promise<ChannelPort | undefined>;
+/** Sends a scheme request to the core with a new port for its bodies. */
+export type SchemeRequestSender = (request: SchemeRequest) => ChannelPort;
 
 /** Statuses whose response has no body (the fetch API refuses one). */
 const NULL_BODY = new Set([101, 103, 204, 205, 304]);
@@ -18,15 +15,14 @@ const NULL_BODY = new Set([101, 103, 204, 205, 304]);
  * and never reads files itself. A request the page abandons cancels the core's work.
  */
 export function schemeFetch(send: SchemeRequestSender): (request: Request) => Promise<Response> {
-  return async (request) => {
-    const port = await send({
+  return (request) => {
+    const port = send({
       type: "request",
       method: request.method,
       url: request.url,
       headers: [...request.headers.entries()],
       body: request.body !== null,
     });
-    if (port === undefined) return new Response("The fdash core is not running", { status: 503 });
     return new Promise<Response>((resolve) => {
       let answered = false;
       const channel = new ByteChannel(port, {

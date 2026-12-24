@@ -1,4 +1,4 @@
-//! Counterpart of the start and the end in `apps/desktop/src/core/core-main.process.test.ts`: the real
+//! Counterpart of `apps/desktop/src/core/core-main.process.test.ts` and `window-server.test.ts`: the real
 //! executable as the core of the desktop app, over its link.
 
 #![expect(
@@ -16,9 +16,10 @@ use std::time::Duration;
 
 use fdash_adapters::process::ChildProcessLauncher;
 use fdash_application::ports::{
-    ExitStatus, LinkEvent, ProcessLauncher as _, ProcessSpec, Program, StartedProcess,
+    ExitStatus, IncomingStream, LinkEvent, ProcessLauncher as _, ProcessSpec, Program,
+    StartedProcess,
 };
-use fdash_contracts::{Contract as _, DesktopLinkCoreMessage};
+use fdash_contracts::{API_VERSION, Contract as _, DesktopLinkCoreMessage};
 use fdash_json::Json;
 use tokio::time::timeout;
 
@@ -71,6 +72,42 @@ impl Core {
         event.expect("an event in time").expect("the exit is last")
     }
 
+    /// The next text for window `id`, however it comes, as JSON text.
+    async fn window_text(&mut self, id: &str) -> String {
+        let (mut announced, mut streams) = (None, Vec::new());
+        loop {
+            match self.next().await {
+                LinkEvent::Stream(stream) => streams.push(stream),
+                LinkEvent::Message(message) => {
+                    match DesktopLinkCoreMessage::parse(message).expect("a message of the link") {
+                        DesktopLinkCoreMessage::WindowMessage(said) => {
+                            assert_eq!(said.window_id, id);
+                            return said.text.to_string_lossy().into_owned();
+                        }
+                        DesktopLinkCoreMessage::WindowStream(said) => announced = Some(said.stream),
+                        DesktopLinkCoreMessage::StreamCredit(_) => {}
+                        other => panic!("no text but {other:?}"),
+                    }
+                }
+                other => panic!("no text but {other:?}"),
+            }
+            let place = streams
+                .iter()
+                .position(|stream| Some(u64::from(stream.id())) == announced);
+            if let Some(place) = place {
+                let text = whole(streams.swap_remove(place)).await;
+                return String::from_utf8(text).expect("a text");
+            }
+        }
+    }
+
+    /// Sends one message of the page of window `id`.
+    fn say(&self, id: &str, text: &str) {
+        let text = Json::from(text).to_text();
+        let message = format!(r#"{{"type":"window.message","windowId":"{id}","text":{text}}}"#);
+        self.send(&message);
+    }
+
     async fn message(&mut self) -> DesktopLinkCoreMessage {
         match self.next().await {
             LinkEvent::Message(message) => {
@@ -94,6 +131,174 @@ impl Core {
                 return status;
             }
         }
+    }
+}
+
+async fn whole(mut stream: Box<dyn IncomingStream>) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    while let Some(part) = timeout(PATIENCE, stream.next()).await.expect("in time") {
+        bytes.extend_from_slice(&part.expect("no failure"));
+    }
+    bytes
+}
+
+/// The root `media` in `folder/media`, the configuration that names it, and a built web app.
+fn prepare(folder: &Path) {
+    let media = folder.join("media");
+    fs::create_dir_all(&media).expect("a folder");
+    fs::write(media.join("a.txt"), "hello").expect("a file");
+    let root = Json::from(media.display().to_string()).to_text();
+    fs::create_dir_all(folder.join("state")).expect("a folder");
+    let config = format!("roots:\n  - id: media\n    path: {root}\n");
+    fs::write(folder.join("state").join("fdash.yaml"), config).expect("a file");
+    let web = folder.join("app").join("apps/web/dist");
+    fs::create_dir_all(web.join("assets")).expect("a folder");
+    fs::write(web.join("index.html"), "<p>page</p>").expect("a file");
+    fs::write(web.join("assets").join("a.js"), "code").expect("a file");
+}
+
+/// A core that is ready in a prepared folder.
+async fn started_in(folder: &Path) -> Core {
+    prepare(folder);
+    let mut core = Core::spawn(&[]);
+    core.send_start(folder);
+    Core::assert_ready(core.message().await);
+    core
+}
+
+const LIST: &str =
+    r#"{"type":"call","id":1,"route":"listDirectory","request":{"query":{"path":"/media"}}}"#;
+
+#[tokio::test]
+async fn serves_the_json_routes_of_a_window_and_no_others() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let mut core = started_in(folder.path()).await;
+    core.send(r#"{"type":"window.open","windowId":"1"}"#);
+    // Neither a message nor a window that is not open is answered.
+    core.say("1", r#"{"type":"nonsense"}"#);
+    core.say("2", LIST);
+    core.say("1", LIST);
+    let listing = core.window_text("1").await;
+    assert!(listing.contains(r#""displayName":"a.txt""#), "{listing}");
+    let versions = format!(r#""versions":{{"apiVersion":"{API_VERSION}","build":"9.9.9"}}}}"#);
+    assert!(listing.ends_with(&versions), "{listing}");
+    for (route, code) in [
+        ("content", "NOT_FOUND"),
+        ("nothing", "NOT_FOUND"),
+        ("listDirectory", "VALIDATION_ERROR"),
+    ] {
+        core.say(
+            "1",
+            &format!(r#"{{"type":"call","id":2,"route":"{route}","request":{{}}}}"#),
+        );
+        let refused = core.window_text("1").await;
+        let expected = format!(r#"{{"ok":false,"error":{{"error":{{"code":"{code}""#);
+        assert!(refused.contains(&expected), "{refused}");
+    }
+}
+
+/// Both are longer than a message may be.
+#[tokio::test]
+async fn long_texts_come_and_go_as_streams() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let mut core = started_in(folder.path()).await;
+    for number in 0..3000 {
+        fs::write(folder.path().join(format!("media/{number}.txt")), "").expect("a file");
+    }
+    core.send(r#"{"type":"window.open","windowId":"1"}"#);
+    let mut stream = core.0.process.open_stream();
+    let id = stream.id();
+    core.send(&format!(
+        r#"{{"type":"window.stream","windowId":"1","stream":{id}}}"#
+    ));
+    // Waits for the stream before it.
+    core.say(
+        "1",
+        r#"{"type":"call","id":2,"route":"nothing","request":{}}"#,
+    );
+    let padded = format!("{}{LIST}", " ".repeat(300_000));
+    stream.write(padded.into()).await.expect("the link is open");
+    stream.end().await.expect("the link is open");
+    let mut texts = [core.window_text("1").await, core.window_text("1").await];
+    texts.sort_by_key(String::len);
+    let [refused, listing] = texts;
+    assert!(refused.contains("NOT_FOUND"), "{refused}");
+    assert!(listing.len() > 300_000, "{}", listing.len());
+    Json::parse(&listing).expect("the whole listing");
+}
+
+#[tokio::test]
+async fn speaks_the_event_protocol_of_a_window() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let mut core = started_in(folder.path()).await;
+    core.send(r#"{"type":"window.open","windowId":"1"}"#);
+    core.say("1", r#"{"type":"events.open","id":"e1"}"#);
+    let hello = format!(r#"{{"type":"hello","apiVersion":"{API_VERSION}"}}"#);
+    let hello = Json::from(hello).to_text();
+    core.say(
+        "1",
+        &format!(r#"{{"type":"events.send","id":"e1","text":{hello}}}"#),
+    );
+    let welcome = core.window_text("1").await;
+    assert!(
+        welcome.starts_with(r#"{"type":"events.message","id":"e1","text":"{\"type\":\"welcome\""#),
+        "{welcome}"
+    );
+    // The connection ends with a broken message, and the same name can be opened again.
+    for _ in 0..2 {
+        core.say("1", r#"{"type":"events.send","id":"e1","text":"not json"}"#);
+        let closed = core.window_text("1").await;
+        assert_eq!(
+            closed,
+            r#"{"type":"events.closed","id":"e1","reason":"Invalid message"}"#
+        );
+        core.say("1", r#"{"type":"events.open","id":"e1"}"#);
+    }
+}
+
+/// The app starts it again (brief 8.4).
+#[tokio::test]
+async fn a_restart_ends_the_core_with_75() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let mut core = started_in(folder.path()).await;
+    core.send(r#"{"type":"window.open","windowId":"1"}"#);
+    core.say(
+        "1",
+        r#"{"type":"call","id":1,"route":"requestRestart","request":{"body":{"mode":"now"}}}"#,
+    );
+    let answer = core.window_text("1").await;
+    assert!(answer.contains(r#""outcome":{"ok":true"#), "{answer}");
+    assert_eq!(core.exit_code().await, ExitStatus::Code(75));
+}
+
+#[tokio::test]
+async fn serves_the_web_app_over_the_scheme() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let mut core = started_in(folder.path()).await;
+    for (path, status, body) in [
+        ("/", 200, "<p>page</p>"),
+        ("/assets/a.js?v=1", 200, "code"),
+        ("/assets/gone.js", 404, "NOT_FOUND"),
+        ("/api/v1/roots", 404, "NOT_FOUND"),
+    ] {
+        core.send(&format!(
+            r#"{{"type":"scheme.request","id":1,"method":"GET","url":"fdash://app{path}","headers":[]}}"#
+        ));
+        let (mut head, mut stream) = (None, None);
+        while head.is_none() || stream.is_none() {
+            match core.next().await {
+                LinkEvent::Stream(came) => stream = Some(came),
+                LinkEvent::Message(message) => head = DesktopLinkCoreMessage::parse(message).ok(),
+                other => panic!("no answer but {other:?}"),
+            }
+        }
+        let Some(DesktopLinkCoreMessage::SchemeHead(head)) = head else {
+            panic!("no head but {head:?}");
+        };
+        assert_eq!(head.status, status, "{path}");
+        let bytes = whole(stream.expect("a body")).await;
+        let text = String::from_utf8(bytes).expect("a text");
+        assert!(text.contains(body), "{text}");
     }
 }
 
@@ -166,6 +371,39 @@ async fn reads_no_roots_from_the_environment() {
     let mut core = Core::spawn(&[("FDASH_ROOTS", "not a list of roots")]);
     core.send_start(folder.path());
     Core::assert_ready(core.message().await);
+}
+
+/// The app's own `CoreProcess` starts it from Node: pages, events, a restart, a crash, the end.
+#[test]
+fn the_app_runs_it_as_its_core() {
+    let folder = tempfile::tempdir().expect("a folder");
+    prepare(folder.path());
+    let output = Command::new("node")
+        .arg("tests/fixtures/desktop-app.mjs")
+        .arg(env!("CARGO_BIN_EXE_fdash-server"))
+        .arg(folder.path())
+        .output()
+        .expect("node runs");
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{:?} {errors}", output.status);
+    let seen = String::from_utf8(output.stdout).expect("a text");
+    let expected = r#"{
+        "page": [200, "<p>page</p>"],
+        "names": [["a.txt"], ["a.txt"], ["a.txt"]],
+        "event": "welcome",
+        "restart": true,
+        "closedChannels": 3,
+        "afterStop": 503,
+        "problems": [],
+        "missing": true,
+        "log": [
+            "The fdash core asked for a restart",
+            "The fdash core exited unexpectedly",
+            "The fdash core stopped",
+            "The fdash core cannot start"
+        ]
+    }"#;
+    assert_eq!(Json::parse(&seen), Json::parse(expected), "{errors}");
 }
 
 #[test]

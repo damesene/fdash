@@ -9,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use axum::body::Bytes;
 use fdash_application::ports::RequestMeta;
 use fdash_application::use_cases::ContentRange;
+use fdash_contracts::API_PREFIX;
 use fdash_core_api::{APP_HEADERS, RequestedRange, ResponseBody, StreamResponse, parse_range};
 use percent_encoding::percent_decode_str;
 
@@ -46,8 +47,39 @@ impl WebApp {
         Ok((!files.is_empty()).then_some(Self { files }))
     }
 
+    /// [`WebApp::load`] of the folder an installation names, if any. The error is for the operator.
+    pub(crate) fn load_for_start(folder: Option<&Path>) -> Result<Option<Self>, String> {
+        let Some(folder) = folder else {
+            return Ok(None);
+        };
+        Self::load(folder).map_err(|error| {
+            let folder = folder.display();
+            format!("The web app in {folder} cannot be read: {error}")
+        })
+    }
+
+    /// The answer to a request that names no route: a file, or the page when the request loads one. Nothing
+    /// below the API is a page.
+    pub(crate) fn respond(
+        &self,
+        method: &str,
+        path: &str,
+        request: &RequestMeta,
+    ) -> Option<StreamResponse> {
+        let below_api = path.strip_prefix(API_PREFIX);
+        let is_api = below_api.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
+        match method {
+            "GET" if !is_api => {
+                let file = self.serve(path, request);
+                file.or_else(|| self.page(path, request))
+            }
+            "GET" | "HEAD" => self.serve(path, request),
+            _ => None,
+        }
+    }
+
     /// The file `path` names (as sent, still escaped), or nothing.
-    pub(crate) fn serve(&self, path: &str, request: &RequestMeta) -> Option<StreamResponse> {
+    fn serve(&self, path: &str, request: &RequestMeta) -> Option<StreamResponse> {
         let path = percent_decode_str(path.strip_prefix('/')?)
             .decode_utf8()
             .ok()?;
@@ -57,7 +89,7 @@ impl WebApp {
     /// The page, when the request loads one (SPA fallback) rather than an asset. A missing asset, such as
     /// a code-split chunk of an older build, must stay missing, so that the old client notices and reloads
     /// instead of receiving HTML it cannot run (G40).
-    pub(crate) fn page(&self, path: &str, request: &RequestMeta) -> Option<StreamResponse> {
+    fn page(&self, path: &str, request: &RequestMeta) -> Option<StreamResponse> {
         let header = |name| request.values(name).next();
         let is_page = match header("sec-fetch-dest") {
             Some(destination) => destination == "document",

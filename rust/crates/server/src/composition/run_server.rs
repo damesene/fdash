@@ -58,13 +58,7 @@ async fn open_transport(started: &StartedCore, installation: &Installation) -> R
     let (server, logger) = (&started.config.server, &started.logger);
     let host = server.host.to_string_lossy();
     let port = u16::try_from(server.port).map_err(|_| "The port is too large".to_owned())?;
-    let web = match &installation.web_dir {
-        Some(folder) => WebApp::load(folder).map_err(|error| {
-            let folder = folder.display();
-            format!("The web app in {folder} cannot be read: {error}")
-        })?,
-        None => None,
-    };
+    let web = WebApp::load_for_start(installation.web_dir.as_deref())?;
     if !is_loopback(&host) {
         logger.warn(
             "fdash has no authentication and listens on a non-loopback address. It must only be \
