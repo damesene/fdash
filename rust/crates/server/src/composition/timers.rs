@@ -5,7 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use fdash_application::ports::Logger;
-use tokio::task::JoinSet;
+use fdash_os::process::{keep_little_free_memory, return_free_memory};
+use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::{Instant, MissedTickBehavior, interval_at};
 
 use super::core::Core;
@@ -16,6 +17,9 @@ const MAINTENANCE_INTERVAL: Duration = Duration::from_mins(10);
 const PLUGIN_HOST_SWEEP: Duration = Duration::from_secs(30);
 /// Mounted archives nobody uses close after their grace period (brief 5.3); then their hosts may idle.
 const MOUNT_SWEEP: Duration = Duration::from_secs(15);
+/// Memory that is no longer used goes back to the system this often, so a server that listed one very large
+/// folder does not stay large.
+const MEMORY_RETURN: Duration = Duration::from_secs(10);
 
 /// Starts the timers. They end when the answer is dropped.
 pub(super) fn start_timers(core: &Arc<Core>, logger: &Arc<dyn Logger>) -> JoinSet<()> {
@@ -52,6 +56,16 @@ pub(super) fn start_timers(core: &Arc<Core>, logger: &Arc<dyn Logger>) -> JoinSe
         move || {
             let mounts = mounts.clone();
             async move { drop(mounts.sweep().await) }
+        },
+    ));
+    keep_little_free_memory();
+    timers.spawn(every(
+        MEMORY_RETURN,
+        start + MEMORY_RETURN,
+        Arc::clone(logger),
+        || async {
+            // Not on a thread that serves requests: it blocks.
+            let _returned = spawn_blocking(return_free_memory).await;
         },
     ));
     timers
