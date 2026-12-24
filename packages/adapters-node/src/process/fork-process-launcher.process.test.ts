@@ -103,6 +103,18 @@ describe("ForkProcessLauncher (probe)", () => {
     expect(await exit).toEqual({ code: 0, signal: null });
   });
 
+  it("tells the end of a child only after its last messages", async () => {
+    const child = spawn("last-words.mjs");
+    const words: unknown[] = [];
+    child.onMessage((message) => words.push(message));
+    const exit = exited(child);
+    // Both the messages and the end are there when this process looks again.
+    const until = Date.now() + 1_000;
+    while (Date.now() < until);
+    expect(await exit).toEqual({ code: 0, signal: null });
+    expect(words).toHaveLength(50);
+  });
+
   /** Variables Windows programs need to start; libuv adds them to any environment it is given. */
   const WINDOWS_REQUIRED = [
     "HOMEDRIVE",

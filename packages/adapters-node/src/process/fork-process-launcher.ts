@@ -15,6 +15,11 @@ import { StreamTransport } from "./stream-transport.ts";
 
 /** Input ignored, output and errors shared, then the message channel and the two byte pipes. */
 const STDIO: StdioOptions = ["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"];
+/**
+ * How long the end of a child is held back for messages it left in the channel. The channel of an ended
+ * child closes at once, unless something the child started still holds it.
+ */
+const LAST_MESSAGES_MS = 1_000;
 const NODE_MODULE = /\.[cm]?[jt]s$/;
 
 /**
@@ -87,6 +92,8 @@ class ForkedProcess implements ManagedProcess {
   readonly #transport: StreamTransport;
   readonly #exitListeners: ExitListener[] = [];
   #exit: { code: number | null; signal: string | null } | undefined;
+  /** Its process id may belong to another process by now. */
+  #ended = false;
 
   constructor(child: ChildProcess, ownGroup: boolean) {
     this.#child = child;
@@ -112,7 +119,16 @@ class ForkedProcess implements ManagedProcess {
       toChild,
       fromChild,
     );
-    child.once("exit", (code, signal) => this.#finish(code, signal));
+    child.once("exit", (code, signal) => {
+      this.#ended = true;
+      // A child that ends right after its last message can be seen to end before that message is read.
+      if (!child.connected) return this.#finish(code, signal);
+      const timer = setTimeout(() => this.#finish(code, signal), LAST_MESSAGES_MS);
+      child.once("disconnect", () => {
+        clearTimeout(timer);
+        this.#finish(code, signal);
+      });
+    });
     // A spawn failure emits "error" and possibly no "exit".
     child.once("error", () => {
       if (child.pid === undefined) this.#finish(null, null);
@@ -161,7 +177,7 @@ class ForkedProcess implements ManagedProcess {
 
   kill(signal: "SIGTERM" | "SIGKILL"): void {
     const pid = this.#child.pid;
-    if (pid === undefined || this.#exit !== undefined) {
+    if (pid === undefined || this.#ended) {
       return;
     }
     try {
