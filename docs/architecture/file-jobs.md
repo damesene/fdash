@@ -128,12 +128,12 @@ is finished without a warning, also when the target did not keep the time of the
 copy and its removal stays too, next to its older copy. The mark costs one more record per group of `weak`
 files, and no comparison that was not made before.
 
-**A folder renamed as a whole.** On FAT a folder gets another number: from the rename on Windows, on Linux when
-the volume is mounted again. So the number does not show that it is at the target. A new folder under the old
-name was taken for one whose contents still have to go: its files went into the moved folder and replaced those
-of the same name with the policy `overwrite` or `overwriteIfNewer`. The Node core still does this (ADR-0040,
-22). The Rust core asks the creation time, which goes along (`remaining_of_folder`), after a rename that was
-begun and not reported:
+**A folder renamed as a whole.** On FAT and exFAT a folder gets another number from the rename on Windows,
+on Linux FAT32 when the volume is mounted again. So the number does not show that it is at the target. A new
+folder under the old name was taken for one whose contents still have to go: its files went into the moved
+folder and replaced those of the same name with the policy `overwrite` or `overwriteIfNewer`. The Node core
+still does this (ADR-0040, 22). The Rust core asks the creation time, which goes along
+(`remaining_of_folder`), after a rename that was begun and not reported:
 
 | At the target                      | At the source                              | Result                                                     |
 | ---------------------------------- | ------------------------------------------ | ---------------------------------------------------------- |
@@ -157,19 +157,26 @@ or creation times, or FAT32 on Linux that was mounted again since. And only a re
 looked at: when it was, and the job was killed later, a new folder inside a merged one still ends the job with
 an error, because the folder around it is not empty.
 
-**Measured on FAT32 on Windows** (2026-12-24, a USB stick of 8 GB on Windows 11, through Node's `stat`). All creation times
-were whole numbers of 10 ms.
+**Measured on FAT32 and exFAT on Windows** (2026-12-24, the same USB stick of 8 GB on Windows 11, through Node's
+`stat`). All creation times were whole numbers of 10 ms.
 
-| What was done                              | Creation time of the new item                 | Number of the new item | The renamed item itself                 |
-| ------------------------------------------ | --------------------------------------------- | ---------------------- | --------------------------------------- |
-| file deleted, a new one of its name        | the old one after 0 s and 5 s, not after 17 s | another                |                                         |
-| file renamed, a new one of its name        | the old one after 0 s and 5 s, not after 17 s | another                | keeps the creation time, not the number |
-| folder renamed, a new one of its name      | its own after 0 s, 5 s and 17 s               | another                | keeps the creation time, not the number |
-| the file in the renamed and the new folder | its own after 0 s, 5 s and 17 s               | another                | keeps the creation time and the number  |
-| the same on exFAT                          | not measured                                  | not measured           | not measured                            |
+| What was done                                      | Creation time of the new item                 | Number of the new item | The renamed item itself                                      |
+| -------------------------------------------------- | --------------------------------------------- | ---------------------- | ------------------------------------------------------------ |
+| file deleted, a new one of its name                | the old one after 0 s and 5 s, not after 17 s | another                |                                                              |
+| file renamed, a new one of its name                | the old one after 0 s and 5 s, not after 17 s | another                | keeps the creation time, not the number                      |
+| folder renamed, a new one of its name              | its own after 0 s, 5 s and 17 s               | another                | keeps the creation time, not the number                      |
+| the file in the renamed and the new folder         | its own after 0 s, 5 s and 17 s               | another                | keeps the creation time and the number                       |
+| file renamed onto a name freed 0 s or 5 s before   |                                               |                        | gets the creation time of the former file and another number |
+| folder renamed onto a name freed 0 s or 5 s before |                                               |                        | keeps the creation time, not the number                      |
+| all of the above on exFAT                          | the same as on FAT32                          | the same as on FAT32   | the same as on FAT32                                         |
 
-So on Windows a new file does get the creation time of the old one, and a new folder did not. That a new file
-also gets the old number was not seen; the rules above still allow for it.
+So on Windows a new file, and a file renamed onto a freed name, do get the creation time of the former one, and
+folders did not. That a new file also gets the old number was not seen in any run; the rules above still allow
+for it.
+
+A moved file can therefore have neither its number nor its creation time, while a new file under its old name has
+its creation time. The new file's number is then another one, so it is not taken for the item that was moved:
+both files stay, with the warning, whatever the policy.
 
 FAT32 on Linux (the same day, an image mounted with `vfat`, kernel 6.6) keeps the number of a renamed file or
 folder while it is mounted, and no new item got an old creation time or number, at 0 s, 5 s or 17 s. A renamed
@@ -177,16 +184,17 @@ folder had another number after the image was mounted again, and its creation ti
 more there once the machine was restarted. An item renamed onto a name that another one had a moment before keeps
 its own number and creation time there, and on NTFS.
 
-Not tested: exFAT on any system, and on Windows a rename on FAT onto a name that was just freed.
+Not measured: exFAT on Linux.
 
 Still open: a filesystem whose clock is more than 2 s behind the one of the server (a network share), for
-files made just before the move; and a file renamed on FAT whose target got the creation time of another file that
-had its name just before, if Windows does that. And a folder that several attempts took, when it cannot be told
-from a new one: the first attempt recorded steps for some of its items, the user removed the target, the second
-renamed the rest as a whole and was killed before it said so, and the user made a new folder under the old name.
-The recorded steps then count as a sign that the contents went one by one, so the new folder goes into the moved
-one by the conflict policy. Where the creation time tells the two apart, as on NTFS, ext4 and FAT32, this does not
-happen.
+files made just before the move. And a file on FAT or exFAT under Windows that was renamed onto a freed
+name, if the new file under its old name got its number too: nothing would show then that the file was
+moved, so the new one would be moved over it. That number was never seen. And a folder that several attempts
+took, when it cannot be told from a new one: the first attempt recorded steps for some of its items, the
+user removed the target, the second renamed the rest as a whole and was killed before it said so, and the
+user made a new folder under the old name. The recorded steps then count as a sign that the contents went
+one by one, so the new folder goes into the moved one by the conflict policy. Where the creation time tells
+the two apart, as on NTFS, ext4, FAT32 and exFAT, this does not happen.
 
 **While the source is still there, kind, size and time are never enough.** A file the user put at the
 target meanwhile can have them too. So the contents are compared first, by checksum whatever

@@ -111,6 +111,52 @@ fn leaves_a_new_file_alone_after_a_rename_on_fat_that_changed_the_number() {
     }
 }
 
+/// As measured on FAT32 on Windows: the target's name was free for less than 15 s, or the rename replaced a
+/// file. So the moved file has another number and the creation time of the former one, and the new file
+/// under the old name has the creation time of the moved one with a number of its own.
+#[test]
+fn leaves_both_files_alone_when_the_moved_one_got_the_creation_time_of_the_file_before_it() {
+    let formers = [
+        None,
+        Some(("SOMETHING", TIME - 90_000)),
+        Some(("ANOTHER", TIME)),
+    ];
+    let new_files = [
+        ("a new log", TIME + 60_000),
+        ("NEW LOG", TIME + 60_000),
+        ("NEW LOG", TIME),
+    ];
+    let policies = [
+        ConflictPolicy::Overwrite,
+        ConflictPolicy::OverwriteIfNewer,
+        ConflictPolicy::Skip,
+        ConflictPolicy::Rename,
+    ];
+    for (former, how, policy) in formers.into_iter().flat_map(|former| {
+        let ways = How::ALL.into_iter();
+        ways.flat_map(move |how| policies.map(|policy| (former, how, policy)))
+    }) {
+        for (content, mtime_ms) in new_files {
+            let at = &format!("{former:?}, {how:?}, {policy:?}, {content}, {mtime_ms}");
+            let env = setup(LONG_AGO_ON_FAT, false);
+            if let Some((former, mtime_ms)) = former {
+                env.backup.seed_file_at("/app.log", former, mtime_ms);
+            }
+            let job = killed(&env, policy, 1);
+            // The policy kept the file at the target, so nothing was renamed onto it.
+            if env.backup.read_text("/app.log").as_deref() != Some("OLD LOG") {
+                assert!(former.is_some(), "{at}");
+                continue;
+            }
+            env.backup.reuse_identity("/app.log", "1:77");
+            env.backup.repeat_born("/app.log", LONG_AGO);
+            write_anew(&env, content, LONG_AGO_ON_FAT, mtime_ms);
+            env.media.reuse_identity("/app.log", "1:78");
+            check_left_alone(how, &env, job, [content, "OLD LOG"], at);
+        }
+    }
+}
+
 #[test]
 fn lets_the_policy_decide_about_a_like_file_that_was_made_in_the_same_step_of_the_clock() {
     let both = tree(&[
