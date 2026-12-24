@@ -73,7 +73,8 @@ describe.each(MODES)("a job on real folders whose worker is killed ($calls calls
             await expectRetried(retried, killed, expected, kill);
             retried.remove();
           }
-        }, 10_000);
+          // Thousands of file calls, asynchronous ones too: over 10 s on a busy machine.
+        }, 60_000);
       }
     });
   }
