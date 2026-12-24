@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { renderReleaseNotes } from "./release-notes.ts";
 import { parseReleaseTag, previousTag, releaseTagProblem, VERSION_FILES } from "./release-tag.ts";
 import { listCommits, listTags, readApiVersion, readPackageVersion } from "./repository.ts";
-import { entryProblems, megabytes, shapeProblems, stagedShape } from "./staged-shape.ts";
+import { entryProblems, executableProblems, megabytes, shapeProblems, stagedShape } from "./staged-shape.ts";
 import { stagedTreeProblems } from "./staged-tree.ts";
 
 /**
@@ -48,6 +48,7 @@ if (command === "check-stage") {
   const problems = [
     ...(await stagedTreeProblems(read, coreVersion)),
     ...(await entryProblems(tag, process.platform)),
+    ...(await executableProblems(tag, process.platform)),
     ...shapeProblems(shape),
   ];
   if (problems.length > 0) {

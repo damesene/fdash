@@ -1,7 +1,14 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { entryProblems, MAX_BYTES, MAX_FILES, shapeProblems, stagedShape } from "./staged-shape.ts";
+import {
+  entryProblems,
+  executableProblems,
+  MAX_BYTES,
+  MAX_FILES,
+  shapeProblems,
+  stagedShape,
+} from "./staged-shape.ts";
 
 const TMP = resolve(import.meta.dirname, "../../../.test-tmp");
 let root: string;
@@ -62,5 +69,15 @@ describe("shape of a staged runtime", () => {
       "apps/server belongs to the Node core",
       "apps/worker belongs to the Node core",
     ]);
+  });
+
+  it("refuses an executable of the core over its budget", async () => {
+    await writeFile(join(root, "fdash-server"), "x".repeat(200_000));
+    expect(await executableProblems(root, "linux")).toEqual([]);
+    expect(await executableProblems(root, "linux", 100_000)).toEqual([
+      "fdash-server has 0.2 MB, over 0.1 MB",
+    ]);
+    // Its absence is another check's problem.
+    expect(await executableProblems(root, "win32", 0)).toEqual([]);
   });
 });

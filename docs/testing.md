@@ -367,8 +367,8 @@ Authelia images and is run by hand, not in CI.
 Both the image and the desktop app are staged by `tooling/docker/stage-runtime.mjs`, which ends
 with `node tooling/release/src/cli.ts check-stage <folder> --core-version <version>`: it fails when
 a licence text is missing, the web build's id (`apps/web/dist/build.json`) is not the core's
-version, or the tree is not a few hundred plain files (500 files or more, over 50 MB, any link,
-any `node_modules` folder, no core or plugin host, a part of the Node core). Its rules
+version, or the tree is not a few hundred plain files (500 files or more, over 62 MB, any link,
+any `node_modules` folder, no core or one over 33 MB, no plugin host, a part of the Node core). Its rules
 (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the LGPL
 source link names the bundled wasm-vips version.
 

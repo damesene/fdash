@@ -18,11 +18,18 @@ export interface StagedShape {
 
 /** The runtime must stay below this many files (owner target 2026-12-23). */
 export const MAX_FILES = 500;
-/** The staged runtime's budget in bytes, 13 % over the largest one, the image's with 44.2 MB (docs/releasing.md "Sizes"). */
-export const MAX_BYTES = 50_000_000;
+/** The staged runtime's budget in bytes (docs/releasing.md "Sizes"). The core may take half of it. */
+export const MAX_BYTES = 62_000_000;
+/**
+ * The budget of the core's executable, 10 percent over the 30.0 MB of the Windows build on 2026-12-24. 12.8 MB of them
+ * came with wasmtime and its compiler (ADR-0042), so a dependency of that size cannot come in unnoticed.
+ */
+const MAX_EXECUTABLE_BYTES = 33_000_000;
+const executableName = (platform: NodeJS.Platform): string =>
+  platform === "win32" ? "fdash-server.exe" : "fdash-server";
 /** What every runtime starts: the core, one executable built on the system it is for, and its plugin hosts. */
 const runtimeEntries = (platform: NodeJS.Platform): readonly string[] => [
-  platform === "win32" ? "fdash-server.exe" : "fdash-server",
+  executableName(platform),
   "apps/plugin-host/dist/main.js",
 ];
 /** The Node core, which stays in the repository for now but does not ship. */
@@ -72,6 +79,20 @@ export async function entryProblems(root: string, platform: NodeJS.Platform): Pr
     if ((await stats(path)) !== undefined) problems.push(`${path} belongs to the Node core`);
   }
   return problems;
+}
+
+/** Whether the core's executable keeps its budget; one that is missing is the problem of `entryProblems`. */
+export async function executableProblems(
+  root: string,
+  platform: NodeJS.Platform,
+  maxBytes = MAX_EXECUTABLE_BYTES,
+): Promise<readonly string[]> {
+  const executable = executableName(platform);
+  const size = await lstat(join(root, executable)).then(
+    (stats) => stats.size,
+    () => 0,
+  );
+  return size > maxBytes ? [`${executable} has ${megabytes(size)}, over ${megabytes(maxBytes)}`] : [];
 }
 
 export function megabytes(bytes: number): string {
