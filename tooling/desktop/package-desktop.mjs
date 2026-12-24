@@ -19,11 +19,12 @@ import { emptyOutputFolder } from "../release/src/output-folder.ts";
 import { stageRustCore } from "../rust/stage-core.mjs";
 
 /**
- * The AppImage's budget in bytes: 149 MB when measured on 2026-12-23 (Electron, the core, the
- * built-in plugins with wasm-vips). A dependency tree
- * that slips back in is caught earlier, by the staging's `check-stage`.
+ * The AppImage's budget in bytes, about 14 % over the measured size: 149 MB with the Node core on 2026-12-23
+ * (Electron, the core, the built-in plugins with wasm-vips), 190 MB with the Rust core on 2026-12-24, of which 49 MB
+ * are the Node for plugins (ADR-0041). A dependency tree that slips back in is caught earlier, by the
+ * staging's `check-stage`.
  */
-const APPIMAGE_BUDGET = 170 * 1024 * 1024;
+const appImageBudget = (withRustCore) => (withRustCore ? 217 : 170) * 1024 * 1024;
 
 const args = process.argv.slice(2);
 const skipBuild = args.includes("--skip-build");
@@ -55,11 +56,12 @@ run(
   { cwd: "apps/desktop", env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: "false" } },
 );
 
+const budget = appImageBudget(withRustCore);
 for (const name of readdirSync(release).filter((file) => file.endsWith(".AppImage"))) {
   const size = statSync(join(release, name)).size;
   const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  console.log(`${name}: ${megabytes(size)} (budget ${megabytes(APPIMAGE_BUDGET)})`);
-  if (size > APPIMAGE_BUDGET) {
+  console.log(`${name}: ${megabytes(size)} (budget ${megabytes(budget)})`);
+  if (size > budget) {
     console.error(`${name} is over its size budget (docs/releasing.md "Desktop line")`);
     process.exit(1);
   }

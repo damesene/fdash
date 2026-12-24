@@ -4,6 +4,7 @@ import type { Readable, Writable } from "node:stream";
 import { electronChannel } from "../../shared/channel-port.ts";
 import { CoreLink } from "../../shared/core-link/core-link.ts";
 import { LinkRelay } from "./link-relay.ts";
+import type { PluginNode } from "./plugin-node.ts";
 import type { LaunchCore } from "./running-core.ts";
 import { spawnRetryingBusy } from "./spawn-retry.ts";
 
@@ -12,8 +13,8 @@ export interface NativeCoreOptions {
   readonly executable: string;
   /** The home folder, the root of a first `fdash.yaml`. */
   readonly homeDir: string;
-  /** The executable that runs plugin processes: this one, as Node. */
-  readonly node: string;
+  /** What runs plugin processes. */
+  readonly node: PluginNode;
   /** This process's environment, of which the core gets only {@link CORE_VARIABLES}. */
   readonly env: Readonly<Record<string, string | undefined>>;
   /** The core broke the protocol of the link, which ends it. */
@@ -48,7 +49,7 @@ export function nativeCoreLauncher(options: NativeCoreOptions): LaunchCore {
       spawn(executable, ["desktop"], {
         // Messages on 3 (Node's IPC channel), bytes on 4 and 5, as `ForkProcessLauncher` does.
         stdio: ["ignore", "pipe", "pipe", "ipc", "pipe", "pipe"],
-        env: coreEnvironment(options.env),
+        env: coreEnvironment(options.env, node),
         windowsHide: true,
       }),
     );
@@ -69,7 +70,7 @@ export function nativeCoreLauncher(options: NativeCoreOptions): LaunchCore {
       },
     });
     const relay = new LinkRelay(link);
-    link.send({ type: "start", stateDir, appDir, homeDir, node, version });
+    link.send({ type: "start", stateDir, appDir, homeDir, node: node.executable, version });
     return {
       stdout: child.stdout,
       stderr: child.stderr,
@@ -97,9 +98,9 @@ function linkEnds(child: ChildProcess): ConstructorParameters<typeof CoreLink>[0
   };
 }
 
-function coreEnvironment(env: NativeCoreOptions["env"]): Record<string, string> {
+function coreEnvironment(env: NativeCoreOptions["env"], { libraries }: PluginNode): Record<string, string> {
   const given = CORE_VARIABLES.map((name) => [name, env[name]] as const);
   const known = given.filter((entry): entry is [string, string] => entry[1] !== undefined);
-  // Without it each plugin process would open the app a second time. Electron's own `fork` adds it by itself.
-  return { ...Object.fromEntries(known), ELECTRON_RUN_AS_NODE: "1" };
+  // The core hands it on to the plugin processes; the user's own is not theirs.
+  return { ...Object.fromEntries(known), ...(libraries === undefined ? {} : { LD_LIBRARY_PATH: libraries }) };
 }

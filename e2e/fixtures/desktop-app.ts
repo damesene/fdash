@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
 import { _electron, type ElectronApplication, type Page } from "@playwright/test";
 
 /** The roots of the desktop app's test: a folder of 10,000 files first (shown at start) and a work root. */
@@ -65,6 +66,23 @@ export async function launchDesktopApp(
 export function desktopExecutable(metadata: Readonly<Record<string, unknown>>): string | undefined {
   const value = metadata.desktopExecutable;
   return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+/** The `resources` folder of a packaged app that holds the Rust core; undefined for any other app. */
+export function rustPackage(executable: string | undefined): string | undefined {
+  if (executable === undefined) return undefined;
+  const resources = resolve(dirname(executable), "resources");
+  const manifest = readFileSync(join(resources, "core", "package.json"), "utf8");
+  const { desktopCore } = JSON.parse(manifest) as { readonly desktopCore?: string };
+  return desktopCore === "rust" ? resources : undefined;
+}
+
+/** Which of Electron's fuses that let its executable act as Node are off in `executable`. */
+export async function nodeFusesOff(executable: string): Promise<string[]> {
+  const wire = await getCurrentFuseWire(executable);
+  const names = ["RunAsNode", "EnableNodeOptionsEnvironmentVariable"] as const;
+  // The executable says it with the character `0`.
+  return names.filter((name) => Number(wire[FuseV1Options[name]]) === 0x30);
 }
 
 /** The entries of the desktop log (`<data>/logs/fdash.log`), oldest first. */

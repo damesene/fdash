@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -26,6 +26,7 @@ const load = () =>
   createRequire(import.meta.url)(join(checkout, CONFIG)) as {
     readonly artifactName: string;
     readonly beforePack: () => void;
+    readonly electronFuses: object | null;
   };
 
 function stage(manifest: object): void {
@@ -51,5 +52,20 @@ describe("the packaging of the desktop app", () => {
     const config = load();
     expect(config.beforePack).not.toThrow();
     expect(config.artifactName).toContain(name);
+  });
+
+  it.each([
+    ["node", null],
+    ["rust", { runAsNode: false, enableNodeOptionsEnvironmentVariable: false }],
+  ])("sets the fuses for the %s core: only the Rust core has a Node of its own", (desktopCore, fuses) => {
+    stage({ desktopCore });
+    expect(load().electronFuses).toEqual(fuses);
+  });
+
+  it("pins the Node of .node-version for each system", () => {
+    const version = readFileSync(join(REPO, ".node-version"), "utf8").trim();
+    const pins = readFileSync(join(REPO, "tooling/desktop/node-files.sha256"), "utf8").trim();
+    const names = pins.split("\n").map((line) => /^[0-9a-f]{64} {2}(\S+)$/.exec(line)?.[1]);
+    expect(names).toEqual([`node-v${version}-linux-x64.tar.gz`, `node-v${version}-win-x64.zip`]);
   });
 });

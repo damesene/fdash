@@ -133,8 +133,12 @@ HTTP and WebSocket, so the same case proves the Node core and the Rust core alik
   the server from one of its worker.
 
 `--node <executable>` runs the plugins, and the Node core, on another Node than the suite: for a new version of
-Node, the oldest one allowed, or with `--node electron` the desktop app's Electron (without the case that needs no
-limits). CI runs the Rust core also with the oldest one.
+Node, the oldest one allowed, or with `--core node --node electron` the Electron on which the desktop app with the Node core
+runs plugins (without the case that needs no limits). CI runs the Rust core also with the oldest one.
+
+`--packaged <resources folder>` takes `fdash-server` and the Node of a packaged desktop app
+(`apps/desktop/release/linux-unpacked/resources`), with the plugins of the suite. The dry runs of the release workflow run the
+intruder that way.
 
 Files or, after `--`, Vitest options may follow. A case file is named `*.conformance.ts`, so no other suite runs
 it, and calls `useTestedCore()` (`harness/core.ts`): one fresh core for the file, with a writable root `media`
@@ -388,7 +392,8 @@ Windows job (as the desktop app's smoke start there, docs/progress/windows-suppo
 locally after changing apps/desktop, the fetch transport or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
 command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
 `desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
-the same page, and nothing is left when the app is killed.
+the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app with
+the Rust core: plugins run on the Node it brings, and its own executable does not act as Node when asked to.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
 `FDASH_DESKTOP_CORE=rust` runs the same tests with the Rust core (build it first:
 `cargo build -p fdash-server` in `rust/`). A packaged app has one core: the variable must name that one or be unset.

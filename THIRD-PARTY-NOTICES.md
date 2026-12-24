@@ -3,7 +3,7 @@
 fdash is licensed under the GNU Affero General Public License, version 3 or later (`LICENSE`);
 the plugin contract and SDK packages are Apache-2.0 (ADR-0030). It ships components of other
 projects, each under its own licence. This file says where their licence texts are in what fdash
-ships (the Docker image under `/app`, the desktop app under `resources/core`).
+ships (the Docker image under `/app`, the desktop app under `resources/core`, or where a path below says so).
 
 | What                                                       | Licence texts                                                                                                                                                                                   |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,6 +14,8 @@ ships (the Docker image under `/app`, the desktop app under `resources/core`).
 | Renditions plugin (wasm-vips with libvips, Squoosh codecs) | `plugins/renditions/THIRD-PARTY-NOTICES.md` and `plugins/renditions/dist/licenses/`, including the LGPL-3.0 and GPL-3.0 texts that cover libvips, glib, libexif and libheif                     |
 | Node.js and Debian (Docker image)                          | Node.js: `/usr/local/LICENSE`; the Debian packages of the `node:26-slim` base: `/usr/share/doc/<package>/copyright`                                                                             |
 | Electron and Chromium (desktop app)                        | `LICENSE.electron.txt` and `LICENSES.chromium.html` next to the executable (Linux, Windows) or in `fdash.app/Contents/Resources` (macOS)                                                        |
+| Node.js (desktop app with the Rust core)                   | `resources/node/LICENSE`                                                                                                                                                                        |
+| libatomic of GCC (desktop app with the Rust core, Linux)   | `resources/node/lib/GPL-3.0.txt` and `resources/node/lib/COPYING.RUNTIME`, the GCC Runtime Library Exception                                                                                    |
 
 ## Corresponding source of the LGPL components
 
@@ -29,3 +31,9 @@ project at:
   https://github.com/kleisauke/wasm-vips/tree/43f66c1e5a2f1dba561bc1aec558cb79ebf0045e
 
 fdash keeps these links working and checks them at every release (`docs/releasing.md`).
+
+## Corresponding source of libatomic
+
+The Linux desktop app with the Rust core ships `libatomic.so.1` of Debian's package `libatomic1` 14.2.0-19 unmodified, as a
+separate file that Node loads and that can be replaced by another build. Its corresponding source, GCC 14.2.0 with
+Debian's build files, is published at https://snapshot.debian.org/package/gcc-14/14.2.0-19/.

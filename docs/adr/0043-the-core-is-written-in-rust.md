@@ -75,7 +75,7 @@ As the Rust core ships, without response validation (2 rounds; [Windows](../benc
    Node's IPC channel (owner, 2026-12-24; [rust-plan.md](../progress/rust-plan.md), section 12).
 4. **Node stays where its language is the point:**
    - it runs JavaScript plugins, in `apps/plugin-host` under Node's permission model, in the image and in the desktop app
-     ([ADR-0041](0041-desktop-app-with-a-native-core.md)), which is to ship a Node of its own instead of using Electron's
+     ([ADR-0041](0041-desktop-app-with-a-native-core.md)), which ships a Node of its own instead of using Electron's
      (owner, 2026-12-24);
    - the web client, the plugins, the SDK, the contracts (zod) and the tooling stay TypeScript, so Node builds the web app and
      runs the checks. The Rust types and tables are generated from the contracts.

@@ -19,6 +19,7 @@ import { chooseCore } from "./core/choose-core.ts";
 import { CoreProcess } from "./core/core-process.ts";
 import { nativeCoreLauncher } from "./core/native-core.ts";
 import { type PackagedCore, readPackagedCore } from "./core/packaged-core.ts";
+import { pluginNode } from "./core/plugin-node.ts";
 import type { LaunchCore } from "./core/running-core.ts";
 import { launchUtilityCore } from "./core/utility-core.ts";
 import { DesktopLog, errorFields } from "./logging/desktop-log.ts";
@@ -159,14 +160,14 @@ async function start(): Promise<void> {
 
 /** How the chosen core starts. */
 function coreLauncher(packaged: PackagedCore | undefined): LaunchCore {
-  const { env, platform, execPath } = process;
+  const { env, platform } = process;
   const choice = chooseCore({ env, packagedCore: packaged?.core, appDir, platform });
   log.info("The core of this app", { core: choice.kind });
   if (choice.kind === "node") return launchUtilityCore;
   return nativeCoreLauncher({
     executable: choice.executable,
     homeDir: homedir(),
-    node: execPath,
+    node: pluginNode({ env, platform, resources: packaged && process.resourcesPath }),
     env,
     onProblem: (problem) => log.error("The link to the fdash core ended", { problem }),
   });

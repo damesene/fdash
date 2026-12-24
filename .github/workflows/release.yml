@@ -37,6 +37,7 @@ on:
       - tooling/docker/bundle-runtime.mjs
       - tooling/release/**
       - tooling/rust/**
+      - .node-version
       - .github/workflows/release.yml
   release:
     types: [published]
@@ -300,6 +301,13 @@ jobs:
         env:
           TARGETS: ${{ matrix.targets }}
         run: node tooling/desktop/package-desktop.mjs --rust-core $TARGETS
+      # electron-builder leaves the unpacked app beside the packages: what it holds is what they install.
+      - name: The packaged app holds plugins on its own Node, and starts
+        run: |
+          app=apps/desktop/release/linux-unpacked start="xvfb-run -a" name=fdash-desktop
+          if [ "$RUNNER_OS" = Windows ]; then app=apps/desktop/release/win-unpacked start="" name=fdash.exe; fi
+          pnpm test:conformance --packaged "$app/resources" intruder
+          FDASH_DESKTOP_EXECUTABLE="$PWD/$app/$name" $start pnpm test:e2e:desktop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # Not `desktop-*`, which the draft release collects.

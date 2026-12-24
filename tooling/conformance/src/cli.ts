@@ -5,8 +5,8 @@ import { type ConformanceOptions, parseOptions } from "./options.ts";
 import { cargoBuilds } from "./rust-executables.ts";
 
 /**
- * `pnpm test:conformance`: builds the Rust executable when it takes part, then runs the cases with
- * Vitest. The Node core is the built one (`tsc -b` first).
+ * `pnpm test:conformance`: builds the Rust executable when it takes part and is not a packaged app's, then
+ * runs the cases with Vitest. The Node core is the built one (`tsc -b` first).
  */
 function main(argv: readonly string[]): number {
   let options: ConformanceOptions;
@@ -17,7 +17,7 @@ function main(argv: readonly string[]): number {
     return 64;
   }
   const { target, faults, vitestArgs } = options;
-  if (target.core === "rust" || target.worker === "rust") {
+  if (target.executable === undefined && (target.core === "rust" || target.worker === "rust")) {
     // The executable with faults is only ever a worker.
     for (const args of cargoBuilds(faults && target.worker === "rust")) {
       const built = run("cargo", args, process.env);

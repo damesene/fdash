@@ -4,7 +4,9 @@
 // - `<out>/core`: the desktop runtime (`tooling/docker/stage-runtime.mjs --desktop`), shipped outside
 //   app.asar as `resources/core`;
 // - `<out>/app`: what goes into app.asar, the bootstrap entry and a package.json without
-//   dependencies (electron-builder collects none).
+//   dependencies (electron-builder collects none);
+// - `<out>/node`, with the Rust core only: the Node that runs plugins (stage-node.mjs), shipped as
+//   `resources/node`. The Node core and its plugins run on Electron's.
 //
 // `--rust-core <folder>` stages the app with the Rust core in that folder (tooling/rust/stage-core.mjs)
 // instead of the Node core (docs/architecture/desktop.md "Which core").
@@ -15,6 +17,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { emptyOutputFolder } from "../release/src/output-folder.ts";
+import { stageNode } from "./stage-node.mjs";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -43,6 +46,7 @@ execFileSync(
   ].concat(rustCore === undefined ? [] : ["--rust-core", rustCore]),
   { stdio: "inherit" },
 );
+if (rustCore !== undefined) await stageNode(resolve("."), join(out, "node"));
 mkdirSync(join(out, "app"), { recursive: true });
 copyFileSync("apps/desktop/packaging/bootstrap.cjs", join(out, "app", "bootstrap.cjs"));
 writeFileSync(

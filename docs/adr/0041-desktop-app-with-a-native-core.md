@@ -31,7 +31,8 @@ For the desktop app with the Rust core, which is the only one once the Node core
 4. The relay is one class behind an interface. Large answers travel as byte streams instead of text inside a
    JSON message. If the relay keeps the main thread busy for too long (rule for this choice: 8 ms for a listing of
    10,000 entries), it moves into a utility process of its own, which keeps the ports straight to the windows.
-5. Plugin hosts run on Electron's executable in Node mode, started by the core.
+5. The app ships the official Node of nodejs.org for JavaScript plugins (`resources/node`), and the core starts plugin
+   hosts and sandboxes on it. Electron's executable is no Node: its fuse `runAsNode` is off (amendment below).
 
 The design is in [rust-desktop.md](../progress/rust-desktop.md).
 
@@ -54,7 +55,24 @@ The design is in [rust-desktop.md](../progress/rust-desktop.md).
 - The main process handles the text of every call; large listings become its longest task.
 - The main process must tell the core when a page goes away, and close the pages' ports when the core dies.
   Until now both followed from the ports.
-- The reason to choose Electron changes: it stays for its windows and as the Node of the plugin hosts.
+- The reason to choose Electron changes: it stays for its windows only.
+
+## Amendment: a Node of its own for plugins (owner, 2026-12-24)
+
+Point 5 first said that plugin hosts run on Electron's executable in Node mode. The owner decided that the app brings its
+own Node instead, because the desktop app may leave Electron one day and plugins must not depend on it. It also ends what only
+Electron's Node opened past the permission model: its native modules through `process._linkedBinding`, and `.asar` archives.
+
+- **One version for all:** `.node-version`, which CI uses as well; the image's Node is at least the minimum for plugins.
+  `tooling/desktop/node-files.sha256` pins the archives, and `stage-node.mjs` takes only the executable and the licence, unchanged. No npm.
+- **libatomic.** Node for Linux needs `libatomic.so.1`. Ubuntu's and Fedora's GTK packages do not bring it, so without it
+  every plugin would fail there. The app ships Debian's (31 KB, pinned) and names its folder in `LD_LIBRARY_PATH` for the core, which
+  hands that variable on to its children. A dependency of the deb alone would leave the AppImage broken.
+- **Fuses.** `runAsNode` and `enableNodeOptionsEnvironmentVariable` are off in the package with the Rust core. The Node core
+  runs its workers and plugins through `runAsNode`, so its package keeps Electron's defaults until that core is removed.
+  `enableNodeCliInspectArguments` stays on: the end-to-end tests drive the packaged app through it, a plugin can start no
+  program, and whoever can start the app with arguments of their choice already runs as the user.
+- **Cost:** the size, in [rust-desktop.md](../progress/rust-desktop.md) section 9.
 
 ## Results of the trial (2026-12-24)
 

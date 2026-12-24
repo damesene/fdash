@@ -52,6 +52,24 @@ export function processTree(pid: number): number[] {
   return tree;
 }
 
+/** The program file that process `pid` runs, empty when it has ended meanwhile. */
+function programOf(pid: number): string {
+  if (process.platform !== "win32") {
+    try {
+      return readlinkSync(`/proc/${pid}/exe`);
+    } catch {
+      return "";
+    }
+  }
+  return powershell(`(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").ExecutablePath`).trim();
+}
+
+/** The program files of what `pid` has started, each once, without the console host Windows adds to each. */
+export function programsStartedBy(pid: number): string[] {
+  const programs = processTree(pid).slice(1).map(programOf);
+  return [...new Set(programs)].filter((program) => !program.endsWith("\\conhost.exe"));
+}
+
 /** Which of `pids` still run. */
 export function stillRunning(pids: readonly number[]): number[] {
   const running = new Set(allProcesses().map(({ pid }) => pid));

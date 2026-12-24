@@ -89,7 +89,7 @@ plugins you trust**.
   - signals: `process.kill` and what lies under it (`process._kill`, `process._debugProcess`), and
     `os.setPriority`. `process.exit` still ends the plugin's own process;
   - `v8.setFlagsFromString`, because some flags make V8 write files wherever they say;
-  - `process.binding` and `process._linkedBinding`. In the desktop app, whose plugins run on Electron's Node, the
+  - `process.binding` and `process._linkedBinding`. In the desktop app with the Node core, whose plugins run on Electron's Node, the
     latter leads to modules that start programs and move files.
 
   This is hardening inside the JavaScript realm the plugin shares with its host, no security boundary: it stops a

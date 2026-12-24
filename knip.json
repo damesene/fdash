@@ -42,5 +42,6 @@
       "ignoreDependencies": ["wasm-vips"]
     }
   },
+  "ignoreBinaries": ["dpkg-deb"],
   "ignore": ["spikes/**"]
 }

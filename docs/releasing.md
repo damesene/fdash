@@ -169,7 +169,7 @@ pnpm --filter @fdash-app/desktop package:local --linux AppImage deb
 It runs `tooling/desktop/package-desktop.mjs`, the same script as the workflow: `pnpm build` with
 `VITE_FDASH_BUILD` set to the root version (otherwise the app suggests a reload on every start, and
 the staging's `check-stage` refuses the tree), the staging, electron-builder, and the AppImage's
-size budget (170 MB; 149 MB measured before the runtime was bundled). On Windows, `--win dir` makes
+size budget (170 MB, with the Rust core and its Node 217 MB; reasons in the script). On Windows, `--win dir` makes
 only the unpacked app (`win-unpacked/fdash.exe`), no installer. Output in
 `apps/desktop/release/`; `FDASH_DESKTOP_EXECUTABLE=apps/desktop/release/linux-unpacked/fdash-desktop
 xvfb-run -a pnpm test:e2e:desktop` tests the packaged app.
@@ -190,6 +190,19 @@ installed. The Linux build needs glibc 2.34 or newer (Electron itself 2.25), whe
 `desktop-build-rust` of the workflow does it in the dry runs only: no tag builds it and no release holds it. Sizes:
 docs/progress/rust-desktop.md section 9.
 
+### Node of the desktop app
+
+The package with the Rust core brings the official Node for JavaScript plugins (ADR-0041), staged by
+`tooling/desktop/stage-node.mjs`. Its version is the one in `.node-version`. To change it:
+
+1. Write the version into `.node-version`. CI and the desktop app follow it; `pnpm check` fails until step 2 is done.
+2. Take `SHASUMS256.txt` and `SHASUMS256.txt.sig` from `https://nodejs.org/dist/v<version>/`, check the signature
+   (`gpg --verify`, keys from https://github.com/nodejs/release-keys) and copy the lines of `linux-x64.tar.gz` and
+   `win-x64.zip` into `tooling/desktop/node-files.sha256`.
+3. Run `pnpm test:conformance --core rust --node <the new executable> intruder` on both systems.
+
+The Linux package also brings Debian's `libatomic.so.1`, pinned in `stage-node.mjs`; staging it needs `dpkg-deb`.
+
 ### Runners and signing
 
 The macOS job runs on `macos-latest`, which public repositories get for free. In the first dry run
@@ -209,7 +222,7 @@ once, then System Settings, Privacy & Security, Open Anyway), or remove the quar
 build machine; check it on a Mac before publishing the draft. Windows SmartScreen warns about the
 unsigned installer (More info, Run anyway).
 
-Not covered yet: signing with a developer identity and notarisation, Electron fuses (M6-28),
+Not covered yet: signing with a developer identity and notarisation, the other Electron fuses (M6-28),
 auto-update, and builds for a second architecture per OS.
 
 ## Before the first release (owner)

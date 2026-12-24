@@ -214,26 +214,23 @@ stream and closes the file. A core that dies ends all open responses with an err
 
 ## 7. What Node is still needed for
 
-| Process                                     | Today           | With the Rust core                        |
-| ------------------------------------------- | --------------- | ----------------------------------------- |
-| Main process, windows                       | Electron        | Electron                                  |
-| Core                                        | Electron's Node | `fdash-server desktop`                    |
-| Workers                                     | Electron's Node | `fdash-server`, started by the core       |
-| Plugin hosts and sandboxes (ADR-0003, 0013) | Electron's Node | Electron's Node, started by the Rust core |
+| Process                                     | Today           | With the Rust core                     |
+| ------------------------------------------- | --------------- | -------------------------------------- |
+| Main process, windows                       | Electron        | Electron                               |
+| Core                                        | Electron's Node | `fdash-server desktop`                 |
+| Workers                                     | Electron's Node | `fdash-server`, started by the core    |
+| Plugin hosts and sandboxes (ADR-0003, 0013) | Electron's Node | a Node of the app's own, see section 9 |
 
-A packaged app carries no second Node. The main process sends `process.execPath`, and the core starts it with
-`ELECTRON_RUN_AS_NODE=1`:
+The app with the Rust core brings the official Node (ADR-0041, amendment; `resources/node`), and the main process names it in the
+link's `start` message:
 
-- `fork` inside Electron adds that variable by itself; a Rust parent does not. Without it each plugin host
-  would open a second copy of the app. The app therefore gives it to the core, and `child_environment` in Rust hands it on
-  to every child, because the workers start plugin sandboxes themselves. Other programs ignore it.
-- The `RunAsNode` fuse must stay on, as today. Turning it off later (M6-28) would need a real Node in the package.
-- In an AppImage `process.execPath` lies in the mounted image, which exists as long as the app runs. The
-  core must therefore never outlive the app (section 3).
-- The spike verified on Linux that Electron in Node mode keeps the permission model and the pipes 4 and 5. The
-  packaged app with the Node core works on Windows (tried by the owner). Hosts and sandboxes started by Rust work from source
-  on Windows and Linux (`e2e/electron/desktop-plugins.spec.ts`), and Node mode refuses files and children under the permission
-  model on Windows too. A packaged app does the same on both (step 8).
+- The core starts plugin hosts and sandboxes on it, its workers do the same. Electron's executable is no Node there: the fuse
+  `runAsNode` is off, and nobody sets `ELECTRON_RUN_AS_NODE`.
+- On Linux the app names the folder of the `libatomic` it brings in `LD_LIBRARY_PATH`, and `child_environment` in Rust hands it on to every
+  child, because the workers start plugin sandboxes themselves.
+- In an AppImage that Node lies in the mounted image, which exists as long as the app runs. The core must therefore never
+  outlive the app (section 3).
+- Until 2026-12-24 plugins ran on Electron's executable in Node mode under this core too, which worked on both systems.
 
 ## 8. What is added and removed
 
@@ -271,6 +268,22 @@ build (it was 5.4 MB in either tree, and the Windows tree with the Rust core was
 
 The Rust core makes the app larger: the executable is bigger than the two bundles it replaces (about 2 MB) and brings
 1.8 MB of licence texts.
+
+**With a Node of its own for plugins** (ADR-0041, amendment), the Rust core's package of the same day, in MB:
+
+| Part                         | Before | After | Node adds | Limit           |
+| ---------------------------- | ------ | ----- | --------- | --------------- |
+| `resources/node`, Linux      | none   | 153.9 |           |                 |
+| `resources/node`, Windows    | none   | 100.7 |           |                 |
+| Whole app, unpacked, Linux   | 337.1  | 491.1 | 154.0     |                 |
+| Whole app, unpacked, Windows | 427.1  | 527.9 | 100.8     |                 |
+| AppImage                     | 147.8  | 199.4 | 51.6      | 227.5 (217 MiB) |
+| deb                          | 117.8  | 155.9 | 38.1      |                 |
+| Windows as a 7z archive      | 114.9  | 139.1 | 24.2      |                 |
+
+The official Linux executable is 153.7 MB because it still has its symbols; stripping it would make it another file than the
+one nodejs.org signs for, so it is shipped as it is. `resources/core` and its limit did not change. The AppImage's limit
+grew with it, by the same margin as before (about 14 %); the one of the Node core's package stays at 178.3.
 
 How it is packaged:
 

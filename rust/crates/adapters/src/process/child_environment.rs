@@ -7,15 +7,15 @@ use std::ffi::OsString;
 /// They describe the OS installation, never the user or a secret.
 const WINDOWS_SYSTEM_VARIABLES: [&str; 5] = ["SystemRoot", "SystemDrive", "windir", "TEMP", "TMP"];
 
-/// Makes the executable of the desktop app run as Node, which a plugin process there is. Electron's own `fork`
-/// adds it; the app gives it to a native core, and each process hands it on to its children, because a
-/// worker starts plugin processes too. Any other program ignores it.
-const RUN_AS_NODE: &str = "ELECTRON_RUN_AS_NODE";
+/// Where Linux looks for libraries before the system's folders. Node needs one that not every system has, so the
+/// desktop app brings it and names its folder here. Each process hands it on, because a worker starts
+/// plugin processes too.
+const LINUX_SYSTEM_VARIABLES: [&str; 1] = ["LD_LIBRARY_PATH"];
 
 /// The environment of a child process: exactly the spec's variables (nothing is inherited, so no
-/// secret of the parent leaks into a worker or a plugin), plus [`RUN_AS_NODE`] and on Windows the system
-/// variables, taken from `system` (the parent's environment) and matched without regard to case as Windows
-/// does. The spec's own variables win.
+/// secret of the parent leaks into a worker or a plugin), plus those of the system, taken from `system` (the
+/// parent's environment) and on Windows matched without regard to case, as Windows does. The spec's own
+/// variables win.
 pub fn child_environment(
     spec: &[(String, String)],
     windows: bool,
@@ -28,9 +28,13 @@ pub fn child_environment(
             a == b
         }
     };
-    let names = WINDOWS_SYSTEM_VARIABLES.iter().filter(|_| windows);
+    let names: &[&str] = if windows {
+        &WINDOWS_SYSTEM_VARIABLES
+    } else {
+        &LINUX_SYSTEM_VARIABLES
+    };
     let missing = names
-        .chain([&RUN_AS_NODE])
+        .iter()
         .filter(|name| !spec.iter().any(|(own, _)| same(own, name)));
     let system = missing.filter_map(|name| {
         let found = system
@@ -57,6 +61,7 @@ mod tests {
             ("SYSTEMROOT", "C:\\Windows"),
             ("Temp", "C:\\t"),
             ("SECRET", "x"),
+            ("LD_LIBRARY_PATH", "/lib"),
         ];
         let system = system.map(|(name, value)| (name.into(), value.into()));
         child_environment(&spec, windows, &system)
@@ -66,19 +71,10 @@ mod tests {
     }
 
     #[test]
-    fn only_windows_gets_system_variables() {
-        assert_eq!(names(&[("A", "1")], false), ["A=1"]);
+    fn each_system_gets_its_own_variables() {
+        assert_eq!(names(&[("A", "1")], false), ["LD_LIBRARY_PATH=/lib", "A=1"]);
         let expected = ["SystemRoot=C:\\Windows", "TEMP=C:\\t", "A=1"];
         assert_eq!(names(&[("A", "1")], true), expected);
-    }
-
-    #[test]
-    fn children_of_the_desktop_app_run_as_node() {
-        let system = [("ELECTRON_RUN_AS_NODE".into(), "1".into())];
-        for windows in [false, true] {
-            let environment = child_environment(&[], windows, &system);
-            assert_eq!(environment, system);
-        }
     }
 
     #[test]

@@ -46,6 +46,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
+    "@electron/fuses": "1.8.0",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "dependency-cruiser": "18.9.1",

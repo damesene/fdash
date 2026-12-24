@@ -30,8 +30,10 @@ renderer (apps/web build, sandboxed, context isolation)
   `FDASH_DESKTOP_CORE=rust`: `rust/target/debug/fdash-server` or the path in `FDASH_DESKTOP_CORE_EXECUTABLE`, which a
   packaged app ignores. The log names the core at start.
 - **Rust core.** A child process on the framed pipe link (`CoreLink`), with an environment of a few named
-  variables. `ELECTRON_RUN_AS_NODE` is among them: the core and its workers hand it on, so the plugin processes they
-  start on Electron's executable run as Node (Electron's own `fork` does this by itself). On Linux the core first closes
+  variables. Plugin processes run on the app's own Node (`pluginNode`: `resources/node` in a packaged app, in development
+  `FDASH_NODE` or the Node that runs pnpm), which the app names in the link's `start` message; Electron's executable is no Node there
+  (fuses off, `electron-builder.config.cjs`). On Linux `LD_LIBRARY_PATH` names the folder of the `libatomic` it needs, and the
+  core and its workers hand it on. On Linux the core first closes
   what Electron left open in it (`close_inherited_files`): `spawn` passes on every descriptor without `CLOEXEC`. `LinkRelay` passes the windows' texts and the scheme's requests between Electron and the link; it knows
   neither Electron nor the process, so it can move out of the main process. When the core is gone it closes the windows'
   channels, which fails their pending calls. At most 64 requests of the scheme are open at once
@@ -41,7 +43,7 @@ renderer (apps/web build, sandboxed, context isolation)
   the core cannot close the windows. The main process restarts it after exit code 75 (plugin
   restart) or a crash (at most 3 quick crashes a minute, then an error box) and hands every window
   a new channel. Workers and plugin hosts are forked from it in Node mode exactly as in the server
-  (the `RunAsNode` fuse stays on).
+  (its package keeps the `runAsNode` fuse on).
 - **Logs.** The core's stdout and stderr are piped (a packaged app on Windows has no console)
   into `<userData>/logs/fdash.log` (`app.setAppLogsPath`), together with the main process's own
   entries and its uncaught errors, one JSON object per line in pino's shape like the server's
@@ -91,7 +93,8 @@ renderer (apps/web build, sandboxed, context isolation)
   runtime bundles of [Build and delivery](../architecture.md#build-and-delivery) (staged by `tooling/desktop/stage-desktop.mjs` with
   `stage-runtime.mjs --desktop`: about 300 plain files, copied the same way on every system;
   `tooling/desktop/package-desktop.mjs` runs the whole build for CI and `package:local`),
-  because the permission model grants real paths. electron-builder keeps Electron's
+  because the permission model grants real paths. With the Rust core `resources/node` holds the official Node for plugins and its
+  licence (`stage-node.mjs`, version in `.node-version`). electron-builder keeps Electron's
   `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html` next to the executable
   (Contents/Resources on macOS). macOS builds are signed ad hoc (`identity: "-"`, no hardened
   runtime), so Gatekeeper offers Open instead of "damaged" (docs/releasing.md). Release flow in
@@ -101,5 +104,5 @@ renderer (apps/web build, sandboxed, context isolation)
   Electron's `parentPort`), and an end-to-end test driving Electron (`e2e/electron`,
   `pnpm test:e2e:desktop`, docs/testing.md "Desktop app"). Measurements:
   `tooling/startup/measure-desktop.mjs`, results in docs/progress/m6-performance.md "Desktop".
-- **Not yet.** Detached windows (ADR-0038), auto-update, signing with a developer identity and
+- **Not yet.** Detached windows (ADR-0038), auto-update, signing with a developer identity and the other
   Electron fuses (M6-28).

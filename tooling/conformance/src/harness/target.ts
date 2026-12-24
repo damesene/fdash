@@ -28,7 +28,8 @@ export function runtimeOf({ node }: ConformanceTarget): {
   readonly env: Readonly<Record<string, string>>;
 } {
   if (node === undefined) return { path: process.execPath, env: {} };
-  return { path: node.path, env: node.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {} };
+  const libraries = node.libraries === undefined ? {} : { LD_LIBRARY_PATH: node.libraries };
+  return { path: node.path, env: node.electron ? { ELECTRON_RUN_AS_NODE: "1" } : libraries };
 }
 
 /**
@@ -52,7 +53,8 @@ export function serverCommand(
   // The executable stands in cargo's folder, the plugins and their host in the application folder.
   const env = { ...runtime.env, FDASH_APP_DIR: app, FDASH_NODE: runtime.path };
   const nodeWorker = { FDASH_WORKER_ENTRY: join(app, "apps/worker/dist/main.js") };
-  return { command: [RUST_EXECUTABLE], env: target.worker === "node" ? { ...env, ...nodeWorker } : env };
+  const executable = target.executable ?? RUST_EXECUTABLE;
+  return { command: [executable], env: target.worker === "node" ? { ...env, ...nodeWorker } : env };
 }
 
 /**

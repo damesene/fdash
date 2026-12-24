@@ -24,6 +24,24 @@ describe("conformance options", () => {
   it("runs the cases with bad disks only when told", () => {
     expect(parseOptions([]).faults).toBe(false);
     expect(parseOptions(["--core", "rust", "--faults"]).faults).toBe(true);
+    expect(() => parseOptions(["--packaged", "app", "--faults"])).toThrow("--faults");
+  });
+
+  it("takes the core and the Node of a packaged desktop app", () => {
+    const { core, worker, node, executable } = parseOptions(["--packaged", "app"]).target;
+    expect([core, worker]).toEqual(["rust", "rust"]);
+    const suffix = process.platform === "win32" ? ".exe" : "";
+    expect(executable).toBe(resolve(`app/core/fdash-server${suffix}`));
+    expect(node?.path).toBe(resolve(`app/node/node${suffix}`));
+  });
+
+  it("runs plugins on Electron only under the Node core", () => {
+    for (const rust of [
+      ["--core", "rust"],
+      ["--worker", "rust"],
+    ]) {
+      expect(() => parseOptions([...rust, "--node", "electron"])).toThrow("Only the Node core");
+    }
   });
 
   it("passes the rest to Vitest", () => {

@@ -36,16 +36,19 @@ module.exports = {
   },
   // The app, its core and the built-in plugins as real files in `resources/core` (ADR-0006):
   // workers and plugin hosts are forked from them under the Node permission model, which grants
-  // real paths. A few hundred plain files (tooling/docker/stage-runtime.mjs), without links.
+  // real paths. A few hundred plain files (tooling/docker/stage-runtime.mjs), without links. Beside them, for
+  // the Rust core, the Node that runs plugins, in `resources/node` (tooling/desktop/stage-node.mjs).
   afterPack: async (context) => {
-    cpSync(
-      join(__dirname, "stage", "core"),
-      join(context.packager.getResourcesDir(context.appOutDir), "core"),
-      {
-        recursive: true,
-      },
-    );
+    const resources = context.packager.getResourcesDir(context.appOutDir);
+    for (const part of stagedCore === "node" ? ["core"] : ["core", "node"]) {
+      cpSync(join(__dirname, "stage", part), join(resources, part), { recursive: true });
+    }
   },
+  // The app's executable is no Node for anybody who can start it (ADR-0041). The Node core still runs its workers and
+  // plugins that way, so its package keeps Electron's defaults until it goes. `enableNodeCliInspectArguments` stays
+  // on: the end-to-end tests drive the packaged app through it, and only who starts the app can give it.
+  electronFuses:
+    stagedCore === "node" ? null : { runAsNode: false, enableNodeOptionsEnvironmentVariable: false },
   asar: true,
   npmRebuild: false,
   nodeGypRebuild: false,

@@ -66,7 +66,7 @@ export function startApp({ executable, folder, log, onFailed, onProblem }) {
   const launch = nativeCoreLauncher({
     executable,
     homeDir: homedir(),
-    node: process.execPath,
+    node: { executable: process.execPath },
     env: { ...env, FDASH_LOG_LEVEL: "error" },
     onProblem,
   });
