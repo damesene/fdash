@@ -37,11 +37,8 @@ function setup(callsFor: () => (rootId: string) => FsCalls) {
   };
 }
 
-/**
- * Kills per test, each with two jobs on a real disk. A job takes longer the more it changes, so the
- * largest plans get the fewest: every test is about as long, far below its limit also on a busy machine.
- */
-const killsPerTest = (changes: number) => Math.max(2, Math.min(6, Math.floor(48 / changes)));
+/** Kills per test, each with two jobs on a real disk: few, so a busy machine keeps far below the limit. */
+const KILLS_PER_TEST = 2;
 
 describe.each(MODES)("a job on real folders whose worker is killed ($calls calls)", async ({ fsFor }) => {
   for (const killed of KILL_CASES) {
@@ -60,9 +57,8 @@ describe.each(MODES)("a job on real folders whose worker is killed ($calls calls
         expect(kills.length).toBeGreaterThan(0);
       });
 
-      const size = killsPerTest(whole.changes);
-      for (let first = 0; first < kills.length; first += size) {
-        const group = kills.slice(first, first + size);
+      for (let first = 0; first < kills.length; first += KILLS_PER_TEST) {
+        const group = kills.slice(first, first + KILLS_PER_TEST);
         const numbers = `${first + 1} to ${first + group.length} of ${kills.length}`;
         it(`ends the same after a resume, and loses nothing in a retry: kills ${numbers}`, async () => {
           for (const kill of group) {
