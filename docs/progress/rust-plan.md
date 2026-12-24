@@ -40,7 +40,8 @@ Everything is in `rust/`, so TypeScript tools ignore one folder.
 contracts, would need a second model of the plugin input, error details and form values it carries, and a
 conversion at each boundary. It is no layer and has no I/O.
 
-Development only: `proptest`, `tempfile` and `insta`. The in-memory fakes of the ports are in
+Development only: `proptest`, `tempfile` and `insta`, and `tokio` in `fdash-job-runtime`: its kill matrix
+retries jobs with the server's use case, whose roots do their file calls on tokio's threads. The in-memory fakes of the ports are in
 `fdash-application` behind the feature `testing`; the crate is its own development dependency, because its
 integration tests need that feature.
 
@@ -313,9 +314,10 @@ these rules from the foundation, on `rust-core` only.
 | `e2e/` (Chromium, desktop and Android profile)                                                                                                | Unchanged. `FDASH_E2E_CORE=rust` lets `playwright.config.ts` start the executable under the same supervisor                                                 | I       |
 | `e2e/electron`, `transport/fetch`                                                                                                             | Not used until X. With X `e2e/electron` runs unchanged against both cores of the desktop app; the stream routes of `transport/fetch` are translated with it | X       |
 
-**Kill matrix.** The plans of `killed-plan-cases.ts` (`perf/fs-calls`) become data in
-`rust/vectors/killed-plans.json`. The Rust test ends the executor before and after every change of a
-plan, resumes, also after a second kill, and expects the files of an undisturbed run. It runs over the
+**Kill matrix.** The plans of `killed-plan-cases.ts` are written again in
+`job-runtime/tests/executor/support/kill_cases.rs` (13 short plans; as data they would need a reader of
+their own). The Rust test ends the executor before and after every change of a
+plan, resumes or retries, also after a second kill, and expects the files of an undisturbed run. It runs over the
 in-memory file system and over real folders, also with file times just below a millisecond boundary and
 before 1970 with a fraction. A process test then kills the real worker (SIGKILL, on Windows
 `TerminateProcess`) at random points under both servers.
