@@ -4,8 +4,9 @@
 #      it ships the licence texts (ADR-0030; the staging step checks the full list) and a Node
 #      that holds plugins;
 #   2. it starts healthy with a read-only root filesystem, /tmp as tmpfs, no-new-privileges and
-#      PUID/PGID, the files the server and a job worker write get that owner, and a built-in
-#      plugin works in its own host process (a zip opened as a folder);
+#      PUID/PGID, it lists a folder, a job worker makes a folder and copies a file, what the server
+#      and the worker write gets that owner, and a built-in plugin works in its own host process
+#      (a zip opened as a folder);
 #   3. it starts healthy with `--user` instead (no root at all, PUID/PGID ignored) and comes back
 #      after a controlled restart (exit code 75 and the restart policy, brief 8.4);
 #   4. it refuses PUID 0;
@@ -72,7 +73,8 @@ wait_healthy() {
 # ---- 1. size ----
 size_bytes="$(docker image inspect -f '{{.Size}}' "$IMAGE")"
 size_mb=$((size_bytes / 1000 / 1000))
-echo "Image $IMAGE: $size_mb MB (budget $IMAGE_BUDGET_MB MB)"
+arch="$(docker image inspect -f '{{.Architecture}}' "$IMAGE")"
+echo "Image $IMAGE ($arch): $size_mb MB (budget $IMAGE_BUDGET_MB MB)"
 docker history --format '{{.Size}}\t{{.CreatedBy}}' "$IMAGE" | grep -v '^0B' | cut -c1-110
 [ "$size_mb" -le "$IMAGE_BUDGET_MB" ] || fail "image is $size_mb MB, over the budget of $IMAGE_BUDGET_MB MB"
 for text in /app/LICENSE /app/THIRD-PARTY-NOTICES.md /app/apps/web/dist/THIRD-PARTY-LICENSES.md \
@@ -123,24 +125,38 @@ if healthy_ms="$(wait_healthy "$PREFIX-a" "$started")"; then
     };
     (async () => {
       await call("PUT", "/fs/upload?dir=%2Fdata&name=uploaded.txt", "hello");
-      const plan = await call("POST", "/plans/mkdir", JSON.stringify({ parent: { rootId: "data", segments: [] }, name: "made-by-job" }));
-      let job = await call("POST", "/jobs", JSON.stringify({ planId: plan.id }));
-      for (let i = 0; i < 100 && !["succeeded", "failed", "cancelled"].includes(job.status); i += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        job = await call("GET", `/jobs/${job.id}`);
+      const inData = (...segments) => ({ rootId: "data", segments });
+      const run = async (kind, request) => {
+        const plan = await call("POST", `/plans/${kind}`, JSON.stringify(request));
+        let job = await call("POST", "/jobs", JSON.stringify({ planId: plan.id }));
+        for (let i = 0; i < 100 && !["succeeded", "failed", "cancelled"].includes(job.status); i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          job = await call("GET", `/jobs/${job.id}`);
+        }
+        if (job.status !== "succeeded") throw new Error(`${kind} job ended ${job.status}`);
+      };
+      const listed = async (path) => {
+        const { entries } = await call("GET", `/fs/list?path=${encodeURIComponent(path)}`);
+        return entries.map((entry) => entry.displayName).sort().join(", ");
+      };
+      await run("mkdir", { parent: inData(), name: "made-by-job" });
+      const copy = { kind: "copy", sources: [inData("uploaded.txt")], targetDir: inData("made-by-job"), conflictPolicy: "ask" };
+      await run("transfer", copy);
+      for (const [path, names] of [["/data", "made-by-job, uploaded.txt"], ["/data/made-by-job", "uploaded.txt"]]) {
+        const found = await listed(path);
+        if (found !== names) throw new Error(`${path} lists ${found}`);
       }
-      if (job.status !== "succeeded") throw new Error(`mkdir job ended ${job.status}`);
       // A built-in plugin in its own host process (Node permission model): open a zip as a folder.
       const zip = Buffer.from(process.argv[1], "base64");
       await call("PUT", "/fs/upload?dir=%2Fdata&name=check.zip", zip);
       await call("POST", "/mounts", JSON.stringify({ source: { rootId: "data", segments: ["check.zip"] } }));
-      const inside = await call("GET", `/fs/list?path=${encodeURIComponent("/data/check.zip//archive-zip.zip:/")}`);
-      if (!inside.entries.some((entry) => entry.displayName === "inside.txt")) {
-        throw new Error(`the zip lists ${JSON.stringify(inside.entries)}`);
-      }
+      const inside = await listed("/data/check.zip//archive-zip.zip:/");
+      if (inside !== "inside.txt") throw new Error(`the zip lists ${inside}`);
     })().catch((error) => { console.error(String(error)); process.exit(1); });
-  ' "$ZIP_BASE64" || fail "upload, mkdir job or zip plugin failed"
-  for written in /data/uploaded.txt /data/made-by-job; do
+  ' "$ZIP_BASE64" || fail "upload, listing, jobs or zip plugin failed"
+  copied="$(docker exec "$PREFIX-a" cat /data/made-by-job/uploaded.txt 2>/dev/null || true)"
+  [ "$copied" = hello ] || fail "the copy holds '$copied', not 'hello'"
+  for written in /data/uploaded.txt /data/made-by-job /data/made-by-job/uploaded.txt; do
     [ "$(docker exec "$PREFIX-a" stat -c %u:%g "$written" 2>/dev/null)" = 1234:2345 ] \
       || fail "$written is not owned by 1234:2345"
   done
@@ -210,7 +226,7 @@ refused="$(docker inspect -f '{{.State.ExitCode}}' "$PREFIX-c")"
 [ "$refused" = 64 ] || fail "PUID=0 was not refused (exit code $refused)"
 
 {
-  echo "### Docker image"
+  echo "### Docker image ($arch)"
   echo
   echo "| Check | Value | Budget |"
   echo "| --- | --- | --- |"
