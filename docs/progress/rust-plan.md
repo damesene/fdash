@@ -503,3 +503,17 @@ Work goes on with the defaults.
 | Which platforms does the Rust core support?                                       | Decided by the owner on 2026-12-24: Linux and Windows; macOS is out of scope for now                             |
 | May `rust-core` be pushed, so that CI runs on Linux and Windows?                  | The main session pushes it after reviewing the foundation                                                        |
 | May the Rust core later use faster copies than Node (reflink, `copy_file_range`)? | Decided by the owner on 2026-12-24: no, out of scope                                                             |
+
+### Condition of switching to Rust
+
+Owner decision 2026-12-24. If the owner chooses the Rust core after the comparison, this comes right after
+it and before the first release (`v0.9.0`):
+
+- Replace the link between the Rust core and the Node plugin hosts. Today the core imitates Node's own IPC
+  channel, on Windows through the C runtime's undocumented table of handles (section 5), which is hard to
+  maintain. The new link is our own framing over stdin and stdout, which is documented on every system.
+- Only the core and `apps/plugin-host` change, never the plugins or the SDK.
+- Check that a plugin's `console.log` cannot mix into the link, and that the throughput does not drop.
+- Look again at `cap-std` and the process libraries instead of our own system layer.
+
+If Node stays, none of this is needed.

@@ -10,7 +10,11 @@ use super::options::WorkerLimits;
 
 /// How long a worker may take to end for a restart. Short, because the whole server waits for it:
 /// enough to finish the current chunk and report the last steps.
-const RESTART_GRACE: Duration = Duration::from_secs(2);
+pub(super) const RESTART_GRACE: Duration = Duration::from_secs(2);
+
+/// How long a killed worker may take to be gone before the restart goes on without it. A process that
+/// waits in the kernel, for a disk that does not answer, ends only when that wait does.
+pub(super) const KILLED_GRACE: Duration = Duration::from_secs(3);
 
 /// Stops one worker (brief 7.4): asks it first, then ends its process group when it does not react.
 #[derive(Debug, Default)]

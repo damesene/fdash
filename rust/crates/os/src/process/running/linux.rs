@@ -106,17 +106,33 @@ fn signal_group_of(process: &OwnedFd) -> io::Result<()> {
     }
 }
 
+pub(super) fn resident_bytes(pid: u32) -> Option<u64> {
+    let resident = status_of(pid, "VmRSS:")?;
+    let kibibytes: u64 = resident.strip_suffix("kB")?.trim_end().parse().ok()?;
+    kibibytes.checked_mul(1024)
+}
+
+pub(super) fn is_child_of(pid: u32, parent: u32) -> Option<bool> {
+    // 0 is a parent this process cannot see, outside its container.
+    let started_by = status_of(pid, "PPid:")?
+        .parse()
+        .ok()
+        .filter(|id| *id != 0)?;
+    // Its ids from the outermost container to its own.
+    let ids = status_of(started_by, "NSpid:")?;
+    let own: u32 = ids.split_whitespace().next_back()?.parse().ok()?;
+    Some(own == parent)
+}
+
+/// A field of what the system tells of a process.
 #[expect(
     clippy::disallowed_methods,
     reason = "/proc is the system's interface, not a disk"
 )]
-pub(super) fn resident_bytes(pid: u32) -> Option<u64> {
+fn status_of(pid: u32, field: &str) -> Option<String> {
     let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
-    let line = status
-        .lines()
-        .find_map(|line| line.strip_prefix("VmRSS:"))?;
-    let kibibytes: u64 = line.trim().strip_suffix("kB")?.trim_end().parse().ok()?;
-    kibibytes.checked_mul(1024)
+    let value = status.lines().find_map(|line| line.strip_prefix(field))?;
+    Some(value.trim().to_owned())
 }
 
 #[cfg(test)]

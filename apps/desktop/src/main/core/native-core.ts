@@ -12,7 +12,7 @@ export interface NativeCoreOptions {
   readonly executable: string;
   /** The home folder, the root of a first `fdash.yaml`. */
   readonly homeDir: string;
-  /** The executable that runs plugin hosts. */
+  /** The executable that runs plugin processes: this one, as Node. */
   readonly node: string;
   /** This process's environment, of which the core gets only {@link CORE_VARIABLES}. */
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -99,5 +99,7 @@ function linkEnds(child: ChildProcess): ConstructorParameters<typeof CoreLink>[0
 
 function coreEnvironment(env: NativeCoreOptions["env"]): Record<string, string> {
   const given = CORE_VARIABLES.map((name) => [name, env[name]] as const);
-  return Object.fromEntries(given.filter((entry): entry is [string, string] => entry[1] !== undefined));
+  const known = given.filter((entry): entry is [string, string] => entry[1] !== undefined);
+  // Without it each plugin process would open the app a second time. Electron's own `fork` adds it by itself.
+  return { ...Object.fromEntries(known), ELECTRON_RUN_AS_NODE: "1" };
 }

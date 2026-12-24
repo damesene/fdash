@@ -3,6 +3,7 @@
 
 mod disk_faults;
 mod local_roots;
+mod sandboxes;
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -18,6 +19,7 @@ use fdash_os::process::CHANNEL_FD_VARIABLE;
 
 use self::disk_faults::DiskFaults;
 use self::local_roots::LocalRoots;
+use self::sandboxes::{EndWithWorker, Sandboxes};
 use crate::environment::Environment;
 use crate::{EXIT_USAGE, fail};
 
@@ -39,14 +41,16 @@ pub(crate) fn run_worker(environment: &Environment) -> ExitCode {
     };
     let link = Arc::new(link);
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    let sandboxes = Arc::new(Sandboxes::new(Arc::new(ChildProcessLauncher::new(
+        environment.node().into(),
+        environment.variables().to_vec(),
+    ))));
+    let _end = EndWithWorker(Arc::clone(&sandboxes));
     let options = WorkerOptions {
         clock: Arc::clone(&clock),
         roots: Arc::new(LocalRoots { clock, faults }),
         plugins: Some(Arc::new(PluginTools {
-            launcher: Arc::new(ChildProcessLauncher::new(
-                environment.node().into(),
-                environment.variables().to_vec(),
-            )),
+            launcher: sandboxes,
             http: Arc::new(UreqHttpClient::new()),
         })),
     };

@@ -9,8 +9,7 @@ import { WORK_ROOT } from "./work-root.ts";
  * sizes, an SVG), a two-page PDF, an audio name, an archive, a file of no known type and a folder
  * named like an image.
  */
-export function writeMediaFiles(): void {
-  const folder = join(WORK_ROOT, "media");
+export function writeMediaFiles(folder: string = join(WORK_ROOT, "media")): void {
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(join(folder, "album.jpg"), { recursive: true });
   writeFileSync(join(folder, "a-red.png"), png(320, 200, [220, 40, 40]));

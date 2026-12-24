@@ -1,6 +1,7 @@
 //! Counterpart of `job-coordinator-restart.test.ts`.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use fdash_application::jobs::JobCoordinatorLimits;
 use fdash_application::ports::{
@@ -165,6 +166,26 @@ fn remembers_the_files_left_by_a_worker_that_ended_just_before_the_restart() {
     let left = test.run(test.store.left_files()).unwrap();
     assert_eq!(left[0].files, left_files);
     assert!(!test.stored(&running).status.is_active());
+}
+
+#[test]
+fn leaves_a_job_whose_worker_cannot_be_ended_to_the_next_start_and_goes_on() {
+    let (test, _) = setup();
+    let stuck = copying("j1");
+    test.submit(&[&stuck]);
+    let worker = test.worker(&stuck);
+    worker.stuck.store(true, Ordering::SeqCst);
+    // Nobody has handled it yet when the restart begins.
+    worker.emit(WorkerEvent::StepsDone(vec![done_step()]));
+    test.run(test.coordinator.interrupt_running());
+    assert_eq!(test.coordinator.running_jobs(), 0);
+    let recorded = test.run(test.store.recorded_steps(&stuck.id, ALL_STEPS));
+    assert_eq!(recorded.unwrap().steps.len(), 1);
+    // Not settled: the next start looks for the worker of a job that was running (`recovery.rs`).
+    assert_eq!(test.status(&stuck), JobStatus::Running);
+    test.run(test.coordinator.start()).unwrap();
+    assert_eq!(test.status(&stuck), JobStatus::Interrupted);
+    assert_eq!(test.pool.orphan_cleanups.all()[0][0].id, stuck.id);
 }
 
 #[test]

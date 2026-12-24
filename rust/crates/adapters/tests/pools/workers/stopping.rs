@@ -34,7 +34,7 @@ async fn a_stop_asks_first_then_kills_and_waits_for_the_exit() {
     assert_eq!(worker.process.signals.all(), [KillSignal::Kill]);
     assert!(stopping.is_finished());
     // A worker that has ended is stopped and killed at once.
-    worker.started.handle.stop().await;
+    assert!(worker.started.handle.stop().await);
     worker.started.handle.kill().await;
 }
 
@@ -63,6 +63,23 @@ async fn a_stopping_worker_still_records_what_it_is_about_to_do() {
     worker.process.exit(ExitStatus::Code(0));
     settle().await;
     assert!(stopping.is_finished());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stop_gives_up_a_worker_that_is_still_there_after_the_kill() {
+    let setup = Setup::new();
+    let worker = setup.start();
+    worker.process.stuck.store(true, Ordering::SeqCst);
+    let handle = Arc::clone(&worker.started.handle);
+    let stopping = tokio::spawn(async move { handle.stop().await });
+    settle().await;
+    advance(seconds(2)).await;
+    assert_eq!(worker.process.signals.all(), [KillSignal::Kill]);
+    advance(seconds(2)).await;
+    assert!(!stopping.is_finished());
+    advance(seconds(1)).await;
+    assert!(stopping.is_finished());
+    assert!(!stopping.await.expect("it answers"));
 }
 
 #[tokio::test(start_paused = true)]

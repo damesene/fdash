@@ -1,5 +1,7 @@
 //! Counterpart of `packages/application/src/jobs/job-stops.ts`.
 
+use std::collections::HashSet;
+
 use fdash_domain::{
     DomainError, DownloadInterruption, JobId, JobKind, JobStatus, download_interrupted,
 };
@@ -56,7 +58,9 @@ impl Coordination {
     /// Stops every running job's worker for a restart (brief 8.4) and settles the jobs: interrupted, to
     /// be resumed after it, except downloads, which fail (their browser request ends with this process,
     /// ADR-0033). A worker is asked to stop first, so the steps it finished are saved and need not be
-    /// found again by a resume.
+    /// found again by a resume. A job whose worker cannot be ended keeps its stored status, except a
+    /// download: the next start takes it for one that was running, and lets nothing work on it beside that
+    /// worker (`job_recovery`).
     pub(super) async fn interrupt_all(&self) {
         let workers: Vec<_> = {
             let state = self.state();
@@ -64,14 +68,20 @@ impl Coordination {
             let workers = running.filter_map(|job| Some((job.job.id.clone(), job.worker.clone()?)));
             workers.collect()
         };
-        join_all(
-            workers
-                .iter()
-                .map(|(id, worker)| self.stop_worker(id, worker)),
-        )
-        .await;
+        let stopping = workers
+            .iter()
+            .map(|(id, worker)| async move { (!self.stop_worker(id, worker).await).then_some(id) });
+        let left: HashSet<_> = join_all(stopping).await.into_iter().flatten().collect();
         let running = std::mem::take(&mut self.state().running);
         for entry in running {
+            if left.contains(&entry.job.id) {
+                let message = "A killed worker does not end; the server stops without it";
+                let fields = [("jobId", entry.job.id.as_str().into())];
+                self.deps.logger.error(message, fields);
+                if entry.job.kind != JobKind::Download {
+                    continue;
+                }
+            }
             let (to, error) = if entry.job.kind == JobKind::Download {
                 let error = download_interrupted(DownloadInterruption::ServerRestarted);
                 (JobStatus::Failed, Some(error))
@@ -85,8 +95,9 @@ impl Coordination {
     }
 
     /// Stops a worker and handles what it still reports, in order: it may wait for its begun steps to be
-    /// stored before it ends. What else it says, its result too, no longer matters.
-    async fn stop_worker(&self, id: &JobId, worker: &Worker) {
+    /// stored before it ends. What else it says, its result too, no longer matters. Answers false when the
+    /// worker cannot be ended; nothing it says after that is heard.
+    async fn stop_worker(&self, id: &JobId, worker: &Worker) -> bool {
         worker.events.claim();
         let handle_last = async {
             while let Some(event) = worker.events.next_claimed().await {
@@ -103,6 +114,13 @@ impl Coordination {
                 }
             }
         };
-        join(worker.handle.stop(), handle_last).await;
+        let stop = async {
+            let has_ended = worker.handle.stop().await;
+            if !has_ended {
+                worker.events.close();
+            }
+            has_ended
+        };
+        join(stop, handle_last).await.0
     }
 }

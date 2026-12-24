@@ -5,6 +5,7 @@ mod cleanup_worker;
 mod cleanups;
 mod download_stream;
 mod handle;
+mod leftover_workers;
 mod messages;
 mod options;
 mod plugin_jobs;
@@ -40,6 +41,7 @@ pub use options::{
 use cleanup_worker::{cleanup_job, run_cleanup_worker};
 use cleanups::{CleanupWork, Cleanups, SearchGroup, search_of, second_search_of};
 use handle::worker_channel;
+use leftover_workers::LeftoverWorkers;
 use start_job::roots_of;
 use supervised_worker::SupervisedWorker;
 use turns::{Turn, Turns};
@@ -63,14 +65,17 @@ pub struct ProcessWorkerPool {
     options: Arc<WorkerPoolOptions>,
     cleanups: Cleanups,
     searches: Turns,
+    leftovers: Arc<LeftoverWorkers>,
 }
 
 impl ProcessWorkerPool {
     pub fn new(options: WorkerPoolOptions) -> Self {
+        let (orphans, logger) = (options.orphans.clone(), Arc::clone(&options.logger));
         Self {
             options: Arc::new(options),
             cleanups: Cleanups::default(),
             searches: Turns::new(MAX_SECOND_SEARCHES),
+            leftovers: Arc::new(LeftoverWorkers::new(orphans, logger)),
         }
     }
 
@@ -101,6 +106,7 @@ impl ProcessWorkerPool {
         let id = format!("{name}-{}", self.options.clock.now());
         let job = cleanup_job(id, roots, work);
         let options = Arc::clone(&self.options);
+        let leftovers = Arc::clone(&self.leftovers);
         // Dropped when the task ends, however it does: that opens the gate.
         let running = self
             .cleanups
@@ -111,7 +117,9 @@ impl ProcessWorkerPool {
                 Some(turn) => turn.await.ok(),
                 None => None,
             };
-            run_cleanup_worker(&options, job).await
+            let is_done = run_cleanup_worker(&options, job).await;
+            leftovers.look_again().await;
+            is_done
         }))
     }
 
@@ -144,23 +152,26 @@ impl WorkerPool for ProcessWorkerPool {
         let roots = roots_of(&request, &self.options)?;
         let (started, link) = worker_channel();
         let worker = SupervisedWorker::new(Arc::clone(&self.options), request, roots, link);
-        let gates = self.cleanups.gates_of(worker.job_id());
-        if gates.is_empty() {
+        let job = worker.job_id().clone();
+        let gates = self.cleanups.gates_of(&job);
+        if gates.is_empty() && !self.leftovers.may_have(&job) {
             let process = worker.spawn()?;
             tokio::spawn(worker.supervise(process));
         } else {
-            tokio::spawn(start_when_open(gates, worker));
+            let leftovers = Arc::clone(&self.leftovers);
+            let opened = async move {
+                Gate::all_opened(gates).await;
+                leftovers.gone(&job).await;
+            };
+            tokio::spawn(start_when_open(opened, worker));
         }
         Ok(started)
     }
 
     async fn cleanup_orphans(&self, jobs: &[Job]) -> OrphanCleanup {
-        if let Some(orphans) = self.options.orphans.as_ref().filter(|_| !jobs.is_empty()) {
+        if !jobs.is_empty() {
             let ids = jobs.iter().map(|job| job.id.clone()).collect();
-            for pid in orphans.kill_workers(ids).await {
-                let message = "Killed a worker left over from a previous run";
-                self.options.logger.warn(message, [("pid", pid.into())]);
-            }
+            self.leftovers.kill(ids).await;
         }
         let search = self.remove_partials("cleanup", &search_of(jobs), None);
         OrphanCleanup {

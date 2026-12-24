@@ -9,6 +9,7 @@ mod guest_calls;
 mod host_calls;
 mod host_pool;
 mod icons;
+mod leftover_hosts;
 mod manifest;
 pub mod mapping;
 pub mod package;
@@ -30,6 +31,7 @@ pub use host_pool::{
     ChildPluginHostPool, PluginHostPoolOptions, TrustedWorkerPlugin, plugin_args,
     plugin_permissions,
 };
+pub use leftover_hosts::{HostOwner, kill_leftover_hosts};
 pub use package_digest::plugin_package_digest;
 pub use plugin_process::{
     HostImports, Imports, PluginProcess, PluginProcessEvent, PluginProcessListener,

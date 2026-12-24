@@ -38,11 +38,15 @@ impl Drop for Core {
 
 impl Core {
     fn spawn(env: &[(&str, &str)]) -> Self {
+        Self::spawn_with(env!("CARGO_BIN_EXE_fdash-server"), &["desktop"], env)
+    }
+
+    fn spawn_with(program: &str, args: &[&str], env: &[(&str, &str)]) -> Self {
         let launcher = ChildProcessLauncher::new("node".into(), std::env::vars_os().collect());
         let env = env.iter().copied().chain([("FDASH_LOG_LEVEL", "error")]);
         let started = launcher.spawn(&ProcessSpec {
-            program: Program::Executable(env!("CARGO_BIN_EXE_fdash-server").to_owned()),
-            args: vec!["desktop".to_owned()],
+            program: Program::Executable(program.to_owned()),
+            args: args.iter().map(|&arg| arg.to_owned()).collect(),
             env: env
                 .map(|(name, value)| (name.to_owned(), value.to_owned()))
                 .collect(),
@@ -376,6 +380,29 @@ async fn opens_no_port() {
     let mut core = Core::spawn(&[]);
     core.send_start(folder.path());
     Core::assert_ready(core.message().await);
+}
+
+/// Electron leaves files, sockets and its debugging port open in what it starts.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn keeps_nothing_open_that_the_app_left_open() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let left = folder.path().join("left-open");
+    fs::write(&left, "").expect("a file");
+    let left = left.display().to_string();
+    let script = r#"exec 9<"$1"; exec "$0" desktop"#;
+    let executable = env!("CARGO_BIN_EXE_fdash-server");
+    let mut core = Core::spawn_with("/bin/sh", &["-c", script, executable, &left], &[]);
+    core.send_start(folder.path());
+    Core::assert_ready(core.message().await);
+    let pid = core.0.process.pid();
+    let open: Vec<_> = fs::read_dir(format!("/proc/{pid}/fd"))
+        .expect("its descriptors")
+        .filter_map(|entry| fs::read_link(entry.ok()?.path()).ok())
+        .collect();
+    let state = folder.path().join("state").join("fdash.db");
+    assert!(open.contains(&state), "{open:?}");
+    assert!(!open.contains(&left.into()), "{open:?}");
 }
 
 /// The variables of a server must not reach a desktop app that runs beside it.

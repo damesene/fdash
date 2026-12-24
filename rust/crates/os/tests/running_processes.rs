@@ -82,6 +82,42 @@ fn a_kill_reaches_the_group_of_the_process() {
     }
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn a_process_is_the_child_of_its_parent_until_that_ends() {
+    use fdash_os::process::is_child_of;
+    use rustix::process::{Pid, Signal, kill_process};
+
+    let kill = |pid: u32| {
+        let pid = Pid::from_raw(pid.cast_signed()).expect("an id");
+        kill_process(pid, Signal::KILL).expect("it is killed");
+    };
+    let spec = ChildSpec {
+        program: "/bin/sh".into(),
+        args: ["-c", "/bin/sleep 3218 & wait"]
+            .map(OsString::from)
+            .to_vec(),
+        ..ChildSpec::default()
+    };
+    let (shell, _link) = spawn(&spec).expect("a child");
+    assert_eq!(is_child_of(shell.pid(), std::process::id()), Some(true));
+    assert_eq!(is_child_of(shell.pid(), shell.pid()), Some(false));
+    let sleep = loop {
+        let mut found = running_processes().expect("the processes").into_iter();
+        if let Some(sleep) = found.find(|process| process.args == ["/bin/sleep", "3218"]) {
+            break sleep;
+        }
+        std::thread::yield_now();
+    };
+    assert_eq!(is_child_of(sleep.pid, shell.pid()), Some(true));
+    // Only the shell: the group would take the other one along.
+    kill(shell.pid());
+    shell.wait().expect("the shell has ended");
+    assert_eq!(is_child_of(sleep.pid, shell.pid()), Some(false));
+    kill(sleep.pid);
+    assert_eq!(is_child_of(u32::MAX, 1), None);
+}
+
 #[test]
 fn this_process_is_not_listed() {
     let found = running_processes().expect("the processes");

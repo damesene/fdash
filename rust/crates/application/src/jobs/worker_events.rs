@@ -71,6 +71,11 @@ impl WorkerEvents {
         }
     }
 
+    /// Takes no more events; the one who claimed them still gets those that are there.
+    pub(super) fn close(&self) {
+        self.lock().receiver.close();
+    }
+
     /// The next event for the one who claimed them; `None` when none will come any more.
     pub(super) async fn next_claimed(&self) -> Option<WorkerEvent> {
         poll_fn(|context| {

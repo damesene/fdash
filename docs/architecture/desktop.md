@@ -28,7 +28,9 @@ renderer (apps/web build, sandboxed, context isolation)
   yet). In development that is `rust/target/debug/fdash-server` or the path in
   `FDASH_DESKTOP_CORE_EXECUTABLE`, which a packaged app ignores.
 - **Rust core.** A child process on the framed pipe link (`CoreLink`), with an environment of a few named
-  variables. `LinkRelay` passes the windows' texts and the scheme's requests between Electron and the link; it knows
+  variables. `ELECTRON_RUN_AS_NODE` is among them: the core and its workers hand it on, so the plugin processes they
+  start on Electron's executable run as Node (Electron's own `fork` does this by itself). On Linux the core first closes
+  what Electron left open in it (`close_inherited_files`): `spawn` passes on every descriptor without `CLOEXEC`. `LinkRelay` passes the windows' texts and the scheme's requests between Electron and the link; it knows
   neither Electron nor the process, so it can move out of the main process. When the core is gone it closes the windows'
   channels, which fails their pending calls. At most 64 requests of the scheme are open at once
   (`MAX_OPEN_SCHEME_REQUESTS`), more wait: each may hold 1 MiB while its page does not read. A start that another program's hold on a pipe

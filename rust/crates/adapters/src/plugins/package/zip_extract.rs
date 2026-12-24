@@ -10,7 +10,7 @@ use std::fs::{self, File};
 use std::io::{Read as _, Write as _};
 use std::path::Path;
 
-use fdash_domain::{DomainError, DomainErrorCode};
+use fdash_domain::{DomainError, DomainErrorCode, EntryName, NameCharset, NameRules, name_problem};
 use fdash_json::Json;
 use flate2::Crc;
 use flate2::read::DeflateDecoder;
@@ -59,7 +59,8 @@ struct ZipEntry {
 
 /// Unpacks a plugin package (a zip, brief 8.2) into the empty folder `target`. Plugin packages are
 /// small, so the archive is read whole; every entry is checked before anything is written: no absolute
-/// or `..` paths, no links, no encryption, no Zip64, at most `limits` entries and bytes. Each file's size
+/// or `..` paths, no names Windows cannot store, no links, no encryption, no Zip64, at most `limits`
+/// entries and bytes. Each file's size
 /// and CRC-32 are checked before it is written; a failure leaves a partly written `target` that the
 /// caller removes.
 pub fn extract_zip(archive: &Path, target: &Path, limits: ZipLimits) -> Result<(), PackageError> {
@@ -164,6 +165,9 @@ fn read_entry(directory: &[u8], at: usize) -> Result<(ZipEntry, usize), DomainEr
     }
     let path = name.and_then(safe_path);
     let path = path.ok_or_else(|| refused("an entry name is not a safe relative path"))?;
+    if !path.split('/').all(is_portable) {
+        return Err(refused("an entry name cannot be stored on Windows"));
+    }
     let entry = ZipEntry {
         path: path.to_owned(),
         is_folder: name.is_some_and(|name| name.ends_with('/')),
@@ -201,6 +205,17 @@ fn safe_path(name: &str) -> Option<&str> {
     let is_strange = |char: char| char == '\\' || char == ':' || char.is_control();
     let is_safe = |segment: &str| !matches!(segment, "" | "." | "..");
     (!path.contains(is_strange) && path.split('/').all(is_safe)).then_some(path)
+}
+
+/// Whether every system stores the name as it is given. A plugin must run on each, and Windows would drop a
+/// dot or space at the end without a word and write `NUL` to nowhere.
+fn is_portable(name: &str) -> bool {
+    let windows = NameRules {
+        charset: NameCharset::Windows,
+        requires_utf8: true,
+        max_length: 255,
+    };
+    EntryName::parse(name).is_ok_and(|name| name_problem(&name, &windows).is_none())
 }
 
 fn entry_content(data: &[u8], entry: &ZipEntry) -> Result<Vec<u8>, DomainError> {

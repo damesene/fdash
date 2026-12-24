@@ -2,8 +2,8 @@
 
 Design, 2026-12-24, accepted by the coordinating session as a working basis. Done so far: the trial (step 1;
 results in sections 4 and 6, its code is not part of the repository), the two ends of the link (step 2), the start
-and end of the core (step 3), the windows (step 4) and
-the scheme (step 5). Part of [rust-plan.md](rust-plan.md);
+and end of the core (step 3), the windows (step 4), the scheme (step 5),
+plugin processes (step 6) and the tests of the running app (step 7). Part of [rust-plan.md](rust-plan.md);
 today's app is described in [desktop.md](../architecture/desktop.md). Linux and Windows only. What was
 not checked is marked **(unverified)**; every such point is listed again in section 11.
 
@@ -238,13 +238,15 @@ A packaged app carries no second Node. The main process sends `process.execPath`
 `ELECTRON_RUN_AS_NODE=1`:
 
 - `fork` inside Electron adds that variable by itself; a Rust parent does not. Without it each plugin host
-  would open a second copy of the app. `child_environment` in Rust passes only named variables, so it is added
-  there, and only for hosts whose executable is Electron.
+  would open a second copy of the app. The app therefore gives it to the core, and `child_environment` in Rust hands it on
+  to every child, because the workers start plugin sandboxes themselves. Other programs ignore it.
 - The `RunAsNode` fuse must stay on, as today. Turning it off later (M6-28) would need a real Node in the package.
 - In an AppImage `process.execPath` lies in the mounted image, which exists as long as the app runs. The
   core must therefore never outlive the app (section 3).
 - The spike verified on Linux that Electron in Node mode keeps the permission model and the pipes 4 and 5. The
-  packaged app with the Node core works on Windows (tried by the owner). Hosts started by Rust are **(unverified)** on both.
+  packaged app with the Node core works on Windows (tried by the owner). Hosts and sandboxes started by Rust work from source
+  on Windows and Linux (`e2e/electron/desktop-plugins.spec.ts`), and Node mode refuses files and children under the permission
+  model on Windows too. A packaged app is **(unverified)**.
 
 ## 8. What is added and removed
 
@@ -318,8 +320,12 @@ package I.
    open requests, because an answer waits there for its page. Tried with this Electron: a page that gives up a request before the
    answer begins is not reported (`request.signal` never fires), but the body of the late answer is then read or
    cancelled, so no request keeps its place.
-6. Plugin hosts and sandboxes on Electron's executable.
-7. Crash and restart, `e2e/electron` with both cores.
+6. **Done on 2026-12-24.** Plugin hosts and sandboxes on Electron's executable: a command, thumbnails, a folder download and the
+   installation of a package.
+7. **Done on 2026-12-24.** Crash and restart, `e2e/electron` with both cores, from source, on Windows and Linux: a killed core comes back
+   under the same page, a killed app leaves no process, and the core's process tree listens on no port.
+   Found by it on Linux: Node's `spawn` hands every descriptor of Electron without `CLOEXEC` to the core (profile files, sockets, the
+   debugging port of a test run), so the core closes all but its streams and the link before it does anything else.
 8. Staging, packaging, release workflow, size check.
 9. Measurement and report.
 
@@ -342,7 +348,7 @@ save there while no job runs; most of the rest is Chromium.
 | ------------------------------------------------------------------------------------------------ | ---------------- |
 | A1 or A2: main thread time of the forms on a quiet machine                                       | Repeat of step 1 |
 | The pipes on Windows against another user and over the network (section 6, from the source only) | Open             |
-| Plugin hosts on Electron's executable started by Rust                                            | Step 6           |
+| Plugin hosts on Electron's executable started by Rust, in a packaged app                         | Step 8           |
 | Size of the release executable, AppImage within its budget, lowest glibc                         | Step 8           |
 | Antivirus and SmartScreen with a second unsigned executable                                      | Step 8, by hand  |
 
