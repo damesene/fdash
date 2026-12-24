@@ -7,6 +7,7 @@
         "tooling/wit-rust-guest/*.mjs",
         "tooling/docker/*.{mjs,d.mts}",
         "tooling/rust/*.{mjs,d.mts}",
+        "tooling/rust-plugins/*.mjs",
         "tooling/startup/*.mjs",
         "tooling/desktop/*.mjs",
         "rust/crates/*/tests/fixtures/**/*.{js,mjs}",

@@ -1,0 +1,15 @@
+[package]
+name = "fdash-plugin-sdk"
+# The version of the plugin interface it speaks (packages/contracts/wit).
+version = "0.5.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "What a plugin of fdash in Rust is written with."
+publish = false
+workspace = "../../plugins"
+
+[dependencies]
+wit-bindgen = { workspace = true, features = ["async-spawn"] }
+
+[lints]
+workspace = true

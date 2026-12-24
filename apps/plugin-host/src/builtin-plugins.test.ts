@@ -32,7 +32,7 @@ interface BuiltinPlugin {
 
 function builtinPlugins(): BuiltinPlugin[] {
   return readdirSync(plugins, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .map((entry) => ({
       id: entry.name,
       manifest: parsePluginManifest(

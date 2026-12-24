@@ -261,6 +261,9 @@ Besides the decisions above:
   large JPEG renditions are made narrow row by row, opaque pictures get no alpha copy and the file is dropped once it is
   decoded: about 140 lines more in the plugin, besides 200 for libwebp. Progressive JPEG has no such way. The EXIF thumbnail was already used
   where it is large enough. Reading the file in pieces would save up to 64 MB more and is not worth its code yet.
+- **Still open: a plan that is too large for a message looks like a broken plugin.** The web app shows only "A plugin
+  failed", because it never shows the core's text, and the refusal counts as a failure of the plugin, so a few in a short
+  time disable it. A reason of its own would change five places for a rare case (2026-12-25).
 - wasmtime has SIMD for components and no threads. The resizer and libwebp use SIMD, `zune-jpeg` has none for Wasm.
 
 ## Measurement
