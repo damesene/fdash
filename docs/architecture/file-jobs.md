@@ -79,6 +79,7 @@ A resumed job reads the recorded steps first (`remainingOf`):
 | `started` | another item at the source, the source itself at the target | done; a later step may have put the other one there       |
 | `started` | a move: another item at the source, its copy at the target  | done; the new item stays, with a warning                  |
 | `started` | the folder itself at the target (another case of its name)  | renamed afresh                                            |
+| `started` | another item at the source, any other item at the target    | nothing is touched; both stay, with a warning             |
 | `started` | anything else                                               | decided and done afresh                                   |
 | nothing   | source gone                                                 | `NOT_FOUND`                                               |
 
@@ -88,7 +89,8 @@ not make it the source, because ext4 and others give the number of a deleted fil
 the creation time (`Entry.born`) must be equal too, which also proves a file renamed and edited later.
 Where one of the two is not known, kind, size and time must be equal instead. For the lookalikes of a
 group a second record, `copied`, is made after the sync and before the sources go; with it the copy
-counts again. A rename over a lookalike on a filesystem without identities stays unproven. When nothing can be
+counts again. It is sent and waited for after a cancel too, because the sources of that group still go. A
+rename over a lookalike on a filesystem without identities stays unproven. When nothing can be
 proved the job fails or repeats the step; it never reports success by a guess (a renamed and
 then edited file without a known creation time is such a failure).
 
@@ -98,9 +100,11 @@ has it too, with a real creation time. One certain value shows that the filesyst
 so two different ones mean two items (`mayBeOtherItem`). Two uncertain, different ones leave it open:
 the item was changed, or it is a new one that got the number (ext4 gives it to the next file). Only an
 item that is certainly the recorded one (`isMarkedItem`: equal creation times) and was changed is moved
-again over its copy. In every other case a changed source with its copy at the target stays where it is,
-with a warning: the target may be all that is left of the recorded item. A source with the recorded
-size and time is compared by contents, as below, and moved without a warning.
+again over its copy. In every other case a changed source stays where it is, with a warning, whatever
+the target holds: that may be all that is left of the recorded item, also when it does not look like
+the copy (the user edited it, or it is an unproven lookalike). The same holds when the source was
+replaced before anything was copied, because the record cannot tell the two apart. A source with the
+recorded size and time is compared by contents, as below, and moved without a warning.
 
 **While the source is still there, kind, size and time are never enough.** A file the user put at the
 target meanwhile can have them too. So the contents are compared first, by checksum whatever
@@ -176,9 +180,13 @@ Known limits, in which a resumed job ends otherwise than an undisturbed one, wit
   between the two, the resume can fail with `notEmpty` and leave the items spread over both places.
 - A file moved to another device and a later operation that cannot work: killed before the source is
   removed, the resume fails in its scan and leaves the file at both places.
+- Rename `a` to `z`, copy `z`, delete `z`: killed before the first change, a retry is refused, because
+  its plan is checked against the files and `z` does not exist yet. A resume works.
 
 A controlled restart and a shutdown (`docker stop`) ask each worker to stop first
-(`WorkerHandle.stop`, at most 2 s, then SIGKILL) and store the steps it still reports.
+(`WorkerHandle.stop`, at most 2 s, then SIGKILL) and store the steps it still reports. Intents are stored
+and answered too, in the order they came with the steps before them, because the worker waits for the
+answer before it removes a source.
 
 ## A skipped item stays
 
@@ -279,10 +287,12 @@ decides per call:
   included, also when an earlier start did not finish that. A search can be cut off: its worker is
   killed, reaches its limit of 5 minutes, of 100,000 entries per job, or cannot read a folder. So the
   jobs are marked before it (`job_unsearched`, schema version 10) until it ends well. A marked job that
-  is no longer interrupted at the next start (it was resumed and ended) is searched once more, without
-  the limit on entries, and then forgotten, with a warning if that was cut off too: a folder that can
-  never be read costs no worker at every start. The places come from the job's plan, so a job removed
-  from the history before that start is not searched.
+  is no longer interrupted at the next start (it was resumed and ended) is searched again, without
+  the limit on entries, at every start until that ends well (`WorkerPool.searchAgain` answers the jobs
+  really searched). Jobs on different sets of roots get a worker each, so a mount that does not answer
+  keeps only its own jobs marked. The places come from the job's plan, so a job removed from the
+  history (`jobs.retentionDays`) is not searched any more. A root that is no longer configured counts
+  as searched.
 - Partial files that could not be removed by then are recorded (`job_left_files`, also when the job is
   removed from the history or its worker was stopped for a restart). The next start removes them by their exact paths, without a look at the
   rest of their folders, in a cleanup worker of its own, and forgets them only when that succeeded.
@@ -298,7 +308,7 @@ None of the guarantees above depends on the mode.
 `changed-results` (the user removes, moves or edits a finished result after every kill of those plans),
 `new-item-old-name` and `new-item-old-name-local` (a new item under the old name of a moved one, in memory
 with and without creation times, and on real folders with a reused file number, skipped where the
-filesystem reuses none),
+filesystem reuses none; there also after a cancel and with a copy the user touched or edited),
 `dependent-operations` (later operations that rely on a step the kill or the user's file prevented),
 `folder-order` (a folder or link that goes after files in it), `step-order`, `fewer-calls`, and `killed-plan`, which kills the worker before and after every single
 change of 16 plans, resumes (also after a second kill) and expects the files of an undisturbed run;
