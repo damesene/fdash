@@ -309,7 +309,7 @@ Both the image and the desktop app are staged by `tooling/docker/stage-runtime.m
 with `node tooling/release/src/cli.ts check-stage <folder> --core-version <version>`: it fails when
 a licence text is missing, the web build's id (`apps/web/dist/build.json`) is not the core's
 version, or the tree is not a few hundred plain files (500 files or more, over 45 MB, any link,
-any `node_modules` folder, no worker or plugin host entry). Its rules
+any `node_modules` folder, no worker or plugin host entry, with the Rust core no executable). Its rules
 (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the LGPL
 source link names the bundled wasm-vips version.
 
@@ -341,7 +341,7 @@ command, thumbnails, the download of a folder), uploads files and installs a plu
 the same page, and nothing is left when the app is killed.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
 `FDASH_DESKTOP_CORE=rust` runs the same tests with the Rust core (build it first:
-`cargo build -p fdash-server` in `rust/`).
+`cargo build -p fdash-server` in `rust/`). A packaged app has one core: the variable must name that one or be unset.
 
 `xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the
 Electron spike did: medians of spawn to the first window, to the roots list and to the first rows
