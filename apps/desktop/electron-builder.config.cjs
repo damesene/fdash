@@ -2,15 +2,21 @@
 // `pnpm --filter @fdash-app/desktop package` after `tooling/desktop/stage-desktop.mjs` staged `stage/`.
 // Not signed with a certificate for now (no auto-update, no Developer ID or Authenticode signing in
 // desktop-v0.1.0); macOS builds are ad-hoc signed.
-const { cpSync, readFileSync } = require("node:fs");
+const { cpSync, existsSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
 
 const root = join(__dirname, "..", "..");
 const coreVersion = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 const electronVersion = JSON.parse(readFileSync(join(__dirname, "package.json"), "utf8")).devDependencies
   .electron;
-/** The core that was staged. The Node core is the released one, so only another is named. */
-const { desktopCore } = JSON.parse(readFileSync(join(__dirname, "stage", "core", "package.json"), "utf8"));
+/**
+ * The core that was staged. The Node core is the released one, so only another is named. Knip loads this
+ * file where nothing was staged; packaging fails there, because the app's folder is missing.
+ */
+const stagedCore = join(__dirname, "stage", "core", "package.json");
+const { desktopCore } = existsSync(stagedCore)
+  ? JSON.parse(readFileSync(stagedCore, "utf8"))
+  : { desktopCore: "node" };
 const coreName = desktopCore === "node" ? coreVersion : `${coreVersion}-${desktopCore}`;
 
 /** @type {import("electron-builder").Configuration} */
