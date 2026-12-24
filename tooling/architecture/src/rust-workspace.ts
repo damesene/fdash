@@ -48,6 +48,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
       "base64",
       "bytes",
       "flate2",
+      "futures-util",
       "hmac",
       "rusqlite",
       "rustls",
@@ -58,7 +59,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
       "ureq",
       "uuid",
     ],
-    development: ["futures-util", "tempfile"],
+    development: ["tempfile"],
   }),
   crate("job-runtime", {
     workspace: ["adapters", "application", "contracts", "core-api", "domain", "json", "os"],
