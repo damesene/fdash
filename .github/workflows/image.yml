@@ -1,0 +1,100 @@
+name: Image
+
+# The server image for each platform (docs/releasing.md "Images"), called by release.yml. Each platform
+# is built and checked on a runner of its own kind: nothing is compiled or tested under emulation. Without
+# `push-to` nothing leaves the runner. With it, the layers that passed the check are pushed without a tag,
+# so nobody sees them until the caller joins the platforms under one.
+#
+# No `permissions` here: the jobs get those of the calling job, `packages: write` only to push.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: What the server reports as its version (FDASH_VERSION)
+        type: string
+        required: true
+      ref:
+        description: The tag or commit to build
+        type: string
+        required: true
+      push-to:
+        description: The GHCR image to push to, by digest only
+        type: string
+        default: ""
+    outputs:
+      amd64:
+        description: The digest pushed for amd64
+        value: ${{ jobs.platform.outputs.amd64 }}
+      arm64:
+        description: The digest pushed for arm64
+        value: ${{ jobs.platform.outputs.arm64 }}
+
+jobs:
+  platform:
+    name: Build and check (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          # Free for public repositories; there is no `latest` label for arm64.
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    # A release build of the Rust core and of cargo-about, without a cache.
+    timeout-minutes: 45
+    outputs:
+      # Each platform writes its own; the other one leaves it unset.
+      amd64: ${{ steps.digest.outputs.amd64 }}
+      arm64: ${{ steps.digest.outputs.arm64 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: fdash
+          tags: type=raw,value=${{ inputs.version }}
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runtime-rust
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          tags: fdash:checked
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: FDASH_VERSION=${{ inputs.version }}
+      - name: Check size, hardened start, jobs, plugins and stop
+        run: tooling/docker/check-image.sh fdash:checked "$GITHUB_STEP_SUMMARY"
+      - name: Log in to GHCR
+        if: inputs.push-to != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # Every step of the Dockerfile comes from the builder's cache, so these are the checked layers.
+      - name: Push without a tag
+        id: push
+        if: inputs.push-to != ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runtime-rust
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: FDASH_VERSION=${{ inputs.version }}
+          outputs: type=image,name=${{ inputs.push-to }},push-by-digest=true,name-canonical=true,push=true
+          provenance: mode=max
+          sbom: true
+      - name: Tell the digest
+        id: digest
+        if: inputs.push-to != ''
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: echo "${{ matrix.arch }}=$DIGEST" >> "$GITHUB_OUTPUT"

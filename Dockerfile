@@ -28,7 +28,7 @@ RUN node tooling/docker/stage-runtime.mjs /runtime --core-version "$FDASH_VERSIO
  && chmod -R u=rwX,go=rX /runtime
 
 # ---- rust-build: the executable of the Rust core and the licence texts of its crates ----
-# The same Debian as the runtime's, so the executable finds the C library it was linked against.
+# The same Debian as the stage `image`, so the executable finds the C library it was linked against.
 FROM rust:1.100.1-slim-trixie AS rust-build
 WORKDIR /app/rust
 # A layer of its own: it changes only with the version.
@@ -54,7 +54,8 @@ RUN node tooling/docker/stage-runtime.mjs /runtime-rust --rust-core /rust-core -
  && chmod -R u=rwX,go=rX /runtime-rust
 
 # ---- image: what both images are, apart from the staged files ----
-FROM node:26-slim AS image
+# Names its Debian, because the Rust core was linked on the same one.
+FROM node:26-trixie-slim AS image
 ARG FDASH_VERSION=dev
 ENV FDASH_VERSION=$FDASH_VERSION \
     NODE_ENV=production \
@@ -78,13 +79,13 @@ STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=1s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.FDASH_PORT||8080)+'/api/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 
-# ---- runtime-rust: the image of the Rust core, only with `--target runtime-rust` (not published) ----
+# ---- runtime-rust: the image that is published (`--target runtime-rust`, .github/workflows/image.yml) ----
 FROM image AS runtime-rust
 # Owned by root and read-only for the user fdash runs as.
 COPY --from=rust-stage /runtime-rust ./
 CMD ["/app/fdash-server"]
 
-# ---- runtime: the image that ships, the last stage and so the default ----
+# ---- runtime: the image of the Node core, the last stage and so the default until that core goes ----
 FROM image AS runtime
 # Owned by root and read-only for the user fdash runs as.
 COPY --from=build /runtime ./

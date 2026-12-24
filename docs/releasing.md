@@ -33,8 +33,19 @@ Published only when the owner publishes a release, never when the draft is creat
 - Docker Hub `damson/fdash`
 - GHCR `ghcr.io/fdash-app/fdash`
 
-Each for `linux/amd64` and `linux/arm64` (arm64 built under QEMU emulation, so the publish job
-takes much longer than CI's image build), with SBOM and provenance attestations. Tags:
+Each for `linux/amd64` and `linux/arm64`, with SBOM and provenance attestations. It is the image of the Rust
+core (Dockerfile target `runtime-rust`).
+
+`.github/workflows/image.yml` builds each platform on a GitHub runner of that kind (`ubuntu-24.04-arm` for arm64,
+[free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)) and
+runs `tooling/docker/check-image.sh` there. Nothing is compiled or checked under emulation. To publish, the
+checked layers are pushed to GHCR by digest, without a tag; only when both platforms are there,
+`tooling/docker/publish-tags.sh` joins them under the tags and copies them to Docker Hub.
+
+A push to `dev`, or to a branch `ci/<name>`, that touches the image, its check or `rust/Cargo.lock` is a dry run:
+both platforms are built and checked, and nothing is pushed.
+
+Tags:
 
 | Release                     | Image tags               |
 | --------------------------- | ------------------------ |
@@ -81,8 +92,8 @@ publish.
    git push origin v0.9.0
    ```
 
-7. The **Release** workflow builds the image for amd64, runs `tooling/docker/check-image.sh` on it
-   (size budget, licence texts, hardened start, PUID/PGID, `--user`, clean stop; the image's
+7. The **Release** workflow builds the image for amd64 and arm64, runs `tooling/docker/check-image.sh` on both
+   (size budget, licence texts, hardened start, jobs, a plugin, PUID/PGID, `--user`, clean stop; the image's
    staging already checked the build id and the licence texts with `release check-stage`) and then creates a **draft**
    release `fdash 0.9.0` (marked pre-release when the version has a `-`). If the image check
    fails, no draft appears: fix, delete the tag (`git push origin :v0.9.0`, `git tag -d v0.9.0`)
@@ -92,14 +103,22 @@ publish.
    grouped into Features, Fixes and Other changes, then the API version and the image names. Edit
    them: they are a draft written from commit subjects.
 9. **Publish** the release. That starts the `publish-image` job: it checks the tag against
-   `package.json` again, builds amd64 and arm64, pushes both registries with the tags above and
-   syncs the Docker Hub overview.
+   `package.json` again, builds and checks amd64 and arm64 again, publishes them in both registries with the
+   tags above and syncs the Docker Hub overview. When one platform fails, no tag appears: run the failed jobs again.
 
 ### The image of the Rust core
 
 `docker build --target runtime-rust -t fdash:rust .` builds the server with the Rust core on the same
 base and with the same rules (user, health check, read-only root). Node is in it only for plugin hosts.
-No workflow builds or publishes it. `tooling/docker/check-image.sh fdash:rust` checks it.
+`tooling/docker/check-image.sh fdash:rust` checks it. The release publishes this image.
+
+The arm64 image on an amd64 machine, slow because everything runs under emulation:
+
+```sh
+docker run --privileged --rm tonistiigi/binfmt --install arm64   # until the next restart
+docker build --platform linux/arm64 --target runtime-rust -t fdash:arm64 .
+tooling/docker/check-image.sh fdash:arm64
+```
 
 `pnpm build:rust` builds the same executable for this machine, on Windows with the C runtime linked in,
 into `rust/target/ship/release`. The licence texts of its crates come from `cargo-about` 0.9.3 with
@@ -114,8 +133,8 @@ docker run --rm --entrypoint node damson/fdash:0.9.0 -e "console.log(process.env
 docker buildx imagetools inspect ghcr.io/fdash-app/fdash:0.9.0   # lists linux/amd64 and linux/arm64
 ```
 
-`check-image.sh` takes an optional second argument, a file to append a Markdown summary to. On an
-arm64 host, the same `check-image.sh` run verifies the arm64 image.
+`check-image.sh` takes an optional second argument, a file to append a Markdown summary to. It checks
+the image of the platform that Docker pulled; with emulation set up, also one of another platform.
 
 ## Desktop line
 
