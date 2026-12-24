@@ -37,7 +37,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
   }),
   crate("core-api", {
     workspace: ["application", "contracts", "domain", "json"],
-    thirdParty: ["base64", "bytes", "futures-util", "serde_json", "sha2"],
+    thirdParty: ["base64", "bytes", "futures-util", "serde_json", "sha2", "tokio"],
     development: ["insta"],
   }),
   crate("os", { thirdParty: ["libc", "rustix", "windows-sys"], development: ["tempfile"] }),
@@ -48,6 +48,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
       "base64",
       "bytes",
       "flate2",
+      "futures-util",
       "hmac",
       "rusqlite",
       "rustls",
@@ -58,7 +59,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
       "ureq",
       "uuid",
     ],
-    development: ["futures-util", "tempfile"],
+    development: ["tempfile"],
   }),
   crate("job-runtime", {
     workspace: ["adapters", "application", "contracts", "core-api", "domain", "json", "os"],
@@ -67,7 +68,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
   }),
   crate("server", {
     workspace: ["adapters", "application", "contracts", "core-api", "domain", "job-runtime", "json", "os"],
-    thirdParty: ["axum", "http-body-util", "httpdate", "percent-encoding", "tokio"],
+    thirdParty: ["axum", "futures-util", "http-body-util", "httpdate", "percent-encoding", "tokio"],
     development: ["tempfile"],
   }),
 ];

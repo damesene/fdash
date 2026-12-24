@@ -2,10 +2,10 @@
 
 use fdash_domain::{
     CONTENT_PROBE_BYTES, ConflictPolicy, ContentCandidate, ContentRule, ContentTest,
-    DomainErrorCode, FormCheck, FormField, FormSchema, FormValue, FormValues, JobProgress,
-    JobStatus, MAX_DOWNLOAD_ITEMS, MAX_DRAFT_SOURCES, MAX_LABEL_NAMES, MAX_MOUNT_DEPTH,
-    MAX_TEMPLATE_OPERATIONS, MAX_UPLOAD_ITEMS, MagicBytes, NumberField, Plugin, PluginId,
-    PluginSource, PluginStatus, RENDITION_BUCKETS, RenditionFormat, RenditionLimits,
+    DomainErrorCode, FormCheck, FormField, FormFieldKind, FormSchema, FormValue, FormValues,
+    JobProgress, JobStatus, MAX_DOWNLOAD_ITEMS, MAX_DRAFT_SOURCES, MAX_LABEL_NAMES,
+    MAX_MOUNT_DEPTH, MAX_TEMPLATE_OPERATIONS, MAX_UPLOAD_ITEMS, MagicBytes, NumberField, Plugin,
+    PluginId, PluginSource, PluginStatus, RENDITION_BUCKETS, RenditionFormat, RenditionLimits,
     SemanticVersion, TextField, UserIdentity, VersionRange, hex_bytes, is_rendition_bucket,
     looks_like_text, probe_content, rendition_bucket_for, satisfies_range,
 };
@@ -122,6 +122,7 @@ impl ToJson for Plugin {
 fn schema(json: &Json) -> FormSchema {
     let properties = field(json, "properties").as_object().expect("an object");
     FormSchema {
+        title: option(json, "title").map(wire_text),
         properties: properties
             .iter()
             .map(|(key, json)| (key.clone(), form_field(json)))
@@ -131,24 +132,33 @@ fn schema(json: &Json) -> FormSchema {
 }
 
 fn form_field(json: &Json) -> FormField {
+    FormField {
+        title: option(json, "title").map(wire_text),
+        description: option(json, "description").map(wire_text),
+        kind: form_field_kind(json),
+    }
+}
+
+fn form_field_kind(json: &Json) -> FormFieldKind {
     let default = option(json, "default");
     let texts = |json: &Json| list(json, wire_text);
     match text_of(json, "type").as_str() {
-        "string" => FormField::Text(TextField {
+        "string" => FormFieldKind::Text(TextField {
             default: default.map(wire_text),
             choices: option(json, "enum").map(texts),
+            choice_titles: option(json, "enumTitles").map(texts),
             min_length: option(json, "minLength").map(count),
             max_length: option(json, "maxLength").map(count),
             secret: option(json, "secret").is_some_and(flag),
         }),
-        "boolean" => FormField::Boolean {
+        "boolean" => FormFieldKind::Boolean {
             default: default.map(flag),
         },
-        "array" => FormField::List {
+        "array" => FormFieldKind::List {
             choices: option(field(json, "items"), "enum").map(texts),
             default: default.map(texts),
         },
-        kind => FormField::Number(NumberField {
+        kind => FormFieldKind::Number(NumberField {
             whole: kind == "integer",
             default: default.map(number),
             minimum: option(json, "minimum").map(number),

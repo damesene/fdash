@@ -88,7 +88,7 @@ pub use plan_template::{MAX_TEMPLATE_OPERATIONS, create_template_draft_job, mate
 pub use plan_validator::{PlanValidationContext, validate_plan};
 pub use plugin::{Plugin, PluginId, PluginSource, PluginStatus};
 pub use plugin_form::{
-    FormCheck, FormField, FormSchema, FormValue, FormValues, NumberField, TextField,
+    FormCheck, FormField, FormFieldKind, FormSchema, FormValue, FormValues, NumberField, TextField,
 };
 pub use rendition_size_policy::{
     PixelSize, RENDITION_BUCKETS, RenditionFormat, RenditionLimits, is_rendition_bucket,
