@@ -40,19 +40,14 @@ the image yourself, see [Building the image yourself](#building-the-image-yourse
 ## Desktop app (preview)
 
 **fdash desktop 0.1.0** runs the same core on your own computer, without Docker, a port or a
-proxy: download it from the GitHub release `desktop-v0.1.0` (Linux AppImage and deb, macOS dmg for
-Apple Silicon, Windows installer marked experimental). It keeps its data in the OS's application
+proxy: download it from the GitHub release `desktop-v0.1.0` (Linux AppImage and deb,
+Windows installer marked experimental; on macOS use the web app). It keeps its data in the OS's application
 data folder (`fdash`) and starts with your home folder as its only root; more roots go into
 `core/fdash.yaml` there, in the format described under [Configuration](#configuration). It runs
 on an Electron beta (46) and has no auto-update yet.
 
-The builds are not signed with a certificate:
-
-- **macOS:** the app is ad-hoc signed, so Gatekeeper reports it as coming from an unidentified
-  developer. Open it once with right-click (or Control-click) **Open**, or on macOS 15 and later
-  try to open it, then choose **Open Anyway** in System Settings, Privacy & Security. Or remove the
-  quarantine flag: `xattr -dr com.apple.quarantine /Applications/fdash.app`.
-- **Windows:** SmartScreen warns about an unknown publisher; choose **More info**, **Run anyway**.
+The builds are not signed with a certificate: on Windows, SmartScreen warns about an unknown publisher;
+choose **More info**, **Run anyway**.
 
 Its log is `logs/fdash.log` in the same data folder (on Windows `%APPDATA%\fdash\logs\fdash.log`);
 when the app cannot start, its error dialog shows the latest errors and opens that folder.

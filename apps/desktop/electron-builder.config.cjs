@@ -62,9 +62,10 @@ module.exports = {
     syncDesktopName: true,
   },
   deb: { packageName: "fdash-desktop" },
+  // No macOS package in the first release (docs/releasing.md "macOS").
   // Ad-hoc signed (`identity: "-"`, no certificate): an unsigned arm64 app is reported as
   // "damaged" by Gatekeeper, an ad-hoc signed one as from an unidentified developer, which the user
-  // can open with right-click Open or `xattr -dr com.apple.quarantine` (README, docs/releasing.md).
+  // can open with right-click Open or `xattr -dr com.apple.quarantine` (docs/releasing.md).
   // Hardened runtime is for notarisation, which needs a Developer ID; with ad-hoc signing it would
   // reject Electron's own frameworks.
   mac: {

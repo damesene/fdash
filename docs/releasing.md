@@ -144,8 +144,8 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
 
 1. Set `version` in `apps/desktop/package.json`, commit, push, wait for CI.
 2. Tag and push: `git tag desktop-v0.1.0 && git push origin desktop-v0.1.0`.
-3. The workflow's `desktop-build` job checks the tag and builds on three runners, unsigned:
-   Linux (AppImage and deb), macOS (dmg) and Windows (NSIS, **experimental**: `continue-on-error`,
+3. The workflow's `desktop-build` job checks the tag and builds on two runners, unsigned:
+   Linux (AppImage and deb) and Windows (NSIS, **experimental**: `continue-on-error`,
    a failed Windows build is left out of the draft). Each build installs the workspace and runs
    `tooling/desktop/package-desktop.mjs`: it builds, stages the bundled runtime
    (`tooling/desktop/stage-desktop.mjs`, as the Docker image does) and runs electron-builder (`apps/desktop/electron-builder.config.cjs`,
@@ -158,7 +158,7 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
 
 Files are named `fdash-desktop-<desktop>-core-<core>-<os>-<arch>.<ext>`, for example
 `fdash-desktop-0.1.0-core-0.9.0-linux-x64.AppImage` (`<arch>` in Node's names: `x64`, `arm64`;
-each runner builds its own architecture, so macOS on `macos-latest` gives `arm64`).
+each runner builds its own architecture).
 
 To build locally, after `pnpm install`:
 
@@ -205,22 +205,28 @@ The Linux package also brings Debian's `libatomic.so.1`, pinned in `stage-node.m
 
 ### Runners and signing
 
-The macOS job runs on `macos-latest`, which public repositories get for free. In the first dry run
-(run 51370655728) no macOS runner picked the job up for 15 minutes and it ended as cancelled
-without a step; the workflow itself had no error. `timeout-minutes` counts only from the job's
-start, not its time in the queue: re-run the job when this happens.
-
 desktop-v0.1.0 is built on Electron 46.0.0-beta.7 and published as a **pre-release** (owner
 decision 2026-12-23); say so in its notes and move to a stable 46.x when it exists.
 
-**Unsigned files.** The macOS dmg is signed ad hoc (`identity: "-"` in the electron-builder
+**Unsigned files.** Windows SmartScreen warns about the unsigned installer (More info, Run anyway).
+
+**macOS.** The first release has no macOS package (owner, 2026-12-24), so the workflow does not build one; the `mac`
+settings of `electron-builder.config.cjs` stay. A dmg is possible only with the Node core until the Rust core runs on macOS. To
+bring it back:
+
+- in `release.yml`, a matrix entry of `desktop-build` (`os: macos`, `runner: macos-latest`, `targets: --mac dmg`,
+  `experimental: false`), `fdash-desktop-*.dmg` among its uploaded files and `*.dmg` in the check of `desktop-draft`;
+- in the README, the download and how to open an app that is not notarised (below).
+
+In two dry runs (the first was 51370655728) no macOS runner picked the job up and it ended as cancelled without a step, which
+marks the whole run as failed. `timeout-minutes` counts only from the job's start, not its time in the queue. `macos-latest`
+builds for `arm64`. The dmg is signed ad hoc (`identity: "-"` in the electron-builder
 config, no hardened runtime, no notarisation): without any signature, Apple Silicon reports a
 downloaded app as "damaged" with no way past it; with the ad-hoc signature Gatekeeper only warns.
 Users open it the first time with a right click on the app, Open (on macOS 15 and later: open it
 once, then System Settings, Privacy & Security, Open Anyway), or remove the quarantine flag:
 `xattr -dr com.apple.quarantine /Applications/fdash.app`. This could not be verified on the Linux
-build machine; check it on a Mac before publishing the draft. Windows SmartScreen warns about the
-unsigned installer (More info, Run anyway).
+build machine; check it on a Mac before publishing the draft.
 
 Not covered yet: signing with a developer identity and notarisation, the other Electron fuses (M6-28),
 auto-update, and builds for a second architecture per OS.

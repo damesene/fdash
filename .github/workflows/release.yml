@@ -6,14 +6,14 @@ name: Release
 # again, joined under their tags on Docker Hub and GHCR, and the Docker Hub overview is synced from the
 # README. A push to dev or to a branch `ci/*` that touches the image is a dry run: it builds and checks both
 # and pushes nothing.
-# Desktop line: a pushed `desktop-v<version>` tag builds the Electron app on Linux (AppImage, deb),
-# macOS (dmg) and Windows (NSIS, experimental: its failure does not stop the release), unsigned,
+# Desktop line: a pushed `desktop-v<version>` tag builds the Electron app on Linux (AppImage, deb)
+# and Windows (NSIS, experimental: its failure does not stop the release), unsigned,
 # then creates a DRAFT pre-release with the files and generated notes naming the embedded core.
 # A push to dev that touches the desktop app or its packaging (including the shared runtime staging
 # and the release tooling), and a manual run (workflow_dispatch,
 # offered by GitHub only once this file is on the default branch), are dry runs of the desktop
-# builds on all three systems: the files become workflow artifacts and no release is created, so
-# packaging problems on macOS and Windows show before a tag is pushed. The same dry runs package the
+# builds on both systems: the files become workflow artifacts and no release is created, so
+# packaging problems on Windows show before a tag is pushed. The same dry runs package the
 # app with the Rust core (ADR-0041) for Linux and Windows; a tag never does.
 #
 # Third-party actions are pinned by commit SHA (version in the comment). No job runs on
@@ -209,10 +209,7 @@ jobs:
             runner: ubuntu-latest
             targets: --linux AppImage deb
             experimental: false
-          - os: macos
-            runner: macos-latest
-            targets: --mac dmg
-            experimental: false
+          # No macOS in the first release; how it comes back: docs/releasing.md "macOS".
           - os: windows
             runner: windows-latest
             targets: --win nsis
@@ -253,7 +250,6 @@ jobs:
           path: |
             apps/desktop/release/fdash-desktop-*.AppImage
             apps/desktop/release/fdash-desktop-*.deb
-            apps/desktop/release/fdash-desktop-*.dmg
             apps/desktop/release/fdash-desktop-*.exe
           if-no-files-found: error
           retention-days: 7
@@ -322,7 +318,7 @@ jobs:
   desktop-draft:
     name: Create the desktop draft release
     needs: desktop-build
-    # Linux and macOS must succeed; the Windows build may fail (experimental, `continue-on-error`
+    # Linux must succeed; the Windows build may fail (experimental, `continue-on-error`
     # keeps the matrix result a success) and is then left out of the draft.
     if: github.event_name == 'push' && github.ref_type == 'tag' && needs.desktop-build.result == 'success'
     runs-on: ubuntu-latest
@@ -342,10 +338,10 @@ jobs:
           pattern: desktop-*
           path: ${{ runner.temp }}/desktop
           merge-multiple: true
-      - name: Linux and macOS built
+      - name: Linux built
         run: |
           ls "$RUNNER_TEMP"/desktop
-          ls "$RUNNER_TEMP"/desktop/*.AppImage "$RUNNER_TEMP"/desktop/*.deb "$RUNNER_TEMP"/desktop/*.dmg
+          ls "$RUNNER_TEMP"/desktop/*.AppImage "$RUNNER_TEMP"/desktop/*.deb
       - name: Write the release notes
         run: node tooling/release/src/cli.ts notes "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
       - name: Create the draft pre-release (the owner reviews and publishes it)
