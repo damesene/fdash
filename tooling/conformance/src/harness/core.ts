@@ -33,7 +33,13 @@ export interface CoreSetup {
   readonly env?: Readonly<Record<string, string>>;
   /** The files of a web app to serve, by their path in its folder. */
   readonly web?: Readonly<Record<string, string>>;
+  /** Whether the core has the plugins of the suite (`plugins/`) built in, instead of its own. */
+  readonly plugins?: boolean;
+  /** Settings of `fdash.yaml`. */
+  readonly settings?: Readonly<Record<string, unknown>>;
 }
+
+const PLUGINS = join(REPOSITORY, "tooling/conformance/plugins");
 
 /**
  * One core for the cases of a file: starts it before them and ends it after them. Call it in `describe`
@@ -62,8 +68,16 @@ async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
   await mkdir(media);
   const { command, env } = serverCommand(currentTarget());
   const webFolder = join(folder, "web");
-  const webEnv = setup.web === undefined ? {} : { FDASH_WEB_DIR: webFolder };
-  const extraEnv = { ...env, FDASH_VERSION: TEST_VERSION, ...webEnv, ...setup.env };
+  // The folder the core gets for its configuration is emptied at its start, so a given file has its own.
+  const settingsFolder = join(folder, "settings");
+  const extraEnv = {
+    ...env,
+    FDASH_VERSION: TEST_VERSION,
+    ...(setup.web === undefined ? {} : { FDASH_WEB_DIR: webFolder }),
+    ...(setup.plugins === true ? { FDASH_BUILTIN_PLUGINS_DIR: PLUGINS } : {}),
+    ...(setup.settings === undefined ? {} : { FDASH_CONFIG: join(settingsFolder, "fdash.yaml") }),
+    ...setup.env,
+  };
   const start = async (port: number, keepState: boolean): Promise<CoreInstance> => {
     const spec = { kind: "start", command, cwd: REPOSITORY, port, extraEnv, keepState } as const;
     return (await launch(spec, join(folder, "config"), [{ id: "media", dir: media }])).instance;
@@ -72,6 +86,9 @@ async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
   let instance: CoreInstance;
   try {
     await writeFiles(webFolder, setup.web ?? {});
+    // JSON is YAML too.
+    if (setup.settings !== undefined)
+      await writeFiles(settingsFolder, { "fdash.yaml": JSON.stringify(setup.settings) });
     instance = await start(port, false);
   } catch (error) {
     await removeFolder(folder);

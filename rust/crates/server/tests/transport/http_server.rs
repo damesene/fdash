@@ -1,6 +1,8 @@
 //! Counterpart of `apps/server/src/transport/http/create-http-server.test.ts`. The cases that need use
 //! cases with stored state are in the conformance suite.
 
+use std::time::Duration;
+
 use fdash_application::ports::LogLevel;
 use fdash_contracts::API_VERSION;
 use fdash_json::Json;
@@ -219,4 +221,24 @@ async fn ends_when_it_is_asked_to_and_closes_waiting_connections() {
     server.stop();
     assert!(waiting.is_closed().await);
     assert!(server.ended().await);
+}
+
+#[tokio::test]
+async fn closes_a_connection_that_waits_for_too_long() {
+    let limit = Duration::from_millis(100);
+    let long = Duration::from_secs(3600);
+    for (headers_timeout, keep_alive_timeout, answered) in [(limit, long, 0), (long, limit, 1)] {
+        let server = TestServer::start(HttpOptions {
+            headers_timeout,
+            keep_alive_timeout,
+            ..HttpOptions::default()
+        })
+        .await;
+        let mut waiting = server.connect().await;
+        for _ in 0..answered {
+            let health = request("GET", "/api/v1/health", &[], "");
+            assert_eq!(waiting.send(&health).await.status, 200);
+        }
+        assert!(waiting.is_closed().await);
+    }
 }
