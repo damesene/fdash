@@ -155,15 +155,16 @@ proposes it, because the routes of the core make only one kind of plan each.
 
 What the cases prove about real plugin processes:
 
-| Cases                | What they prove                                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------------- |
-| `intruder`           | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox |
-| `plugin-isolation`   | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)               |
-| `builtin-renditions` | The shipped renditions plugin; worker threads for it alone, and only while its package is unchanged     |
-| `plugin-package`     | The template with the packed SDK, built as an author does, installed over the API, run and removed      |
-| `bundled-host`       | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                          |
-| `movie-organizer`    | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job |
-| `plugin-pages`       | A page's files, reading one file with a token, refused tokens; the columns a plugin computes            |
+| Cases                | What they prove                                                                                                                                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `intruder`           | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
+| `plugin-tasks`       | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds)                                                                                        |
+| `plugin-isolation`   | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
+| `builtin-renditions` | The shipped renditions plugin; worker threads for it alone, and only while its package is unchanged                                                                                                      |
+| `plugin-package`     | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
+| `bundled-host`       | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                                                                                                                           |
+| `movie-organizer`    | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
+| `plugin-pages`       | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
 
 A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe
 without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.

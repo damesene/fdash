@@ -118,6 +118,9 @@ that is not in this list is a bug.
     removes the folder around the new one, without a loss; Rust leaves that folder and goes on. (When the rename was
     reported before the job was killed, Rust ends with that error too.) The Node core
     is not changed, because it is to be removed.
+25. **WebAssembly plugins run in wasmtime** (ADR-0042), in a process of the server's own executable, not in Node. They
+    are compiled once per start of the server in a further process, so a job may wait for that before it starts, and it
+    fails when its plugin does not compile. `plugins.maxWasmMegabytes` limits the memory of a plugin.
 
 ## Alternatives considered
 
