@@ -1,0 +1,71 @@
+//! Counterpart of `callExport` in `packages/adapters-node/src/plugins/fork-plugin-host-pool.ts`.
+
+use std::time::Duration;
+
+use fdash_application::ports::{PluginGuestAnswer, PluginGuestCall};
+use fdash_contracts::plugin_runtime::{
+    Activation, ColumnsComputeParams, CommandsInvokeParams, LifecycleActivateParams,
+};
+use fdash_domain::{DomainError, UserIdentity};
+
+use super::mapping::{from_runtime_action, to_runtime_column_entry, to_runtime_command_request};
+use super::plugin_process::PluginProcess;
+
+impl PluginProcess {
+    /// Makes a call of the core and maps its answer.
+    pub(super) async fn answer(
+        &self,
+        call: PluginGuestCall,
+        caller: &UserIdentity,
+        limit: Duration,
+    ) -> Result<PluginGuestAnswer, DomainError> {
+        Ok(match call {
+            PluginGuestCall::Activate(activate) => {
+                let event = activate.event.into();
+                let activation = Activation { event };
+                self.notify(LifecycleActivateParams { activation }, limit)
+                    .await?;
+                PluginGuestAnswer::Activate(())
+            }
+            PluginGuestCall::InvokeCommand(invoke) => {
+                let request = to_runtime_command_request(&invoke.command_id, invoke.context);
+                let params = |call| CommandsInvokeParams { call, request };
+                let action = self.call(caller, Some(limit), params).await?;
+                PluginGuestAnswer::InvokeCommand(from_runtime_action(action, self.plugin_id())?)
+            }
+            PluginGuestCall::ComputeColumn(compute) => {
+                let params = |call| ColumnsComputeParams {
+                    call,
+                    column_id: compute.column_id.into(),
+                    entries: compute
+                        .entries
+                        .iter()
+                        .map(to_runtime_column_entry)
+                        .collect(),
+                };
+                let values = self.call(caller, Some(limit), params).await?;
+                PluginGuestAnswer::ComputeColumn(values)
+            }
+            PluginGuestCall::OpenMount(open) => {
+                self.open_mount(open, caller, limit).await?;
+                PluginGuestAnswer::OpenMount(())
+            }
+            PluginGuestCall::StatMount(stat) => {
+                PluginGuestAnswer::StatMount(self.stat_mount(&stat, caller, limit).await?)
+            }
+            PluginGuestCall::ListMount(list) => {
+                PluginGuestAnswer::ListMount(self.list_mount(list, caller, limit).await?)
+            }
+            PluginGuestCall::ReadMount(read) => {
+                PluginGuestAnswer::ReadMount(self.read_mount(read, caller, limit).await?)
+            }
+            PluginGuestCall::CloseMount(close) => {
+                self.close_mount(&close, caller, limit).await;
+                PluginGuestAnswer::CloseMount(())
+            }
+            PluginGuestCall::Render(render) => {
+                PluginGuestAnswer::Render(self.render(render, caller, limit).await?)
+            }
+        })
+    }
+}

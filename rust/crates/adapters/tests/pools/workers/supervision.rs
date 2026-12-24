@@ -15,9 +15,8 @@ use fdash_domain::{
 };
 use fdash_json::Json;
 
-use super::harness::{
-    PARTIAL, Setup, advance, assert_event, plan_job, ready, request, seconds, settle,
-};
+use super::harness::{PARTIAL, Setup, plan_job, request};
+use crate::fake_process::{advance, assert_event, ready, seconds, settle};
 
 const DONE: &str = r#"{"type":"stepsDone","steps":[{"seq":1,"operationIndex":0,"ref":"0:a","status":"done","bytes":1}]}"#;
 

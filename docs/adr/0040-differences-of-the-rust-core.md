@@ -61,6 +61,8 @@ that is not in this list is a bug.
     group can only be signalled by its number, so a tiny gap between the last look and the signal stays.
 11. **A child process has no console on Windows**, not even a hidden one, which Node makes for the child of a
     process that has none itself.
+12. **A plugin learns of every call that nobody waits for any more** (`$/cancel`), whatever ended the
+    wait. Node tells it only when an ordinary call runs out of time. No plugin has to react.
 
 ## Alternatives considered
 

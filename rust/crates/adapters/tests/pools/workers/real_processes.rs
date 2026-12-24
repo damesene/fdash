@@ -16,7 +16,8 @@ use fdash_contracts::WORKER_PROTOCOL_VERSION;
 use fdash_domain::JobId;
 use fdash_os::process::resident_bytes;
 
-use super::harness::{assert_event, copy, media, options, plan_job, request};
+use super::harness::{copy, media, options, plan_job, request};
+use crate::fake_process::assert_event;
 
 /// Longer than any case takes, also on a busy machine.
 const LIMIT: Duration = Duration::from_secs(60);

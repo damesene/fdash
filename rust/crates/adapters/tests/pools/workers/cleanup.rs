@@ -1,6 +1,7 @@
 //! The start of the server: leftover workers, and the worker that removes partial files.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use fdash_application::ports::{
     ExitStatus, KillSignal, LeftFiles, WorkerEvent, WorkerExitReason, WorkerPool as _, WorkerResult,
@@ -9,7 +10,8 @@ use fdash_application::testing::test_path;
 use fdash_domain::JobPhase;
 use fdash_json::Json;
 
-use super::harness::{FakeProcess, Setup, advance, assert_event, request, seconds, settle};
+use super::harness::{Setup, request};
+use crate::fake_process::{FakeProcess, advance, assert_event, seconds, settle};
 
 /// A pool that cleans up after `job-1`, and the process that does it.
 async fn cleaning() -> (Setup, Arc<FakeProcess>) {
@@ -153,7 +155,7 @@ async fn a_job_killed_while_it_waits_ends_once_and_without_a_worker() {
 #[tokio::test(start_paused = true)]
 async fn a_cleanup_that_takes_too_long_is_given_up_and_the_waiting_job_starts() {
     let (setup, cleaner) = cleaning().await;
-    *cleaner.stuck.lock().expect("no other test uses it") = true;
+    cleaner.stuck.store(true, Ordering::SeqCst);
     let started = setup
         .pool
         .start(request(&setup.job))
