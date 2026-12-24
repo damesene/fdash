@@ -12,7 +12,7 @@ use fdash_json::WireText;
 use super::paths::{from_runtime_path, from_runtime_paths, from_runtime_segment};
 
 /// A plan a plugin proposed; its operations run as `plugin_id`. Paths are checked by the domain rules.
-pub(crate) fn from_runtime_plan(
+pub fn from_runtime_plan(
     plan: plugin_runtime::Plan,
     plugin_id: &str,
 ) -> Result<PluginPlanDraft, DomainError> {
@@ -25,7 +25,7 @@ pub(crate) fn from_runtime_plan(
     })
 }
 
-pub(crate) fn from_runtime_policy(policy: plugin_runtime::ConflictPolicy) -> ConflictPolicy {
+pub(super) fn from_runtime_policy(policy: plugin_runtime::ConflictPolicy) -> ConflictPolicy {
     match policy {
         plugin_runtime::ConflictPolicy::Ask => ConflictPolicy::Ask,
         plugin_runtime::ConflictPolicy::Overwrite => ConflictPolicy::Overwrite,

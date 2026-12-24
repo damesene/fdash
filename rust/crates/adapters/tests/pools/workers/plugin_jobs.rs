@@ -18,7 +18,8 @@ use fdash_domain::{
 };
 use fdash_json::Json;
 
-use super::harness::{Setup, assert_event, new_job, request, settle};
+use super::harness::{Setup, new_job, request};
+use crate::fake_process::{assert_event, settle};
 
 #[derive(Debug, Default, Clone)]
 struct Store(Recording<(PluginStoreCaller, PluginStoreRequest)>);

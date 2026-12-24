@@ -10,7 +10,8 @@ use fdash_application::ports::{
 use fdash_application::testing::InMemoryVfs;
 use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, VfsPath};
 
-use super::harness::{PARTIAL, Setup, advance, assert_event, media, seconds, settle};
+use super::harness::{PARTIAL, Setup, media};
+use crate::fake_process::{advance, assert_event, seconds, settle};
 
 #[tokio::test(start_paused = true)]
 async fn a_stop_asks_first_then_kills_and_waits_for_the_exit() {

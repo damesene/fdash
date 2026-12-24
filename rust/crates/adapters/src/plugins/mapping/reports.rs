@@ -9,10 +9,7 @@ use super::errors::plugin_error;
 
 /// A report a task returned. `rows` is free JSON in the interface: each row must be an object with
 /// scalar cells; cells of unknown columns are dropped.
-pub(crate) fn from_runtime_report(
-    report: Report,
-    plugin_id: &str,
-) -> Result<ReportTable, DomainError> {
+pub fn from_runtime_report(report: Report, plugin_id: &str) -> Result<ReportTable, DomainError> {
     let Json::List(rows) = report.rows else {
         return Err(plugin_error("A report's rows must be a list", plugin_id));
     };
