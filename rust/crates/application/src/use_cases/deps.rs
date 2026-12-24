@@ -10,8 +10,8 @@ use crate::plugins::{PluginAdmin, PluginHosts};
 use crate::ports::{
     AccessPolicy, Clock, DownloadScheduler, EventPublisher, IdGenerator, JobRepository,
     JobScheduler, Logger, PlanStore, PluginAssetReader, PluginPackageManager,
-    PluginSettingsRepository, RenditionCache, RootRegistry, UploadScheduler, UrlSigner,
-    UserDataKey, UserDataStore, UserSettingsRepository,
+    PluginSettingsRepository, RenditionCache, RootRegistry, TaskSpawner, UploadScheduler,
+    UrlSigner, UserDataKey, UserDataStore, UserSettingsRepository,
 };
 
 /// Everything the use cases need. They share one instance; each takes from it what it uses.
@@ -23,6 +23,8 @@ pub struct UseCaseDeps {
     pub events: Arc<dyn EventPublisher>,
     /// Warnings of the rendition cache and plugin failures.
     pub logger: Arc<dyn Logger>,
+    /// Runs what must end although who asked went away, such as a render that has begun.
+    pub tasks: Arc<dyn TaskSpawner>,
     pub limits: UseCaseLimits,
 
     pub roots: Arc<dyn RootRegistry>,
