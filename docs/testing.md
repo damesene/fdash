@@ -81,8 +81,8 @@ while another heavy run shares the machine. Timing tests always run one file at 
 
 `pnpm check:rust` (`tooling/rust/check.mjs`, the step `rust` of `pnpm check`) runs `cargo fmt --check`,
 clippy with every warning as an error, `cargo test`, and `fdash-application` alone (without tokio's
-runtime). After a pass it stores a hash of its inputs and answers at once until one changes; without
-cargo it says that it checked nothing. CI runs it on Linux and Windows with `--always`. The rules
+runtime). After a pass it stores a hash of its inputs and answers at once until one changes. Without
+cargo it fails and says how to get it. CI runs it on Linux and Windows with `--always`. The rules
 that need no compiler are in `tooling/architecture/src/rust-workspace.ts` and run in the unit suite.
 
 Unit tests stand in the file they test, in `#[cfg(test)] mod tests`. What both cores must agree on is

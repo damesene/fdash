@@ -1,9 +1,9 @@
 // `pnpm check:rust` and the step `rust` of `pnpm check`: format, lints and tests of the Rust workspace
 // (AGENTS.md "Rust core"). A pass stores a hash of everything the result depends on, so a run with the
-// same inputs answers at once and work on TypeScript does not wait for Rust. Without cargo it says so
-// and passes, because only work on the Rust core needs it.
+// same inputs answers at once and work on TypeScript does not wait for Rust. Without cargo it fails:
+// the core of fdash is written in Rust, and a check that skips it proves nothing.
 //
-// `--always` (CI): cargo must be there and the stored hash is ignored.
+// `--always` (CI): the stored hash is ignored.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -33,6 +33,11 @@ const COMMANDS = [
   // Alone it has only its own features of tokio (`sync`): `tokio::spawn` or `tokio::fs` fails here.
   ["check", "--package", "fdash-application", "--locked", "--quiet"],
 ];
+
+const NO_CARGO = `cargo was not found, so the Rust core cannot be checked.
+Install Rust (https://rustup.rs) in the version of \`rust-version\` in rust/Cargo.toml or a newer one,
+make sure that cargo is in the PATH, and run the check again.
+`;
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const workspace = join(root, "rust");
@@ -90,8 +95,8 @@ function runAll() {
 function main() {
   const version = cargoVersion();
   if (version === undefined) {
-    process.stdout.write("cargo was not found: the Rust workspace was NOT checked (CI checks it)\n");
-    return always ? 1 : 0;
+    process.stderr.write(NO_CARGO);
+    return 1;
   }
   const hash = inputHash(version);
   if (!always && hash !== undefined && readOptional(passFile)?.toString("utf8") === hash) {
