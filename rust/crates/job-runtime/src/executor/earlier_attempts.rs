@@ -23,7 +23,7 @@ impl<'a> ExecutionState<'a> {
     /// taken for the end of a step.
     pub(super) fn ended_before(&self, step_ref: &StepRef) -> Option<Ended> {
         match self.recorded(step_ref)? {
-            RecordedOutcome::Done => Some(Ended::Done),
+            RecordedOutcome::Done { .. } => Some(Ended::Done),
             RecordedOutcome::Skipped => Some(Ended::Skipped),
             RecordedOutcome::Started { .. } => None,
         }
@@ -33,7 +33,7 @@ impl<'a> ExecutionState<'a> {
     pub(super) fn begun_before(&self, step_ref: &StepRef) -> Option<Begun<'a>> {
         match self.recorded(step_ref)? {
             RecordedOutcome::Started { target, intent } => Some(Begun { target, intent }),
-            RecordedOutcome::Done | RecordedOutcome::Skipped => None,
+            RecordedOutcome::Done { .. } | RecordedOutcome::Skipped => None,
         }
     }
 

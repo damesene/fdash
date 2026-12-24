@@ -7,7 +7,7 @@ use fdash_domain::{DomainError, JobId, RecordedStep};
 
 use crate::ports::{JobRepository, RecordedStepPage, RecordedStepPageRequest, RecordedStepSource};
 
-/// Steps read per page where the core walks all recorded steps of a job itself (a retry).
+/// Steps read per page where the core walks the recorded steps of a job itself (a retry).
 const WALK_PAGE_SIZE: usize = 1000;
 
 /// The stored steps of a job, read page by page when a worker asks (F-07).
@@ -27,16 +27,20 @@ impl RecordedStepSource for StoredSteps {
     }
 }
 
-/// Visits every recorded step of a job, one page at a time, so they are never all in memory at once.
-pub(crate) async fn for_each_recorded_step(
+/// Visits what is recorded of the whole operations of a job, not of the items in them, one page at a
+/// time.
+pub(crate) async fn for_each_recorded_operation(
     jobs: &dyn JobRepository,
     job_id: &JobId,
     mut visit: impl FnMut(RecordedStep) + Send,
 ) -> Result<(), DomainError> {
     let mut after = None;
     loop {
-        let limit = WALK_PAGE_SIZE;
-        let page = RecordedStepPageRequest { after, limit };
+        let page = RecordedStepPageRequest {
+            whole_operations: true,
+            after,
+            limit: WALK_PAGE_SIZE,
+        };
         let RecordedStepPage { steps, more } = jobs.recorded_steps(job_id, page).await?;
         after = steps.last().map(|step| step.step_ref.clone());
         steps.into_iter().for_each(&mut visit);

@@ -91,6 +91,7 @@ fn passes_recorded_steps_to_a_resumed_job_and_discards_an_interrupted_one_on_can
     assert_eq!((resumed.status, resumed.attempt), (JobStatus::Running, 2));
     let worker = test.worker(&interrupted);
     let page = worker.request.recorded_steps.page(RecordedStepPageRequest {
+        whole_operations: false,
         after: None,
         limit: 10,
     });

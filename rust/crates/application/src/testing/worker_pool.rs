@@ -5,14 +5,16 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use fdash_domain::{DomainError, DomainErrorCode, Job, JobId};
+use futures_util::FutureExt as _;
+use futures_util::future::{BoxFuture, pending, ready};
 use tokio::sync::mpsc;
 
 use super::Recording;
 use super::recording::lock;
 use crate::JobAnswer;
 use crate::ports::{
-    ExitStatus, LeftFiles, StartedWorker, WorkerEvent, WorkerExitReason, WorkerHandle, WorkerPool,
-    WorkerStartRequest,
+    ExitStatus, LeftFiles, OrphanCleanup, StartedWorker, WorkerEvent, WorkerExitReason,
+    WorkerHandle, WorkerPool, WorkerStartRequest,
 };
 
 /// A worker started by [`FakeWorkerPool`]; the test drives it by emitting events.
@@ -90,11 +92,37 @@ impl WorkerHandle for FakeWorker {
     }
 }
 
+/// How the searches for temporary files end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FakeSearch {
+    #[default]
+    Complete,
+    /// Without having looked everywhere.
+    CutOff,
+    /// Not in this run.
+    Endless,
+}
+
+impl FakeSearch {
+    fn end(self) -> BoxFuture<'static, bool> {
+        match self {
+            Self::Complete => ready(true).boxed(),
+            Self::CutOff => ready(false).boxed(),
+            Self::Endless => pending().boxed(),
+        }
+    }
+}
+
 /// Starts fake workers instead of processes.
 #[derive(Debug, Default)]
 pub struct FakeWorkerPool {
     pub workers: Recording<Arc<FakeWorker>>,
     pub orphan_cleanups: Recording<Vec<Job>>,
+    /// What `search_again` was asked.
+    pub second_searches: Recording<Vec<Job>>,
+    pub searches_end: Mutex<FakeSearch>,
+    /// Jobs whose folders do not answer a second search.
+    pub unreachable: Recording<JobId>,
     pub left_cleanups: Recording<Vec<LeftFiles>>,
     /// Set while the disk still hangs, so that `remove_left_files` does not succeed.
     pub disk_hangs: AtomicBool,
@@ -103,6 +131,10 @@ pub struct FakeWorkerPool {
 }
 
 impl FakeWorkerPool {
+    pub fn end_searches(&self, how: FakeSearch) {
+        *lock(&self.searches_end) = how;
+    }
+
     /// The first worker started for the job.
     pub fn worker_for(&self, job_id: &JobId) -> Option<Arc<FakeWorker>> {
         let mut workers = self.workers.all().into_iter();
@@ -133,12 +165,25 @@ impl WorkerPool for FakeWorkerPool {
         Ok(StartedWorker { handle, events })
     }
 
-    async fn cleanup_orphans(&self, jobs: &[Job]) {
+    async fn cleanup_orphans(&self, jobs: &[Job]) -> OrphanCleanup {
         self.orphan_cleanups.push(jobs.to_vec());
+        let searched = lock(&self.searches_end).end();
+        OrphanCleanup { searched }
     }
 
-    async fn remove_left_files(&self, left: &[LeftFiles]) -> bool {
+    async fn search_again(&self, jobs: &[Job]) -> Vec<JobId> {
+        self.second_searches.push(jobs.to_vec());
+        let searched = lock(&self.searches_end).end();
+        if !searched.await {
+            return Vec::new();
+        }
+        let unreachable = self.unreachable.all();
+        let ids = jobs.iter().map(|job| job.id.clone());
+        ids.filter(|id| !unreachable.contains(id)).collect()
+    }
+
+    fn remove_left_files(&self, left: &[LeftFiles]) -> BoxFuture<'static, bool> {
         self.left_cleanups.push(left.to_vec());
-        !self.disk_hangs.load(Ordering::SeqCst)
+        ready(!self.disk_hangs.load(Ordering::SeqCst)).boxed()
     }
 }

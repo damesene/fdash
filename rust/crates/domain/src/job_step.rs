@@ -44,6 +44,12 @@ impl StepRef {
         Some((index.parse().ok()?, relative))
     }
 
+    /// Whether it names a whole operation (`<index>:`), not an item in it.
+    pub fn is_whole_operation(&self) -> bool {
+        self.parts()
+            .is_some_and(|(_, relative)| relative.is_empty())
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }

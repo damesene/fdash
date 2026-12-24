@@ -65,7 +65,7 @@ pub use job_label::{
     JobLabel, JobLabelItems, MAX_LABEL_NAMES, draft_label, label_items, plan_label,
 };
 pub use job_retry::{
-    build_retry_plan, carried_steps, check_retryable, mark_retried, retry_conflict_policy,
+    build_retry_plan, check_retryable, mark_retried, remaining_plan, retry_conflict_policy,
 };
 pub use job_state_machine::transition_job;
 pub use job_step::{JobStep, JobStepStatus, StepRef};
@@ -99,7 +99,7 @@ pub use rendition_size_policy::{
 pub use root::{Root, RootCapabilities};
 pub use semver::{SemanticVersion, VersionRange, satisfies_range};
 pub use step_intent::{
-    BegunStep, IntendedStep, ItemMark, RecordedOutcome, RecordedStep, StepIntent,
+    IntendedStep, ItemMark, RecordedOutcome, RecordedStep, StepIntent, ended_outcome,
 };
 pub use upload_job::{
     MAX_UPLOAD_ITEMS, UploadConflictPolicy, UploadFileSpec, UploadInterruption, UploadRun,

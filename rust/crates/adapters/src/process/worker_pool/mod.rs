@@ -20,11 +20,14 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use fdash_application::ports::{
-    LeftFiles, ProcessSpec, StartedProcess, StartedWorker, WorkerPool, WorkerStartRequest,
+    LeftFiles, OrphanCleanup, ProcessSpec, StartedProcess, StartedWorker, WorkerPool,
+    WorkerStartRequest,
 };
 use fdash_contracts::WorkerRoot;
 use fdash_domain::{DomainError, Job, JobId, RootId, VfsPath};
 use fdash_json::Json;
+use futures_util::FutureExt as _;
+use futures_util::future::BoxFuture;
 use tokio::task::JoinHandle;
 
 pub use options::{
@@ -66,33 +69,6 @@ impl ProcessWorkerPool {
     /// Returns when the cleanup workers have ended (for tests and an orderly shutdown).
     pub async fn cleanup_done(&self) {
         Gate::all_opened(self.cleanups.all_gates()).await;
-    }
-
-    /// Searches once more for partial files of jobs whose search did not end, now without a limit on
-    /// the entries it looks at. One worker for all jobs that use the same roots. Answers the jobs of
-    /// which it looked everywhere and removed all it found.
-    pub async fn search_again(&self, jobs: &[Job]) -> Vec<JobId> {
-        let mut work = search_of(jobs);
-        for work in &mut work {
-            work.unbounded = true;
-        }
-        let groups = grouped_by_roots(work, |root| self.is_configured(root));
-        // All of them run before the first is waited for.
-        let searches: Vec<_> = (0..)
-            .zip(groups)
-            .map(|(index, work): (u32, _)| {
-                let search = self.remove_partials(&format!("cleanup-again-{index}"), &work);
-                (work, search)
-            })
-            .collect();
-        let mut unfinished = HashSet::new();
-        for (work, search) in searches {
-            if !ended_well(search).await {
-                unfinished.extend(work.into_iter().map(|work| work.job_id));
-            }
-        }
-        let ids = jobs.iter().map(|job| job.id.clone());
-        ids.filter(|id| !unfinished.contains(id)).collect()
     }
 
     /// Removes partial files in a cleanup worker, whether or not somebody waits for the answer, which
@@ -161,22 +137,47 @@ impl WorkerPool for ProcessWorkerPool {
         Ok(started)
     }
 
-    async fn cleanup_orphans(&self, jobs: &[Job]) {
-        if jobs.is_empty() {
-            return;
-        }
-        if let Some(orphans) = &self.options.orphans {
+    async fn cleanup_orphans(&self, jobs: &[Job]) -> OrphanCleanup {
+        if let Some(orphans) = self.options.orphans.as_ref().filter(|_| !jobs.is_empty()) {
             let ids = jobs.iter().map(|job| job.id.clone()).collect();
             for pid in orphans.kill_workers(ids).await {
                 let message = "Killed a worker left over from a previous run";
                 self.options.logger.warn(message, [("pid", pid.into())]);
             }
         }
-        drop(self.remove_partials("cleanup", &search_of(jobs)));
+        let search = self.remove_partials("cleanup", &search_of(jobs));
+        OrphanCleanup {
+            searched: ended_well(search).boxed(),
+        }
+    }
+
+    /// One worker for all jobs that use the same roots, so a disk that hangs stops no other search.
+    async fn search_again(&self, jobs: &[Job]) -> Vec<JobId> {
+        let mut work = search_of(jobs);
+        for work in &mut work {
+            work.unbounded = true;
+        }
+        let groups = grouped_by_roots(work, |root| self.is_configured(root));
+        // All of them run before the first is waited for.
+        let searches: Vec<_> = (0..)
+            .zip(groups)
+            .map(|(index, work): (u32, _)| {
+                let search = self.remove_partials(&format!("cleanup-again-{index}"), &work);
+                (work, search)
+            })
+            .collect();
+        let mut unfinished = HashSet::new();
+        for (work, search) in searches {
+            if !ended_well(search).await {
+                unfinished.extend(work.into_iter().map(|work| work.job_id));
+            }
+        }
+        let ids = jobs.iter().map(|job| job.id.clone());
+        ids.filter(|id| !unfinished.contains(id)).collect()
     }
 
     /// In a worker of its own, so a disk that still hangs holds up no other resumed job.
-    async fn remove_left_files(&self, left: &[LeftFiles]) -> bool {
+    fn remove_left_files(&self, left: &[LeftFiles]) -> BoxFuture<'static, bool> {
         let mut unreachable = Vec::new();
         let mut work = Vec::new();
         for left in left {
@@ -200,6 +201,6 @@ impl WorkerPool for ProcessWorkerPool {
             let files = ("files", Json::List(unreachable));
             self.options.logger.warn(message, [files]);
         }
-        ended_well(self.remove_partials("cleanup-left", &work)).await
+        ended_well(self.remove_partials("cleanup-left", &work)).boxed()
     }
 }

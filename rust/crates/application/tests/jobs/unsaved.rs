@@ -99,13 +99,13 @@ fn a_retry_that_cannot_be_saved_leaves_the_failed_job_as_it_was() {
     test.seed(&[&failed]);
     test.store.refuse_saves_of(|job| job.id.as_str() == "j2");
     let retry = copying("j2");
-    let refused = test.run(test.coordinator.retry(&failed.id, retry.clone(), &[]));
+    let refused = test.run(test.coordinator.retry(&failed.id, retry.clone()));
     assert_eq!(code(refused), DomainErrorCode::IoError);
     assert_eq!(test.stored(&failed).retried_as, None);
     test.store.save_again();
-    let retried = test.run(test.coordinator.retry(&failed.id, retry.clone(), &[]));
+    let retried = test.run(test.coordinator.retry(&failed.id, retry.clone()));
     assert_eq!(retried.unwrap().status, JobStatus::Running);
     assert_eq!(test.stored(&failed).retried_as, Some(retry.id.clone()));
-    let twice = test.run(test.coordinator.retry(&failed.id, copying("j3"), &[]));
+    let twice = test.run(test.coordinator.retry(&failed.id, copying("j3")));
     assert_eq!(code(twice), DomainErrorCode::Conflict);
 }

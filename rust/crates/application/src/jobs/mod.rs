@@ -11,6 +11,7 @@ mod job_saver;
 mod job_stops;
 mod maintenance;
 mod plugin_steps;
+mod prepared_retries;
 mod recorded_steps;
 mod running_job;
 mod state;
@@ -22,5 +23,5 @@ pub use job_coordinator::{JobCoordinator, JobCoordinatorDeps, JobCoordinatorLimi
 pub use job_rules::FAST_LANE_MAX_OPERATIONS;
 pub use maintenance::{Maintenance, MaintenanceReport, UPLOAD_IDLE_MS};
 pub use recorded_steps::StoredSteps;
-pub(crate) use recorded_steps::for_each_recorded_step;
+pub(crate) use recorded_steps::for_each_recorded_operation;
 pub use upload_jobs::UPLOAD_PROGRESS_INTERVAL_MS;

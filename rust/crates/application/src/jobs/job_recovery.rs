@@ -19,6 +19,7 @@ impl Coordination {
     /// that failed jobs had to leave, and the stored queued jobs that can run are queued in the order
     /// they were created; the others fail with the reason.
     pub(super) async fn recover(self: &Arc<Self>) -> Result<(), DomainError> {
+        self.settle_prepared_retries().await?;
         let active = [
             JobStatus::Running,
             JobStatus::Cancelling,
@@ -28,7 +29,7 @@ impl Coordination {
         for job in self.stored(&active).await? {
             interrupted.extend(self.interrupt_stored(&job).await);
         }
-        self.deps.pool.cleanup_orphans(&interrupted).await;
+        drop(self.deps.pool.cleanup_orphans(&interrupted).await);
         let cleanup = Arc::clone(self).remove_left_files();
         self.deps.tasks.spawn(cleanup.boxed());
         let mut queued = self.stored(&[JobStatus::Queued]).await?;

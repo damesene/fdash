@@ -19,7 +19,11 @@ use crate::job_database::{JobDatabase, byte_name, id, name, owned_job, path, pla
 use crate::run;
 
 fn first_page(limit: usize) -> RecordedStepPageRequest {
-    RecordedStepPageRequest { after: None, limit }
+    RecordedStepPageRequest {
+        whole_operations: false,
+        after: None,
+        limit,
+    }
 }
 
 fn step(seq: u64, file: &str, status: JobStepStatus) -> JobStep {
@@ -32,6 +36,28 @@ fn step(seq: u64, file: &str, status: JobStepStatus) -> JobStep {
         status,
         bytes: 10,
         error_code: None,
+    }
+}
+
+/// The step of the whole operation `index`, about to begin.
+fn intended(index: usize) -> IntendedStep {
+    IntendedStep {
+        operation_index: index,
+        step_ref: StepRef::new(index, &[]),
+        source: path(&format!("/media/{index}")),
+        target: path(&format!("/media/out/{index}")),
+        intent: StepIntent {
+            source: ItemMark {
+                kind: EntryKind::File,
+                size: Some(1),
+                mtime_ms: 5,
+                identity: None,
+                born: None,
+            },
+            lookalike: false,
+            emptied: false,
+            copied: false,
+        },
     }
 }
 
@@ -217,24 +243,6 @@ fn a_retry_gets_every_step_a_resume_would_read() {
         let db = JobDatabase::new();
         let (from, to) = (id("j1"), id("j2"));
         db.jobs.save(&plan_job("j1")).await.unwrap();
-        let intended = |index: usize| IntendedStep {
-            operation_index: index,
-            step_ref: StepRef::new(index, &[]),
-            source: path(&format!("/media/{index}")),
-            target: path(&format!("/media/out/{index}")),
-            intent: StepIntent {
-                source: ItemMark {
-                    kind: EntryKind::File,
-                    size: Some(1),
-                    mtime_ms: 5,
-                    identity: None,
-                    born: None,
-                },
-                lookalike: false,
-                emptied: false,
-                copied: false,
-            },
-        };
         let ended = |index: usize, status| JobStep {
             operation_index: index,
             step_ref: StepRef::new(index, &[]),
@@ -352,6 +360,7 @@ fn the_completed_steps_of_a_large_job_are_paged_by_their_ref() {
         let mut refs: Vec<StepRef> = Vec::new();
         loop {
             let request = RecordedStepPageRequest {
+                whole_operations: false,
                 after: refs.last().cloned(),
                 limit: 1000,
             };
@@ -391,12 +400,20 @@ fn steps_are_recorded_once_per_ref_and_the_completed_ones_are_given_to_a_resume(
             step_ref: StepRef::from_recorded(text.to_owned()),
             outcome,
         };
-        let a = recorded("0:a", RecordedOutcome::Done);
-        let b = recorded("0:b", RecordedOutcome::Done);
+        let done = RecordedOutcome::Done {
+            target: Some(path("/backup").child(&byte_name())),
+            intent: None,
+        };
+        let a = recorded("0:a", done.clone());
+        let b = recorded("0:b", done);
         let c = recorded("0:c", RecordedOutcome::Skipped);
         let page = async |after: Option<&RecordedStep>, limit| {
             let after = after.map(|step| step.step_ref.clone());
-            let request = RecordedStepPageRequest { after, limit };
+            let request = RecordedStepPageRequest {
+                whole_operations: false,
+                after,
+                limit,
+            };
             db.jobs.recorded_steps(&job, request).await.unwrap()
         };
         let expected = |steps: &[&RecordedStep], more| RecordedStepPage {
@@ -406,9 +423,25 @@ fn steps_are_recorded_once_per_ref_and_the_completed_ones_are_given_to_a_resume(
         assert_eq!(page(None, 10).await, expected(&[&a, &b, &c], false));
         assert_eq!(page(None, 2).await, expected(&[&a, &b], true));
         assert_eq!(page(Some(&b), 2).await, expected(&[&c], false));
+        let whole = JobStep {
+            operation_index: 1,
+            step_ref: StepRef::new(1, &[]),
+            source: None,
+            target: None,
+            ..step(5, "x", JobStepStatus::Done)
+        };
+        let saved = slice::from_ref(&whole);
+        db.jobs.save_steps(&job, saved).await.unwrap();
+        let request = RecordedStepPageRequest {
+            whole_operations: true,
+            ..first_page(1)
+        };
+        let found = db.jobs.recorded_steps(&job, request).await.unwrap();
+        let one = recorded("1:", RecordedOutcome::DONE);
+        assert_eq!(found, expected(&[&one], false));
         let steps = db.jobs.steps(&job).await.unwrap();
         let [[_, b], [a, c]] = batches;
-        assert_eq!(steps, [b, a, c]);
+        assert_eq!(steps, [b, a, c, whole]);
     });
 }
 
@@ -507,8 +540,40 @@ fn what_a_step_was_about_to_do_is_kept_until_the_step_ends() {
             .save_steps(&job, slice::from_ref(&done))
             .await
             .unwrap();
-        assert_eq!(recorded().await, RecordedOutcome::Done);
+        assert!(recorded().await.is_done());
         assert_eq!(db.jobs.steps(&job).await.unwrap(), [done]);
+    });
+}
+
+#[test]
+fn a_done_step_keeps_what_it_was_about_to_do_only_when_it_had_no_source() {
+    run(async {
+        let db = JobDatabase::new();
+        let job = id("j1");
+        db.jobs.save(&plan_job("j1")).await.unwrap();
+        let begun = intended(0);
+        for (source, kept) in [
+            // Its result can be compared with nothing else later.
+            (None, Some(begun.intent.clone())),
+            (Some(begun.source.clone()), None),
+        ] {
+            let intents = slice::from_ref(&begun);
+            db.jobs.save_intents(&job, intents).await.unwrap();
+            let done = JobStep {
+                step_ref: begun.step_ref.clone(),
+                source,
+                target: Some(begun.target.clone()),
+                ..step(1, "x", JobStepStatus::Done)
+            };
+            db.jobs.save_steps(&job, &[done]).await.unwrap();
+            let page = db.jobs.recorded_steps(&job, first_page(10)).await.unwrap();
+            let [step] = <[_; 1]>::try_from(page.steps).unwrap();
+            let expected = RecordedOutcome::Done {
+                target: Some(begun.target.clone()),
+                intent: kept,
+            };
+            assert_eq!(step.outcome, expected);
+        }
     });
 }
 

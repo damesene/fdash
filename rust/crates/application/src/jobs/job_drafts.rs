@@ -5,12 +5,13 @@
 use std::sync::Arc;
 
 use fdash_domain::{
-    DomainError, DomainErrorCode, IntendedStep, Job, JobDraft, JobId, JobStatus, Plan,
-    consume_draft, mark_retried,
+    DomainError, DomainErrorCode, Job, JobDraft, JobId, JobStatus, Plan, consume_draft,
+    mark_retried,
 };
 
 use super::coordination::Coordination;
 use super::job_rules::{job_error, refused, refused_in_status};
+use super::prepared_retries::as_prepared;
 use crate::ports::DraftChange;
 
 impl Coordination {
@@ -53,14 +54,13 @@ impl Coordination {
         Ok(self.enqueue(queued).await)
     }
 
-    /// A failed job's retry (`JobScheduler::retry`): marks the failed job `retried_as`, then saves and
-    /// queues the new job with the steps it carries over; when the new job cannot be saved the mark is
-    /// taken back.
+    /// A failed job's retry (`JobScheduler::retry`): gives the new job the steps the failed one recorded,
+    /// marks the failed job `retried_as`, then queues the new one. When one of these fails, the new job
+    /// is removed and the failed one stays unmarked.
     pub(super) async fn retry(
         self: &Arc<Self>,
         failed_id: &JobId,
         retry: Job,
-        carried: &[IntendedStep],
     ) -> Result<Job, DomainError> {
         let failed = self.latest(failed_id).await?;
         let marked = mark_retried(&failed, retry.id.clone())?;
@@ -68,8 +68,14 @@ impl Coordination {
             return Err(refused("A retry must be a new queued job", &retry.id));
         }
         self.check_new(&retry.id).await?;
-        self.save(&marked).await?;
-        if let Err(error) = self.save_retry(&retry, carried).await {
+        // Not a job that can run before it has every step: a server stopped here must not start it.
+        self.deps.jobs.save(&as_prepared(retry.clone())).await?;
+        if let Err(error) = self.give_steps(&marked, &retry.id).await {
+            drop(self.deps.jobs.delete(&retry.id).await);
+            return Err(error);
+        }
+        if let Err(error) = self.save(&retry).await {
+            drop(self.deps.jobs.delete(&retry.id).await);
             // Saving logs its own failure; the first one is the answer.
             drop(self.save(&failed).await);
             return Err(error);
@@ -77,18 +83,11 @@ impl Coordination {
         Ok(self.enqueue(retry).await)
     }
 
-    async fn save_retry(&self, retry: &Job, carried: &[IntendedStep]) -> Result<(), DomainError> {
-        self.save(retry).await?;
-        if carried.is_empty() {
-            return Ok(());
-        }
-        let kept = self.deps.jobs.save_intents(&retry.id, carried).await;
-        if kept.is_err() {
-            // Without its steps the retry could not judge what the failed job began.
-            drop(self.deps.jobs.delete(&retry.id).await);
-            self.publish_removed(retry);
-        }
-        kept
+    /// The mark comes last: it tells a later start that the retry has every step.
+    async fn give_steps(&self, marked: &Job, retry_id: &JobId) -> Result<(), DomainError> {
+        let copied = self.deps.jobs.copy_recorded_steps(&marked.id, retry_id);
+        copied.await?;
+        self.save(marked).await
     }
 
     pub(super) async fn expire_drafts(&self, created_before: i64) -> Result<usize, DomainError> {

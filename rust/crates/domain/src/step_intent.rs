@@ -1,7 +1,7 @@
 //! Counterpart of `packages/domain/src/step-intent.ts`.
 
 use crate::entry::{Entry, EntryKind};
-use crate::job_step::StepRef;
+use crate::job_step::{JobStep, JobStepStatus, StepRef};
 use crate::vfs_path::VfsPath;
 
 /// What an item looked like at one moment, enough to recognise it later at another path.
@@ -48,37 +48,53 @@ pub struct IntendedStep {
 /// What earlier attempts of a job recorded about one step.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RecordedOutcome {
-    Done,
+    Done {
+        /// Where its result went (a delete has none).
+        target: Option<VfsPath>,
+        /// Only when the step had no source item its result could be compared with (an output of a
+        /// plugin, a written file).
+        intent: Option<StepIntent>,
+    },
     Skipped,
-    Started { target: VfsPath, intent: StepIntent },
+    Started {
+        target: VfsPath,
+        intent: StepIntent,
+    },
+}
+
+impl RecordedOutcome {
+    /// Done, with nothing known of its result.
+    pub const DONE: Self = Self::Done {
+        target: None,
+        intent: None,
+    };
+
+    pub fn is_done(&self) -> bool {
+        matches!(self, Self::Done { .. })
+    }
+}
+
+/// What stays recorded of a step that ended, `begun` as it was recorded before; `None` when nothing
+/// does. A failed step counts as begun, because it may have changed something.
+pub fn ended_outcome(step: &JobStep, begun: Option<&StepIntent>) -> Option<RecordedOutcome> {
+    let target = step.target.clone();
+    match step.status {
+        JobStepStatus::Skipped => Some(RecordedOutcome::Skipped),
+        JobStepStatus::Failed => Some(RecordedOutcome::Started {
+            target: target?,
+            intent: begun?.clone(),
+        }),
+        JobStepStatus::Done => Some(RecordedOutcome::Done {
+            target,
+            intent: begun.filter(|_| step.source.is_none()).cloned(),
+        }),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordedStep {
     pub step_ref: StepRef,
     pub outcome: RecordedOutcome,
-}
-
-/// A step the failed run recorded and did not end well: it did a part of it, all of it or nothing.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BegunStep {
-    pub step_ref: StepRef,
-    pub target: VfsPath,
-    pub intent: StepIntent,
-}
-
-impl RecordedStep {
-    /// The step when it was begun without a good end, `None` when it is done or skipped.
-    pub fn into_begun(self) -> Option<BegunStep> {
-        match self.outcome {
-            RecordedOutcome::Started { target, intent } => Some(BegunStep {
-                step_ref: self.step_ref,
-                target,
-                intent,
-            }),
-            RecordedOutcome::Done | RecordedOutcome::Skipped => None,
-        }
-    }
 }
 
 /// Modification times are equal within this: FAT keeps two seconds, and setting a time through

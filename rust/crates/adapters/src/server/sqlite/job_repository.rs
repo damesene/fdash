@@ -72,40 +72,6 @@ impl SqliteJobRepository {
         read.await.map_err(unusable)
     }
 
-    /// Each part is one transaction of a few dozen milliseconds; other requests run between them.
-    pub async fn copy_recorded_steps(&self, from: &JobId, to: &JobId) -> Result<(), DomainError> {
-        let mut after = Some(String::new());
-        while let Some(start) = after {
-            let (from, to) = (from.clone(), to.clone());
-            let copy = self
-                .database
-                .transaction(move |transaction| copy_steps_part(transaction, &from, &to, &start));
-            after = copy.await.map_err(unusable)?;
-        }
-        Ok(())
-    }
-
-    pub async fn mark_unsearched(&self, job_ids: &[JobId]) -> Result<(), DomainError> {
-        let job_ids = job_ids.to_vec();
-        let mark = self
-            .database
-            .transaction(move |transaction| mark_unsearched(transaction, &job_ids));
-        mark.await.map_err(unusable)
-    }
-
-    pub async fn unsearched_jobs(&self) -> Result<Vec<JobId>, DomainError> {
-        let read = self.database.run(|connection| read_unsearched(connection));
-        read.await.map_err(unusable)
-    }
-
-    pub async fn clear_unsearched(&self, job_ids: &[JobId]) -> Result<(), DomainError> {
-        let job_ids = job_ids.to_vec();
-        let clear = self
-            .database
-            .transaction(move |transaction| clear_unsearched(transaction, &job_ids));
-        clear.await.map_err(unusable)
-    }
-
     /// Log lines of a job, oldest first.
     pub async fn logs(&self, job_id: &JobId) -> Result<Vec<JobLogEntry>, DomainError> {
         let id = job_id.clone();
@@ -192,10 +158,15 @@ impl JobRepository for SqliteJobRepository {
         let job_id = job_id.clone();
         let limit = page.limit.max(1);
         let read = self.database.run(move |connection| {
-            let mut select = connection.prepare_cached(concat!(
-                "SELECT ref, status, target, intent_json FROM job_steps WHERE job_id = ?1 AND ",
-                recorded_step!(),
-                " AND ref > ?2 ORDER BY ref LIMIT ?3"
+            let whole = if page.whole_operations {
+                "AND ref = operation_index || ':'"
+            } else {
+                ""
+            };
+            let mut select = connection.prepare_cached(&format!(
+                "SELECT ref, status, target, intent_json FROM job_steps
+                 WHERE job_id = ?1 AND {} AND ref > ?2 {whole} ORDER BY ref LIMIT ?3",
+                recorded_step!()
             ))?;
             let after = page.after.as_ref().map_or("", |step_ref| step_ref.as_str());
             let more_than_page = integer(limit as u64).saturating_add(1);
@@ -209,6 +180,19 @@ impl JobRepository for SqliteJobRepository {
         let more = steps.len() > limit;
         steps.truncate(limit);
         Ok(RecordedStepPage { steps, more })
+    }
+
+    /// Each part is one transaction of a few dozen milliseconds; other requests run between them.
+    async fn copy_recorded_steps(&self, from: &JobId, to: &JobId) -> Result<(), DomainError> {
+        let mut after = Some(String::new());
+        while let Some(start) = after {
+            let (from, to) = (from.clone(), to.clone());
+            let copy = self
+                .database
+                .transaction(move |transaction| copy_steps_part(transaction, &from, &to, &start));
+            after = copy.await.map_err(unusable)?;
+        }
+        Ok(())
     }
 
     async fn append_logs(
@@ -284,6 +268,27 @@ impl JobRepository for SqliteJobRepository {
             .database
             .transaction(move |transaction| forget_left_files(transaction, &job_ids));
         forget.await.map_err(unusable)
+    }
+
+    async fn mark_unsearched(&self, job_ids: &[JobId]) -> Result<(), DomainError> {
+        let job_ids = job_ids.to_vec();
+        let mark = self
+            .database
+            .transaction(move |transaction| mark_unsearched(transaction, &job_ids));
+        mark.await.map_err(unusable)
+    }
+
+    async fn unsearched_jobs(&self) -> Result<Vec<JobId>, DomainError> {
+        let read = self.database.run(|connection| read_unsearched(connection));
+        read.await.map_err(unusable)
+    }
+
+    async fn clear_unsearched(&self, job_ids: &[JobId]) -> Result<(), DomainError> {
+        let job_ids = job_ids.to_vec();
+        let clear = self
+            .database
+            .transaction(move |transaction| clear_unsearched(transaction, &job_ids));
+        clear.await.map_err(unusable)
     }
 
     async fn delete(&self, id: &JobId) -> Result<(), DomainError> {

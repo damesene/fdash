@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use fdash_domain::{DomainError, IntendedStep, Job, JobId, Plan};
+use fdash_domain::{DomainError, Job, JobId, Plan};
 
 use crate::{JobAnswer, JobView};
 
@@ -46,16 +46,11 @@ pub trait JobScheduler: fmt::Debug + Send + Sync {
 
     /// Retries a failed job by a new one (owner decision 2026-12-21): marks the failed job with
     /// `retried_as` (domain `mark_retried`, published), then saves and queues `retry`, a new `Queued`
-    /// job, like `submit`. `carried` are the steps the failed job began (domain `carried_steps`), stored
-    /// as the retry's own before its worker starts, so it judges them like a resumed job.
+    /// job, like `submit`. The steps the failed job recorded become the retry's own before its worker
+    /// starts, so it goes on after them like a resumed job.
     /// `INVALID_TRANSITION` when the job is not failed, `CONFLICT` when it was retried already; nothing
     /// changes then.
-    async fn retry(
-        &self,
-        failed_id: &JobId,
-        retry: Job,
-        carried: &[IntendedStep],
-    ) -> Result<Job, DomainError>;
+    async fn retry(&self, failed_id: &JobId, retry: Job) -> Result<Job, DomainError>;
 
     /// Removes a finished, interrupted or draft job with its steps and logs, and announces it. A queued
     /// or active job must be cancelled first (`INVALID_TRANSITION`).

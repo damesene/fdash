@@ -71,9 +71,14 @@ async fn leftover_workers_are_killed_at_once_and_their_files_removed_by_a_worker
 
 #[tokio::test(start_paused = true)]
 async fn a_job_started_after_the_cleanup_does_not_wait() {
-    let (setup, cleaner) = cleaning().await;
-    cleaner.exit(ExitStatus::Code(0));
+    let setup = Setup::new();
+    let jobs = std::slice::from_ref(&setup.job);
+    let cleanup = setup.pool.cleanup_orphans(jobs).await;
     settle().await;
+    let cleaner = setup.launcher.processes.all().remove(0);
+    cleaner.say(r#"{"type":"result","status":"succeeded"}"#);
+    cleaner.exit(ExitStatus::Code(0));
+    assert!(cleanup.searched.await);
     let mut worker = setup.start();
     assert_eq!(setup.launcher.specs.len(), 2);
     assert!(worker.events().await.is_empty());
@@ -286,9 +291,14 @@ async fn a_cleanup_that_takes_too_long_is_given_up_and_the_waiting_job_starts() 
 
 #[tokio::test(start_paused = true)]
 async fn a_cleanup_worker_that_is_silent_or_breaks_the_protocol_is_killed() {
-    let (setup, cleaner) = cleaning().await;
+    let setup = Setup::new();
+    let jobs = std::slice::from_ref(&setup.job);
+    let cleanup = setup.pool.cleanup_orphans(jobs).await;
+    settle().await;
+    let cleaner = setup.launcher.processes.all().remove(0);
     advance(seconds(15)).await;
     assert_eq!(cleaner.signals.all(), [KillSignal::Kill]);
+    assert!(!cleanup.searched.await);
     setup.pool.cleanup_done().await;
 
     for message in [r#"{"type":"unknown"}"#, r#"{"type":"nextRecordedSteps"}"#] {
