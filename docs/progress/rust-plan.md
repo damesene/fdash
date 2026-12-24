@@ -349,7 +349,8 @@ In this order, each a commit that passes `pnpm check`:
    - `call` of `PluginHosts` is typed by the export (`ListMount` answers a listing), so no answer is cast.
 5. **Use case signatures:** the input, output and constructor of each use case in its final file, with
    a body that returns `UNSUPPORTED` (`not_ported`). A test compares the bodies still missing with two
-   lists, one for B and one for C (`application/tests/not_ported_lists/`); each package shortens its own.
+   lists, one for B and one for C; each package shortens its own. (Both are done; the lists and
+   `not_ported` are gone.)
    This lets D work beside B and C. All use cases share one `UseCaseDeps`; `testing::TestCore` fills it with
    fakes. `GetRoot` and `StatEntry` are ported and show the form.
 6. **`fdash-os`: starting a child and the link** on Linux and Windows, proven by a test against today's

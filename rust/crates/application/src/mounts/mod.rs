@@ -13,6 +13,7 @@ pub use mount_calls::{
     SOURCE_CHANGED_REASON,
 };
 pub use mount_table::{MountEntry, MountHolder, MountTable};
+pub(crate) use plugin_mount_factory::SourceFile;
 pub use plugin_mount_factory::{CloseChangedMount, PluginMountFactory, PluginMountFactoryDeps};
 pub use plugin_mount_provider::PluginMountProvider;
 pub use root_resolver::{RootResolver, RootResolverOptions};

@@ -13,5 +13,6 @@ mod plugins {
     pub(crate) mod setup;
     pub(crate) mod shutdown;
     pub(crate) mod store;
+    pub(crate) mod task_jobs;
     pub(crate) mod tasks;
 }
