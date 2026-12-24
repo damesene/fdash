@@ -95,10 +95,10 @@ struct Setup {
 impl Setup {
     fn new(compiler: Compiler) -> Self {
         let folder = TempDir::new().expect("a folder");
-        for (id, component) in [("a", "component a"), ("b", "component b")] {
+        for id in ["a", "b", "c"] {
             let package = folder.path().join(id).join("dist");
             fs::create_dir_all(&package).expect("a folder");
-            fs::write(package.join("server.wasm"), component).expect("a file");
+            fs::write(package.join("server.wasm"), format!("component {id}")).expect("a file");
         }
         let launcher = CompilerLauncher {
             launcher: FakeLauncher::default(),
@@ -430,4 +430,23 @@ async fn a_compile_goes_on_when_its_caller_goes_away() {
     until(|| setup.messages() == [DONE]).await;
     setup.compiled("a").await.expect("it is compiled");
     assert_eq!(setup.compiled_times(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_two_plugins_are_compiled_at_a_time() {
+    let setup = Setup::new(Compiler::Hangs);
+    let all = async {
+        tokio::join!(
+            setup.compiled("a"),
+            setup.compiled("b"),
+            setup.compiled("c")
+        )
+    };
+    tokio::pin!(all);
+    let minute = Duration::from_mins(1);
+    assert!(tokio::time::timeout(minute, &mut all).await.is_err());
+    assert_eq!(setup.compiled_times(), 2);
+    // The third has its turn when one ends.
+    all.await.2.expect_err("it hangs too");
+    assert_eq!(setup.compiled_times(), 3);
 }
