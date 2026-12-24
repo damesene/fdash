@@ -27,6 +27,14 @@ Part of the [architecture overview](../architecture.md).
   validation of every message (an invalid one kills the host as `protocolError`).
   `plugin-process-limits.process.test.ts` proves a host whose manifest lists hosts and a task's
   sandbox reach no listener, and that both end as crashed over the heap limit.
+  `intruder.conformance.ts` tries every known way to read, write, connect, start and signal from a real host
+  and a real sandbox, against both cores.
+  **Signals.** Node's permission model lets a process signal any other of the same user. So `takeSignals`
+  (`apps/plugin-host/src/signals.ts`) replaces `process.kill`, `process._kill` and `process._debugProcess`
+  for good before the plugin is loaded, also in the exports of `node:process`; the host keeps the original
+  only to end its own process, bound to a pid read before. This is hardening in the realm the plugin shares
+  with the host, no security boundary; `docs/plugins.md` ("What a plugin's process can do") names what is left.
+  A separate user, seccomp or namespaces are not used (decisions log, 2026-12-24).
   **Memory recycling** (ADR-0034 follow-up d): once no call or lease of a host runs, the
   coordinator reads `PluginHostPool.memoryUsage` (the host's resident set; adapters-node
   `processResidentBytes`: `/proc/<pid>/status` on Linux, `ps` on other POSIX systems,

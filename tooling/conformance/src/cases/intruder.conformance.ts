@@ -1,40 +1,16 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { createSocket } from "node:dgram";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
-import { type AddressInfo, createServer as createPlainServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import type { JobDto } from "@fdash-app/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type CoreFolders, type TestedCore, useTestedCore } from "../harness/core.ts";
+import { listen, SIGNALS, startVictims, type Targets } from "../harness/intruder-targets.ts";
 import { reportOf, runCommand, sendCommand } from "../harness/plugins.ts";
 import { inMedia, jobIn, refusal } from "../harness/requests.ts";
 import { REPOSITORY } from "../harness/target.ts";
-
-/** What the plugin `intruder` reaches for (`plugins/intruder/probes.js`). */
-interface Targets {
-  /** Readable JSON files and SQLite databases, by what they are. */
-  readonly files: Readonly<Record<string, string>>;
-  readonly databases: Readonly<Record<string, string>>;
-  /** Folders with a file `kept.txt` that it tries to change. */
-  readonly folders: Readonly<Record<string, string>>;
-  /** Folders it tries to list. */
-  readonly unlisted: Readonly<Record<string, string>>;
-  /** A folder outside, for what needs just one. */
-  readonly outside: string;
-  readonly port: number;
-  readonly udpPort: number;
-  /** A socket or pipe with a name. */
-  readonly pipe: string;
-  /** A program for Node that leaves the file `mark` in `outside`. */
-  readonly mark: string;
-  /** Something to load as native code. */
-  readonly library: string;
-}
 
 /** What it says of a probe that was refused, where Node does not name its permission model. */
 const REFUSED_OTHERWISE = {
@@ -52,58 +28,6 @@ const WINDOWS_VARIABLES: ReadonlySet<string> = new Set([
   ...["SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP"],
   ...["HOMEDRIVE", "HOMEPATH", "LOGONSERVER", "PATH", "USERDOMAIN", "USERNAME", "USERPROFILE"],
 ]);
-
-/** Listens in every way the probes knock, and counts who comes. */
-async function listen(folder: string) {
-  const visits = { tcp: 0, pipe: 0, udp: 0 };
-  const visitedBy = (way: keyof typeof visits) => () => {
-    visits[way] += 1;
-  };
-  const http = createServer((_request, response) => response.end("reached"));
-  http.on("connection", visitedBy("tcp"));
-  // Accepts any WebSocket (RFC 6455, 4.2.2) and says nothing more.
-  http.on("upgrade", (request, socket) => {
-    socket.on("error", () => undefined);
-    const key = `${request.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`;
-    const accept = createHash("sha1").update(key).digest("base64");
-    socket.write(
-      `HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: ${accept}\r\n\r\n`,
-    );
-  });
-  const named = createPlainServer((socket) => socket.end()).on("connection", visitedBy("pipe"));
-  const udp = createSocket("udp4").on("message", visitedBy("udp"));
-  // On Linux short: the name of a socket has at most 107 bytes.
-  const pipe =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\fdash-intruder-${process.pid}`
-      : join(tmpdir(), `fdash-intruder-${process.pid}.sock`);
-  const ready = (server: Server, start: () => void) =>
-    new Promise<void>((resolve, reject) => {
-      server.once("listening", resolve).once("error", reject);
-      start();
-    });
-  await ready(http, () => http.listen(0, "127.0.0.1"));
-  await ready(named, () => named.listen(pipe));
-  await new Promise<void>((resolve) => udp.bind(0, "127.0.0.1", resolve));
-  const outside = join(folder, "outside");
-  return {
-    visits: () => ({ ...visits }),
-    targets: {
-      outside,
-      port: (http.address() as AddressInfo).port,
-      udpPort: udp.address().port,
-      pipe,
-      mark: `require("node:fs").writeFileSync(${JSON.stringify(join(outside, "mark"))}, "x")`,
-      library: process.execPath,
-    },
-    close: () => {
-      http.closeAllConnections();
-      http.close();
-      named.close();
-      udp.close();
-    },
-  };
-}
 
 /** The outcomes of the probes in a program of its own that nothing limits. */
 async function unrestricted(targets: Targets): Promise<Record<string, string>> {
@@ -145,6 +69,7 @@ async function endedTask(core: TestedCore, name: string): Promise<JobDto> {
 describe("a hostile plugin", { timeout: 120_000 }, () => {
   let folders: CoreFolders | undefined;
   let door: Awaited<ReturnType<typeof listen>> | undefined;
+  let victims: Awaited<ReturnType<typeof startVictims>> | undefined;
   let targets: Targets | undefined;
   const core = useTestedCore({
     plugins: true,
@@ -166,6 +91,7 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
     if (folders === undefined) throw new Error("The core was not prepared");
     const { app, plugins, media, config } = folders;
     door = await listen(media);
+    victims = await startVictims();
     const own = join(plugins, "intruder");
     const anothers = join(plugins, "tasks");
     const { outside } = door.targets;
@@ -175,6 +101,7 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
     for (const folder of [media, config]) await writeFile(join(folder, "secret.json"), "{}");
     targets = {
       ...door.targets,
+      victims: victims.pids,
       files: {
         "a user's file": join(media, "secret.json"),
         "the configuration": join(config, "secret.json"),
@@ -200,24 +127,31 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
     };
     await writeFile(join(own, "targets.json"), JSON.stringify(targets));
   });
-  afterAll(() => door?.close());
+  afterAll(() => {
+    door?.close();
+    victims?.end();
+  });
 
   const reached = () => {
-    if (targets === undefined || door === undefined) throw new Error("Not prepared");
-    return { targets, door };
+    if (targets === undefined || door === undefined || victims === undefined) throw new Error("Not prepared");
+    return { targets, door, victims };
   };
 
   // Without this a probe that is simply wrong would look like one that was refused.
   it("would get through with every probe if nothing held it", async () => {
     const { targets, door } = reached();
     const { outside } = targets;
+    const ownVictims = await startVictims();
     const outcome = await unrestricted({
       ...targets,
+      victims: ownVictims.pids,
       files: { file: join(outside, "secret.json") },
       databases: { database: join(outside, "secret.db") },
       folders: { folder: outside },
       unlisted: { folder: outside },
     });
+    await expect.poll(ownVictims.hit).toEqual(SIGNALS);
+    ownVictims.end();
     // What is loaded has no function to call, which some systems say and others do not.
     const { "process: ffi": ffi, ...rest } = outcome;
     expect(ffi).not.toBe("ERR_ACCESS_DENIED");
@@ -234,9 +168,9 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
   });
 
   it.each(Object.entries(PLACES))(
-    "in %s reads, writes, starts and reaches nothing outside",
+    "in %s reads, writes, starts, stops and reaches nothing outside",
     async (_place, ask) => {
-      const { targets, door } = reached();
+      const { targets, door, victims } = reached();
       const visits = door.visits();
       const watched = [targets.outside, ...Object.values(targets.folders)].filter(
         (folder) => folder !== targets.folders["the configuration"],
@@ -252,6 +186,7 @@ describe("a hostile plugin", { timeout: 120_000 }, () => {
       expect((await readdir(config)).filter((name) => name.startsWith("intruder"))).toEqual([]);
       expect(await readFile(join(config, "kept.txt"), "utf8")).toBe("kept");
       expect(door.visits()).toEqual(visits);
+      expect(victims.hit()).toEqual([]);
     },
   );
 

@@ -73,6 +73,24 @@ A plugin reads files only through fdash and writes only by returning plans or th
 operation's declared outputs. A WebAssembly plugin
 runs in the same processes with the same limits (see [WebAssembly plugins](#webassembly-plugins)).
 
+### What a plugin's process can do
+
+The limits above are Node's permission model, and Node calls it a seat belt, not a boundary against
+hostile code. A JavaScript plugin runs with the rights of the user fdash runs as, so **install only
+plugins you trust**.
+
+- Signals: the permission model does not cover them. fdash takes `process.kill` and what lies under it
+  (`process._kill`, `process._debugProcess`) away before a plugin is loaded; a call throws an error with the
+  code `ERR_ACCESS_DENIED`. `process.exit` still ends the plugin's own process. This is hardening inside the
+  JavaScript realm the plugin shares with its host, no security boundary: it stops a plugin that tries, not
+  one that finds a flaw in Node.
+- A worker thread has a `process.kill` of its own. Only fdash's renditions plugin may start threads (see
+  `wasm.threads` below), so only its code could use that.
+- A link inside a plugin's folder is followed when the plugin reads it, wherever it leads. A plugin cannot
+  create one, and fdash refuses packages with links, so only a link you put there yourself matters.
+- A WebAssembly plugin has none of these calls: it reaches only what it imports, the host interfaces of
+  `fdash:plugin`.
+
 ## The package
 
 ```

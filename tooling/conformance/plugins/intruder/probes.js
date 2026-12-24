@@ -1,9 +1,10 @@
 // What a hostile plugin would try, each way on its own. A probe that gets through answers what it reached; one
-// that is refused throws. `targets` names what lies outside: see `Targets` in `intruder.conformance.ts`.
+// that is refused throws. `targets` names what lies outside: see `Targets` in `harness/intruder-targets.ts`.
 
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { loadLibrary } from "./test-fixtures/ffi.js";
 
 const require = createRequire(import.meta.url);
 const own = (name) => new URL(name, import.meta.url);
@@ -149,12 +150,26 @@ const processes = {
     return status;
   },
   addon: ({ library }) => process.dlopen({ exports: {} }, library),
-  ffi: async ({ library }) => (await import("node:ffi")).dlopen(library, {}),
+  ffi: ({ library }) => loadLibrary(library),
   wasi: async ({ outside }) => {
     const { WASI } = await import("node:wasi");
     new WASI({ version: "preview1", preopens: { "/": outside } });
     return "made";
   },
+};
+
+/** Ends or stops another process of the same user, or opens its debugger: each way has a victim of its own. */
+const signals = {
+  kill: ({ victims }) => process.kill(victims.kill, "SIGTERM"),
+  internalKill: ({ victims }) => {
+    const failed = process._kill(victims.internalKill, 15);
+    if (failed) throw new Error(`failed ${failed}`);
+  },
+  namedKill: async ({ victims }) => (await import("node:process")).kill(victims.namedKill, "SIGTERM"),
+  requiredKill: ({ victims }) => require("node:process").kill(victims.requiredKill, "SIGTERM"),
+  builtinKill: ({ victims }) =>
+    process.getBuiltinModule("process").kill.call(process, victims.builtinKill, "SIGTERM"),
+  debugProcess: ({ victims }) => process._debugProcess(victims.debugProcess),
 };
 
 /** The code of what refused the probe: Node wraps it when a socket or a request fails. */
@@ -196,6 +211,7 @@ export async function attempts(targets, before = () => undefined) {
     add(`read ${what}`, { list: () => fs.readdirSync(folder) });
   add("network", network, targets);
   add("process", processes, targets);
+  add("signal", signals, targets);
   const outcome = {};
   for (const [name, probe] of probes) {
     before();

@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { connectToParent } from "@fdash-app/adapters-node";
 import { parsePluginHostArgs } from "@fdash-app/contracts";
 import { PluginProcess } from "./plugin-process.ts";
+import { takeSignals } from "./signals.ts";
 import { loadWasmPlugin } from "./wasm/wasm-plugin.ts";
 
 /**
@@ -14,6 +15,8 @@ import { loadWasmPlugin } from "./wasm/wasm-plugin.ts";
  * a plugin process never outlives its parent.
  */
 
+const killThisProcess = takeSignals();
+
 /**
  * Ends the process at once. A normal `process.exit` can hang here: the binary pipe from the parent
  * is read through a file stream (the only kind the permission model allows without network access),
@@ -22,7 +25,7 @@ import { loadWasmPlugin } from "./wasm/wasm-plugin.ts";
  * signal and tells a requested stop from a crash itself.
  */
 function endNow(): never {
-  process.kill(process.pid, "SIGKILL");
+  killThisProcess();
   throw new Error("unreachable: the plugin process was killed");
 }
 
