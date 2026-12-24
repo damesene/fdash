@@ -6,16 +6,14 @@ import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 
 /**
- * Inter-process links go through the `MessageTransport` port (ADR-0014): only the transport
- * adapters may use Node's IPC channel directly, so a worker or plugin host in another language, or
- * over stdio, needs nothing but a new adapter. The desktop app's links (C-135) use Electron's IPC
+ * Inter-process links go through the `MessageTransport` port (ADR-0014). Every process
+ * of the core is linked over its stdin and stdout, so nothing uses Node's IPC channel. The desktop app's links (C-135) use Electron's IPC
  * (`ipcMain`, `ipcRenderer`, `parentPort`, `utilityProcess`, `MessageChannelMain`) only in the
  * files that set up its channels and hand them to `ChannelPort`. Tests and their fixtures are
  * exempt (they probe the channel itself).
  */
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
-const ALLOWED = new Set(["apps/plugin-host/src/link/fork/fork-parent-transport.ts"]);
 const DIRECT_IPC =
   /process\.(?:send\b|connected\b|disconnect\b|on\(\s*["'](?:message|disconnect)["']|once\(\s*["'](?:message|disconnect)["'])/;
 /** The desktop app's files that open its process links, each with what it does. */
@@ -40,14 +38,14 @@ function sourceFiles(dir: string): string[] {
 async function directIpcUsers(
   dirs: readonly string[],
   pattern = DIRECT_IPC,
-  allowed = ALLOWED,
+  allowed: ReadonlySet<string> = new Set(),
 ): Promise<string[]> {
   const files = dirs.flatMap(sourceFiles).filter((file) => !allowed.has(file));
   return (await readSources(files)).filter(({ source }) => pattern.test(source)).map(({ file }) => file);
 }
 
 describe("IPC boundary", () => {
-  it("uses Node's IPC channel only in the transport adapter", async () => {
+  it("uses Node's IPC channel nowhere", async () => {
     expect(await directIpcUsers(["apps", "packages", "plugins"])).toEqual([]);
   });
 
