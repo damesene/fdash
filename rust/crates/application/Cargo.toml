@@ -25,6 +25,10 @@ name = "fakes"
 required-features = ["testing"]
 
 [[test]]
+name = "jobs"
+required-features = ["testing"]
+
+[[test]]
 name = "use_cases"
 required-features = ["testing"]
 
