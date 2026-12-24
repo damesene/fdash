@@ -44,11 +44,16 @@ pub(super) fn scan_plan(state: &mut ExecutionState<'_>) -> Result<PlanTotals, Do
             continue;
         }
         let (items, bytes) = match operation {
-            Operation::Copy { from, to } => {
-                scan_transfer(state, index, TransferMode::Copy, from, to)?
-            }
-            Operation::Move { from, to } => {
-                scan_transfer(state, index, TransferMode::Move, from, to)?
+            Operation::Copy { from, to } | Operation::Move { from, to } => {
+                let mode = match operation {
+                    Operation::Copy { .. } => TransferMode::Copy,
+                    _ => TransferMode::Move,
+                };
+                let (items, written) = scan_transfer(state, index, mode, from, to)?;
+                if let Some(bytes) = written {
+                    totals.add_incoming(to, bytes);
+                }
+                (items, written.unwrap_or(0))
             }
             Operation::Delete { path } => {
                 let mut tree = TreeScan::new(index);
@@ -71,21 +76,19 @@ pub(super) fn scan_plan(state: &mut ExecutionState<'_>) -> Result<PlanTotals, Do
         };
         totals.items = totals.items.saturating_add(items);
         totals.bytes = totals.bytes.saturating_add(bytes);
-        if let Operation::Copy { to, .. } | Operation::Move { to, .. } = operation {
-            totals.add_incoming(to, bytes);
-        }
     }
     Ok(totals)
 }
 
-/// Items and bytes of one copy or move.
+/// Items and bytes of one copy or move; no bytes for a move on one device, which writes none, so nobody
+/// has to ask for free space.
 fn scan_transfer(
     state: &mut ExecutionState<'_>,
     index: usize,
     mode: TransferMode,
     from: &VfsPath,
     to: &VfsPath,
-) -> Result<(u64, u64), DomainError> {
+) -> Result<(u64, Option<u64>), DomainError> {
     let source = state.stat(from).ok();
     // A folder that goes into itself is refused before anything changes; a missing source is left alone.
     let mut target_folders = match &source {
@@ -100,7 +103,7 @@ fn scan_transfer(
     if mode == TransferMode::Move && state.input.roots.same_device(from, to) {
         let is_recorded = state.is_recorded(&StepRef::new(index, &[]));
         let goes = is_recorded || state.target_name(from, to)?.is_some();
-        return Ok((u64::from(goes), 0));
+        return Ok((u64::from(goes), None));
     }
     let mut tree = TreeScan {
         counts_bytes: true,
@@ -112,7 +115,7 @@ fn scan_transfer(
     } else {
         tree.scan(state, from, Some(to), &[], None)?;
     }
-    Ok((tree.items, tree.bytes))
+    Ok((tree.items, Some(tree.bytes)))
 }
 
 /// A tree that is scanned: what for, and what was found.

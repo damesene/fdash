@@ -24,15 +24,23 @@ pub use static_files::WebApp;
 
 /// Runs what the arguments ask for and answers the exit code of the process.
 pub fn run(arguments: &[OsString], environment: &Environment) -> ExitCode {
-    if let Err(error) = raise_open_file_limit() {
-        // The process works without it, until very many files are open.
-        say(&format!("The limit of open files stays as it is: {error}"));
-    }
+    note_open_file_limit(raise_open_file_limit(), &mut io::stderr());
     match Mode::from_arguments(arguments) {
         Ok(Mode::Server) => composition::run_server(environment),
         Ok(Mode::Desktop) => desktop::run_desktop(environment),
         Ok(Mode::Worker { .. }) => worker::run_worker(environment),
         Err(error) => fail(EXIT_USAGE, &error),
+    }
+}
+
+/// The process works without the higher limit, until very many files are open.
+fn note_open_file_limit(raised: io::Result<()>, output: &mut dyn io::Write) {
+    if let Err(error) = raised {
+        // Nobody reads it when this fails, and the process goes on.
+        drop(writeln!(
+            output,
+            "The limit of open files stays as it is: {error}"
+        ));
     }
 }
 
@@ -42,11 +50,28 @@ const EXIT_USAGE: u8 = 64;
 /// Says on the standard error output why the process ends. Before the log exists there is no other
 /// place.
 fn fail(code: u8, reason: &dyn fmt::Display) -> ExitCode {
-    say(reason);
+    // Nobody reads it when this fails, and the exit code says enough.
+    drop(writeln!(io::stderr(), "{reason}"));
     ExitCode::from(code)
 }
 
-/// Writes to the standard error output. When that fails nobody reads it, so the process goes on.
-fn say(text: &dyn fmt::Display) {
-    drop(writeln!(io::stderr(), "{text}"));
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use super::note_open_file_limit;
+
+    #[test]
+    fn says_why_the_limit_of_open_files_was_not_raised_and_goes_on() {
+        let mut output = Vec::new();
+        note_open_file_limit(Ok(()), &mut output);
+        assert_eq!(output, b"");
+        let refused = io::Error::from(io::ErrorKind::PermissionDenied);
+        note_open_file_limit(Err(refused), &mut output);
+        let text = String::from_utf8(output).unwrap();
+        assert_eq!(
+            text,
+            "The limit of open files stays as it is: permission denied\n"
+        );
+    }
 }

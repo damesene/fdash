@@ -6,6 +6,8 @@ use std::sync::Arc;
 use fdash_application::ports::{BlockingRoots, BlockingVfs, Clock, RenameOptions};
 use fdash_domain::{DomainError, DomainErrorCode, RootCapabilities, RootId, VfsPath};
 
+#[cfg(feature = "disk-faults")]
+use super::DiskFaults;
 use super::FileCallWatch;
 use super::fs_error::{fs_error, path_error};
 use super::local_vfs::{
@@ -23,7 +25,12 @@ pub struct LocalRoot {
 
 /// Configured roots on the local filesystem.
 #[derive(Debug)]
-pub struct LocalRoots(Vec<Arc<LocalVfs>>);
+pub struct LocalRoots {
+    roots: Vec<Arc<LocalVfs>>,
+    /// The root that is on a device of its own, whatever its folder says.
+    #[cfg(feature = "disk-faults")]
+    apart: Option<RootId>,
+}
 
 impl LocalRoots {
     /// `calls` watches the calls of a job; nobody looks at that of the server.
@@ -41,13 +48,30 @@ impl LocalRoots {
                 calls: Arc::clone(calls),
             }))
         });
-        Self(roots.collect())
+        Self {
+            roots: roots.collect(),
+            #[cfg(feature = "disk-faults")]
+            apart: None,
+        }
+    }
+
+    /// The same roots on a disk with faults.
+    #[cfg(feature = "disk-faults")]
+    #[must_use]
+    pub fn with_faults(mut self, faults: &Arc<DiskFaults>) -> Self {
+        for vfs in &self.roots {
+            vfs.disk()
+                .set_faults(Arc::clone(faults), vfs.os_path().to_owned());
+        }
+        let apart = self.roots.iter().find(|vfs| faults.is_apart(vfs.os_path()));
+        self.apart = apart.map(|vfs| vfs.root().root_id().clone());
+        self
     }
 
     /// The root of `path`; none for a path in a mounted file.
     fn of(&self, path: &VfsPath) -> Option<&Arc<LocalVfs>> {
         let root = self
-            .0
+            .roots
             .iter()
             .find(|vfs| vfs.root().root_id() == path.root_id());
         root.filter(|_| path.mount().is_none())
@@ -56,7 +80,7 @@ impl LocalRoots {
 
 impl BlockingRoots for LocalRoots {
     fn provider(&self, id: &RootId) -> Result<Arc<dyn BlockingVfs>, DomainError> {
-        let vfs = self.0.iter().find(|vfs| vfs.root().root_id() == id);
+        let vfs = self.roots.iter().find(|vfs| vfs.root().root_id() == id);
         let vfs = vfs.ok_or_else(|| {
             DomainError::new(DomainErrorCode::NotFound, format!("Unknown root '{id}'"))
                 .with_details([("rootId", id.as_str().into())])
@@ -65,6 +89,14 @@ impl BlockingRoots for LocalRoots {
     }
 
     fn same_device(&self, a: &VfsPath, b: &VfsPath) -> bool {
+        #[cfg(feature = "disk-faults")]
+        if a.root_id() != b.root_id()
+            && [a, b]
+                .iter()
+                .any(|path| self.apart.as_ref() == Some(path.root_id()))
+        {
+            return false;
+        }
         let device = |path| Some(self.of(path)?.stats_of_root().ok()?.device);
         let a = device(a);
         a.is_some() && a == device(b)

@@ -52,6 +52,7 @@ export const PLUGIN_HOST_ENTRY = fileURLToPath(new URL("../../../plugin-host/dis
  * without making it faster (docs/progress/m6-performance.md). Production keeps the default tiers.
  */
 export const CHILD_RUNTIME_ARGS: readonly string[] = ["--liftoff-only"];
+const DISK_FIXTURE = new URL("../../../worker/src/test-support/disk-fixture.ts", import.meta.url).href;
 /** The repository, which a host reads (its code and dependencies). */
 const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
 
@@ -74,8 +75,8 @@ export async function createIsolationCore(
     readonly heartbeatTimeoutMs?: number;
     /** Whether workers call the filesystem synchronously, as they do by default. */
     readonly synchronousFileCalls?: boolean;
-    /** Extra Node options of the workers, for tests that make a disk slow or hang. */
-    readonly workerArgs?: readonly string[];
+    /** Makes the disks of the workers hang, sleep or be another device: the parameters of the disk fixture. */
+    readonly workerDisk?: Readonly<Record<string, string>>;
     /** Built-in plugins for the plugin isolation tests; none by default. */
     readonly builtinPluginsDir?: string;
     readonly pluginCallTimeoutMs?: number;
@@ -145,9 +146,7 @@ export async function createIsolationCore(
     pool: new ForkWorkerPool({
       launcher: new ForkProcessLauncher(),
       workerEntry: WORKER_ENTRY,
-      runtimeArgs: OTHER_WORKER === undefined ? [...CHILD_RUNTIME_ARGS, ...(options.workerArgs ?? [])] : [],
-      // The worker of the Rust core starts plugin sandboxes with it.
-      ...(OTHER_WORKER === undefined ? {} : { env: { FDASH_NODE: process.execPath } }),
+      ...workerProcess(options.workerDisk),
       describeRoot: (rootId) => roots.describeForWorker(rootId),
       roots,
       logger,
@@ -185,6 +184,21 @@ export async function createIsolationCore(
       database.close();
     },
   };
+}
+
+/**
+ * How a worker with a bad disk is started. The Rust worker needs its feature `disk-faults` for it and
+ * ends at once without, so no test passes on a sound disk (docs/testing.md).
+ */
+function workerProcess(disk: Readonly<Record<string, string>> | undefined) {
+  const query = disk === undefined ? undefined : new URLSearchParams(disk).toString();
+  if (OTHER_WORKER !== undefined) {
+    // It starts plugin sandboxes with this Node.
+    const node = { FDASH_NODE: process.execPath };
+    return { runtimeArgs: [], env: query === undefined ? node : { ...node, FDASH_TEST_DISK: query } };
+  }
+  const fixture = query === undefined ? [] : ["--import", `${DISK_FIXTURE}?${query}`];
+  return { runtimeArgs: [...CHILD_RUNTIME_ARGS, ...fixture] };
 }
 
 /** Waits until the job reaches one of `statuses`; fails after `timeoutMs`. */

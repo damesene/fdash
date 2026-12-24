@@ -9,10 +9,13 @@ use fdash_core_api::wire::capabilities_from_dto;
 use fdash_domain::{DomainError, RootId};
 use fdash_job_runtime::worker_runtime::RootSource;
 
+use super::disk_faults::DiskFaults;
+
 /// The local folders the server names, with what it found out about them.
 #[derive(Debug)]
 pub(super) struct LocalRoots {
     pub(super) clock: Arc<dyn Clock>,
+    pub(super) faults: DiskFaults,
 }
 
 impl RootSource for LocalRoots {
@@ -31,6 +34,7 @@ impl RootSource for LocalRoots {
         });
         let roots = roots.collect::<Result<Vec<_>, DomainError>>()?;
         let calls = calls.unwrap_or_default();
-        Ok(Arc::new(vfs::LocalRoots::new(roots, &self.clock, &calls)))
+        let roots = vfs::LocalRoots::new(roots, &self.clock, &calls);
+        Ok(Arc::new(self.faults.on(roots)))
     }
 }
