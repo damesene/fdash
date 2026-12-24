@@ -164,7 +164,7 @@ release when the script beside it has the same name (`index-<hash>.js`) as in th
 
 ### With the Rust core
 
-`package:local --rust-core <targets>` packages the app with the Rust core (ADR-0041, proposed) instead of the Node core,
+`package:local --rust-core <targets>` packages the app with the Rust core (ADR-0041) instead of the Node core,
 for Linux and Windows. It needs the Rust toolchain; `cargo-about` is built into `.test-tmp/cargo-about` the first time. The
 files are named `...-core-<core>-rust-<os>-<arch>`; the app id is the same, so one variant replaces the other when
 installed. The Linux build needs glibc 2.34 or newer (Electron itself 2.25), when it is linked on Ubuntu 24.04. The job

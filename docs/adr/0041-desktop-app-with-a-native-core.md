@@ -1,6 +1,6 @@
 # ADR-0041: The desktop app reaches a native core through its main process
 
-- **Status:** Proposed (2026-12-24)
+- **Status:** Accepted (owner, 2026-12-24: fdash goes with the Rust core)
 - **Date:** 2026-12-24
 
 ## Context
@@ -20,7 +20,8 @@ a transport behind `CoreClient` and names IPC without a local port as the prefer
 
 ## Decision
 
-Proposed, for a desktop app with the Rust core only; the app with the Node core stays as it is:
+For the desktop app with the Rust core, which is the only one once the Node core has left the repository
+([plan](../progress/remove-node-core.md)):
 
 1. The core is a child process of the Electron main process, `fdash-server desktop`, over the framed pipe link of
    ADR-0014 (JSON on the IPC channel, bytes on two pipes). It opens no port.
@@ -48,8 +49,8 @@ The design is in [rust-desktop.md](../progress/rust-desktop.md).
 
 ## Consequences
 
-- ADR-0006 and the amendment of ADR-0014 are superseded for the native core in the point "straight to each window". If the owner
-  keeps the Node core, this ADR is rejected and nothing changes.
+- ADR-0006 and the amendment of ADR-0014 are superseded for the native core in the point "straight to each window". The utility process
+  that ran the Node core goes with that core.
 - The main process handles the text of every call; large listings become its longest task.
 - The main process must tell the core when a page goes away, and close the pages' ports when the core dies.
   Until now both followed from the ports.

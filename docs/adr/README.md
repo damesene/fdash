@@ -28,7 +28,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0018](0018-versioned-stored-formats.md)                 | Every stored format carries a version and has migrations                      | Accepted (owner 2026-12-19)                                                 |
 | [0019](0019-revisions-for-user-data.md)                  | Revisions for user settings and tab sets                                      | Accepted (owner 2026-12-19)                                                 |
 | [0020](0020-plugin-sdk-compatibility.md)                 | Plugin SDK compatibility: handshake, capabilities, caller identity, KV scopes | Accepted (owner 2026-12-19)                                                 |
-| [0021](0021-rust-core-migration-path.md)                 | A migration path to a Rust core; the rewrite approved 2026-12-24              | Accepted (owner delegation 2026-12-22, amended by the owner 2026-12-24)     |
+| [0021](0021-rust-core-migration-path.md)                 | A migration path to a Rust core; it replaces the Node core                    | Accepted (owner delegation 2026-12-22, amended by the owner 2026-12-24)     |
 | [0023](0023-plugin-runtime-interface-in-wit.md)          | Plugin runtime interface in WIT                                               | Accepted (owner delegation 2026-12-22)                                      |
 | [0024](0024-plugin-tasks-in-a-sandbox-of-the-worker.md)  | Plugin tasks run in a sandbox process of their worker                         | Accepted (owner delegation 2026-12-22)                                      |
 | [0025](0025-when-clauses-and-command-variants.md)        | When clauses and command variants                                             | Accepted (owner 2026-12-21, as built: delegation)                           |
@@ -46,7 +46,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0038](0038-tab-kinds-frame-layer-and-windows.md)        | Tab kinds, a frame layer and detachable windows                               | Proposed (owner to review, 2026-12-22)                                      |
 | [0039](0039-synchronous-file-calls-in-the-worker.md)     | The job worker calls local filesystems synchronously                          | Accepted (owner 2026-12-23)                                                 |
 | [0040](0040-differences-of-the-rust-core.md)             | Where the Rust core differs from the Node core                                | Proposed (2026-12-24)                                                       |
-| [0041](0041-desktop-app-with-a-native-core.md)           | The desktop app reaches a native core through its main process                | Proposed (2026-12-24)                                                       |
+| [0041](0041-desktop-app-with-a-native-core.md)           | The desktop app reaches a native core through its main process                | Accepted (owner 2026-12-24)                                                 |
 
 ADRs required in milestone M0 (brief section 15.5):
 

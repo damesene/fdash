@@ -1,7 +1,7 @@
 # ADR-0021: A migration path to a Rust core, kept open but not taken
 
-- **Status:** Accepted (decided under owner delegation, 2026-12-22); the rewrite is approved since
-  2026-12-24, see the last amendment
+- **Status:** Accepted (decided under owner delegation, 2026-12-22); the rewrite was approved on
+  2026-12-24 and replaces the Node core, see the last two amendments
 - **Date:** 2026-12-20
 
 ## Context
@@ -130,3 +130,15 @@ writes, access checks in every use case, one process per job, kill and resume ar
 
 The results go to the owner, who decides whether the Rust core replaces the Node core, stays beside
 it or is dropped. No threshold decides it automatically.
+
+## Outcome 2026-12-24: the Rust core replaces the Node core
+
+The owner decided after the comparison: fdash goes with the Rust core. The Node core leaves the repository before the first
+release and stays in the git history. The measurements are in [docs/benchmarks.md](../benchmarks.md) and
+[rust-desktop.md](../progress/rust-desktop.md), the plan of the removal in
+[remove-node-core.md](../progress/remove-node-core.md).
+
+This ends three points of the amendment above: that the Node core stays in the repository and works, that the desktop app
+embeds it, and that its desktop build for macOS stays as it is (what happens to that package is a question to the owner in the plan).
+Unchanged are the five properties, Node as the runtime of JavaScript plugins, and Linux and Windows as the systems of the Rust core.
+The condition of the switch, a link of our own to the plugin hosts, is met before the first release ([rust-plan.md](../progress/rust-plan.md), section 12).

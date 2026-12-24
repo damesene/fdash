@@ -19,7 +19,7 @@ of `apps/server/src/composition/` and `main.ts` (ADR-0040, [plan](../progress/ru
   every 10 seconds (`return_free_memory`). The allocator of Windows needs neither.
 
 - **`run_desktop`** (`rust/crates/server/src/desktop/`, `fdash-server desktop`) is the core of the desktop app
-  ([ADR-0041](../adr/0041-desktop-app-with-a-native-core.md), proposed). The app says over the link where things
+  ([ADR-0041](../adr/0041-desktop-app-with-a-native-core.md)). The app says over the link where things
   are; of the environment's `FDASH_*` variables only the log level counts. A first start writes `fdash.yaml`. It answers
   `ready` or `failed`, opens no port, and ends when the app asks, when the link closes or after a signal, within 10
   seconds. `AppServer` has a `Window` task per window: JSON route calls side by side and the event protocol, through

@@ -7,8 +7,8 @@ plugin processes (step 6), the tests of the running app (step 7), the packages (
 today's app is described in [desktop.md](../architecture/desktop.md). Linux and Windows only. What was
 not checked is marked **(unverified)**; every such point is listed again in section 11.
 
-The way the windows reach the core differs from two accepted decisions, so it is proposed in
-[ADR-0041](../adr/0041-desktop-app-with-a-native-core.md) and waits for the owner.
+The way the windows reach the core differs from two accepted decisions, so it has an ADR of its own,
+[ADR-0041](../adr/0041-desktop-app-with-a-native-core.md), accepted on 2026-12-24.
 
 ## 1. In short
 

@@ -12,7 +12,7 @@ name: Release
 # offered by GitHub only once this file is on the default branch), are dry runs of the desktop
 # builds on all three systems: the files become workflow artifacts and no release is created, so
 # packaging problems on macOS and Windows show before a tag is pushed. The same dry runs package the
-# app with the Rust core (ADR-0041, proposed) for Linux and Windows; a tag never does.
+# app with the Rust core (ADR-0041) for Linux and Windows; a tag never does.
 #
 # Third-party actions are pinned by commit SHA (version in the comment). No job runs on
 # pull_request, so no secret is ever exposed to code from a fork.
