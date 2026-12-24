@@ -2,7 +2,7 @@ import type { ConflictPolicy } from "./conflict.ts";
 import { type DomainError, domainError } from "./errors.ts";
 import type { JobId, PlanId } from "./ids.ts";
 import type { Job } from "./job.ts";
-import { createPlan, type Plan } from "./plan.ts";
+import { createPlan, excludeOperations, type Plan } from "./plan.ts";
 import { err, ok, type Result } from "./result.ts";
 
 /**
@@ -54,11 +54,11 @@ export function buildRetryPlan(failed: Plan, id: PlanId): Plan {
  * in `ended`, whose sources may be gone. `VALIDATION_ERROR` when nothing is left.
  */
 export function remainingPlan(plan: Plan, ended: ReadonlySet<number>): Result<Plan, DomainError> {
-  const operations = plan.operations.filter((_, index) => !ended.has(index));
-  if (operations.length === 0) {
+  const remaining = excludeOperations(plan, ended);
+  if (remaining.operations.length === 0) {
     return err(domainError("VALIDATION_ERROR", "Everything of this job was done; nothing is left to retry"));
   }
-  return ok({ ...plan, operations });
+  return ok(remaining);
 }
 
 /** The failed job marked as retried by `retryId` (it leaves the jobs bar, stays in the history). */

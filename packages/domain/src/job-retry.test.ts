@@ -74,6 +74,16 @@ describe("retrying a failed job", () => {
     });
   });
 
+  it("needs no confirmation for what is left once the deletes are done", () => {
+    const deleting = createPlan({
+      ...plan,
+      operations: [{ type: "delete", path: p("/media/c") }, ...plan.operations],
+    });
+    expect(deleting.requiresConfirmation).toBe(true);
+    expect(unwrap(remainingPlan(deleting, new Set([0]))).requiresConfirmation).toBe(false);
+    expect(unwrap(remainingPlan(deleting, new Set([1]))).requiresConfirmation).toBe(true);
+  });
+
   it("reads back what a step's ref names", () => {
     const name = (text: string) => unwrap(parseEntryName(text));
     const relative = ["x%", "y"].map(name);
