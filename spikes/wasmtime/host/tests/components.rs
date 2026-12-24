@@ -10,7 +10,7 @@ use std::{fs, thread};
 use async_trait::async_trait;
 use bytes::Bytes;
 use fdash_application::ports::{
-    IncomingStream, LinkClosed, LinkEvent, MessageTransport, OutgoingStream, StreamError,
+    Held, IncomingStream, LinkClosed, LinkEvent, MessageTransport, OutgoingStream, StreamError,
 };
 use fdash_contracts::Json;
 use fdash_wasm_host_trial::component_cache::{ComponentCache, Origin};
@@ -85,7 +85,10 @@ impl Core {
     }
     fn say(&self, text: &str) {
         self.events
-            .send(LinkEvent::Message(Json::parse(text).unwrap()))
+            .send(LinkEvent::Message(
+                Json::parse(text).unwrap(),
+                Held::default(),
+            ))
             .unwrap();
     }
     /// A call with the id 7, that of `CALL`.

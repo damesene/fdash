@@ -9,7 +9,7 @@ use std::{env, fs, thread};
 use async_trait::async_trait;
 use bytes::Bytes;
 use fdash_application::ports::{
-    IncomingStream, LinkClosed, LinkEvent, MessageTransport, OutgoingStream, StreamError,
+    Held, IncomingStream, LinkClosed, LinkEvent, MessageTransport, OutgoingStream, StreamError,
 };
 use fdash_contracts::Json;
 use fdash_wasm_host_trial::limits::{Limits, engine};
@@ -99,7 +99,7 @@ fn answer_reads(
     events: &UnboundedSender<LinkEvent>,
 ) -> Option<Json> {
     let say = |text: &str| {
-        let message = LinkEvent::Message(Json::parse(text).expect("JSON"));
+        let message = LinkEvent::Message(Json::parse(text).expect("JSON"), Held::default());
         events.send(message).ok()
     };
     say(ask)?;
