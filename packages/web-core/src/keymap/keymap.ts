@@ -128,8 +128,9 @@ export function knownOverrides(
 }
 
 /**
- * Whether a chord may run while focus is in a text input: only Escape (brief 11.4). No command has it
- * by default and it cannot be recorded, but stored settings may name it (`selection.clear` had it).
+ * Whether a chord may run while focus is in a text input: only Escape (brief 11.4), for a module's
+ * default key or stored settings that name it (it cannot be recorded). The app's own fields take it
+ * first.
  */
 export function allowedInTextInput(chord: string): boolean {
   return chord === "Escape";

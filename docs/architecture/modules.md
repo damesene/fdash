@@ -53,7 +53,7 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   and the host's services are bound, each time the shell mounts) and strings merged into the i18n
   dictionary
   (`withModuleStrings`). A module reaches the shell through its `ModuleHost` (`store`, `run`,
-  `focusList`, `t`, `commandState`, `notify` (with an optional action, a button on the message
+  `focusList`, `rowsOf` and `input` (for the module's web-core rules), `t`, `commandState`, `notify` (with an optional action, a button on the message
   that runs a command by id: Undo), `newId`, `userData`: its per-user data in the store,
   ADR-0032; `client`: the core's API, `jobs`: the user's jobs as the shell knows them,
   `reloadJobs`: read them again, `plugins`, `download`, `sharedFiles`: `Platform.sharedFiles`,
@@ -75,7 +75,8 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   keyboard shortcuts page), and core tests use neutral ids.
 - Type to filter (`filter`): web-core `modules/filter/` holds the per-tab filter state (`TabFilter`,
   ended by `reconcileFilters` when the tab's folder changes), `filterNarrowing`, the name matcher
-  `name-match.ts`, the commands `filter.open` and `filter.close` and the Filter entry after Sort;
+  `name-match.ts`, the commands `filter.open` and `filter.close` (default key Escape, enabled while the active tab
+  has a filter), what Enter does in the input (`filterEnter`) and the Filter entry after Sort;
   apps/web `modules/filter/` holds `FilterRuntime` (the state, the input's focus requests) and
   `FilterFooter` (ui-kit `SearchField`). The server's half is not a module: the optional `filter`
   of `GET /fs/list` (API 2.3.0), applied by `listDirectory` with domain `matchesNameFilter` before

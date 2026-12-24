@@ -133,7 +133,7 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
   });
   const { registry, run } = shell;
   const keymap = useKeymap(settings.keymap, registry);
-  useModuleShell(modules, { ...shell, ...signals, store, rowsRef, notify: notices.setNotice, picker, files });
+  useModuleShell(modules, { ...shell, ...signals, rowsRef, notify: notices.setNotice, picker, files });
   useKeyboard({ platform, keymap, run, isEnabled: shell.isEnabled, onType: modules.type });
   const backEnds = layout !== undefined && backEndsSelection(layout, activeTab(workspace));
   useNavigation(navigation, { t, run, store, setMessage: signals.setMessage, backEndsSelection: backEnds });

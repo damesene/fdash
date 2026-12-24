@@ -19,6 +19,7 @@ import type {
   CoreClient,
   GestureEnd,
   GestureState,
+  InputMode,
   ListingNarrowing,
   PanelIndex,
   Row,
@@ -41,8 +42,12 @@ export interface ModuleHost {
   readonly store: WorkspaceStore;
   /** Runs a command by id (the module's own too), as keys and buttons do. */
   readonly run: (commandId: string, extra?: RunExtra) => void;
-  /** Puts the focus in a panel's list; `firstRow` also puts its cursor on the first row shown. */
-  readonly focusList: (panel: PanelIndex, options?: { readonly firstRow?: boolean }) => void;
+  /** Puts the focus in a panel's list. */
+  readonly focusList: (panel: PanelIndex) => void;
+  /** The rows a panel shows now. */
+  readonly rowsOf: (panel: PanelIndex) => readonly Row[];
+  /** The input `decideInput` decided, for the module's web-core rules. */
+  readonly input: () => InputMode;
   /** The module's per-user data in the core's store (ADR-0032), by its `defineUserData` declaration. */
   readonly userData: UserDataAccess;
   /** The app's strings (the module's own are merged in). */

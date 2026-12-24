@@ -23,6 +23,13 @@ test("Filter in the action bar opens the input, typing narrows the list, and the
   await expect(app.single.row("b.txt")).toBeVisible();
   await expect(app.single.status).toHaveText("1 of 3 items");
 
+  // The on-screen keyboard's Enter goes to the list and opens nothing.
+  await page.keyboard.press("Enter");
+  await expect(filter.input).not.toBeFocused();
+  await filter.expectQuery("B");
+  await app.single.expectFolder("src");
+  await app.viewers.expectClosed("b.txt");
+
   await app.single.touch.tap(filter.closeButton);
   await filter.expectClosed();
   await expect(app.single.rows).toHaveCount(3);

@@ -10,6 +10,7 @@
  * scratch copy and type-checks it.
  */
 export { type FilterControls, filterCommands } from "./filter-commands.ts";
+export { filterEnter, queryLeavesParentRow } from "./filter-keys.ts";
 export { FILTER_MODULE } from "./filter-module.ts";
 export {
   closeFilter,

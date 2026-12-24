@@ -11,6 +11,7 @@ const press = (
   focus: KeyEventLike["focus"] = "list",
   mods: Partial<Pick<KeyEventLike, "ctrlKey" | "altKey" | "shiftKey" | "metaKey">> = {},
   keys = keymap,
+  isEnabled: (commandId: string) => boolean = () => true,
 ) =>
   keyPressAction(
     {
@@ -26,6 +27,7 @@ const press = (
       ...mods,
     },
     keys,
+    isEnabled,
   );
 
 describe("what a key press does", () => {
@@ -41,7 +43,6 @@ describe("what a key press does", () => {
   it("types * and every other character in a text field (the filter input), taking no key", () => {
     expect(press("NumpadMultiply", "*", "text")).toEqual({ kind: "ignore" });
     expect(press("KeyA", "a", "text")).toEqual({ kind: "ignore" });
-    expect(press("Escape", "Escape", "text")).toEqual({ kind: "ignore" });
   });
 
   it("makes other printable characters in a file list typed text (type to filter)", () => {
@@ -57,18 +58,25 @@ describe("what a key press does", () => {
     expect(press("KeyQ", "q", "list", { ctrlKey: true })).toEqual({ kind: "ignore" });
   });
 
-  it("does nothing on Escape by default, but runs a command stored settings bind to it", () => {
-    const stored = buildKeymap(DEFAULT_DESKTOP_KEYMAP, { "selection.clear": ["Escape"] });
+  it("runs what Escape is bound to outside dialogs, leaving it to the browser while that cannot run", () => {
+    const keys = buildKeymap({ "test.close": ["Escape"] });
     for (const focus of ["list", "page", "control", "text"] as const) {
-      expect(press("Escape", "Escape", focus)).toEqual({ kind: "ignore" });
       for (const code of ["Escape", ""]) {
-        expect(press(code, "Escape", focus, {}, stored)).toEqual({
-          kind: "command",
-          commandId: "selection.clear",
-        });
+        expect(press(code, "Escape", focus, {}, keys)).toEqual({ kind: "command", commandId: "test.close" });
+        expect(press(code, "Escape", focus, {}, keys, () => false)).toEqual({ kind: "ignore" });
       }
     }
-    expect(press("Escape", "Escape", "dialog", {}, stored)).toEqual({ kind: "ignore" });
+    expect(press("Escape", "Escape", "dialog", {}, keys)).toEqual({ kind: "ignore" });
+    expect(press("Escape", "Escape", "panel", {}, keys)).toEqual({ kind: "ignore" });
+  });
+
+  it("keeps the marks on Escape, unless stored settings bind Clear selection to it", () => {
+    expect(keymap.chordsOf("selection.clear")).toEqual([]);
+    const stored = buildKeymap(DEFAULT_DESKTOP_KEYMAP, { "selection.clear": ["Escape"] });
+    expect(press("Escape", "Escape", "list", {}, stored)).toEqual({
+      kind: "command",
+      commandId: "selection.clear",
+    });
   });
 
   it("takes a press without a code (a macro key) by its key, like the key itself", () => {

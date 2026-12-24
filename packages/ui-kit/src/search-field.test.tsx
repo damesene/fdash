@@ -13,7 +13,8 @@ function renderField(focusToken = 0) {
     focusToken,
     onChange: vi.fn(),
     onClose: vi.fn(),
-    onLeave: vi.fn(),
+    onEnter: vi.fn(),
+    onArrow: vi.fn(),
   };
   const view = render(<SearchField {...props} />);
   return { props, view };
@@ -29,17 +30,30 @@ describe("SearchField", () => {
     expect(props.onChange).toHaveBeenCalledWith("abc");
   });
 
-  it("closes with Escape or its X and leaves with Enter or Down, keeping those keys to itself", () => {
+  it("closes with Escape or its X and reports Enter, Up and Down, keeping those keys to itself", () => {
     const { props } = renderField();
     const field = screen.getByRole("searchbox", { name: "Filter" });
     const kept = fireEvent.keyDown(field, { key: "Escape" });
     expect(kept).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Close filter" }));
     expect(props.onClose).toHaveBeenCalledTimes(2);
-    fireEvent.keyDown(field, { key: "Enter" });
-    fireEvent.keyDown(field, { key: "ArrowDown" });
-    expect(props.onLeave).toHaveBeenCalledTimes(2);
+    expect(fireEvent.keyDown(field, { key: "Enter" })).toBe(false);
+    expect(props.onEnter).toHaveBeenCalledTimes(1);
+    expect(fireEvent.keyDown(field, { key: "ArrowDown" })).toBe(false);
+    expect(fireEvent.keyDown(field, { key: "ArrowUp" })).toBe(false);
+    expect(props.onArrow.mock.calls).toEqual([["down"], ["up"]]);
     // Other keys, * among them, are typed.
     expect(fireEvent.keyDown(field, { key: "*" })).toBe(true);
+  });
+
+  it("leaves every key to an input method while it composes", () => {
+    const { props } = renderField();
+    const field = screen.getByRole("searchbox", { name: "Filter" });
+    for (const key of ["Enter", "ArrowDown", "ArrowUp", "Escape"]) {
+      expect(fireEvent.keyDown(field, { key, isComposing: true })).toBe(true);
+    }
+    expect(props.onEnter).not.toHaveBeenCalled();
+    expect(props.onArrow).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
   });
 });

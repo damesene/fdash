@@ -11,6 +11,7 @@ export interface FilterInputSource {
   readonly subscribe: (listener: () => void) => () => void;
   readonly getSnapshot: () => FilterSnapshot;
   readonly setQuery: (tabId: string, query: string) => void;
-  readonly leave: (tabId: string) => void;
+  readonly enter: (tabId: string) => void;
+  readonly move: (tabId: string, direction: "up" | "down") => void;
   readonly closeByCommand: (tabId: string) => void;
 }
