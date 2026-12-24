@@ -72,11 +72,16 @@ impl LocalVfs {
         &self.disk
     }
 
-    /// About the root's own folder.
-    pub(super) fn stats_of_root(&self) -> Result<Stats, DomainError> {
-        let folder = self.open_folder(&self.root)?;
-        self.look(&folder.folder, Path::new(".."))
-            .map_err(|error| fs_error(&error, &self.root))
+    /// About a folder, links followed.
+    pub(super) fn stats_of_folder(&self, dir: &VfsPath) -> Result<Stats, DomainError> {
+        let place = self.open_folder(dir)?;
+        let key = if dir.is_root() {
+            Path::new("..")
+        } else {
+            &place.key
+        };
+        self.look(&place.folder, key)
+            .map_err(|error| fs_error(&error, dir))
     }
 
     fn look(&self, folder: &Folder, key: &Path) -> std::io::Result<Stats> {

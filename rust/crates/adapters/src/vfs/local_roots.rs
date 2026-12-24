@@ -76,6 +76,21 @@ impl LocalRoots {
             .find(|vfs| vfs.root().root_id() == path.root_id());
         root.filter(|_| path.mount().is_none())
     }
+
+    /// The device of the nearest folder above `path` that is there: a plan may make the others first.
+    fn device_above(&self, path: &VfsPath) -> Option<u64> {
+        let vfs = self.of(path)?;
+        let mut folder = path.parent().unwrap_or_else(|| path.root_path());
+        loop {
+            match vfs.stats_of_folder(&folder) {
+                Ok(stats) => return Some(stats.device),
+                Err(error) if error.code == DomainErrorCode::NotFound => {
+                    folder = folder.parent()?;
+                }
+                Err(_) => return None,
+            }
+        }
+    }
 }
 
 impl BlockingRoots for LocalRoots {
@@ -97,9 +112,12 @@ impl BlockingRoots for LocalRoots {
         {
             return false;
         }
-        let device = |path| Some(self.of(path)?.stats_of_root().ok()?.device);
-        let a = device(a);
-        a.is_some() && a == device(b)
+        if a.root_key() == b.root_key() {
+            return self.of(a).is_some();
+        }
+        // One root may hold the disk of the other: `/` and a home folder on a disk of its own.
+        let device = self.device_above(a);
+        device.is_some() && device == self.device_above(b)
     }
 
     fn same_entry(&self, a: &VfsPath, b: &VfsPath) -> Result<bool, DomainError> {

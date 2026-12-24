@@ -237,6 +237,21 @@ async fn a_whole_drive_is_a_root_with_the_paths_of_its_folders() {
     assert!(vfs.free_space(&made).await.unwrap().unwrap() > 0);
 }
 
+/// The plan makes the folder that a file moves into, in another root on the same disk.
+#[tokio::test]
+async fn a_move_into_a_folder_that_is_not_there_yet_is_a_rename() {
+    let folder = TestFolder::new();
+    folder.folder("c");
+    let roots = open(&[config("home", &folder.path("root"))], folders(&folder));
+    let file = test_path("/home/docs/a.txt");
+    assert!(
+        roots
+            .same_device(&file, &test_path("/c/new/more/a.txt"))
+            .await
+    );
+    assert!(!roots.same_device(&file, &test_path("/e/a.txt")).await);
+}
+
 #[tokio::test]
 async fn waits_once_for_a_drive_that_answers_late_and_then_shows_its_last_answer() {
     let folder = TestFolder::new();
