@@ -1,0 +1,42 @@
+# The renditions plugin in Rust, for the trial of ADR-0042: the same rendition and limits as
+# plugins/renditions. Built by ../plugin-build/build-plugins.mjs.
+[workspace]
+
+[package]
+name = "fdash-renditions-trial"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+default = ["libwebp"]
+# Encodes and decodes with Google's libwebp (C, BSD-3-Clause); needs clang.
+libwebp = ["dep:libwebp-sys"]
+# Encodes with zenwebp (AGPL-3.0-only or commercial), whose files are as small as today's; `image-webp` takes that crate for both.
+zenwebp = ["dep:zenwebp", "dep:image-webp"]
+image-webp = ["dep:image-webp"]
+# Not the plugin but its parts, for the tests of its JavaScript twin.
+testing = []
+
+[dependencies]
+base64 = "0.23.1"
+fast_image_resize = { version = "6.2.0", default-features = false, features = ["std"] }
+image-webp = { version = "0.2.5", optional = true }
+libwebp-sys = { version = "0.14.5", default-features = false, optional = true }
+png = "0.18.1"
+thumbhash = "0.1.0"
+wit-bindgen = "0.64.1"
+zenwebp = { version = "0.5.2", optional = true }
+zune-core = "0.5"
+zune-jpeg = { version = "0.5.19", features = ["arith"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+panic = "abort"
+codegen-units = 1

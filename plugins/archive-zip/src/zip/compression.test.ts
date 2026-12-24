@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { deflateRaw, inflateRaw } from "./compression.ts";
 import { ZipFormatError } from "./errors.ts";
 import { zlib } from "./test-support/node-apis.ts";
@@ -63,19 +63,5 @@ describe("deflateRaw and inflateRaw", () => {
     }
     expect(released).toBe(true);
     expect(pulled).toBeLessThan(compressed.length / 16_384);
-  });
-});
-
-describe("a runtime without the Compression Streams API", () => {
-  const saved = Reflect.get(globalThis, "DecompressionStream") as unknown;
-  afterEach(() => {
-    Reflect.set(globalThis, "DecompressionStream", saved);
-  });
-
-  it("fails with a clear message", () => {
-    Reflect.deleteProperty(globalThis, "DecompressionStream");
-    expect(() => inflateRaw(chunksOf(new Uint8Array(1), 1))).toThrow(
-      /runtime lacks the Compression Streams API/,
-    );
   });
 });

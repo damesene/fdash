@@ -1,0 +1,25 @@
+# `fdash-server` with the trial's plugin process as one more mode, to see what the executable would weigh.
+[workspace]
+
+[package]
+name = "fdash-server-with-wasm-trial"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[features]
+default = ["compiler"]
+compiler = ["host", "fdash-wasm-host-trial/compiler"]
+host = ["dep:fdash-wasm-host-trial"]
+
+[dependencies]
+fdash-server = { path = "../../../rust/crates/server" }
+fdash-wasm-host-trial = { path = "../host", default-features = false, optional = true }
+
+# As rust/Cargo.toml has it.
+[profile.release]
+codegen-units = 1
+lto = "thin"
+panic = "unwind"
+strip = "symbols"
