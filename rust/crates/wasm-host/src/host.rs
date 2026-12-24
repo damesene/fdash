@@ -43,6 +43,7 @@ pub fn run(
     link: Arc<dyn MessageTransport>,
     events: LinkEvents,
 ) -> Ended {
+    // Has no limit: a link counts what a child sends, not what the core does, so each `Held` in here is empty.
     let (forward, forwarded) = mpsc::unbounded_channel();
     let (tell, ended) = oneshot::channel();
     let plugin = move || {

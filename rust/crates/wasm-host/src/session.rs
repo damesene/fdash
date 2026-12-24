@@ -178,7 +178,7 @@ fn is_for(own: &str, call: &GuestCall) -> Result<(), PluginError> {
 
 fn take(core: &Core, event: Option<LinkEvent>) -> Option<Next> {
     match event {
-        Some(LinkEvent::Message(message)) => match core.peer.receive(message) {
+        Some(LinkEvent::Message(message, _)) => match core.peer.receive(message) {
             Received::Call(call) => Some(Next::Call(call)),
             Received::Compiled(compiled) => Some(Next::Compiled(compiled)),
             Received::Settled => None,

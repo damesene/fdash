@@ -90,7 +90,7 @@ async fn requested(
     let (mut request, mut stream) = (None, None);
     loop {
         match events.recv().await {
-            Some(LinkEvent::Message(message)) => {
+            Some(LinkEvent::Message(message, _)) => {
                 let message = CompileRequest::parse(message);
                 request = Some(message.map_err(|_| broken("A message is not a request"))?);
             }

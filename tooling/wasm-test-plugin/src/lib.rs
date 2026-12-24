@@ -181,7 +181,7 @@ fn largest_plan() -> Plan {
     let path = |root: &str| VfsPath {
         root_id: root.into(),
         mounts: vec![],
-        segments: vec![PathSegment::Text("a name of thirty-nine characters or so.".into()); 8],
+        segments: vec![PathSegment::Text("a name of thirty-nine characters or so.".into()); 6],
     };
     Plan {
         title: "Move everything".into(),

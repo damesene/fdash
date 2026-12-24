@@ -125,7 +125,7 @@ that is not in this list is a bug.
     more than 64 MB in calls that wait, or is more than 64 MiB of messages ahead of the core, is ended as crashed.
     `$/cancel` ends what the cancelled call asks the core at that moment, or else its next request; Node ends neither.
     A text with half a surrogate pair is refused as invalid instead of being changed.
-23. **Only the last of a plugin's overlapping activations starts a host**, and none does when the plugin was stopped
+25. **Only the last of a plugin's overlapping activations starts a host**, and none does when the plugin was stopped
     meanwhile. In Node both would, and the first would run until the server ends.
 
 ## Alternatives considered

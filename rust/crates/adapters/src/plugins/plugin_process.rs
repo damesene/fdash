@@ -254,10 +254,8 @@ impl PluginProcess {
             failure(self.plugin_id(), message, "protocolError")
         })?;
         let stream: Box<dyn IncomingStream> = Box::new(PermittedStream::new(stream, permit));
-        Ok(Answered {
-            value,
-            stream: Some(stream),
-        })
+        let stream = Some(stream);
+        Ok(Answered { value, stream })
     }
 
     /// Sends a guest call that acts for `caller`, who is remembered until the second value is dropped.
