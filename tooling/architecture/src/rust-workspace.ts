@@ -68,8 +68,12 @@ export const RUST_CRATES: readonly CrateRule[] = [
     // `tokio`: a retry is the server's, and its roots do their file calls on tokio's threads.
     development: ["tempfile", "tokio"],
   }),
+  crate("wasm-host", {
+    workspace: ["application", "contracts", "json"],
+    thirdParty: ["bytes", "futures-util", "tokio", "wasmtime"],
+  }),
   crate("server", {
-    workspace: ["adapters", "application", "contracts", "core-api", "domain", "job-runtime", "json", "os"],
+    workspace: ["adapters", "application", "contracts", "core-api", "domain", "job-runtime", "json", "os", "wasm-host"],
     thirdParty: [
       "axum",
       "futures-util",

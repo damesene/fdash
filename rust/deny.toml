@@ -34,6 +34,7 @@ exceptions = [
   { crate = "fdash-job-runtime", allow = ["AGPL-3.0-or-later"] },
   { crate = "fdash-os", allow = ["AGPL-3.0-or-later"] },
   { crate = "fdash-server", allow = ["AGPL-3.0-or-later"] },
+  { crate = "fdash-wasm-host", allow = ["AGPL-3.0-or-later"] },
   # Mozilla's root certificates: data under a licence for data, without conditions on code.
   { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
 ]

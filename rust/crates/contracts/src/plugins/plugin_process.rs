@@ -58,7 +58,10 @@ mod tests {
             ("p", "/a=b", "dist/server.wasm")
         );
         let [plugin, location, _] = &written;
-        assert_eq!(parse_plugin_host_args(&[plugin.clone(), location.clone()]), None);
+        assert_eq!(
+            parse_plugin_host_args(&[plugin.clone(), location.clone()]),
+            None
+        );
         let empty = plugin_host_args("p", OsStr::new(""), "e");
         assert_eq!(parse_plugin_host_args(&empty), None);
     }

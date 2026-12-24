@@ -1,0 +1,24 @@
+[package]
+name = "fdash-wasm-host"
+description = "The plugin process for WebAssembly components, in wasmtime."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytes.workspace = true
+fdash-application.workspace = true
+fdash-contracts.workspace = true
+fdash-json.workspace = true
+futures-util.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+wasmtime.workspace = true
+
+[dev-dependencies]
+fdash-application = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true
