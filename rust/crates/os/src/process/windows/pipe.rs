@@ -14,8 +14,8 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED, FILE_READ_ATTRIBUTES,
-    FILE_WRITE_ATTRIBUTES, OPEN_EXISTING, PIPE_ACCESS_DUPLEX, PIPE_ACCESS_INBOUND,
-    PIPE_ACCESS_OUTBOUND, ReadFile, WriteFile,
+    FILE_WRITE_ATTRIBUTES, FlushFileBuffers, OPEN_EXISTING, PIPE_ACCESS_DUPLEX,
+    PIPE_ACCESS_INBOUND, PIPE_ACCESS_OUTBOUND, ReadFile, WriteFile,
 };
 use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 use windows_sys::Win32::System::Pipes::{
@@ -103,6 +103,15 @@ impl PipeEnd {
             bytes = bytes.get(written..).unwrap_or_default();
         }
         Ok(())
+    }
+
+    /// Waits until the peer has read everything that was written.
+    pub(in crate::process) fn flush(&self) -> io::Result<()> {
+        let open = self.lock().clone();
+        open.map_or(Ok(()), |open| {
+            // SAFETY: the handle is open as long as `open`.
+            succeeded(unsafe { FlushFileBuffers(open.as_raw_handle()) })
+        })
     }
 
     /// Ends the pipe: a waiting read or write returns. The peer still reads what was written. A read
@@ -251,4 +260,33 @@ pub(super) fn owned(handle: *mut core::ffi::c_void) -> io::Result<OwnedHandle> {
     }
     // SAFETY: the caller's system call made the handle, and nothing else owns it.
     Ok(unsafe { OwnedHandle::from_raw_handle(handle) })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc;
+    use std::thread;
+
+    use super::*;
+
+    #[test]
+    fn a_flush_waits_until_the_peer_has_read() {
+        let (parent, child) = pair(Direction::Both).expect("a pipe");
+        let child = PipeEnd::inherited(child, true).expect("an end");
+        child.write_all(b"result").expect("written");
+        let is_reading = AtomicBool::new(false);
+        let (started, flushing) = mpsc::channel();
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                started.send(()).expect("the test waits");
+                child.flush().expect("flushed");
+                assert!(is_reading.load(Ordering::SeqCst));
+            });
+            flushing.recv().expect("the thread runs");
+            is_reading.store(true, Ordering::SeqCst);
+            let mut buffer = [0; 16];
+            assert_eq!(parent.read(&mut buffer).expect("read"), 6);
+        });
+    }
 }

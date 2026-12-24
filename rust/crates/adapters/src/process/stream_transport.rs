@@ -41,6 +41,8 @@ const STACK_BYTES: usize = 1 << 20;
 #[derive(Debug)]
 enum MessageCommand {
     Send(String),
+    /// The peer has to read everything that was sent before the channel ends.
+    Finish,
     Close,
 }
 
@@ -146,8 +148,12 @@ impl StreamTransport {
         self.shared.close();
     }
 
-    /// Waits until everything that was sent before `close` is with the peer. False after `limit`.
-    pub(super) fn wait_until_written(&self, limit: Duration) -> bool {
+    /// Closes the link and waits until everything that was sent before is with the peer. False after
+    /// `limit`.
+    pub(super) fn finish(&self, limit: Duration) -> bool {
+        // Before the `Close` of closing the link.
+        let _ended = self.shared.messages.send(MessageCommand::Finish);
+        self.shared.close();
         self.shared
             .wait(limit, |state| state.messages_written && state.bytes_written)
     }
@@ -262,9 +268,18 @@ impl Shared {
     }
 
     fn write_messages(&self, mut commands: mpsc::UnboundedReceiver<MessageCommand>) {
-        while let Some(MessageCommand::Send(message)) = commands.blocking_recv() {
-            if self.channel.write(&message).is_err() {
-                break;
+        loop {
+            match commands.blocking_recv() {
+                Some(MessageCommand::Send(message)) => {
+                    if self.channel.write(&message).is_err() {
+                        break;
+                    }
+                }
+                Some(MessageCommand::Finish) => {
+                    self.channel.wait_until_read();
+                    break;
+                }
+                Some(MessageCommand::Close) | None => break,
             }
         }
         self.channel.close();

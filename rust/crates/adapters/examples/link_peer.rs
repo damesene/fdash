@@ -13,6 +13,8 @@ use fdash_application::ports::{IncomingStream, LinkEvent, MessageTransport, Stre
 use fdash_json::Json;
 use fdash_os::process::CHANNEL_FD_VARIABLE;
 
+/// Messages of a child before its last. They fit into the buffer of the channel.
+const REPORTS: usize = 1000;
 const CHUNK: usize = 1 << 20;
 /// Segment n of the content holds the byte n % 251.
 const SEGMENT: usize = 1 << 16;
@@ -97,6 +99,10 @@ fn main() -> io::Result<ExitCode> {
                 thread::spawn(move || send_stream(&*link, &message));
             }
             LinkEvent::Message(message) if is_type(&message, "finish") => {
+                // Many, so that a busy parent has not read them all when this process ends.
+                for _ in 0..REPORTS {
+                    link.send("{\"type\":\"report\"}".to_owned());
+                }
                 link.send("{\"type\":\"last\"}".to_owned());
                 let written = link.close_and_wait(Duration::from_secs(5));
                 return Ok(ExitCode::from(if written { 0 } else { 4 }));

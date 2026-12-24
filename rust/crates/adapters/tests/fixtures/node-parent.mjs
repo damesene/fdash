@@ -13,8 +13,14 @@ setTimeout(() => child.kill("SIGKILL"), 30_000).unref();
 const seen = {};
 const waiting = new Map();
 const message = (type) => new Promise((resolve) => waiting.set(type, resolve));
-child.onMessage((received) => waiting.get(received.type)?.(received));
-const exit = new Promise((resolve) => child.onExit((code, signal) => resolve({ code, signal })));
+let reports = 0;
+child.onMessage((received) => {
+  if (received.type === "report") reports += 1;
+  waiting.get(received.type)?.(received);
+});
+const exit = new Promise((resolve) =>
+  child.onExit((code, signal) => resolve({ code, signal, reports, last: seen.last })),
+);
 
 await message("ready");
 const text = "ž \ud800 \u2028 😀";
@@ -42,8 +48,14 @@ for await (const chunk of await incoming) {
 }
 seen.sent = { bytes: count, intact };
 
-const last = message("last");
+waiting.set("last", (last) => {
+  seen.last = last;
+});
 child.send({ type: "finish" });
-seen.last = await last;
+// Busy while the child reports and ends: its messages still have to come before its end.
+setImmediate(() => {
+  const until = performance.now() + 300;
+  while (performance.now() < until);
+});
 seen.exit = await exit;
 process.stdout.write(JSON.stringify(seen));
