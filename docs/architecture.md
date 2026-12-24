@@ -25,19 +25,15 @@ browser ──HTTP /api/v1──▶ fdash-server (rust/crates/server)   one proc
   instead of HTTP ([Desktop app](architecture/desktop.md)). Only the links between its main process and its windows
   are Electron message ports behind `ChannelPort`, the one decided exception to the next point
   (C-135, ADR-0014 amendment).
-- In the TypeScript packages every process link is a `MessageTransport` (ADR-0014): zod-validated JSON messages over fork IPC
-  (`serialization: "json"`) plus raw binary streams on two extra pipes (fd 4 parent to child, fd 5
-  child to parent), framed as "Binary stream framing" below describes. `StreamTransport` implements
-  it on both sides; the child connects with `connectToParent`. An architecture test
-  (`ipc-boundary.test.ts`) forbids direct `process.send` and similar elsewhere, and Electron IPC
+- Every process link is a `MessageTransport` (ADR-0014): validated JSON messages and binary streams in the frames of
+  `ipc/link-frames.ts`, over the stdin and stdout of the child ([Rust processes](architecture/rust-processes.md)).
+  `StreamTransport` of `fdash-adapters` implements it for the core and its workers, `FramedTransport` of
+  `apps/plugin-host` for a plugin process in Node; a child connects with `connect_to_parent` or `connectToParent`. An architecture test
+  (`ipc-boundary.test.ts`) forbids Node IPC (`process.send` and similar) everywhere, and Electron IPC
   (`ipcMain`, `ipcRenderer`, `parentPort`, `utilityProcess`, `MessageChannelMain`) outside the
   desktop files that implement `ChannelPort`.
-- The Rust core has the same port over the stdin and stdout of its children, in the frames of
-  `ipc/link-frames.ts` ([Rust processes](architecture/rust-processes.md)); the points on `StreamTransport` and `ForkProcessLauncher` here describe what is left
-  of the Node core in `adapters-node` until it is deleted.
-- Children are started by `ForkProcessLauncher`: own process group on POSIX, killed with
-  `kill(-pid)`, explicit environment. `ManagedProcess` is a `MessageTransport` plus `pid`, `onExit`
-  and `kill`. A worker exits when its link disconnects (ADR-0002).
+- Children are started by the `ProcessLauncher` port with exactly the handles and the environment they need, in a process
+  group of their own (on Windows a job object), and are killed with it. A worker exits when its link disconnects (ADR-0002).
 - Plugin hosts and plugin sandboxes run under the Node permission model (ADR-0003, ADR-0013). File
   content never goes through JSON messages: on-disk copies happen inside the worker, downloads and
   uploads stream over HTTP, plugin pages use capability URLs.
@@ -51,57 +47,22 @@ browser ──HTTP /api/v1──▶ fdash-server (rust/crates/server)   one proc
   job resumes. `plans.maxWriteFileKilobytes` is at most 1024, since a plugin's plan reaches the core
   in a JSON message.
 
-### Binary stream framing (G16)
-
-The byte format of every process link (server and worker, worker and plugin sandbox, server and
-plugin host) is defined once, in `@fdash-app/contracts` `ipc/framing.ts`, with its tests
-(`framing.test.ts`); `StreamTransport` uses it on both sides and has no format of its own. A peer
-in another language implements that module's rules:
-
-- Frames `[u32 streamId][u32 length][length bytes]`, big endian (`FRAME_HEADER_BYTES` 8). Length 1
-  to `MAX_FRAME_PAYLOAD` (1 MiB) carries payload, `FRAME_END` (0) ends the stream, `FRAME_ABORT`
-  (0xFFFFFFFF) fails it; any other length, or stream id 0, is a protocol error that closes the link
-  (`FrameDecoder` reports it through `FrameSink.invalid`).
-- Ids per direction, 1 to `MAX_STREAM_ID` and wrapping to 1 (`nextStreamId`); the first frame of
-  an id opens the stream at the receiver.
-- A JSON message announces a stream by id, but the channels are independent: a receiver accepts the
-  announcement before or after the first frame. Writes are split into frames of at most 1 MiB so
-  streams interleave; a receiver pauses the pipe above `MAX_BUFFERED_BYTES` (8 MiB) and must
-  consume or cancel every stream.
-- Cancel is local (the receiver drops the bytes); the protocol on the JSON channel tells the sender
-  to stop. An abort carries no reason on the byte pipe; a reason travels as a JSON message.
-- The JSON channel and the byte pipe are independent, so a peer that writes its last frames and
-  exits may have its JSON side reported gone first. `StreamTransport` then sends nothing more but
-  keeps reading: the link ends when the incoming pipe ends (or 5 s later, when an unread stream holds
-  it paused), and every stream whose frames arrived still completes. A worker's download file is
-  the case that showed it (a finished file failed as cancelled under load).
-- The decoder hands payloads on as views of the pipe's chunks (no copy); only a header split across
-  chunks is copied. A sender writes a frame's header and payload in one vectored write (`cork`).
-  The child reads its incoming pipe (a Unix socket pair on Linux) with `PipeReadStream`: thread pool
-  reads, as a file stream does, since a socket on the descriptor needs `--allow-net`, but each read
-  goes into the free part of a shared 2 MiB slab and the next read starts before a chunk is handed
-  on. `stream-transport.perf.test.ts` holds 1 GiB in each direction to 1.5 times a bare pipe
-  (measured 1.0 to 1.1, docs/progress/m6-performance.md).
-
 ## Packages and dependencies
 
 Dependencies point inwards and are enforced by dependency-cruiser (`tooling/architecture`), with one
 generated violation test per forbidden pair or category.
 
-| Package            | Role                                                                                                           |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `domain`           | Entities, value objects, domain services and errors; pure TypeScript.                                          |
-| `application`      | Use cases, port interfaces, `JobCoordinator`; pure TypeScript.                                                 |
-| `contracts`        | zod schemas for every wire format (HTTP, WebSocket, IPC, plugin RPC, manifest, `fdash.yaml`).                  |
-| `adapters-node`    | Node.js implementations of the application ports.                                                              |
-| `job-runtime`      | Code run inside worker processes.                                                                              |
-| `plugin-sdk`       | Public semver API for plugin authors (`server`, `web`, `testing`).                                             |
-| `web-core`         | Frontend model and logic without React.                                                                        |
-| `ui-kit`           | Presentational React components, props in and events out.                                                      |
-| `core-api`         | Transport-neutral core API: dispatch by route name, validation, identity, DTOs, errors, events; `wire` codecs. |
-| `apps/plugin-host` | Process entry point of a plugin host and a plugin sandbox.                                                     |
-| `apps/desktop`     | Electron desktop app: main process and preload; it starts the core as a process, IPC instead of HTTP.          |
-| `apps/web`         | React SPA: UI, feature modules and browser adapters (`infrastructure/`).                                       |
+| Package            | Role                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| `domain`           | Entities, value objects, domain services and errors; pure TypeScript.                                 |
+| `application`      | Use cases, port interfaces, `JobCoordinator`; pure TypeScript.                                        |
+| `contracts`        | zod schemas for every wire format (HTTP, WebSocket, IPC, plugin RPC, manifest, `fdash.yaml`).         |
+| `plugin-sdk`       | Public semver API for plugin authors (`server`, `web`, `testing`).                                    |
+| `web-core`         | Frontend model and logic without React.                                                               |
+| `ui-kit`           | Presentational React components, props in and events out.                                             |
+| `apps/plugin-host` | Process entry point of a plugin host and a plugin sandbox.                                            |
+| `apps/desktop`     | Electron desktop app: main process and preload; it starts the core as a process, IPC instead of HTTP. |
+| `apps/web`         | React SPA: UI, feature modules and browser adapters (`infrastructure/`).                              |
 
 What each package contains in detail: [architecture/packages.md](architecture/packages.md).
 
@@ -132,7 +93,7 @@ What each package contains in detail: [architecture/packages.md](architecture/pa
 - Errors: domain `Result` values inside the core; the core API turns them into the contracts'
   error bodies (`ApiErrors`, transport-neutral codes); one table (`fdash-core-api`, `streams/response.rs`) maps error codes to
   HTTP statuses; a test asserts the domain and contract error code lists are identical.
-- Transports (OQ-3 A): everything that is not HTTP-specific lives in `@fdash-app/core-api`. A second
+- Transports (OQ-3 A): everything that is not HTTP-specific lives in `fdash-core-api`. A second
   transport, such as the desktop app's IPC channel (brief 14), is an adapter only: it builds
   `ApiRequest` (params, query, body, `baseRevision`, `idempotencyKey`) and `RequestMeta` (headers,
   possibly none) from its messages, calls `CoreApi.handle` for JSON routes, `prepare` and `streams`

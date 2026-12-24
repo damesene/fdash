@@ -15,10 +15,7 @@ import { repoPath } from "./repo-path.ts";
  */
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
-const ALLOWED = new Set([
-  "packages/adapters-node/src/process/fork-parent-transport.ts",
-  "apps/plugin-host/src/link/fork/fork-parent-transport.ts",
-]);
+const ALLOWED = new Set(["apps/plugin-host/src/link/fork/fork-parent-transport.ts"]);
 const DIRECT_IPC =
   /process\.(?:send\b|connected\b|disconnect\b|on\(\s*["'](?:message|disconnect)["']|once\(\s*["'](?:message|disconnect)["'])/;
 /** The desktop app's files that open its process links, each with what it does. */

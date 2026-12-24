@@ -13,6 +13,7 @@ import {
 } from "./module-leaks.ts";
 import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
+import { sourceRoots } from "./source-roots.ts";
 
 /** Feature modules are named only in their own folders (AGENTS.md "Features are modules"). */
 
@@ -29,10 +30,8 @@ function walk(dir: string): string[] {
 
 const read = (file: string) => readFileSync(join(repo, file), "utf8");
 
-const packages = readdirSync(join(repo, "packages")).map((name) => `packages/${name}/src`);
-const apps = readdirSync(join(repo, "apps")).map((name) => `apps/${name}/src`);
 /** Every source and test file of the packages, the apps and the e2e specs. */
-const files = [...packages, ...apps, "e2e"].flatMap(walk);
+const files = [...sourceRoots(repo), "e2e"].flatMap(walk);
 
 const webCoreFolders = moduleFolders(read("packages/web-core/src/modules/registry.ts"));
 const webFolders = moduleFolders(read("apps/web/src/modules/registry.ts"));

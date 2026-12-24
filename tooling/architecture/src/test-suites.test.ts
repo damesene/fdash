@@ -105,14 +105,14 @@ describe("test suites", () => {
 
   it("detects a file outside every suite, a misplaced process test and I/O in a unit test", () => {
     expect(suitesOf("docs/stray.test.ts")).toEqual([]);
-    expect(suitesOf("packages/adapters-node/src/process/x.process.test.ts")).toEqual(["process"]);
-    expect(suitesOf("packages/adapters-node/src/process/x.test.ts")).toEqual(["node"]);
+    expect(suitesOf("apps/plugin-host/src/link/x.process.test.ts")).toEqual(["process"]);
+    expect(suitesOf("apps/plugin-host/src/link/x.test.ts")).toEqual(["node"]);
     expect(STARTS_PROCESS.test("const pool = new ForkWorkerPool(options);")).toBe(true);
     expect(RUNS_COMMAND.test('execFileSync("mkfifo", [path]);')).toBe(true);
     expect(RUNS_COMMAND.test("spawnSync(command);")).toBe(true);
     expect(suitesOf("templates/other/src/x.test.ts")).toEqual([]);
     expect(suitesOf("templates/plugin/src/x.test.ts")).toEqual(["node"]);
-    expect(inPerfRun("packages/adapters-node/src/vfs/x.perf.test.ts")).toBe(true);
+    expect(inPerfRun("apps/plugin-host/src/x.perf.test.ts")).toBe(true);
     expect(inPerfRun("docs/x.perf.test.ts")).toBe(false);
     expect(IO_IMPORT.test('import { readFile } from "node:fs/promises";')).toBe(true);
   });

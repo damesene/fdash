@@ -6,14 +6,7 @@ import { spawnSync } from "node:child_process";
 import { unlessPassed } from "./unless-passed.mjs";
 
 const INPUTS = [
-  ...[
-    "rust",
-    "apps/plugin-host",
-    "packages/contracts",
-    "packages/adapters-node",
-    "plugins",
-    "pnpm-lock.yaml",
-  ],
+  ...["rust", "apps/plugin-host", "packages/contracts", "plugins", "pnpm-lock.yaml"],
   ...["tooling/bench/src", "tooling/check", "tooling/conformance", "tooling/dev", "tooling/docker"],
   ...["tooling/rust", "tooling/wasm-test-plugin"],
 ];

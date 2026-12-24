@@ -45,7 +45,7 @@ As built (M5 layer 6):
 - Jobs. `planPluginsLaunch` lists the plugins a plan job needs (providers of every mount in its
   paths, plugins of its `pluginOperation` steps); the worker (protocol v4) starts one plugin
   sandbox process per plugin (`PlanSandboxes`), opens every mount up front through its own
-  `RootResolver` and `PluginMountFactory`, and runs the plan. `runPluginOperation` (job-runtime)
+  `RootResolver` and `PluginMountFactory`, and runs the plan. `run_plugin_operation` (`fdash-job-runtime`)
   confines writes to the declared outputs (a `file` output exactly, a `directory` output strictly
   below), applies the conflict policy per file, writes each file through a partial file
   announced with `stepStarted` (so the existing resume and cleanup apply) and removes folders it

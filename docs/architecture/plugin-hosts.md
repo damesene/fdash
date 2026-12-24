@@ -19,7 +19,7 @@ Part of the [architecture overview](../architecture.md).
   as a failure), idle shutdown (`sweepIdle`, run every 30 s by `main.ts`), restart with backoff (the
   next call after 1 s, then 5 s, starts the host again; calls during the backoff fail fast with
   reason `restarting`) and auto-disable after 3 failures within 10 minutes (brief 8.10).
-  `ForkPluginHostPool` (adapters-node) does process mechanics only: one `apps/plugin-host` process
+  The host pool of `fdash-adapters` (`plugins/host_pool.rs`) does process mechanics only: one `apps/plugin-host` process
   per plugin under `--permission` (read access to the host code and the plugin folder, no writes,
   no network whatever the manifest lists, because Node's `--allow-net` cannot be scoped to hosts:
   M5-1; no child processes) and `--max-old-space-size` (`plugins.maxHeapMegabytes`, also given to
@@ -40,9 +40,8 @@ Part of the [architecture overview](../architecture.md).
   Plugins never run on Electron: the packaged desktop app brings a plain Node for those in JavaScript (ADR-0041).
   A separate user, seccomp or namespaces are not used (decisions log, 2026-12-24).
   **Memory recycling** (ADR-0034 follow-up d): once no call or lease of a host runs, the
-  coordinator reads `PluginHostPool.memoryUsage` (the host's resident set; adapters-node
-  `processResidentBytes`: `/proc/<pid>/status` on Linux, `ps` on other POSIX systems,
-  `tasklist` on Windows) and releases a host above `plugins.recycleAboveMegabytes` (default 600) so the next call
+  coordinator reads `PluginHostPool.memoryUsage` (the host's resident set; `resident_bytes`
+  of `fdash-os`) and releases a host above `plugins.recycleAboveMegabytes` (default 600) so the next call
   starts a fresh one, without counting a failure; 3 recycles within the crash window are logged as
   an error once per streak (`memory-recycling.ts`, `plugin-memory-recycling.process.test.ts`).
 - A plugin process ends when its link does, but one in an endless loop never hears of it. So a job worker
@@ -57,13 +56,13 @@ Part of the [architecture overview](../architecture.md).
 - **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
   context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
   the plugin's SDK version and its required and used capabilities. The coordinator refuses an
-  incompatible answer before calling `lifecycle.activate`. The exchange (`exchangeHello`,
-  adapters-node) and the rule (`incompatibility`, application: a missing required capability or
+  incompatible answer before calling `lifecycle.activate`. The exchange
+  (`fdash-adapters`) and the rule (`incompatibility`, application: a missing required capability or
   another SDK line) are one implementation each, used by the host, a task's sandbox and an
   operation sandbox alike (M5-5), so a plugin its host refuses runs no task or operation either. Both sides use `RuntimePeer`
-  (adapters-node; the plugin host has its own copy) over the generated runtime interface (M5 layer 3), so every message is validated
+  (`runtime_peer.rs` in the core, `runtime-peer.ts` in the plugin host) over the generated runtime interface (M5 layer 3), so every message is validated
   on both ends. A plugin process ends itself with SIGKILL (also when plugin code calls
-  `process.exit`), because over the older link (fork IPC) a normal exit can hang on the pending read of the binary pipe.
+  `process.exit`), because a normal exit would first run the plugin's own `exit` handlers, which may never return.
 - **Output of a plugin.** `console.log` and `process.stdout` of a plugin go to the stderr of the Rust core, never into
   the link, which is the process's stdin and stdout ([Rust processes](rust-processes.md)). A plugin that writes to
   descriptor 1 itself ends its own process as `protocolError`; the reason is in the core's log.

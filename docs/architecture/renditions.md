@@ -24,7 +24,7 @@ Part of the [architecture overview](../architecture.md).
   expired token without an error: the list asks for hints again every step and once after a
   picture fails to load (`RowThumbnailImage.onFailed`), the image viewer once after a failed read
   (`RenditionStore.loadFresh`).
-- **Cache.** `FsRenditionCache` (adapters-node, port `RenditionCache`): files under
+- **Cache.** `FsRenditionCache` (`fdash-adapters`, port `RenditionCache`): files under
   `<config>/cache/renditions/<xx>/<hash>.<format>`, an SQLite index (`index.db`, version 2) with
   key, size, source size, placeholder and last use, LRU eviction above `renditions.cacheMegabytes` (default 1024) and
   remembered failures (at most 100,000). The key holds the path, size, mtime, plugin id and

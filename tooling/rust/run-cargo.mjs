@@ -17,7 +17,6 @@ const NODE_INPUTS = [
   "apps/desktop/src/main",
   "apps/desktop/src/shared",
   "packages/contracts/src",
-  "packages/adapters-node/src/process",
   ":(exclude)*.test.ts",
 ];
 

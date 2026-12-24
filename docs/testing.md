@@ -41,11 +41,11 @@ Windows"; never to hide a failure.
 
 | Suite        | What it covers                                                         | Needs                        |
 | ------------ | ---------------------------------------------------------------------- | ---------------------------- |
-| `unit`       | domain, application, contracts, core-api, web-core, plugin-sdk, rules  | nothing                      |
+| `unit`       | domain, application, contracts, web-core, plugin-sdk, rules            | nothing                      |
 | `web`        | apps/web and ui-kit in a simulated DOM                                 | happy-dom                    |
-| `node`       | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite            |
-| `process`    | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first               |
-| `perf`       | tests with a time limit, of both cores, serially (see "Timing tests")  | `tsc -b`, cargo              |
+| `node`       | plugin host, desktop main process and plugins in one process           | temp dirs                    |
+| `process`    | files named `*.process.test.ts`: real plugin host processes            | `tsc -b` first               |
+| `perf`       | tests with a time limit, serially (see "Timing tests")                 | `tsc -b`, cargo              |
 | startup      | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium             |
 | conformance  | `pnpm test:conformance`: the core as a black box (see below)           | `tsc -b` first               |
 | bench        | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first               |
@@ -220,12 +220,11 @@ than their sources (3.2 GB).
 `pnpm check` runs on Windows as on Linux. Where the systems differ, the Linux expectations stay as they
 are and Windows gets its own:
 
-- Names Windows cannot store (`POSIX_NAMES` in the packages' `test-support/platform.ts`): tests that
-  need such a file on disk run on POSIX only; that fdash refuses the name is tested on Windows.
-- Symlinks (`SYMLINKS`, same file) are off on Windows for now (owner decision 2026-12-23), because
+- Names Windows cannot store: Rust tests that need such a file on disk are `#[cfg(unix)]`; that fdash refuses the
+  name is tested on Windows.
+- Symlinks are off in tests on Windows for now (owner decision 2026-12-23), because
   creating one needs Developer Mode or an administrator.
-- Processes: find them with `processCommandLines` (adapters-node), end them with `killProcessGroup`,
-  hang them with `freezeProcess`; never `pgrep`, `/proc` or a negative pid in a test.
+- Processes: never `pgrep`, `/proc` or a negative pid in a test that also runs on Windows; `fdash-os` finds and ends them.
 - Start `pnpm` through `tooling/check/pnpm-command.mjs`, other tools through Node: on Windows their
   commands are scripts that `spawn` cannot start without a shell.
 - The end-to-end suite runs there too: names Windows cannot store come from
@@ -287,7 +286,7 @@ tests, all without network access:
 | `tooling/conformance/src/cases/mounts.conformance.ts`, `folder-download.conformance.ts` | A fake archive plugin (brief 8.12): browse, copy out, unpack and pack through the real plugin host and worker                                                                                                                                                                                                 |
 | `tooling/conformance/src/cases/plugin-package.conformance.ts`                           | The published SDK and the plugin template (m5-plan item 22, ADR-0035): `pnpm pack` of contracts and SDK, the template copied out and installed from the tarballs offline, type-checked, tested, built and packed; the `.fdash-plugin` staged, confirmed and applied and its command run in a real plugin host |
 | `apps/plugin-host/src/builtin-plugins.test.ts`                                          | Every built-in plugin with server code, from its JavaScript source, in the real `PluginProcess` against a fake host: the handshake matches its manifest in every run context and for both deployments, activation touches no host import                                                                      |
-| `packages/adapters-node/src/plugins/builtin-manifests.test.ts`                          | Every built-in manifest loads; every command's when clauses read no deployment key and show the command alike for `host: "server"` and `host: "desktop"`                                                                                                                                                      |
+| `rust/crates/adapters/src/plugins/builtin_manifests.rs`                                 | Every built-in manifest loads; every command's when clauses read no deployment key and show the command alike for `host: "server"` and `host: "desktop"`                                                                                                                                                      |
 
 `host: "desktop"` exists only as a when clause key so far: the plugin runtime interface (WIT
 `host-hello`) carries no platform, so the runtime test can only prove that a plugin answers both

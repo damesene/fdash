@@ -35,7 +35,7 @@ import {
 import { signRenditionToken } from "../renditions/rendition-token.ts";
 import { type ReadDeps, readableProvider } from "./read-access.ts";
 
-/** The most items one request asks about (the contract's `MAX_FILE_HINTS`; a core-api test keeps them equal). */
+/** The most items one request asks about (the contract's `MAX_FILE_HINTS`). */
 export const MAX_FILE_HINTS = 200;
 /** Probe answers kept; the oldest go first. */
 const PROBE_CACHE_SIZE = 20_000;

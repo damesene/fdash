@@ -19,7 +19,6 @@ mod full_link;
 mod greedy_peer;
 #[path = "../support/node_build.rs"]
 mod node_build;
-mod node_parent;
 mod plugin_host;
 mod processes;
 mod streams;

@@ -23,7 +23,7 @@ const CARGO_FILES = /^Cargo\.(?:toml|lock)$/;
 
 export function coreBuilds(repo: string, signal: AbortSignal): CoreBuilds {
   const folders = (...paths: string[]) => paths.map((path) => typescript(join(repo, path)));
-  const host = folders("apps/plugin-host", "packages/adapters-node", "packages/contracts");
+  const host = folders("apps/plugin-host", "packages/contracts");
   const copies = new ExecutableCopies(join(repo, "rust/target/dev"));
   return {
     sources: [
