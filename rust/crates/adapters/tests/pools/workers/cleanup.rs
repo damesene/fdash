@@ -93,7 +93,7 @@ async fn files_left_by_ended_jobs_are_removed_by_a_worker_no_job_waits_for() {
             cleaner.ready();
             settle().await;
             let [start] = cleaner.messages().try_into().expect("one message");
-            let places = r#""jobs":[{"jobId":"job-1","places":[{"dir":{"rootId":"media","segments":["out"]},"deep":false}]}]"#;
+            let places = r#""jobs":[{"jobId":"job-1","places":[{"dir":{"rootId":"media","segments":["out"]},"deep":false}],"files":[]}]"#;
             assert!(start.contains(places), "{start}");
             let worker = setup.start();
             assert_eq!(setup.launcher.specs.len(), 2);

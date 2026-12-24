@@ -46,7 +46,7 @@ fn plan_job(operations: &str, streams: &str, steps: &str, more: &str) -> String 
 
 fn cleanup_job() -> String {
     format!(
-        r#"{{"kind":"cleanup","id":"cleanup-1","attempt":1,"roots":{ROOTS},"jobs":[{{"jobId":"old","places":[{{"dir":{{"rootId":"media","segments":["out"]}},"deep":false}}]}}]}}"#
+        r#"{{"kind":"cleanup","id":"cleanup-1","attempt":1,"roots":{ROOTS},"jobs":[{{"jobId":"old","places":[{{"dir":{{"rootId":"media","segments":["out"]}},"deep":false}}],"files":[]}}]}}"#
     )
 }
 

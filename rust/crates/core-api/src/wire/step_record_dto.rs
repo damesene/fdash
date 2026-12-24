@@ -34,7 +34,12 @@ pub fn recorded_step_to_dto(step: &RecordedStep) -> dto::WorkerRecordedStep {
     let r#ref = step.step_ref.as_str().into();
     match &step.outcome {
         RecordedOutcome::Done => {
-            dto::WorkerRecordedStep::Done(dto::WorkerRecordedStepDone { r#ref })
+            // Open until the domain keeps them: the target and the intent of a done step.
+            dto::WorkerRecordedStep::Done(dto::WorkerRecordedStepDone {
+                r#ref,
+                target: None,
+                intent: None,
+            })
         }
         RecordedOutcome::Skipped => {
             dto::WorkerRecordedStep::Skipped(dto::WorkerRecordedStepSkipped { r#ref })
@@ -89,6 +94,8 @@ macro_rules! intent_codec {
                         mtime_ms: fdash_json::from_integer(source.mtime_ms),
                         identity: source.identity.as_deref().map(Into::into),
                         born: source.born.as_deref().map(Into::into),
+                        // Open until the domain keeps it.
+                        born_uncertain: false,
                     },
                     lookalike: intent.lookalike,
                     emptied: intent.emptied,

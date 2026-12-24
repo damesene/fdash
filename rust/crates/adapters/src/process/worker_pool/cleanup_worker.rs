@@ -29,6 +29,8 @@ pub(super) fn cleanup_job(
                 deep: place.deep,
             })
             .collect(),
+        files: Vec::new(),
+        unbounded: false,
     });
     WorkerJobCleanup {
         id,
