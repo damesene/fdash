@@ -13,13 +13,17 @@ use fdash_domain::{DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobSt
 use fdash_json::WireText;
 use rusqlite::{OptionalExtension as _, params};
 
+use super::copied_steps::copy_steps_part;
 use super::database::{SqliteDatabase, SqliteError};
 use super::job_list::{UnknownJob, known_kinds, list_jobs};
 use super::job_row::{find_job, integer, named, save_job};
-use super::left_files::{forget_left_files, read_left_files, save_left_files};
+use super::left_files::{
+    clear_unsearched, forget_left_files, mark_unsearched, read_left_files, read_unsearched,
+    save_left_files,
+};
 use super::migrations::recorded_step;
 use super::report_codec::{report_from_column, report_to_column};
-use super::step_intent_codec::intent_to_column;
+use super::saved_steps::{save_intents, save_steps};
 use super::step_row::{recorded_step_from_row, step_from_row};
 
 /// Log lines kept per job; older lines are dropped.
@@ -66,6 +70,40 @@ impl SqliteJobRepository {
             select.query_map([id.as_str()], step_from_row)?.collect()
         });
         read.await.map_err(unusable)
+    }
+
+    /// Each part is one transaction of a few dozen milliseconds; other requests run between them.
+    pub async fn copy_recorded_steps(&self, from: &JobId, to: &JobId) -> Result<(), DomainError> {
+        let mut after = Some(String::new());
+        while let Some(start) = after {
+            let (from, to) = (from.clone(), to.clone());
+            let copy = self
+                .database
+                .transaction(move |transaction| copy_steps_part(transaction, &from, &to, &start));
+            after = copy.await.map_err(unusable)?;
+        }
+        Ok(())
+    }
+
+    pub async fn mark_unsearched(&self, job_ids: &[JobId]) -> Result<(), DomainError> {
+        let job_ids = job_ids.to_vec();
+        let mark = self
+            .database
+            .transaction(move |transaction| mark_unsearched(transaction, &job_ids));
+        mark.await.map_err(unusable)
+    }
+
+    pub async fn unsearched_jobs(&self) -> Result<Vec<JobId>, DomainError> {
+        let read = self.database.run(|connection| read_unsearched(connection));
+        read.await.map_err(unusable)
+    }
+
+    pub async fn clear_unsearched(&self, job_ids: &[JobId]) -> Result<(), DomainError> {
+        let job_ids = job_ids.to_vec();
+        let clear = self
+            .database
+            .transaction(move |transaction| clear_unsearched(transaction, &job_ids));
+        clear.await.map_err(unusable)
     }
 
     /// Log lines of a job, oldest first.
@@ -125,31 +163,9 @@ impl JobRepository for SqliteJobRepository {
 
     async fn save_steps(&self, job_id: &JobId, steps: &[JobStep]) -> Result<(), DomainError> {
         let (job_id, steps) = (job_id.clone(), steps.to_vec());
-        let save = self.database.transaction(move |transaction| {
-            let mut insert = transaction.prepare_cached(
-                "INSERT INTO job_steps (job_id, seq, ref, operation_index, source, target, status, bytes,
-                   error_code)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-                 ON CONFLICT (job_id, ref) DO UPDATE SET seq = excluded.seq, source = excluded.source,
-                   target = excluded.target, status = excluded.status, bytes = excluded.bytes,
-                   error_code = excluded.error_code,
-                   intent_json = CASE excluded.status WHEN 'failed' THEN intent_json ELSE NULL END",
-            )?;
-            for step in &steps {
-                insert.execute(params![
-                    job_id.as_str(),
-                    integer(step.seq),
-                    step.step_ref.as_str(),
-                    integer(step.operation_index as u64),
-                    step.source.as_ref().map(ToString::to_string),
-                    step.target.as_ref().map(ToString::to_string),
-                    step.status.as_str(),
-                    integer(step.bytes),
-                    step.error_code.map(DomainErrorCode::as_str),
-                ])?;
-            }
-            Ok(())
-        });
+        let save = self
+            .database
+            .transaction(move |transaction| save_steps(transaction, &job_id, &steps));
         save.await.map_err(unusable)
     }
 
@@ -159,27 +175,9 @@ impl JobRepository for SqliteJobRepository {
         steps: &[IntendedStep],
     ) -> Result<(), DomainError> {
         let (job_id, steps) = (job_id.clone(), steps.to_vec());
-        let save = self.database.transaction(move |transaction| {
-            let mut insert = transaction.prepare_cached(
-                "INSERT INTO job_steps (job_id, seq, ref, operation_index, source, target, status, bytes,
-                   intent_json)
-                 VALUES (?1, 0, ?2, ?3, ?4, ?5, 'started', 0, ?6)
-                 ON CONFLICT (job_id, ref) DO UPDATE SET seq = 0, source = excluded.source,
-                   target = excluded.target, status = 'started', bytes = 0, error_code = NULL,
-                   intent_json = excluded.intent_json",
-            )?;
-            for step in &steps {
-                insert.execute(params![
-                    job_id.as_str(),
-                    step.step_ref.as_str(),
-                    integer(step.operation_index as u64),
-                    step.source.to_string(),
-                    step.target.to_string(),
-                    intent_to_column(step),
-                ])?;
-            }
-            Ok(())
-        });
+        let save = self
+            .database
+            .transaction(move |transaction| save_intents(transaction, &job_id, &steps));
         save.await.map_err(unusable)
     }
 
