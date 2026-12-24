@@ -3,16 +3,17 @@
 use std::sync::Arc;
 
 use fdash_domain::{
-    JobStatus, RootKey, add_to_draft, build_retry_plan, check_retryable, consume_draft,
-    create_draft_job, create_plan_job, create_template_draft_job, mark_retried,
-    materialize_template, plan_label, remaining_plan, transition_job,
+    ConflictPolicy, JobStatus, RootKey, add_to_draft, build_retry_plan, check_retryable,
+    consume_draft, create_draft_job, create_plan_job, create_plugin_task_job,
+    create_template_draft_job, draft_label, mark_retried, materialize_template, plan_label,
+    remaining_plan, retry_conflict_policy, transition_job,
 };
 use fdash_json::Json;
 
 use crate::calls::replay;
 use crate::files::text;
 use crate::read::{arguments, flag, index, items, nullable, path, paths, plan, plan_id, value};
-use crate::read_job::{error, job, job_id, label, mode, new_job, template};
+use crate::read_job::{error, job, job_id, label, mode, new_job, task, template};
 use crate::write::{ToJson, object, some};
 
 #[test]
@@ -76,6 +77,17 @@ fn answer(function: &str, input: &Json) -> Json {
             let [retry, ended] = arguments(input);
             let ended = items(ended).iter().map(index).collect();
             remaining_plan(&plan(retry), &ended).json()
+        }
+        "retryConflictPolicy" => {
+            retry_conflict_policy(value(ConflictPolicy::from_text, input)).json()
+        }
+        "draftLabel" => {
+            let [transfer, sources] = arguments(input);
+            draft_label(mode(transfer), &paths(sources)).json()
+        }
+        "createPluginTaskJob" => {
+            let [own, own_label] = arguments(input);
+            create_plugin_task_job(new_job(), task(own), label(own_label)).json()
         }
         "markRetried" => mark_retried(&job(input), job_id("job-2")).json(),
         _ => panic!("unknown function {function}"),

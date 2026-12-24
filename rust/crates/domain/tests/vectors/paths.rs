@@ -24,6 +24,7 @@ fn answer(function: &str, input: &Json) -> Json {
             Ok(path) => about(&path),
             error => error.json(),
         },
+        "parsedText" => VfsPath::parse_text(&text(input)).json(),
         "resolveText" => {
             let [base, relative] = arguments(input);
             path(base).resolve_text(&text(relative)).json()

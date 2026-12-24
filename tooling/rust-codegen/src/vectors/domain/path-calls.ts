@@ -13,18 +13,18 @@ export function pathCalls(many: Many): Calls[] {
       many("encode", (maker) => maker.name()),
       domain.encodeSegment,
     ),
-    domainCalls("decodeSegment", many("decode", segmentText), domain.decodeSegment),
-    domainCalls("parseText", [deep(8), deep(9), ...many("parse", pathText)], (text) => {
+    domainCalls("decodeSegment", many("decode", segmentText, 2), domain.decodeSegment),
+    domainCalls("parseText", [deep(8), deep(9), ...many("parse", pathText, 3)], (text) => {
       const path = VfsPath.parseText(text);
       return path.ok ? about(path.value) : path;
     }),
     domainCalls(
       "resolveText",
-      many("resolve", (maker) => [maker.path(), segmentsText(maker)] as const),
+      many("resolve", (maker) => [maker.path(), segmentsText(maker)] as const, 2),
       ([path, text]) => path.resolveText(text),
     ),
     domainCalls("mountRoot", many("mounts", mount), VfsPath.mountRoot),
-    domainCalls("pathRelation", many("relations", twoPaths), ([a, b, caseSensitive]) => ({
+    domainCalls("pathRelation", many("relations", twoPaths, 3), ([a, b, caseSensitive]) => ({
       equals: a.equals(b),
       contains: a.contains(b),
       isAncestorOf: a.isAncestorOf(b),

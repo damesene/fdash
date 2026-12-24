@@ -11,7 +11,7 @@ export function pluginCalls(many: Many): Calls[] {
       if (a === undefined || b === undefined) return [a !== undefined, b !== undefined];
       return Math.sign(domain.compareVersions(a, b));
     }),
-    domainCalls("satisfiesRange", many("ranges", versionAndRange, 4), ([version, range]) => ({
+    domainCalls("satisfiesRange", many("ranges", versionAndRange, 6), ([version, range]) => ({
       valid: domain.isValidRange(range),
       satisfied: domain.satisfiesRange(version, range),
     })),
@@ -22,14 +22,14 @@ export function pluginCalls(many: Many): Calls[] {
       autoDisabled: domain.autoDisablePlugin(value, "Crashed 3 times"),
       failed: domain.failPlugin(value, "No handshake"),
     })),
-    domainCalls("checkFormValues", many("forms", formCase, 3), ([schema, input, partial]) =>
+    domainCalls("checkFormValues", many("forms", formCase, 8), ([schema, input, partial]) =>
       domain.checkFormValues(schema, input, { partial }),
     ),
     domainCalls("formSchema", many("form schemas", formSchema), (schema) => ({
       defaults: domain.formDefaults(schema),
       secret: domain.secretFields(schema),
     })),
-    domainCalls("probeContent", many("probes", probe, 2), ([head, candidates]) => ({
+    domainCalls("probeContent", many("probes", probe, 4), ([head, candidates]) => ({
       text: domain.looksLikeText(head),
       type: domain.probeContent(head, candidates) ?? null,
     })),

@@ -4,7 +4,7 @@ use fdash_domain::{
     EntryName, JobId, NameCharset, NameFilter, NameRules, OutputKind, PlanId, PluginId, ProviderId,
     RootId, UserId, VfsPath, is_partial_file_for, is_partial_location_allowed,
     is_upload_temp_file_name, is_windows_device_name, name_problem, numbered_names,
-    partial_file_name, readable_text, safe_name,
+    partial_file_name, readable_text, safe_name, upload_temp_file_name,
 };
 use fdash_json::{Json, WireText};
 
@@ -47,6 +47,8 @@ fn answer(function: &str, input: &Json) -> Json {
             let path = VfsPath::root(RootId::parse("media").expect("a valid id"));
             is_partial_file_for(&path.child(&name(input)), &job_id("job-1")).json()
         }
+        "isPartialFileOfPath" => is_partial_file_for(&path(input), &job_id("job-1")).json(),
+        "uploadTempFileName" => upload_temp_file_name(&text(input)).json(),
         "isUploadTempFileName" => is_upload_temp_file_name(&text(input)).json(),
         "isPartialLocationAllowed" => {
             let [partial, target, kind] = arguments(input);

@@ -7,7 +7,7 @@ import { domainCalls, type Many } from "./plain.ts";
 /** Uploads and downloads. */
 export function transferCalls(many: Many): Calls[] {
   return [
-    domainCalls("uploadJob", many("uploads", uploadRun), (run) => ({
+    domainCalls("uploadJob", many("uploads", uploadRun, 3), (run) => ({
       folders: domain.uploadFolders(run),
       label: domain.uploadLabel(run),
       job: domain.createUploadJob({ ...jobIds, run }),
@@ -15,7 +15,7 @@ export function transferCalls(many: Many): Calls[] {
     domainCalls("uploadInterrupted", ["clientGone", "serverRestarted", "stalled"] as const, (reason) =>
       domain.uploadInterrupted(reason),
     ),
-    domainCalls("downloadJob", many("downloads", downloadRun), (run) => ({
+    domainCalls("downloadJob", many("downloads", downloadRun, 2), (run) => ({
       job: domain.createDownloadJob({ ...jobIds, run }),
       plan: domain.downloadPlan("plan-5" as domain.PlanId, run),
     })),
@@ -24,6 +24,7 @@ export function transferCalls(many: Many): Calls[] {
       many(
         "download names",
         (maker) => [sources(maker), maker.random.pick([".zip", ".tar.gz", ""])] as const,
+        3,
       ),
       ([paths, extension]) => domain.downloadFileName(paths, extension),
     ),

@@ -127,7 +127,7 @@ fn draft(json: &Json) -> JobDraft {
     })
 }
 
-fn task(json: &Json) -> JobTask {
+pub(crate) fn task(json: &Json) -> JobTask {
     JobTask {
         plugin_id: text_of(json, "pluginId"),
         task_name: text_of(json, "taskName"),

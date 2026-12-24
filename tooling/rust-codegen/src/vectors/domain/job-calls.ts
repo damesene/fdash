@@ -12,7 +12,7 @@ export function jobCalls(many: Many): Calls[] {
   return [
     domainCalls(
       "planLabel",
-      many("labels", (maker) => plan(maker)),
+      many("labels", (maker) => plan(maker), 3),
       domain.planLabel,
     ),
     domainCalls(
@@ -21,7 +21,7 @@ export function jobCalls(many: Many): Calls[] {
       ([value, label]) =>
         domain.createPlanJob({ ...jobIds, plan: value, ...(label === null ? {} : { label }) }),
     ),
-    domainCalls("createDraftJob", many("drafts", clipboard), ([mode, sources]) =>
+    domainCalls("createDraftJob", many("drafts", clipboard, 2), ([mode, sources]) =>
       domain.createDraftJob({ ...jobIds, mode, sources, isCaseSensitive }),
     ),
     domainCalls(
@@ -31,7 +31,7 @@ export function jobCalls(many: Many): Calls[] {
     ),
     domainCalls(
       "consumeDraft",
-      many("starts", (maker) => [likely(maker, "draft"), plan(maker)] as const),
+      many("starts", (maker) => [likely(maker, "draft"), plan(maker)] as const, 2),
       ([value, started]) => domain.consumeDraft(value, started, 2_000),
     ),
     domainCalls("transitionJob", many("transitions", transition), ([value, to, failed]) =>
@@ -90,7 +90,7 @@ function retryCalls(many: Many): Calls[] {
     ),
     domainCalls(
       "markRetried",
-      many("retried", (maker) => likely(maker, "failed")),
+      many("retried", (maker) => likely(maker, "failed"), 2),
       (value) => domain.markRetried(value, "job-2" as domain.JobId),
     ),
   ];

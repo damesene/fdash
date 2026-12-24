@@ -21,7 +21,7 @@ export function planCalls(many: Many): Calls[] {
     domainCalls("excludeOperations", many("exclude", planAndIndexes), ([value, excluded]) =>
       domain.excludeOperations(value, new Set(excluded)),
     ),
-    domainCalls("validatePlan", many("validate", planAndContext, 4), ([value, roots, limit]) => {
+    domainCalls("validatePlan", many("validate", planAndContext, 10), ([value, roots, limit]) => {
       const checked = domain.validatePlan(value, {
         roots: new Map(roots),
         pluginOutputKind: (pluginId, operationId) =>
@@ -30,7 +30,7 @@ export function planCalls(many: Many): Calls[] {
       });
       return checked.ok ? null : checked.error;
     }),
-    domainCalls("buildTransferPlan", many("transfers", transfer), (input) =>
+    domainCalls("buildTransferPlan", many("transfers", transfer, 2), (input) =>
       domain.buildTransferPlan({ id, ...input }),
     ),
     domainCalls("buildCreateFolderPlan", many("folder", folder), (input) =>
@@ -39,7 +39,7 @@ export function planCalls(many: Many): Calls[] {
     domainCalls("buildCreateFoldersPlan", many("folders", folders), (input) =>
       domain.buildCreateFoldersPlan({ id, ...input }),
     ),
-    domainCalls("buildRenamePlan", many("renames", rename), (input) =>
+    domainCalls("buildRenamePlan", many("renames", rename, 2), (input) =>
       domain.buildRenamePlan({ id, ...input }),
     ),
     domainCalls(

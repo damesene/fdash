@@ -3,7 +3,7 @@
 use fdash_domain::{
     DownloadInterruption, DownloadRun, UploadConflictPolicy, UploadFileSpec, UploadInterruption,
     UploadRun, create_download_job, create_upload_job, download_file_name, download_interrupted,
-    download_plan, upload_folders, upload_interrupted, upload_label,
+    download_label, download_plan, upload_folders, upload_interrupted, upload_label,
 };
 use fdash_json::Json;
 
@@ -40,6 +40,7 @@ fn answer(function: &str, input: &Json) -> Json {
                 ("plan", some(&download_plan(plan_id("plan-5"), &run))),
             ])
         }
+        "downloadLabel" => download_label(&download_run(input)).json(),
         "downloadFileName" => {
             let [sources, extension] = arguments(input);
             download_file_name(&paths(sources), &text(extension)).json()

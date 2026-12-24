@@ -12,7 +12,10 @@ export const VALUES_PER_SCHEMA = 24;
 /** Folders that hold nothing but generated files. */
 export const GENERATED_FOLDERS = [GENERATED_FOLDER, "rust/vectors"];
 
-export async function generateAll(valuesPerSchema = VALUES_PER_SCHEMA): Promise<GeneratedFile[]> {
+export async function generateAll(
+  valuesPerSchema = VALUES_PER_SCHEMA,
+  domainSeed = "",
+): Promise<GeneratedFile[]> {
   const registry = new Registry();
   const patterns = await patternTexts(registry);
   return [
@@ -21,6 +24,6 @@ export async function generateAll(valuesPerSchema = VALUES_PER_SCHEMA): Promise<
     ...schemaVectors(registry, patterns, valuesPerSchema),
     jsonVectors(valuesPerSchema * 10),
     contractFunctionVectors(registry, patterns, valuesPerSchema * 5),
-    ...domainVectors(valuesPerSchema * 4),
+    ...domainVectors(valuesPerSchema * 4, domainSeed),
   ];
 }

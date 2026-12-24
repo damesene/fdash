@@ -13,7 +13,7 @@ const { NAME_FILTER_VECTORS } = (await import(file)) as { NAME_FILTER_VECTORS: r
 /** Names, ids and what is decided by a name alone. */
 export function nameCalls(many: Many): Calls[] {
   return [
-    domainCalls("parseEntryName", many("texts", nameText), (text) => {
+    domainCalls("parseEntryName", many("texts", nameText, 3), (text) => {
       const name = domain.parseEntryName(text);
       return name.ok ? { name: name.value, ...about(name.value) } : name;
     }),
@@ -28,13 +28,15 @@ export function nameCalls(many: Many): Calls[] {
       many("numbered", (maker) => [maker.name(), 2 + maker.random.below(20)] as const),
       ([name, number]) => domain.numberedName(name, number),
     ),
-    domainCalls("nameRules", [...shortNames(), ...many("rules", nameAndRules, 3)], ([name, rules]) => ({
+    domainCalls("nameRules", [...shortNames(), ...many("rules", nameAndRules, 6)], ([name, rules]) => ({
       problem: domain.nameProblem(name, rules) ?? null,
       safe: domain.safeName(name, rules),
       device: domain.isWindowsDeviceName(name),
     })),
-    domainCalls("matchesNameFilter", [...filterVectors(), ...many("filter", nameAndQuery)], ([name, query]) =>
-      domain.matchesNameFilter(name, query),
+    domainCalls(
+      "matchesNameFilter",
+      [...filterVectors(), ...many("filter", nameAndQuery, 3)],
+      ([name, query]) => domain.matchesNameFilter(name, query),
     ),
     ...idCalls(many),
     ...temporaryNames(many),
@@ -169,7 +171,7 @@ function temporaryNames(many: Many): Calls[] {
         job,
       ),
     ),
-    domainCalls("isPartialLocationAllowed", many("locations", located), ([partial, target, kind]) =>
+    domainCalls("isPartialLocationAllowed", many("locations", located, 2), ([partial, target, kind]) =>
       domain.isPartialLocationAllowed(partial, target, kind),
     ),
     domainCalls("isUploadTempFileName", many("upload names", temporary), domain.isUploadTempFileName),

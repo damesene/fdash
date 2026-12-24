@@ -18,13 +18,13 @@ export function stepCalls(many: Many): Calls[] {
     ),
     domainCalls(
       "endedOutcome",
-      many("ended", ended),
+      many("ended", ended, 2),
       ([step, begun]) => domain.endedOutcome(step, begun ?? undefined) ?? null,
     ),
-    domainCalls("stepIntent", [...REPEATED, ...many("intents", intended)], ([source, replaced, now]) =>
+    domainCalls("stepIntent", [...REPEATED, ...many("intents", intended, 3)], ([source, replaced, now]) =>
       domain.stepIntent(source, replaced ?? undefined, now),
     ),
-    domainCalls("resume", many("resumes", resumed, 4), ([intent, target, source]) => ({
+    domainCalls("resume", many("resumes", resumed, 8), ([intent, target, source]) => ({
       landed: domain.stepLanded(intent, target ?? undefined, source ?? undefined),
       renamed: target !== null && domain.wasRenamed(intent, target, source ?? undefined),
       unchanged: target !== null && domain.isUnchanged(intent.source, target),
@@ -32,7 +32,7 @@ export function stepCalls(many: Many): Calls[] {
       other: target !== null && domain.mayBeOtherItem(intent.source, target),
       gone: target !== null && domain.mayHaveGone(intent, target),
     })),
-    domainCalls("likeness", many("likenesses", likeness, 2), ([before, now]) => ({
+    domainCalls("likeness", many("likenesses", likeness, 4), ([before, now]) => ({
       copied: domain.looksCopied(before, now),
       same: domain.isSameItem(before, now),
     })),
