@@ -23,6 +23,8 @@ export interface TestedCore {
   stop(): Promise<number | null>;
   /** Waits until the core ends on its own and answers its exit code. */
   ended(): Promise<number | null>;
+  /** Starts the core that has ended once more, on the same state, as its supervisor does. */
+  startAgain(): Promise<void>;
 }
 
 /** What the cases of a file need besides the usual core. */
@@ -62,12 +64,15 @@ async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
   const webFolder = join(folder, "web");
   const webEnv = setup.web === undefined ? {} : { FDASH_WEB_DIR: webFolder };
   const extraEnv = { ...env, FDASH_VERSION: TEST_VERSION, ...webEnv, ...setup.env };
+  const start = async (port: number, keepState: boolean): Promise<CoreInstance> => {
+    const spec = { kind: "start", command, cwd: REPOSITORY, port, extraEnv, keepState } as const;
+    return (await launch(spec, join(folder, "config"), [{ id: "media", dir: media }])).instance;
+  };
+  const port = await freePort();
   let instance: CoreInstance;
   try {
     await writeFiles(webFolder, setup.web ?? {});
-    const port = await freePort();
-    const spec = { kind: "start", command, cwd: REPOSITORY, port, extraEnv } as const;
-    ({ instance } = await launch(spec, join(folder, "config"), [{ id: "media", dir: media }]));
+    instance = await start(port, false);
   } catch (error) {
     await removeFolder(folder);
     throw error;
@@ -91,7 +96,10 @@ async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
     stop,
     ended: async () => {
       await expect.poll(() => isRunning(instance.pid), { timeout: 15_000 }).toBe(false);
-      return stop();
+      return (await instance.stop()).exitCode;
+    },
+    startAgain: async () => {
+      instance = await start(port, true);
     },
   };
 }

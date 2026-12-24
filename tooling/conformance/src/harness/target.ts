@@ -31,5 +31,7 @@ export function serverCommand(target: ConformanceTarget): {
     };
   }
   // The executable stands in cargo's folder, the plugins and their host in the repository.
-  return { command: [RUST_EXECUTABLE], env: { FDASH_APP_DIR: REPOSITORY, FDASH_NODE: process.execPath } };
+  const env = { FDASH_APP_DIR: REPOSITORY, FDASH_NODE: process.execPath };
+  const nodeWorker = { FDASH_WORKER_ENTRY: join(REPOSITORY, "apps/worker/dist/main.js") };
+  return { command: [RUST_EXECUTABLE], env: target.worker === "node" ? { ...env, ...nodeWorker } : env };
 }
