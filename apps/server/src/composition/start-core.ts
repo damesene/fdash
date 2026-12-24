@@ -4,6 +4,7 @@ import {
   AllowAllAccessPolicy,
   ForkProcessLauncher,
   ForkWorkerPool,
+  type ForkWorkerPoolOptions,
   findWorkerOrphans,
   heartbeatIntervalFor,
   InProcessEventBus,
@@ -161,7 +162,7 @@ export async function startCore(options: StartCoreOptions): Promise<StartCoreRes
   const pool = new ForkWorkerPool({
     launcher: new ForkProcessLauncher(),
     workerEntry,
-    runtimeArgs: workerRuntimeArgs(workerEntry),
+    ...workerProcess(workerEntry),
     describeRoot: (rootId) => roots.describeForWorker(rootId),
     roots,
     logger,
@@ -274,8 +275,10 @@ function startTimers(core: Core, logger: Logger): void {
 /**
  * A runaway worker hits its own heap limit and is reported as crashed before it can push the host into swap
  * (P-14); Node's default would scale with the host's memory, per worker. The worker of the Rust core is an
- * executable, which takes no options of Node.
+ * executable, which takes no options of Node but must know the Node that runs its plugin sandboxes.
  */
-function workerRuntimeArgs(workerEntry: string): string[] {
-  return /\.[cm]?js$/.test(workerEntry) ? [`--max-old-space-size=${WORKER_MAX_HEAP_MEGABYTES}`] : [];
+function workerProcess(workerEntry: string): Pick<ForkWorkerPoolOptions, "runtimeArgs" | "env"> {
+  return /\.[cm]?js$/.test(workerEntry)
+    ? { runtimeArgs: [`--max-old-space-size=${WORKER_MAX_HEAP_MEGABYTES}`] }
+    : { env: { FDASH_NODE: process.execPath } };
 }
