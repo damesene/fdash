@@ -16,3 +16,10 @@ export const NO_DRAG_REGION = "[-webkit-app-region:no-drag] [app-region:no-drag]
  * content's (theme.css).
  */
 export const HEADER_HEIGHT = "h-(--fd-header-height) min-h-(--fd-header-min-height)";
+
+/**
+ * The sides of such a header that stay free for the OS window buttons (and a square that always
+ * drags the window), zero without the overlay. The desktop header alone gives them to its two
+ * columns instead, which must keep the panels' widths.
+ */
+export const TITLE_BAR_INSETS = "pr-(--fd-titlebar-end) pl-(--fd-titlebar-start)";

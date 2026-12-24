@@ -4,6 +4,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Button } from "./button.tsx";
 import { ViewerFrame } from "./viewer-frame.tsx";
+import { DRAG_REGION, HEADER_HEIGHT, NO_DRAG_REGION, TITLE_BAR_INSETS } from "./window-region.ts";
 
 afterEach(cleanup);
 
@@ -37,6 +38,18 @@ describe("ViewerFrame", () => {
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
     expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
     expect(screen.getByRole("button", { name: "Open with" })).toBeTruthy();
+  });
+
+  it("has the title bar's height, insets and drag region in its header, but not on its controls", () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    const classes = (element: Element) => element.getAttribute("class")?.split(/\s+/) ?? [];
+    const wanted = `${HEADER_HEIGHT} ${TITLE_BAR_INSETS} ${DRAG_REGION}`.split(" ");
+    expect(classes(screen.getByRole("banner"))).toEqual(expect.arrayContaining(wanted));
+    for (const name of ["Open with", "Close viewer"])
+      expect(classes(screen.getByRole("button", { name }))).toEqual(
+        expect.arrayContaining(NO_DRAG_REGION.split(" ")),
+      );
   });
 
   it("gives the page the focus and returns it on close", async () => {

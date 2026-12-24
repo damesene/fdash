@@ -7,7 +7,7 @@ import { useFocusReturn } from "./focus-return.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
 import { usePortalContainer } from "./ui-root.tsx";
-import { HEADER_HEIGHT } from "./window-region.ts";
+import { DRAG_REGION, HEADER_HEIGHT, TITLE_BAR_INSETS } from "./window-region.ts";
 
 export interface ViewerFrameProps {
   /** The visible heading and accessible name: what is shown (the file's name). */
@@ -40,6 +40,9 @@ export interface ViewerFrameProps {
  * title, the `tools` and Close, and the page in a sandboxed iframe that takes the focus. The page
  * hands keys the app owns (Escape) and the focus back over its message channel; the rest of the
  * app is inert meanwhile and gets the focus back on close.
+ *
+ * Its header covers the app's, so under the Window Controls Overlay it is the window's title bar
+ * (ADR-0028): its controls and the title end before the OS buttons, the rest of it drags the window.
  */
 export function ViewerFrame({
   title,
@@ -73,22 +76,29 @@ export function ViewerFrame({
         >
           <header
             className={cn(
-              "flex shrink-0 items-center gap-2 border-b border-border bg-header-bg px-2",
+              "flex shrink-0 border-b border-border bg-header-bg",
+              // As high as the title bar area, so not there in a browser tab: the title bar's
+              // colour, which the box of the OS buttons has too.
+              "bg-linear-to-r from-tabs-bg to-tabs-bg bg-no-repeat bg-size-[100%_var(--fd-header-min-height)]",
               HEADER_HEIGHT,
+              TITLE_BAR_INSETS,
+              DRAG_REGION,
             )}
           >
-            <RadixDialog.Title className="m-0 min-w-0 flex-1 truncate px-2 text-base font-semibold">
-              {title}
-            </RadixDialog.Title>
-            {tools}
-            <IconButton
-              label={closeLabel}
-              variant="ghost"
-              onClick={onClose}
-              {...(closeRef === undefined ? {} : { ref: closeRef })}
-            >
-              <Icon name="dismiss" />
-            </IconButton>
+            <div className="flex min-w-0 flex-1 items-center gap-2 px-2">
+              <RadixDialog.Title className="m-0 min-w-0 flex-1 truncate px-2 text-base font-semibold">
+                {title}
+              </RadixDialog.Title>
+              {tools}
+              <IconButton
+                label={closeLabel}
+                variant="ghost"
+                onClick={onClose}
+                {...(closeRef === undefined ? {} : { ref: closeRef })}
+              >
+                <Icon name="dismiss" />
+              </IconButton>
+            </div>
           </header>
           {failure === undefined ? null : (
             <Banner

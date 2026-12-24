@@ -192,6 +192,32 @@ export class Viewers {
     expect(source.startsWith(origin), source).toBe(true);
   }
 
+  /**
+   * In the desktop app: every button of the viewer's header lies inside the title bar area, clear
+   * of the OS window buttons beside it, and the title ends before the first of them.
+   */
+  async expectClearOfWindowButtons(fileName: string): Promise<void> {
+    const area = await this.#page.evaluate<{ x: number; right: number; bottom: number }>(
+      "(({ x, right, bottom }) => ({ x, right, bottom }))(navigator.windowControlsOverlay.getTitlebarAreaRect())",
+    );
+    const width = await this.#page.evaluate<number>("innerWidth");
+    expect(area.right - area.x, "the OS buttons take a part of the window's width").toBeLessThan(width);
+    const buttons = await this.viewer(fileName).getByRole("button").all();
+    expect(buttons.length).toBeGreaterThan(0);
+    const starts: number[] = [];
+    for (const button of buttons) {
+      const box = await button.boundingBox();
+      if (box === null) throw new Error("A button of the viewer is not shown");
+      expect(box.x).toBeGreaterThanOrEqual(area.x);
+      expect(box.x + box.width, "clear of the OS buttons").toBeLessThanOrEqual(area.right);
+      expect(box.y + box.height).toBeLessThanOrEqual(area.bottom);
+      starts.push(box.x);
+    }
+    const title = await this.viewer(fileName).getByRole("heading", { name: fileName }).boundingBox();
+    if (title === null) throw new Error("The viewer's title is not shown");
+    expect(title.x + title.width, "the title before the buttons").toBeLessThanOrEqual(Math.min(...starts));
+  }
+
   async close(fileName: string): Promise<void> {
     await this.viewer(fileName).getByRole("button", { name: "Close viewer", exact: true }).click();
     await this.expectClosed(fileName);

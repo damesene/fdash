@@ -147,3 +147,4 @@ export {
   usePortalContainer,
 } from "./ui-root.tsx";
 export { ViewerFrame, type ViewerFrameProps } from "./viewer-frame.tsx";
+export { TITLE_BAR_INSETS } from "./window-region.ts";
