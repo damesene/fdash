@@ -68,14 +68,16 @@ jobs:
     name: Conformance (${{ matrix.core }} core, ${{ matrix.worker }} worker)
     # The same cases over HTTP and WebSocket against each core (docs/testing.md "Conformance suite").
     runs-on: ubuntu-latest
-    # The Rust worker joins the list when it can run a plan. Without a cache the Rust core is built from nothing.
+    # Without a cache the Rust core is built from nothing.
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
           - { core: node, worker: node }
+          - { core: node, worker: rust }
           - { core: rust, worker: node }
+          - { core: rust, worker: rust }
     env:
       RUSTUP_TOOLCHAIN: 1.100.1
       CARGO_INCREMENTAL: 0

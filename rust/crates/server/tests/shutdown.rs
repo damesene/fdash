@@ -56,14 +56,6 @@ impl Server {
             .env("FDASH_HOST", address.ip().to_string())
             .env("FDASH_PORT", address.port().to_string())
             .env("FDASH_LOG_LEVEL", "error")
-            // Until the worker of this executable can run a plan.
-            .env(
-                "FDASH_WORKER_ENTRY",
-                concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/../../../apps/worker/dist/main.js"
-                ),
-            )
             .spawn()
             .unwrap();
         let mut server = Self { process, address };
