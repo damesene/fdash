@@ -243,7 +243,8 @@ impl SupervisedWorker {
             WorkerToSupervisor::Log(message) => self.log(message, held),
             WorkerToSupervisor::StoreRequest(message) => {
                 let plugins = self.options.plugins.as_ref();
-                serve_store_request(&self.request.job, message, plugins, Arc::clone(process))?;
+                let process = Arc::clone(process);
+                serve_store_request(&self.request.job, message, held, plugins, process)?;
             }
             WorkerToSupervisor::Result(message) => {
                 self.has_result = true;

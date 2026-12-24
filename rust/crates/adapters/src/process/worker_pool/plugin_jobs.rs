@@ -7,7 +7,7 @@ use fdash_application::plugins::{
     PluginStoreCaller, PluginStoreRequest, PluginTaskOutput, StoreScope,
 };
 use fdash_application::ports::{
-    DownloadLaunch, ManagedProcess, PlanPlugin, PlanPluginsLaunch, PluginHostSpec,
+    DownloadLaunch, Held, ManagedProcess, PlanPlugin, PlanPluginsLaunch, PluginHostSpec,
     PluginTaskLaunch, StepOutput,
 };
 use fdash_contracts::plugin_runtime::KvScope;
@@ -138,6 +138,7 @@ pub(super) fn download_job(
 pub(super) fn serve_store_request(
     job: &Job,
     message: WorkerToSupervisorStoreRequest,
+    held: Held,
     options: Option<&WorkerPluginOptions>,
     process: Arc<dyn ManagedProcess>,
 ) -> Result<(), DomainError> {
@@ -162,6 +163,7 @@ pub(super) fn serve_store_request(
             error,
         });
         process.send(answer.to_json_text());
+        drop(held);
     });
     Ok(())
 }
