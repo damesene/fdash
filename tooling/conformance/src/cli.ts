@@ -16,7 +16,7 @@ function main(argv: readonly string[]): number {
     return 64;
   }
   const { target, vitestArgs } = options;
-  if (target.worker === "rust") {
+  if (target.core === "rust" || target.worker === "rust") {
     const manifest = join(REPOSITORY, "rust", "Cargo.toml");
     const args = ["build", "--locked", "--package", "fdash-server", "--manifest-path", manifest];
     const built = run("cargo", args, process.env);
