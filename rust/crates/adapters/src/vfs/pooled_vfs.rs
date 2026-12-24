@@ -62,6 +62,10 @@ impl PooledVfs {
         Self { vfs, threads }
     }
 
+    pub(super) fn threads(&self) -> &FileThreads {
+        &self.threads
+    }
+
     async fn run<T: Send + 'static>(
         &self,
         work: impl FnOnce(&dyn BlockingVfs) -> Result<T, DomainError> + Send + 'static,
