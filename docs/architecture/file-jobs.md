@@ -147,15 +147,18 @@ layered one does so for a folder of a lower layer, and may change its number and
 item leaves). The devices of the two are not asked, because one that cannot be read at that moment would count
 as another.
 
-Whatever stays under the old name, a later delete of the same plan keeps it. The warning names both places and
-asks the user to compare the two and to move the one that stayed again if it is still needed.
+What stays under the old name after a rename that was not reported is kept from a later delete of the same plan.
+The warning names both places and asks the user to compare the two and to move the one that stayed again if it is
+still needed.
 
 The price is a folder left behind with the warning although it is the job's own, when it cannot be told from a
 new one. Nothing is lost then. It takes a folder at the target that the job did not get there by the rename
 (one the user made, or one with a number that the job made on another device), and a filesystem without numbers
-or creation times, or FAT32 on Linux that was mounted again since. And only a rename that was not reported is
-looked at: when it was, and the job was killed later, a new folder inside a merged one still ends the job with
-an error, because the folder around it is not empty.
+or creation times, or FAT32 on Linux that was mounted again since. On any filesystem it also happens when the same
+plan makes a new folder under the old name and the job is killed before the end of the rename was sent. And only a
+rename that was not reported is looked at: when it was, and the job was killed later, a new folder inside a merged
+one still ends the job with an error, because the folder around it is not empty, and a later delete of the plan
+takes a new item under the old name with it, as in a run without a stop.
 
 **Measured on FAT32 and exFAT on Windows** (2026-12-24, the same USB stick of 8 GB on Windows 11, through Node's
 `stat`). All creation times were whole numbers of 10 ms.
