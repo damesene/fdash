@@ -298,7 +298,7 @@ decides per call:
   jobs for each set of roots. Each group has a worker of its own and its marks are cleared as soon as
   its search has ended well, so a mount that does not answer keeps only its own jobs marked. At most two
   of these workers run at a time, never two that share a root (`Turns`), so a dead mount takes up one of
-  the two at most; the other groups wait. The places come from the job's plan, so a job removed from the
+  the two at most; the other groups wait. With two dead mounts all wait until those searches reach their limit. The places come from the job's plan, so a job removed from the
   history (`jobs.retentionDays`) is not searched any more. Known limits: a tree that takes more than 5
   minutes to search is never finished, so its search begins anew at every start; a root that is no
   longer configured counts as searched, so partial files in it stay.
