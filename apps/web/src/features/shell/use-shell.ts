@@ -65,7 +65,7 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
   const shape = useLayout(deviceSettings, platform);
   // `undefined` until the shell was measured (before the first paint): no composition is shown.
   const { layout } = shape;
-  const data = useShellData();
+  const data = useShellData(platform);
   const { settingsQuery, settings, save, roots, jobs, jobActions } = data;
   useDocumentTitle(platform, workspace, roots);
   const collator = useMemo(() => nameCollator(i18n.language), [i18n.language]);

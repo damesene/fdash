@@ -30,7 +30,11 @@ export interface AppProps {
 export function App(props: AppProps) {
   const { client, platform, deviceSettings, workspaceLayout, i18n, reloadSuggested, onReload } = props;
   const [queryClient] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } }),
+    () =>
+      new QueryClient({
+        // Coming back to the window reloads only what no live event keeps current (`useReloadOnReturn`).
+        defaultOptions: { queries: { retry: shouldRetry, refetchOnWindowFocus: false } },
+      }),
   );
   // The stored workspace comes back before the navigation controller starts, so restoring it adds
   // no history entries; the loaded address's folder then opens in the active tab as before.

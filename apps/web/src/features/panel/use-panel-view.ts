@@ -44,10 +44,12 @@ export type NarrowingOf = (tab: TabState) => ListingNarrowing | null;
 const NO_NARROWING: NarrowingOf = () => null;
 
 export const rootsQueryKey = ["roots"] as const;
-export const listingQueryKey = (text: string) => ["listing", text] as const;
+/** Every folder listing, whatever folder and filter. */
+export const listingsQueryKey = ["listing"] as const;
+export const listingQueryKey = (text: string) => [...listingsQueryKey, text] as const;
 /** A listing narrowed by the core (`filter`); under `listingQueryKey`, so live events refresh it. */
 const filteredListingQueryKey = (text: string, filter: string) =>
-  ["listing", text, "filter", filter] as const;
+  [...listingQueryKey(text), "filter", filter] as const;
 
 export function useRoots() {
   const client = useCoreClient();

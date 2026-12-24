@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { FilterBar } from "./pages/filter-bar.ts";
+import { WindowFocus } from "./pages/window-focus.ts";
 
 /**
  * Type to filter (owner decision 2026-12-21, replacing quick search; the feature module `filter`):
@@ -135,4 +136,18 @@ test("a folder of 5,000 entries is filtered by the core while its listing has no
   await expect(app.left.rows).toHaveCount(1);
   await filter.edit("file-49");
   await expect(app.left.status).toHaveText("100 of 5,001 items");
+});
+
+test("the filter stays when coming back to the window loads the folder again", async ({ page }) => {
+  const { app, filter } = await openFilterFolder(page);
+  const focus = new WindowFocus(page);
+  await filter.typeInList("old");
+  await expect(app.left.rows).toHaveCount(5);
+  await focus.lose();
+  mkdirSync(join(WORK_ROOT, "filter", "older"));
+  writeFileSync(join(WORK_ROOT, "filter", "zebra.txt"), "");
+  await focus.regain();
+  await expect(app.left.rows).toHaveCount(6);
+  await filter.expectQuery("old");
+  await expect(app.left.row("zebra.txt")).toBeHidden();
 });
