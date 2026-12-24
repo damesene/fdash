@@ -127,6 +127,13 @@ folders under `.test-tmp/e2e/<port>` (`e2e/fixtures/run-folders.ts`); `FDASH_E2E
 (by default half the hardware threads, at most 6). It passes only when every part passed. New specs
 take their folders from `run-folders.ts`, never a fixed path in `.test-tmp`.
 
+`FDASH_E2E_CORE=rust` runs either command against the Rust server with the Rust worker, which it builds with
+cargo first (`e2e/fixtures/server-core.ts`). The specs and page objects are the same for both cores: a spec
+that fails only with Rust shows a fault of the Rust core, or a race in the web app that the slower Node core
+hides (delay the reply with `page.route` under Node to tell). On Linux run the suite as a normal user: root may
+write to the folders the specs make read-only, so the jobs that should fail succeed. CI runs every
+shard against both cores; the Rust ones take what the job "Rust" built from its cache.
+
 ## Type-aware lint
 
 `pnpm lint:eslint` (`tooling/check/run-eslint.mjs`) lints the repository in two processes side by

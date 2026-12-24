@@ -1,0 +1,17 @@
+name: Set up Rust
+description: The Rust toolchain and what the job "Rust" built (its cache, only read here), to build the Rust core. Needs RUSTUP_TOOLCHAIN and CARGO_DENY_VERSION as in that job, whose cache key names them.
+runs:
+  using: composite
+  steps:
+    - name: Install Rust
+      shell: bash
+      run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+    - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/registry/index
+          .test-tmp/cargo-deny
+          rust/target
+        key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock') }}
+        restore-keys: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-
