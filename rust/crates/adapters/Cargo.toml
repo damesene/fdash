@@ -1,0 +1,45 @@
+[package]
+name = "fdash-adapters"
+description = "Implementations of the application ports of fdash."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Disks that hang, sleep or are another device, for the process tests alone (docs/testing.md).
+disk-faults = []
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+bytes.workspace = true
+fdash-application.workspace = true
+fdash-contracts.workspace = true
+fdash-core-api.workspace = true
+fdash-domain.workspace = true
+fdash-json.workspace = true
+fdash-os.workspace = true
+flate2.workspace = true
+futures-util.workspace = true
+getrandom.workspace = true
+hmac.workspace = true
+rusqlite.workspace = true
+rustls.workspace = true
+semver.workspace = true
+serde-saphyr.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+ureq.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+fdash-application = { workspace = true, features = ["testing"] }
+tempfile.workspace = true
+# A clock that tests move.
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

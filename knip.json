@@ -9,6 +9,7 @@
         "tooling/rust/*.{mjs,d.mts}",
         "tooling/startup/*.mjs",
         "tooling/desktop/*.mjs",
+        "rust/crates/*/tests/fixtures/**/*.{js,mjs}",
         "vitest.conformance.config.ts"
       ]
     },

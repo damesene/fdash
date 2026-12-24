@@ -1,0 +1,29 @@
+//! Counterpart of the tests in `packages/job-runtime/src/executor`.
+
+#![expect(
+    clippy::disallowed_methods,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "a test makes files of its own and fails with a panic"
+)]
+
+mod changed_results;
+mod dependent_operations;
+mod fewer_calls;
+mod folder_order;
+mod folder_views;
+mod killed_plan;
+mod listing_pages;
+mod meeting_names;
+mod new_item_old_name;
+mod new_item_old_name_local;
+mod overlapping_roots;
+mod plan_executor;
+mod plugin_operation;
+mod refused_marker;
+mod repeated_creation_time;
+mod replaced_copy;
+mod resumed_plan;
+mod step_order;
+mod support;
+mod target_names;

@@ -77,6 +77,43 @@ The number of Vitest workers follows the machine (`tooling/architecture/src/test
 quarters of its hardware threads, at least 3 and at most 8. Set `FDASH_TEST_WORKERS` to run fewer
 while another heavy run shares the machine. Timing tests always run one file at a time.
 
+## Rust workspace
+
+`pnpm check:rust` (`tooling/rust/check.mjs`, the step `rust` of `pnpm check`) runs `cargo fmt --check`,
+clippy with every warning as an error, `cargo test`, and `fdash-application` alone (without tokio's
+runtime). After a pass it stores a hash of its inputs and answers at once until one changes; without
+cargo it says that it checked nothing. CI runs it on Linux and Windows with `--always`. The rules
+that need no compiler are in `tooling/architecture/src/rust-workspace.ts` and run in the unit suite.
+
+Unit tests stand in the file they test, in `#[cfg(test)] mod tests`. What both cores must agree on is
+in `rust/vectors/`, one JSON list per line: TypeScript writes inputs and results with `pnpm gen:rust-contracts`, a test
+fails when they are stale, and a Rust test replays them. Never edit a vector by hand. For a thorough
+run, `pnpm gen:rust-contracts 2000` makes many more values per schema; generate again without the number
+before committing.
+
+The tests of the process link (`rust/crates/adapters/tests/link/`) run real children: the fixtures of
+`packages/adapters-node`, today's plugin host and a Rust peer. They need `node` in the path and the
+output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the type build.
+
+`FDASH_TEST_WORKER_ENTRY` names another job worker for the process tests of `apps/server`: the executable
+`fdash-server` of the Rust core, so that they run unchanged with the Node server and the Rust worker.
+
+Tests with a disk that hangs, sleeps, is another device or holds the worker at a rename (`workerDisk` of `createIsolationCore`) load
+`apps/worker/src/test-support/disk-fixture.ts` into the Node worker. The Rust worker does the same itself, in
+`adapters/src/vfs/disk_faults.rs`, when it has the cargo feature `disk-faults` and gets the parameters in
+`FDASH_TEST_DISK`; without the feature it refuses them and the test fails. Build that worker into a folder of its
+own, so no release or other test finds it (`rust-disk-faults.test.ts` guards the feature):
+
+```
+cd rust && cargo build -p fdash-server --features disk-faults --target-dir target/disk-faults
+FDASH_TEST_WORKER_ENTRY=<repository>/rust/target/disk-faults/debug/fdash-server
+```
+
+Only for Node are the disks `forbidden` and `slow` (`apps/worker/src/file-calls.process.test.ts`): they test that
+the worker makes synchronous calls on a fast disk and asynchronous ones on a slow one, and the Rust worker has
+only one kind of call. There the option `synchronousFileCalls` decides only whether the heartbeat watches the
+file calls.
+
 ## Conformance suite
 
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
@@ -105,6 +142,13 @@ builds once and runs the suite as Playwright shards side by side, each with its 
 folders under `.test-tmp/e2e/<port>` (`e2e/fixtures/run-folders.ts`); `FDASH_E2E_PARTS` sets how many
 (by default half the hardware threads, at most 6). It passes only when every part passed. New specs
 take their folders from `run-folders.ts`, never a fixed path in `.test-tmp`.
+
+`FDASH_E2E_CORE=rust` runs either command against the Rust server with the Rust worker, which it builds with
+cargo first (`e2e/fixtures/server-core.ts`). The specs and page objects are the same for both cores: a spec
+that fails only with Rust shows a fault of the Rust core, or a race in the web app that the slower Node core
+hides (delay the reply with `page.route` under Node to tell). On Linux run the suite as a normal user: root may
+write to the folders the specs make read-only, so the jobs that should fail succeed. CI runs every
+shard against both cores; the Rust ones take what the job "Rust" built from its cache.
 
 ## Type-aware lint
 
@@ -251,7 +295,8 @@ measured the same way ([benchmarks.md](benchmarks.md)). Its smoke mode runs in t
 collide).
 
 `tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its size
-against a budget (320 MB), that the licence texts are in the image (`LICENSE`,
+against a budget (320 MB; the image of the Rust core, `docker build --target runtime-rust`, is checked the
+same way), that the licence texts are in the image (`LICENSE`,
 `THIRD-PARTY-NOTICES.md`, the web bundle's licence file, the renditions plugin's LGPL-3.0 text),
 a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
@@ -264,7 +309,7 @@ Both the image and the desktop app are staged by `tooling/docker/stage-runtime.m
 with `node tooling/release/src/cli.ts check-stage <folder> --core-version <version>`: it fails when
 a licence text is missing, the web build's id (`apps/web/dist/build.json`) is not the core's
 version, or the tree is not a few hundred plain files (500 files or more, over 45 MB, any link,
-any `node_modules` folder, no worker or plugin host entry). Its rules
+any `node_modules` folder, no worker or plugin host entry, with the Rust core no executable). Its rules
 (`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the LGPL
 source link names the bundled wasm-vips version.
 

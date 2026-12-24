@@ -30,6 +30,8 @@
  *   are buffered across its streams and reads again below half of it. A receiver must therefore
  *   consume or cancel every incoming stream, or the whole direction stalls; a stream announced for
  *   a call that ended without claiming it is cancelled.
+ *   The desktop app's link to a native core is the exception: there each stream has credit
+ *   (`desktop-link.ts`), and the pipe is never paused.
  * - Cancel: a receiver that cancels a stream drops its remaining bytes. The framing has no
  *   receiver-to-sender signal; the protocol on the JSON channel tells the sender to stop (a job's
  *   `cancel`, a plugin call ending).

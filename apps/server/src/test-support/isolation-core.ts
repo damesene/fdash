@@ -38,8 +38,12 @@ import {
 import { assertChildrenBuilt } from "./built-entries.ts";
 
 assertChildrenBuilt();
+/** Another worker to run the tests with: the executable of the Rust core (docs/testing.md). */
+// biome-ignore lint/style/noProcessEnv: test-only choice of the worker the tests run with.
+const OTHER_WORKER = process.env.FDASH_TEST_WORKER_ENTRY;
 /** The real worker entry, built (`tsc -b`) as production runs it ({@link assertChildrenBuilt}). */
-export const WORKER_ENTRY = fileURLToPath(new URL("../../../worker/dist/main.js", import.meta.url));
+export const WORKER_ENTRY =
+  OTHER_WORKER ?? fileURLToPath(new URL("../../../worker/dist/main.js", import.meta.url));
 /** The real plugin host entry (also the entry of plugin sandboxes), built. */
 export const PLUGIN_HOST_ENTRY = fileURLToPath(new URL("../../../plugin-host/dist/main.js", import.meta.url));
 /**
@@ -49,8 +53,12 @@ export const PLUGIN_HOST_ENTRY = fileURLToPath(new URL("../../../plugin-host/dis
  * without making it faster (docs/progress/m6-performance.md). Production keeps the default tiers.
  */
 export const CHILD_RUNTIME_ARGS: readonly string[] = ["--liftoff-only"];
+const DISK_FIXTURE = new URL("../../../worker/src/test-support/disk-fixture.ts", import.meta.url).href;
 /** The repository, which a host reads (its code and dependencies). */
 const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
+
+/** The parameters of the disk fixture (`apps/worker/src/test-support/disk-fixture.ts`). */
+export type WorkerDisk = Readonly<Record<string, string>>;
 
 export interface IsolationCore {
   readonly core: Core;
@@ -71,8 +79,8 @@ export async function createIsolationCore(
     readonly heartbeatTimeoutMs?: number;
     /** Whether workers call the filesystem synchronously, as they do by default. */
     readonly synchronousFileCalls?: boolean;
-    /** Extra Node options of the workers, for tests that make a disk slow or hang. */
-    readonly workerArgs?: readonly string[];
+    /** Makes the disks of the workers bad, or holds a worker at a rename. */
+    readonly workerDisk?: WorkerDisk;
     /** Built-in plugins for the plugin isolation tests; none by default. */
     readonly builtinPluginsDir?: string;
     readonly pluginCallTimeoutMs?: number;
@@ -142,7 +150,7 @@ export async function createIsolationCore(
     pool: new ForkWorkerPool({
       launcher: new ForkProcessLauncher(),
       workerEntry: WORKER_ENTRY,
-      runtimeArgs: [...CHILD_RUNTIME_ARGS, ...(options.workerArgs ?? [])],
+      ...workerProcess(options.workerDisk),
       describeRoot: (rootId) => roots.describeForWorker(rootId),
       roots,
       logger,
@@ -181,6 +189,21 @@ export async function createIsolationCore(
       database.close();
     },
   };
+}
+
+/**
+ * How a worker with a bad disk is started. The Rust worker needs its feature `disk-faults` for it and
+ * ends at once without, so no test passes on a sound disk (docs/testing.md).
+ */
+function workerProcess(disk: WorkerDisk | undefined) {
+  const query = disk === undefined ? undefined : new URLSearchParams(disk).toString();
+  if (OTHER_WORKER !== undefined) {
+    // It starts plugin sandboxes with this Node.
+    const node = { FDASH_NODE: process.execPath };
+    return { runtimeArgs: [], env: query === undefined ? node : { ...node, FDASH_TEST_DISK: query } };
+  }
+  const fixture = query === undefined ? [] : ["--import", `${DISK_FIXTURE}?${query}`];
+  return { runtimeArgs: [...CHILD_RUNTIME_ARGS, ...fixture] };
 }
 
 /** Waits until the job reaches one of `statuses`; fails after `timeoutMs`. */

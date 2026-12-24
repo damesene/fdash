@@ -1,0 +1,15 @@
+# Read instead of the root's .dockerignore, which leaves out parts this build needs.
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+.git
+.claude
+.test-tmp
+.preview-data
+.turbo
+docs
+rust/target
+tooling/wit-rust-guest/target

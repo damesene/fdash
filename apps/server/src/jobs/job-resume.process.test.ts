@@ -34,6 +34,7 @@ import {
   type IsolationCore,
   untilStatus,
   WORKER_ENTRY,
+  type WorkerDisk,
 } from "../test-support/isolation-core.ts";
 import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
 
@@ -42,7 +43,6 @@ import { createTempDir, type TempDir } from "../test-support/temp-dir.ts";
  * real folders: a step the job did is found again by what it recorded before it, never done twice
  * and never guessed.
  */
-const DISK_FIXTURE = new URL("../../../worker/src/test-support/disk-fixture.ts", import.meta.url).href;
 /**
  * Few files, but more than one group of 64 steps: the worker is held at the step for file `HELD`, so
  * the first group has ended, the second is cut off in the middle and the rest has not begun.
@@ -102,10 +102,9 @@ describe("a job cut off in the middle", () => {
       to: p(`${to}/${nameOf(index)}`),
     }));
 
-  /** Node options that hold the worker at the rename of `name` (`disk-fixture`). */
-  function holdingAt(options: Readonly<Record<string, string>> = { stopAt: nameOf(HELD) }): string[] {
-    const query = new URLSearchParams({ ...options, stopped: join(dir.path, "held") });
-    return ["--import", `${DISK_FIXTURE}?${query}`];
+  /** A disk that holds the worker at the rename of a file (`disk-fixture`). */
+  function holdingAt(options: WorkerDisk = { stopAt: nameOf(HELD) }): WorkerDisk {
+    return { ...options, stopped: join(dir.path, "held") };
   }
 
   /** Resolves with the pid of the worker once it is held. */
@@ -123,12 +122,12 @@ describe("a job cut off in the middle", () => {
   async function killServer(
     operations: readonly Operation[],
     conflictPolicy: ConflictPolicy,
-    workerArgs = holdingAt(),
+    workerDisk = holdingAt(),
   ): Promise<JobId> {
     writeFileSync(join(dir.path, "plan.json"), JSON.stringify(planToDto(planOf(operations, conflictPolicy))));
     const started = spawn(
       process.execPath,
-      ["--conditions=@fdash-app/source", SERVER_FIXTURE, dir.path, ...workerArgs],
+      ["--conditions=@fdash-app/source", SERVER_FIXTURE, dir.path, JSON.stringify(workerDisk)],
       { stdio: ["ignore", "pipe", "inherit"] },
     );
     server = started;
@@ -171,12 +170,12 @@ describe("a job cut off in the middle", () => {
     return id;
   }
 
-  async function start(
-    synchronousFileCalls = true,
-    workerArgs: readonly string[] = [],
-  ): Promise<IsolationCore> {
-    const options = { extraRoots: ["other"], synchronousFileCalls, workerArgs };
-    isolated = await createIsolationCore(dir.path, options);
+  async function start(synchronousFileCalls = true, workerDisk?: WorkerDisk): Promise<IsolationCore> {
+    isolated = await createIsolationCore(dir.path, {
+      extraRoots: ["other"],
+      synchronousFileCalls,
+      ...(workerDisk === undefined ? {} : { workerDisk }),
+    });
     return isolated;
   }
 
@@ -292,7 +291,7 @@ describe("a job cut off in the middle", () => {
       seed(FILES);
       const operations = [...eachFile("copy", FILES), { type: "delete", path: p("/media/in") } as const];
       let id = how === "resume" ? await killServer(operations, "skip") : undefined;
-      const { core } = await start(true, how === "retry" ? holdingAt() : []);
+      const { core } = await start(true, how === "retry" ? holdingAt() : undefined);
       id ??= await failJob(core, operations, "skip");
       const last = join(out, nameOf(LAST));
       expect(existsSync(last)).toBe(false);

@@ -4,8 +4,15 @@ import { parseArgs } from "node:util";
 import { renderReleaseNotes } from "./release-notes.ts";
 import { parseReleaseTag, previousTag, releaseTagProblem, VERSION_FILES } from "./release-tag.ts";
 import { listCommits, listTags, readApiVersion, readPackageVersion } from "./repository.ts";
-import { megabytes, missingEntries, shapeProblems, stagedShape } from "./staged-shape.ts";
-import { stagedTreeProblems } from "./staged-tree.ts";
+import {
+  megabytes,
+  missingEntries,
+  NODE_ENTRIES,
+  rustEntries,
+  shapeProblems,
+  stagedShape,
+} from "./staged-shape.ts";
+import { REQUIRED_TEXTS, RUST_TEXTS, stagedTreeProblems } from "./staged-tree.ts";
 
 /**
  * Release tooling for `.github/workflows/release.yml` (docs/releasing.md). Plain Node with no
@@ -17,7 +24,7 @@ import { stagedTreeProblems } from "./staged-tree.ts";
  *   to stdout; `--to HEAD` previews them before the tag exists;
  * - `check-stage <folder> --core-version <version>`: fails unless a staged runtime tree holds the
  *   licence texts, a web bundle built as `<version>` (`staged-tree.ts`) and the worker and plugin
- *   host entries, in a few hundred plain files without links or `node_modules` (`staged-shape.ts`).
+ *   host entries (with `--rust` the executable of the Rust core and the texts of its crates), in a few hundred plain files without links or `node_modules` (`staged-shape.ts`).
  */
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -25,13 +32,14 @@ const { positionals, values } = parseArgs({
     image: { type: "string", multiple: true },
     to: { type: "string" },
     "core-version": { type: "string" },
+    rust: { type: "boolean" },
   },
 });
 const [command, tag] = positionals;
 
 if (tag === undefined || (command !== "check-tag" && command !== "notes" && command !== "check-stage")) {
   console.error(
-    "Usage: cli.ts check-tag <tag> | notes <tag> [--image <name>]... [--to <revision>] | check-stage <folder> --core-version <version>",
+    "Usage: cli.ts check-tag <tag> | notes <tag> [--image <name>]... [--to <revision>] | check-stage <folder> --core-version <version> [--rust]",
   );
   process.exit(2);
 }
@@ -45,8 +53,12 @@ if (command === "check-stage") {
   const read = (path: string) => readFile(join(tag, path), "utf8").catch(() => undefined);
   const shape = await stagedShape(tag);
   const problems = [
-    ...(await stagedTreeProblems(read, coreVersion)),
-    ...(await missingEntries(tag)),
+    ...(await stagedTreeProblems(
+      read,
+      coreVersion,
+      values.rust ? [...REQUIRED_TEXTS, ...RUST_TEXTS] : undefined,
+    )),
+    ...(await missingEntries(tag, values.rust ? rustEntries(process.platform) : NODE_ENTRIES)),
     ...shapeProblems(shape),
   ];
   if (problems.length > 0) {

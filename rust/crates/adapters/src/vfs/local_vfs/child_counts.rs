@@ -1,0 +1,56 @@
+//! Counterpart of `packages/adapters-node/src/vfs/child-counts.ts`.
+
+use std::ops::ControlFlow;
+
+use fdash_application::ports::{CancelSignal, Clock};
+use fdash_domain::{Entry, EntryKind};
+use fdash_os::fs::Folder;
+
+use super::super::platform_names::os_name;
+
+/// Time one listing may spend on counting before the remaining counts are left out.
+const BUDGET_MS: i64 = 1_500;
+/// Above this many folders in one listing nothing is counted, so huge folders stay fast.
+const MAX_FOLDERS: usize = 2_000;
+/// Items read between two looks at the clock while one folder is counted.
+const CLOCK_CHECK_INTERVAL: u64 = 1_024;
+
+/// Counts the direct children (hidden ones included) of the folders among `entries`, the items of
+/// `folder`. Best effort: a folder that cannot be read or is none any more, one still counted when the
+/// time is spent, and every folder of a listing with too many of them stay without a count. Links are
+/// never followed.
+pub(super) fn count_children(
+    entries: &mut [Entry],
+    folder: &Folder,
+    clock: &dyn Clock,
+    signal: Option<&CancelSignal>,
+) {
+    let is_folder = |entry: &&mut Entry| entry.kind == EntryKind::Directory;
+    if entries.iter_mut().filter(is_folder).count() > MAX_FOLDERS {
+        return;
+    }
+    let deadline = clock.now() + BUDGET_MS;
+    let in_time = || !signal.is_some_and(CancelSignal::is_cancelled) && clock.now() < deadline;
+    for entry in entries.iter_mut().filter(is_folder) {
+        if !in_time() {
+            return;
+        }
+        entry.child_count = count(entry, folder, &in_time);
+    }
+}
+
+fn count(entry: &Entry, folder: &Folder, in_time: &dyn Fn() -> bool) -> Option<u64> {
+    let name = os_name(entry.path.name()?, &entry.path).ok()?;
+    let mut count = 0;
+    let mut is_complete = true;
+    let each = |_: &std::ffi::OsStr| {
+        count += 1;
+        if count % CLOCK_CHECK_INTERVAL == 0 && !in_time() {
+            is_complete = false;
+            return ControlFlow::Break(());
+        }
+        ControlFlow::Continue(())
+    };
+    folder.folder(&name).ok()?.for_each_name(each).ok()?;
+    is_complete.then_some(count)
+}

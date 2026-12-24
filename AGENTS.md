@@ -125,10 +125,13 @@ plugins/           Built-in plugins, same format and SDK as external plugins
 templates/plugin/  Template for new plugins
 tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, architecture tests,
                    Docker entrypoint, runtime staging and image checks (`tooling/docker`), startup
-                   measurement, core benchmark (`tooling/bench`), desktop staging
+                   measurement, core benchmark (`tooling/bench`), conformance suite of the cores
+                   (`tooling/conformance`), desktop staging
                    (`tooling/desktop`), release notes, tag and staged-tree checks (`tooling/release`),
                    icon generation (`tooling/icon`), the preview (`tooling/preview`), WIT code
-                   generation and the Rust guest (`tooling/wit-*`), the Wasm test plugin
+                   generation and the Rust guest (`tooling/wit-*`), the Wasm test plugin, the check of
+                   the Rust workspace (`tooling/rust`) and its code generation (`tooling/rust-codegen`)
+rust/              The Rust core, one crate per layer (branch `rust-core`; see "Rust core")
 spikes/            Throwaway spikes kept for reference (Electron, image codecs, OQ-6 plugins); not built
                    by `pnpm check`
 deploy/            Deployment example of the README (Caddy, Authelia, fdash) and its verify script
@@ -189,6 +192,8 @@ Additional rules:
   Knip, Vitest. Must pass before every commit; keep it under 2 minutes. `tooling/check/run-check.mjs`
   runs the steps concurrently (ESLint and Vitest after `tsc -b`, the timing tests last and alone),
   prefixes their output with the step name and ends with a table of step times.
+- `pnpm check:rust`: the step `rust` of `pnpm check` alone: `cargo fmt --check`, clippy, `cargo test`; it
+  answers at once while no Rust input changed since its last pass (docs/testing.md "Rust workspace").
 - `pnpm test:unit`, `test:web`, `test:node`, `test:process`, `test:perf`: one test suite
   (`docs/testing.md` "Test suites"); CI runs them as parallel jobs. Name a test that starts a
   process `*.process.test.ts`.
@@ -221,6 +226,9 @@ Additional rules:
   against a started core, with `--worker rust` the Node server with the Rust worker (needs `tsc -b`;
   docs/testing.md "Conformance suite"). Not in `pnpm check`; CI runs it.
 - `pnpm dev`: server, worker build watch and web dev server together.
+- `pnpm gen:rust-contracts`: regenerate the Rust types, schema tables and vectors from the zod contracts
+  and the domain;
+  `pnpm check` fails while they are stale.
 - `pnpm format`: apply Biome formatting.
 - `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`
   (ADR-0023); `pnpm check` fails while they are stale.
@@ -260,6 +268,30 @@ Additional rules:
 - Tests that spawn processes write under `.test-tmp/` (the OS temp directory may be memory-backed).
   Vitest takes its number of workers from the machine (`testWorkers`: 3 on small ones and in CI, up
   to 8); `FDASH_TEST_WORKERS` overrides it when heavy runs share the machine.
+
+## Rust core
+
+The Rust core in `rust/` (branch `rust-core`; [plan](docs/progress/rust-plan.md), ADR-0021) keeps the
+architecture above: the same layers, ports, contracts and process boundaries. The TypeScript code and its
+tests are the specification. A difference is a bug unless ADR-0040 lists it.
+
+- One crate per layer in `rust/crates/`; who may depend on what is `RUST_CRATES` in
+  `tooling/architecture/src/rust-workspace.ts`. Versions stand once, in `rust/Cargo.toml`. A new
+  dependency needs a reason in the plan and its own commit.
+- Names follow the TypeScript code (`JobCoordinator`, `step_window.rs`), and the first line of every source
+  file names its counterpart (`//! Counterpart of ...`, or `//! No counterpart` with the reason).
+- Expected failures are `Result` values. No `unwrap`, `expect`, `panic!`, indexing or slicing that can panic
+  outside tests. `unsafe` only in `fdash-os`, each block with a `SAFETY` comment.
+- Files, processes, clock, random numbers and environment only through ports; clippy's
+  `disallowed_methods` (`rust/clippy.toml`) lists the calls. The one place that implements a port expects
+  the lint with a reason (`#[expect(..., reason = "...")]`; `#[allow]` is banned).
+- Text from outside has the order and positions JavaScript gives it: UTF-16 units (the lengths in schemas
+  are code points, as in zod). Messages are read and written with `Wire` of `fdash-contracts`, never serde. Numbers are written as
+  JavaScript writes them.
+- Wire types and schema tables in `contracts/src/generated/` and the vectors in `rust/vectors/` are generated
+  (`pnpm gen:rust-contracts`); change the zod schema or the TypeScript code, never the output.
+- Files stay within 300 lines without blank lines, comments and test modules; generated files are exempt.
+- A behaviour change on `dev` that is merged here is ported in the same merge or named as missing.
 
 ## Styling
 

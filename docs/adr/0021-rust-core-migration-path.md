@@ -1,6 +1,7 @@
 # ADR-0021: A migration path to a Rust core, kept open but not taken
 
-- **Status:** Accepted (decided under owner delegation, 2026-12-22)
+- **Status:** Accepted (decided under owner delegation, 2026-12-22); the rewrite is approved since
+  2026-12-24, see the last amendment
 - **Date:** 2026-12-20
 
 ## Context
@@ -81,3 +82,51 @@ If the core is ever rewritten, JavaScript plugins keep working this way, in this
 Also considered: embedding V8 through `deno_core` in a Rust plugin host (fast, but V8 in the image,
 an often changing API and no stronger isolation than a process), QuickJS (small, no JIT, no
 WebAssembly) and Boa (not mature enough).
+
+## Amendment 2026-12-24: the owner approved the rewrite
+
+"Do not rewrite now" and "the worker first, then the core" no longer hold. The five properties above
+stay, and so does the amendment of 2026-12-23 about plugin code.
+
+**Scope.** The complete core is written in Rust, job workers included: domain, application,
+contracts, core API, adapters, job runtime, HTTP and WebSocket server. Layers, ports, contracts and
+process boundaries are those of the Node core, one crate per layer. Differences are in
+[ADR-0040](0040-differences-of-the-rust-core.md), the plan in
+[docs/progress/rust-plan.md](../progress/rust-plan.md).
+
+**What stays as it is.**
+
+- Node runs the plugin hosts and plugin sandboxes: today's `apps/plugin-host`, unchanged, over the
+  same protocol. The image therefore still contains Node.
+- The HTTP and WebSocket API, so that the web client, the e2e suite and `pnpm bench:core` run
+  against both cores. Stored formats and internal protocols may change without migrations.
+- The desktop app embeds the Node core until the server cores are compared. Then it gets the Rust core
+  too, on `rust-core` (owner, 2026-12-24), as a child process of the app without an open port
+  ([plan](../progress/rust-plan.md), package X).
+- The Rust core runs on Linux and Windows; macOS is out of scope for now (owner, 2026-12-24). The Node
+  core and its desktop build for macOS stay as they are.
+- Files are copied as Node copies them. Faster ways of particular file systems (reflink,
+  `copy_file_range`, `CopyFileEx`) are out of scope, also after the comparison (owner, 2026-12-24).
+- The Node core stays in the repository and works. The Rust work stays on the branch `rust-core`;
+  nothing of it enters `dev` before the owner decides.
+
+**The goal is a real comparison** of speed and memory. Nothing is simplified for better numbers: safe
+writes, access checks in every use case, one process per job, kill and resume are the same.
+
+**Measured before any decision about replacing the Node core:**
+
+1. Both cores pass the same black-box tests, the kill matrix and the e2e suite.
+2. `pnpm bench:core` in full, on an idle machine, both cores alternating, at least three rounds, on
+   Linux and on Windows, against a new Node baseline of the shipped bundle that includes the work of
+   `perf/fs-calls`. The baseline of 2026-12-23 measured the `tsc` output and is not used.
+3. Memory of the whole process tree with and without a running plugin host, because the plugin host
+   is the same Node process in both.
+4. The Rust core with response validation on and off, side by side (ADR-0040, 7). The figure with
+   validation on is the one compared with Node first.
+5. The start time of the executable on its own line, as a worker and as a server, because every job
+   pays for it.
+6. The size of the image, the lines of code and the build and check times of both.
+7. Then the desktop app with each core: memory, installed size and start time.
+
+The results go to the owner, who decides whether the Rust core replaces the Node core, stays beside
+it or is dropped. No threshold decides it automatically.

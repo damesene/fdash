@@ -1,0 +1,94 @@
+["FileHintSchema",{"rendition":{"state":"none","token":"--0aZ- ","edge":483395955456},"contentType":null},{"contentType":null,"rendition":{"state":"none","token":"--0aZ- ","edge":483395955456}}]
+["FileHintSchema",{"contentType":" -a0 ","rendition":{"state":"available","token":"\u0000","pixelSize":{"7":true,"width":24292,"height":-1}}},null,[["rendition.pixelSize.height","Too small: expected number to be >0"]]]
+["FileHintSchema",{"contentType":"ZZa00","rendition":{"state":"7","token":"-Z-00","edge":1}},null,[["rendition.state","Invalid option: expected one of \"ready\"|\"available\"|\"failed\"|\"none\""]]]
+["FileHintSchema","\udc80",null,[["","Invalid input: expected object, received string"]]]
+["FileHintSchema",{"rendition":{"state":"failed","token":"Z-","pixelSize":{"height":12143,"width":21580}},"error":""},{"rendition":{"state":"failed","token":"Z-","pixelSize":{"width":21580,"height":12143}},"error":""}]
+["FileHintSchema",{"contentType":null,"rendition":{"state":"ready","token":" ","placeholder":{"format":"\udc800😀﻿😀\udcff\udc80\n\n--Z\udcffé\ud800-\udcff\"Zé-aa\udcff0中/\n\udcff0","value":"/ \ud800 /\u00000 ///\n\udcff中a\n0é0\\  - é\n\udcff\u0000😀/é/\udc80 é\n\udc80\"0\" \udcff-😀\ud800a -\u0000\né\u0000é😀 a😀﻿/\\\u0000中  Z😀é\u0000\u0000-éZ \nZ\\-/Z😀\\/\u0000\u0000\"\ud8000中😀\udc80中aZ\udc800Z中a\n\né/\n-\"é﻿//  Zé\ud800\ud800\\\udc80a\udc80😀\u0000\udcff\\中\udc80/\u0000\"a \udc80﻿\udcff é\u0000/é\ud800\u0000Z\udcff\\ 😀中\"0😀\udcff\ud800aé\udc80é\ud800\\\udc80\ud800é0\n中\ud800\\0中/\udcff\udc80-\udcff é\udc80é--a \ud800😀\u0000\n/é 😀Z\udc80\\é\\-😀\udcff0é0a ééé\n\u0000\"/\\a/Z\"中\" \udc80\n\udc80\"\u0000\"\udcff﻿/\udcffZ\n\n0é 😀\udcff\u0000 \udcff中\n\u0000\u0000﻿a/\udc80-\"\udc80 /\u0000é"},"pixelSize":{"width":39067,"height":0},"edge":9},"error":"\""},null,[["rendition.placeholder.format","Too big: expected string to have <=32 characters"],["rendition.placeholder.value","Too big: expected string to have <=256 characters"],["rendition.pixelSize.height","Too small: expected number to be >0"]]]
+["FileHintSchema",{"error":"é","rendition":{"edge":0,"pixelSize":{"width":61936,"height":25339},"placeholder":{"value":"中","format":"  "},"state":"ready"}},null,[["rendition.edge","Too small: expected number to be >0"]]]
+["FileHintSchema",{"7":-1,"contentType":null},{"contentType":null}]
+["FileHintSchema",{"error":"a\u0000a\u0000 0﻿0aZ\n\n \u0000中中😀﻿é0é  a-/😀Z\n\nZ  \nZ\"Z😀😀aé \udc80Z\"/😀 中😀 é\u0000é0/ 0中 0\u0000 ","rendition":{"state":"failed","placeholder":{"format":"Z/a00Z","value":"0/0"},"pixelSize":{"width":0,"height":61970}}},null,[["rendition.pixelSize.width","Too small: expected number to be >0"],["error","Too big: expected string to have <=64 characters"]]]
+["FileHintSchema",{"contentType":"Zé\udc80 \udc80é0中\ud800\ud800\u00000中中-﻿\\\\﻿😀é﻿中\udc80/  \\\udc80\udcff0/\u0000😀\n\n 中é \"\n -\nZ\udcff \udcff😀\"\n\udcff\\\udc80/\"﻿\n\udcff/","rendition":{"state":"available","token":"-0/","placeholder":{"format":" -0-a /-Z/Z---//0- -/a-Z--0-aZ0Z","value":" /0"},"pixelSize":{"width":63288,"height":2288}},"error":" "},null,[["contentType","Too big: expected string to have <=64 characters"]]]
+["FileHintSchema",{"contentType":"Z0 ","rendition":{"edge":9256170944,"pixelSize":{"width":695,"height":51253},"placeholder":{"value":"éZ\\Z","format":"0"},"token":"é","state":"failed"},"error":"--"},{"contentType":"Z0 ","rendition":{"state":"failed","token":"é","placeholder":{"format":"0","value":"éZ\\Z"},"pixelSize":{"width":695,"height":51253},"edge":9256170944},"error":"--"}]
+["FileHintSchema",{"error":"\udc80","rendition":{"state":"available","token":"é/a\u0000\udc80-\n","placeholder":{"format":"","value":"/\ud800中\udcffé-"},"pixelSize":1.5,"edge":13530919204,"another":1}},null,[["rendition.placeholder.format","Too small: expected string to have >=1 characters"],["rendition.pixelSize","Invalid input: expected object, received number"]]]
+["FileHintSchema",{}]
+["FileHintSchema",{"error":"\"\ud800","contentType":"/Z /0"},{"contentType":"/Z /0","error":"\"\ud800"}]
+["FileHintSchema",{"contentType":"","error":"- 0  "}]
+["FileHintSchema",{"error":"  a","rendition":{"state":"none","token":" /","placeholder":{"format":"\ud800\\\udc80","x-other":[]},"pixelSize":{"width":61583,"height":null},"edge":-1,"é\ud800":{}},"contentType":null},null,[["rendition.placeholder.value","Invalid input: expected string, received undefined"],["rendition.pixelSize.height","Invalid input: expected number, received null"],["rendition.edge","Too small: expected number to be >0"]]]
+["FileHintSchema",{"error":""}]
+["FileHintSchema",{"rendition":"7"},null,[["rendition","Invalid input: expected object, received string"]]]
+["FileHintSchema",{"contentType":null,"rendition":{"edge":1748832,"pixelSize":{"height":20300,"width":56901},"placeholder":{"other":{},"value":"Z\u0000\\\\\u0000","format":"/Z"},"token":" ","state":"none"},"error":"﻿﻿ 0é/0a\u0000é\udcff中/ Z\n\udcffaZ\\😀\u0000Zéa\udc80😀\u0000 \"\udc80\"﻿\né\"\u0000😀/é00\u0000\ud8000\"\ud800-/ é\u0000\udcffZa\\é\\😀-","é\ud800":{"x":1}},null,[["error","Too big: expected string to have <=64 characters"]]]
+["FileHintSchema",{"error":"a-","contentType":"中 "},{"contentType":"中 ","error":"a-"}]
+["FileHintSchema",{"rendition":{"state":-9007199254740992,"token":"/ -0"},"error":"a\u0000😀"},null,[["rendition.state","Invalid option: expected one of \"ready\"|\"available\"|\"failed\"|\"none\""]]]
+["FileHintSchema",{"contentType":""}]
+["PixelSizeSchema",{"height":65186,"width":43396},{"width":43396,"height":65186}]
+["PixelSizeSchema",{"height":55117,"width":45281},{"width":45281,"height":55117}]
+["PixelSizeSchema",{"é\ud800":-9007199254740992,"height":65330,"width":36345},{"width":36345,"height":65330}]
+["PixelSizeSchema",{"width":32910,"height":49408}]
+["PixelSizeSchema",{"width":0,"height":65535},null,[["width","Too small: expected number to be >0"]]]
+["PixelSizeSchema",{"height":32285,"width":41832},{"width":41832,"height":32285}]
+["PixelSizeSchema",{"width":56596,"height":26516}]
+["PixelSizeSchema",{"width":27525,"height":{"x":1}},null,[["height","Invalid input: expected number, received object"]]]
+["PixelSizeSchema",{"height":3806,"width":34578},{"width":34578,"height":3806}]
+["PixelSizeSchema",{"height":62633,"width":65535},{"width":65535,"height":62633}]
+["PixelSizeSchema",{"height":65535,"width":65535},{"width":65535,"height":65535}]
+["PixelSizeSchema",{"height":[],"width":17489},null,[["height","Invalid input: expected number, received array"]]]
+["PixelSizeSchema",{"width":9894,"height":0},null,[["height","Too small: expected number to be >0"]]]
+["PixelSizeSchema",{"height":17692,"width":60906},{"width":60906,"height":17692}]
+["PixelSizeSchema",{"height":13728,"width":1},{"width":1,"height":13728}]
+["PixelSizeSchema",{"width":42122,"height":65536},null,[["height","Too big: expected number to be <=65535"]]]
+["PixelSizeSchema",{"width":43440,"height":5403}]
+["PixelSizeSchema",{"width":9007199254740992,"height":17998},null,[["width","Too big: expected int to be <=9007199254740991"],["width","Too big: expected number to be <=65535"]]]
+["PixelSizeSchema",{"height":65535,"width":44770},{"width":44770,"height":65535}]
+["PixelSizeSchema",{"width":0.5,"height":44609},null,[["width","Invalid input: expected int, received number"]]]
+["PixelSizeSchema",{"height":46904,"width":65535},{"width":65535,"height":46904}]
+["PixelSizeSchema",{"width":26056,"height":61367}]
+["PixelSizeSchema",{"height":31232,"width":36805},{"width":36805,"height":31232}]
+["PixelSizeSchema",{"7":[],"width":48649,"height":0},null,[["height","Too small: expected number to be >0"]]]
+["PlaceholderSchema",{"format":" \u0000 \udcff\udc80\udcff\"\ud800a中-😀0﻿/é\"ZZé/\udc80\\Z\ud800 中é","value":" é\udcff-Z0 -\\😀aé\udc80a\n/ \u0000Z😀-\"/-//\udc80\u0000-\u0000\udcffé 😀0\nZ﻿ 😀 \u0000a0-\\aé\"\n﻿\\\\ \ud800\u00000é-/\udcff/\n中0😀Z\udc80﻿\udcffé中\"﻿中-\u0000 ﻿\\😀\u0000\u0000   \u0000中Z\\\udc80\n/😀\\﻿\na\\\\\"\n\n\ud800中\\  -\n\\a\ud800a﻿\udcff\\\\\u0000\\\né\\\u0000﻿中\u0000-\udcff中\udcff\udc80--é\"0 \udcffZ/ \udc80/﻿é\udc80 \udcff- 中\udc80\udc80- a中--\udcff-中 ﻿\na\u0000é😀\n😀\u0000\udcff \n\\Z\udcff\ud800éZ0 0\"😀a\na/0😀Zé\udc80﻿\"a中00Z\n a0😀 0中\"﻿a\\中/é\udc80\n﻿0\n\udcff\udc80Z\udc80\udcff 0\ud800\ud800ZZ/é\udc80a﻿/éa😀\ud800é/\""},null,[["format","Too big: expected string to have <=32 characters"],["value","Too big: expected string to have <=256 characters"]]]
+["PlaceholderSchema",{"format":"/","value":"😀\udcff中\"é中"}]
+["PlaceholderSchema",{"value":"Z ","format":"\udc80"},{"format":"\udc80","value":"Z "}]
+["PlaceholderSchema",{"format":"\n","value":"","another":1},null,[["value","Too small: expected string to have >=1 characters"]]]
+["PlaceholderSchema",{"value":"é  ","format":"é"},{"format":"é","value":"é  "}]
+["PlaceholderSchema",{"value":"﻿0é/\\","format":"/-/00Z"},{"format":"/-/00Z","value":"﻿0é/\\"}]
+["PlaceholderSchema",{"value":"-a"},null,[["format","Invalid input: expected string, received undefined"]]]
+["PlaceholderSchema",{"x":1},null,[["format","Invalid input: expected string, received undefined"],["value","Invalid input: expected string, received undefined"]]]
+["PlaceholderSchema",{"value":"Z\udc80\\","format":"\ud800/- "},{"format":"\ud800/- ","value":"Z\udc80\\"}]
+["PlaceholderSchema",{"format":" ","value":" "}]
+["PlaceholderSchema",{"value":"0     ","format":0},null,[["format","Invalid input: expected string, received number"]]]
+["PlaceholderSchema",{"value":" "},null,[["format","Invalid input: expected string, received undefined"]]]
+["PlaceholderSchema",{"format":"Z","value":"-00- "}]
+["PlaceholderSchema",{"format":"\\","value":"a/ //"}]
+["PlaceholderSchema",{"format":"/ Z/Z/0","value":"Z é"}]
+["PlaceholderSchema",{"value":"a-00-aZ00a0-00Z-0Z 0a-a/a//00- /Z-/Z--0aZ/ZZ-a0/Z-a  / -0Za0 / -aa//--0 /aaa/0----a- Z0Z-aZZ aa00-/ / Za /00-/-a 0a0000-Z/0Z-Z-- aa/- a/aa-Z0-0Z-- / /0/0--Z 0Z- 0Z/ a aZ0-/Z0//a -0 -Z/a  //--Z/Z  0ZZ/Z /0/-0Z- Z-Z/a/a/a0  aa0 a/ aa/0a/-Z0/ // 0 /-/ Z-Z Z00/","another":1},null,[["format","Invalid input: expected string, received undefined"],["value","Too big: expected string to have <=256 characters"]]]
+["PlaceholderSchema",{"format":"0\\\\éé ","value":"😀"}]
+["PlaceholderSchema",{"format":"é\"\\ \udcffZ\udcff﻿é /\udc80中é/\u0000é0﻿\n\udcff\n\n\ud800\ud800-a\\é0\\\u0000 ","value":"//-Z"},null,[["format","Too big: expected string to have <=32 characters"]]]
+["PlaceholderSchema",{"format":"😀\nZ ","value":"-"}]
+["PlaceholderSchema",{"value":"\"-\udcff\\ 😀\udcff  \ud800é/\\-\udc80\n\udc80\n\ud800\\/\ud800\ud800/Z\"\udcff中\\\\Z\"0中中aZé 😀\u0000é   aé0éa0\ud800é \udcff\u0000-\n Z\udc80/\n00\\/ Zé\ud800\né\ud800--\\Z\udcff中\u0000\ud800\n\né- \n\udcff\\\na\u0000\" \ud800Z\u0000中-   \"\\中aé\u0000\"\n-Z\né 中\udc80中é\udcff中\n 0é ﻿ é\udc80\"Z﻿\u0000\udc80 Z\"\\\\/﻿中é\\中\u0000-﻿\udc80\ud800\né﻿\u0000\ud800﻿ \udcff0é😀﻿/ Z\udc80中中\udc80é\\\"﻿\\\udcffé\udcff0Z -é\udcff \udcffé-\udcff中﻿\u0000\ud800中中\\-é \udc800éé0-😀\n\n中Z\u0000Z ﻿/\n\ud800\ud800\n中Z\udc80Z\u0000\u0000 /\udcff\u0000\udcffaaé\u0000\n😀\\a\u0000/\udc80\"-\n/Z","format":[null]},null,[["format","Invalid input: expected string, received array"],["value","Too big: expected string to have <=256 characters"]]]
+["PlaceholderSchema",{"value":"\\","format":"0/Z/-"},{"format":"0/Z/-","value":"\\"}]
+["PlaceholderSchema",{"format":"\ud800","value":"aZ/a Z-a/  Z--Z/ --a/a -/0a000 Za    /-a0-00a --Z/00/a-/Z-/-0000-ZZ0/// -0-00a /000-0 aa 0/-//- Z00/--//-Za0/aaZaa--Z0/aZZ-  /a Z-ZaZ0 a-0-0-/Z Z / -Z  /a/a/- a--a-0Z0-0Z0aaa0Z/ZZa 0aaa 0Za--Za///00-aa0/- -Za-Z0  /Z/ a- Z /-0Z-Z- 00a/a0 Z00/0aZZ- ZZ  00/Z0"}]
+["PlaceholderSchema",{"format":"Z/0","value":"a\udcff\ud800\\ é"}]
+["PlaceholderSchema",{"format":"a  -a","value":{}},null,[["value","Invalid input: expected string, received object"]]]
+["RenditionHintSchema",{"state":"failed","token":"0Z -Z-","placeholder":{"format":"/","value":"a"},"edge":0},null,[["edge","Too small: expected number to be >0"]]]
+["RenditionHintSchema",{"edge":0,"pixelSize":{"width":4176,"height":0},"placeholder":{"value":"a0","format":" "},"token":"a0//ZZ","state":"available"},null,[["pixelSize.height","Too small: expected number to be >0"],["edge","Too small: expected number to be >0"]]]
+["RenditionHintSchema",{"state":"failed","placeholder":{"value":"\n\ud800/","format":"-0a"}},{"state":"failed","placeholder":{"format":"-0a","value":"\n\ud800/"}}]
+["RenditionHintSchema",9007199254740992,null,[["","Invalid input: expected object, received number"]]]
+["RenditionHintSchema",{"state":"failed","token":"\"Z Z中 ","pixelSize":{"width":0,"height":38170},"edge":105780800},null,[["pixelSize.width","Too small: expected number to be >0"]]]
+["RenditionHintSchema",{"state":"failed","placeholder":""},null,[["placeholder","Invalid input: expected object, received string"]]]
+["RenditionHintSchema",{"state":"failed","token":"-/--/Z","placeholder":{"format":"-\né","value":"aZ-/"},"pixelSize":{"height":47607},"edge":1157575},null,[["pixelSize.width","Invalid input: expected number, received undefined"]]]
+["RenditionHintSchema",{"state":"none","token":0,"placeholder":{"format":"😀\n \\\ud800中","value":true},"pixelSize":{"width":null,"height":50411,"another":1},"another":1},null,[["token","Invalid input: expected string, received number"],["placeholder.value","Invalid input: expected string, received boolean"],["pixelSize.width","Invalid input: expected number, received null"]]]
+["RenditionHintSchema",{"state":"available","pixelSize":{"width":65535,"height":48701},"edge":64496231}]
+["RenditionHintSchema",{"state":"available","token":"0\n\n","placeholder":{"format":"0\udc800 /\u0000﻿ ééé\udc80\u0000\udc80😀\u0000﻿a\\\\éa中éa\n\u0000 \ud800é","value":"-Z ","another":1},"edge":7355481},null,[["placeholder.format","Too big: expected string to have <=32 characters"]]]
+["RenditionHintSchema",{"state":[],"token":"\n中\n","pixelSize":{"width":64635,"height":"x"},"edge":425104},null,[["state","Invalid option: expected one of \"ready\"|\"available\"|\"failed\"|\"none\""],["pixelSize.height","Invalid input: expected number, received string"]]]
+["RenditionHintSchema",{"state":"available","token":"éa\\\u0000😀","pixelSize":{"width":11481,"height":36973}}]
+["RenditionHintSchema",{"state":"failed","token":"﻿\\﻿\u0000/éa","edge":0},null,[["edge","Too small: expected number to be >0"]]]
+["RenditionHintSchema",{"state":"none","edge":4036576}]
+["RenditionHintSchema","\udc80",null,[["","Invalid input: expected object, received string"]]]
+["RenditionHintSchema",{"pixelSize":{"width":1230,"height":54914},"placeholder":{"another":1,"value":"7","format":"0中é\\éa 中 \u00000é \"aé\"\\ é中\ud800aa𐂀-\udc80﻿//é"},"token":{}},null,[["state","Invalid option: expected one of \"ready\"|\"available\"|\"failed\"|\"none\""],["token","Invalid input: expected string, received object"],["placeholder.format","Too big: expected string to have <=32 characters"]]]
+["RenditionHintSchema",{"state":"failed","token":"😀 ﻿ ","placeholder":{"format":"/ ","value":"a//ZZaZ0-/ZZZ-0a /Z 0a/a-a/aZ  aZ--Z-Z --/a/Z-0--000a0ZZ0/ /a-- -/a0/Z/ZZaZ0Za/0 /  /aaZ/a /aZ-/  0 0Z0-/-/-/0//-0Z0/-a0-Za/Z0/aaZ0Z/0 -Z/Z00/0 / Z a-Z 0- 0ZaZ/Z0Z0 Za/ZZ//ZZa ZaZa/aZ00Z0Za0a-a/0-0   / aZ 0 Za// 0Za0/-Z/a Zaaa0Z0--0a0 - /0a a  /0 -a00//- /"},"pixelSize":{"height":18367,"width":0}},null,[["pixelSize.width","Too small: expected number to be >0"]]]
+["RenditionHintSchema",{"state":"none","token":"Z","pixelSize":{"width":33112,"height":53678}}]
+["RenditionHintSchema",{"placeholder":{"value":"0\" aZé﻿","format":" 0"},"token":"0","state":"ready"},{"state":"ready","token":"0","placeholder":{"format":" 0","value":"0\" aZé﻿"}}]
+["RenditionHintSchema",{"state":"none","token":"","edge":10746854528},null,[["token","Too small: expected string to have >=1 characters"]]]
+["RenditionHintSchema",{"edge":648,"token":"😀\\","state":"none"},{"state":"none","token":"😀\\","edge":648}]
+["RenditionHintSchema",{"state":"none","pixelSize":{"height":54112,"width":0},"edge":0},null,[["pixelSize.width","Too small: expected number to be >0"],["edge","Too small: expected number to be >0"]]]
+["RenditionHintSchema",{"state":"failed","token":"a--/Z ","placeholder":{"value":"/a- Z","format":"a- 0"},"edge":4064843108352},{"state":"failed","token":"a--/Z ","placeholder":{"format":"a- 0","value":"/a- Z"},"edge":4064843108352}]
+["RenditionHintSchema",{"state":"ready","placeholder":1.5,"pixelSize":{"height":46910,"width":18591},"edge":95759},null,[["placeholder","Invalid input: expected object, received number"]]]

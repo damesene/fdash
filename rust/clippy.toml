@@ -1,0 +1,48 @@
+# Tests may fail loudly.
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+allow-unwrap-in-tests = true
+
+doc-valid-idents = ["SQLite", "WebSocket", "JavaScript", "TypeScript", "ECMAScript", ".."]
+
+# The outside world is reached through ports (AGENTS.md, principle 2). The one place that implements a
+# port expects the lint with its reason.
+disallowed-methods = [
+  { path = "std::env::args", reason = "startup reads the arguments" },
+  { path = "std::env::args_os", reason = "startup reads the arguments" },
+  { path = "std::env::current_dir", reason = "startup reads the environment" },
+  { path = "std::env::var", reason = "startup reads the environment" },
+  { path = "std::env::var_os", reason = "startup reads the environment" },
+  { path = "std::env::vars", reason = "startup reads the environment" },
+  { path = "std::env::vars_os", reason = "startup reads the environment" },
+  { path = "std::fs::File::create", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::File::create_new", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::File::open", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::OpenOptions::open", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::canonicalize", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::copy", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::create_dir", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::create_dir_all", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::exists", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::hard_link", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::metadata", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::read", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::read_dir", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::read_link", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::read_to_string", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::remove_dir", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::remove_dir_all", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::remove_file", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::rename", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::set_permissions", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::symlink_metadata", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::fs::write", reason = "file calls block: use fdash-os on the file threads" },
+  { path = "std::process::Command::new", reason = "processes are started by fdash-os" },
+  { path = "std::process::abort", reason = "main returns an exit code" },
+  { path = "std::process::exit", reason = "main returns an exit code" },
+  { path = "std::thread::sleep", reason = "time comes from the Clock port" },
+  { path = "std::time::Instant::now", reason = "time comes from the Clock port" },
+  { path = "std::time::SystemTime::now", reason = "time comes from the Clock port" },
+]

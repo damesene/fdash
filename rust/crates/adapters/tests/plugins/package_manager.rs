@@ -1,0 +1,409 @@
+//! Counterpart of `packages/adapters-node/src/plugins/package/fs-plugin-package-manager.test.ts`.
+
+use std::fmt::Debug;
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
+
+use fdash_adapters::plugins::FsPluginDiscovery;
+use fdash_adapters::plugins::package::{
+    FsPluginPackageManager, FsPluginPackageManagerOptions, PLUGIN_PACKAGE_LIMITS,
+    PluginPackageLimits,
+};
+use fdash_application::plugins::{PluginHostOffer, PluginPendingChange};
+use fdash_application::ports::{
+    Clock, PluginDiscovery as _, PluginPackageManager as _, PluginPackageUpload,
+    StagedPluginPackage, byte_source,
+};
+use fdash_application::testing::{FakeClock, RecordingLogger};
+use fdash_domain::{DomainError, DomainErrorCode, PluginSource};
+use futures_util::{StreamExt as _, stream};
+
+use crate::folder::{Folder, run};
+use crate::zip_writer::{Entry, entry, zip};
+
+/// A clock that can hold up who asks it for the time.
+#[derive(Debug, Default)]
+struct HoldingClock {
+    /// The next question says that it has come, and is answered when this ends.
+    hold: Mutex<Option<(mpsc::Sender<()>, mpsc::Receiver<()>)>>,
+}
+
+impl Clock for HoldingClock {
+    fn now(&self) -> i64 {
+        let hold = self.hold.lock().unwrap().take();
+        if let Some((come, release)) = hold {
+            come.send(()).unwrap();
+            assert!(release.recv().is_err());
+        }
+        1_000
+    }
+}
+
+struct Setup {
+    folder: Folder,
+    manager: FsPluginPackageManager,
+    discovery: FsPluginDiscovery,
+}
+
+fn setup() -> Setup {
+    setup_with(PLUGIN_PACKAGE_LIMITS)
+}
+
+fn setup_with(limits: PluginPackageLimits) -> Setup {
+    setup_at(limits, Arc::new(FakeClock::new(1_000)))
+}
+
+fn setup_at(limits: PluginPackageLimits, clock: Arc<dyn Clock>) -> Setup {
+    let folder = Folder::new();
+    folder.make("builtin/checksum");
+    let logger = Arc::new(RecordingLogger::default());
+    let manager = FsPluginPackageManager::new(FsPluginPackageManagerOptions {
+        plugins_dir: folder.file("plugins"),
+        builtin_dir: folder.file("builtin"),
+        data_dir: folder.file("plugin-data"),
+        offer: PluginHostOffer {
+            sdk_versions: vec!["0.1.0".to_owned()],
+            capabilities: Vec::new(),
+        },
+        clock,
+        logger: Arc::<RecordingLogger>::clone(&logger),
+        limits,
+    });
+    let discovery = FsPluginDiscovery {
+        builtin_dir: folder.file("builtin"),
+        installed_dir: folder.file("plugins"),
+        logger,
+    };
+    Setup {
+        folder,
+        manager,
+        discovery,
+    }
+}
+
+fn manifest(id: &str, version: &str) -> String {
+    manifest_with(id, version, r#""sdk":"^0.1.0""#)
+}
+
+fn manifest_with(id: &str, version: &str, fields: &str) -> String {
+    format!(
+        r#"{{"id":"{id}","name":"Plugin {id}","version":"{version}","permissions":{{"fs":"read","network":["api.example.org"]}},{fields}}}"#
+    )
+}
+
+fn package(entries: &[Entry]) -> PluginPackageUpload {
+    let bytes = zip(entries);
+    PluginPackageUpload {
+        file_name: "plugin.fdash-plugin".to_owned(),
+        size_bytes: bytes.len().try_into().ok(),
+        data: byte_source(bytes),
+    }
+}
+
+/// The package of a plugin with its manifest at the top.
+fn plugin(id: &str, version: &str) -> PluginPackageUpload {
+    package(&[entry("manifest.json", &manifest(id, version))])
+}
+
+fn code<T: Debug>(result: Result<T, DomainError>) -> DomainErrorCode {
+    result.unwrap_err().code
+}
+
+fn install(version: &str) -> PluginPendingChange {
+    let version = version.to_owned();
+    PluginPendingChange::Install { version }
+}
+
+impl Setup {
+    async fn stage(&self, id: &str, version: &str) -> StagedPluginPackage {
+        self.manager
+            .stage_install(plugin(id, version))
+            .await
+            .unwrap()
+    }
+
+    async fn confirm(&self, id: &str, version: &str) {
+        let staged = self.stage(id, version).await;
+        self.manager.commit(&staged.token).await.unwrap();
+    }
+
+    async fn install(&self, id: &str, version: &str) {
+        self.confirm(id, version).await;
+        self.apply().await;
+    }
+
+    /// Applies what is pending; the plugins with their errors.
+    async fn apply(&self) -> Vec<(String, Option<DomainErrorCode>)> {
+        let applied = self.manager.apply_pending().await.into_iter();
+        let applied = applied.map(|applied| {
+            let code = applied.error.map(|error| error.code);
+            (applied.change.plugin_id, code)
+        });
+        applied.collect()
+    }
+
+    /// The pending changes: the plugin and whether its data goes too.
+    async fn pending(&self) -> Vec<(String, bool)> {
+        let pending = self.manager.list_pending().await.unwrap().into_iter();
+        pending
+            .map(|change| (change.plugin_id, change.delete_data))
+            .collect()
+    }
+
+    async fn installed(&self) -> Vec<String> {
+        let found = self.discovery.discover().await.into_iter();
+        let installed = found.filter(|plugin| plugin.source == PluginSource::Installed);
+        installed
+            .map(|plugin| {
+                let manifest = plugin.package.unwrap();
+                format!("{}@{}", manifest.id, manifest.version)
+            })
+            .collect()
+    }
+}
+
+#[test]
+fn stages_a_package_confirms_it_and_installs_it_at_the_next_start() {
+    let setup = setup();
+    run(async {
+        let upload = package(&[entry("movies/manifest.json", &manifest("movies", "1.0.0"))]);
+        let staged = setup.manager.stage_install(upload).await.unwrap();
+        assert_eq!(staged.plugin_id, "movies");
+        assert_eq!(staged.name.to_string_lossy(), "Plugin movies");
+        assert_eq!((&*staged.version, &staged.upgrade_from), ("1.0.0", &None));
+        assert_eq!(staged.permissions.network, ["api.example.org"]);
+        assert_eq!(staged.expires_at, 1_000 + 30 * 60_000);
+        assert_eq!(staged.token.len(), 32);
+        assert_eq!(setup.pending().await, []);
+
+        let pending = setup.manager.commit(&staged.token).await.unwrap();
+        assert_eq!(
+            (&*pending.plugin_id, pending.change),
+            ("movies", install("1.0.0"))
+        );
+        assert_eq!(pending.manifest.unwrap().name, staged.name);
+        assert_eq!(setup.installed().await, [""; 0]);
+
+        assert_eq!(setup.apply().await, [("movies".to_owned(), None)]);
+        assert_eq!(setup.installed().await, ["movies@1.0.0"]);
+        assert_eq!(setup.pending().await, []);
+    });
+    assert_eq!(setup.folder.names("plugins"), [".pending", "movies"]);
+    assert_eq!(setup.folder.names("plugins/.pending"), [""; 0]);
+}
+
+#[test]
+fn upgrades_an_installed_plugin_replacing_its_version_folder() {
+    let setup = setup();
+    run(async {
+        setup.install("movies", "1.0.0").await;
+        let second = setup.stage("movies", "1.2.0").await;
+        assert_eq!(second.upgrade_from.as_deref(), Some("1.0.0"));
+        let pending = setup.manager.commit(&second.token).await.unwrap();
+        let version = "1.2.0".to_owned();
+        assert_eq!(pending.change, PluginPendingChange::Upgrade { version });
+        setup.apply().await;
+        assert_eq!(setup.installed().await, ["movies@1.2.0"]);
+    });
+    assert_eq!(setup.folder.names("plugins/movies"), ["1.2.0"]);
+}
+
+#[test]
+fn removes_a_plugin_at_the_next_start_with_its_data_only_when_asked() {
+    let setup = setup();
+    run(async {
+        for id in ["keep", "drop"] {
+            setup.confirm(id, "1.0.0").await;
+            setup
+                .folder
+                .write(&format!("plugin-data/{id}/settings.json"), "{}");
+        }
+        setup.apply().await;
+        setup.manager.stage_remove("keep", false).await.unwrap();
+        setup.manager.stage_remove("drop", true).await.unwrap();
+        let expected = [("drop".to_owned(), true), ("keep".to_owned(), false)];
+        assert_eq!(setup.pending().await, expected);
+        setup.apply().await;
+        assert_eq!(setup.installed().await, [""; 0]);
+    });
+    assert_eq!(setup.folder.names("plugin-data"), ["keep"]);
+}
+
+#[test]
+fn refuses_to_stage_the_removal_of_an_id_that_is_no_plugin_id() {
+    let setup = setup();
+    run(async {
+        setup.install("demo", "1.0.0").await;
+        for id in ["demo/../demo", "../plugins/demo", ""] {
+            let refused = setup.manager.stage_remove(id, true).await;
+            assert_eq!(code(refused), DomainErrorCode::NotFound, "{id}");
+        }
+        assert_eq!(setup.pending().await, []);
+    });
+}
+
+/// A start that crashed after moving the package into place but before removing its pending folder
+/// left a folder with neither marker; the next start finishes the cleanup (M5-14).
+#[test]
+fn removes_a_pending_folder_left_without_a_package_or_removal_marker() {
+    let setup = setup();
+    run(async {
+        setup.install("demo", "1.0.0").await;
+        let leftover = "plugins/.pending/demo/previous/0.9.0/manifest.json";
+        setup.folder.write(leftover, "{}");
+        assert_eq!(setup.apply().await, []);
+        assert_eq!(setup.installed().await, ["demo@1.0.0"]);
+    });
+    assert_eq!(setup.folder.names("plugins/.pending"), [""; 0]);
+}
+
+#[test]
+fn cancels_a_change_and_refuses_built_in_ids_unknown_plugins_and_the_installed_version() {
+    let setup = setup();
+    run(async {
+        let manager = &setup.manager;
+        let builtin = manager.stage_install(plugin("checksum", "9.0.0")).await;
+        assert_eq!(code(builtin), DomainErrorCode::Conflict);
+        let builtin = manager.stage_remove("checksum", false).await;
+        assert_eq!(code(builtin), DomainErrorCode::Conflict);
+        let unknown = manager.stage_remove("nothing", false).await;
+        assert_eq!(code(unknown), DomainErrorCode::NotFound);
+
+        setup.confirm("movies", "1.0.0").await;
+        manager.cancel_pending("movies").await.unwrap();
+        assert_eq!(setup.pending().await, []);
+        let again = manager.cancel_pending("movies").await;
+        assert_eq!(code(again), DomainErrorCode::NotFound);
+
+        setup.install("movies", "1.0.0").await;
+        let same = manager.stage_install(plugin("movies", "1.0.0")).await;
+        assert_eq!(code(same), DomainErrorCode::Conflict);
+    });
+}
+
+#[test]
+fn refuses_invalid_packages_and_leaves_nothing_staged() {
+    let setup = setup();
+    let top = |content: &str| entry("manifest.json", content);
+    let cases = [
+        vec![],
+        vec![entry("README.md", "no manifest")],
+        vec![top("{ not json")],
+        vec![top(&manifest("Bad Id", "1.0.0"))],
+        vec![top(&manifest_with("movies", "1.0.0", r#""sdk":"^9.0.0""#))],
+        vec![top(&manifest_with(
+            "movies",
+            "1.0.0",
+            r#""sdk":"^0.1.0","entry":{"server":"server.js"}"#,
+        ))],
+        vec![entry("../manifest.json", &manifest("movies", "1.0.0"))],
+    ];
+    for entries in cases {
+        let refused = run(setup.manager.stage_install(package(&entries)));
+        assert_eq!(
+            code(refused),
+            DomainErrorCode::ValidationError,
+            "{entries:?}"
+        );
+    }
+    assert_eq!(setup.folder.names("plugins/.staging"), [""; 0]);
+}
+
+#[test]
+fn refuses_a_package_over_the_size_limit_while_it_arrives() {
+    let setup = setup_with(PluginPackageLimits {
+        max_package_bytes: 100,
+        ..PLUGIN_PACKAGE_LIMITS
+    });
+    let unknown_size = PluginPackageUpload {
+        size_bytes: None,
+        ..plugin("movies", "1.0.0")
+    };
+    for upload in [unknown_size, plugin("movies", "1.0.0")] {
+        let error = run(setup.manager.stage_install(upload)).unwrap_err();
+        assert_eq!(error.code, DomainErrorCode::ValidationError);
+        assert_eq!(error.message, "A plugin package may have at most 100 bytes");
+    }
+}
+
+#[test]
+fn an_upload_that_breaks_off_leaves_nothing_staged() {
+    let setup = setup();
+    let lost = DomainError::new(DomainErrorCode::IoError, "connection lost");
+    let upload = PluginPackageUpload {
+        file_name: "plugin.zip".to_owned(),
+        size_bytes: None,
+        data: stream::iter([Ok("PK".into()), Err(lost)]).boxed(),
+    };
+    let error = run(setup.manager.stage_install(upload)).unwrap_err();
+    assert_eq!(error.code, DomainErrorCode::IoError);
+    assert_eq!(error.message, "The package could not be stored");
+    assert_eq!(setup.folder.names("plugins/.staging"), [""; 0]);
+}
+
+#[test]
+fn forgets_a_staged_package_that_expired_or_was_never_confirmed_before_a_restart() {
+    let clock = Arc::new(FakeClock::new(1_000));
+    let setup = setup_at(PLUGIN_PACKAGE_LIMITS, Arc::<FakeClock>::clone(&clock));
+    run(async {
+        let staged = setup.stage("movies", "1.0.0").await;
+        clock.advance(30 * 60_000 + 1);
+        let late = setup.manager.commit(&staged.token).await;
+        assert_eq!(code(late), DomainErrorCode::NotFound);
+        // The next upload discards it.
+        let other = setup.stage("other", "1.0.0").await;
+        assert_eq!(setup.folder.names("plugins/.staging"), [&*other.token]);
+        setup.apply().await;
+        for token in [&*other.token, "../../plugins", ""] {
+            let gone = setup.manager.commit(token).await;
+            assert_eq!(code(gone), DomainErrorCode::NotFound, "{token}");
+        }
+    });
+}
+
+/// The second confirmation is held up after it has read the staged package, until the first has ended or
+/// is seen to wait for it.
+#[test]
+fn of_two_confirmations_at_once_one_stages_the_package_and_one_finds_nothing() {
+    let clock = Arc::new(HoldingClock::default());
+    let setup = setup_at(PLUGIN_PACKAGE_LIMITS, Arc::<HoldingClock>::clone(&clock));
+    let staged = run(setup.stage("movies", "1.0.0"));
+    let (come, has_come) = mpsc::channel();
+    let (release, released) = mpsc::channel();
+    *clock.hold.lock().unwrap() = Some((come, released));
+    let confirm = || run(setup.manager.commit(&staged.token)).map(|pending| pending.change);
+    let mut confirmed = std::thread::scope(|scope| {
+        let held = scope.spawn(confirm);
+        has_come.recv().unwrap();
+        let (ended, has_ended) = mpsc::channel::<()>();
+        let other = scope.spawn(move || {
+            let confirmed = confirm();
+            drop(ended);
+            confirmed
+        });
+        // Only a wrong order ends it before this limit; the right one is right without waiting.
+        let _ended = has_ended.recv_timeout(Duration::from_millis(100));
+        drop(release);
+        [held, other].map(|thread| thread.join().unwrap().map_err(|error| error.code))
+    });
+    confirmed.sort_by_key(Result::is_err);
+    assert_eq!(
+        confirmed,
+        [Ok(install("1.0.0")), Err(DomainErrorCode::NotFound)]
+    );
+    assert_eq!(run(setup.pending()), [("movies".to_owned(), false)]);
+}
+
+#[test]
+fn keeps_a_change_that_cannot_be_applied_and_reports_it() {
+    let setup = setup();
+    run(async {
+        setup.confirm("movies", "1.0.0").await;
+        // A file where the plugin's folder must go makes the install fail.
+        setup.folder.write("plugins/movies", "in the way");
+        let failed = [("movies".to_owned(), Some(DomainErrorCode::IoError))];
+        assert_eq!(setup.apply().await, failed);
+        assert_eq!(setup.pending().await, [("movies".to_owned(), false)]);
+    });
+    assert_eq!(setup.folder.read("plugins/movies"), "in the way");
+}
