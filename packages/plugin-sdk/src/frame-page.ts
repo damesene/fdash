@@ -8,6 +8,7 @@ import {
   type HostToFrame,
   HostToFrameSchema,
   parseFrameRpcParams,
+  physicalCode,
   preloadedRenditionFits,
 } from "@fdash-app/contracts";
 
@@ -26,6 +27,7 @@ type Result<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["result
 /** A key press as the page sees it; a DOM `KeyboardEvent` has these fields. */
 export interface FrameKeyEvent {
   readonly code: string;
+  readonly key: string;
   readonly ctrlKey: boolean;
   readonly altKey: boolean;
   readonly shiftKey: boolean;
@@ -214,7 +216,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         post({
           type: "key",
           token,
-          code: event.code,
+          code: physicalCode(event),
           ctrl: event.ctrlKey,
           alt: event.altKey,
           shift: event.shiftKey,
@@ -305,12 +307,9 @@ const MODIFIERS = /^(?:Control|Alt|Shift|Meta|OS)(?:Left|Right)$/;
 
 /** The canonical chord of a key press (`Ctrl+Shift+K`, `F3`), the form fdash's `appKeys` use. */
 function chordOf(event: FrameKeyEvent): string | null {
-  if (event.code === "" || MODIFIERS.test(event.code)) return null;
-  const key = /^Key[A-Z]$/.test(event.code)
-    ? event.code.slice(3)
-    : /^Digit[0-9]$/.test(event.code)
-      ? event.code.slice(5)
-      : event.code;
+  const code = physicalCode(event);
+  if (code === "" || MODIFIERS.test(code)) return null;
+  const key = /^Key[A-Z]$/.test(code) ? code.slice(3) : /^Digit[0-9]$/.test(code) ? code.slice(5) : code;
   const parts = [
     event.ctrlKey ? "Ctrl" : "",
     event.altKey ? "Alt" : "",

@@ -56,6 +56,36 @@ describe("what a key press does", () => {
     expect(press("KeyQ", "q", "list", { ctrlKey: true })).toEqual({ kind: "ignore" });
   });
 
+  it("takes a press without a code (a macro key) by its key, like the key itself", () => {
+    expect(press("", "Enter")).toEqual({ kind: "command", commandId: "entry.open" });
+    expect(press("", "Enter", "control")).toEqual({ kind: "ignore" });
+    expect(press("", "Enter", "text")).toEqual({ kind: "ignore" });
+    expect(press("", "Escape", "text")).toEqual({ kind: "command", commandId: "selection.clear" });
+    expect(press("", " ")).toEqual({ kind: "command", commandId: "selection.toggleAndDown" });
+    expect(press("", "a", "list", { ctrlKey: true })).toEqual({
+      kind: "command",
+      commandId: "selection.all",
+    });
+    expect(press("", "F5", "control")).toEqual({ kind: "command", commandId: "entry.copy" });
+    expect(press("", "F5", "dialog")).toEqual({ kind: "block" });
+    expect(press("", "Shift", "list", { shiftKey: true })).toEqual({ kind: "ignore" });
+  });
+
+  it("types the character of a press without a code, also one that has no chord", () => {
+    expect(press("", "m")).toEqual({ kind: "type", text: "m" });
+    expect(press("", "ě")).toEqual({ kind: "type", text: "ě" });
+    expect(press("", "*")).toEqual({ kind: "command", commandId: "selection.invert" });
+    for (const focus of ["text", "control", "dialog", "panel"] as const) {
+      expect(press("", "ě", focus)).toEqual({ kind: "ignore" });
+    }
+    expect(press("", "ě", "list", { ctrlKey: true })).toEqual({ kind: "ignore" });
+  });
+
+  it("opens the entry with the numpad's Enter too", () => {
+    expect(press("NumpadEnter", "Enter")).toEqual({ kind: "command", commandId: "entry.open" });
+    expect(press("NumpadEnter", "Enter", "control")).toEqual({ kind: "ignore" });
+  });
+
   it("leaves plain keys to other controls and keeps bound function keys from the browser in dialogs", () => {
     expect(press("KeyM", "m", "control")).toEqual({ kind: "ignore" });
     expect(press("NumpadMultiply", "*", "control")).toEqual({ kind: "ignore" });

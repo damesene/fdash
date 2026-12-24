@@ -4,6 +4,7 @@ import { SMOKE_ROOT } from "./fixtures/run-folders.ts";
 import { COLON_NAME, RAW_NAME_SHOWN } from "./fixtures/special-names.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { pressWithoutCode } from "./pages/press-without-code.ts";
 
 /**
  * The M2 acceptance suite (brief 16): browsing the desktop layout with the keyboard only, in
@@ -42,6 +43,17 @@ test("opens folders with Enter and returns with Backspace, cursor on the folder 
   await app.left.expectFolder("media");
   await app.press("Alt+ArrowRight");
   await app.left.expectFolder("Roots");
+});
+
+test("opens folders with the Enter of a macro key (no code) and of the numpad", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.cursorTo("media");
+  await pressWithoutCode(page, "Enter");
+  await app.left.expectFolder("media");
+  await app.left.cursorTo("Movies");
+  await app.press("NumpadEnter");
+  await app.left.expectFolder("Movies");
 });
 
 test("sorts folders first and names naturally, shows escaped and special names", async ({ page }) => {

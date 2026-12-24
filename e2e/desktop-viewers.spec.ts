@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures/test.ts";
 import { patchSettings, writeViewerFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { pressWithoutCode } from "./pages/press-without-code.ts";
 
 /**
  * Viewers with a keyboard and a mouse (M5 L5, brief 8.7): F3 opens a file in its default viewer, a
@@ -162,6 +163,12 @@ test("Enter opens a file in its default viewer; a file no viewer opens asks, off
   await app.left.list.press("Enter");
   await app.viewers.expectOpen("hello.txt", "Text viewer");
   await app.viewers.pressInPage("hello.txt", "Text viewer", "Escape");
+  await app.viewers.expectClosed("hello.txt");
+  // Keys without a `code` (macro keys) work in the list and inside the viewer's page alike.
+  await pressWithoutCode(page, "Enter");
+  await app.viewers.expectOpen("hello.txt", "Text viewer");
+  await app.viewers.expectPageFocused("hello.txt", "Text viewer");
+  await pressWithoutCode(page, "Escape");
   await app.viewers.expectClosed("hello.txt");
   // A double-click opens the same way.
   await app.left.openWithDoubleClick("app.log");
