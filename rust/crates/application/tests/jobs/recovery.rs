@@ -2,10 +2,11 @@
 
 use std::sync::atomic::Ordering;
 
+use fdash_application::RestartJobs as _;
 use fdash_application::ports::{
     JobRepository, JobScheduler, LeftFiles, RecordedStepPageRequest, WorkerEvent, WorkerExitReason,
 };
-use fdash_application::testing::test_path;
+use fdash_application::testing::{FakeSearch, Recording, test_path};
 use fdash_domain::{DomainErrorCode, Job, JobStatus};
 
 use super::support::{LIMITS, ONE, TestJobs, code, copy_in, copying, done_step, in_status, killed};
@@ -77,6 +78,139 @@ fn remembers_files_a_killed_job_had_to_leave_and_removes_them_at_the_next_start(
     assert_eq!(remembered, Vec::<LeftFiles>::new());
     start();
     assert_eq!(test.pool.left_cleanups.len(), 2);
+}
+
+#[test]
+fn cleans_up_again_after_a_job_whose_cleanup_an_earlier_start_may_not_have_ended() {
+    let test = TestJobs::new(LIMITS);
+    let interrupted = in_status(copying("j1"), JobStatus::Interrupted);
+    test.seed(&[&interrupted]);
+    start(&test);
+    assert_eq!(ids(&test.pool.orphan_cleanups), [["j1"]]);
+}
+
+#[test]
+fn queues_or_removes_a_retry_whose_preparation_the_stop_of_the_server_cut_off() {
+    for is_marked in [true, false] {
+        let test = TestJobs::new(LIMITS);
+        let retry = Job {
+            not_resumable: Some("The server stopped while this retry was prepared".to_owned()),
+            ..in_status(copying("j2"), JobStatus::Interrupted)
+        };
+        let failed = Job {
+            // Marked last, once the retry has every step.
+            retried_as: is_marked.then(|| retry.id.clone()),
+            ..in_status(copying("j1"), JobStatus::Failed)
+        };
+        test.seed(&[&retry, &failed]);
+        start(&test);
+        if is_marked {
+            assert_eq!(test.status(&retry), JobStatus::Running);
+            assert_eq!(test.stored(&retry).not_resumable, None);
+        } else {
+            let gone = test.run(test.store.get(&retry.id));
+            assert_eq!(code(gone), DomainErrorCode::NotFound);
+        }
+        assert_eq!(test.status(&failed), JobStatus::Failed);
+        assert_eq!(test.pool.orphan_cleanups.all().concat(), [] as [Job; 0]);
+    }
+}
+
+/// A job that a stop interrupted, after a new start whose search ends as `search` says.
+fn interrupted(search: FakeSearch) -> (TestJobs, Job) {
+    let test = TestJobs::new(LIMITS);
+    let copying = copying("j1");
+    test.submit(&[&copying]);
+    test.run(test.coordinator.interrupt_running());
+    test.pool.end_searches(search);
+    start(&test);
+    assert_eq!(ids(&test.pool.orphan_cleanups), [["j1"]]);
+    (test, copying)
+}
+
+fn start(test: &TestJobs) {
+    test.run(test.coordinator.start()).unwrap();
+    test.tasks.settle();
+}
+
+fn ids(searches: &Recording<Vec<Job>>) -> Vec<Vec<String>> {
+    let id = |job: &Job| job.id.as_str().to_owned();
+    let searches = searches.all();
+    searches
+        .iter()
+        .map(|jobs| jobs.iter().map(id).collect())
+        .collect()
+}
+
+/// Ids of the jobs marked as not searched yet.
+fn unsearched(test: &TestJobs) -> Vec<String> {
+    let marked = test.run(test.store.unsearched_jobs()).unwrap();
+    marked.iter().map(|id| id.as_str().to_owned()).collect()
+}
+
+/// It was resumed and ended well meanwhile.
+fn end_well(test: &TestJobs, job: &Job) {
+    test.seed(&[&in_status(job.clone(), JobStatus::Succeeded)]);
+}
+
+#[test]
+fn a_search_that_was_cut_off_is_made_again_after_the_job_has_ended_until_it_ends_well() {
+    let (test, job) = interrupted(FakeSearch::CutOff);
+    assert_eq!(unsearched(&test), ["j1"]);
+    end_well(&test, &job);
+    start(&test);
+    assert_eq!(unsearched(&test), ["j1"]);
+    let message = "Folders of these jobs are searched again at the next start";
+    let records = test.logger.records.all();
+    assert!(records.iter().any(|record| record.message == message));
+    test.pool.end_searches(FakeSearch::Complete);
+    for _ in 0..2 {
+        start(&test);
+        assert_eq!(ids(&test.pool.second_searches), [["j1"], ["j1"]]);
+        assert_eq!(unsearched(&test), Vec::<String>::new());
+    }
+}
+
+#[test]
+fn a_job_whose_folder_does_not_answer_keeps_only_its_own_mark() {
+    let test = TestJobs::new(LIMITS);
+    let jobs = ["j1", "j2"].map(|id| in_status(copying(id), JobStatus::Succeeded));
+    test.seed(&[&jobs[0], &jobs[1]]);
+    let marked = jobs.each_ref().map(|job| job.id.clone());
+    test.run(test.store.mark_unsearched(&marked)).unwrap();
+    test.pool.unreachable.push(jobs[0].id.clone());
+    start(&test);
+    assert_eq!(unsearched(&test), ["j1"]);
+}
+
+#[test]
+fn a_search_is_made_again_when_the_server_ended_before_it_did() {
+    let (test, job) = interrupted(FakeSearch::Endless);
+    assert_eq!(unsearched(&test), ["j1"]);
+    end_well(&test, &job);
+    test.pool.end_searches(FakeSearch::Complete);
+    start(&test);
+    assert_eq!(ids(&test.pool.second_searches), [["j1"]]);
+    assert_eq!(unsearched(&test), Vec::<String>::new());
+}
+
+#[test]
+fn a_search_that_looked_everywhere_is_not_repeated() {
+    let (test, job) = interrupted(FakeSearch::Complete);
+    assert_eq!(unsearched(&test), Vec::<String>::new());
+    end_well(&test, &job);
+    start(&test);
+    assert!(test.pool.second_searches.is_empty());
+}
+
+#[test]
+fn an_interrupted_job_stays_with_the_usual_search() {
+    let (test, _) = interrupted(FakeSearch::CutOff);
+    test.pool.end_searches(FakeSearch::Complete);
+    start(&test);
+    assert!(test.pool.second_searches.is_empty());
+    assert_eq!(ids(&test.pool.orphan_cleanups), [["j1"], ["j1"]]);
+    assert_eq!(unsearched(&test), Vec::<String>::new());
 }
 
 #[test]

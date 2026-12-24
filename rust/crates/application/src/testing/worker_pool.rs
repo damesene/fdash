@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 
 use super::Recording;
 use super::recording::lock;
+use super::tasks::others_first;
 use crate::JobAnswer;
 use crate::ports::{
     ExitStatus, LeftFiles, OrphanCleanup, StartedWorker, WorkerEvent, WorkerExitReason,
@@ -24,7 +25,8 @@ pub struct FakeWorker {
     pub cancel_reasons: Recording<String>,
     pub answers: Recording<JobAnswer>,
     pub recorded_batches: Recording<u64>,
-    /// What the worker still reports when it is stopped, before it exits.
+    /// What the worker still reports when it is stopped, before it exits. It waits until its begun steps
+    /// are recorded, and is killed when they are not.
     pub last_events: Recording<WorkerEvent>,
     stopped: AtomicBool,
     killed: AtomicBool,
@@ -54,6 +56,18 @@ impl FakeWorker {
         });
     }
 
+    /// Whether the steps of `batch` are stored within the time a real worker has for its end.
+    async fn is_answered(&self, batch: Option<u64>) -> bool {
+        let Some(batch) = batch else { return true };
+        for _ in 0..100 {
+            if self.recorded_batches.all().contains(&batch) {
+                return true;
+            }
+            others_first().await;
+        }
+        false
+    }
+
     pub fn is_stopped(&self) -> bool {
         self.stopped.load(Ordering::SeqCst)
     }
@@ -80,7 +94,14 @@ impl WorkerHandle for FakeWorker {
     async fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
         for event in self.last_events.take() {
+            let batch = match &event {
+                WorkerEvent::StepsIntended { batch, .. } => Some(*batch),
+                _ => None,
+            };
             self.emit(event);
+            if !self.is_answered(batch).await {
+                return self.kill().await;
+            }
         }
         self.exit(WorkerExitReason::Completed, ExitStatus::Code(0));
     }
@@ -171,15 +192,14 @@ impl WorkerPool for FakeWorkerPool {
         OrphanCleanup { searched }
     }
 
-    async fn search_again(&self, jobs: &[Job]) -> Vec<JobId> {
+    fn search_again(&self, jobs: &[Job]) -> BoxFuture<'static, Vec<JobId>> {
         self.second_searches.push(jobs.to_vec());
         let searched = lock(&self.searches_end).end();
-        if !searched.await {
-            return Vec::new();
-        }
         let unreachable = self.unreachable.all();
-        let ids = jobs.iter().map(|job| job.id.clone());
-        ids.filter(|id| !unreachable.contains(id)).collect()
+        let mut ids: Vec<_> = jobs.iter().map(|job| job.id.clone()).collect();
+        ids.retain(|id| !unreachable.contains(id));
+        let answer = searched.map(|searched| if searched { ids } else { Vec::new() });
+        answer.boxed()
     }
 
     fn remove_left_files(&self, left: &[LeftFiles]) -> BoxFuture<'static, bool> {
