@@ -101,7 +101,10 @@ phone it holds the app menu (logo and chevron) and the one tab strip. The header
 `TitleBar`, which is the window's title bar when the installed PWA runs with the Window Controls
 Overlay (`display_override` in the manifest; Electron later with `titleBarStyle: "hidden"` and
 `titleBarOverlay`): its height and insets come from `--fd-header-height` and
-`--fd-titlebar-start|end|top` in `theme.css` (`env(titlebar-area-*)`, zero without the overlay),
+`--fd-titlebar-start|end|top` in `theme.css` (`env(titlebar-area-*)`, zero without the overlay).
+Under the overlay the header is one line (`--fd-header-line-width`) taller than the title bar area
+(`HEADER_HEIGHT` in `window-region.ts`, shared with the viewer's header), because the OS paints the
+box of its buttons over the whole area and would cover the header's bottom line;
 it is a drag region and every ui-kit control in it is not (`window-region.ts`). The OS window
 buttons are never drawn in HTML. The header sits inside the drag layer, so its tabs are drop
 targets.

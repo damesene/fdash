@@ -219,12 +219,29 @@ export class AppHeader {
     expect(await px("--fd-titlebar-start")).toBe(0);
     expect(await px("--fd-titlebar-end")).toBe(0);
     expect(await px("--fd-titlebar-top")).toBe(0);
+    expect(await px("--fd-header-min-height")).toBe(0);
     expect(await px("--fd-app-menu-width")).toBeGreaterThan(40);
     const top = await this.banner.evaluate(
       (element: RegionElement) =>
         element.ownerDocument.defaultView?.getComputedStyle(element).getPropertyValue("padding-top") ?? "",
     );
     expect(top, "no top inset").toBe("0px");
+  }
+
+  /**
+   * Under the overlay (the desktop app) the header ends one line, 1 px, below the title bar area:
+   * the box of the OS buttons fills the area and must not cover the header's bottom line.
+   */
+  async expectLineBelowWindowButtons(): Promise<void> {
+    const root = this.#page.getByTestId("ui-root");
+    const [area, line] = [
+      await root.evaluate(tokenPx, "--fd-header-height"),
+      await root.evaluate(tokenPx, "--fd-header-line-width"),
+    ];
+    expect(area, "the height of the title bar area").toBeGreaterThan(0);
+    expect(line).toBe(1);
+    const header = await this.banner.boundingBox();
+    expect(header?.height).toBeCloseTo(area + line, 1);
   }
 
   /**

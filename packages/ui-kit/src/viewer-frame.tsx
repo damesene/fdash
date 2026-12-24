@@ -2,10 +2,12 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import { type ReactNode, type Ref, useState } from "react";
 import { useBackEntry } from "./back-entry.tsx";
 import { Banner } from "./banner.tsx";
+import { cn } from "./cn.ts";
 import { useFocusReturn } from "./focus-return.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
 import { usePortalContainer } from "./ui-root.tsx";
+import { HEADER_HEIGHT } from "./window-region.ts";
 
 export interface ViewerFrameProps {
   /** The visible heading and accessible name: what is shown (the file's name). */
@@ -69,7 +71,12 @@ export function ViewerFrame({
           {...focus}
           className="fixed inset-0 z-40 flex flex-col bg-surface text-fg outline-none"
         >
-          <header className="flex h-(--fd-header-height) shrink-0 items-center gap-2 border-b border-border bg-header-bg px-2">
+          <header
+            className={cn(
+              "flex shrink-0 items-center gap-2 border-b border-border bg-header-bg px-2",
+              HEADER_HEIGHT,
+            )}
+          >
             <RadixDialog.Title className="m-0 min-w-0 flex-1 truncate px-2 text-base font-semibold">
               {title}
             </RadixDialog.Title>

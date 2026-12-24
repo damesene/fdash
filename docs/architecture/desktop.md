@@ -61,7 +61,8 @@ renderer (apps/web build, sandboxed, context isolation)
   `BrowserEventStream` over a port socket, `desktopPlatform` (browser services plus
   `desktopVersion` and `followTheme`), and no service worker. URLs (`contentUrl` and friends) stay
   relative, so they resolve to `fdash://app/...`. Components do not know which one runs.
-- **Window.** `titleBarStyle: "hidden"` with `titleBarOverlay` (the ADR-0028 header as in the PWA);
+- **Window.** `titleBarStyle: "hidden"` with `titleBarOverlay` (the ADR-0028 header as in the PWA,
+  its bottom line just below the overlay);
   `Platform.followTheme` reads the header's colours on the UI root when its theme attribute or the
   OS scheme changes and the main process applies them with `setTitleBarOverlay`. The app menu is
   removed; links to `http(s)` open in the system browser, navigation away from `fdash://app` is
