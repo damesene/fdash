@@ -95,8 +95,9 @@ fn kind_name(kind: EntryKind) -> &'static str {
 
 async fn checksum(call: &CallInfo, input: &str) -> Result<TaskResult, PluginError> {
     let input: Value = serde_json::from_str(input).map_err(|_| no_files())?;
-    let paths = input["paths"]
-        .as_array()
+    let paths = input
+        .get("paths")
+        .and_then(Value::as_array)
         .and_then(|all| all.iter().map(path_from).collect::<Option<Vec<_>>>());
     let paths = paths
         .filter(|paths| !paths.is_empty())

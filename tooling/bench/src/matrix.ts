@@ -47,8 +47,10 @@ export async function runMatrix(
   process.stdout.write("building the runtime bundle\n");
   await stageCoreBundle(repo, bundle);
   const wasmPlugins = wasmPluginsFolder(bundle);
-  if (options.wasm.plugins !== undefined)
-    await overlay(join(bundle, "plugins"), options.wasm.plugins, wasmPlugins);
+  await removePath(wasmPlugins);
+  await copyFolder(join(bundle, "plugins"), wasmPlugins);
+  await putPlugins(options.wasm.plugins, wasmPlugins);
+  await putPlugins(options.wasm.javascript, join(bundle, "plugins"));
   const needsRust = options.cores.some((id) => id !== "node");
   const rustBinary = needsRust ? (options.rustBinary ?? (await buildRelease(repo))) : "";
   const cores = distinct(options.cores.map((id) => comparedCore(id, bundle, rustBinary, options.wasm)));
@@ -97,13 +99,11 @@ export async function runMatrix(
   return { problems: table.problems, markdownPath, jsonPath };
 }
 
-/** The plugins of `base` in `target`, those that `replacing` has from there. */
-async function overlay(base: string, replacing: string, target: string): Promise<void> {
-  await removePath(target);
-  await copyFolder(base, target);
-  for (const id of await readdir(replacing)) {
+/** Puts the plugins of `from` into `target`, in place of those with the same id. */
+async function putPlugins(from: string | undefined, target: string): Promise<void> {
+  for (const id of from === undefined ? [] : await readdir(from)) {
     await removePath(join(target, id));
-    await copyFolder(join(replacing, id), join(target, id));
+    await copyFolder(join(from ?? "", id), join(target, id));
   }
 }
 

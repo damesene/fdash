@@ -1,0 +1,15 @@
+# Licenses of the crates in this plugin
+
+`dist/server.wasm` contains these packages from crates.io. The Rust standard library, which it contains too, has its
+texts in `licenses/rust-standard-library.html` of fdash.
+
+{{#each licenses}}
+## {{{name}}}
+
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

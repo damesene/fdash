@@ -1,11 +1,11 @@
 name: Set up Rust
-description: The Rust toolchain and what the job "Rust" built (its cache, only read here), to build the Rust core. Needs RUSTUP_TOOLCHAIN and CARGO_DENY_VERSION as in that job, whose cache key names them.
+description: The Rust toolchain with the target of the plugins, and what the job "Rust" built (its cache, only read here), to build the Rust core and the plugins in Rust. Needs RUSTUP_TOOLCHAIN and CARGO_DENY_VERSION as in that job, whose cache key names them.
 runs:
   using: composite
   steps:
     - name: Install Rust
       shell: bash
-      run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
     - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: |

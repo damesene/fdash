@@ -7,7 +7,8 @@
 //   dependencies (electron-builder collects none);
 // - `<out>/node`: the Node that runs plugins (stage-node.mjs), shipped as `resources/node`.
 //
-// It makes the release build of the core first (tooling/rust/stage-core.mjs).
+// It makes the release build of the core (tooling/rust/stage-core.mjs) and the licence texts of the plugins in Rust
+// (tooling/rust-plugins/licence-texts.mjs) first.
 //
 // Usage: node tooling/desktop/stage-desktop.mjs <out folder>
 import { execFileSync } from "node:child_process";
@@ -15,6 +16,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { emptyOutputFolder } from "../release/src/output-folder.ts";
 import { stageRustCore } from "../rust/stage-core.mjs";
+import { writeLicenceTexts } from "../rust-plugins/licence-texts.mjs";
 import { stageNode } from "./stage-node.mjs";
 
 const [target, ...others] = process.argv.slice(2);
@@ -28,6 +30,7 @@ const desktop = JSON.parse(readFileSync("apps/desktop/package.json", "utf8"));
 const coreVersion = JSON.parse(readFileSync("package.json", "utf8")).version;
 
 const rustCore = await stageRustCore(resolve("."));
+writeLicenceTexts();
 const out = await emptyOutputFolder(target, resolve("."));
 execFileSync(
   process.execPath,

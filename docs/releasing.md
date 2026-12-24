@@ -124,7 +124,9 @@ tooling/docker/check-image.sh fdash:arm64
 
 `pnpm build:rust` builds the same executable for this machine, on Windows with the C runtime linked in,
 into `rust/target/ship/release`. The licence texts of its crates come from `cargo-about` 0.9.3 with
-`rust/about.toml`; the image build and the packaging of the desktop app run it.
+`rust/about.toml`; the image build and the packaging of the desktop app run it. They also build the plugins in Rust
+(Dockerfile stage `plugins-build`) and put the licence texts of their crates into `plugins/<id>/dist/licenses/rust-crates.md`
+(`tooling/rust-plugins/licence-texts.mjs` with `plugins/about.toml`).
 
 ## Verifying the published image
 
@@ -166,7 +168,7 @@ each runner builds its own architecture).
 A push to `dev`, or to a branch `ci/<name>`, that touches the core, the app or its packaging is a dry run: the same job on
 both systems, with the files as workflow artifacts and no release. In a dry run a failure on Windows fails the run.
 
-To build locally, after `pnpm install` and with the Rust toolchain (`cargo-about` is built into `.test-tmp/cargo-about` the
+To build locally, after `pnpm install` and with the Rust toolchain and its target `wasm32-unknown-unknown` (`cargo-about` is built into `.test-tmp/cargo-about` the
 first time):
 
 ```sh

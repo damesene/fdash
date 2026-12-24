@@ -7,11 +7,11 @@
         "tooling/wit-rust-guest/*.mjs",
         "tooling/docker/*.{mjs,d.mts}",
         "tooling/rust/*.{mjs,d.mts}",
-        "tooling/rust-plugins/*.mjs",
         "tooling/startup/*.mjs",
         "tooling/desktop/*.mjs",
         "rust/crates/*/tests/fixtures/**/*.{js,mjs}",
-        "vitest.conformance.config.ts"
+        "vitest.conformance.config.ts",
+        "vitest.rust-plugins.config.ts"
       ]
     },
     "tooling/conformance": {
@@ -21,6 +21,9 @@
         "plugins/*/ui/*.js",
         "plugins/intruder/unrestricted.js"
       ]
+    },
+    "tooling/rust-plugins": {
+      "entry": ["*.mjs", "tests/*.component.ts"]
     },
     "tooling/dev": {
       "entry": ["src/leash.ts"]
@@ -41,6 +44,6 @@
       "ignoreDependencies": ["wasm-vips"]
     }
   },
-  "ignoreBinaries": ["dpkg-deb"],
+  "ignoreBinaries": ["cargo-about", "dpkg-deb"],
   "ignore": ["spikes/**"]
 }

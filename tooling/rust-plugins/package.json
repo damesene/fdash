@@ -1,0 +1,12 @@
+{
+  "name": "@fdash-app/rust-plugins",
+  "license": "AGPL-3.0-or-later",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Builds the built-in plugins in Rust and tests them in the core's executable (docs/testing.md).",
+  "type": "module",
+  "dependencies": {
+    "@fdash-app/contracts": "workspace:*",
+    "@fdash-app/plugin-sdk": "workspace:*"
+  }
+}

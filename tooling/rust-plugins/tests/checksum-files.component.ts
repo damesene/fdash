@@ -1,19 +1,18 @@
 import { createHash } from "node:crypto";
-import { fileURLToPath } from "node:url";
+import type { PluginModule, pluginRuntime } from "@fdash-app/contracts";
+import { createPluginHarness } from "@fdash-app/plugin-sdk/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { PluginModule, VfsPath } from "../../../packages/contracts/src/index.ts";
-import { createPluginHarness } from "../../../packages/plugin-sdk/src/testing.ts";
 import { caller, runtime } from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
 import manifest from "../../../plugins/checksum/manifest.json" with { type: "json" };
 import { pathJson } from "../../../plugins/checksum/src/paths.ts";
 import javascript from "../../../plugins/checksum/src/server.ts";
 import { boundedStreams, fail } from "./bounded-streams.ts";
-import { endProcesses, processPlugin } from "./process-plugin.ts";
+import { componentPlugin } from "./component-plugin.ts";
+import { endProcesses } from "./server-process.ts";
+
+type VfsPath = pluginRuntime.VfsPath;
 
 /** Both checksum plugins on the same files: every length around a block, broken files and input, several calls at once. */
-const COMPONENT = fileURLToPath(
-  new URL("../../../.test-tmp/plugin-zip/plugins/checksum/dist/server.wasm", import.meta.url),
-);
 const MIB = 1 << 20;
 const MEMORY_MIB = 4;
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -83,12 +82,12 @@ const outcome = async (run: Promise<unknown>) =>
     (failure: { code?: string }) => ({ code: failure.code }),
   );
 
+afterAll(endProcesses);
+
 describe.each([
   ["JavaScript", javascript],
-  ["wasmtime", processPlugin(COMPONENT)],
+  ["Rust", componentPlugin("checksum")],
 ] as const)("the checksum plugin in %s", { timeout: 60_000 }, (_name, plugin: PluginModule) => {
-  afterAll(endProcesses);
-
   it("hashes files of every length around a block, however they are split", async () => {
     const files = Object.fromEntries(
       [0, 1, 55, 56, 57, 63, 64, 65, 119, 120, 127, 128, 129, 1000].map((length) => [
@@ -173,16 +172,14 @@ describe.each([
   });
 });
 
-describe("the checksum plugin in wasmtime", { timeout: 240_000 }, () => {
-  afterAll(endProcesses);
-
+describe("the checksum plugin in Rust", { timeout: 240_000 }, () => {
   it(`hashes two files of 300 MiB at once in ${MEMORY_MIB} MiB of memory`, async () => {
     const count = 300;
     const expected = createHash("sha256");
     for (let at = 0; at < count; at++) expected.update(PIECE);
     const digest = expected.digest("hex");
     const pieces = () => Array.from({ length: count }, () => PIECE);
-    const { hash } = start(processPlugin(COMPONENT, MEMORY_MIB), {
+    const { hash } = start(componentPlugin("checksum", MEMORY_MIB), {
       "large.bin": { size: count * MIB, pieces },
     });
     const both = await Promise.all([hash(1, "large.bin"), hash(2, "large.bin")]);

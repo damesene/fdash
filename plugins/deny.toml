@@ -1,0 +1,33 @@
+# Licences, advisories and sources of the crates in the plugins (`cargo deny check` in CI), as in rust/deny.toml.
+[graph]
+targets = [
+  "wasm32-unknown-unknown",
+]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+# Permissive licences that AGPL-3.0-or-later allows.
+allow = [
+  "Apache-2.0",
+  "MIT",
+  "Unicode-3.0",
+  "Zlib",
+]
+# Our own crates; the SDK is Apache-2.0.
+private = { ignore = true }
+
+[bans]
+wildcards = "deny"
+# Our crates name each other by path only.
+allow-wildcard-paths = true
+multiple-versions = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

@@ -22,6 +22,9 @@ import { RuntimeFailure, RuntimePeer, runtimeError } from "./runtime-peer.ts";
  * yet; `host: "desktop"` exists only as a when clause key, see `builtin-manifests.test.ts`), so the
  * server and the desktop configuration differ here only in the build announced; a plugin must
  * answer both alike, which proves it reads nothing about its deployment from the handshake.
+ *
+ * A plugin in Rust runs here in its JavaScript form, which stays until both are measured (ADR-0042); its
+ * component is tested in tooling/rust-plugins/tests/builtin.component.ts.
  */
 const plugins = fileURLToPath(new URL("../../../plugins/", import.meta.url));
 
@@ -107,7 +110,10 @@ describe("built-in plugins against a fake host (brief 14.1 item 9)", () => {
       "renditions",
     ]);
     for (const plugin of builtinPlugins()) expect(plugin.manifest.success, plugin.id).toBe(true);
-    for (const plugin of withServerCode) expect(plugin.manifest.data.entry.server).toBe("dist/server.js");
+    for (const plugin of withServerCode) {
+      const { runtime, server } = plugin.manifest.data.entry;
+      expect(server).toBe(runtime === "wasm" ? "dist/server.wasm" : "dist/server.js");
+    }
   });
 
   describe.each(withServerCode)("$id", ({ id, manifest }) => {

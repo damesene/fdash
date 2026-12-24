@@ -62,6 +62,19 @@ describe("shape of a staged runtime", () => {
     ]);
   });
 
+  it("names the server code a plugin is missing", async () => {
+    for (const [id, entry] of [
+      ["built", { server: "dist/server.wasm", runtime: "wasm" }],
+      ["not-built", { server: "dist/server.wasm", runtime: "wasm" }],
+      ["without-code", undefined],
+    ] as const) {
+      await mkdir(join(root, "plugins", id, "dist"), { recursive: true });
+      await writeFile(join(root, "plugins", id, "manifest.json"), JSON.stringify({ id, entry }));
+    }
+    await writeFile(join(root, "plugins/built/dist/server.wasm"), "");
+    expect(await entryProblems(root, "linux")).toEqual(["plugins/not-built/dist/server.wasm is missing"]);
+  });
+
   it("refuses what is left of the Node core", async () => {
     await mkdir(join(root, "apps/worker/dist"), { recursive: true });
     await mkdir(join(root, "apps/server/dist"), { recursive: true });

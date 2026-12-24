@@ -39,17 +39,18 @@ behaviour it checks is POSIX-only by design is skipped there with `skipIf(proces
 "win32")`, its reason in a comment and its row in windows-support.md "Tests skipped on
 Windows"; never to hide a failure.
 
-| Suite       | What it covers                                                         | Needs             |
-| ----------- | ---------------------------------------------------------------------- | ----------------- |
-| `unit`      | domain, application, contracts, core-api, web-core, plugin-sdk, rules  | nothing           |
-| `web`       | apps/web and ui-kit in a simulated DOM                                 | happy-dom         |
-| `node`      | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite |
-| `process`   | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first    |
-| `perf`      | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first    |
-| startup     | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium  |
-| conformance | `pnpm test:conformance`: the same cases against each core (see below)  | `tsc -b` first    |
-| bench       | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first    |
-| image       | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image  |
+| Suite        | What it covers                                                         | Needs                        |
+| ------------ | ---------------------------------------------------------------------- | ---------------------------- |
+| `unit`       | domain, application, contracts, core-api, web-core, plugin-sdk, rules  | nothing                      |
+| `web`        | apps/web and ui-kit in a simulated DOM                                 | happy-dom                    |
+| `node`       | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite            |
+| `process`    | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first               |
+| `perf`       | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first               |
+| startup      | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium             |
+| conformance  | `pnpm test:conformance`: the same cases against each core (see below)  | `tsc -b` first               |
+| bench        | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first               |
+| rust-plugins | `pnpm test:rust-plugins`: plugins in Rust in the core (see below)      | Rust, its WebAssembly target |
+| image        | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image             |
 
 The `unit`, `web` and `node` suites run without per-file isolation (`isolate: false`): the files
 of one Vitest worker share modules and the simulated DOM, which saves most of the import and DOM
@@ -122,6 +123,20 @@ Only for Node are the disks `forbidden` and `slow` (`apps/worker/src/file-calls.
 the worker makes synchronous calls on a fast disk and asynchronous ones on a slow one, and the Rust worker has
 only one kind of call. There the option `synchronousFileCalls` decides only whether the heartbeat watches the
 file calls.
+
+## Plugins in Rust
+
+`pnpm test:rust-plugins [plugin...]` (`tooling/rust-plugins/check.mjs`) checks the built-in plugins in Rust: format,
+clippy and tests of their crates and of `packages/fdash-plugin-sdk`, then it builds them and the core and runs
+`tooling/rust-plugins/tests/*.component.ts`. Without names it takes the plugins that ship in Rust. It needs Rust with the
+target `wasm32-unknown-unknown` (`rustup target add wasm32-unknown-unknown`). `pnpm check` does not run it: run it after
+a change of a plugin in Rust, its SDK or the WebAssembly host. CI has the job "Plugins in Rust".
+
+The tests run a component as it is built, in the debug executable of the core: `componentPlugin(id)` compiles it as the
+server does, starts the plugin's process and is a `PluginModule`, so whatever tests a JavaScript plugin takes it too.
+`checksum.component.ts` runs the unchanged tests of the JavaScript form, `checksum-files.component.ts` gives both forms the same
+files, `builtin.component.ts` compares the handshake of every plugin in Rust with its manifest. The JavaScript form
+stays until both are measured (ADR-0042).
 
 ## Conformance suite
 
@@ -292,7 +307,7 @@ tests, all without network access:
 | `apps/server/src/plugins/plugin-movie-organizer.process.test.ts`                            | The movie organizer (brief 8.11): a fake plugin (`test-support/movie-organizer-fixture.ts`) scans in a sandbox of a real worker, reads its settings, looks movies up with `http.fetch` at a loopback fake database, returns a plan and a report; the preview, a deselection and the job follow                                            |
 | `apps/server/src/plugins/plugin-mounts.process.test.ts`, `plugin-downloads.process.test.ts` | The fake archive plugin (brief 8.12, `test-support/archive-plugin-fixture.ts`): browse, copy out, unpack and pack through the real plugin host and job runtime                                                                                                                                                                            |
 | `apps/server/src/plugins/plugin-template.process.test.ts`                                   | The published SDK and the plugin template (m5-plan item 22, ADR-0035): `pnpm pack` of contracts and SDK, the template copied out and installed from the tarballs offline, type-checked, tested, built and packed; the `.fdash-plugin` staged, confirmed and applied by `FsPluginPackageManager` and its command run in a real plugin host |
-| `apps/plugin-host/src/builtin-plugins.test.ts`                                              | Every built-in plugin with server code, from source, in the real `PluginProcess` against a fake host: the handshake matches its manifest in every run context and for both deployments, activation touches no host import                                                                                                                 |
+| `apps/plugin-host/src/builtin-plugins.test.ts`                                              | Every built-in plugin with server code, from its JavaScript source, in the real `PluginProcess` against a fake host: the handshake matches its manifest in every run context and for both deployments, activation touches no host import                                                                                                  |
 | `packages/adapters-node/src/plugins/builtin-manifests.test.ts`                              | Every built-in manifest loads; every command's when clauses read no deployment key and show the command alike for `host: "server"` and `host: "desktop"`                                                                                                                                                                                  |
 
 `host: "desktop"` exists only as a when clause key so far: the plugin runtime interface (WIT

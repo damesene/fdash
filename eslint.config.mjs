@@ -99,7 +99,12 @@ export default tseslint.config(
       parser: tseslint.parser,
       parserOptions: {
         projectService: {
-          allowDefaultProject: ["vitest.config.ts", "vitest.perf.config.ts", "vitest.conformance.config.ts"],
+          allowDefaultProject: [
+            "vitest.config.ts",
+            "vitest.perf.config.ts",
+            "vitest.conformance.config.ts",
+            "vitest.rust-plugins.config.ts",
+          ],
         },
         tsconfigRootDir: import.meta.dirname,
       },

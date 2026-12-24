@@ -642,6 +642,15 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
 
+  tooling/rust-plugins:
+    dependencies:
+      '@fdash-app/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@fdash-app/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+
   tooling/wit-codegen: {}
 
 packages:

@@ -247,20 +247,26 @@ JavaScript in Node, `rust-wasm-node` as WebAssembly in Node (jco), `rust-wasm-ho
 WebAssembly in another program that is started in Node's place (wasmtime). The first two show what the
 rewrite gives, the last two what the runtime gives. They run only when `--cores` names them:
 
-| Option                 | Meaning                                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------------------------- |
-| `--wasm-plugins <dir>` | Plugin packages, a folder per id, that take the place of the built-in ones of the same id         |
-| `--wasm-host <file>`   | The program for `rust-wasm-host`                                                                  |
-| `--wasm-cache <dir>`   | Where that program keeps compiled plugins; **emptied** before every `firstMs` of `plugin-start-*` |
+| Option                       | Meaning                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| `--wasm-plugins <dir>`       | Plugin packages, a folder per id, that take the place of the built-in ones of the same id         |
+| `--javascript-plugins <dir>` | The same for all other cores: the JavaScript form of the plugins that ship in Rust                |
+| `--wasm-host <file>`         | The program for `rust-wasm-host`                                                                  |
+| `--wasm-cache <dir>`         | Where that program keeps compiled plugins; **emptied** before every `firstMs` of `plugin-start-*` |
 
 ```sh
-pnpm bench:core --matrix --cores rust,rust-wasm-node,rust-wasm-host --wasm-plugins <dir> --wasm-host <file> \
-  --wasm-cache <dir> --only checksum-big-file,thumbnails,plugin-start-checksum,plugin-start-renditions,plugins-at-rest
+pnpm bench:core --matrix --cores rust,rust-wasm-node,rust-wasm-host --wasm-plugins <dir> \
+  --javascript-plugins <dir> --wasm-host <file> --wasm-cache <dir> --only checksum-big-file,thumbnails,plugin-start-checksum,plugin-start-renditions,plugins-at-rest
 ```
 
-A plugin that exists in one form only (`archive-zip` today) runs as JavaScript in all three, so its
-scenarios compare nothing yet. Peak and later memory count the core's whole process tree; the details list
-`plugin-host` and `plugin-sandbox` apart.
+`checksum` ships in Rust. `node tooling/rust-plugins/build-javascript.mjs` builds its JavaScript form, kept until this
+comparison is done, into `node_modules/.cache/fdash-plugins/javascript`: give that folder as `--javascript-plugins`.
+The cores with WebAssembly plugins take the built-in one, or the one of `--wasm-plugins`. The Rust core runs a
+WebAssembly plugin in wasmtime by itself, so `rust-wasm-node` and `--wasm-host` need an older one with `--rust-binary`
+(2c384b34, ADR-0042).
+
+A plugin given in one form only runs in that form in all three, so its scenarios compare nothing. Peak and later
+memory count the core's whole process tree; the details list `plugin-host` and `plugin-sandbox` apart.
 
 ## Known gaps
 

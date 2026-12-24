@@ -26,6 +26,9 @@ on:
       - Dockerfile
       - .dockerignore
       - rust/**
+      - plugins/**
+      - packages/fdash-plugin-sdk/**
+      - packages/contracts/wit/**
       - .github/workflows/image.yml
       - tooling/docker/check-image.sh
       - tooling/docker/entrypoint.sh
@@ -37,6 +40,7 @@ on:
       - tooling/docker/stage-plugins.mjs
       - tooling/release/**
       - tooling/rust/**
+      - tooling/rust-plugins/**
       - .node-version
       - .github/workflows/release.yml
   release:
@@ -244,7 +248,7 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Install Rust
-        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
       # One script for CI and local builds (docs/releasing.md "Desktop line"): `pnpm build` with
       # VITE_FDASH_BUILD = the root version, the release build of the core, the runtime staged outside
       # app.asar (tooling/desktop/stage-desktop.mjs), electron-builder (unsigned) and the size budgets.

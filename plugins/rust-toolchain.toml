@@ -1,4 +1,5 @@
-# rustup adds the target by itself on the first build.
+# rustup adds all this by itself on the first build.
 [toolchain]
 channel = "stable"
+components = ["clippy", "rustfmt"]
 targets = ["wasm32-unknown-unknown"]

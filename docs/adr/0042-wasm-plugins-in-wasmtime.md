@@ -104,12 +104,12 @@ put more work into every plugin and the core and do not cure nested archives wit
 ### Our plugins in Rust
 
 - **Sources** lie where the plugin lies, `plugins/<id>/`, in a Cargo workspace of their own, `plugins/Cargo.toml`: other
-  target, other profile, no crate of the core. Until the core has the wasmtime host they stay in `spikes/wasmtime`.
+  target, other profile, no crate of the core.
 - **`packages/fdash-plugin-sdk`**, a crate under Apache-2.0 like the SDK in TypeScript, is what a plugin is written with:
   the bindings of the WIT (so no plugin names `wit-bindgen`), errors, incoming and outgoing streams that are cancelled or
   fail when they are dropped too early, pages of a listing, the files and outputs of an operation, and work that goes on
-  after the answer. `archive-zip` holds the first version in its folder `sdk`, 190 lines.
-- **Built, not committed.** One command builds every plugin or the named ones (`plugin-build/build-plugins.mjs`). It needs
+  after the answer.
+- **Built, not committed.** One command builds every plugin or the named ones (`tooling/rust-plugins/build-plugins.mjs`). It needs
   Rust, and `rust-toolchain.toml` names the WebAssembly target, so rustup adds it. `wasm-tools` is not needed: a program of
   25 lines with the crate `wit-component` makes the component. A component is made again only when its sources, the WIT, the
   build, the compilers or the settings have changed, as `pnpm check:rust` does.
@@ -166,6 +166,8 @@ Linux the process could give up file and network access before it loads the plug
 The host, the compiler and the cache are in the Rust core (docs/architecture/wasm-plugins.md, "In the Rust core").
 Besides the decisions above:
 
+- `checksum` ships in Rust since 2026-12-25 (`plugins/checksum`, 0.22 MB). Its JavaScript form stays buildable until the
+  measurement (`tooling/rust-plugins/build-javascript.mjs`).
 - The executable as shipped grew from 17.3 to 30.6 MB on Windows (17,336,320 to 30,594,560 bytes) and has 28.0 MB on Linux
   (27,951,744 bytes). `tooling/release` refuses one above 33 MB. The whole staged runtime with the Windows executable has
   58.8 MB, of 62 MB allowed.

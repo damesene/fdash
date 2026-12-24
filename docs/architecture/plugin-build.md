@@ -9,6 +9,14 @@ into `<id>-<version>.fdash-plugin` (a zip with one folder `<id>/`: `manifest.jso
 `icons/`, `assets/`, `README.md`, `LICENSE`) by the template's `scripts/package-plugin.mjs` and
 installed through the staging of the plugins page; built-in plugins ship as folders in the image.
 
+- **Built-in plugins in Rust** (ADR-0042; `checksum` so far): the crates of the workspace `plugins/Cargo.toml` with
+  the SDK `packages/fdash-plugin-sdk`, for `wasm32-unknown-unknown`. A plugin's `build` script calls
+  `tooling/rust-plugins/build-plugins.mjs`, which builds the crate, makes it a component with a small program of ours
+  (`tooling/rust-plugins/component`) and writes `dist/server.wasm`. It keeps a hash of the inputs and builds only after a
+  change, so Turborepo does not cache it (`turbo.json` of the plugin). cargo's output is in
+  `node_modules/.cache/fdash-plugins`. The image builds them in a stage of its own, one component for every platform. Only
+  what ships gets the licence texts of the crates, `dist/licenses/rust-crates.md`; `check-stage` refuses a tree without
+  them or without the server code a manifest names. Staging copies what belongs to a package, never sources.
 - **Published packages.** `@fdash-app/plugin-sdk` and `@fdash-app/contracts` are publishable at one
   version (the SDK's, 0.5.0): `files` holds `dist` and `src` without tests, `publishConfig`
   drops the `@fdash-app/source` condition from `exports`, `prepack` runs `tsc -b`. Nothing in the

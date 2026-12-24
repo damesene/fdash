@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig/node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "incremental": true,
+    "rewriteRelativeImportExtensions": false,
+    "tsBuildInfoFile": "dist/.tsbuildinfo",
+    "resolveJsonModule": true
+  },
+  "include": ["tests"],
+  "references": [
+    { "path": "../../packages/contracts" },
+    { "path": "../../packages/plugin-sdk" },
+    { "path": "../../apps/plugin-host" }
+  ]
+}

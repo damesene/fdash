@@ -13,7 +13,7 @@ function list(toml: string, name: string): string[] {
 
 describe("the licences of the crates", () => {
   it("come from the same cargo-about in the image and in the desktop app", async () => {
-    const versions = ["../Dockerfile", "../tooling/rust/stage-core.mjs"].map(
+    const versions = ["../Dockerfile", "../tooling/rust/cargo-about.mjs"].map(
       async (path) => /cargo-about@([\d.]+)/.exec(await read(path))?.[1],
     );
     const [image, desktop] = await Promise.all(versions);
@@ -26,6 +26,13 @@ describe("the licences of the crates", () => {
     // deny.toml allows the root certificates' licence for that one crate only.
     const root = /crate = "webpki-roots", allow = \["([^"]+)"\]/.exec(deny)?.[1];
     expect(list(about, "accepted").sort()).toEqual([...list(deny, "allow"), root].sort());
+    expect(list(about, "accepted")).toContain("MIT");
+    expect(list(about, "targets")).toEqual(list(deny, "targets"));
+  });
+
+  it("are the same for both in the plugins", async () => {
+    const [deny, about] = await Promise.all([read("../plugins/deny.toml"), read("../plugins/about.toml")]);
+    expect(list(about, "accepted")).toEqual(list(deny, "allow"));
     expect(list(about, "accepted")).toContain("MIT");
     expect(list(about, "targets")).toEqual(list(deny, "targets"));
   });

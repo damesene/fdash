@@ -1,4 +1,4 @@
-import { lstat, readdir } from "node:fs/promises";
+import { lstat, readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 
 /**
@@ -68,11 +68,22 @@ export function shapeProblems(shape: StagedShape): readonly string[] {
   return problems;
 }
 
+/** The server code of the plugins below `root`, as their manifests name it. */
+async function pluginEntries(root: string): Promise<readonly string[]> {
+  const entries: string[] = [];
+  for (const id of await readdir(join(root, "plugins")).catch(() => [])) {
+    const text = await readFile(join(root, "plugins", id, "manifest.json"), "utf8");
+    const { entry } = JSON.parse(text) as { readonly entry?: { readonly server?: string } };
+    if (entry?.server !== undefined) entries.push(`plugins/${id}/${entry.server}`);
+  }
+  return entries;
+}
+
 /** The entry points missing from a tree and the parts of the Node core left in it, as problems. */
 export async function entryProblems(root: string, platform: NodeJS.Platform): Promise<readonly string[]> {
   const problems: string[] = [];
   const stats = (path: string) => lstat(join(root, path)).catch(() => undefined);
-  for (const entry of runtimeEntries(platform)) {
+  for (const entry of [...runtimeEntries(platform), ...(await pluginEntries(root))]) {
     if ((await stats(entry))?.isFile() !== true) problems.push(`${entry} is missing`);
   }
   for (const path of NODE_CORE) {

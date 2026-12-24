@@ -1,91 +1,77 @@
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { ForkProcessLauncher, SYSTEM_POOL_TIMERS } from "../../../packages/adapters-node/src/index.ts";
 import {
-  type IncomingStreams as Arriving,
-  IncomingStreams,
-} from "../../../packages/adapters-node/src/plugins/incoming-streams.ts";
+  PLUGIN_CAPABILITIES,
+  PLUGIN_RPC_COMPILED,
+  PLUGIN_SDK_VERSIONS,
+  type PluginModule,
+  pluginRuntime,
+} from "@fdash-app/contracts";
+import type { FramedTransport } from "../../../apps/plugin-host/src/link/framed-transport.ts";
+import type { OutgoingBinaryStream } from "../../../apps/plugin-host/src/link/message-transport.ts";
 import {
   positionalArgs,
   RuntimeFailure,
   RuntimePeer,
   runtimeError,
-} from "../../../packages/adapters-node/src/plugins/runtime-peer.ts";
-import type { ManagedProcess, OutgoingBinaryStream } from "../../../packages/application/src/index.ts";
-import { type PluginModule, pluginRuntime } from "../../../packages/contracts/src/index.ts";
+} from "../../../apps/plugin-host/src/runtime-peer.ts";
+import { claimedStreams } from "./claimed-streams.ts";
+import { compiledPlugin } from "./compiled-plugin.ts";
+import { startServerProcess } from "./server-process.ts";
 
 /**
- * A component in the trial's plugin process (`../host`, wasmtime) as a `PluginModule`, so that the
- * tests of a JavaScript plugin run against it: they call its exports, which go over the real link,
- * and its imports come back to their host.
+ * A built-in plugin in Rust as a `PluginModule`, so the tests of a JavaScript plugin run against it: they call its
+ * exports, which go over the real link to the core's executable, and its imports come back to their host.
  */
 
 type Functions = Record<string, Record<string, (...args: unknown[]) => unknown> | undefined>;
 type Host = Parameters<PluginModule["create"]>[0];
+type Context = pluginRuntime.HostHello["context"];
+type Streams = ReturnType<typeof claimedStreams>;
 
-const EXECUTABLE = fileURLToPath(
-  new URL(
-    `../../../.test-tmp/plugin-zip/target-host/release/fdash-wasm-host-trial${process.platform === "win32" ? ".exe" : ""}`,
-    import.meta.url,
-  ),
-);
 const PIECE = 1 << 20;
-const running = new Set<ManagedProcess>();
+const DEFAULT_MEGABYTES = 512;
+const TIMERS = {
+  setTimeout: (callback: () => void, ms: number) => setTimeout(callback, ms),
+  clearTimeout: (handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+};
 
-/** Ends the processes of every plugin created so far. */
-export function endProcesses(): void {
-  for (const child of running) child.kill("SIGKILL");
-  running.clear();
+/** `megabytes`: the most memory it gets (`plugins.maxWasmMegabytes`). `context`: what it is started for. */
+export function componentPlugin(
+  id: string,
+  megabytes = DEFAULT_MEGABYTES,
+  context: Context = "host",
+): PluginModule {
+  return { create: (host) => start(id, megabytes, context, host) };
 }
 
-/** With `megabytes` the component gets no more memory than that; it is a setting beside the executable. */
-export function processPlugin(component: string, megabytes?: number): PluginModule {
-  const executable = megabytes === undefined ? EXECUTABLE : limited(megabytes);
-  return { create: (host) => start(executable, component, host) };
-}
-
-function limited(megabytes: number): string {
-  const folder = join(dirname(EXECUTABLE), `memory-${megabytes}`);
-  mkdirSync(folder, { recursive: true });
-  const executable = join(folder, basename(EXECUTABLE));
-  copyFileSync(EXECUTABLE, executable);
-  writeFileSync(join(folder, "fdash-wasm-host.conf"), `memory-megabytes=${megabytes}\n`);
-  return executable;
-}
-
-function start(executable: string, component: string, host: Host): ReturnType<PluginModule["create"]> {
-  const child = new ForkProcessLauncher().spawn({
-    entry: executable,
-    args: [
-      "--fdash-plugin=test",
-      `--plugin-dir=${dirname(component)}`,
-      `--plugin-entry=${basename(component)}`,
-    ],
-    env: {},
-  });
-  running.add(child);
-  const streams = new IncomingStreams(child, SYSTEM_POOL_TIMERS);
+function start(
+  id: string,
+  megabytes: number,
+  context: Context,
+  host: Host,
+): ReturnType<PluginModule["create"]> {
+  const { link, ended } = startServerProcess([
+    `--fdash-plugin=${id}`,
+    "--plugin-dir=unused",
+    "--plugin-entry=dist/server.wasm",
+    `--wasm-memory-megabytes=${megabytes}`,
+  ]);
+  const streams = claimedStreams(link);
   const peer = new RuntimePeer({
-    link: child,
+    link,
     serves: pluginRuntime.HOST_METHODS,
     calls: pluginRuntime.GUEST_METHODS,
-    timers: SYSTEM_POOL_TIMERS,
-    handle: (method, params) => serve(host, child, streams, method, params),
+    timers: TIMERS,
+    handle: (method, params) => serve(host, link, streams, method, params),
     unexpected: (error) => {
       const { code, message } = error as Error & { code?: pluginRuntime.ErrorCode };
       return runtimeError(code ?? "pluginError", message);
     },
-    onStream: (call, stream) => streams.announced(call, stream),
     onProtocolError: (reason) => {
       throw new Error(reason);
     },
   });
-  child.onMessage((message) => peer.receive(message));
-  child.onExit(() => {
-    streams.close();
-    peer.close(runtimeError("pluginError", "The plugin process has ended"));
-  });
+  link.onMessage((message) => peer.receive(message));
+  void ended.then(() => peer.close(runtimeError("pluginError", "The plugin process has ended")));
 
   const call = async (name: string, method: pluginRuntime.RuntimeMethod, args: readonly unknown[]) => {
     const outcome = await peer.request(name, (id) => {
@@ -101,17 +87,26 @@ function start(executable: string, component: string, host: Host): ReturnType<Pl
     const rendition = outcome.value as pluginRuntime.Rendition;
     return { ...rendition, bytes: await receive(host, streams, rendition.bytes) };
   };
-  const hello = call("lifecycle.hello", pluginRuntime.GUEST_METHODS["lifecycle.hello"], [
-    { hostVersion: "test", sdkVersions: ["0.5.0"], capabilities: [], context: "host", pluginId: "test" },
-  ]);
+  const hello = compiledPlugin(id).then((compiled) => {
+    link.send({ jsonrpc: "2.0", method: PLUGIN_RPC_COMPILED, params: compiled });
+    return call("lifecycle.hello", pluginRuntime.GUEST_METHODS["lifecycle.hello"], [
+      {
+        hostVersion: "test",
+        sdkVersions: [...PLUGIN_SDK_VERSIONS],
+        capabilities: [...PLUGIN_CAPABILITIES],
+        context,
+        pluginId: id,
+      },
+    ]);
+  });
   hello.catch(() => undefined);
 
   const exports: Functions = {};
   for (const [name, method] of Object.entries<pluginRuntime.RuntimeMethod>(pluginRuntime.GUEST_METHODS)) {
     const functions = exports[method.interface] ?? {};
     functions[method.func] = async (...args) => {
-      await hello;
-      return call(name, method, args);
+      const reply = await hello;
+      return name === "lifecycle.hello" ? reply : call(name, method, args);
     };
     exports[method.interface] = functions;
   }
@@ -121,8 +116,8 @@ function start(executable: string, component: string, host: Host): ReturnType<Pl
 /** Runs an import with the test's host; streams change their number on the way. */
 async function serve(
   host: Host,
-  child: ManagedProcess,
-  streams: Arriving,
+  link: FramedTransport,
+  streams: Streams,
   name: string,
   params: Readonly<Record<string, unknown>>,
 ): Promise<unknown> {
@@ -137,19 +132,17 @@ async function serve(
   }
   const result = await run.apply(target, positionalArgs(method, params));
   if (name !== "source.read" && name !== "files.read") return result;
-  const outgoing = child.openStream();
+  const outgoing = link.openStream();
   void send(host, result as number, outgoing);
   return outgoing.id;
 }
 
 /** Bytes of the plugin, into a stream of the test's host. They arrive with the first of them, not before. */
-async function receive(host: Host, streams: Arriving, id: number): Promise<number> {
+async function receive(host: Host, streams: Streams, id: number): Promise<number> {
   const stream = await host.bytes.open(0);
   void (async () => {
     try {
-      const incoming = await streams.take(id);
-      if (incoming === undefined) throw new Error("the stream never came");
-      for await (const chunk of incoming) await host.bytes.write(stream, chunk);
+      for await (const chunk of await streams.take(id)) await host.bytes.write(stream, chunk);
       await host.bytes.finish(stream);
     } catch {
       host.bytes.abort(stream);

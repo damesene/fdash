@@ -717,6 +717,9 @@ progress, questions and kv). In the manifest:
 
 The template's `npm run package` packs it like any file under `dist/`.
 
+fdash's own plugins in Rust are written with the crate `packages/fdash-plugin-sdk` (Apache-2.0), which hides the bindings
+and has helpers for streams, files and errors. It is not published yet; `plugins/checksum` is an example.
+
 **What a component sees:**
 
 - WIT types as the bindings of its language. `json` values are JSON text (parse and serialise them

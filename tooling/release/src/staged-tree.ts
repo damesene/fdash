@@ -44,6 +44,8 @@ export const REQUIRED_TEXTS: readonly RequiredText[] = [
   { path: "plugins/renditions/dist/licenses/wasm-vips/GPL-3.0.txt", contains: "GNU GENERAL PUBLIC LICENSE" },
   { path: "plugins/renditions/dist/licenses/wasm-feature-detect/LICENSE", contains: "Apache License" },
   { path: "plugins/renditions/dist/licenses/thumbhash/LICENSE", contains: "Evan Wallace" },
+  // The plugins in Rust: the texts of their crates (tooling/rust-plugins/licence-texts.mjs).
+  { path: "plugins/checksum/dist/licenses/rust-crates.md", contains: "- sha2 " },
   // The core: the texts of its crates and of Rust's own library.
   { path: "THIRD-PARTY-LICENSES-RUST.md", contains: "- tokio " },
   { path: "THIRD-PARTY-LICENSES-RUST.md", contains: "- rusqlite " },
