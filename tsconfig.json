@@ -24,6 +24,7 @@
     { "path": "tooling/architecture" },
     { "path": "tooling/wit-codegen" },
     { "path": "tooling/release" },
-    { "path": "tooling/bench" }
+    { "path": "tooling/bench" },
+    { "path": "tooling/conformance" }
   ]
 }

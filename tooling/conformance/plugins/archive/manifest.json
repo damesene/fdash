@@ -1,0 +1,21 @@
+{
+  "id": "archive",
+  "name": "JSON archives",
+  "version": "1.0.0",
+  "sdk": "^0.1.0",
+  "entry": { "server": "server.js" },
+  "capabilities": { "requires": ["commands", "vfs.provider", "operation.streams"], "uses": [] },
+  "activation": ["onVfsProvider:arc", "onCommand:archive.unpack", "onCommand:archive.pack"],
+  "permissions": { "fs": "read", "network": [] },
+  "contributes": {
+    "commands": [
+      { "id": "archive.unpack", "title": "Unpack", "placements": ["palette"] },
+      { "id": "archive.pack", "title": "Pack", "placements": ["palette"] }
+    ],
+    "vfsProviders": [{ "id": "arc", "label": "JSON archive", "extensions": [".arc"] }],
+    "operations": [
+      { "id": "unpack", "title": "Unpack", "output": "directory" },
+      { "id": "pack", "title": "Pack", "output": "file" }
+    ]
+  }
+}

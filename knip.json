@@ -6,9 +6,14 @@
         "tooling/preview/*.mjs",
         "tooling/wit-rust-guest/*.mjs",
         "tooling/docker/*.{mjs,d.mts}",
+        "tooling/rust/*.{mjs,d.mts}",
         "tooling/startup/*.mjs",
-        "tooling/desktop/*.mjs"
+        "tooling/desktop/*.mjs",
+        "vitest.conformance.config.ts"
       ]
+    },
+    "tooling/conformance": {
+      "entry": ["src/cases/**/*.conformance.ts", "plugins/*/server.js"]
     },
     "packages/adapters-node": {
       "entry": ["test-fixtures/*.mjs"]

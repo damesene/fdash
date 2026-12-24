@@ -24,6 +24,7 @@
     "test:node": "vitest run --project node",
     "test:process": "vitest run --project process",
     "test:perf": "vitest run --config vitest.perf.config.ts",
+    "test:conformance": "node --conditions=@fdash-app/source tooling/conformance/src/cli.ts",
     "build": "tsc -b && turbo run build",
     "dev": "turbo run dev",
     "format": "biome check --write .",
@@ -37,6 +38,7 @@
     "test:e2e:desktop": "playwright test --config playwright.electron.config.ts",
     "measure:startup": "node tooling/startup/measure-startup.mjs",
     "measure:plugin-memory": "node tooling/startup/measure-plugin-host-memory.mjs",
+    "build:rust": "node tooling/rust/build-release.mjs",
     "bench:core": "node --conditions=@fdash-app/source tooling/bench/src/cli.ts"
   },
   "devDependencies": {

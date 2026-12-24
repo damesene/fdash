@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { expectGone, expectSameFile, expectSameFolder } from "../disk-checks.ts";
 import { copyFolder, removePath, writeBigFile, writeFolder } from "../fixtures.ts";
 import { type BenchContext, diskPath, FIXTURES, runPlanJob, type Scenario, vfsPath } from "../scenario.ts";
 import { mibPerSecond } from "../stats.ts";
@@ -52,6 +53,14 @@ function moveScenario(id: string, title: string, targetRoot: "a" | "b"): Scenari
         filesPerSecond: filesPerSecond(context.sizes.smallFiles, timing.totalMs),
       };
     },
+    async check(context, repetition) {
+      const source = `move-source-${repetition}`;
+      await expectGone(diskPath(context.roots.a, FIXTURES.work, source));
+      await expectSameFolder(
+        diskPath(context.roots.a, FIXTURES.smallFiles),
+        diskPath(context.roots[targetRoot], FIXTURES.work, `moved-${repetition}`, source),
+      );
+    },
     after: clearWork,
     cleanup: clearWork,
   };
@@ -61,6 +70,7 @@ export const transferScenarios: readonly Scenario[] = [
   {
     id: "copy-small-files",
     title: "Copy a folder of 10,000 small files (job)",
+    mustSee: "worker",
     units: { ms: "ms", planMs: "ms", filesPerSecond: "1/s" },
     parameters: (sizes) => ({ files: sizes.smallFiles, fileBytes: sizes.smallFileBytes }),
     prepare: prepareSmallFiles,
@@ -78,6 +88,11 @@ export const transferScenarios: readonly Scenario[] = [
         filesPerSecond: filesPerSecond(context.sizes.smallFiles, timing.totalMs),
       };
     },
+    check: (context, repetition) =>
+      expectSameFolder(
+        diskPath(context.roots.a, FIXTURES.smallFiles),
+        diskPath(context.roots.a, FIXTURES.work, `copy-${repetition}`, FIXTURES.smallFiles),
+      ),
     after: clearWork,
     cleanup: clearWork,
   },
@@ -99,6 +114,11 @@ export const transferScenarios: readonly Scenario[] = [
       });
       return { ms: timing.totalMs, mibPerSecond: mibPerSecond(context.sizes.bigCopyBytes, timing.totalMs) };
     },
+    check: (context, repetition) =>
+      expectSameFile(
+        diskPath(context.roots.a, FIXTURES.bigCopy),
+        diskPath(context.roots.a, FIXTURES.work, `big-${repetition}`, FIXTURES.bigCopy),
+      ),
     after: clearWork,
     async cleanup(context) {
       await clearWork(context);
@@ -128,6 +148,8 @@ export const transferScenarios: readonly Scenario[] = [
         filesPerSecond: filesPerSecond(context.sizes.smallFiles, timing.totalMs),
       };
     },
+    check: (context, repetition) =>
+      expectGone(diskPath(context.roots.a, FIXTURES.work, `delete-${repetition}`)),
     after: clearWork,
     cleanup: clearWork,
   },

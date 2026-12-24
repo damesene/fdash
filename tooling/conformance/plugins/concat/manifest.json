@@ -1,0 +1,20 @@
+{
+  "id": "concat",
+  "name": "Concatenated files",
+  "version": "1.0.0",
+  "sdk": "^0.3.0",
+  "entry": { "server": "server.js" },
+  "capabilities": { "requires": ["operation.streams", "files.read"], "uses": ["operation.download"] },
+  "activation": [],
+  "permissions": { "fs": "read", "network": [] },
+  "contributes": {
+    "operations": [
+      {
+        "id": "concat",
+        "title": "Concatenate",
+        "output": "file",
+        "download": { "label": "Concatenated", "extension": ".cat", "mime": "application/x-concat" }
+      }
+    ]
+  }
+}

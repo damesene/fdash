@@ -296,5 +296,7 @@ What the numbers say (observations; nothing was changed in this pass):
   job scenarios stay within about 4 percent, the listings vary more (`list-small`
   105 to 162 ms).
 
-In the baseline file, a role named `unknown` (51 MiB, during `many-jobs`) is a worker caught between
-fork and exec or while ending; the suite now names such processes `starting-or-exiting`.
+In the baseline file, a role named `unknown` (51 MiB and 2.9 s of CPU, during `many-jobs`) is workers
+caught while starting or ending; the suite now names such processes `starting-or-exiting`. Until
+2026-12-24 it could also name a worker `node` for its whole life, when a sample met it between fork
+and exec; no scenario of this file has that role, so its other figures by role stand.

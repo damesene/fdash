@@ -11,16 +11,29 @@ import {
 
 interface LinuxSample {
   readonly process: ProcessSample;
+  /** Between fork and exec: its command line and its memory are still its parent's. */
+  readonly starting: boolean;
   /** CPU time of its children that ended and were reaped, in milliseconds. */
   readonly reapedChildrenCpuMs: number;
 }
 
 interface StatFields {
   readonly ppid: number;
+  /** Forked, and has not run a program of its own yet. */
+  readonly beforeExec: boolean;
   readonly cpuTicks: number;
   readonly childTicks: number;
   readonly startTicks: string;
 }
+
+/**
+ * `PF_FORKNOEXEC` of the kernel's process flags: set by fork, cleared by exec. A better sign than a
+ * command line equal to the parent's, which a process may also really have.
+ */
+const FORKED_WITHOUT_EXEC = 0x40;
+
+/** Readings of the tree in one sample at most, while a child is between fork and exec. */
+const READINGS = 5;
 
 function clockTicksPerSecond(): number {
   try {
@@ -47,6 +60,7 @@ function parseStat(text: string): StatFields | undefined {
   if (!Number.isFinite(ppid)) return undefined;
   return {
     ppid,
+    beforeExec: (number(6) & FORKED_WITHOUT_EXEC) !== 0,
     cpuTicks: number(11) + number(12),
     childTicks: number(13) + number(14),
     startTicks: fields[19] ?? "",
@@ -76,7 +90,19 @@ class ProcProcessTree implements ProcessTree {
     return this.#rootPid;
   }
 
+  /**
+   * Reads the tree again when it met a child between fork and exec. That takes a moment, in which the
+   * parent's memory shows up in the child too: whole (posix_spawn) or as its half (fork).
+   */
   async snapshot(): Promise<TreeSnapshot> {
+    for (let reading = 1; ; reading += 1) {
+      const { starting, ...snapshot } = await this.#read();
+      if (!starting || reading === READINGS) return snapshot;
+    }
+  }
+
+  async #read(): Promise<TreeSnapshot & { readonly starting: boolean }> {
+    let starting = false;
     const processes: ProcessSample[] = [];
     let totalCpuMs = 0;
     const queue: Array<{ pid: number; parentRole: string }> = [{ pid: this.#rootPid, parentRole: "" }];
@@ -86,25 +112,21 @@ class ProcProcessTree implements ProcessTree {
       const sample = await this.#sample(next.pid, next.parentRole);
       if (sample === undefined) continue;
       processes.push(sample.process);
+      starting ||= sample.starting;
       totalCpuMs += sample.process.cpuMs + sample.reapedChildrenCpuMs;
       for (const child of await this.#children(next.pid))
         queue.push({ pid: child, parentRole: sample.process.role });
     }
-    return { processes, totalCpuMs };
+    return { processes, totalCpuMs, starting };
   }
 
   async #sample(pid: number, parentRole: string): Promise<LinuxSample | undefined> {
     const statText = await readText(`/proc/${pid}/stat`);
     const stat = statText === undefined ? undefined : parseStat(statText);
     if (stat === undefined) return undefined;
-    const key = `${pid}:${stat.startTicks}`;
-    let commandLine = this.#commandLines.get(key);
-    if (commandLine === undefined) {
-      const raw = (await readText(`/proc/${pid}/cmdline`)) ?? "";
-      commandLine = raw.split("\0").filter((part) => part !== "");
-      // Empty while a process starts or ends: read it again next time instead of keeping it.
-      if (commandLine.length > 0) this.#commandLines.set(key, commandLine);
-    }
+    // The parent's command line is not kept: exec changes it, but neither the pid nor the start time.
+    const starting = stat.beforeExec && pid !== this.#rootPid;
+    const commandLine = starting ? [] : await this.#commandLine(pid, stat.startTicks);
     return {
       process: {
         pid,
@@ -113,18 +135,35 @@ class ProcProcessTree implements ProcessTree {
         memory: parseRollup(await readText(`/proc/${pid}/smaps_rollup`)),
         cpuMs: stat.cpuTicks * this.#msPerTick,
       },
+      starting,
       reapedChildrenCpuMs: stat.childTicks * this.#msPerTick,
     };
   }
 
-  /** Direct children, from `task/<pid>/children` (or a scan of `/proc` where the kernel lacks it). */
+  async #commandLine(pid: number, startTicks: string): Promise<readonly string[]> {
+    const key = `${pid}:${startTicks}`;
+    const known = this.#commandLines.get(key);
+    if (known !== undefined) return known;
+    const raw = (await readText(`/proc/${pid}/cmdline`)) ?? "";
+    const commandLine = raw.split("\0").filter((part) => part !== "");
+    // Empty while a process starts or ends: read it again next time instead of keeping it.
+    if (commandLine.length > 0) this.#commandLines.set(key, commandLine);
+    return commandLine;
+  }
+
+  /**
+   * Direct children, from `task/<thread>/children` of every thread (or a scan of `/proc` where the
+   * kernel lacks it). The kernel lists a child under the thread that started it: Node starts them on
+   * its main thread, a server with a thread pool on any.
+   */
   async #children(pid: number): Promise<number[]> {
-    const listed = await readText(`/proc/${pid}/task/${pid}/children`);
-    if (listed !== undefined) {
-      return listed
-        .split(" ")
-        .filter((part) => part.trim() !== "")
-        .map(Number);
+    const threads = await readdir(`/proc/${pid}/task`).catch(() => [] as string[]);
+    const lists = await Promise.all(
+      threads.map((thread) => readText(`/proc/${pid}/task/${thread}/children`)),
+    );
+    if (threads.length === 0 || lists.some((list) => list !== undefined)) {
+      const listed = lists.flatMap((list) => (list ?? "").split(" "));
+      return [...new Set(listed.filter((part) => part.trim() !== "").map(Number))];
     }
     const children: number[] = [];
     for (const name of await readdir("/proc").catch(() => [] as string[])) {
