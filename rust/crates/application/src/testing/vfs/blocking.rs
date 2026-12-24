@@ -1,5 +1,7 @@
 //! Counterpart of the methods of `in-memory-vfs.ts`, for blocking code.
 
+use std::sync::Arc;
+
 use bytes::Bytes;
 use fdash_domain::{
     DirectoryListing, DomainError, DomainErrorCode, Entry, RootCapabilities, VfsPath,
@@ -7,10 +9,11 @@ use fdash_domain::{
 
 use super::super::recording::lock;
 use super::super::tree::{Node, NodeKind, length};
+use super::new_file::NewFile;
 use super::{InMemoryVfs, STEP, refused};
 use crate::ports::{
-    BlockingVfs, ByteReader, BytesReader, CancelSignal, ListOptions, OpenedContent, OpenedFile,
-    ReadOptions, RenameOptions, WriteOptions,
+    BlockingVfs, ByteReader, BytesReader, CancelSignal, FileWriter, ListOptions, OpenedContent,
+    OpenedFile, ReadOptions, RenameOptions, WriteOptions,
 };
 
 const CHUNK: usize = 64 * 1024;
@@ -130,6 +133,15 @@ impl BlockingVfs for InMemoryVfs {
             content.extend(chunk.iter().take(read));
         }
         self.put_file(path, content.into(), options)
+    }
+
+    fn create(
+        self: Arc<Self>,
+        path: &VfsPath,
+        options: &WriteOptions,
+    ) -> Result<Box<dyn FileWriter>, DomainError> {
+        self.check_write(path, options)?;
+        Ok(Box::new(NewFile::new(self, path, options)))
     }
 
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {

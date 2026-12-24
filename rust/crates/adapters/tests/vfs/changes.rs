@@ -144,6 +144,31 @@ fn stops_a_write_when_cancelled_and_removes_the_partial_file() {
 }
 
 #[test]
+fn a_file_written_in_pieces_is_there_when_finished_and_leaves_nothing_when_given_up() {
+    let folder = TestFolder::new();
+    let vfs = Arc::new(folder.root());
+    let replacing = overwriting(true);
+    for (name, options) in [("n.t", &overwriting(false)), ("a.txt", &replacing)] {
+        let path = test_path("/media/docs").child(&fdash_domain::EntryName::parse(name).unwrap());
+        let before = folder.names("root/docs");
+        let mut given_up = Arc::clone(&vfs).create(&path, options).unwrap();
+        given_up.write(b"half").unwrap();
+        assert_eq!(folder.names("root/docs").len(), before.len() + 1);
+        drop(given_up);
+        assert_eq!(folder.names("root/docs"), before);
+        assert_eq!(folder.text("root/docs/a.txt"), "a");
+        let mut file = Arc::clone(&vfs).create(&path, options).unwrap();
+        file.write(b"wh").unwrap();
+        file.write(b"ole").unwrap();
+        file.finish().unwrap();
+        assert_eq!(folder.text(&format!("root/docs/{name}")), "whole");
+        assert_eq!(folder.names("root/docs"), ["a.txt", "n.t"]);
+    }
+    let taken = Arc::clone(&vfs).create(&test_path("/media/docs/n.t"), &overwriting(false));
+    assert_eq!(code(taken), Some(Code::AlreadyExists));
+}
+
+#[test]
 fn refuses_every_change_on_a_read_only_root() {
     let folder = TestFolder::new();
     let vfs = folder.root_with(Arc::new(SystemClock), |root| root.writable = false);

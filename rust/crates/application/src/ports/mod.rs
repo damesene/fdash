@@ -42,7 +42,7 @@ mod worker_pool;
 pub use access_policy::{AccessAction, AccessPolicy, AccessResource};
 pub use application_lifecycle::ApplicationLifecycle;
 pub use blocking_vfs::{BlockingRoots, BlockingVfs};
-pub use byte_source::{ByteReader, ByteSource, BytesReader, byte_source};
+pub use byte_source::{ByteReader, ByteSource, BytesReader, FileWriter, byte_source};
 pub use cancellation::{CancelOnDrop, CancelSignal, CancelSource};
 pub use clock::Clock;
 pub use download_scheduler::{DownloadFile, DownloadScheduler};
