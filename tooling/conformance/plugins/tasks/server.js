@@ -80,6 +80,12 @@ export default {
       },
       crash,
       hang,
+      /** The total of its progress is the id of its process. */
+      async "tell-and-hang"(call) {
+        host.job.progress(call.id, { itemsDone: 0, itemsTotal: process.pid });
+        await new Promise((sent) => setTimeout(sent, 100));
+        hang();
+      },
     };
 
     return {
