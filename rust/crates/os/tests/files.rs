@@ -211,6 +211,13 @@ fn identities_and_times_are_those_of_node() {
     assert_eq!(String::from_utf8(said.stdout).unwrap().trim(), ours);
 }
 
+/// Asserts that a quick look at `name` tells of the link itself, as opening it does.
+fn assert_look_at_link(folder: &Folder, name: &str) {
+    let look = ItemLooks::new(folder).look(OsStr::new(name)).unwrap();
+    assert_eq!(look.kind, ItemKind::Link, "{name}");
+    assert_eq!(look, folder.stats_of(OsStr::new(name)).unwrap().look());
+}
+
 #[test]
 fn a_quick_look_tells_the_same_as_an_opened_item() {
     let dir = TempDir::new().unwrap();
@@ -232,4 +239,43 @@ fn a_quick_look_tells_the_same_as_an_opened_item() {
     }
     let missing = looks.look(OsStr::new("missing")).unwrap_err();
     assert_eq!(missing.kind(), ErrorKind::NotFound);
+}
+
+/// The query by name on Windows has no option not to follow a link, and its documentation does not say.
+#[test]
+fn a_quick_look_never_follows_a_link() {
+    let dir = TempDir::new().unwrap();
+    let elsewhere = TempDir::new().unwrap();
+    let gone = elsewhere.path().join("gone");
+    fs::create_dir(&gone).unwrap();
+    link_folder(elsewhere.path(), &dir.path().join("to-folder"));
+    link_folder(&gone, &dir.path().join("to-nothing"));
+    fs::remove_dir(&gone).unwrap();
+    let folder = folder_of(&dir);
+    assert_look_at_link(&folder, "to-folder");
+    assert_look_at_link(&folder, "to-nothing");
+}
+
+/// A symbolic link to a folder that every Windows has: making one needs a right.
+#[cfg(windows)]
+#[test]
+fn a_quick_look_never_follows_the_symbolic_link_of_windows_itself() {
+    let users = Root::open(Path::new("C:\\Users")).unwrap();
+    assert_look_at_link(&users.folder(&[]).unwrap(), "All Users");
+}
+
+#[test]
+fn a_quick_look_never_follows_a_symbolic_link_to_a_file() {
+    let dir = TempDir::new().unwrap();
+    fs::write(dir.path().join("file"), "content").unwrap();
+    let link = dir.path().join("link");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("file", link).unwrap();
+    #[cfg(windows)]
+    if let Err(error) = std::os::windows::fs::symlink_file("file", link) {
+        // ERROR_PRIVILEGE_NOT_HELD: this user may make none. CI may.
+        assert_eq!(error.raw_os_error(), Some(1314));
+        return;
+    }
+    assert_look_at_link(&folder_of(&dir), "link");
 }
