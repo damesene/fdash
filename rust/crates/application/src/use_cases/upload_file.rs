@@ -6,19 +6,17 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use fdash_domain::{
     DomainError, DomainErrorCode, Entry, EntryKind, EntryName, NameRules, UserIdentity, VfsPath,
-    is_upload_temp_file_name, name_problem, numbered_name, safe_name, upload_temp_file_name,
+    is_upload_temp_file_name, name_problem, safe_name, upload_temp_file_name,
 };
 use fdash_json::{Json, from_integer};
 use futures_util::{StreamExt as _, stream};
 
 use super::UseCaseDeps;
+use super::upload_target::free_target;
 use crate::list_all_entries;
 use crate::ports::{
     AccessAction, ByteSource, CancelSignal, ListOptions, RenameOptions, VfsProvider, WriteOptions,
 };
-
-/// Numbered names tried for `Rename` before giving up.
-const MAX_NUMBERED_NAMES: u64 = 10_000;
 
 /// Times the final rename is tried again with the next free number when another file took the name.
 const MAX_RENAME_RETRIES: usize = 20;
@@ -139,14 +137,44 @@ impl UploadFile {
         target: VfsPath,
         request: UploadRequest,
     ) -> Result<VfsPath, DomainError> {
+        let UploadRequest {
+            dir,
+            name,
+            data,
+            conflict,
+            signal,
+            expected_bytes,
+        } = request;
         let limit = self.deps.limits.max_upload_bytes;
-        let mut data = limited(request.data, limit, request.expected_bytes);
+        let mut data = limited(data, limit, expected_bytes);
         let options = WriteOptions {
-            signal: request.signal,
+            signal,
             ..WriteOptions::default()
         };
+        // It removes what it wrote when it fails.
         provider.write(partial, &mut data, options).await?;
-        let overwrite = request.conflict == UploadConflict::Overwrite;
+        let wanted = (&dir.child(&name), &name, conflict);
+        let placed = self
+            .place(identity, provider, partial, target, wanted)
+            .await;
+        if placed.is_err() {
+            // The caller learns why the file could not be placed.
+            drop(provider.remove(partial, false).await);
+        }
+        placed
+    }
+
+    /// Renames the finished `partial` to `target`, or with `Rename` to the next free number when another
+    /// file took the name meanwhile; answers the final path.
+    async fn place(
+        &self,
+        identity: &UserIdentity,
+        provider: &Arc<dyn VfsProvider>,
+        partial: &VfsPath,
+        target: VfsPath,
+        (wanted, name, conflict): (&VfsPath, &EntryName, UploadConflict),
+    ) -> Result<VfsPath, DomainError> {
+        let overwrite = conflict == UploadConflict::Overwrite;
         let mut current = target;
         let mut retries = 0;
         loop {
@@ -157,15 +185,14 @@ impl UploadFile {
             let Err(error) = provider.rename(partial, &current, options).await else {
                 return Ok(current);
             };
-            let is_taken = request.conflict == UploadConflict::Rename
-                && error.code == DomainErrorCode::AlreadyExists;
+            let is_taken =
+                conflict == UploadConflict::Rename && error.code == DomainErrorCode::AlreadyExists;
             if !is_taken || retries == MAX_RENAME_RETRIES {
                 return Err(error);
             }
             retries += 1;
             // Another file took the name during the upload: take the next free number.
-            let wanted = request.dir.child(&request.name);
-            current = free_target(provider, &wanted, &request.name, request.conflict).await?;
+            current = free_target(provider, wanted, name, conflict).await?;
             let action = AccessAction::Write;
             self.deps.check_path(identity, action, &current).await?;
         }
@@ -228,47 +255,6 @@ impl<'a> InFlight<'a> {
 impl Drop for InFlight<'_> {
     fn drop(&mut self) {
         lock(self.names).remove(&self.name);
-    }
-}
-
-/// Where the upload goes: `wanted`, or with `Rename` the first free numbered name.
-async fn free_target(
-    provider: &Arc<dyn VfsProvider>,
-    wanted: &VfsPath,
-    name: &EntryName,
-    conflict: UploadConflict,
-) -> Result<VfsPath, DomainError> {
-    let taken = |message: &str| {
-        Err(DomainError::new(DomainErrorCode::AlreadyExists, message)
-            .with_details([("path", wanted.to_string().into())]))
-    };
-    let Some(existing) = found(provider, wanted).await? else {
-        return Ok(wanted.clone());
-    };
-    match conflict {
-        UploadConflict::Overwrite if existing.kind == EntryKind::File => Ok(wanted.clone()),
-        UploadConflict::Fail | UploadConflict::Overwrite => taken("An item with this name exists"),
-        UploadConflict::Rename => {
-            let dir = wanted.parent().unwrap_or_else(|| wanted.clone());
-            for number in 2..MAX_NUMBERED_NAMES {
-                let candidate = dir.child(&numbered_name(name, number));
-                if found(provider, &candidate).await?.is_none() {
-                    return Ok(candidate);
-                }
-            }
-            taken("No free numbered name was found")
-        }
-    }
-}
-
-async fn found(
-    provider: &Arc<dyn VfsProvider>,
-    path: &VfsPath,
-) -> Result<Option<Entry>, DomainError> {
-    match provider.stat(path).await {
-        Ok(entry) => Ok(Some(entry)),
-        Err(error) if error.code == DomainErrorCode::NotFound => Ok(None),
-        Err(error) => Err(error),
     }
 }
 

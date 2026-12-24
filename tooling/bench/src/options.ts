@@ -25,6 +25,8 @@ export interface Repeats {
   readonly coldStarts: number;
   /** Starts of the job worker alone, which take a fraction of a second. */
   readonly workerStarts: number;
+  /** Further repetitions, sampled but left out of the metrics, while no sample saw `Scenario.mustSee`. */
+  readonly unseenRetries: number;
   /** Wait after the last repetition before the "after" memory snapshot. */
   readonly settleMs: number;
 }
@@ -182,6 +184,7 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
     heavyRepetitions: reps ?? (smoke ? 1 : 3),
     coldStarts: reps ?? (smoke ? 1 : 5),
     workerStarts: smoke ? 1 : 20,
+    unseenRetries: smoke ? 20 : 0,
     settleMs: smoke ? 100 : 1000,
   };
   const attachedRoots = values.url === undefined ? undefined : parseRoots(values.root ?? []);

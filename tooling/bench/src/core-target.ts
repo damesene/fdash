@@ -21,6 +21,8 @@ export type TargetSpec =
       readonly cwd: string;
       readonly port: number;
       readonly extraEnv: Readonly<Record<string, string>>;
+      /** Starts on the configuration and state an earlier instance left; otherwise both begin empty. */
+      readonly keepState?: boolean;
       /** argv of its job worker without the job's argument, for `worker-start`; unknown for another command. */
       readonly worker?: readonly string[];
     }
@@ -88,8 +90,8 @@ export async function waitForHealth(
 }
 
 /**
- * Starts one core instance with a fresh configuration folder (a first start). On POSIX the process
- * gets its own process group so that stopping it also ends every worker it left behind; on Windows
+ * Starts one core instance with a fresh configuration folder (a first start), unless the state of an
+ * earlier one is kept. On POSIX the process gets its own process group so that stopping it also ends every worker it left behind; on Windows
  * the workers end when their link to it disconnects.
  */
 export async function startCore(
@@ -97,7 +99,7 @@ export async function startCore(
   configDir: string,
   roots: readonly BenchRoot[],
 ): Promise<CoreInstance> {
-  await rm(configDir, { recursive: true, force: true });
+  if (spec.keepState !== true) await rm(configDir, { recursive: true, force: true });
   await mkdir(configDir, { recursive: true });
   const [executable, ...args] = spec.command;
   if (executable === undefined) throw new Error("empty core command");

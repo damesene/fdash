@@ -70,6 +70,7 @@ export const transferScenarios: readonly Scenario[] = [
   {
     id: "copy-small-files",
     title: "Copy a folder of 10,000 small files (job)",
+    mustSee: "worker",
     units: { ms: "ms", planMs: "ms", filesPerSecond: "1/s" },
     parameters: (sizes) => ({ files: sizes.smallFiles, fileBytes: sizes.smallFileBytes }),
     prepare: prepareSmallFiles,

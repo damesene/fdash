@@ -225,8 +225,7 @@ pub fn to_instance_config(config: &FdashConfig) -> InstanceConfig {
             heartbeat_timeout_seconds: small(jobs.heartbeat_timeout_seconds),
             verify_cross_device_move_with_checksum: jobs.verify_cross_device_move_with_checksum,
             max_write_file_bytes: plans.max_write_file_kilobytes * 1024,
-            // The contracts have no setting for `synchronous_file_calls` yet.
-            ..JobsConfig::default()
+            synchronous_file_calls: jobs.synchronous_file_calls,
         },
         plans: PlansConfig {
             ttl_minutes: small(plans.ttl_minutes),

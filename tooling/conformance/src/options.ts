@@ -5,7 +5,7 @@ type CoreKind = "node" | "rust";
 /** Which core the suite runs against. */
 export interface ConformanceTarget {
   readonly core: CoreKind;
-  /** The job worker, when it is another core's: the Rust worker runs under the Node server too. */
+  /** The job worker, when it is another core's: each worker runs under each server. */
   readonly worker: CoreKind;
 }
 
@@ -32,8 +32,5 @@ export function parseOptions(argv: readonly string[]): ConformanceOptions {
   });
   const core = coreKind("core", values.core);
   const worker = values.worker === undefined ? core : coreKind("worker", values.worker);
-  if (core === "rust" && worker === "node") {
-    throw new Error(`The Rust core has its worker in its own executable\n${USAGE}`);
-  }
   return { target: { core, worker }, vitestArgs: positionals };
 }

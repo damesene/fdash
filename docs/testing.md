@@ -105,7 +105,9 @@ HTTP and WebSocket, so the same case proves the Node core and the Rust core alik
 
 - `--core node` (the default): the built server (`tsc -b` first);
 - `--core node --worker rust`: the same server with the Rust worker;
-- `--core rust`: `fdash-server`, which it builds with cargo first.
+- `--core rust`: `fdash-server`, which it builds with cargo first;
+- `--core rust --worker node`: the same executable with the worker of the Node core, which tells a fault of
+  the server from one of its worker.
 
 Files or, after `--`, Vitest options may follow. A case file is named `*.conformance.ts`, so no other suite runs
 it, and calls `useTestedCore()` (`harness/core.ts`): one fresh core for the file, with a writable root `media`

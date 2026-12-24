@@ -65,20 +65,42 @@ jobs:
       - run: pnpm run test:perf
 
   conformance:
-    name: Conformance (${{ matrix.core }} core)
-    # The same cases over HTTP and WebSocket against each core (docs/testing.md "Conformance suite"). The
-    # Rust core joins the list when it serves its first route.
+    name: Conformance (${{ matrix.core }} core, ${{ matrix.worker }} worker)
+    # The same cases over HTTP and WebSocket against each core (docs/testing.md "Conformance suite").
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Without a cache the Rust core is built from nothing.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        core: [node]
+        include:
+          - { core: node, worker: node }
+          - { core: node, worker: rust }
+          - { core: rust, worker: node }
+          - { core: rust, worker: rust }
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+      CARGO_INCREMENTAL: 0
+      CARGO_DENY_VERSION: 0.22.3
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
-      - run: pnpm run test:conformance --core ${{ matrix.core }}
+      - name: Install Rust
+        if: matrix.core == 'rust' || matrix.worker == 'rust'
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      # The job "Rust" fills this cache.
+      - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        if: matrix.core == 'rust' || matrix.worker == 'rust'
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            .test-tmp/cargo-deny
+            rust/target
+          key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-
+      - run: pnpm run test:conformance --core ${{ matrix.core }} --worker ${{ matrix.worker }}
 
   startup:
     name: Startup time

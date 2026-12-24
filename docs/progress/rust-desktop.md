@@ -1,7 +1,8 @@
 # The desktop app on the Rust core (package X)
 
 Design, 2026-12-24, accepted by the coordinating session as a working basis. Done so far: the trial (step 1;
-results in sections 4 and 6, its code is not part of the repository) and the two ends of the link (step 2). Part of [rust-plan.md](rust-plan.md);
+results in sections 4 and 6, its code is not part of the repository), the two ends of the link (step 2) and the start
+and end of the core (step 3). Part of [rust-plan.md](rust-plan.md);
 today's app is described in [desktop.md](../architecture/desktop.md). Linux and Windows only. What was
 not checked is marked **(unverified)**; every such point is listed again in section 11.
 
@@ -307,7 +308,8 @@ package I.
    errors, exit code 75, and the end of the program both after `disconnect` and after the app was killed.
 2. **Done on 2026-12-24.** Link messages in `contracts`, with the generated Rust types; `CoreLink` with its tests; credit and the
    buffer option in the Rust transport.
-3. Desktop mode: start, `ready`, `failed`, first configuration, `shutdown`, end on a closed link.
+3. **Done on 2026-12-24.** Desktop mode: start, `ready`, `failed`, first configuration, `shutdown`, end on a closed link. Tested
+   with a Rust parent; the app itself starts it in step 4.
 4. Window server: route calls and events. The app shows a listing.
 5. Scheme server: web build, content, renditions, plugin pages, downloads, uploads, installs.
 6. Plugin hosts and sandboxes on Electron's executable.

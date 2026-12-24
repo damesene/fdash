@@ -9,6 +9,10 @@ describe("conformance options", () => {
       core: "node",
       worker: "rust",
     });
+    expect(parseOptions(["--core", "rust", "--worker", "node"]).target).toEqual({
+      core: "rust",
+      worker: "node",
+    });
   });
 
   it("passes the rest to Vitest", () => {
@@ -16,8 +20,8 @@ describe("conformance options", () => {
     expect(parseOptions(["--", "-t", "version"]).vitestArgs).toEqual(["-t", "version"]);
   });
 
-  it("refuses an unknown core and a pair that does not exist", () => {
+  it("refuses an unknown core or worker", () => {
     expect(() => parseOptions(["--core", "go"])).toThrow("--core must be node or rust");
-    expect(() => parseOptions(["--core", "rust", "--worker", "node"])).toThrow("own executable");
+    expect(() => parseOptions(["--worker", "go"])).toThrow("--worker must be node or rust");
   });
 });

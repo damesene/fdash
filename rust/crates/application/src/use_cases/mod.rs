@@ -56,6 +56,7 @@ mod submit_plan;
 mod template_drafts;
 mod update_settings;
 mod upload_file;
+mod upload_target;
 mod user_data_store;
 
 pub use catalog::UseCases;

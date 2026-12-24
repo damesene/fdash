@@ -28,6 +28,8 @@ pub struct InMemoryJobRepository {
     refuses: Mutex<Option<JobTest>>,
     /// Whether saving begun steps fails.
     pub refuses_intents: AtomicBool,
+    /// Whether listing jobs fails.
+    pub refuses_lists: AtomicBool,
 }
 
 #[derive(Debug, Default)]
@@ -97,6 +99,10 @@ impl JobRepository for InMemoryJobRepository {
     }
 
     async fn list(&self, filter: JobListFilter) -> Result<Vec<Job>, DomainError> {
+        if self.refuses_lists.load(Ordering::SeqCst) {
+            let message = "The database is closed";
+            return Err(DomainError::new(DomainErrorCode::IoError, message));
+        }
         let is_wanted = |job: &&Job| {
             let owned = match &filter.owner {
                 JobOwner::All => true,

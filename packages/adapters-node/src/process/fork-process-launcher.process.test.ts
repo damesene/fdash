@@ -1,5 +1,5 @@
 import { spawn as spawnProcess } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ManagedProcess } from "@fdash-app/application";
@@ -103,6 +103,18 @@ describe("ForkProcessLauncher (probe)", () => {
     expect(await exit).toEqual({ code: 0, signal: null });
   });
 
+  it("tells the end of a child only after its last messages", async () => {
+    const child = spawn("last-words.mjs");
+    const words: unknown[] = [];
+    child.onMessage((message) => words.push(message));
+    const exit = exited(child);
+    // Both the messages and the end are there when this process looks again.
+    const until = Date.now() + 1_000;
+    while (Date.now() < until);
+    expect(await exit).toEqual({ code: 0, signal: null });
+    expect(words).toHaveLength(50);
+  });
+
   /** Variables Windows programs need to start; libuv adds them to any environment it is given. */
   const WINDOWS_REQUIRED = [
     "HOMEDRIVE",
@@ -197,6 +209,33 @@ describe("ForkProcessLauncher (probe)", () => {
     await exit;
     const late = await exited(child);
     expect(late.code).toBe(0);
+  });
+
+  it("reports the exit after everything the process sent, also when this process was busy", async () => {
+    // Few enough to fit into the link while nobody reads it.
+    const WORDS = 50;
+    const dir = createTempDir("last-words");
+    try {
+      const child = spawn("last-words-child.mjs");
+      await nextMessage(child, "ready");
+      const heard: string[] = [];
+      child.onMessage((message) => heard.push((message as Message).type));
+      const exit = exited(child).then(() => heard.push("exit"));
+      const marker = join(dir.path, "sent");
+      child.send({ marker, words: WORDS });
+      // Nothing here is read while this process sleeps: the messages and the exit wait together.
+      await new Promise((resolve) => setImmediate(resolve));
+      const pause = new Int32Array(new SharedArrayBuffer(4));
+      for (let tries = 0; !existsSync(marker) && tries < 1000; tries += 1) Atomics.wait(pause, 0, 0, 10);
+      expect(existsSync(marker)).toBe(true);
+      child.kill("SIGKILL");
+      // Time for the system to queue the exit; on Windows Node then tells it before the messages.
+      Atomics.wait(pause, 0, 0, 200);
+      await exit;
+      expect(heard).toEqual([...Array.from({ length: WORDS }, () => "word"), "exit"]);
+    } finally {
+      dir.remove();
+    }
   });
 
   it("reports a failing entry module as a non-zero exit", async () => {

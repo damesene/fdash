@@ -12,6 +12,7 @@ use super::tree::{Child, Node, NodeKind};
 use crate::ports::Clock;
 
 mod blocking;
+mod new_file;
 mod provider;
 mod target;
 
