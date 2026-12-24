@@ -5,6 +5,7 @@ import { domainVectors } from "./vectors/domain/domain-vectors.ts";
 import { jsonVectors } from "./vectors/json-vectors.ts";
 import { patternTexts } from "./vectors/pattern-texts.ts";
 import { schemaList, schemaVectors } from "./vectors/schema-vectors.ts";
+import { sharedValues } from "./vectors/shared-values.ts";
 
 /** How many values of a schema the committed vectors have at most. */
 export const VALUES_PER_SCHEMA = 24;
@@ -24,6 +25,7 @@ export async function generateAll(
     ...schemaVectors(registry, patterns, valuesPerSchema),
     jsonVectors(valuesPerSchema * 10),
     contractFunctionVectors(registry, patterns, valuesPerSchema * 5),
+    sharedValues(),
     ...domainVectors(valuesPerSchema * 4, domainSeed),
   ];
 }

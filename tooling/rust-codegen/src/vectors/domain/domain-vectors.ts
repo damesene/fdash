@@ -35,25 +35,13 @@ export function domainVectors(count: number, seed = ""): GeneratedFile[] {
   ];
 }
 
-/** Lists and limits that both cores must agree on. */
+/** Values that the contracts do not have; the others are in `shared-values.ts`. */
 const constants = () =>
   callsOf("constants", [null], () => ({
-    errorCodes: domain.DOMAIN_ERROR_CODES,
-    conflictPolicies: domain.CONFLICT_POLICIES,
-    jobStatuses: domain.JOB_STATUSES,
-    pluginStatuses: domain.PLUGIN_STATUSES,
-    renditionFormats: domain.RENDITION_FORMATS,
     renditionBuckets: domain.RENDITION_BUCKETS,
     renditionLimits: domain.DEFAULT_RENDITION_LIMITS,
     initialProgress: domain.INITIAL_PROGRESS,
     owner: domain.OWNER_IDENTITY,
-    limits: [
-      domain.CONTENT_PROBE_BYTES,
-      domain.MAX_MOUNT_DEPTH,
-      domain.MAX_LABEL_NAMES,
-      domain.MAX_DRAFT_SOURCES,
-      domain.MAX_TEMPLATE_OPERATIONS,
-      domain.MAX_UPLOAD_ITEMS,
-      domain.MAX_DOWNLOAD_ITEMS,
-    ],
+    contentProbeBytes: domain.CONTENT_PROBE_BYTES,
+    maxMountDepth: domain.MAX_MOUNT_DEPTH,
   }));

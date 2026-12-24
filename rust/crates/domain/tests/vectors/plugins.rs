@@ -1,11 +1,9 @@
-//! Plugins: versions, states, forms, file types and renditions; lists and limits of the domain.
+//! Plugins: versions, states, forms, file types and renditions; values that only the domain has.
 
 use fdash_domain::{
-    CONTENT_PROBE_BYTES, ConflictPolicy, ContentCandidate, ContentRule, ContentTest,
-    DomainErrorCode, FormCheck, FormField, FormFieldKind, FormSchema, FormValue, FormValues,
-    JobProgress, JobStatus, MAX_DOWNLOAD_ITEMS, MAX_DRAFT_SOURCES, MAX_LABEL_NAMES,
-    MAX_MOUNT_DEPTH, MAX_TEMPLATE_OPERATIONS, MAX_UPLOAD_ITEMS, MagicBytes, NumberField, Plugin,
-    PluginId, PluginSource, PluginStatus, RENDITION_BUCKETS, RenditionFormat, RenditionLimits,
+    CONTENT_PROBE_BYTES, ContentCandidate, ContentRule, ContentTest, FormCheck, FormField,
+    FormFieldKind, FormSchema, FormValue, FormValues, JobProgress, MAX_MOUNT_DEPTH, MagicBytes,
+    NumberField, Plugin, PluginId, PluginSource, PluginStatus, RENDITION_BUCKETS, RenditionLimits,
     SemanticVersion, TextField, UserIdentity, VersionRange, hex_bytes, is_rendition_bucket,
     looks_like_text, probe_content, rendition_bucket_for, satisfies_range,
 };
@@ -202,11 +200,6 @@ fn constants() -> Json {
     let owner = UserIdentity::owner();
     let limits = RenditionLimits::default();
     object([
-        ("errorCodes", some(DomainErrorCode::ALL)),
-        ("conflictPolicies", some(ConflictPolicy::ALL)),
-        ("jobStatuses", some(JobStatus::ALL)),
-        ("pluginStatuses", some(PluginStatus::ALL)),
-        ("renditionFormats", some(RenditionFormat::ALL)),
         ("renditionBuckets", some(RENDITION_BUCKETS.as_slice())),
         (
             "renditionLimits",
@@ -223,20 +216,7 @@ fn constants() -> Json {
                 ("displayName", some(&owner.display_name)),
             ])),
         ),
-        (
-            "limits",
-            some(
-                [
-                    CONTENT_PROBE_BYTES,
-                    MAX_MOUNT_DEPTH,
-                    MAX_LABEL_NAMES,
-                    MAX_DRAFT_SOURCES,
-                    MAX_TEMPLATE_OPERATIONS,
-                    MAX_UPLOAD_ITEMS,
-                    MAX_DOWNLOAD_ITEMS,
-                ]
-                .as_slice(),
-            ),
-        ),
+        ("contentProbeBytes", some(&CONTENT_PROBE_BYTES)),
+        ("maxMountDepth", some(&MAX_MOUNT_DEPTH)),
     ])
 }

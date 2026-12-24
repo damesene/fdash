@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use fdash_domain::{
-    ClipboardMode, ConflictPolicy, DomainError, DomainErrorCode, EntryKind, EntryName, JobId,
-    JobKind, JobPhase, JobStatus, MountSpec, NameProblem, Operation, Plan, PlanId, PlanOrigin,
-    PluginId, PluginSource, PluginStatus, ProviderId, RenditionFormat, RootId, RootKey, StepRef,
-    UserId, VfsPath,
+    ClipboardMode, ConflictPolicy, ConflictResolution, DomainError, DomainErrorCode, EntryKind,
+    EntryName, JobId, JobKind, JobPhase, JobStatus, MountSpec, NameProblem, Operation, Plan,
+    PlanId, PlanOrigin, PluginId, PluginSource, PluginStatus, ProviderId, RenditionFormat, RootId,
+    RootKey, StepRef, UserId, VfsPath,
 };
 use fdash_json::{Json, WireText, from_integer};
 
@@ -124,6 +124,7 @@ written_as! {
 written_as_text!(
     ClipboardMode,
     ConflictPolicy,
+    ConflictResolution,
     DomainErrorCode,
     EntryKind,
     JobId,

@@ -19,6 +19,7 @@ mod plans;
 mod plugins;
 mod read;
 mod read_job;
+mod shared_values;
 mod steps;
 mod transfers;
 mod write;
