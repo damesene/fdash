@@ -312,7 +312,10 @@ reload (the web build matches the core; meaningful against a packaged app), and 
 process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
 `xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the
 Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
-locally after changing apps/desktop, the fetch transport or the desktop adapters.
+locally after changing apps/desktop, the fetch transport or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
+command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
+`desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
+the same page, and nothing is left when the app is killed.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
 `FDASH_DESKTOP_CORE=rust` runs the same tests with the Rust core (build it first:
 `cargo build -p fdash-server` in `rust/`).
