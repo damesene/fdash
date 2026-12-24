@@ -201,12 +201,15 @@ test("a strip with more tabs than fit: active tab in view, fades, All tabs, scro
   await app.open();
   await app.left.goTo("/work/t01");
   await app.left.expectFolder("t01");
+  const moves = app.tabMoves;
   for (const name of names.slice(1)) {
     await app.press("Alt+t");
     await app.left.goTo(`/work/${name}`);
     await app.left.expectFolder(name);
+    // New tab shows after every tab opened, also after the first one too many, which brings the
+    // All tabs button and so a narrower strip (owner decision 2026-12-24).
+    await moves.expectInView(moves.newTabButton(app.left.tabStrip), app.left.tabStrip);
   }
-  const moves = app.tabMoves;
   // The last tab opened is active and shown; the start hides tabs.
   await moves.expectInView(app.left.tab("t14"), app.left.tabStrip);
   await moves.expectHiddenEnd(app.left.tabStrip, "start");

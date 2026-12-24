@@ -42,11 +42,13 @@ function renderBar(input: InputDensity = "fine", opened: HTMLElement[] = [], exp
 }
 
 describe("TitleBar (ADR-0028)", () => {
-  it("is the banner, a window drag region as tall as the title bar area under the overlay", () => {
+  it("is the banner, a window drag region as tall as the title bar area and its line under the overlay", () => {
     renderBar();
     const banner = screen.getByRole("banner");
     expect(has(banner, DRAG_REGION)).toBe(true);
-    expect(has(banner, "h-(--fd-header-height) pt-(--fd-titlebar-top)")).toBe(true);
+    expect(has(banner, "h-(--fd-header-height) min-h-(--fd-header-min-height) pt-(--fd-titlebar-top)")).toBe(
+      true,
+    );
   });
 
   it("leaves every control and the tab strip's scroll area out of the drag region", () => {
