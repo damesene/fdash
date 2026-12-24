@@ -1,7 +1,7 @@
 //! Counterpart of `packages/adapters-node/src/process/stream-transport.ts`.
 //!
 //! The pipes of a link block, so each has a thread of its own: two read, two write. The same code
-//! serves the server and the worker, which has no async runtime. Nothing here waits in the caller's thread.
+//! serves the server and the worker, whose job threads wait blocking. Nothing here waits in the caller's thread.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};

@@ -49,6 +49,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
       "bytes",
       "flate2",
       "futures-util",
+      "getrandom",
       "hmac",
       "rusqlite",
       "rustls",
@@ -64,11 +65,21 @@ export const RUST_CRATES: readonly CrateRule[] = [
   crate("job-runtime", {
     workspace: ["adapters", "application", "contracts", "core-api", "domain", "json", "os"],
     thirdParty: ["sha2"],
-    development: ["tempfile"],
+    // `tokio`: a retry is the server's, and its roots do their file calls on tokio's threads.
+    development: ["tempfile", "tokio"],
   }),
   crate("server", {
     workspace: ["adapters", "application", "contracts", "core-api", "domain", "job-runtime", "json", "os"],
-    thirdParty: ["axum", "futures-util", "httpdate", "percent-encoding", "tokio", "url"],
+    thirdParty: [
+      "axum",
+      "futures-util",
+      "httpdate",
+      "hyper",
+      "hyper-util",
+      "percent-encoding",
+      "tokio",
+      "url",
+    ],
     development: ["tempfile"],
   }),
 ];

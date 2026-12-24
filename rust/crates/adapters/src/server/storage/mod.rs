@@ -18,6 +18,7 @@ pub use json_plugin_settings_repository::JsonPluginSettingsRepository;
 pub use json_plugin_state_repository::JsonPluginStateRepository;
 pub use json_user_data_store::{JsonUserDataStore, JsonUserDataStoreOptions};
 pub use json_user_settings_repository::JsonUserSettingsRepository;
+pub(crate) use state_file::StateFile;
 
 use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::{Json, from_integer};

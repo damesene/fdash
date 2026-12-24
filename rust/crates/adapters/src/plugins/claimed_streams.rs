@@ -31,6 +31,13 @@ struct State {
     is_closed: bool,
 }
 
+enum Claim {
+    Arrived(Stream),
+    Waiting(oneshot::Receiver<Stream>),
+    /// The link is gone, or somebody else waits for it.
+    Refused,
+}
+
 impl ClaimedStreams {
     fn state(&self) -> MutexGuard<'_, State> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
@@ -58,23 +65,36 @@ impl ClaimedStreams {
         }
     }
 
-    /// The stream with this id, once it arrived; `None` when it never comes (link gone, too late).
-    pub(super) async fn take(&self, id: u64) -> Option<Stream> {
-        let arrival = {
-            let mut state = self.state();
-            for streams in state.announced.values_mut() {
-                streams.remove(&id);
+    /// The stream with this id, once it arrived; `None` when it never comes (link gone, too late). It is
+    /// claimed at once, not only when the answer is waited for.
+    pub(super) fn take(&self, id: u64) -> impl Future<Output = Option<Stream>> + Send + use<'_> {
+        let claim = self.claim(id);
+        async move {
+            match claim {
+                Claim::Arrived(stream) => Some(stream),
+                Claim::Waiting(arrival) => self.arrival(id, arrival).await,
+                Claim::Refused => None,
             }
-            if let Some(stream) = state.arrived.remove(&id) {
-                return Some(stream);
-            }
-            if state.is_closed || state.waiting.contains_key(&id) {
-                return None;
-            }
-            let (claimer, arrival) = oneshot::channel();
-            state.waiting.insert(id, claimer);
-            arrival
-        };
+        }
+    }
+
+    fn claim(&self, id: u64) -> Claim {
+        let mut state = self.state();
+        for streams in state.announced.values_mut() {
+            streams.remove(&id);
+        }
+        if let Some(stream) = state.arrived.remove(&id) {
+            return Claim::Arrived(stream);
+        }
+        if state.is_closed || state.waiting.contains_key(&id) {
+            return Claim::Refused;
+        }
+        let (claimer, arrival) = oneshot::channel();
+        state.waiting.insert(id, claimer);
+        Claim::Waiting(arrival)
+    }
+
+    async fn arrival(&self, id: u64, arrival: oneshot::Receiver<Stream>) -> Option<Stream> {
         if let Ok(arrived) = timeout(ARRIVAL_TIMEOUT, arrival).await {
             return arrived.ok();
         }
@@ -161,6 +181,17 @@ mod tests {
         streams.call_ended(7);
         streams.arrive(third);
         assert!(streams.state().arrived.is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_claimed_stream_stays_when_its_call_ends() {
+        let streams = ClaimedStreams::default();
+        let [stream] = arriving(1).try_into().unwrap();
+        streams.announced(7, 1);
+        let claimed = streams.take(1);
+        streams.call_ended(7);
+        streams.arrive(stream);
+        assert_eq!(taken(claimed.await), Some(1));
     }
 
     #[tokio::test(start_paused = true)]

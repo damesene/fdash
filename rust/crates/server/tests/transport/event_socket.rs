@@ -181,6 +181,26 @@ async fn ends_a_connection_that_misses_a_pong() {
     until(|| server.events.listeners() == 0).await;
 }
 
+/// The limits of waiting HTTP connections are not those of an upgraded one.
+#[tokio::test]
+async fn keeps_a_connection_longer_than_one_may_wait_for_a_request() {
+    let server = TestServer::start(HttpOptions {
+        ping_interval: Duration::from_millis(200),
+        headers_timeout: Duration::from_millis(100),
+        keep_alive_timeout: Duration::from_millis(100),
+        ..HttpOptions::default()
+    })
+    .await;
+    let mut socket = Socket::greeted(&server).await;
+    // The pings are the clock: two of them are further apart than the limits.
+    for _ in 0..3 {
+        assert_eq!(socket.next().await, Some((PING, Vec::new())));
+        socket.send(PONG, &[]).await;
+    }
+    server.events.publish(&removed("mine", "owner"));
+    assert!(socket.text().await.contains("job.removed"));
+}
+
 #[tokio::test]
 async fn closes_a_connection_that_stops_reading_instead_of_keeping_everything_for_it() {
     let server = server().await;

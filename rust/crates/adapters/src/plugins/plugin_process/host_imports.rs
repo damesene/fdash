@@ -10,7 +10,7 @@ use fdash_contracts::plugin_runtime::{ErrorCode, KvScope, PluginError, SourceRea
 use fdash_domain::PluginId;
 use fdash_json::Json;
 
-use super::{Imports, Shared};
+use super::{Imports, PluginProcess, Shared};
 use crate::plugins::host_calls::HostCall;
 use crate::plugins::mapping::to_runtime_error;
 use crate::plugins::runtime_peer::runtime_error;
@@ -19,8 +19,8 @@ use crate::plugins::stream_bytes::pump;
 /// The host imports a job serves to the plugin code in its sandbox. The job worker blocks, so each
 /// request is served on a thread of its own.
 pub trait HostImports: fmt::Debug + Send + Sync {
-    /// Answers a request; `unsupported` for one that the job does not serve.
-    fn serve(&self, call: HostCall) -> Result<Json, PluginError>;
+    /// Answers a request of `plugin`; `unsupported` for one that the job does not serve.
+    fn serve(&self, plugin: &PluginProcess, call: HostCall) -> Result<Json, PluginError>;
 
     /// Hears a notification (`job.progress`), in the order sent. It must not wait.
     fn hear(&self, call: HostCall);
@@ -39,7 +39,8 @@ pub(super) async fn serve(shared: Arc<Shared>, call: HostCall) -> Result<Json, P
         Imports::Store(store) => serve_store(&shared, &**store, call).await,
         Imports::Job(imports) => {
             let imports = Arc::clone(imports);
-            let served = tokio::task::spawn_blocking(move || imports.serve(call)).await;
+            let plugin = PluginProcess(Arc::clone(&shared));
+            let served = tokio::task::spawn_blocking(move || imports.serve(&plugin, call)).await;
             // A panic in the job's code fails the one call.
             served.unwrap_or_else(|error| Err(runtime_error(ErrorCode::IoError, error.to_string())))
         }
