@@ -68,7 +68,7 @@ fn resume(
 ) -> PlanRun {
     let options = RunOptions {
         policy,
-        recorded,
+        recorded: Some(recorded),
         ..RunOptions::default()
     };
     run_plan(env, plan, options)
@@ -171,9 +171,9 @@ fn removes_the_source_of_a_file_it_had_copied_completely_without_copying_it_agai
 #[test]
 fn copies_again_when_the_source_changed_since() {
     let env = setup(false);
+    let before = cut_before(&env, move_file(), ConflictPolicy::Ask);
     env.backup.seed_file_at("/a.txt", "aaaa", 10_000);
-    env.media.seed_file_at("/docs/a.txt", "newer", 90_000);
-    let before = cut_before(&setup(false), move_file(), ConflictPolicy::Ask);
+    env.media.edit_file_at("/docs/a.txt", "newer", 90_000);
     let policy = ConflictPolicy::Overwrite;
     let run = resume(&env, move_file(), policy, before.recorded);
     assert!(run.succeeded(), "{run:?}");

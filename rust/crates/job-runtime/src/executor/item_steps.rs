@@ -26,6 +26,47 @@ pub(super) fn rename_to(
     state.input.roots.rename_across_roots(from, to, &options)
 }
 
+/// Whether the item can be a folder on the way to other items: a link may lead to one. The names of the
+/// waiting steps do not tell, because the folder may have another path for them. So such an item goes
+/// only after them, and what follows is decided only after it went.
+pub(super) fn may_hold_items(entry: &Entry) -> bool {
+    matches!(entry.kind, EntryKind::Directory | EntryKind::Symlink)
+}
+
+impl ExecutionState<'_> {
+    /// Runs the waiting steps before a whole operation takes `source`, if it may hold their files: they
+    /// change the time of a folder, by which a resumed job may have to know it, so it is looked up
+    /// again.
+    pub(super) fn settle_items_in(
+        &mut self,
+        source: &mut Result<Entry, DomainError>,
+    ) -> Result<(), DomainError> {
+        if let Ok(entry) = source
+            && may_hold_items(entry)
+            && self.window.is_waiting()
+        {
+            self.run_steps()?;
+            *source = self.stat(&entry.path);
+        }
+        Ok(())
+    }
+
+    /// [`ExecutionState::add_step`]; one that `goes_alone` runs after the waiting steps, and nothing is
+    /// decided before it ran: the paths below a folder change with it.
+    pub(super) fn add_whole_step(
+        &mut self,
+        step: PreparedStep,
+        goes_alone: bool,
+    ) -> Result<(), DomainError> {
+        if !goes_alone {
+            return self.add_step(step);
+        }
+        self.run_steps()?;
+        self.add_step(step)?;
+        self.run_steps()
+    }
+}
+
 /// Does what the step was prepared for, up to the removal of a copied source. `partial` is the
 /// temporary file next to the target, absent when the target is a root.
 pub(super) fn run_action(
@@ -70,7 +111,7 @@ fn copy_item(
             _ => "Skipped an item that is not a file, folder or link",
         };
         state.warn(message, &source.path);
-        return Ok(StepEnd::Skipped);
+        return Ok(StepEnd::Kept);
     }
     let partial = partial.ok_or_else(|| invalid_target(&step.target.to))?;
     if source.kind == EntryKind::File {

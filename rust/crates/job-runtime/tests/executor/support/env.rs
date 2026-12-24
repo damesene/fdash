@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use fdash_application::ports::{BlockingRoots, Clock, RootRegistry};
+use fdash_application::ports::{BlockingRoots, Clock, RenameOptions, RootRegistry};
 use fdash_application::testing::{FakeClock, InMemoryRootRegistry, InMemoryVfs, test_path};
 
 use super::hooked_roots::{HookedRoots, Moment};
-use super::place::Place;
+use super::place::{Place, split_root};
 use super::tree::{Tree, tree_of};
 use fdash_domain::{DomainError, Entry};
 
@@ -90,6 +90,18 @@ impl Env {
         let path = test_path(path);
         let vfs = BlockingRoots::provider(&*self.roots, path.root_id()).unwrap();
         vfs.remove(&path, false).unwrap();
+    }
+
+    /// Gives the item at `path` the `identity` of a removed one, as filesystems reuse file numbers.
+    pub(crate) fn reuse_identity(&self, path: &str, identity: &str) {
+        let (root, in_root) = split_root(path);
+        self.vfs(root).reuse_identity(in_root, identity);
+    }
+
+    pub(crate) fn rename(&self, from: &str, to: &str) {
+        let (from, to) = (test_path(from), test_path(to));
+        let vfs = BlockingRoots::provider(&*self.roots, from.root_id()).unwrap();
+        vfs.rename(&from, &to, &RenameOptions::default()).unwrap();
     }
 
     pub(crate) fn link(&self, path: &str, target: &str) {

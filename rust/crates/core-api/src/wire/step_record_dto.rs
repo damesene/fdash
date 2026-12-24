@@ -106,8 +106,7 @@ macro_rules! intent_codec {
                         mtime_ms: fdash_json::from_integer(source.mtime_ms),
                         identity: source.identity.as_deref().map(Into::into),
                         born: source.born.as_deref().map(Into::into),
-                        // Open until the domain keeps it.
-                        born_uncertain: false,
+                        born_uncertain: source.born_uncertain,
                     },
                     lookalike: intent.lookalike,
                     emptied: intent.emptied,
@@ -124,6 +123,7 @@ macro_rules! intent_codec {
                         mtime_ms: whole(source.mtime_ms),
                         identity: source.identity.as_ref().map(plain_text).transpose()?,
                         born: source.born.as_ref().map(plain_text).transpose()?,
+                        born_uncertain: source.born_uncertain,
                     },
                     lookalike: intent.lookalike,
                     emptied: intent.emptied,
@@ -147,7 +147,7 @@ mod tests {
         intended_step_from_dto, intended_step_to_dto, recorded_step_from_dto, recorded_step_to_dto,
     };
 
-    const INTENT: &str = r#"{"source":{"kind":"file","size":3,"mtimeMs":-1,"identity":"local:1:2","born":"9"},"copied":true}"#;
+    const INTENT: &str = r#"{"source":{"kind":"file","size":3,"mtimeMs":-1,"identity":"local:1:2","born":"9","bornUncertain":true},"copied":true}"#;
     const PATH: &str = r#"{"rootId":"media","segments":["a"]}"#;
 
     #[test]

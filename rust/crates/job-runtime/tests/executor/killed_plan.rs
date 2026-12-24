@@ -115,10 +115,7 @@ fn was_retried(
             None => assert!(next.is_some(), "{at}"),
         }
     }
-    let mut left = tree_of(&*roots);
-    if let Some(kept) = case.retry_keeps {
-        left.remove(kept);
-    }
+    let left = tree_of(&*roots);
     if case.policy != ConflictPolicy::Rename && case.answer.is_none() {
         assert_eq!(&left, expected, "{at}");
         return true;
@@ -151,19 +148,30 @@ fn loses_nothing_in_a_retry() {
     }
 }
 
-#[test]
-fn ends_the_same_after_a_resume_on_real_folders() {
-    for case in kill_cases() {
-        check_resumed(on_disk, &case, &[None]);
-    }
+/// The real folders in parts that run side by side, each with every fourth case.
+macro_rules! on_real_folders {
+    ($($part:ident: $first:literal),+) => {$(
+        mod $part {
+            use super::{check_resumed, check_retried, kill_cases, on_disk};
+
+            #[test]
+            fn ends_the_same_after_a_resume_on_real_folders() {
+                for case in kill_cases().iter().skip($first).step_by(4) {
+                    check_resumed(on_disk, case, &[None]);
+                }
+            }
+
+            #[test]
+            fn loses_nothing_in_a_retry_on_real_folders() {
+                for case in kill_cases().iter().skip($first).step_by(4) {
+                    check_retried(on_disk, case, &[None]);
+                }
+            }
+        }
+    )+};
 }
 
-#[test]
-fn loses_nothing_in_a_retry_on_real_folders() {
-    for case in kill_cases() {
-        check_retried(on_disk, &case, &[None]);
-    }
-}
+on_real_folders!(part_1: 0, part_2: 1, part_3: 2, part_4: 3);
 
 #[test]
 fn keeps_both_files_and_reports_a_skip_when_one_was_changed_before_a_retry() {
@@ -179,7 +187,12 @@ fn keeps_both_files_and_reports_a_skip_when_one_was_changed_before_a_retry() {
         }));
         assert_eq!(place.media.read_text("/one").as_deref(), Some("FIRST"));
         assert_eq!(place.backup.read_text("/one").as_deref(), Some("FIRST"));
-        place.put(changed, "/one", "newer", 70_000);
+        let changed_root = if changed == "media" {
+            &place.media
+        } else {
+            &place.backup
+        };
+        changed_root.edit_file_at("/one", "newer", 70_000);
         assert_eq!(job.retry(), Retry::Started);
         let outcome = job.run(None).expect("not killed");
         assert_eq!(outcome.status, ExecutionStatus::Succeeded);

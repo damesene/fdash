@@ -1,4 +1,4 @@
-//! Counterpart of `partialFilePlaces` and `removePartialFiles` in
+//! Counterpart of `partialFilePlaces`, `removePartialFiles` and `removeExactPartialFiles` in
 //! `packages/adapters-node/src/process/orphan-cleanup.ts`.
 
 use std::collections::HashSet;
@@ -11,7 +11,7 @@ use fdash_domain::{
 };
 
 /// Entries looked at per job while searching for partial files; a bound for huge target trees.
-const MAX_VISITED: usize = 100_000;
+pub const MAX_SEARCHED_ENTRIES: usize = 100_000;
 
 /// A directory to search for partial files: only its own entries, or its whole tree (`deep`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,28 +21,31 @@ pub struct PartialFilePlace {
 }
 
 /// Where an interrupted job may have left `.fdash-partial-<jobId>-*` files (brief 7.4): next to each
-/// target and anywhere below a copied or moved folder. Paths inside mounts are left out.
+/// target, anywhere below a copied or moved folder, and where a plugin operation writes its outputs.
+/// Paths inside mounts are left out.
 pub fn partial_file_places(job: &Job) -> Vec<PartialFilePlace> {
     let mut places = Vec::new();
     // Thousands of files usually go into one folder: it is searched once, not once per file.
     let mut parents = HashSet::new();
     for operation in job.plan.iter().flat_map(|plan| &plan.operations) {
-        let (target, is_tree) = match operation {
-            Operation::Copy { to, .. } | Operation::Move { to, .. } => (to, true),
-            Operation::WriteFile { path, .. } => (path, false),
+        let is_tree = match operation {
+            Operation::Copy { .. } | Operation::Move { .. } | Operation::Plugin(_) => true,
+            Operation::WriteFile { .. } => false,
             _ => continue,
         };
-        if target.mount().is_some() {
-            continue;
-        }
-        if let Some(dir) = target.parent()
-            && parents.insert(dir.clone())
-        {
-            places.push(PartialFilePlace { dir, deep: false });
-        }
-        if is_tree {
-            let dir = target.clone();
-            places.push(PartialFilePlace { dir, deep: true });
+        for target in operation.targets().iter() {
+            if target.mount().is_some() {
+                continue;
+            }
+            if let Some(dir) = target.parent()
+                && parents.insert(dir.clone())
+            {
+                places.push(PartialFilePlace { dir, deep: false });
+            }
+            if is_tree {
+                let dir = target.clone();
+                places.push(PartialFilePlace { dir, deep: true });
+            }
         }
     }
     places
@@ -52,20 +55,24 @@ pub fn partial_file_places(job: &Job) -> Vec<PartialFilePlace> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RemovedPartials {
     pub removed: usize,
-    /// False when a folder could not be read or a file not removed.
+    /// False when a folder could not be read, a file not removed, or more entries were there than the
+    /// search may look at.
     pub complete: bool,
 }
 
 /// Removes the partial files of a job found in `places`; only names of this job are removed and links
-/// are never followed. Runs in a cleanup worker, never in the server (P-8).
+/// are never followed. Looks at `max_entries` at most (`None`: at all of them). Runs in a cleanup worker,
+/// never in the server (P-8).
 pub fn remove_partial_files(
     roots: &dyn BlockingRoots,
     job_id: &JobId,
     places: &[PartialFilePlace],
+    max_entries: Option<usize>,
 ) -> RemovedPartials {
     let mut search = Search {
         roots,
         job_id,
+        max_entries,
         visited: 0,
         done: RemovedPartials {
             removed: 0,
@@ -82,21 +89,58 @@ pub fn remove_partial_files(
     search.done
 }
 
+/// Removes partial files of a job by their exact paths, without listing their folders. A path that
+/// holds anything else (another name, a folder) is left alone and has nothing to remove. Runs in a
+/// cleanup worker.
+pub fn remove_exact_partial_files(
+    roots: &dyn BlockingRoots,
+    job_id: &JobId,
+    files: &[VfsPath],
+) -> RemovedPartials {
+    let mut done = RemovedPartials {
+        removed: 0,
+        complete: true,
+    };
+    for file in files {
+        if file.mount().is_some() || !is_partial_file_for(file, job_id) {
+            continue;
+        }
+        let Ok(provider) = roots.provider(file.root_id()) else {
+            done.complete = false;
+            continue;
+        };
+        let removed = match provider.stat(file) {
+            Ok(entry) if entry.kind == EntryKind::Directory => continue,
+            Ok(_) => provider.remove(file, false),
+            Err(error) => Err(error),
+        };
+        match removed {
+            Ok(()) => done.removed += 1,
+            Err(error) => done.complete &= is_gone(&error),
+        }
+    }
+    done
+}
+
+/// The item is gone, or its folder is a file now, which holds nothing.
+fn is_gone(error: &DomainError) -> bool {
+    matches!(
+        error.code,
+        DomainErrorCode::NotFound | DomainErrorCode::NotADirectory
+    )
+}
+
 struct Search<'a> {
     roots: &'a dyn BlockingRoots,
     job_id: &'a JobId,
+    max_entries: Option<usize>,
     visited: usize,
     done: RemovedPartials,
 }
 
 impl Search<'_> {
     fn failed(&mut self, error: &DomainError) {
-        // Gone, or the target was a file, which holds nothing.
-        let nothing_there = matches!(
-            error.code,
-            DomainErrorCode::NotFound | DomainErrorCode::NotADirectory
-        );
-        self.done.complete &= nothing_there;
+        self.done.complete &= is_gone(error);
     }
 
     fn visit(&mut self, dir: VfsPath, deep: bool) {
@@ -123,7 +167,7 @@ impl Search<'_> {
             };
             for entry in entries {
                 self.visited += 1;
-                if self.visited > MAX_VISITED {
+                if self.max_entries.is_some_and(|max| self.visited > max) {
                     self.done.complete = false;
                     return;
                 }

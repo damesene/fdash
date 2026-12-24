@@ -2,14 +2,18 @@
 
 mod byte_readers;
 mod conflict_resolver;
+mod done_steps;
 mod earlier_attempts;
 mod execution_state;
 mod file_copy;
 mod finish_resumed;
 mod folder_markers;
 mod folder_views;
+mod found_items;
 mod into_itself;
 mod item_steps;
+mod kept_sources;
+mod later_changes;
 mod plan_executor;
 mod plugin_operation;
 mod plugin_output;
@@ -31,4 +35,5 @@ pub(crate) use progress_tracker::ProgressTracker;
 pub use types::{
     ConflictAnswer, ExecutionInput, ExecutionOutcome, ExecutionReporter, ExecutionStatus,
     InputTotals, Mounts, OperationIo, OutputSink, PluginOperationRunner, RecordedSteps,
+    WhenCancelled,
 };

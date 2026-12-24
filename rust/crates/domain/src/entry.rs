@@ -37,9 +37,11 @@ pub struct Entry {
     pub identity: Option<String>,
     /// When the item was created (an opaque text, compared only for equality): a rename or an edit
     /// keeps it, and it tells an item from a later one that got the file number of a deleted one. Only
-    /// `VfsProvider::stat` fills it, absent unless the filesystem is known to keep it. Never sent to a
-    /// client.
+    /// `VfsProvider::stat` fills it. Never sent to a client.
     pub born: Option<String>,
+    /// `born` may be the time of the last change instead: they are equal, as for every item written at
+    /// once, and a filesystem that keeps no creation time reports that one in its place.
+    pub born_uncertain: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

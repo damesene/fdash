@@ -63,6 +63,7 @@ pub(crate) struct HookedRoots {
     change_entry: Arc<ChangeEntry>,
     are_apart: bool,
     knows_same_entries: bool,
+    syncs: bool,
     /// Bytes read from files.
     pub(crate) bytes_read: Arc<AtomicU64>,
 }
@@ -87,6 +88,7 @@ impl HookedRoots {
             change_entry: Arc::new(|_| ()),
             are_apart: false,
             knows_same_entries: true,
+            syncs: true,
             bytes_read: Arc::default(),
         }
     }
@@ -109,6 +111,14 @@ impl HookedRoots {
     /// Never tells that two paths lead to one item.
     pub(crate) fn without_same_entry(mut self) -> Self {
         self.knows_same_entries = false;
+        self
+    }
+
+    /// Without the requests to write to the disk itself, most of the time of a small file. A killed
+    /// process does not need them, only a power cut does, which no test here plays. What asks for them,
+    /// and in which order, is proved by `step_order`.
+    pub(crate) fn without_disk_sync(mut self) -> Self {
+        self.syncs = false;
         self
     }
 
@@ -246,7 +256,13 @@ impl BlockingVfs for HookedVfs {
     }
 
     fn sync(&self, paths: &[VfsPath]) -> Result<(), DomainError> {
-        let sync = || self.inner.sync(paths);
+        let sync = || {
+            if self.roots.syncs {
+                self.inner.sync(paths)
+            } else {
+                Ok(())
+            }
+        };
         self.roots.around(Call::Sync, paths.first().unwrap(), sync)
     }
 

@@ -80,6 +80,7 @@ fn stores_the_steps_a_worker_is_about_to_begin_before_it_may() {
                 mtime_ms: 1,
                 identity: None,
                 born: None,
+                born_uncertain: false,
             },
             lookalike: false,
             emptied: false,

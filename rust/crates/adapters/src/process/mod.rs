@@ -21,7 +21,8 @@ pub use node_program::permission_args;
 pub use orphan_workers::{OrphanWorkers, RunningOrphans};
 pub use parent_transport::{ParentTransport, connect_to_parent, connect_to_parent_with};
 pub use partial_files::{
-    PartialFilePlace, RemovedPartials, partial_file_places, remove_partial_files,
+    MAX_SEARCHED_ENTRIES, PartialFilePlace, RemovedPartials, partial_file_places,
+    remove_exact_partial_files, remove_partial_files,
 };
 pub use process_launcher::ChildProcessLauncher;
 pub use worker_pool::{

@@ -14,6 +14,19 @@ pub struct ItemMark {
     pub identity: Option<String>,
     /// `Entry::born`, where it is known.
     pub born: Option<String>,
+    /// `Entry::born_uncertain`.
+    pub born_uncertain: bool,
+}
+
+/// What the creation times of a marked item and an entry of the same filesystem say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BornMatch {
+    /// One is missing.
+    Unknown,
+    Same,
+    /// They differ, but may both be change times, and then the same item changed.
+    Unsure,
+    Other,
 }
 
 /// What a job recorded durably before it began a step, so a resumed job can tell a step it did from
@@ -109,6 +122,7 @@ impl ItemMark {
             mtime_ms: entry.mtime_ms,
             identity: entry.identity.clone(),
             born: entry.born.clone(),
+            born_uncertain: entry.born_uncertain,
         }
     }
 
@@ -126,13 +140,44 @@ impl ItemMark {
                     && entry.mtime_ms.abs_diff(self.mtime_ms) <= TIME_TOLERANCE_MS)
     }
 
+    /// Whether `entry` is certainly the marked item, changed or not. Ask this, not whether it is
+    /// another one, before something is given up for it: a filesystem gives the number of a deleted
+    /// file to the next one.
+    pub fn is_marked_item(&self, entry: &Entry) -> bool {
+        !self.has_other_number(entry) && self.compare_born(entry) == BornMatch::Same
+    }
+
+    /// Whether something shows that `entry` is another item than the marked one, certain or not.
+    pub fn may_be_other_item(&self, entry: &Entry) -> bool {
+        let differs = matches!(
+            self.compare_born(entry),
+            BornMatch::Other | BornMatch::Unsure
+        );
+        differs || self.has_other_number(entry)
+    }
+
     fn has_identity_of(&self, entry: &Entry) -> bool {
         self.identity.is_some() && self.identity == entry.identity
     }
 
-    /// Whether both creation times are known and equal, or `None` when one is not known.
-    fn born_with(&self, entry: &Entry) -> Option<bool> {
-        Some(self.born.as_ref()? == entry.born.as_ref()?)
+    fn has_other_number(&self, entry: &Entry) -> bool {
+        self.identity.is_some() && entry.identity.is_some() && self.identity != entry.identity
+    }
+
+    /// Whether `entry` is certainly another item that got the file number of the marked one.
+    fn has_reused_number(&self, entry: &Entry) -> bool {
+        self.has_identity_of(entry) && self.compare_born(entry) == BornMatch::Other
+    }
+
+    /// A single certain creation time shows that the filesystem keeps them, so the other is one too,
+    /// uncertain or not.
+    fn compare_born(&self, entry: &Entry) -> BornMatch {
+        match (&self.born, &entry.born) {
+            (Some(marked), Some(now)) if marked == now => BornMatch::Same,
+            (Some(_), Some(_)) if self.born_uncertain && entry.born_uncertain => BornMatch::Unsure,
+            (Some(_), Some(_)) => BornMatch::Other,
+            _ => BornMatch::Unknown,
+        }
     }
 }
 
@@ -165,10 +210,9 @@ impl StepIntent {
         if self.was_renamed(target, source) {
             return true;
         }
-        // Certainly another item, which got the file number of the marked one.
-        let reused_number =
-            self.source.has_identity_of(target) && self.source.born_with(target) == Some(false);
-        !reused_number && (!self.lookalike || self.copied) && self.source.looks_like(target)
+        !self.source.has_reused_number(target)
+            && (!self.lookalike || self.copied)
+            && self.source.looks_like(target)
     }
 
     /// Whether the item itself is at the target. A later step may have put another item under the
@@ -182,9 +226,30 @@ impl StepIntent {
         });
         self.source.has_identity_of(target)
             && left
-            && self
-                .source
-                .born_with(target)
-                .unwrap_or_else(|| self.source.is_unchanged(target))
+            && match self.source.compare_born(target) {
+                BornMatch::Same => true,
+                BornMatch::Other => false,
+                BornMatch::Unknown | BornMatch::Unsure => self.source.is_unchanged(target),
+            }
     }
+}
+
+/// Whether a file or link still looks like the item it was copied from: kind, size and time, for a
+/// link its target. An edit that keeps the size and the time does not show.
+pub fn looks_copied(source: &Entry, copy: &Entry) -> bool {
+    let is_link = |entry: &Entry| entry.kind == EntryKind::Symlink;
+    if is_link(source) && is_link(copy) {
+        let target = |entry: &Entry| entry.symlink.as_ref().and_then(|link| link.target.clone());
+        let wanted = target(source);
+        return wanted.is_none() || target(copy) == wanted;
+    }
+    ItemMark::of(source).looks_like(copy)
+}
+
+/// Whether two lookups of one path found the same item, unchanged. A new item can get the number,
+/// size and time of the one it replaced, but not its creation time (where that is known).
+pub fn is_same_item(before: &Entry, now: &Entry) -> bool {
+    ItemMark::of(before).is_unchanged(now)
+        && before.identity == now.identity
+        && before.born == now.born
 }

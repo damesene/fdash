@@ -106,6 +106,7 @@ fn stores_what_a_stopping_worker_still_records_in_order_and_answers_it() {
                 mtime_ms: 1,
                 identity: None,
                 born: None,
+                born_uncertain: false,
             },
             lookalike: true,
             emptied: false,

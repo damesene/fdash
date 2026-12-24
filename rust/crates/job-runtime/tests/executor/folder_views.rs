@@ -189,7 +189,7 @@ fn keeps_the_source_of_a_resumed_move_that_finds_it_at_the_target() {
             }
         }
         let options = RunOptions {
-            recorded,
+            recorded: Some(recorded),
             policy: ConflictPolicy::Overwrite,
             ..RunOptions::default()
         };

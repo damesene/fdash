@@ -2,7 +2,7 @@
 
 use fdash_domain::{DomainError, Entry, EntryName, IntendedStep, StepIntent, StepRef, VfsPath};
 
-use super::execution_state::{ExecutionState, StepPaths};
+use super::execution_state::{ExecutionState, SkipReason, StepPaths};
 use super::folder_markers::FolderMarker;
 use super::into_itself::{TargetFolders, TransferMode};
 use super::step_window::Tally;
@@ -73,12 +73,13 @@ impl Transfer<'_, '_> {
         item: &Item,
         target: &VfsPath,
         counted: Option<&Entry>,
+        reason: SkipReason,
     ) -> Result<(), DomainError> {
         let started = self
             .state
             .start_step(self.index, &item.step_ref, Some(&item.from), None);
         let paths = StepPaths::between(&item.from, target);
-        self.state.skip_step(&started, paths);
+        self.state.skip_step(&started, paths, reason);
         if let Some(entry) = counted {
             self.state.progress.add_items(1);
             self.state.progress.add_bytes(entry.size.unwrap_or(0));

@@ -56,6 +56,7 @@ impl PluginMountProvider {
             child_count: info.child_count.filter(|_| is_directory),
             identity: None,
             born: None,
+            born_uncertain: false,
         }
     }
 
@@ -126,6 +127,7 @@ impl VfsProvider for PluginMountProvider {
             child_count: None,
             identity: None,
             born: None,
+            born_uncertain: false,
         })
     }
 

@@ -14,23 +14,20 @@ pub(crate) struct KillCase {
     pub(crate) answer: Option<ConflictResolution>,
     /// Of both roots; real folders are what they are.
     pub(crate) case_sensitive: bool,
-    /// A retry leaves out the delete of an item that an earlier step had yet to bring.
-    pub(crate) retry_keeps: Option<&'static str>,
 }
 
 impl KillCase {
-    fn new(name: &'static str, operations: Vec<Operation>) -> Self {
+    pub(crate) fn new(name: &'static str, operations: Vec<Operation>) -> Self {
         Self {
             name,
             operations,
             policy: ConflictPolicy::Ask,
             answer: None,
             case_sensitive: true,
-            retry_keeps: None,
         }
     }
 
-    fn with(self, policy: ConflictPolicy) -> Self {
+    pub(crate) fn with(self, policy: ConflictPolicy) -> Self {
         Self { policy, ..self }
     }
 }
@@ -76,7 +73,7 @@ fn overwriting_cases() -> Vec<KillCase> {
     cases.map(overwriting).into()
 }
 
-fn other_cases() -> [KillCase; 8] {
+fn other_cases() -> [KillCase; 11] {
     [
         KillCase::new(
             "a folder name taken over by another folder",
@@ -95,17 +92,14 @@ fn other_cases() -> [KillCase; 8] {
                 delete("/backup/full"),
             ],
         ),
-        KillCase {
-            retry_keeps: Some("/media/other/x"),
-            ..KillCase::new(
-                "a moved file deleted at its new place",
-                vec![
-                    mv("/media/one", "/media/other/x"),
-                    delete("/media/other/x"),
-                    delete("/media/Docs"),
-                ],
-            )
-        },
+        KillCase::new(
+            "a moved file deleted at its new place",
+            vec![
+                mv("/media/one", "/media/other/x"),
+                delete("/media/other/x"),
+                delete("/media/Docs"),
+            ],
+        ),
         KillCase::new(
             "a folder moved across devices",
             vec![
@@ -136,6 +130,29 @@ fn other_cases() -> [KillCase; 8] {
                 ],
             )
         },
+        KillCase::new(
+            "a folder renamed after a file moved into it across devices",
+            vec![
+                mv("/media/one", "/backup/full/one"),
+                rename("/backup/full", "done"),
+            ],
+        ),
+        KillCase::new(
+            "a folder renamed after a file moved out of it across devices",
+            vec![
+                mv("/media/Docs/a.txt", "/backup/new.txt"),
+                rename("/media/Docs", "Papers"),
+            ],
+        ),
+        KillCase::new(
+            "a folder renamed after a copy into it and a rename in it",
+            vec![
+                copy("/backup/a.txt", "/media/other/x"),
+                mv("/media/one", "/media/other/one"),
+                rename("/media/other", "all"),
+                copy("/media/two", "/media/all/two"),
+            ],
+        ),
         KillCase {
             case_sensitive: false,
             ..KillCase::new(

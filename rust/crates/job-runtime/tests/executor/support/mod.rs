@@ -2,6 +2,7 @@
 
 mod env;
 mod hooked_roots;
+mod how;
 mod kill_cases;
 mod killable_job;
 mod local_env;
@@ -12,6 +13,7 @@ mod tree;
 
 pub(crate) use env::Env;
 pub(crate) use hooked_roots::{Call, HookedRoots, Moment, When};
+pub(crate) use how::{How, kept, succeeded};
 pub(crate) use kill_cases::{KillCase, kill_cases, seed_kill_files};
 pub(crate) use killable_job::{Kill, KillableJob, Retry, kills_of};
 pub(crate) use local_env::LocalEnv;
