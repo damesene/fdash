@@ -695,7 +695,7 @@ world plugin {
 }
 ```
 
-**Building with Rust** (`wit-bindgen` 0.49, the target `wasm32-unknown-unknown`, `wasm-tools`):
+**Building with Rust** (`wit-bindgen` 0.64.1, the target `wasm32-unknown-unknown`, `wasm-tools`):
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -719,8 +719,10 @@ The template's `npm run package` packs it like any file under `dist/`.
 - WIT types as the bindings of its language. `json` values are JSON text (parse and serialise them
   yourself), 64-bit integers are integers (fdash refuses values above 2^53 on the wire), paths are
   the flat `vfs-path` with `path-segment` names, never OS paths.
-- Host calls are ordinary synchronous calls; fdash suspends the component while the core answers
-  (JSPI). Bytes come through `bytes.read` and `bytes.write` on stream ids, as for JavaScript.
+- Functions are asynchronous (`async func` in the WIT, `async fn` and `.await` in Rust): the ones you
+  export, and every host call with a result. Work that goes on after the answer, such as the bytes of
+  `vfs.read`, is a task of its own (`wit_bindgen::spawn_local`, feature `async-spawn`). Bytes come
+  through `bytes.read` and `bytes.write` on stream ids, as for JavaScript.
 - Expected failures are the `err` case of a result: return `plugin-error { code, message, details }`
   and fdash shows the message; a failed host call returns its `plugin-error`.
 - No WASI: build for `wasm32-unknown-unknown`. A component importing anything outside
@@ -729,8 +731,8 @@ The template's `npm run package` packs it like any file under `dist/`.
 
 **Limits and differences:**
 
-- One call at a time per component instance; further calls wait (a JavaScript plugin may overlap
-  calls).
+- Calls overlap wherever they wait, as in a JavaScript plugin: between reading a stored value and
+  writing it back another call may run. Code that does not wait runs alone, and holds up the others.
 - A trap (a Rust panic, `unreachable`, out-of-bounds memory) ends the plugin process: fdash counts
   it as a crash, restarts the host after a backoff and disables the plugin after repeated crashes,
   and a task fails with reason `crashed`. Return errors instead of panicking.

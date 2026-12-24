@@ -11,9 +11,10 @@ import { type CoreModule, webAssembly } from "./webassembly.ts";
  *
  * The component's bindings are generated in this process from its bytes (jco's generator, see
  * `bindgen.ts`), its glue is imported as a module and its core modules are compiled; `create`
- * instantiates it with the host imports. Host imports are asynchronous and component exports are
- * synchronous, so the glue runs them with JSPI: a component call suspends while a host request is
- * pending. jco runs one export of an instance at a time; later calls wait for it.
+ * instantiates it with the host imports. The functions of the WIT are `async func` (ADR-0042): the
+ * calls of an instance run side by side, each giving way to the others while a host request is
+ * pending. A component built from the WIT before that has synchronous functions; the glue runs those
+ * with JSPI, one export at a time.
  */
 
 const PACKAGE = pluginRuntime.PLUGIN_RUNTIME_PACKAGE;

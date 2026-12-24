@@ -232,12 +232,12 @@ class Parser {
     }
     const name = this.name();
     this.expect(":");
-    if (this.isKeyword("async")) this.fail("async functions are outside the conventions (ADR-0023)");
+    const async = this.accept("async");
     this.expect("func");
     const params = this.list("(", ")", () => this.field());
     const result = this.accept("->") ? this.type() : null;
     this.expect(";");
-    return { kind: "func", name, docs, line, params, result };
+    return { kind: "func", name, docs, line, async, params, result };
   }
 
   variantCase(): AstCase {

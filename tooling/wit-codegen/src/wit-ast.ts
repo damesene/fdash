@@ -29,6 +29,7 @@ export type AstItem =
   | (Documented & { readonly kind: "variant"; readonly cases: readonly AstCase[] })
   | (Documented & {
       readonly kind: "func";
+      readonly async: boolean;
       readonly params: readonly AstField[];
       readonly result: AstType | null;
     });
