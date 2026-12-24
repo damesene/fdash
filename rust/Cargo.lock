@@ -523,6 +523,7 @@ dependencies = [
  "fdash-os",
  "sha2",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]

@@ -79,7 +79,7 @@ pub use partial_file::{
     is_partial_file_for, is_partial_location_allowed, is_upload_temp_file_name, partial_file_name,
     upload_temp_file_name,
 };
-pub use path_key::{path_contains, path_key};
+pub use path_key::{loose_name_key, path_contains, path_key};
 pub use path_text::{decode_segment, encode_segment};
 pub use plan::{Plan, PlanOrigin};
 pub use plan_builder::{

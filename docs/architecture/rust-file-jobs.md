@@ -1,0 +1,38 @@
+# Files and job workers of the Rust core
+
+Part of the [architecture overview](../architecture.md). The Rust core (ADR-0040,
+[plan](../progress/rust-plan.md)) follows the same rules as Node ([file jobs](file-jobs.md)); this page
+says where they are and what differs.
+
+- **`fdash-os`, `src/fs/`** has the calls of the system, the same types for Linux and Windows. A `Root` is
+  opened by path; from there a `Folder` is reached by names (`openat2` with `RESOLVE_BENEATH`, on Windows
+  calls relative to an open folder), and its items by their own name, never through a link.
+- **`fdash-adapters`, `src/vfs/`** has `LocalVfs`, a root that blocks. The server uses it through
+  `PooledVfs` (at most 16 calls of a root at once, each on a thread), a job directly.
+- **`fdash-job-runtime`, `src/executor/`** runs a plan. `remaining_of` (`resumed_step.rs`) is the one place that
+  decides what is left of a step an earlier attempt began, `ended_before` (`earlier_attempts.rs`) the one
+  that accepts a step as ended.
+- **`fdash-job-runtime`, `src/worker_runtime/`** has the threads of a worker: one reads the link, one runs the
+  job, one sends heartbeats.
+
+## Open folders instead of paths
+
+Node checks a path again after a change, because a folder on the way could have been replaced by a link
+meanwhile. Rust keeps the folder open for the whole call and works in it, so that cannot happen, and those
+checks are gone. For the same reason a file that is replaced while it is read is read to its end as it was.
+
+No call holds a folder open for the next one: a disk mounted meanwhile is used at once. `remove_tree` keeps at
+most 32 folders open and knows the others again by their device and inode, so a deep tree does not need
+as many open files as it has levels.
+
+## A disk that hangs or sleeps
+
+A job's file calls block its thread, not the heartbeat. `FileCallWatch` marks where each call begins and ends;
+the heartbeat stops when it finds one call still running that ran at its last look, and the supervisor then
+kills the worker as in Node. The call that may have to wake a disk (`AwakeDisk`, the same rule as in Node) is
+not marked. Of a large file only the first 256 KiB are.
+
+## Limits
+
+The job's thread has a stack of 64 MiB, because the executor goes down a tree by recursion.
+`raise_open_file_limit` lets a process open as many files as the system allows, which Node does itself.
