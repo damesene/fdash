@@ -87,6 +87,7 @@ export type {
 } from "./vfs-provider.ts";
 export type {
   DownloadLaunch,
+  OrphanCleanup,
   PlanPlugin,
   PlanPluginsLaunch,
   PluginTaskLaunch,

@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { type Kill, type KillableEnv, KillableJob, treeOf } from "./killed-plan.ts";
+import { filesOf, type Kill, type KillableEnv, KillableJob } from "./killed-plan.ts";
 import type { KillCase } from "./killed-plan-cases.ts";
 
 type Tree = Record<string, string>;
@@ -13,20 +13,20 @@ type Tree = Record<string, string>;
  */
 export async function expectRetried(
   env: KillableEnv,
-  { operations, retryKeeps, caseSensitive: _, ...options }: KillCase,
+  { operations, caseSensitive: _, ...options }: KillCase,
   expected: Tree,
   kill: Kill,
   again?: Kill,
 ): Promise<boolean> {
-  const before = await treeOf(env.all);
+  const before = await filesOf(env);
   const job = new KillableJob(env, [...operations], options);
   await job.run(kill);
   let skipped = 0;
   for (const next of again === undefined ? [undefined] : [again, undefined]) {
-    const left = await treeOf(env.all);
+    const left = await filesOf(env);
     const retry = await job.retry();
     if (retry === "refused") {
-      expect([kill, again, await treeOf(env.all)]).toEqual([kill, again, left]);
+      expect([kill, again, await filesOf(env)]).toEqual([kill, again, left]);
       return false;
     }
     if (retry === "nothingLeft") break;
@@ -36,7 +36,7 @@ export async function expectRetried(
     skipped = outcome?.result.itemsSkipped ?? 0;
     break;
   }
-  const { [retryKeeps ?? ""]: _kept, ...tree } = await treeOf(env.all);
+  const tree = await filesOf(env);
   if (options.policy !== "rename" && options.answer === undefined) {
     expect([kill, again, tree]).toEqual([kill, again, expected]);
     return true;

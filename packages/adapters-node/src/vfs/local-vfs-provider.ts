@@ -319,11 +319,10 @@ export class LocalVfsProvider implements VfsProvider, MutationHost {
 
 function withIdentity(entry: Entry, stats: BigIntStats): Entry {
   const identity = identityOf(stats);
-  const born = bornOf(stats);
   return {
     ...entry,
     ...(identity === undefined ? {} : { identity }),
-    ...(born === undefined ? {} : { born }),
+    ...bornOf(stats),
   };
 }
 

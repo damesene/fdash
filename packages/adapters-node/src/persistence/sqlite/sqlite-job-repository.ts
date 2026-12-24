@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import type {
   JobListFilter,
   JobLogEntry,
@@ -20,6 +21,7 @@ import {
   type RecordedStep,
   type Result,
 } from "@fdash-app/domain";
+import { copyStepsPart } from "./copied-steps.ts";
 import { decodeColumn, encodeColumn, REPORT_FORMAT } from "./job-codec.ts";
 import {
   decodeRow,
@@ -30,10 +32,11 @@ import {
   recordedStepFromRow,
   stepFromRow,
 } from "./job-row.ts";
-import { forgetLeftFiles, readLeftFiles, saveLeftFiles } from "./left-files.ts";
+import * as leftFiles from "./left-files.ts";
 import { migrate, RECORDED_STEP_SQL } from "./migrations.ts";
 import type { SqliteDatabase } from "./sqlite-database.ts";
 import { intentToColumn } from "./step-intent-codec.ts";
+import { SAVE_INTENT_SQL, SAVE_STEP_SQL } from "./step-sql.ts";
 
 /** Log lines kept per job; older lines are dropped. */
 export const MAX_LOG_LINES_PER_JOB = 1000;
@@ -138,14 +141,7 @@ export class SqliteJobRepository implements JobRepository {
 
   async saveSteps(jobId: JobId, steps: readonly JobStep[]): Promise<Result<void, DomainError>> {
     return this.#run(() => {
-      const insert = this.#db.connection.prepare(
-        `INSERT INTO job_steps (job_id, seq, ref, operation_index, source, target, status, bytes, error_code)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (job_id, ref) DO UPDATE SET seq = excluded.seq, source = excluded.source,
-           target = excluded.target, status = excluded.status, bytes = excluded.bytes,
-           error_code = excluded.error_code,
-           intent_json = CASE excluded.status WHEN 'failed' THEN intent_json ELSE NULL END`,
-      );
+      const insert = this.#db.connection.prepare(SAVE_STEP_SQL);
       this.#db.transaction(() => {
         for (const step of steps) {
           insert.run(
@@ -166,13 +162,7 @@ export class SqliteJobRepository implements JobRepository {
 
   async saveIntents(jobId: JobId, steps: readonly IntendedStep[]): Promise<Result<void, DomainError>> {
     return this.#run(() => {
-      const insert = this.#db.connection.prepare(
-        `INSERT INTO job_steps (job_id, seq, ref, operation_index, source, target, status, bytes, intent_json)
-         VALUES (?, 0, ?, ?, ?, ?, 'started', 0, ?)
-         ON CONFLICT (job_id, ref) DO UPDATE SET seq = 0, source = excluded.source,
-           target = excluded.target, status = 'started', bytes = 0, error_code = NULL,
-           intent_json = excluded.intent_json`,
-      );
+      const insert = this.#db.connection.prepare(SAVE_INTENT_SQL);
       this.#db.transaction(() => {
         for (const step of steps) {
           insert.run(
@@ -203,6 +193,7 @@ export class SqliteJobRepository implements JobRepository {
         .prepare(
           `SELECT ref, status, target, intent_json FROM job_steps
            WHERE job_id = ? AND ${RECORDED_STEP_SQL} AND ref > ?
+             ${page.wholeOperations === true ? "AND ref = operation_index || ':'" : ""}
            ORDER BY ref LIMIT ?`,
         )
         .all(jobId, page.after ?? "", limit + 1),
@@ -210,6 +201,19 @@ export class SqliteJobRepository implements JobRepository {
     if (!rows.ok) return rows;
     const steps: RecordedStep[] = rows.value.slice(0, limit).map(recordedStepFromRow);
     return ok({ steps, more: rows.value.length > limit });
+  }
+
+  /** Each part is one transaction of a few dozen milliseconds; other requests run between them. */
+  async copyRecordedSteps(from: JobId, to: JobId): Promise<Result<void, DomainError>> {
+    let after: string | undefined = "";
+    while (after !== undefined) {
+      const start: string = after;
+      const copied = this.#query(() => copyStepsPart(this.#db, from, to, start));
+      if (!copied.ok) return copied;
+      after = copied.value;
+      await setImmediate();
+    }
+    return ok();
   }
 
   /** Ended steps of a job in order (for the job details view and tests). */
@@ -285,15 +289,27 @@ export class SqliteJobRepository implements JobRepository {
   }
 
   async saveLeftFiles(left: LeftFiles): Promise<Result<void, DomainError>> {
-    return this.#run(() => saveLeftFiles(this.#db, left));
+    return this.#run(() => leftFiles.saveLeftFiles(this.#db, left));
   }
 
   async leftFiles(): Promise<Result<readonly LeftFiles[], DomainError>> {
-    return this.#query(() => readLeftFiles(this.#db));
+    return this.#query(() => leftFiles.readLeftFiles(this.#db));
   }
 
   async forgetLeftFiles(jobIds: readonly JobId[]): Promise<Result<void, DomainError>> {
-    return this.#run(() => forgetLeftFiles(this.#db, jobIds));
+    return this.#run(() => leftFiles.forgetLeftFiles(this.#db, jobIds));
+  }
+
+  async markUnsearched(jobIds: readonly JobId[]): Promise<Result<void, DomainError>> {
+    return this.#run(() => leftFiles.markUnsearched(this.#db, jobIds));
+  }
+
+  async unsearchedJobs(): Promise<Result<readonly JobId[], DomainError>> {
+    return this.#query(() => leftFiles.readUnsearched(this.#db));
+  }
+
+  async clearUnsearched(jobIds: readonly JobId[]): Promise<Result<void, DomainError>> {
+    return this.#run(() => leftFiles.clearUnsearched(this.#db, jobIds));
   }
 
   async delete(id: JobId): Promise<Result<void, DomainError>> {

@@ -1,5 +1,5 @@
 import type { Entry, EntryKind } from "./entry.ts";
-import type { StepRef } from "./job-step.ts";
+import type { JobStep, StepRef } from "./job-step.ts";
 import type { VfsPath } from "./vfs-path.ts";
 
 /** What an item looked like at one moment, enough to recognise it later at another path. */
@@ -11,6 +11,8 @@ export interface ItemMark {
   readonly identity?: string;
   /** `Entry.born`, where it is known. */
   readonly born?: string;
+  /** `Entry.bornUncertain`. */
+  readonly bornUncertain?: true;
 }
 
 /**
@@ -48,13 +50,36 @@ export interface IntendedStep {
   readonly intent: StepIntent;
 }
 
-/** What earlier attempts of a job recorded about one step. */
+/**
+ * What earlier attempts of a job recorded about one step. Of a step that is done: `target`, where its
+ * result went (a delete has none), and `intent`, only when the step had no source item its result
+ * could be compared with (an output of a plugin, a written file).
+ */
 export type RecordedOutcome =
-  | { readonly status: "done" }
+  | { readonly status: "done"; readonly target?: VfsPath; readonly intent?: StepIntent }
   | { readonly status: "skipped" }
   | { readonly status: "started"; readonly target: VfsPath; readonly intent: StepIntent };
 
 export type RecordedStep = { readonly ref: StepRef } & RecordedOutcome;
+
+/**
+ * What stays recorded of a step that ended, `begun` as it was recorded before; `undefined` when
+ * nothing does. A failed step counts as begun, because it may have changed something.
+ */
+export function endedOutcome(step: JobStep, begun: StepIntent | undefined): RecordedOutcome | undefined {
+  const { status, source, target } = step;
+  if (status === "skipped") return { status };
+  if (status === "failed") {
+    return begun === undefined || target === undefined
+      ? undefined
+      : { status: "started", target, intent: begun };
+  }
+  return {
+    status,
+    ...(target === undefined ? {} : { target }),
+    ...(source !== undefined || begun === undefined ? {} : { intent: begun }),
+  };
+}
 
 /**
  * Modification times are equal within this: FAT keeps two seconds, and setting a time through
@@ -69,6 +94,7 @@ export function itemMark(entry: Entry): ItemMark {
     mtimeMs: entry.mtimeMs,
     ...(entry.identity === undefined ? {} : { identity: entry.identity }),
     ...(entry.born === undefined ? {} : { born: entry.born }),
+    ...(entry.bornUncertain === undefined ? {} : { bornUncertain: entry.bornUncertain }),
   };
 }
 
@@ -113,20 +139,56 @@ export function wasRenamed(intent: StepIntent, target: Entry, source: Entry | un
   if (identity === undefined || identity !== target.identity) return false;
   const left = source === undefined || (source.identity !== undefined && source.identity !== identity);
   if (!left) return false;
-  const { born } = intent.source;
-  return born === undefined || target.born === undefined
-    ? isUnchanged(intent.source, target)
-    : born === target.born;
+  const born = compareBorn(intent.source, target);
+  return born === "same" || (born !== "other" && isUnchanged(intent.source, target));
+}
+
+/**
+ * Whether a file or link still looks like the item it was copied from: kind, size and time, for a
+ * link its target. An edit that keeps the size and the time does not show.
+ */
+export function looksCopied(source: Entry, copy: Entry): boolean {
+  const target = source.symlink?.target;
+  if (source.kind === "symlink" && copy.kind === "symlink") {
+    return target === undefined || copy.symlink?.target?.equals(target) === true;
+  }
+  return looksLike(itemMark(source), copy);
+}
+
+/**
+ * The creation times of the marked item and `entry`, both of one filesystem. A single certain one shows
+ * that it keeps creation times, so the other is one too, uncertain or not. `unsure`: they differ, but
+ * may both be change times, and then the same item changed. `unknown`: one is missing.
+ */
+function compareBorn(mark: ItemMark, entry: Entry): "same" | "other" | "unsure" | "unknown" {
+  if (mark.born === undefined || entry.born === undefined) return "unknown";
+  if (mark.born === entry.born) return "same";
+  return mark.bornUncertain === true && entry.bornUncertain === true ? "unsure" : "other";
+}
+
+function hasOtherNumber({ identity }: ItemMark, entry: Entry): boolean {
+  return identity !== undefined && entry.identity !== undefined && identity !== entry.identity;
+}
+
+/**
+ * Whether `entry` is certainly the marked item, changed or not. Ask this, not whether it is another
+ * one, before something is given up for it: a filesystem gives the number of a deleted file to the
+ * next one.
+ */
+export function isMarkedItem(mark: ItemMark, entry: Entry): boolean {
+  return !hasOtherNumber(mark, entry) && compareBorn(mark, entry) === "same";
+}
+
+/** Whether something shows that `entry` is another item than the marked one, certain or not. */
+export function mayBeOtherItem(mark: ItemMark, entry: Entry): boolean {
+  const born = compareBorn(mark, entry);
+  return hasOtherNumber(mark, entry) || born === "other" || born === "unsure";
 }
 
 /** Whether `entry` is certainly another item that got the file number of the marked one. */
-function hasReusedNumber({ identity, born }: ItemMark, entry: Entry): boolean {
+function hasReusedNumber(mark: ItemMark, entry: Entry): boolean {
   return (
-    identity !== undefined &&
-    identity === entry.identity &&
-    born !== undefined &&
-    entry.born !== undefined &&
-    born !== entry.born
+    mark.identity !== undefined && mark.identity === entry.identity && compareBorn(mark, entry) === "other"
   );
 }
 
@@ -136,6 +198,14 @@ function hasReusedNumber({ identity, born }: ItemMark, entry: Entry): boolean {
  */
 export function isUnchanged(mark: ItemMark, entry: Entry): boolean {
   return entry.kind === mark.kind && entry.size === mark.size && entry.mtimeMs === mark.mtimeMs;
+}
+
+/**
+ * Whether two lookups of one path found the same item, unchanged. A new item can get the number, size
+ * and time of the one it replaced, but not its creation time (where that is known).
+ */
+export function isSameItem(before: Entry, now: Entry): boolean {
+  return isUnchanged(itemMark(before), now) && before.identity === now.identity && before.born === now.born;
 }
 
 /** Same kind, size and time; a link is made anew when it is copied, so its time says nothing. */

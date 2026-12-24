@@ -1,4 +1,4 @@
-import type { Job, JobStep } from "@fdash-app/domain";
+import type { Job, JobId, JobStep, VfsPath } from "@fdash-app/domain";
 import type { JobQuestion } from "../jobs.ts";
 import type { PluginTaskSupport } from "../plugins/plugin-tasks.ts";
 import type { Clock } from "../ports/clock.ts";
@@ -23,6 +23,10 @@ export interface RunningJob {
    * when the worker has ended. Its other events no longer matter.
    */
   lastSteps?: JobStep[];
+  /** Temporary files its worker left when it ended for the restart. */
+  leftFiles?: readonly VfsPath[];
+  /** While it is stopped for a restart: the steps being stored, one report after the other. */
+  storing?: Promise<void>;
 }
 
 export interface WorkerEventDeps {
@@ -107,6 +111,17 @@ export async function applyWorkerEvent(
   }
 }
 
+/** Keeps the temporary files an ended worker left, so the next start removes them. */
+export async function rememberLeftFiles(
+  jobId: JobId,
+  files: readonly VfsPath[] | undefined,
+  { jobs, logger }: Pick<WorkerEventDeps, "jobs" | "logger">,
+): Promise<void> {
+  if (files === undefined) return;
+  const saved = await jobs.saveLeftFiles({ jobId, files });
+  if (!saved.ok) logger.error("Cannot record left files", { jobId, error: saved.error });
+}
+
 /**
  * Settles a job whose worker exited: the outcome follows from its result and the exit, and a
  * plugin task's output is completed by its plugin first. Answers the job as it ended (`undefined`
@@ -119,10 +134,7 @@ export async function finishRunningJob(
   saver: JobSaver,
 ): Promise<Job | undefined> {
   const { job, result } = running;
-  if (exit.leftFiles !== undefined) {
-    const saved = await deps.jobs.saveLeftFiles({ jobId: job.id, files: exit.leftFiles });
-    if (!saved.ok) deps.logger.error("Cannot record left files", { jobId: job.id, error: saved.error });
-  }
+  await rememberLeftFiles(job.id, exit.leftFiles, deps);
   const outcome = outcomeOf(job, result, exit);
   const output = result?.pluginOutput;
   if (outcome.to === "succeeded" && output !== undefined && deps.pluginTasks !== undefined) {

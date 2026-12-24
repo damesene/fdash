@@ -1,6 +1,7 @@
 import type {
   LeftFiles,
   ManagedProcess,
+  OrphanCleanup,
   WorkerEvent,
   WorkerHandle,
   WorkerPool,
@@ -18,6 +19,7 @@ import {
   operationSources,
   operationWrites,
   type Result,
+  type VfsPath,
 } from "@fdash-app/domain";
 import { runCleanupWorker } from "./cleanup-worker.ts";
 import { GatedWorker } from "./gated-worker.ts";
@@ -45,6 +47,15 @@ export function heartbeatIntervalFor(timeoutMs: number): number {
  */
 export const DEFAULT_CLEANUP_TIME_LIMIT_MS = 5 * 60_000;
 
+/** What a cleanup worker removes for one job: partial files it searches for, and known ones. */
+interface CleanupWork {
+  readonly jobId: JobId;
+  readonly places: readonly PartialFilePlace[];
+  readonly files: readonly VfsPath[];
+  /** No limit on the entries it looks at. */
+  readonly unbounded?: true;
+}
+
 /** Marks a worker's command line so orphans are found by job id, never by PID alone. */
 export const WORKER_JOB_ARG = "--fdash-job=";
 
@@ -59,8 +70,8 @@ export const WORKER_JOB_ARG = "--fdash-job=";
 export class ForkWorkerPool implements WorkerPool {
   readonly #options: ForkWorkerPoolOptions;
   readonly #leftovers: LeftoverWorkers;
-  /** The running startup cleanup worker and the jobs it cleans (P-8). */
-  #cleanup: { readonly jobIds: ReadonlySet<string>; readonly done: Promise<unknown> } | undefined;
+  /** Until when each job's old partial files are being removed after a start (P-8). */
+  readonly #cleanups = new Map<string, Promise<unknown>>();
 
   constructor(options: ForkWorkerPoolOptions) {
     this.#options = options;
@@ -134,10 +145,9 @@ export class ForkWorkerPool implements WorkerPool {
 
   /** What a job has to wait for before its worker may start; `undefined` when nothing. */
   #gate(jobId: JobId): Promise<unknown> | undefined {
-    const waits = [
-      this.#cleanup?.jobIds.has(jobId) === true ? this.#cleanup.done : undefined,
-      this.#leftovers.gone(jobId),
-    ].filter((wait) => wait !== undefined);
+    const waits = [this.#cleanups.get(jobId), this.#leftovers.gone(jobId)].filter(
+      (wait) => wait !== undefined,
+    );
     return waits.length === 0 ? undefined : Promise.all(waits);
   }
 
@@ -148,44 +158,55 @@ export class ForkWorkerPool implements WorkerPool {
    * resumed meanwhile starts its worker only after the cleanup worker ended, or after its time limit
    * passed (R-B1), and when its leftover worker is gone ({@link LeftoverWorkers}).
    */
-  async cleanupOrphans(jobs: readonly Job[]): Promise<void> {
-    if (jobs.length === 0) return;
+  async cleanupOrphans(jobs: readonly Job[]): Promise<OrphanCleanup> {
+    if (jobs.length === 0) return { searched: Promise.resolve(true) };
     const ids = new Set<string>(jobs.map((job) => job.id));
     await this.#leftovers.kill(ids);
-    const work = jobs
-      .map((job) => ({ jobId: job.id, places: partialFilePlaces(job) }))
-      .filter((entry) => entry.places.length > 0);
-    const done = this.#removePartials("cleanup", work);
-    if (done === undefined) return;
-    const cleanup = { jobIds: new Set<string>(work.map((entry) => entry.jobId)), done };
-    this.#cleanup = cleanup;
-    void done.then(() => {
-      if (this.#cleanup === cleanup) this.#cleanup = undefined;
-    });
+    return { searched: this.#removePartials("cleanup", searchOf(jobs)) ?? Promise.resolve(true) };
   }
 
-  /** In a worker of its own, so a disk that still hangs holds up no resumed job. */
-  async removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean> {
-    const work = left.map(({ jobId, files }) => ({
-      jobId,
-      places: files.flatMap((file) => {
-        const dir = file.parent();
-        return dir === undefined ? [] : [{ dir, deep: false }];
+  /** One worker for all jobs that use the same roots, so a disk that hangs stops no other search. */
+  async searchAgain(jobs: readonly Job[]): Promise<readonly JobId[]> {
+    const groups = new Map<string, CleanupWork[]>();
+    for (const { jobId, places, files } of searchOf(jobs)) {
+      const reachable = places.filter(({ dir }) => this.#options.describeRoot(dir.rootId) !== undefined);
+      const roots = [...new Set(reachable.map(({ dir }) => dir.rootId))].sort().join("/");
+      const work: CleanupWork = { jobId, places: reachable, files, unbounded: true };
+      groups.set(roots, [...(groups.get(roots) ?? []), work]);
+    }
+    const unfinished = new Set<JobId>();
+    await Promise.all(
+      [...groups.values()].map(async (work, index) => {
+        if ((await this.#removePartials(`cleanup-again-${index}`, work)) === false)
+          for (const { jobId } of work) unfinished.add(jobId);
       }),
-    }));
-    return (await this.#removePartials("cleanup-left", work)) ?? false;
+    );
+    return jobs.map(({ id }) => id).filter((id) => !unfinished.has(id));
+  }
+
+  /** In a worker of its own, so a disk that still hangs holds up no other resumed job. */
+  async removeLeftFiles(left: readonly LeftFiles[]): Promise<boolean> {
+    const configured = (file: VfsPath) => this.#options.describeRoot(file.rootId) !== undefined;
+    const unreachable = left.flatMap(({ files }) => files.filter((file) => !configured(file)));
+    if (unreachable.length > 0) {
+      this.#options.logger.warn("Temporary files stay in roots that are no longer configured", {
+        files: unreachable.map(String),
+      });
+    }
+    const work = left
+      .map(({ jobId, files }) => ({ jobId, places: [], files: files.filter(configured) }))
+      .filter(({ files }) => files.length > 0);
+    return (await this.#removePartials("cleanup-left", work)) ?? true;
   }
 
   /** Removes partial files in a cleanup worker; `undefined` when there is nothing it could reach. */
-  #removePartials(
-    name: string,
-    work: readonly { readonly jobId: JobId; readonly places: readonly PartialFilePlace[] }[],
-  ): Promise<boolean> | undefined {
-    const roots = [...new Set(work.flatMap((entry) => entry.places.map((place) => place.dir.rootId)))]
+  #removePartials(name: string, work: readonly CleanupWork[]): Promise<boolean> | undefined {
+    const paths = work.flatMap(({ places, files }) => [...places.map(({ dir }) => dir), ...files]);
+    const roots = [...new Set(paths.map((path) => path.rootId))]
       .map((rootId) => this.#options.describeRoot(rootId))
       .filter((root) => root !== undefined);
     if (roots.length === 0) return undefined;
-    return runCleanupWorker(
+    const done = runCleanupWorker(
       {
         ...this.#options,
         jobArg: WORKER_JOB_ARG,
@@ -199,14 +220,27 @@ export class ForkWorkerPool implements WorkerPool {
         jobs: work.map((entry) => ({
           jobId: entry.jobId,
           places: entry.places.map((place) => ({ dir: toPathDto(place.dir), deep: place.deep })),
+          files: entry.files.map(toPathDto),
+          ...(entry.unbounded === undefined ? {} : { unbounded: entry.unbounded }),
         })),
       },
     );
+    for (const { jobId } of work) this.#hold(jobId, done);
+    return done;
   }
 
-  /** Resolves when the startup cleanup worker has ended (for tests and orderly shutdown). */
+  /** The job starts no worker before `done`, which removes files of the names it would use. */
+  #hold(jobId: JobId, done: Promise<unknown>): void {
+    const all = Promise.all([this.#cleanups.get(jobId), done]);
+    this.#cleanups.set(jobId, all);
+    void all.then(() => {
+      if (this.#cleanups.get(jobId) === all) this.#cleanups.delete(jobId);
+    });
+  }
+
+  /** Resolves when the startup cleanup workers have ended (for tests and orderly shutdown). */
   async cleanupDone(): Promise<void> {
-    await this.#cleanup?.done;
+    await Promise.all(this.#cleanups.values());
   }
 
   #spawn(
@@ -242,6 +276,12 @@ export class ForkWorkerPool implements WorkerPool {
     supervised.begin();
     return ok(supervised);
   }
+}
+
+function searchOf(jobs: readonly Job[]): CleanupWork[] {
+  return jobs
+    .map((job) => ({ jobId: job.id, places: partialFilePlaces(job), files: [] }))
+    .filter(({ places }) => places.length > 0);
 }
 
 function rootIdsOf(job: Job): string[] {
