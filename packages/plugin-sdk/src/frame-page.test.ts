@@ -50,6 +50,7 @@ function fakeWindow() {
     let prevented = false;
     onKey({
       code,
+      key: "",
       ctrlKey: false,
       altKey: false,
       shiftKey: false,
@@ -193,6 +194,19 @@ describe("connect", () => {
       { type: "key", token: TOKEN, code: "Escape", ctrl: false, alt: false, shift: false, meta: false },
       { type: "key", token: TOKEN, code: "Tab", ctrl: true, alt: false, shift: false, meta: false },
       { type: "focus.leave", token: TOKEN },
+    ]);
+  });
+
+  it("forwards an app key pressed without a code (a macro key), with the code of its key", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent(INIT);
+    await connecting;
+    expect(page.key("", { key: "Escape" })).toBe(true);
+    expect(page.key("", { key: "a" })).toBe(false);
+    expect(page.key("", { key: "Shift", shiftKey: true })).toBe(false);
+    expect(page.sent.slice(1)).toEqual([
+      { type: "key", token: TOKEN, code: "Escape", ctrl: false, alt: false, shift: false, meta: false },
     ]);
   });
 

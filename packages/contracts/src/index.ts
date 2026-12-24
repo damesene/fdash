@@ -24,6 +24,7 @@ export * from "./plugins/frame-protocol.ts";
 export * from "./plugins/handshake.ts";
 export * from "./plugins/manifest.ts";
 export * from "./plugins/network-allowlist.ts";
+export * from "./plugins/physical-key.ts";
 export * from "./plugins/plugin-dto.ts";
 export type * from "./plugins/plugin-module.ts";
 export * from "./plugins/plugin-process.ts";

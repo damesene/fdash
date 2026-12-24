@@ -175,8 +175,13 @@ export class Viewers {
 
   /** A key pressed while the viewer's page has the focus (it starts with it). */
   async pressInPage(fileName: string, viewerTitle: string, key: string): Promise<void> {
-    await expect(this.frameElement(fileName, viewerTitle)).toBeFocused();
+    await this.expectPageFocused(fileName, viewerTitle);
     await this.#page.keyboard.press(key);
+  }
+
+  /** The viewer's page has the focus, so keys go to it. */
+  async expectPageFocused(fileName: string, viewerTitle: string): Promise<void> {
+    await expect(this.frameElement(fileName, viewerTitle)).toBeFocused();
   }
 
   /** The viewer's page was loaded from `origin` (the desktop app serves pages through `fdash:`). */

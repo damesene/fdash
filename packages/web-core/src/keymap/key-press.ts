@@ -38,10 +38,9 @@ export function keyPressAction(
 ): KeyPressAction {
   if (event.defaultPrevented || event.isComposing) return IGNORE;
   const chord = chordOf(event);
-  if (chord === null) return IGNORE;
-  const functionKey = /^F\d+$/.test(event.code);
+  const bound = chord === null ? undefined : keymap.commandFor(chord);
+  const functionKey = chord !== null && /(?:^|\+)F\d+$/.test(chord);
   if (event.focus === "dialog" || event.focus === "panel") {
-    const bound = keymap.commandFor(chord);
     if (
       event.focus === "panel" &&
       bound !== undefined &&
@@ -51,15 +50,14 @@ export function keyPressAction(
     }
     return functionKey && bound !== undefined ? { kind: "block" } : IGNORE;
   }
-  if (event.focus === "text" && !allowedInTextInput(chord)) return IGNORE;
+  if (event.focus === "text" && (chord === null || !allowedInTextInput(chord))) return IGNORE;
   const inList = event.focus === "list" || event.focus === "page";
   const plain = !event.ctrlKey && !event.altKey && !event.metaKey && !functionKey && chord !== "Escape";
   if (!inList && plain) return IGNORE;
   const character = inList ? characterOf(event) : null;
-  const commandId =
-    keymap.commandFor(chord) ?? (character === null ? undefined : keymap.commandFor(character));
+  const commandId = bound ?? (character === null ? undefined : keymap.commandFor(character));
   if (commandId !== undefined) {
-    if (PASS_WHEN_DISABLED.has(chord) && !isEnabled(commandId)) return IGNORE;
+    if (chord !== null && PASS_WHEN_DISABLED.has(chord) && !isEnabled(commandId)) return IGNORE;
     return { kind: "command", commandId };
   }
   return inList && isTypingKey(event) ? { kind: "type", text: event.key } : IGNORE;

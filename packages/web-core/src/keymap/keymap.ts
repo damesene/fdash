@@ -1,8 +1,8 @@
 /**
  * The keymap (brief 11.4): command ids to chords. Defaults below; a user's settings override the
  * chords of single commands (an empty list unbinds). Conflicts (one chord for several commands) are
- * reported for the settings page; the first command in id order wins meanwhile so behaviour stays
- * predictable.
+ * reported for the settings page; meanwhile a command the user changed wins over one with its default
+ * keys (a new default never takes a key the user gave away), then the first in id order.
  */
 import { ENABLED_MODULES } from "../modules/registry.ts";
 import { canonicalChord } from "./chord.ts";
@@ -12,7 +12,7 @@ export type KeymapBindings = Readonly<Record<string, readonly string[]>>;
 /** The core's default keys. Commands of later milestones keep their keys reserved already. */
 const CORE_KEYMAP: KeymapBindings = {
   "panel.focusOther": ["Tab"],
-  "entry.open": ["Enter"],
+  "entry.open": ["Enter", "NumpadEnter"],
   "entry.contextMenu": ["Shift+F10", "ContextMenu"],
   "navigate.parent": ["Backspace"],
   "navigate.back": ["Alt+ArrowLeft"],
@@ -93,7 +93,9 @@ export function buildKeymap(defaults: KeymapBindings, overrides: KeymapBindings 
     bindings.set(commandId, canonical);
   }
   const byChord = new Map<string, string[]>();
-  for (const commandId of [...bindings.keys()].sort()) {
+  const ids = [...bindings.keys()].sort();
+  const changed = (commandId: string) => commandId in overrides;
+  for (const commandId of [...ids.filter(changed), ...ids.filter((id) => !changed(id))]) {
     for (const chord of bindings.get(commandId) ?? []) {
       byChord.set(chord, [...(byChord.get(chord) ?? []), commandId]);
     }
