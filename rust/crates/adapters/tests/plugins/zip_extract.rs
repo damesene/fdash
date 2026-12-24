@@ -66,6 +66,32 @@ fn refuses_unsafe_paths_before_writing_anything() {
     }
 }
 
+/// On every system: a plugin must be portable.
+#[test]
+fn refuses_names_windows_cannot_store() {
+    let long = "x".repeat(256);
+    for name in [
+        "demo/a.",
+        "demo/a ",
+        "demo./a",
+        "NUL",
+        "demo/nul.txt",
+        "demo/Com1/",
+        "demo/a?.js",
+        &long,
+    ] {
+        let (folder, extracted) = extract(&[entry("first.txt", "a"), entry(name, "x")], LIMITS);
+        let message = refusal(extracted);
+        assert!(
+            message.contains("cannot be stored on Windows"),
+            "{name}: {message}"
+        );
+        assert!(!folder.file("out").exists(), "{name}");
+    }
+    let (_, extracted) = extract(&[entry(".a/null.txt", ""), entry("console", "")], LIMITS);
+    extracted.unwrap();
+}
+
 #[test]
 fn refuses_links_duplicate_names_and_archives_over_the_limits() {
     let message = refused(&[entry("link", "/etc").mode(0o120_777)]);

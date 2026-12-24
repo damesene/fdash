@@ -7,7 +7,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use async_trait::async_trait;
 use base64::Engine as _;
@@ -56,6 +56,8 @@ pub struct FsPluginPackageManager(Arc<Packages>);
 struct Packages {
     options: FsPluginPackageManagerOptions,
     pending: PendingArea,
+    /// Held while the staged or the pending packages change (see [`Packages::alone`]).
+    changing: Mutex<()>,
 }
 
 impl FsPluginPackageManager {
@@ -65,7 +67,11 @@ impl FsPluginPackageManager {
             data_dir: options.data_dir.clone(),
             logger: Arc::clone(&options.logger),
         };
-        Self(Arc::new(Packages { options, pending }))
+        Self(Arc::new(Packages {
+            options,
+            pending,
+            changing: Mutex::default(),
+        }))
     }
 
     async fn run<T: Send + 'static>(
@@ -113,11 +119,16 @@ impl PluginPackageManager for FsPluginPackageManager {
     }
 
     async fn list_pending(&self) -> Result<Vec<PendingPluginChange>, DomainError> {
-        self.run(|packages| Ok(packages.pending.changes())).await
+        self.run(|packages| {
+            let _alone = packages.alone();
+            Ok(packages.pending.changes())
+        })
+        .await
     }
 
     async fn apply_pending(&self) -> Vec<AppliedPluginChange> {
         let applied = self.run(|packages| {
+            let _alone = packages.alone();
             // What stays behind is overwritten by nothing and swept at the next start.
             drop(remove_all(&packages.staging_dir()));
             Ok(packages.pending.apply())
@@ -127,6 +138,12 @@ impl PluginPackageManager for FsPluginPackageManager {
 }
 
 impl Packages {
+    /// Lets one operation after the other at the staged and the pending packages: of two confirmations of
+    /// one package at once, the second would remove what the first has just moved.
+    fn alone(&self) -> MutexGuard<'_, ()> {
+        self.changing.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn staging_dir(&self) -> PathBuf {
         self.options.plugins_dir.join(".staging")
     }
@@ -210,6 +227,7 @@ impl Packages {
     }
 
     fn commit(&self, token: &str) -> Result<PendingPluginChange, DomainError> {
+        let _alone = self.alone();
         let folder = self.staging_dir().join(token);
         let record = is_token(token)
             .then(|| StagedRecord::read(&folder))
@@ -261,6 +279,7 @@ impl Packages {
         if self.pending.installed_version(&id).is_none() {
             return Err(not_installed());
         }
+        let _alone = self.alone();
         let message = "The removal could not be staged";
         let target = self.pending.begin(&id);
         let target = target.map_err(|error| io_error(message, &error))?;
@@ -278,6 +297,7 @@ impl Packages {
     }
 
     fn cancel_pending(&self, plugin_id: &str) -> Result<(), DomainError> {
+        let _alone = self.alone();
         let id = PluginId::parse(plugin_id).ok();
         let id = id.filter(|id| self.pending.folder_of(id).is_dir());
         let id =
@@ -291,6 +311,7 @@ impl Packages {
     /// Staged packages nobody confirmed in time are discarded. A folder without a record is an upload
     /// in progress (or one that failed); it is removed at the next start by `apply_pending`.
     fn sweep_expired(&self) {
+        let _alone = self.alone();
         let now = self.options.clock.now();
         let entries = fs::read_dir(self.staging_dir());
         for entry in entries.into_iter().flatten().flatten() {
