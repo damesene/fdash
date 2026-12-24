@@ -9,8 +9,7 @@ use fdash_adapters::process::{
 use fdash_application::ports::{BlockingRoots, BlockingVfs, RenameOptions};
 use fdash_application::testing::{FakeClock, InMemoryRootRegistry, InMemoryVfs, test_path};
 use fdash_domain::{
-    DomainError, JobId, NameCharset, NameRules, Operation, PluginOperation, RootId,
-    VfsPath,
+    DomainError, JobId, NameCharset, NameRules, Operation, PluginOperation, RootId, VfsPath,
 };
 
 use super::harness::plan_job;
