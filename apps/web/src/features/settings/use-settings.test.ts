@@ -1,6 +1,12 @@
+// @vitest-environment happy-dom
+import type { VfsPathDto } from "@fdash-app/contracts";
 import type { CoreClient } from "@fdash-app/web-core";
-import { describe, expect, it } from "vitest";
-import { saveSettings } from "./use-settings.ts";
+import { act, cleanup, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { renderHookWithApp } from "../../test-support/render.tsx";
+import { type SettingsPatch, saveSettings, useSaveSettings, useSettings } from "./use-settings.ts";
+
+afterEach(cleanup);
 
 const settings = {
   theme: "system",
@@ -53,5 +59,95 @@ describe("saveSettings", () => {
     const result = await saveSettings(client, { theme: "dark" }, 3);
     expect(result).toMatchObject({ outcome: "mergedAfterConflict", stored: { revision: 6 } });
     expect(sent).toEqual([3, 5]);
+  });
+});
+
+/** A core that answers a change only when told to, as one behind a slow connection does. */
+function slowCore() {
+  let stored = { revision: 1, settings: { ...settings } as Record<string, unknown> };
+  const waiting: ((accept: boolean) => void)[] = [];
+  const sent: { readonly body: SettingsPatch; readonly revision: number }[] = [];
+  const client = {
+    getSettings: async () => ({ ok: true, value: stored }),
+    updateSettings: (call: { readonly body: SettingsPatch; readonly revision: number }) => {
+      sent.push(call);
+      return new Promise((resolve) => {
+        waiting.push((accept) => {
+          if (!accept) return resolve({ ok: false, error: { kind: "network" } });
+          stored = { revision: stored.revision + 1, settings: { ...stored.settings, ...call.body } };
+          resolve({ ok: true, value: stored });
+        });
+      });
+    },
+  } as unknown as CoreClient;
+  const answer = async (accept: boolean) => {
+    await waitFor(() => expect(waiting).toHaveLength(1));
+    await act(async () => waiting.shift()?.(accept));
+  };
+  return { client, sent, answer };
+}
+
+const movies = { rootId: "media", segments: ["Movies"] };
+const music = { rootId: "media", segments: ["Music"] };
+
+async function shownSettings(client: CoreClient) {
+  const { result } = renderHookWithApp(() => ({ query: useSettings(), save: useSaveSettings() }), client);
+  await waitFor(() => expect(result.current.query.data).toBeDefined());
+  return {
+    showsHome: (home?: VfsPathDto) =>
+      waitFor(() => expect(result.current.query.data?.settings.homeFolder).toEqual(home)),
+    revision: () => result.current.query.data?.revision,
+    save: (patch: SettingsPatch) => act(async () => result.current.save.mutate(patch)),
+    failed: () => result.current.save.isError,
+  };
+}
+
+describe("useSaveSettings", () => {
+  it("shows a change at once, before the core has answered, and keeps it afterwards", async () => {
+    const { client, answer } = slowCore();
+    const shown = await shownSettings(client);
+    await shown.save({ homeFolder: movies });
+    await shown.showsHome(movies);
+    expect(shown.revision()).toBe(1);
+    await answer(true);
+    await waitFor(() => expect(shown.revision()).toBe(2));
+    await shown.showsHome(movies);
+  });
+
+  it("goes back to the stored settings when saving fails", async () => {
+    const { client, answer } = slowCore();
+    const shown = await shownSettings(client);
+    await shown.save({ homeFolder: movies });
+    await answer(true);
+    await shown.save({ homeFolder: music });
+    await shown.showsHome(music);
+    await answer(false);
+    await waitFor(() => expect(shown.failed()).toBe(true));
+    await shown.showsHome(movies);
+  });
+
+  it("shows no home folder at once when it is removed", async () => {
+    const { client, answer } = slowCore();
+    const shown = await shownSettings(client);
+    await shown.save({ homeFolder: movies });
+    await answer(true);
+    await shown.showsHome(movies);
+    await shown.save({ homeFolder: null });
+    await shown.showsHome();
+  });
+
+  it("saves changes one after another, so the last one made is the one kept", async () => {
+    const { client, sent, answer } = slowCore();
+    const shown = await shownSettings(client);
+    await shown.save({ homeFolder: movies });
+    await shown.save({ homeFolder: music });
+    await shown.showsHome(music);
+    expect(sent).toHaveLength(1);
+    await answer(true);
+    await shown.showsHome(music);
+    await answer(true);
+    await waitFor(() => expect(shown.revision()).toBe(3));
+    expect(sent.map((call) => call.revision)).toEqual([1, 2]);
+    await shown.showsHome(music);
   });
 });

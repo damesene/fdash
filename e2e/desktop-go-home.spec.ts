@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures/test.ts";
+import { CoreTraffic } from "./pages/core-traffic.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { panelGoHome } from "./pages/go-home.ts";
 
@@ -44,5 +45,33 @@ test("Go home opens the roots until a home is set, then the home from either pat
   await app.left.goTo("/media/Music");
   await app.left.expectFolder("Music");
   await left.press();
+  await app.left.expectFolder("Roots");
+});
+
+test("a home just set is home at once, while the core has not answered yet", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/src");
+  await app.left.expectFolder("src");
+  const saving = await new CoreTraffic(page).holdRequests("/me/settings");
+  await app.left.openTabMenu("src");
+  await app.menus.choose("Tab src", "Set as home");
+  await saving.expectHeld();
+  await panelGoHome(app.right).press();
+  await app.right.expectFolder("src");
+  await saving.release();
+  await expect(app.notice).toHaveText("Home folder set.");
+});
+
+test("a home that could not be saved is not home, and the app says so", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/src");
+  await app.left.expectFolder("src");
+  await new CoreTraffic(page).failRequests("/me/settings", "IO_ERROR");
+  await app.left.openTabMenu("src");
+  await app.menus.choose("Tab src", "Set as home");
+  await expect(app.notice).toContainText("The settings could not be saved");
+  await panelGoHome(app.left).press();
   await app.left.expectFolder("Roots");
 });
