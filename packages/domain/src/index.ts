@@ -87,7 +87,6 @@ export {
   checkRetryable,
   markRetried,
   remainingPlan,
-  retryConflictPolicy,
 } from "./job-retry.ts";
 export {
   canTransition,

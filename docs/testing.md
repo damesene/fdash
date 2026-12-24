@@ -183,6 +183,8 @@ resumed or retried. They take longer, so CI runs them in a job of their own, for
   that may).
 - `disk.holdAt(point)` holds the worker before or after the rename of a file, or at its nth file call. The test then
   kills it, or its server and it, so a kill comes at a known step and never after a time.
+- `killed-retries.conformance.ts` kills the worker of copies and moves before and after chosen files and expects that a
+  retry with `ask` or `rename` ends like an undisturbed run: no second number, no second question.
 - `random-kills.conformance.ts` draws jobs (copy or move, policy, devices, files that are there already) and kills
   them up to three times at random file calls. Whatever happened, no original is lost or overwritten against
   the policy and no partial file stays. The name of each case has the seed: `FDASH_TEST_SEED=<seed>` repeats a run,

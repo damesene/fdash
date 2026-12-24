@@ -1,4 +1,3 @@
-import type { ConflictPolicy } from "./conflict.ts";
 import { type DomainError, domainError } from "./errors.ts";
 import type { JobId, PlanId } from "./ids.ts";
 import type { Job } from "./job.ts";
@@ -31,21 +30,16 @@ export function checkRetryable(job: Job): Result<Plan, DomainError> {
 }
 
 /**
- * The conflict policy of a retry (brief 5.4): `ask` and `rename` become `skip`, so it neither asks
- * about nor makes another copy of an item it cannot prove to be the failed job's own.
+ * The plan a retry runs: the failed one under a new id, also with the conflict policy the user chose (brief
+ * 5.4). What the failed job finished is known by its recorded steps, not by a policy that passes over it.
  */
-export function retryConflictPolicy(policy: ConflictPolicy): ConflictPolicy {
-  return policy === "ask" || policy === "rename" ? "skip" : policy;
-}
-
-/** The plan a retry runs: the failed one under a new id, with {@link retryConflictPolicy}. */
 export function buildRetryPlan(failed: Plan, id: PlanId): Plan {
   return createPlan({
     id,
     title: failed.title,
     origin: failed.origin,
     operations: failed.operations,
-    conflictPolicy: retryConflictPolicy(failed.conflictPolicy),
+    conflictPolicy: failed.conflictPolicy,
   });
 }
 

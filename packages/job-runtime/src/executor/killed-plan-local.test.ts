@@ -60,7 +60,7 @@ describe.each(MODES)("a job on real folders whose worker is killed ($calls calls
       for (let first = 0; first < kills.length; first += KILLS_PER_TEST) {
         const group = kills.slice(first, first + KILLS_PER_TEST);
         const numbers = `${first + 1} to ${first + group.length} of ${kills.length}`;
-        it(`ends the same after a resume, and loses nothing in a retry: kills ${numbers}`, async () => {
+        it(`ends the same after a resume and after a retry: kills ${numbers}`, async () => {
           for (const kill of group) {
             const env = setup(fsFor);
             const job = new KillableJob(env, [...operations], options);

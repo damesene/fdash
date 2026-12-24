@@ -33,11 +33,11 @@ fn both() -> Tree {
     ])
 }
 
-/// What the job leaves: a retry skips where the job itself would give a new name.
-fn left_by(policy: ConflictPolicy, is_retry: bool) -> Tree {
+/// What the job leaves, resumed or retried.
+fn left_by(policy: ConflictPolicy) -> Tree {
     match policy {
         ConflictPolicy::Overwrite => tree(&[("/backup/a.txt", "file ORIGINAL")]),
-        ConflictPolicy::Rename if !is_retry => tree(&[
+        ConflictPolicy::Rename => tree(&[
             ("/backup/a.txt", "file USERFILE"),
             ("/backup/a (2).txt", "file ORIGINAL"),
         ]),
@@ -59,7 +59,7 @@ fn check(place: &dyn Place, at: usize, is_retry: bool, policy: ConflictPolicy, l
     }
     let outcome = job.run(None).expect("not killed");
     assert_eq!(outcome.status, ExecutionStatus::Succeeded, "{case}");
-    let left = left_by(policy, is_retry);
+    let left = left_by(policy);
     assert_eq!(tree_of(&*place.roots()), left, "{case}");
     let skipped = outcome.result.items_skipped.unwrap_or(0);
     assert_eq!(skipped, u64::from(left == both()), "{case}");

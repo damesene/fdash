@@ -162,6 +162,20 @@ Every step passes `pnpm check` and is a commit of its own or a few. Steps with t
   `core-api/wire`; that uses `application` and `domain`.
 - **Going back** is a revert of single commits until step 7. After it, both cores no longer change together, so the way back is the recorded commit.
 
+### After the removal
+
+Follow-ups that wait until only one core is left, so that they are built once:
+
+- **Prove begun steps by their contents alone** (decided 2026-12-24 with OQ-16). When the source of a begun step is
+  unchanged and the target has its kind and size, compare the contents whatever the time or `lookalike` says; equal means
+  done. It closes the first two cases in the table of known limits in [file-jobs.md](../architecture/file-jobs.md), for a retry
+  and a resume. Place: `remaining_of` (`resumed_step.rs`) and `finish_resumed` (`finish_resumed.rs`) in `fdash-job-runtime`. It
+  touches the rules that protect the sources of a move, so the whole kill matrix must run again: the kill tests of
+  `fdash-job-runtime` in memory and on real folders, and conformance with `--faults` on Windows and Linux.
+- **End a job whose work is all done as done.** When the worker is killed after the very last file of a move on one device, the
+  job stays `failed` although every file was moved, and Retry is refused with "Everything of this job was done; nothing is left to
+  retry". No content is concerned, only the state shown (noticed 2026-12-24 with OQ-16).
+
 ## 5. The Rust core as the only one
 
 **Image.** One `runtime` stage; `build` compiles `apps/plugin-host`, the web build and the plugins; `rust-build` as today. The base stays

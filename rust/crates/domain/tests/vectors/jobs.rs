@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use fdash_domain::{
-    ConflictPolicy, JobStatus, RootKey, add_to_draft, build_retry_plan, check_retryable,
-    consume_draft, create_draft_job, create_plan_job, create_plugin_task_job,
+    ConflictPolicy, JobStatus, Plan, PlanOrigin, RootKey, add_to_draft, build_retry_plan,
+    check_retryable, consume_draft, create_draft_job, create_plan_job, create_plugin_task_job,
     create_template_draft_job, draft_label, mark_retried, materialize_template, plan_label,
-    remaining_plan, retry_conflict_policy, transition_job,
+    remaining_plan, transition_job,
 };
 use fdash_json::Json;
 
@@ -78,8 +78,15 @@ fn answer(function: &str, input: &Json) -> Json {
             let ended = items(ended).iter().map(index).collect();
             remaining_plan(&plan(retry), &ended).json()
         }
+        // A rule of its own when the vectors were made; now a retry's plan keeps the policy.
         "retryConflictPolicy" => {
-            retry_conflict_policy(value(ConflictPolicy::from_text, input)).json()
+            let failed = Plan {
+                conflict_policy: value(ConflictPolicy::from_text, input),
+                ..retried_plan()
+            };
+            build_retry_plan(&failed, plan_id("plan-4"))
+                .conflict_policy
+                .json()
         }
         "draftLabel" => {
             let [transfer, sources] = arguments(input);
@@ -91,6 +98,16 @@ fn answer(function: &str, input: &Json) -> Json {
         }
         "markRetried" => mark_retried(&job(input), job_id("job-2")).json(),
         _ => panic!("unknown function {function}"),
+    }
+}
+
+fn retried_plan() -> Plan {
+    Plan {
+        id: plan_id("plan-1"),
+        title: "Copy".into(),
+        origin: PlanOrigin::Core,
+        operations: Vec::new(),
+        conflict_policy: ConflictPolicy::Ask,
     }
 }
 

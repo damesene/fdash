@@ -172,8 +172,7 @@ fn runs_a_new_job_with_the_plan_and_marks_the_failed_one_once() {
     assert_eq!((retried.status, retried.attempt), (JobStatus::Running, 2));
     assert_eq!(retried.label, failed.job.label);
     assert_eq!(operations(&retried), [copy_a()]);
-    // `Ask` would ask about every item the failed run copied already.
-    assert_eq!(policy(&retried), ConflictPolicy::Skip);
+    assert_eq!(policy(&retried), ConflictPolicy::Ask);
     assert_eq!(failed.test.started(), std::slice::from_ref(&retried.id));
     let old = failed.test.stored(&failed.job.id).unwrap();
     assert_eq!(

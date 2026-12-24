@@ -1,8 +1,8 @@
 //! Counterpart of `packages/job-runtime/src/executor/killed-plan.test.ts` and `killed-plan-local.test.ts`.
 //! Workers killed around every single change they make: the resumed job must end as if it had never
-//! stopped, with the same files under the same names, and a retried one must lose nothing.
+//! stopped, with the same files under the same names, and so must a retried one.
 
-use fdash_domain::{ConflictPolicy, Operation};
+use fdash_domain::{ConflictPolicy, ConflictResolution};
 use fdash_job_runtime::executor::ExecutionStatus;
 
 use crate::support::{
@@ -79,9 +79,8 @@ fn check_retried(setup: Setup, case: &KillCase, again: &[Option<Kill>]) {
 
 /// Counterpart of `expectRetried`. Retries a job whose worker was killed at `kill` until one attempt
 /// ends (`again`: that one is killed too and retried once more) and checks what it leaves. The files
-/// are those of an undisturbed run, `expected`. Where the retry skips conflicts the job would have
-/// asked about or numbered, nothing is lost, and what stays at its source is reported as skipped.
-/// Answers false when the plan cannot be retried from there.
+/// are those of an undisturbed run, `expected`, whatever the conflict policy. Answers false when the
+/// plan cannot be retried from there.
 fn was_retried(
     place: &dyn Place,
     case: &KillCase,
@@ -91,10 +90,8 @@ fn was_retried(
 ) -> bool {
     let at = format!("{}: {kill:?}, {again:?}", case.name);
     let roots = place.roots();
-    let before = tree_of(&*roots);
     let mut job = job(place, case);
     job.run(Some(kill));
-    let mut skipped = 0;
     let attempts = again.map(Some).into_iter().chain([None]);
     for next in attempts {
         let left = tree_of(&*roots);
@@ -109,28 +106,12 @@ fn was_retried(
         match job.run(next) {
             Some(outcome) => {
                 assert_eq!(outcome.status, ExecutionStatus::Succeeded, "{at}");
-                skipped = outcome.result.items_skipped.unwrap_or(0);
                 break;
             }
             None => assert!(next.is_some(), "{at}"),
         }
     }
-    let left = tree_of(&*roots);
-    if case.policy != ConflictPolicy::Rename && case.answer.is_none() {
-        assert_eq!(&left, expected, "{at}");
-        return true;
-    }
-    let is_kept = |item: &&String| left.values().any(|left| left == *item);
-    let lost: Vec<_> = before.values().filter(|item| !is_kept(item)).collect();
-    assert_eq!(lost, Vec::<&String>::new(), "{at}");
-    let stayed = case.operations.iter().any(|operation| match operation {
-        Operation::Move { from, .. } => {
-            let from = from.to_string();
-            left.contains_key(&from) && !expected.contains_key(&from)
-        }
-        _ => false,
-    });
-    assert!(!stayed || skipped > 0, "{at}");
+    assert_eq!(&tree_of(&*roots), expected, "{at}");
     true
 }
 
@@ -142,7 +123,7 @@ fn ends_the_same_after_a_resume() {
 }
 
 #[test]
-fn loses_nothing_in_a_retry() {
+fn ends_the_same_after_a_retry() {
     for case in kill_cases() {
         check_retried(in_memory, &case, &AGAIN);
     }
@@ -162,7 +143,7 @@ macro_rules! on_real_folders {
             }
 
             #[test]
-            fn loses_nothing_in_a_retry_on_real_folders() {
+            fn ends_the_same_after_a_retry_on_real_folders() {
                 for case in kill_cases().iter().skip($first).step_by(4) {
                     check_retried(on_disk, case, &[None]);
                 }
@@ -174,12 +155,17 @@ macro_rules! on_real_folders {
 on_real_folders!(part_1: 0, part_2: 1, part_3: 2, part_4: 3);
 
 #[test]
-fn keeps_both_files_and_reports_a_skip_when_one_was_changed_before_a_retry() {
+fn asks_again_and_keeps_both_files_when_one_was_changed_before_a_retry() {
     for changed in ["media", "backup"] {
         let place = Env::new(100_000);
         seed_kill_files(&place);
         let plan = vec![mv("/media/one", "/backup/one")];
-        let mut job = KillableJob::new(&place, plan, ConflictPolicy::Ask, None);
+        let mut job = KillableJob::new(
+            &place,
+            plan,
+            ConflictPolicy::Ask,
+            Some(ConflictResolution::Skip),
+        );
         // The third change removes the source; the copy was written and renamed into place.
         job.run(Some(Kill {
             at: 3,

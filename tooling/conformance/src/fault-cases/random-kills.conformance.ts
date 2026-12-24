@@ -4,7 +4,17 @@ import { describe, expect, it } from "vitest";
 import { type TestedCore, useTestedCore } from "../harness/core.ts";
 import { at, submitOperations, type TestOperation } from "../harness/operations.ts";
 import { currentSeed, type Random, randomFrom } from "../harness/random.ts";
-import { inMedia, jobIn, makePlan, resume, retry, stopped, submit, succeeded } from "../harness/requests.ts";
+import {
+  answerAll,
+  inMedia,
+  jobIn,
+  makePlan,
+  resume,
+  retry,
+  stopped,
+  submit,
+  succeeded,
+} from "../harness/requests.ts";
 import { until } from "../harness/until.ts";
 
 const ROUNDS = 16;
@@ -18,7 +28,8 @@ type Tree = Record<string, string>;
 
 interface Round {
   readonly type: "copy" | "move";
-  readonly policy: "overwrite" | "skip" | "rename";
+  /** Every question of `ask` is answered with `rename`. */
+  readonly policy: "overwrite" | "skip" | "rename" | "ask";
   readonly target: "media" | "other";
   readonly operations: "one for the folder" | "one per file";
   readonly originals: Tree;
@@ -39,7 +50,7 @@ function randomRound(random: Random): Round {
   }
   return {
     type: random.oneOf(["copy", "move"]),
-    policy: random.oneOf(["overwrite", "skip", "rename"]),
+    policy: random.oneOf(["overwrite", "skip", "rename", "ask"]),
     target: random.oneOf(["media", "other"]),
     operations: random.oneOf(["one for the folder", "one per file"]),
     originals,
@@ -54,21 +65,19 @@ function randomRound(random: Random): Round {
 
 const numbered = (path: string) => path.replace(".txt", " (2).txt");
 
-/**
- * What source and target hold when the job is through, however often it was killed. `leftOut` are the files
- * it skipped.
- */
-function outcome(
-  { type, policy, originals, existing }: Round,
-  leftOut: (path: string) => boolean,
-): { source: Tree; target: Tree } {
+/** Where the job puts a file that it does not skip. */
+const placeOf = ({ policy, existing }: Round, path: string) =>
+  path in existing && (policy === "rename" || policy === "ask") ? numbered(path) : path;
+
+/** What source and target hold when the job is through, however often it was killed. */
+function outcome(round: Round): { source: Tree; target: Tree } {
+  const { type, policy, originals, existing } = round;
   const source: Tree = {};
   const target: Tree = { ...existing };
   for (const [path, content] of Object.entries(originals)) {
-    const isTaken = path in existing;
-    const isSkipped = isTaken && leftOut(path);
+    const isSkipped = path in existing && policy === "skip";
     if (type === "copy" || isSkipped) source[path] = content;
-    if (!isSkipped) target[isTaken && policy === "rename" ? numbered(path) : path] = content;
+    if (!isSkipped) target[placeOf(round, path)] = content;
   }
   return { source, target };
 }
@@ -105,9 +114,9 @@ function expectNothingLost(round: Round, source: Tree, target: Tree): void {
   const { originals, existing, policy, type } = round;
   const problems: string[] = [];
   for (const [path, content] of Object.entries(originals)) {
-    const placed = path in existing && policy === "rename" ? numbered(path) : path;
     const isKept = source[path] === content;
-    if (!isKept && (type === "copy" || target[placed] !== content)) problems.push(`lost: ${path}`);
+    if (!isKept && (type === "copy" || target[placeOf(round, path)] !== content))
+      problems.push(`lost: ${path}`);
     if (path in source && !isKept) problems.push(`changed: ${path}`);
     if (path in existing && target[path] !== existing[path]) {
       if (policy !== "overwrite") problems.push(`overwritten: ${path}`);
@@ -174,17 +183,9 @@ describe("jobs killed at random file calls", { timeout: 60_000 }, () => {
       expect(kills).toBeGreaterThan(0);
       await core().disk.setFaults(round.target === "other" ? { apart: core().root("other") } : undefined);
       if (id === undefined || !(await hasSucceeded(core(), id))) id = await goOn(core(), id, round, name);
-      succeeded(await stopped(core(), id));
+      succeeded((await answerAll(core(), id, "rename")).job);
       const ended = await foldersOf(name, round.target);
-      // A retry with the policy `rename` skips what is there instead of numbering it once more (domain
-      // `retryConflictPolicy`): a file has its number from before the kill, or it stays where it was.
-      const wasRetried = round.kills.slice(0, kills).some(({ victim }) => victim === "worker");
-      const expected = outcome(
-        round,
-        (path) =>
-          round.policy === "skip" ||
-          (round.policy === "rename" && wasRetried && !(numbered(path) in ended.target)),
-      );
+      const expected = outcome(round);
       expect(brief(ended.target)).toEqual(brief(expected.target));
       expect(brief(ended.source)).toEqual(brief(expected.source));
       expectNothingLost(round, ended.source, ended.target);
@@ -217,12 +218,14 @@ function operationsOf({ type, target, operations, originals }: Round, name: stri
   ];
 }
 
-/** Whether the job reached the call it is held at. */
+/** Whether the job reached the call it is held at. Its questions are answered until then. */
 function heldOrEnded(core: TestedCore, id: string): Promise<"held" | "ended"> {
-  return Promise.race([
-    core.disk.untilHeld().then(() => "held" as const),
-    stopped(core, id).then(() => "ended" as const),
-  ]);
+  let isHeld = false;
+  const held = core.disk.untilHeld().then(() => {
+    isHeld = true;
+    return "held" as const;
+  });
+  return Promise.race([held, answerAll(core, id, "rename", () => isHeld).then(() => "ended" as const)]);
 }
 
 /** The start removes what killed jobs left before it runs a job, so one that ends tells that it is through. */

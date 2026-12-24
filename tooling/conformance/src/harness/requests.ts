@@ -135,6 +135,43 @@ export async function answer(core: TestedCore, job: JobDto, resolution: string):
   return change(core, "POST", `/jobs/${job.id}/answer`, body);
 }
 
+/**
+ * Answers every conflict the job asks about with `resolution`, until it ended or `isOver`. Answers the job
+ * and the names it asked about, in order.
+ */
+export async function answerAll(
+  core: TestedCore,
+  id: string,
+  resolution: string,
+  isOver: () => boolean = () => false,
+): Promise<{ readonly job: JobDto; readonly asked: readonly string[] }> {
+  const asked: string[] = [];
+  let answered: string | undefined;
+  for (;;) {
+    const job = await until(
+      () => getJob(core, id),
+      ({ status, question }) =>
+        isOver() ||
+        HAS_ENDED.includes(status) ||
+        (question !== undefined && question.questionId !== answered),
+    );
+    const { question } = job;
+    if (isOver() || question === undefined) return { job, asked };
+    if (question.kind !== "conflict")
+      throw new Error(`The job asks a question of the kind '${question.kind}'`);
+    asked.push(nameIn(question.target));
+    answered = question.questionId;
+    expect((await answer(core, job, resolution)).status).toBe(200);
+  }
+}
+
+const HAS_ENDED: readonly JobDto["status"][] = ["succeeded", "failed", "cancelled"];
+
+function nameIn({ segments }: VfsPathDto): string {
+  const name = segments.at(-1);
+  return typeof name === "string" ? name : JSON.stringify(name);
+}
+
 /** Expects that the job ended well. */
 export function succeeded(job: JobDto): void {
   expect([job.status, job.error]).toEqual(["succeeded", undefined]);

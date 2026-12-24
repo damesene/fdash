@@ -10,7 +10,6 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use crate::conflict::ConflictPolicy;
 use crate::errors::{DomainError, DomainErrorCode};
 use crate::ids::{JobId, PlanId};
 use crate::job::{Job, JobKind, JobStatus};
@@ -35,22 +34,11 @@ pub fn check_retryable(job: &Job) -> Result<&Arc<Plan>, DomainError> {
         })
 }
 
-/// The conflict policy of a retry (brief 5.4): `Ask` and `Rename` become `Skip`, so it neither asks
-/// about nor makes another copy of an item it cannot prove to be the failed job's own.
-pub fn retry_conflict_policy(policy: ConflictPolicy) -> ConflictPolicy {
-    match policy {
-        ConflictPolicy::Ask | ConflictPolicy::Rename => ConflictPolicy::Skip,
-        ConflictPolicy::Overwrite | ConflictPolicy::OverwriteIfNewer | ConflictPolicy::Skip => {
-            policy
-        }
-    }
-}
-
-/// The plan a retry runs: the failed one under a new id, with [`retry_conflict_policy`].
+/// The plan a retry runs: the failed one under a new id, also with the conflict policy the user chose (brief
+/// 5.4). What the failed job finished is known by its recorded steps, not by a policy that passes over it.
 pub fn build_retry_plan(failed: &Plan, id: PlanId) -> Plan {
     Plan {
         id,
-        conflict_policy: retry_conflict_policy(failed.conflict_policy),
         ..failed.clone()
     }
 }

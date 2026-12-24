@@ -4,13 +4,7 @@ import { domainError } from "./errors.ts";
 import type { JobId, PlanId, UserId } from "./ids.ts";
 import type { Job } from "./job.ts";
 import { createPlanJob, createPluginTaskJob } from "./job-factory.ts";
-import {
-  buildRetryPlan,
-  checkRetryable,
-  markRetried,
-  remainingPlan,
-  retryConflictPolicy,
-} from "./job-retry.ts";
+import { buildRetryPlan, checkRetryable, markRetried, remainingPlan } from "./job-retry.ts";
 import { parseStepRef, type StepRef, stepRef } from "./job-step.ts";
 import { createPlan } from "./plan.ts";
 import { unwrap } from "./result.ts";
@@ -53,17 +47,17 @@ describe("retrying a failed job", () => {
     });
   });
 
-  it("turns policies that would act on finished items again into skip", () => {
-    expect(retryConflictPolicy("ask")).toBe("skip");
-    expect(retryConflictPolicy("rename")).toBe("skip");
-    expect(retryConflictPolicy("skip")).toBe("skip");
-    expect(retryConflictPolicy("overwrite")).toBe("overwrite");
-    expect(retryConflictPolicy("overwriteIfNewer")).toBe("overwriteIfNewer");
-  });
+  it.each(["ask", "rename", "skip", "overwrite", "overwriteIfNewer"] as const)(
+    "keeps the conflict policy '%s' the user chose",
+    (conflictPolicy) => {
+      const retry = buildRetryPlan({ ...plan, conflictPolicy }, "p2" as PlanId);
+      expect(retry.conflictPolicy).toBe(conflictPolicy);
+    },
+  );
 
   it("builds the whole plan under a new id, so recorded steps keep their numbers", () => {
     const retry = buildRetryPlan(plan, "p2" as PlanId);
-    expect(retry).toEqual({ ...plan, id: "p2", conflictPolicy: "skip" });
+    expect(retry).toEqual({ ...plan, id: "p2" });
   });
 
   it("knows what is left to do", () => {

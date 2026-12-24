@@ -6,7 +6,7 @@ use std::sync::Arc;
 use fdash_domain::{
     ConflictPolicy, DomainError, DomainErrorCode, Job, JobLabel, JobStatus, JobTask, Plan,
     PlanOrigin, build_retry_plan, check_retryable, create_plan_job, create_plugin_task_job,
-    mark_retried, remaining_plan, retry_conflict_policy,
+    mark_retried, remaining_plan,
 };
 use fdash_json::Json;
 
@@ -68,16 +68,15 @@ fn accepts_only_a_failed_plan_job() {
 }
 
 #[test]
-fn turns_policies_that_would_act_on_finished_items_again_into_skip() {
+fn keeps_the_conflict_policy_the_user_chose() {
     use ConflictPolicy::{Ask, Overwrite, OverwriteIfNewer, Rename, Skip};
-    for (policy, retried) in [
-        (Ask, Skip),
-        (Rename, Skip),
-        (Skip, Skip),
-        (Overwrite, Overwrite),
-        (OverwriteIfNewer, OverwriteIfNewer),
-    ] {
-        assert_eq!(retry_conflict_policy(policy), retried, "{policy}");
+    for conflict_policy in [Ask, Rename, Skip, Overwrite, OverwriteIfNewer] {
+        let failed = Plan {
+            conflict_policy,
+            ..plan()
+        };
+        let retried = build_retry_plan(&failed, plan_id("p2"));
+        assert_eq!(retried.conflict_policy, conflict_policy);
     }
 }
 
@@ -85,7 +84,6 @@ fn turns_policies_that_would_act_on_finished_items_again_into_skip() {
 fn builds_the_whole_plan_under_a_new_id_so_recorded_steps_keep_their_numbers() {
     let expected = Plan {
         id: plan_id("p2"),
-        conflict_policy: ConflictPolicy::Skip,
         ..plan()
     };
     assert_eq!(build_retry_plan(&plan(), plan_id("p2")), expected);

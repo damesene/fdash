@@ -364,6 +364,10 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Default without an answer:** B (the brief as it is).
 - **Cost of change later:** low (one domain function, its tests and one brief sentence).
 
+- **Decided (owner 2026-12-24): A.** A retry keeps the policy; brief 5.4 reworded. Three cases in which an item
+  finished on disk is numbered or asked about again are known limits
+  ([file-jobs.md](../architecture/file-jobs.md)).
+
 ## OQ-17: Folder watching, which nothing implements
 
 - **What and why:** brief 9 specifies `watch`, `unwatch` and `fs.changed`, so that open tabs follow changes made

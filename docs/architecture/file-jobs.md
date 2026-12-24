@@ -165,8 +165,9 @@ under the same operation numbers, with a copy of all its recorded steps
   what the job made or was used by a later step.
 - What the failed job began is judged by the table above. A step that failed keeps its intent for this
   (schema version 8): a source that could not be removed is removed then.
-- `ask` and `rename` become `skip` (brief 5.4), so a file that cannot be proven stays at both places
-  and is counted in the job's `result.itemsSkipped`.
+- It keeps the conflict policy the user chose (brief 5.4, OQ-16). A file that was begun and cannot be proven
+  is treated like any other whose name is taken: `ask` asks, `rename` takes a numbered name, `skip`
+  leaves it at both places and counts it in the job's `result.itemsSkipped`.
 
 ### Finished steps are looked at again
 
@@ -196,7 +197,21 @@ A folder of a whole operation is recorded as `emptied` before its source folder 
 `done` after it. Steps of a folder that was moved with one rename are that one step.
 A folder that kept a skipped item ends as `done` too, because a later operation may take what stayed.
 
-Known limits, in which a resumed job ends otherwise than an undisturbed one, without losing content:
+An item finished on disk whose record did not come through is, in three cases, numbered or asked about once more
+in a resume and in a retry. Nothing is lost: the user sees a second copy with a number, or a question for a file
+that was already done. It needs a kill between the change on disk and its record, so it affects at most the
+group that was cut off (64 steps or 8 MiB):
+
+| Case                                                                                          | `rename`                                                       | `ask`                                                | Seen                                                             |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
+| The target does not keep the time a copy is given (possible on some network shares)           | A second copy: `a.txt` and `a (2).txt`, or `a (2)` and `a (3)` | Asked again; the answer `rename` makes a second copy | Run, copy and move, executors of both cores over files in memory |
+| The target held another file of the same size and time, and the answer was `overwrite`        | Does not occur, the numbered name was free                     | Asked again                                          | Run, copy and move, executors of both cores over files in memory |
+| An output of a plugin whose bytes differ each time, such as an archive with its creation time | A second output                                                | Asked again                                          | Only read in the code (`plugin-output.ts`), not run              |
+
+The first two can be closed by comparing contents whatever the time says; that is planned for the Rust core
+([remove-node-core.md](../progress/remove-node-core.md) "After the removal").
+
+Other known limits, in which a resumed job ends otherwise than an undisturbed one, without losing content:
 
 - A `mkdir` records nothing before it begins, so a step that ended just before it may not be stored
   yet. A file moved to another device, then a folder made under its old name: killed right there, the

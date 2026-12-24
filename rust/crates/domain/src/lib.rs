@@ -64,9 +64,7 @@ pub use job_factory::{
 pub use job_label::{
     JobLabel, JobLabelItems, MAX_LABEL_NAMES, draft_label, label_items, plan_label,
 };
-pub use job_retry::{
-    build_retry_plan, check_retryable, mark_retried, remaining_plan, retry_conflict_policy,
-};
+pub use job_retry::{build_retry_plan, check_retryable, mark_retried, remaining_plan};
 pub use job_state_machine::transition_job;
 pub use job_step::{JobStep, JobStepStatus, StepRef};
 pub use mount::{mount_chain, path_lineage};
