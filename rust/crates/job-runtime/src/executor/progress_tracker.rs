@@ -1,7 +1,7 @@
 //! Counterpart of `packages/job-runtime/src/executor/progress-tracker.ts`.
 
 use fdash_application::ports::Clock;
-use fdash_domain::{JobPhase, JobProgress};
+use fdash_domain::{JobPhase, JobProgress, VfsPath};
 
 use super::types::ExecutionReporter;
 
@@ -36,8 +36,25 @@ impl<'a> ProgressTracker<'a> {
         self.flush();
     }
 
+    /// Work found only while working (a move that has to merge into an existing folder).
+    pub(super) fn add_totals(&mut self, items: u64, bytes: u64) {
+        let counted = &mut self.counted;
+        counted.items_total = Some(counted.items_total.unwrap_or(0).saturating_add(items));
+        counted.bytes_total = Some(counted.bytes_total.unwrap_or(0).saturating_add(bytes));
+    }
+
+    pub(super) fn current(&mut self, path: Option<&VfsPath>) {
+        self.counted.current_item = path.cloned();
+        self.report();
+    }
+
     pub(crate) fn add_bytes(&mut self, bytes: u64) {
         self.counted.bytes_done = self.counted.bytes_done.saturating_add(bytes);
+        self.report();
+    }
+
+    pub(super) fn add_items(&mut self, items: u64) {
+        self.counted.items_done = self.counted.items_done.saturating_add(items);
         self.report();
     }
 

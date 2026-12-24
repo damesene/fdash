@@ -1,0 +1,262 @@
+//! Counterpart of the methods the TypeScript tests replace on a provider.
+
+use std::fmt;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use fdash_application::ports::{
+    BlockingRoots, BlockingVfs, ByteReader, ListOptions, OpenedContent, ReadOptions, RenameOptions,
+    WriteOptions,
+};
+use fdash_domain::{
+    DirectoryListing, DomainError, DomainErrorCode, Entry, RootCapabilities, RootId, VfsPath,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Call {
+    List,
+    Stat,
+    FolderLineage,
+    Read,
+    FreeSpace,
+    Mkdir,
+    Write,
+    Symlink,
+    /// `path` is the target.
+    Rename,
+    Sync,
+    Remove,
+}
+
+impl Call {
+    pub(crate) fn changes_files(self) -> bool {
+        matches!(
+            self,
+            Self::Mkdir | Self::Write | Self::Symlink | Self::Rename | Self::Remove
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum When {
+    Before,
+    /// After it succeeded.
+    After,
+}
+
+/// One call of a provider: what, on which path, and whether it is about to run or did.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Moment<'p> {
+    pub(crate) call: Call,
+    pub(crate) path: &'p VfsPath,
+    pub(crate) when: When,
+}
+
+type Hook = dyn Fn(Moment<'_>) -> Result<(), DomainError> + Send + Sync;
+type ChangeEntry = dyn Fn(&mut Entry) + Send + Sync;
+
+/// Roots that ask `hook` around every call: its error is the answer of the call.
+#[derive(Clone)]
+pub(crate) struct HookedRoots {
+    inner: Arc<dyn BlockingRoots>,
+    hook: Arc<Hook>,
+    change_entry: Arc<ChangeEntry>,
+    are_apart: bool,
+    knows_same_entries: bool,
+    /// Bytes read from files.
+    pub(crate) bytes_read: Arc<AtomicU64>,
+}
+
+impl fmt::Debug for HookedRoots {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_tuple("HookedRoots")
+            .field(&self.inner)
+            .finish()
+    }
+}
+
+impl HookedRoots {
+    pub(crate) fn new(
+        inner: Arc<dyn BlockingRoots>,
+        hook: impl Fn(Moment<'_>) -> Result<(), DomainError> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            inner,
+            hook: Arc::new(hook),
+            change_entry: Arc::new(|_| ()),
+            are_apart: false,
+            knows_same_entries: true,
+            bytes_read: Arc::default(),
+        }
+    }
+
+    /// Changes what `stat` answers.
+    pub(crate) fn with_entries(
+        mut self,
+        change: impl Fn(&mut Entry) + Send + Sync + 'static,
+    ) -> Self {
+        self.change_entry = Arc::new(change);
+        self
+    }
+
+    /// Two folders of one disk answer like roots on two disks: no rename leads across.
+    pub(crate) fn apart(mut self) -> Self {
+        self.are_apart = true;
+        self
+    }
+
+    /// Never tells that two paths lead to one item.
+    pub(crate) fn without_same_entry(mut self) -> Self {
+        self.knows_same_entries = false;
+        self
+    }
+
+    fn around<T>(
+        &self,
+        call: Call,
+        path: &VfsPath,
+        run: impl FnOnce() -> Result<T, DomainError>,
+    ) -> Result<T, DomainError> {
+        let moment = |when| Moment { call, path, when };
+        (self.hook)(moment(When::Before))?;
+        let answer = run()?;
+        (self.hook)(moment(When::After))?;
+        Ok(answer)
+    }
+}
+
+impl BlockingRoots for HookedRoots {
+    fn provider(&self, id: &RootId) -> Result<Arc<dyn BlockingVfs>, DomainError> {
+        Ok(Arc::new(HookedVfs {
+            inner: self.inner.provider(id)?,
+            roots: self.clone(),
+        }))
+    }
+
+    fn same_device(&self, a: &VfsPath, b: &VfsPath) -> bool {
+        (!self.are_apart || a.root_id() == b.root_id()) && self.inner.same_device(a, b)
+    }
+
+    fn same_entry(&self, a: &VfsPath, b: &VfsPath) -> Result<bool, DomainError> {
+        Ok(self.knows_same_entries && self.inner.same_entry(a, b)?)
+    }
+
+    fn rename_across_roots(
+        &self,
+        from: &VfsPath,
+        to: &VfsPath,
+        options: &RenameOptions,
+    ) -> Result<(), DomainError> {
+        if self.are_apart {
+            let message = "Two devices";
+            return Err(DomainError::new(DomainErrorCode::Unsupported, message));
+        }
+        let rename = || self.inner.rename_across_roots(from, to, options);
+        self.around(Call::Rename, to, rename)
+    }
+}
+
+#[derive(Debug)]
+struct HookedVfs {
+    inner: Arc<dyn BlockingVfs>,
+    roots: HookedRoots,
+}
+
+impl BlockingVfs for HookedVfs {
+    fn root(&self) -> &VfsPath {
+        self.inner.root()
+    }
+
+    fn capabilities(&self) -> &RootCapabilities {
+        self.inner.capabilities()
+    }
+
+    fn list(&self, dir: &VfsPath, options: &ListOptions) -> Result<DirectoryListing, DomainError> {
+        let list = || self.inner.list(dir, options);
+        self.roots.around(Call::List, dir, list)
+    }
+
+    fn stat(&self, path: &VfsPath) -> Result<Entry, DomainError> {
+        let stat = || self.inner.stat(path);
+        let mut entry = self.roots.around(Call::Stat, path, stat)?;
+        (self.roots.change_entry)(&mut entry);
+        Ok(entry)
+    }
+
+    fn folder_lineage(&self, dir: &VfsPath) -> Result<Vec<String>, DomainError> {
+        let lineage = || self.inner.folder_lineage(dir);
+        self.roots.around(Call::FolderLineage, dir, lineage)
+    }
+
+    fn read(
+        &self,
+        path: &VfsPath,
+        options: ReadOptions,
+    ) -> Result<OpenedContent<Box<dyn ByteReader>>, DomainError> {
+        let read = || self.inner.read(path, options);
+        let OpenedContent { data, opened } = self.roots.around(Call::Read, path, read)?;
+        let read = Arc::clone(&self.roots.bytes_read);
+        let data = Box::new(CountedReader { data, read });
+        Ok(OpenedContent { data, opened })
+    }
+
+    fn free_space(&self) -> Result<Option<u64>, DomainError> {
+        let free_space = || self.inner.free_space();
+        self.roots.around(Call::FreeSpace, self.root(), free_space)
+    }
+
+    fn mkdir(&self, path: &VfsPath, confine_to: Option<&VfsPath>) -> Result<(), DomainError> {
+        let mkdir = || self.inner.mkdir(path, confine_to);
+        self.roots.around(Call::Mkdir, path, mkdir)
+    }
+
+    fn write(
+        &self,
+        path: &VfsPath,
+        data: &mut dyn ByteReader,
+        options: &WriteOptions,
+    ) -> Result<(), DomainError> {
+        let write = || self.inner.write(path, data, options);
+        self.roots.around(Call::Write, path, write)
+    }
+
+    fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {
+        let symlink = || self.inner.symlink(path, target);
+        self.roots.around(Call::Symlink, path, symlink)
+    }
+
+    fn rename(
+        &self,
+        from: &VfsPath,
+        to: &VfsPath,
+        options: &RenameOptions,
+    ) -> Result<(), DomainError> {
+        let rename = || self.inner.rename(from, to, options);
+        self.roots.around(Call::Rename, to, rename)
+    }
+
+    fn sync(&self, paths: &[VfsPath]) -> Result<(), DomainError> {
+        let sync = || self.inner.sync(paths);
+        self.roots.around(Call::Sync, paths.first().unwrap(), sync)
+    }
+
+    fn remove(&self, path: &VfsPath, recursive: bool) -> Result<(), DomainError> {
+        let remove = || self.inner.remove(path, recursive);
+        self.roots.around(Call::Remove, path, remove)
+    }
+}
+
+#[derive(Debug)]
+struct CountedReader {
+    data: Box<dyn ByteReader>,
+    read: Arc<AtomicU64>,
+}
+
+impl ByteReader for CountedReader {
+    fn read(&mut self, buffer: &mut [u8]) -> Result<usize, DomainError> {
+        let length = self.data.read(buffer)?;
+        self.read.fetch_add(length as u64, Ordering::Relaxed);
+        Ok(length)
+    }
+}
