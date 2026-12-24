@@ -11,6 +11,7 @@ import type { DownloadScheduler } from "../ports/download-scheduler.ts";
 import type { EventPublisher } from "../ports/event-publisher.ts";
 import type { JobRepository } from "../ports/job-repository.ts";
 import type { JobScheduler } from "../ports/job-scheduler.ts";
+import type { Logger } from "../ports/logger.ts";
 import type { PluginDirectory } from "./plugin-host-coordinator.ts";
 
 /** What stopping a plugin's work needs. */
@@ -60,14 +61,25 @@ function jobUsesPlugin(job: Job, pluginId: string): boolean {
 
 /**
  * The plugin directory the host coordinator reports to, with the plugin's work stopped after an
- * auto-disable or a handshake failure, as after a disable on request (M5-6).
+ * auto-disable or a handshake failure, as after a disable on request (M5-6). The new status is
+ * stored when the answer comes; the work stops in the background. The coordinator reports from
+ * inside a plugin call, and the caller may hold what stopping waits for: the job coordinator's
+ * chain (a finished task's plan is checked on it) or the opening of the mount to close.
  */
 export function stoppingPluginDirectory(
   plugins: PluginDirectory,
   shutdown: () => PluginShutdownDeps,
+  logger: Pick<Logger, "error">,
 ): PluginDirectory {
-  const after = async <T>(pluginId: string, changed: Result<T, DomainError>) => {
-    if (changed.ok) await stopPluginWork(shutdown(), pluginId);
+  const stopWork = async (pluginId: string): Promise<void> => {
+    try {
+      await stopPluginWork(shutdown(), pluginId);
+    } catch (error) {
+      logger.error("Could not stop a plugin's work", { pluginId, error: String(error) });
+    }
+  };
+  const after = <T>(pluginId: string, changed: Result<T, DomainError>) => {
+    if (changed.ok) void stopWork(pluginId);
     return changed;
   };
   return {

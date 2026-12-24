@@ -78,7 +78,11 @@ impl Core {
             kv: Some(Arc::clone(&deps.plugins.kv)),
         }));
         // An auto-disable or a handshake failure stops the plugin's work like a disable (M5-6).
-        let directory = Arc::new(StoppingPluginDirectory::new(plugins.clone()));
+        let directory = Arc::new(StoppingPluginDirectory::new(
+            plugins.clone(),
+            Arc::clone(&deps.tasks),
+            Arc::clone(&deps.logger),
+        ));
         let plugin_hosts = PluginHostCoordinator::new(PluginHostCoordinatorDeps {
             pool: Arc::clone(&deps.plugins.hosts),
             plugins: directory.clone(),
@@ -116,17 +120,7 @@ impl Core {
             events: Arc::clone(&deps.events),
             downloads: coordinator.clone(),
         });
-        let maintenance = Maintenance {
-            plans: Arc::clone(&deps.plans),
-            jobs: Arc::clone(&deps.jobs),
-            scheduler: coordinator.clone(),
-            uploads: coordinator.clone(),
-            downloads: coordinator.clone(),
-            clock: Arc::clone(&deps.clock),
-            logger: Arc::clone(&deps.logger),
-            job_retention_ms: i64::from(config.jobs.retention_days) * DAY_MS,
-            draft_expiry_ms: i64::from(config.jobs.draft_expiry_hours) * HOUR_MS,
-        };
+        let maintenance = maintenance(&deps, config, &coordinator);
         let restart = restart(&deps, &coordinator, &plugins);
         let use_cases = UseCases::new(UseCaseDeps {
             access: deps.access,
@@ -183,6 +177,25 @@ fn job_limits(config: &InstanceConfig) -> JobCoordinatorLimits {
         max_concurrent: config.jobs.max_concurrent,
         max_concurrent_per_root: config.jobs.max_concurrent_per_root,
         fast_lane_slots: config.jobs.fast_lane_slots,
+    }
+}
+
+/// The sweep of plans and the pruning of jobs (brief 10.3 and 10.4).
+fn maintenance(
+    deps: &CoreDeps,
+    config: &InstanceConfig,
+    coordinator: &Arc<JobCoordinator>,
+) -> Maintenance {
+    Maintenance {
+        plans: Arc::clone(&deps.plans),
+        jobs: Arc::clone(&deps.jobs),
+        scheduler: coordinator.clone(),
+        uploads: coordinator.clone(),
+        downloads: coordinator.clone(),
+        clock: Arc::clone(&deps.clock),
+        logger: Arc::clone(&deps.logger),
+        job_retention_ms: i64::from(config.jobs.retention_days) * DAY_MS,
+        draft_expiry_ms: i64::from(config.jobs.draft_expiry_hours) * HOUR_MS,
     }
 }
 
