@@ -13,6 +13,7 @@
 
 #[cfg(windows)]
 mod console;
+mod desktop_app;
 mod exchange;
 mod node_parent;
 mod plugin_host;
@@ -57,15 +58,20 @@ fn file(path: &str) -> String {
     text.strip_prefix(r"\\?\").unwrap_or(text).to_owned()
 }
 
-/// The example `link_peer`, which `cargo test` builds next to this test.
+/// The example `link_peer`.
 fn rust_peer() -> String {
+    example("link_peer")
+}
+
+/// An example of this crate, which `cargo test` builds next to this test.
+fn example(name: &str) -> String {
     let test = std::env::current_exe().expect("the path of this test");
-    let name = format!("link_peer{}", std::env::consts::EXE_SUFFIX);
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     let folders = test
         .ancestors()
-        .map(|folder| folder.join("examples").join(&name));
+        .map(|folder| folder.join("examples").join(&file));
     let found = folders.into_iter().find(|path| path.is_file());
-    let found = found.expect("cargo has built the example link_peer");
+    let found = found.unwrap_or_else(|| panic!("cargo has not built the example {name}"));
     found.to_str().expect("a readable path").to_owned()
 }
 

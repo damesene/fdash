@@ -1,7 +1,7 @@
 # The desktop app on the Rust core (package X)
 
-Design, 2026-12-24, accepted by the coordinating session as a working basis. Only the trial (step 1) was
-done; its results are in sections 4 and 6, and its code is not part of the repository. Part of [rust-plan.md](rust-plan.md);
+Design, 2026-12-24, accepted by the coordinating session as a working basis. Done so far: the trial (step 1;
+results in sections 4 and 6, its code is not part of the repository) and the two ends of the link (step 2). Part of [rust-plan.md](rust-plan.md);
 today's app is described in [desktop.md](../architecture/desktop.md). Linux and Windows only. What was
 not checked is marked **(unverified)**; every such point is listed again in section 11.
 
@@ -91,20 +91,24 @@ renderer ──MessagePort──▶ main process (CoreLink) ──IPC channel: J
 `packages/contracts/src/ipc/framing.ts`. It cannot be the one of `adapters-node`, which the
 app must not import.
 
-New messages, as zod schemas in `contracts/src/ipc/` beside `desktop-channel.ts`; the schemas of the
-window's channel do not change:
+The messages are zod schemas in `packages/contracts/src/ipc/desktop-link.ts`; the schemas of the window's channel do
+not change:
 
-| Direction   | Message                                                  | Meaning                                                                        |
-| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| app to core | `start`, `shutdown`                                      | Section 3                                                                      |
-| app to core | `window.open`, `window.closed` with `windowId`           | A page got a new channel, or reloaded, closed or crashed: end its sessions     |
-| app to core | `window.message` with `windowId`, `text`                 | A `DesktopClientMessage` as text; the main process does not look into it       |
-| app to core | `scheme.request` with `id`, method, URL, headers, `body` | A request of the `fdash:` scheme; `body` is the id of a byte stream or missing |
-| core to app | `ready`, `failed`                                        | Section 3                                                                      |
-| core to app | `window.message` with `windowId`, `text`                 | A `DesktopCoreMessage` as text                                                 |
-| core to app | `scheme.head` with `id`, status, headers, `body`         | The answer; its bytes follow as a stream                                       |
-| both        | `stream.credit`, `stream.cancel` with stream id          | Section 5                                                                      |
+| Direction   | Message                                                            | Meaning                                                                          |
+| ----------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| app to core | `start` with state, app and home folder, Node, version; `shutdown` | Section 3                                                                        |
+| app to core | `window.open`, `window.closed` with `windowId`                     | A page got a new channel, or reloaded, closed or crashed: end its sessions       |
+| app to core | `window.message` with `windowId`, `text`                           | A `DesktopClientMessage` as text; the main process does not look into it         |
+| app to core | `scheme.request` with `id`, method, URL, headers, `body`           | A request of the `fdash:` scheme; `body` is the id of a byte stream or missing   |
+| app to core | `scheme.cancel` with `id`                                          | The page gave the request up before its answer                                   |
+| core to app | `ready`, `failed`                                                  | Section 3                                                                        |
+| core to app | `window.message` with `windowId`, `text`                           | A `DesktopCoreMessage` as text                                                   |
+| core to app | `scheme.head` with `id`, status, headers, `body`                   | The answer; its bytes follow as a stream                                         |
+| both        | `window.stream` with `windowId`, `stream`                          | The same as `window.message` for a text over 64 KiB: the UTF-8 bytes of a stream |
+| both        | `stream.credit` with `stream`, `bytes`; `stream.cancel`            | Section 5                                                                        |
 
+- The texts of one window arrive in the order of their messages, also when a short one follows a long one that is still
+  on its way as a stream. Windows do not wait for each other.
 - `window.closed` is needed because the core used to see the port close. Without it event sessions and
   the mounts they hold would stay until the app ends.
 - `windowId` is new for every channel, not for every window, so a late message of a reloaded page
@@ -119,7 +123,7 @@ parses it once more on the main thread, which also moves the windows. The trial 
 
 1. text inside the JSON message;
 2. the answer as a byte stream, announced by the message: no escaping, only UTF-8 decoding. In the design only
-   texts over 64 KiB go this way (a proposal, the threshold was not measured);
+   texts over 64 KiB go this way (`LINK_TEXT_MAX_LENGTH`; the threshold was not measured);
 3. form 1 in a utility process (option A2).
 
 Measured with the packaged Electron version, a release build of a small Rust program on `fdash-os`, and the Node core's
@@ -156,7 +160,7 @@ What this shows:
   Form 3 with streams was not measured.
 - **The relay process of form 3 is not small:** when fresh 22 MB private memory on Windows and 34 MB PSS on Linux, after
   the runs 43 and 120 MB (garbage not yet collected). That is part of what the Rust core is meant to save.
-- **A1 or A2 is not decided.** Form 1 on Linux comes too close to the 8 ms rule. Form 2 stays below it in every median, but its worst
+- **Working choice: A1 with form 2** (coordinating session, 2026-12-24); it becomes final when the measurement is repeated. Form 1 on Linux comes too close to the 8 ms rule. Form 2 stays below it in every median, but its worst
   batch in Linux run 1 took 8.4 ms. The measurement is repeated in a quiet slot. Expected result: A1 with form 2.
 
 The rule for the choice: the simplest form that keeps the main thread busy for less than 8 ms (half a frame at 60 Hz)
@@ -179,14 +183,15 @@ from a port to the page, so nothing gets longer here.
 
 **One slow reader must not stop the others.** The link has one receive buffer of 8 MiB for all streams of a
 direction, and stops reading the whole pipe when it is full. That is right between a server and a worker, but
-here a paused video or download would stop every thumbnail. So each stream gets the credit window
-that the ports have today: 4 frames of 256 KiB, then the sender waits for `stream.credit`. A stream can then
-hold at most 1 MiB in the main process.
+here a paused video or download would stop every thumbnail. So each stream gets a credit window
+as large as the ports have today, 1 MiB (4 frames of 256 KiB), then the sender waits for `stream.credit`. Credit counts
+bytes, not frames as on the ports, because a pipe hands frames over in pieces. A side that sends more than its credit
+breaks the protocol, which ends the link.
 
 Eight stopped streams would still fill the 8 MiB and stop the pipe. On this link the limit over all streams is
 therefore switched off, since credit already bounds each one, and the number of open scheme requests is
 limited instead: one constant, `MAX_OPEN_SCHEME_REQUESTS`, 64 to begin with, that is at most 64 MiB in the
-worst case; more requests wait. `Transport` in Rust needs this as an option; its default stays.
+worst case; more requests wait. In Rust this is `UnreadLimit::PerStream`; every other link keeps `Shared`.
 
 A page that goes away cancels its request; the main process sends `stream.cancel`, and the core drops the
 stream and closes the file. A core that dies ends all open responses with an error.
@@ -300,7 +305,7 @@ package I.
    (section 4). On Windows and Linux Electron's main process started the native program with `spawn` and an `ipc`
    entry: messages both ways, 40 MiB through the byte pipe intact, both forms of the answer intact, standard output and
    errors, exit code 75, and the end of the program both after `disconnect` and after the app was killed.
-2. Link messages in `contracts`, with the generated Rust types; `CoreLink` with its tests; credit and the
+2. **Done on 2026-12-24.** Link messages in `contracts`, with the generated Rust types; `CoreLink` with its tests; credit and the
    buffer option in the Rust transport.
 3. Desktop mode: start, `ready`, `failed`, first configuration, `shutdown`, end on a closed link.
 4. Window server: route calls and events. The app shows a listing.

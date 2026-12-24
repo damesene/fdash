@@ -6,6 +6,7 @@ use std::time::Duration;
 use fdash_application::ports::{LinkEvents, MessageTransport, OutgoingStream};
 use fdash_os::process::parent_link;
 
+use super::incoming_streams::UnreadLimit;
 use super::stream_transport::StreamTransport;
 
 /// The child's side of the link that a launcher set up, of this core or of the Node core.
@@ -15,7 +16,15 @@ pub struct ParentTransport(StreamTransport);
 /// Takes the link to the parent, given the value of [`fdash_os::process::CHANNEL_FD_VARIABLE`]. Call it
 /// first in `main`. Fails when the process was not started by an fdash launcher.
 pub fn connect_to_parent(channel_fd: &str) -> io::Result<(ParentTransport, LinkEvents)> {
-    let (transport, events) = StreamTransport::start(parent_link(channel_fd)?)?;
+    connect_to_parent_with(channel_fd, UnreadLimit::Shared)
+}
+
+/// [`connect_to_parent`] with another limit for unread bytes, as the protocol of the link needs it.
+pub fn connect_to_parent_with(
+    channel_fd: &str,
+    unread: UnreadLimit,
+) -> io::Result<(ParentTransport, LinkEvents)> {
+    let (transport, events) = StreamTransport::start(parent_link(channel_fd)?, unread)?;
     Ok((ParentTransport(transport), events))
 }
 
