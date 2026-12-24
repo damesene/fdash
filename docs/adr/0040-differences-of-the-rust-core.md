@@ -55,6 +55,16 @@ that is not in this list is a bug.
 9. **The version of Unicode** is that of the compiler (18 in Rust 1.100), not of ICU in Node (17 in Node
    26). Letters and marks new in it are lower-cased and split into words by the Rust core only. Every
    character of Unicode 17 is treated alike (compared one by one on 2026-12-24).
+10. **Reading the configuration and stored files.** The texts of errors differ where Node passes on the
+    words of its libraries: the position in broken JSON, the reason of a file that cannot be read (Rust
+    names the kind of error). `fdash.yaml` goes through a YAML parser that is stricter about indentation
+    than Node's. A whole number of the configuration above 4,294,967,295 counts as that number.
+11. **A failure of the database or of the rendition cache's index is a value** (`IO_ERROR`) where Node throws. The
+    database has a thread of its own, so a slow query does not hold up requests.
+12. **A begun call into plugin code and a begun render run to their end** in tasks of their own, although the request
+    that asked was dropped, because Rust would otherwise stop them half way. A render that several
+    requests share is dropped before its turn only when all of them are gone; in Node the first one
+    decides.
 
 ## Alternatives considered
 

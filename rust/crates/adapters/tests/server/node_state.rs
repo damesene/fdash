@@ -1,0 +1,256 @@
+//! Counterpart of `packages/adapters-node/src/stored-state.test.ts`: reads what the Node core stored
+//! (`node_state.snap`, kept fresh by that test), stores the same again and expects the same text. So this
+//! core reads the state of the Node core, and the Node core reads the state of this one.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use fdash_adapters::server::{
+    JsonPluginSettingsRepository, JsonPluginStateRepository, JsonUserSettingsRepository,
+    SqliteDatabase, SqliteJobRepository, SqlitePluginKvStore,
+};
+use fdash_application::HomeFolderChange;
+use fdash_application::UserSettingsPatch;
+use fdash_application::ports::{
+    JobListFilter, JobOwner, JobRepository, NewUserDataItem, PluginKvScope, PluginKvStore,
+    PluginSettingsChange, PluginSettingsRepository, PluginStateRepository, RecordedStepPageRequest,
+    UserDataStore, UserSettingsRepository,
+};
+use fdash_domain::{IntendedStep, JobId, RecordedOutcome, UserId};
+use fdash_json::Json;
+use rusqlite::types::{Value, ValueRef};
+use rusqlite::{Connection, params_from_iter};
+
+use crate::folder::{ConfigFolder, json};
+use crate::job_database::{JobDatabase, id, path};
+use crate::run;
+use crate::user_data::store_in;
+
+const STATE: &str = include_str!("node_state.snap");
+
+fn part(name: &str) -> Json {
+    json(STATE).as_object().unwrap().get(name).unwrap().clone()
+}
+
+fn list(json: &Json) -> &[Json] {
+    match json {
+        Json::List(items) => items,
+        other => panic!("not a list: {other:?}"),
+    }
+}
+
+fn text(json: &Json) -> &str {
+    json.as_text().unwrap().as_str().unwrap()
+}
+
+/// A database with the schema and the rows of the Node core.
+fn node_database(file: &Path) {
+    let raw = Connection::open(file).unwrap();
+    raw.execute_batch("PRAGMA foreign_keys = OFF").unwrap();
+    let schema = part("schema");
+    for kind in ["table", "index"] {
+        for item in list(&schema) {
+            let item = item.as_object().unwrap();
+            let sql = item.get("sql").unwrap();
+            // SQLite makes the indexes of primary keys itself.
+            if text(item.get("type").unwrap()) == kind && *sql != Json::Null {
+                raw.execute_batch(text(sql)).unwrap();
+            }
+        }
+    }
+    let tables = part("tables");
+    for (table, rows) in tables.as_object().unwrap() {
+        let table = table.as_str().unwrap();
+        for row in list(rows) {
+            let row = row.as_object().unwrap();
+            let columns: Vec<_> = row.iter().map(|(name, _)| name.as_str().unwrap()).collect();
+            let marks = vec!["?"; columns.len()].join(", ");
+            let columns = columns.join(", ");
+            let values = row.iter().map(|(_, value)| match value {
+                Json::Null => Value::Null,
+                Json::Number(number) => Value::Integer(fdash_json::to_integer(*number).unwrap()),
+                text => Value::Text(self::text(text).to_owned()),
+            });
+            let sql = format!("INSERT INTO {table} ({columns}) VALUES ({marks})");
+            raw.execute(&sql, params_from_iter(values)).unwrap();
+        }
+    }
+}
+
+/// What `sql` selects as the Node test writes it.
+fn rows(raw: &Connection, sql: &str) -> Json {
+    let mut select = raw.prepare(sql).unwrap();
+    let names: Vec<String> = select.column_names().map(Into::into).collect();
+    let rows = select.query_map([], |row| {
+        let columns = names.iter().enumerate().map(|(index, name)| {
+            let value = match row.get_ref(index)? {
+                ValueRef::Null => Json::Null,
+                ValueRef::Integer(number) => Json::Number(fdash_json::from_integer(number)),
+                ValueRef::Text(text) => str::from_utf8(text).unwrap().into(),
+                other => panic!("no such column: {other:?}"),
+            };
+            Ok((name.as_str(), value))
+        });
+        Ok(Json::Object(columns.collect::<rusqlite::Result<_>>()?))
+    });
+    Json::List(rows.unwrap().collect::<rusqlite::Result<_>>().unwrap())
+}
+
+/// Every table holds the rows of the Node core, in whatever order they were stored.
+fn assert_tables(raw: &Connection) {
+    let sorted = |rows: &Json| {
+        let mut rows: Vec<_> = list(rows).iter().map(Json::to_text).collect();
+        rows.sort();
+        rows
+    };
+    let tables = part("tables");
+    for (table, expected) in tables.as_object().unwrap() {
+        let table = table.as_str().unwrap();
+        let actual = rows(raw, &format!("SELECT * FROM {table}"));
+        assert_eq!(sorted(&actual), sorted(expected), "{table}");
+    }
+}
+
+#[test]
+fn makes_the_database_schema_of_the_node_core() {
+    let db = JobDatabase::new();
+    let sql = "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name";
+    let actual = rows(&db.raw(), sql);
+    // The two sources indent the statements differently.
+    let plain = |schema: &Json| {
+        let text = schema.to_text().replace("\\n", " ");
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    assert_eq!(plain(&actual), plain(&part("schema")));
+}
+
+#[test]
+fn reads_the_jobs_of_the_node_core_and_stores_them_the_same_way() {
+    let folder = ConfigFolder::new();
+    let file = folder.file("fdash.db");
+    node_database(&file);
+    let database = Arc::new(SqliteDatabase::open(&file).unwrap());
+    let node = SqliteJobRepository::new(database.clone());
+    let own = JobDatabase::new();
+    run(async {
+        let all = JobListFilter {
+            owner: JobOwner::All,
+            statuses: None,
+            limit: None,
+        };
+        let jobs = node.list(all).await.unwrap();
+        assert_eq!(
+            jobs.len(),
+            list(part("tables").as_object().unwrap().get("jobs").unwrap()).len()
+        );
+        for job in &jobs {
+            own.jobs.save(job).await.unwrap();
+        }
+        let failed = id("failed");
+        store_steps(&node, &own.jobs, &failed).await;
+        let logs = node.logs(&failed).await.unwrap();
+        own.jobs.append_logs(&failed, &logs).await.unwrap();
+        let report = node.report(&id("task")).await.unwrap();
+        own.jobs.save_report(&id("task"), &report).await.unwrap();
+        for left in node.left_files().await.unwrap() {
+            own.jobs.save_left_files(&left).await.unwrap();
+        }
+        let user = PluginKvScope::User(UserId::parse("alice").unwrap());
+        let (from, to) = (
+            SqlitePluginKvStore::new(database.clone()),
+            SqlitePluginKvStore::new(own.database.clone()),
+        );
+        for scope in [&user, &PluginKvScope::Global] {
+            for key in from.list("checksum", scope, None).await.unwrap() {
+                let value = from.get("checksum", scope, &key).await.unwrap().unwrap();
+                to.set("checksum", scope, &key, value).await.unwrap();
+            }
+        }
+    });
+    assert_tables(&own.raw());
+    database.close();
+}
+
+async fn store_steps(node: &SqliteJobRepository, own: &SqliteJobRepository, job: &JobId) {
+    let page = RecordedStepPageRequest {
+        after: None,
+        limit: 10,
+    };
+    let recorded = node.recorded_steps(job, page).await.unwrap().steps;
+    let begun = recorded.into_iter().filter_map(|step| {
+        let RecordedOutcome::Started { target, intent } = step.outcome else {
+            return None;
+        };
+        // A recorded step does not tell its source; the Node test names it like the target.
+        let source = path(&format!(
+            "/media/{}",
+            target.name().unwrap().to_text().as_str()?
+        ));
+        Some(IntendedStep {
+            operation_index: 1,
+            step_ref: step.step_ref,
+            source,
+            target,
+            intent,
+        })
+    });
+    let begun: Vec<_> = begun.collect();
+    assert_eq!(begun.len(), 2);
+    own.save_intents(job, &begun).await.unwrap();
+    let ended = node.steps(job).await.unwrap();
+    own.save_steps(job, &ended).await.unwrap();
+}
+
+#[test]
+fn reads_the_files_of_the_node_core_and_writes_them_the_same_way() {
+    let (node, own) = (ConfigFolder::new(), ConfigFolder::new());
+    let files = part("files");
+    for (name, content) in files.as_object().unwrap() {
+        node.write(name.as_str().unwrap(), text(content));
+    }
+    let user = UserId::parse("alice").unwrap();
+    run(async {
+        let settings = JsonUserSettingsRepository::new(node.path());
+        let settings = settings.get(&user).await.unwrap().value;
+        let patch = UserSettingsPatch {
+            theme: Some(settings.theme),
+            keymap: Some(settings.keymap),
+            show_hidden: Some(settings.show_hidden),
+            home_folder: HomeFolderChange::Set(settings.home_folder.unwrap()),
+            action_bar: Some(settings.action_bar),
+            ..UserSettingsPatch::default()
+        };
+        let target = JsonUserSettingsRepository::new(own.path());
+        target.update(&user, &patch, 0).await.unwrap();
+
+        let (from, to) = (store_in(&node), store_in(&own));
+        let notes = from.get_document(&user, "notes").await.unwrap().value;
+        to.replace_document(&user, "notes", notes, 0).await.unwrap();
+        for item in from.list_items(&user, "sets").await.unwrap() {
+            let item = NewUserDataItem {
+                id: item.id,
+                updated_at: item.updated_at,
+                value: item.value,
+            };
+            to.save_item(&user, "sets", item, None).await.unwrap();
+        }
+
+        let plugin = JsonPluginSettingsRepository::new(node.path());
+        let change = PluginSettingsChange {
+            set: plugin.get("checksum").await.unwrap().value,
+            remove: Vec::new(),
+        };
+        let target = JsonPluginSettingsRepository::new(own.path());
+        target.update("checksum", change, 0).await.unwrap();
+
+        let state = JsonPluginStateRepository::new(node.path());
+        let records = state.load().await.unwrap().value;
+        let target = JsonPluginStateRepository::new(own.path());
+        target.replace(records, 0).await.unwrap();
+    });
+    for (name, content) in files.as_object().unwrap() {
+        let name = name.as_str().unwrap();
+        assert_eq!(own.read(name), text(content), "{name}");
+    }
+    assert_eq!(files.as_object().unwrap().len(), 5);
+}

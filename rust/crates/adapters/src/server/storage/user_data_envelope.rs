@@ -31,9 +31,9 @@ stored_object! {
 stored_object! {
     struct StoredItem {
         required id "id": String = &NOT_EMPTY,
-        required revision "revision": u64 = &POSITIVE,
-        required updated_at "updatedAt": u64 = &WHOLE,
         required value "value": Json = &Schema::Unknown,
+        required updated_at "updatedAt": u64 = &WHOLE,
+        required revision "revision": u64 = &POSITIVE,
     }
 }
 

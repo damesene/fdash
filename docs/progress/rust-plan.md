@@ -289,6 +289,9 @@ these rules from the foundation, on `rust-core` only.
    numbered names, name filter, plan validation, query decoding, ranges, resume decisions, job
    changes, drafts and templates, uploads, downloads, forms. When a function gets new vectors, change
    its conditions by hand and see that the test fails: random inputs miss rare cases.
+   Stored state has a file of its own: `stored-state.test.ts` (`adapters-node`) stores jobs, plugin data
+   and user files and keeps the schema, rows and files in `rust/crates/adapters/tests/server/node_state.snap`;
+   the Rust test reads them, stores the same again and expects the same text.
 2. **Conformance suite.** `tooling/conformance`, Vitest over HTTP and WebSocket against a started core:
    `pnpm test:conformance --core node|rust`, and `--worker rust` for the Node server with the Rust worker
    (docs/testing.md). Every case runs against both. A case that only one core

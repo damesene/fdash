@@ -48,9 +48,9 @@ fn it_starts_empty_and_stores_records_with_the_version_and_the_next_revision() {
         folder.json(FILE),
         concat!(
             r#"{"schemaVersion":1,"revision":1,"plugins":["#,
-            r#"{"id":"checksum","enabled":false,"disabledBy":"owner","crashCount":0},"#,
-            r#"{"id":"zip","enabled":false,"disabledBy":"crashes","reason":"3 crashes","#,
-            r#""crashCount":3,"installedVersion":"1.2.0"}]}"#
+            r#"{"id":"checksum","enabled":false,"crashCount":0,"disabledBy":"owner"},"#,
+            r#"{"id":"zip","enabled":false,"crashCount":3,"disabledBy":"crashes","reason":"3 crashes","#,
+            r#""installedVersion":"1.2.0"}]}"#
         )
     );
     let reread = run(JsonPluginStateRepository::new(folder.path()).load()).unwrap();
