@@ -34,7 +34,7 @@ export interface ProcessSampler {
  * The role of a process, from its command line: the main process is `server`; the Node core's job
  * workers and plugin processes are named by their entry, a worker that is the server's own executable
  * by the argument every core gives a worker; anything else by its executable. A process
- * without a command line (between fork and exec, or ending) is `starting-or-exiting`.
+ * without a command line of its own (between fork and exec, or ending) is `starting-or-exiting`.
  */
 export function classifyRole(isRoot: boolean, commandLine: readonly string[], parentRole: string): string {
   if (isRoot) return "server";

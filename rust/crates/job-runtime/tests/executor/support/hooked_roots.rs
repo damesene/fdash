@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use fdash_application::ports::{
-    BlockingRoots, BlockingVfs, ByteReader, ListOptions, OpenedContent, ReadOptions, RenameOptions,
-    WriteOptions,
+    BlockingRoots, BlockingVfs, ByteReader, FileWriter, ListOptions, OpenedContent, ReadOptions,
+    RenameOptions, WriteOptions,
 };
 use fdash_domain::{
     DirectoryListing, DomainError, DomainErrorCode, Entry, RootCapabilities, RootId, VfsPath,
@@ -219,6 +219,15 @@ impl BlockingVfs for HookedVfs {
     ) -> Result<(), DomainError> {
         let write = || self.inner.write(path, data, options);
         self.roots.around(Call::Write, path, write)
+    }
+
+    fn create(
+        self: Arc<Self>,
+        path: &VfsPath,
+        options: &WriteOptions,
+    ) -> Result<Box<dyn FileWriter>, DomainError> {
+        let create = || Arc::clone(&self.inner).create(path, options);
+        self.roots.around(Call::Write, path, create)
     }
 
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {

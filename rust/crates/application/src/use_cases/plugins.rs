@@ -29,7 +29,7 @@ impl UseCaseDeps {
     }
 
     /// Stops everything a plugin that may no longer run is doing.
-    pub(super) async fn stop_plugin(&self, plugin_id: &str) {
+    pub(super) async fn stop_plugin(&self, plugin_id: &str) -> Result<(), DomainError> {
         let deps = PluginShutdownDeps {
             jobs: Arc::clone(&self.jobs),
             scheduler: Arc::clone(&self.scheduler),
@@ -38,7 +38,7 @@ impl UseCaseDeps {
             events: Arc::clone(&self.events),
             downloads: Arc::clone(&self.downloads),
         };
-        stop_plugin_work(&deps, plugin_id).await;
+        stop_plugin_work(&deps, plugin_id).await
     }
 }
 
@@ -102,7 +102,7 @@ impl DisablePlugin {
         deps.check_plugin(identity, AccessAction::Manage, plugin_id)
             .await?;
         let disabled = deps.plugins.disable(plugin_id).await?;
-        deps.stop_plugin(plugin_id).await;
+        deps.stop_plugin(plugin_id).await?;
         Ok(disabled)
     }
 }

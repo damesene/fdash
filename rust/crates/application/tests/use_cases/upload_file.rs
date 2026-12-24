@@ -1,12 +1,15 @@
 //! Counterpart of `upload-file.test.ts`.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
-use fdash_application::ports::{ByteSource, Clock as _};
+use async_trait::async_trait;
+use fdash_application::ports::{
+    AccessAction, AccessPolicy, AccessResource, ByteSource, Clock as _,
+};
 use fdash_application::testing::{InMemoryVfs, test_path};
 use fdash_application::use_cases::{UploadConflict, UploadRequest, UseCaseDeps};
-use fdash_domain::{DomainError, DomainErrorCode, Entry, NameCharset, NameRules};
+use fdash_domain::{DomainError, DomainErrorCode, Entry, NameCharset, NameRules, UserIdentity};
 use futures_util::{StreamExt as _, future, stream};
 
 use super::support::{Refusing, Setup, bytes, code, detail, name, root};
@@ -183,6 +186,94 @@ fn moves_a_renamed_upload_to_the_next_free_number_when_its_name_is_taken_meanwhi
     assert_eq!(uploads.text("/up/a (3).txt"), "new");
     assert_eq!(uploads.text("/up/a (2).txt"), "other");
     assert_eq!(uploads.names(), ["a (2).txt", "a (3).txt", "a.txt", "dir"]);
+}
+
+/// Bytes that end only after `act`.
+fn then(act: impl FnOnce() + Send + 'static) -> ByteSource {
+    let last = stream::once(future::lazy(move |_| {
+        act();
+        Ok("".into())
+    }));
+    bytes(&["new"]).chain(last).boxed()
+}
+
+#[test]
+fn removes_its_temporary_file_when_the_name_is_taken_meanwhile() {
+    let uploads = setup(None, |_| {});
+    let media = Arc::clone(&uploads.media);
+    media.seed_file("/up/.fdash-upload-other", "of another upload");
+    let taking = then(move || {
+        media.seed_file("/up/b.txt", "other");
+    });
+    let result = uploads.upload(request("b.txt", taking, UploadConflict::Fail));
+    assert_eq!(code(result), DomainErrorCode::AlreadyExists);
+    assert_eq!(uploads.text("/up/b.txt"), "other");
+    let kept = [".fdash-upload-other", "a.txt", "b.txt", "dir"];
+    assert_eq!(uploads.names(), kept);
+}
+
+#[test]
+fn removes_its_temporary_file_when_the_target_becomes_a_folder() {
+    let uploads = setup(None, |_| {});
+    let media = Arc::clone(&uploads.media);
+    let replacing = then(move || {
+        media.seed_dir("/up/b.txt");
+    });
+    let result = uploads.upload(request("b.txt", replacing, UploadConflict::Overwrite));
+    assert_eq!(code(result), DomainErrorCode::AlreadyExists);
+    assert_eq!(uploads.names(), ["a.txt", "b.txt", "dir"]);
+}
+
+#[test]
+fn removes_its_temporary_file_when_the_next_free_name_is_refused() {
+    let uploads = setup(None, |deps| {
+        deps.access = Arc::new(Refusing(|_, path| path.ends_with("(3).txt")));
+    });
+    let media = Arc::clone(&uploads.media);
+    let taking = then(move || {
+        media.seed_file("/up/a (2).txt", "other");
+    });
+    let result = uploads.upload(request("a.txt", taking, UploadConflict::Rename));
+    assert_eq!(code(result), DomainErrorCode::PermissionDenied);
+    assert_eq!(uploads.names(), ["a (2).txt", "a.txt", "dir"]);
+}
+
+/// Another client takes every numbered name as soon as it is asked for.
+#[derive(Debug)]
+struct Taking(Arc<Mutex<Option<Arc<InMemoryVfs>>>>);
+
+#[async_trait]
+impl AccessPolicy for Taking {
+    async fn check(
+        &self,
+        _: &UserIdentity,
+        _: AccessAction,
+        resource: AccessResource,
+    ) -> Result<(), DomainError> {
+        if let (AccessResource::Path(path), Some(media)) = (resource, &*self.0.lock().unwrap())
+            && path.to_string().ends_with(").txt")
+        {
+            let name = path.name().unwrap();
+            media.seed_file(&format!("/up/{name}"), "other");
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn removes_its_temporary_file_when_every_free_name_is_taken_again() {
+    let taker = Arc::default();
+    let policy = Taking(Arc::clone(&taker));
+    let uploads = setup(None, |deps| deps.access = Arc::new(policy));
+    *taker.lock().unwrap() = Some(Arc::clone(&uploads.media));
+    let result = uploads.upload(request("a.txt", bytes(&["new"]), UploadConflict::Rename));
+    assert_eq!(code(result), DomainErrorCode::AlreadyExists);
+    let names = uploads.names();
+    let is_temporary = |name: &String| name.starts_with(".fdash-upload-");
+    assert!(
+        names.len() > 20 && !names.iter().any(is_temporary),
+        "{names:?}"
+    );
 }
 
 #[test]

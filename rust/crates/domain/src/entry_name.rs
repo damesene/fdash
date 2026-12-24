@@ -1,5 +1,6 @@
 //! Counterpart of `packages/domain/src/entry-name.ts`.
 
+use std::cmp::Ordering;
 use std::fmt::{self, Write as _};
 use std::sync::Arc;
 
@@ -81,13 +82,7 @@ impl EntryName {
         if let Some(text) = self.as_str() {
             return text.into();
         }
-        let units: Vec<u16> = pieces(&self.0)
-            .flat_map(|piece| match piece {
-                Piece::Character(character) => character.encode_utf16(&mut [0; 2]).to_vec(),
-                Piece::Byte(byte) => vec![ESCAPE_BASE + u16::from(byte)],
-            })
-            .collect();
-        WireText::from_utf16(&units)
+        WireText::from_utf16(&units(&self.0).collect::<Vec<_>>())
     }
 
     /// True when the name holds bytes that are not valid UTF-8.
@@ -116,6 +111,24 @@ impl EntryName {
             lower.extend_from_slice(chunk.invalid());
         }
         lower
+    }
+}
+
+/// The order of TypeScript's `<`, by UTF-16 units: the one order in which names are listed. By bytes a
+/// character above U+FFFF would come after U+E000 to U+FFFF, not before them.
+impl Ord for EntryName {
+    fn cmp(&self, other: &Self) -> Ordering {
+        let mut differing = self.0.iter().zip(other.0.iter()).filter(|(a, b)| a != b);
+        match differing.next() {
+            Some((a, b)) if a.is_ascii() && b.is_ascii() => a.cmp(b),
+            _ => units(&self.0).cmp(units(&other.0)),
+        }
+    }
+}
+
+impl PartialOrd for EntryName {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
     }
 }
 
@@ -160,6 +173,21 @@ pub(crate) fn pieces(name: &[u8]) -> impl Iterator<Item = Piece> {
     name.utf8_chunks().flat_map(|chunk| {
         let characters = chunk.valid().chars().map(Piece::Character);
         characters.chain(chunk.invalid().iter().copied().map(Piece::Byte))
+    })
+}
+
+/// The UTF-16 units of the name's text form.
+fn units(name: &[u8]) -> impl Iterator<Item = u16> {
+    pieces(name).flat_map(|piece| {
+        let mut pair = [0; 2];
+        let length = match piece {
+            Piece::Character(character) => character.encode_utf16(&mut pair).len(),
+            Piece::Byte(byte) => {
+                pair = [ESCAPE_BASE + u16::from(byte), 0];
+                1
+            }
+        };
+        pair.into_iter().take(length)
     })
 }
 

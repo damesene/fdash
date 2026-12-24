@@ -3,13 +3,15 @@
 //! handshake refused it (brief 8.4, 8.10; M5-6).
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use fdash_application::plugins::{PluginShutdownDeps, StoppingPluginDirectory, stop_plugin_work};
 use fdash_application::ports::{
-    JobRepository as _, PluginHelloAnswer, PluginHostExitReason, PluginRegistry as _,
+    JobRepository as _, LogLevel, PluginHelloAnswer, PluginHostExitReason, PluginRegistry as _,
 };
 use fdash_application::testing::{
-    FakePluginHostPool, FixedAccessPolicy, TestCore, discovered, run, test_manifest, test_path as p,
+    FakePluginHostPool, FixedAccessPolicy, TestCore, TestTasks, discovered, run, test_manifest,
+    test_path as p,
 };
 use fdash_application::{CoreEvent, MountsClosedReason};
 use fdash_domain::{
@@ -58,8 +60,13 @@ fn setup() -> Setup {
     core.run(deps.resolver.provider(&p(MOUNT))).unwrap();
 
     let plugins = Plugins::new([discovered(test_manifest("echo"), PluginSource::Builtin)]);
-    let directory = Arc::new(StoppingPluginDirectory::new(plugins.manager.clone()));
-    let hosts = Hosts::new(directory.clone(), plugins.logger.clone(), None);
+    let tasks = TestTasks::default();
+    let directory = Arc::new(StoppingPluginDirectory::new(
+        plugins.manager.clone(),
+        Arc::new(tasks.clone()),
+        plugins.logger.clone(),
+    ));
+    let hosts = Hosts::with_tasks(directory.clone(), plugins.logger.clone(), None, tasks);
     let shutdown = PluginShutdownDeps {
         jobs: deps.jobs,
         scheduler: deps.scheduler,
@@ -117,6 +124,15 @@ impl Setup {
         assert!(!self.hosts.pool.is_running("echo"));
     }
 
+    fn refuse_handshake(&self) {
+        let hello = Ok(PluginHelloAnswer {
+            sdk_version: "0.2.0".to_owned(),
+            ..FakePluginHostPool::accepted()
+        });
+        let answers = &self.hosts.pool.hello;
+        answers.lock().unwrap().insert("echo".to_owned(), hello);
+    }
+
     fn crash(&self) {
         let reason = PluginHostExitReason::Crashed;
         self.hosts.pool.crash("echo", reason);
@@ -129,7 +145,7 @@ fn cancels_its_jobs_and_closes_its_mounts_on_request() {
     let setup = setup();
     setup.hosts.run_call().unwrap();
     let stop = stop_plugin_work(&setup.shutdown, "echo");
-    setup.hosts.tasks.run(stop);
+    setup.hosts.tasks.run(stop).unwrap();
     setup.assert_work_stopped();
 }
 
@@ -148,15 +164,34 @@ fn cancels_its_jobs_and_closes_its_mounts_after_an_auto_disable() {
 #[test]
 fn cancels_its_jobs_and_closes_its_mounts_when_its_handshake_refuses_it() {
     let setup = setup();
-    let hello = Ok(PluginHelloAnswer {
-        sdk_version: "0.2.0".to_owned(),
-        ..FakePluginHostPool::accepted()
-    });
-    let answers = &setup.hosts.pool.hello;
-    answers.lock().unwrap().insert("echo".to_owned(), hello);
-    setup.hosts.run_call().unwrap_err();
+    setup.refuse_handshake();
+    // The status is stored when the call answers; the work stops in the background.
+    setup.hosts.tasks.run(setup.hosts.call("echo")).unwrap_err();
     assert_eq!(setup.status(), PluginStatus::Failed);
+    setup.hosts.tasks.settle();
     setup.assert_work_stopped();
+}
+
+#[test]
+fn logs_the_plugin_whose_work_could_not_be_stopped() {
+    let setup = setup();
+    setup.refuse_handshake();
+    setup.core.jobs.refuses_lists.store(true, Ordering::SeqCst);
+    setup.hosts.run_call().unwrap_err();
+    let records = setup.plugins.logger.records.all();
+    let mut errors = records
+        .iter()
+        .filter(|record| record.level == LogLevel::Error && record.message.contains("stop"));
+    let error = errors.next().unwrap();
+    assert_eq!(error.message, "Could not stop a plugin's work");
+    let fields =
+        r#"{"pluginId":"echo","error":{"code":"IO_ERROR","message":"The database is closed"}}"#;
+    assert_eq!(
+        Json::Object(error.fields.clone()),
+        Json::parse(fields).unwrap()
+    );
+    assert!(errors.next().is_none());
+    assert!(setup.core.scheduler.cancelled.is_empty());
 }
 
 #[test]

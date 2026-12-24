@@ -5,10 +5,12 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 use fdash_application::ports::{
-    BlockingVfs, ByteReader, ByteSource, ListOptions, OpenedContent, ReadOptions, RenameOptions,
-    VfsProvider, WriteOptions,
+    BlockingVfs, ByteReader, ByteSource, BytesReader, FileWriter, ListOptions, OpenedContent,
+    ReadOptions, RenameOptions, VfsProvider, WriteOptions,
 };
-use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, VfsPath};
+use fdash_domain::{
+    DirectoryListing, DomainError, DomainErrorCode, Entry, RootCapabilities, VfsPath,
+};
 use futures_util::{StreamExt as _, stream};
 use tokio::runtime::Handle;
 
@@ -80,6 +82,16 @@ impl BlockingVfs for MountedVfs {
         let mut nothing: ByteSource = stream::empty().boxed();
         let write = self.mount.write(path, &mut nothing, options.clone());
         self.runtime.block_on(write)
+    }
+
+    fn create(
+        self: Arc<Self>,
+        path: &VfsPath,
+        options: &WriteOptions,
+    ) -> Result<Box<dyn FileWriter>, DomainError> {
+        self.write(path, &mut BytesReader::new(Bytes::new()), options)?;
+        let message = "A mount cannot be written in pieces";
+        Err(DomainError::new(DomainErrorCode::Unsupported, message))
     }
 
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {

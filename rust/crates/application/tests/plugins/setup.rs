@@ -83,6 +83,16 @@ impl Hosts {
         logger: Arc<RecordingLogger>,
         recycle_above_bytes: Option<u64>,
     ) -> Self {
+        Self::with_tasks(plugins, logger, recycle_above_bytes, TestTasks::default())
+    }
+
+    /// The background work of the coordinator goes into `tasks`.
+    pub(crate) fn with_tasks(
+        plugins: Arc<dyn PluginDirectory>,
+        logger: Arc<RecordingLogger>,
+        recycle_above_bytes: Option<u64>,
+        tasks: TestTasks,
+    ) -> Self {
         let clock = Arc::new(FakeClock::new(0));
         let pool = Arc::new(FakePluginHostPool::default());
         pool.answer_with(|request| match &request.call {
@@ -91,7 +101,6 @@ impl Hosts {
             }
             _ => default_answer(request),
         });
-        let tasks = TestTasks::default();
         let coordinator = PluginHostCoordinator::new(PluginHostCoordinatorDeps {
             pool: pool.clone(),
             plugins,

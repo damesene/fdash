@@ -81,6 +81,11 @@ export class ResourceMonitor {
     }
   }
 
+  /** Whether a sample since the start holds a process of this role. */
+  saw(role: string): boolean {
+    return this.#snapshots.some(({ processes }) => processes.some((process) => process.role === role));
+  }
+
   async stop(settleMs = 1000): Promise<{ memory: MemoryReport; cpu: CpuReport }> {
     this.#running = false;
     await this.#loop;

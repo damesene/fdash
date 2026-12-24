@@ -19,7 +19,7 @@ fn the_node_core_starts_a_rust_child_and_uses_its_link() {
     assert!(output.status.success(), "{errors}");
     let seen = String::from_utf8(output.stdout).expect("a text");
     let expected = format!(
-        r#"{{"echo":{{"text":"ž \ud800 \u2028 😀","list":[1.5,0,1e+21,null]}},"received":{{"type":"received","id":1,"bytes":{BYTES},"intact":true}},"sent":{{"bytes":{BYTES},"intact":true}},"last":{{"type":"last"}},"exit":{{"code":0,"signal":null}}}}"#
+        r#"{{"echo":{{"text":"ž \ud800 \u2028 😀","list":[1.5,0,1e+21,null]}},"received":{{"type":"received","id":1,"bytes":{BYTES},"intact":true}},"sent":{{"bytes":{BYTES},"intact":true}},"last":{{"type":"last"}},"exit":{{"code":0,"signal":null,"reports":1000,"last":{{"type":"last"}}}}}}"#
     );
     assert_eq!(Json::parse(&seen), Json::parse(&expected), "{errors}");
 }

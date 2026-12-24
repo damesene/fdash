@@ -16,6 +16,7 @@ use fdash_application::ports::{
     PluginSettingsChange, PluginSettingsRepository, PluginStateRepository, RecordedStepPageRequest,
     UserDataStore, UserSettingsRepository,
 };
+use fdash_application::testing::RecordingLogger;
 use fdash_domain::{IntendedStep, JobId, RecordedOutcome, UserId};
 use fdash_json::Json;
 use rusqlite::types::{Value, ValueRef};
@@ -130,7 +131,7 @@ fn reads_the_jobs_of_the_node_core_and_stores_them_the_same_way() {
     let file = folder.file("fdash.db");
     node_database(&file);
     let database = Arc::new(SqliteDatabase::open(&file).unwrap());
-    let node = SqliteJobRepository::new(database.clone());
+    let node = SqliteJobRepository::new(database.clone(), Arc::new(RecordingLogger::default()));
     let own = JobDatabase::new();
     run(async {
         let all = JobListFilter {

@@ -63,7 +63,7 @@ impl LocalVfs {
             count_children(&mut entries, &place.folder, &*self.clock, listed.signal);
         }
         listed.check_signal()?;
-        entries.sort_by(|a, b| name_bytes(a).cmp(name_bytes(b)));
+        entries.sort_by(|a, b| a.path.name().cmp(&b.path.name()));
         let cursor = None;
         Ok(DirectoryListing { entries, cursor })
     }
@@ -222,8 +222,4 @@ fn with_identity(entry: Entry, stats: &Stats) -> Entry {
 /// units as bytes that are not valid UTF-8.
 fn entry_name(name: &OsStr) -> Result<EntryName, DomainError> {
     EntryName::from_bytes(name.as_encoded_bytes())
-}
-
-fn name_bytes(entry: &Entry) -> &[u8] {
-    entry.path.name().map_or(&[], EntryName::as_bytes)
 }

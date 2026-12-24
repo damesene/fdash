@@ -9,12 +9,32 @@ use proptest::prelude::*;
 
 use crate::strategies::any_name;
 
+/// Bytes that often make characters around the surrogates (U+D7FF, U+E000, U+FF5E, U+1F600), and often
+/// only a part of one.
+fn name_byte() -> impl Strategy<Value = u8> {
+    prop::sample::select(b"ab\xed\x9f\xbf\xee\x80\xef\xbd\x9e\xf0\x98".to_vec())
+}
+
 proptest! {
     #[test]
     fn a_name_survives_its_text_forms(name in any_name()) {
         prop_assert_eq!(&EntryName::from_bytes(name.as_bytes()), &Ok(name.clone()));
         prop_assert_eq!(&EntryName::from_text(&name.to_text()), &Ok(name.clone()));
         prop_assert_eq!(decode_segment(&encode_segment(&name)), Ok(name));
+    }
+
+    #[test]
+    fn names_are_ordered_as_their_text_forms(
+        shared in prop::collection::vec(name_byte(), 0..4),
+        ends in prop::array::uniform2(prop::collection::vec(name_byte(), 1..6)),
+    ) {
+        let [a, b] = ends.map(|end| [&shared[..], &end].concat());
+        let names = (EntryName::from_bytes(&a), EntryName::from_bytes(&b));
+        let (Ok(a), Ok(b)) = names else {
+            return Err(TestCaseError::reject("no name"));
+        };
+        prop_assert_eq!(a.cmp(&b), a.to_text().units().cmp(b.to_text().units()));
+        prop_assert_eq!(a == b, a.cmp(&b).is_eq());
     }
 
     #[test]

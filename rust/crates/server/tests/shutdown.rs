@@ -16,11 +16,13 @@ use std::fs;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::Path;
 use std::process::{Child, Command};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use client::{Answer, Connection, PATIENCE, request};
 use fdash_adapters::server::{SqliteDatabase, SqliteJobRepository};
 use fdash_application::ports::{JobRepository as _, RecordedStepPageRequest};
+use fdash_application::testing::RecordingLogger;
 use fdash_domain::{JobId, JobStatus, RecordedOutcome};
 use fdash_json::Json;
 use tempfile::TempDir;
@@ -179,7 +181,7 @@ async fn a_running_job_is_stopped_and_all_its_finished_steps_are_saved() {
     let moved = count(&to);
     assert!(moved < FILES, "the job ended before it was stopped");
     let database = SqliteDatabase::open(&folder.path().join("fdash.db")).unwrap();
-    let jobs = SqliteJobRepository::new(database.into());
+    let jobs = SqliteJobRepository::new(database.into(), Arc::new(RecordingLogger::default()));
     let stopped = jobs.get(&job).await.unwrap();
     assert_eq!(stopped.status, JobStatus::Interrupted);
     let page = RecordedStepPageRequest {

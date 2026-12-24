@@ -60,7 +60,13 @@ export async function runScenario(
   let answer: Answer | undefined;
   try {
     await scenario.prepare?.(context);
-    for (let index = 0; index < repeats.warmup + repetitions; index += 1) {
+    const planned = repeats.warmup + repetitions;
+    const unseen = () => scenario.mustSee !== undefined && monitor?.saw(scenario.mustSee) === false;
+    for (
+      let index = 0;
+      index < planned || (index < planned + repeats.unseenRetries && unseen());
+      index += 1
+    ) {
       const isWarmup = index < repeats.warmup;
       if (index === repeats.warmup) {
         // The measured part starts: events and resources are counted from here.
@@ -81,7 +87,7 @@ export async function runScenario(
       await scenario.after?.(context, index);
       const cpu =
         cpuBefore === undefined || cpuAfter === undefined ? {} : { coreCpuMs: cpuAfter - cpuBefore };
-      if (!isWarmup) measured.push({ ...values, ...cpu });
+      if (!isWarmup && index < planned) measured.push({ ...values, ...cpu });
       process.stdout.write(
         `  ${scenario.id} ${isWarmup ? "warm-up" : `#${index - repeats.warmup + 1}`}: ${format(values)}\n`,
       );

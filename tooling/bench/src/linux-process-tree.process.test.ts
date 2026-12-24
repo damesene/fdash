@@ -12,6 +12,16 @@ const PARENT = `
   \`, { eval: true });
 `;
 
+/**
+ * A shell that forks a child and lets it start its program only when it is told to: until then the
+ * child is where every new process is for a moment, between fork and exec.
+ */
+const SLOW_START = `
+  exec 3<&0
+  (echo forked; read go <&3; exec "$0" -e "console.log('started'); setInterval(() => {}, 1000)" -- "$JOB") &
+  wait
+`;
+
 describe.runIf(process.platform === "linux")("the process tree on Linux", () => {
   it("holds a child that another thread than the main one started", async () => {
     const parent = spawn(process.execPath, ["-e", PARENT], {
@@ -23,6 +33,29 @@ describe.runIf(process.platform === "linux")("the process tree on Linux", () => 
       await once(parent.stdout, "data");
       const tree = await openLinuxSampler().track(parent.pid);
       expect((await tree.snapshot()).processes.map(({ role }) => role)).toEqual(["server", "worker"]);
+    } finally {
+      process.kill(-parent.pid, "SIGKILL");
+    }
+  });
+
+  it("names a child it first saw between fork and exec by the program the child then started", async () => {
+    const parent = spawn("sh", ["-c", SLOW_START, process.execPath], {
+      stdio: ["pipe", "pipe", "inherit"],
+      detached: true,
+      env: { ...process.env, JOB: "--fdash-job=1" },
+    });
+    if (parent.pid === undefined) throw new Error("the process did not start");
+    try {
+      await once(parent.stdout, "data");
+      const tree = await openLinuxSampler().track(parent.pid);
+      const forked = (await tree.snapshot()).processes;
+      expect(forked.map(({ role }) => role)).toEqual(["server", "starting-or-exiting"]);
+
+      parent.stdin.write("go\n");
+      await once(parent.stdout, "data");
+      const started = (await tree.snapshot()).processes;
+      expect(started.map(({ role }) => role)).toEqual(["server", "worker"]);
+      expect(started[1]?.pid).toBe(forked[1]?.pid);
     } finally {
       process.kill(-parent.pid, "SIGKILL");
     }

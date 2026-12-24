@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use fdash_domain::{DirectoryListing, DomainError, Entry, RootCapabilities, RootId, VfsPath};
 
-use super::{ByteReader, ListOptions, OpenedContent, ReadOptions, RenameOptions, WriteOptions};
+use super::{
+    ByteReader, FileWriter, ListOptions, OpenedContent, ReadOptions, RenameOptions, WriteOptions,
+};
 
 /// Access to the files of one root for code that may wait: the job worker, and the thread pool that
 /// serves [`VfsProvider`](super::VfsProvider). The methods and their promises are those of
@@ -29,6 +31,13 @@ pub trait BlockingVfs: fmt::Debug + Send + Sync {
         data: &mut dyn ByteReader,
         options: &WriteOptions,
     ) -> Result<(), DomainError>;
+    /// The first part of [`BlockingVfs::write`], for data that comes in pieces: opens the file, or
+    /// refuses it before anything of the data is read.
+    fn create(
+        self: Arc<Self>,
+        path: &VfsPath,
+        options: &WriteOptions,
+    ) -> Result<Box<dyn FileWriter>, DomainError>;
     fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError>;
     fn rename(
         &self,

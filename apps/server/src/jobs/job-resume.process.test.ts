@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import {
   existsSync,
+  type FSWatcher,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -50,6 +51,7 @@ describe("a job cut off in the middle", () => {
   let isolated: IsolationCore | undefined;
   let source: string;
   let out: string;
+  const watchers = new Set<FSWatcher>();
 
   beforeEach(() => {
     dir = createTempDir("job-resume");
@@ -59,6 +61,9 @@ describe("a job cut off in the middle", () => {
   });
 
   afterEach(async () => {
+    // Also those of a test that failed first: a watcher of a removed folder reports without end on Windows.
+    for (const watcher of watchers) watcher.close();
+    watchers.clear();
     await isolated?.close();
     isolated = undefined;
     dir.remove();
@@ -97,6 +102,7 @@ describe("a job cut off in the middle", () => {
         watcher.close();
         resolve();
       });
+      watchers.add(watcher);
       if (full()) {
         watcher.close();
         resolve();

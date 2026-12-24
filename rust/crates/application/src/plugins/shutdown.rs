@@ -6,12 +6,13 @@ use async_trait::async_trait;
 use fdash_domain::{
     DomainError, Job, JobKind, JobStatus, Operation, PluginId, VfsPath, mount_chain,
 };
+use futures_util::FutureExt as _;
 
 use super::{PluginDirectory, PluginHosts};
 use crate::mounts::RootResolver;
 use crate::ports::{
     DownloadScheduler, EventPublisher, JobListFilter, JobOwner, JobRepository, JobScheduler,
-    PluginHostSpec,
+    Logger, PluginHostSpec, TaskSpawner, error_field,
 };
 use crate::{CoreEvent, MountsClosedReason};
 
@@ -32,8 +33,12 @@ pub struct PluginShutdownDeps {
 /// Everything of a plugin that can no longer run stops (brief 8.4 "Disable"): its active jobs are
 /// cancelled (tasks, and plan and download jobs that run its operations or read its mounts), its mounts
 /// close (tabs showing them leave, `MountsClosed`) and its host stops. The one place for a disable on
-/// request, an auto-disable after crashes and a plugin failed at its handshake (M5-6).
-pub async fn stop_plugin_work(deps: &PluginShutdownDeps, plugin_id: &str) {
+/// request, an auto-disable after crashes and a plugin failed at its handshake (M5-6). Fails when the
+/// jobs cannot be read; then nothing was stopped.
+pub async fn stop_plugin_work(
+    deps: &PluginShutdownDeps,
+    plugin_id: &str,
+) -> Result<(), DomainError> {
     let active = [
         JobStatus::Queued,
         JobStatus::Running,
@@ -44,8 +49,7 @@ pub async fn stop_plugin_work(deps: &PluginShutdownDeps, plugin_id: &str) {
         statuses: Some(active.into()),
         limit: None,
     };
-    // Without the list its jobs fail by themselves: their plugin is gone.
-    for job in deps.jobs.list(filter).await.unwrap_or_default() {
+    for job in deps.jobs.list(filter).await? {
         let id = job.id.clone();
         let planned = match job.kind {
             JobKind::Download => deps.downloads.planned(job),
@@ -66,6 +70,7 @@ pub async fn stop_plugin_work(deps: &PluginShutdownDeps, plugin_id: &str) {
         }
     }
     deps.plugin_hosts.stop(plugin_id).await;
+    Ok(())
 }
 
 /// Whether a job runs the plugin's code: its task, an operation of it, or a path in its mounts.
@@ -90,17 +95,30 @@ fn uses_plugin(job: &Job, plugin_id: &str) -> bool {
 }
 
 /// The plugin directory the host coordinator reports to, with the plugin's work stopped after an
-/// auto-disable or a handshake failure, as after a disable on request (M5-6).
+/// auto-disable or a handshake failure, as after a disable on request (M5-6). The new status is stored
+/// when the answer comes; the work stops in the background. The coordinator reports from inside a plugin
+/// call, and the caller may hold what stopping waits for: a turn of the job coordinator (a finished
+/// task's plan is checked in it) or the opening of the mount to close.
 #[derive(Debug)]
 pub struct StoppingPluginDirectory {
     plugins: Arc<dyn PluginDirectory>,
+    tasks: Arc<dyn TaskSpawner>,
+    logger: Arc<dyn Logger>,
     shutdown: OnceLock<PluginShutdownDeps>,
 }
 
 impl StoppingPluginDirectory {
-    pub fn new(plugins: Arc<dyn PluginDirectory>) -> Self {
-        let shutdown = OnceLock::new();
-        Self { plugins, shutdown }
+    pub fn new(
+        plugins: Arc<dyn PluginDirectory>,
+        tasks: Arc<dyn TaskSpawner>,
+        logger: Arc<dyn Logger>,
+    ) -> Self {
+        Self {
+            plugins,
+            tasks,
+            logger,
+            shutdown: OnceLock::new(),
+        }
     }
 
     /// Gives it what stops a plugin's work. That includes the host coordinator, which is made with this
@@ -109,10 +127,21 @@ impl StoppingPluginDirectory {
         self.shutdown.get_or_init(|| shutdown);
     }
 
-    async fn stop_work(&self, plugin_id: &str) {
-        if let Some(shutdown) = self.shutdown.get() {
-            stop_plugin_work(shutdown, plugin_id).await;
-        }
+    fn stop_work(&self, plugin_id: &str) {
+        let Some(shutdown) = self.shutdown.get().cloned() else {
+            return;
+        };
+        let (plugin_id, logger) = (plugin_id.to_owned(), Arc::clone(&self.logger));
+        let stop = async move {
+            if let Err(error) = stop_plugin_work(&shutdown, &plugin_id).await {
+                let fields = [
+                    ("pluginId", plugin_id.as_str().into()),
+                    ("error", error_field(&error)),
+                ];
+                logger.error("Could not stop a plugin's work", fields);
+            }
+        };
+        self.tasks.spawn(stop.boxed());
     }
 }
 
@@ -129,13 +158,13 @@ impl PluginDirectory for StoppingPluginDirectory {
         crash_count: u32,
     ) -> Result<(), DomainError> {
         self.plugins.auto_disable(id, reason, crash_count).await?;
-        self.stop_work(id).await;
+        self.stop_work(id);
         Ok(())
     }
 
     async fn fail(&self, id: &str, reason: &str) -> Result<(), DomainError> {
         self.plugins.fail(id, reason).await?;
-        self.stop_work(id).await;
+        self.stop_work(id);
         Ok(())
     }
 }

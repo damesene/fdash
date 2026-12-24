@@ -1,26 +1,27 @@
 //! No counterpart: Node's file calls are asynchronous by themselves (ADR-0040, 1).
 
+use std::pin::pin;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use bytes::Bytes;
 use fdash_application::ports::{
-    BlockingVfs, ByteReader, ByteSource, ListOptions, OpenedContent, ReadOptions, RenameOptions,
-    VfsProvider, WriteOptions,
+    BlockingVfs, ByteReader, ByteSource, CancelSignal, FileWriter, ListOptions, OpenedContent,
+    ReadOptions, RenameOptions, VfsProvider, WriteOptions,
 };
 use fdash_domain::{
     DirectoryListing, DomainError, DomainErrorCode, Entry, RootCapabilities, VfsPath,
 };
-use futures_util::StreamExt as _;
-use futures_util::stream;
-use tokio::sync::{Semaphore, mpsc, oneshot};
+use futures_util::{FutureExt as _, StreamExt as _, future, stream};
+use tokio::runtime::Handle;
+use tokio::sync::Semaphore;
 
 use crate::system::run_blocking;
 
-/// Bytes read or handed over at a time.
+/// Bytes read at a time.
 const CHUNK: usize = 256 * 1024;
-/// Chunks that wait for a slow disk while more arrive.
-const WAITING_CHUNKS: usize = 2;
+/// Bytes collected for one write while the disk is busy with the one before.
+const PIECE: usize = 1024 * 1024;
 
 /// Threads for the file calls of the server. A disk that hangs keeps those it was given, so each root
 /// has a limit of its own and never holds up another one.
@@ -34,7 +35,8 @@ impl FileThreads {
         Self(Arc::new(Semaphore::new(Self::PER_ROOT)))
     }
 
-    /// Runs `work` once a thread is free for it.
+    /// Runs `work` once a thread is free for it. It must wait for nothing but the disk: whoever waits for
+    /// a client here takes the thread from every other request.
     pub(super) async fn run<T: Send + 'static>(
         &self,
         work: impl FnOnce() -> Result<T, DomainError> + Send + 'static,
@@ -64,6 +66,25 @@ impl PooledVfs {
 
     pub(super) fn threads(&self) -> &FileThreads {
         &self.threads
+    }
+
+    /// Opens a file to write, or refuses it before anything of the data is read.
+    async fn create(
+        &self,
+        path: &VfsPath,
+        options: WriteOptions,
+    ) -> Result<PooledWriter, DomainError> {
+        let (vfs, path) = (Arc::clone(&self.vfs), path.clone());
+        let threads = Arc::clone(&self.threads);
+        let runtime = Handle::current();
+        let create = move || {
+            Ok(PooledWriter {
+                writer: Some(vfs.create(&path, &options)?),
+                threads,
+                runtime,
+            })
+        };
+        self.threads.run(create).await
     }
 
     async fn run<T: Send + 'static>(
@@ -133,31 +154,36 @@ impl VfsProvider for PooledVfs {
         data: &mut ByteSource,
         options: WriteOptions,
     ) -> Result<(), DomainError> {
-        let path = path.clone();
-        let (sender, chunks) = mpsc::channel(WAITING_CHUNKS);
-        let (want, wanted) = oneshot::channel();
-        let mut reader = ChannelReader {
-            want: Some(want),
-            chunks,
-            rest: Bytes::new(),
-        };
-        let write = self.run(move |vfs| vfs.write(&path, &mut reader, &options));
-        let send = async {
-            // `ALREADY_EXISTS` is answered before anything of `data` is read.
-            if wanted.await.is_err() {
-                return;
+        let signal = options.signal.clone();
+        let mut file = self.create(path, options).await?;
+        let mut piece = Piece::default();
+        loop {
+            let mut received = Ok(());
+            if piece.chunks.is_empty() && !piece.is_last {
+                received = piece.receive(data, signal.as_ref()).await;
             }
-            while let Ok(room) = sender.reserve().await {
-                let chunk = data.next().await;
-                let is_end = chunk.is_none();
-                room.send(chunk);
-                if is_end {
-                    return;
+            // More data comes while the disk is busy; a disk that fails waits for none.
+            let mut next = Piece::default();
+            if received.is_ok() {
+                if piece.is_last {
+                    return file.finish(piece.chunks).await;
                 }
+                let mut write = pin!(file.write(piece.chunks));
+                file = loop {
+                    tokio::select! {
+                        biased;
+                        written = &mut write => break written?,
+                        more = next.receive(data, signal.as_ref()),
+                            if received.is_ok() && next.has_room() => received = more,
+                    }
+                };
             }
-        };
-        let ((), written) = futures_util::future::join(send, write).await;
-        written
+            if let Err(error) = received {
+                file.give_up().await;
+                return Err(error);
+            }
+            piece = next;
+        }
     }
 
     async fn symlink(&self, path: &VfsPath, target: &VfsPath) -> Result<(), DomainError> {
@@ -212,37 +238,123 @@ fn source_of(reader: Box<dyn ByteReader>, threads: Arc<FileThreads>) -> ByteSour
     .boxed()
 }
 
-/// The chunks that arrive for a write, and `None` as the end: a sender that is gone without it was
-/// dropped with its request, and half a file must not pass for a whole one.
+/// A file that is written in pieces. Between them it holds no thread, so a client that sends nothing
+/// more keeps nobody else from the disk.
 #[derive(Debug)]
-struct ChannelReader {
-    /// Told at the first read.
-    want: Option<oneshot::Sender<()>>,
-    chunks: mpsc::Receiver<Option<Result<Bytes, DomainError>>>,
-    rest: Bytes,
+struct PooledWriter {
+    /// `None` once it is finished or given up.
+    writer: Option<Box<dyn FileWriter>>,
+    threads: Arc<FileThreads>,
+    runtime: Handle,
 }
 
-impl ByteReader for ChannelReader {
-    fn read(&mut self, buffer: &mut [u8]) -> Result<usize, DomainError> {
-        if let Some(want) = self.want.take() {
-            // Nobody waits for it when the request is gone, which the channel tells below.
-            let _ = want.send(());
+impl PooledWriter {
+    async fn write(mut self, chunks: Vec<Bytes>) -> Result<Self, DomainError> {
+        let threads = Arc::clone(&self.threads);
+        let write = move || {
+            self.write_all(&chunks)?;
+            Ok(self)
+        };
+        threads.run(write).await
+    }
+
+    async fn finish(mut self, chunks: Vec<Bytes>) -> Result<(), DomainError> {
+        let threads = Arc::clone(&self.threads);
+        let finish = move || {
+            self.write_all(&chunks)?;
+            self.writer.take().map_or(Ok(()), FileWriter::finish)
+        };
+        threads.run(finish).await
+    }
+
+    /// Returns when nothing of the file is left.
+    async fn give_up(mut self) {
+        if let Some(writer) = self.writer.take() {
+            remove_unfinished(writer, Arc::clone(&self.threads)).await;
         }
-        while self.rest.is_empty() {
-            match self.chunks.blocking_recv() {
-                Some(Some(chunk)) => self.rest = chunk?,
-                Some(None) => {
-                    return Ok(0);
-                }
-                None => {
-                    let message = "Write cancelled";
-                    return Err(DomainError::new(DomainErrorCode::Cancelled, message));
-                }
+    }
+
+    /// After a failure nothing of the file is left.
+    fn write_all(&mut self, chunks: &[Bytes]) -> Result<(), DomainError> {
+        let Some(writer) = &mut self.writer else {
+            return Ok(());
+        };
+        let written = chunks.iter().try_for_each(|chunk| writer.write(chunk));
+        if written.is_err() {
+            self.writer = None;
+        }
+        written
+    }
+}
+
+/// Its request is gone: the file is removed on a thread for files, because a drop must not wait.
+impl Drop for PooledWriter {
+    fn drop(&mut self) {
+        if let Some(writer) = self.writer.take() {
+            // At a shutdown it is not run but dropped, and the writer removes the file at once.
+            let threads = Arc::clone(&self.threads);
+            self.runtime.spawn(remove_unfinished(writer, threads));
+        }
+    }
+}
+
+async fn remove_unfinished(writer: Box<dyn FileWriter>, threads: Arc<FileThreads>) {
+    let remove = move || {
+        drop(writer);
+        Ok(())
+    };
+    // It fails only at a shutdown, which drops the writer too.
+    let _ = threads.run(remove).await;
+}
+
+/// What arrived of the data for a write.
+#[derive(Debug, Default)]
+struct Piece {
+    chunks: Vec<Bytes>,
+    length: usize,
+    /// Nothing follows it.
+    is_last: bool,
+}
+
+impl Piece {
+    fn has_room(&self) -> bool {
+        self.length < PIECE && !self.is_last
+    }
+
+    /// Waits for data and takes what is there, so a small file is written and closed with one call.
+    /// Given up while it waits, it has lost nothing.
+    async fn receive(
+        &mut self,
+        data: &mut ByteSource,
+        signal: Option<&CancelSignal>,
+    ) -> Result<(), DomainError> {
+        let cancelled = async {
+            match signal {
+                Some(signal) => signal.cancelled().await,
+                None => future::pending().await,
             }
+        };
+        // The data is asked first: its own failure says more than the cancel that may come with it.
+        let mut arrived = tokio::select! {
+            biased;
+            chunk = data.next() => Some(chunk),
+            () = cancelled => {
+                let message = "Write cancelled";
+                return Err(DomainError::new(DomainErrorCode::Cancelled, message));
+            }
+        };
+        while let Some(chunk) = arrived {
+            let Some(chunk) = chunk.transpose()? else {
+                self.is_last = true;
+                break;
+            };
+            self.length += chunk.len();
+            self.chunks.push(chunk);
+            if !self.has_room() {
+                break;
+            }
+            arrived = data.next().now_or_never();
         }
-        let length = buffer.len().min(self.rest.len());
-        let (target, _) = buffer.split_at_mut(length);
-        target.copy_from_slice(&self.rest.split_to(length));
-        Ok(length)
+        Ok(())
     }
 }

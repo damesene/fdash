@@ -3,40 +3,19 @@
 
 use std::net::IpAddr;
 use std::process::ExitCode;
-use std::thread::available_parallelism;
-use std::{io, pin};
 
-use fdash_domain::DomainError;
 use tokio::net::TcpListener;
-use tokio::runtime;
 use tokio::sync::{mpsc, oneshot};
 
+use super::run_async::{end_core, run_async};
 use super::start_core::{StartCoreOptions, StartedCore, start_core};
+use super::stop_signals::StopSignals;
 use crate::environment::{Environment, Installation};
-use crate::fail;
 use crate::http::{HttpOptions, serve};
 use crate::static_files::WebApp;
 
-/// Requests wait for files and for the database on threads of their own, so few are enough.
-const MOST_RUNTIME_THREADS: usize = 4;
-
 pub(crate) fn run_server(environment: &Environment) -> ExitCode {
-    let threads = available_parallelism().map_or(1, usize::from);
-    let runtime = runtime::Builder::new_multi_thread()
-        .worker_threads(threads.min(MOST_RUNTIME_THREADS))
-        .enable_all()
-        .build();
-    let runtime = match runtime {
-        Ok(runtime) => runtime,
-        Err(error) => return fail(1, &format!("The server cannot start its threads: {error}")),
-    };
-    let ended = runtime.block_on(serve_core(environment));
-    // A thread that hangs in a file call must not hold the end of the process.
-    runtime.shutdown_background();
-    match ended {
-        Ok(code) => ExitCode::from(code),
-        Err(reason) => fail(1, &reason),
-    }
+    run_async(serve_core(environment))
 }
 
 /// Serves until the process shall end and answers its exit code, or a text for the operator.
@@ -67,20 +46,11 @@ async fn serve_core(environment: &Environment) -> Result<u8, String> {
     started
         .logger
         .info("Shutting down", [("signal", signal.into())]);
-    let shutdown = pin::pin!(started.shutdown());
-    let ended: Result<(), DomainError> = tokio::select! {
-        ended = shutdown => ended,
+    tokio::select! {
+        code = end_core(&started) => Ok(code),
         // Whoever asks twice does not want to wait.
-        _ = stops.next() => return Ok(1),
-    };
-    Ok(match ended {
-        Ok(()) => 0,
-        Err(error) => {
-            let reason = [("error", error.message.into())];
-            started.logger.error("Shutdown failed", reason);
-            1
-        }
-    })
+        _ = stops.next() => Ok(1),
+    }
 }
 
 /// Serves the core on the configured address.
@@ -137,55 +107,6 @@ async fn open_transport(started: &StartedCore, installation: &Installation) -> R
         ],
     );
     Ok(())
-}
-
-/// The signals that end the server.
-struct StopSignals {
-    #[cfg(unix)]
-    terminate: tokio::signal::unix::Signal,
-    #[cfg(unix)]
-    interrupt: tokio::signal::unix::Signal,
-    #[cfg(windows)]
-    close: tokio::signal::windows::CtrlBreak,
-    #[cfg(windows)]
-    interrupt: tokio::signal::windows::CtrlC,
-}
-
-#[cfg(unix)]
-impl StopSignals {
-    fn new() -> io::Result<Self> {
-        use tokio::signal::unix::{SignalKind, signal};
-        Ok(Self {
-            terminate: signal(SignalKind::terminate())?,
-            interrupt: signal(SignalKind::interrupt())?,
-        })
-    }
-
-    async fn next(&mut self) -> &'static str {
-        tokio::select! {
-            _ = self.terminate.recv() => "SIGTERM",
-            _ = self.interrupt.recv() => "SIGINT",
-        }
-    }
-}
-
-/// Windows has no `SIGTERM`; Ctrl+Break is what one console process can send another.
-#[cfg(windows)]
-impl StopSignals {
-    fn new() -> io::Result<Self> {
-        use tokio::signal::windows::{ctrl_break, ctrl_c};
-        Ok(Self {
-            close: ctrl_break()?,
-            interrupt: ctrl_c()?,
-        })
-    }
-
-    async fn next(&mut self) -> &'static str {
-        tokio::select! {
-            _ = self.close.recv() => "SIGBREAK",
-            _ = self.interrupt.recv() => "SIGINT",
-        }
-    }
 }
 
 /// Whether only this machine reaches the address.
