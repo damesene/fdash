@@ -1,7 +1,7 @@
 import { RuntimeFailure } from "@fdash-app/adapters-node";
 import type { OutgoingBinaryStream } from "@fdash-app/application";
 import { FakeClock, InMemoryRootRegistry, InMemoryVfs } from "@fdash-app/application/testing";
-import type { RootId } from "@fdash-app/domain";
+import { ok, type RootId } from "@fdash-app/domain";
 import { describe, expect, it, vi } from "vitest";
 import { registryScope, TaskFiles } from "./task-files.ts";
 
@@ -11,9 +11,12 @@ const path = (rootId: string, ...names: string[]) => ({
   segments: names.map((val) => ({ tag: "text" as const, val })),
 });
 
-function setup(files = 3) {
+function setup(files = 3, paging: { readonly pageSize?: number } = {}) {
   const clock = new FakeClock();
-  const vfs = new InMemoryVfs({ rootId: "media" as RootId, clock }).seedFile("/a.txt", "hello world");
+  const vfs = new InMemoryVfs({ rootId: "media" as RootId, clock, ...paging }).seedFile(
+    "/a.txt",
+    "hello world",
+  );
   for (let index = 0; index < files; index += 1)
     vfs.seedFile(`/many/f${String(index).padStart(5, "0")}`, "x");
   const chunks: Uint8Array[] = [];
@@ -26,12 +29,9 @@ function setup(files = 3) {
     },
     abort: () => undefined,
   };
-  const taskFiles = new TaskFiles(
-    registryScope(new InMemoryRootRegistry([vfs])),
-    () => stream,
-    new AbortController().signal,
-  );
-  return { taskFiles, vfs, chunks, ended: () => ended };
+  const abort = new AbortController();
+  const taskFiles = new TaskFiles(registryScope(new InMemoryRootRegistry([vfs])), () => stream, abort.signal);
+  return { taskFiles, vfs, abort, chunks, ended: () => ended };
 }
 
 async function failureCode(promise: Promise<unknown>): Promise<string | undefined> {
@@ -86,6 +86,41 @@ describe("TaskFiles", () => {
     expect(list).toHaveBeenCalledTimes(2);
     // A cursor whose listing is gone (pushed out, or served already) still works: it reads again.
     expect((await taskFiles.listDir(path("media", "many"), "3000")).entries).toHaveLength(500);
+  });
+
+  it("lists every entry of a provider that pages by itself", async () => {
+    const { taskFiles } = setup(1_500, { pageSize: 400 });
+    const first = await taskFiles.listDir(path("media", "many"));
+    expect(first.entries).toHaveLength(1_000);
+    const second = await taskFiles.listDir(path("media", "many"), first.cursor);
+    expect(second.entries).toHaveLength(500);
+    expect(second.cursor).toBeUndefined();
+    const names = [...first.entries, ...second.entries].map((entry) => entry.name.val);
+    expect(new Set(names).size).toBe(1_500);
+  });
+
+  it("stops reading a provider's pages when the job is cancelled", async () => {
+    const { taskFiles, vfs, abort } = setup(10, { pageSize: 4 });
+    const pageOf = vfs.list.bind(vfs);
+    const list = vi.spyOn(vfs, "list").mockImplementation((...args) => {
+      const page = pageOf(...args);
+      abort.abort();
+      return page;
+    });
+    expect(await failureCode(taskFiles.listDir(path("media", "many")))).toBe("cancelled");
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails a listing whose cursor repeats", async () => {
+    const { taskFiles, vfs } = setup();
+    const list = vi.spyOn(vfs, "list");
+    // The third page ends the listing, so a loop fails the test instead of hanging it.
+    list.mockResolvedValue(ok({ entries: [], complete: true }));
+    for (let page = 0; page < 2; page += 1) {
+      list.mockResolvedValueOnce(ok({ entries: [], complete: false, cursor: "again" }));
+    }
+    expect(await failureCode(taskFiles.listDir(path("media", "many")))).toBe("pluginError");
+    expect(list).toHaveBeenCalledTimes(2);
   });
 
   it("denies roots the task may not read and invalid paths", async () => {

@@ -9,6 +9,7 @@ import {
   HIT_AREA_FILES,
   OTHER_X_BUTTONS,
 } from "./embedded-buttons.ts";
+import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
@@ -27,9 +28,11 @@ const read = (file: string) => readFileSync(join(repo, file), "utf8");
 describe("embedded icon buttons", () => {
   const files = ["packages/ui-kit/src", "apps/web/src"].flatMap(walk);
 
-  it("are drawn and sized only by the ui-kit EmbeddedButton and the allowed files", () => {
+  it("are drawn and sized only by the ui-kit EmbeddedButton and the allowed files", async () => {
     for (const file of HIT_AREA_FILES) expect(files).toContain(file);
-    expect(files.flatMap((file) => embeddedButtonViolations(file, read(file)))).toEqual([]);
+    expect(
+      (await readSources(files)).flatMap(({ file, source }) => embeddedButtonViolations(file, source)),
+    ).toEqual([]);
   });
 
   it("allows only files that exist and still draw an X", () => {
@@ -54,9 +57,11 @@ describe("embedded icon buttons", () => {
     expect(embeddedButtonViolations("packages/ui-kit/src/embedded-button.tsx", source)).toEqual([]);
   });
 
-  it("are tab stops only in a jobs list row, the list's roving composite (m6-accessibility item 1)", () => {
+  it("are tab stops only in a jobs list row, the list's roving composite (m6-accessibility item 1)", async () => {
     for (const file of Object.keys(FOCUSABLE_EMBEDDED_HOSTS)) expect(read(file)).toMatch(/focusable=\{/);
-    expect(files.flatMap((file) => focusableEmbeddedViolations(file, read(file)))).toEqual([]);
+    expect(
+      (await readSources(files)).flatMap(({ file, source }) => focusableEmbeddedViolations(file, source)),
+    ).toEqual([]);
     expect(read("packages/ui-kit/src/embedded-button.tsx")).toMatch(/tabIndex=\{focusable \? 0 : -1\}/);
   });
 

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 import {
   FOCUS_RING_FILE,
@@ -77,10 +78,12 @@ describe("theme.css", () => {
 });
 
 describe("inline styles", () => {
-  it("set only custom properties, also in the virtualised list", () => {
+  it("set only custom properties, also in the virtualised list", async () => {
     const files = sources(["apps", "packages", "plugins"], /\.tsx?$/);
     expect(files).toContain("packages/ui-kit/src/file-list.tsx");
-    expect(files.flatMap((file) => inlineStyleViolations(file, read(file)))).toEqual([]);
+    expect(
+      (await readSources(files)).flatMap(({ file, source }) => inlineStyleViolations(file, source)),
+    ).toEqual([]);
   });
 
   it("fails on CSS properties and non-literal styles, and allows custom properties", () => {
@@ -128,9 +131,11 @@ describe("inline styles", () => {
 });
 
 describe("hard-coded colours and sizes", () => {
-  it("never appear in Tailwind arbitrary values of the UI", () => {
+  it("never appear in Tailwind arbitrary values of the UI", async () => {
     const files = sources(["apps/web/src", "packages/ui-kit/src"], /\.tsx?$/);
-    expect(files.flatMap((file) => hardCodedStyleViolations(file, read(file)))).toEqual([]);
+    expect(
+      (await readSources(files)).flatMap(({ file, source }) => hardCodedStyleViolations(file, source)),
+    ).toEqual([]);
   });
 
   it("fails on pixel, rem and em sizes and colour literals, and allows token expressions", () => {
@@ -156,11 +161,13 @@ describe("hard-coded colours and sizes", () => {
 });
 
 describe("focus rings (m6-accessibility item 2)", () => {
-  it("come from FOCUS_RING in every ui-kit control", () => {
+  it("come from FOCUS_RING in every ui-kit control", async () => {
     const files = sources(["packages/ui-kit/src"], /\.tsx?$/);
     expect(files).toContain(FOCUS_RING_FILE);
     expect(files).toContain("packages/ui-kit/src/button.tsx");
-    expect(files.flatMap((file) => focusRingViolations(file, read(file)))).toEqual([]);
+    expect(
+      (await readSources(files)).flatMap(({ file, source }) => focusRingViolations(file, source)),
+    ).toEqual([]);
   });
 
   it("fails on outline-none without the ring and on a ring written by hand", () => {
@@ -184,9 +191,11 @@ describe("focus rings (m6-accessibility item 2)", () => {
 });
 
 describe("opacity on text (m6-accessibility item 5)", () => {
-  it("is used only to show, hide or mark a disabled or read-only control in ui-kit", () => {
+  it("is used only to show, hide or mark a disabled or read-only control in ui-kit", async () => {
     const files = sources(["packages/ui-kit/src"], /\.tsx?$/);
-    expect(files.flatMap((file) => opacityViolations(file, read(file)))).toEqual([]);
+    expect((await readSources(files)).flatMap(({ file, source }) => opacityViolations(file, source))).toEqual(
+      [],
+    );
   });
 
   it("fails on a dimmed row or a hover fade, and allows disabled, read-only and on/off", () => {
@@ -208,10 +217,12 @@ describe("opacity on text (m6-accessibility item 5)", () => {
 });
 
 describe("reduced motion (m6-accessibility item 15)", () => {
-  it("stops every ui-kit animation and transition", () => {
+  it("stops every ui-kit animation and transition", async () => {
     const files = sources(["packages/ui-kit/src"], /\.tsx?$/);
     expect(files).toContain("packages/ui-kit/src/drawer.tsx");
-    expect(files.flatMap((file) => reducedMotionViolations(file, read(file)))).toEqual([]);
+    expect(
+      (await readSources(files)).flatMap(({ file, source }) => reducedMotionViolations(file, source)),
+    ).toEqual([]);
   });
 
   it("fails on a transition or animation without its partner under the same variants", () => {

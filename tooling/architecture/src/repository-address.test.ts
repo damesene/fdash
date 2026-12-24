@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { readSources } from "./read-sources.ts";
 
 /**
  * The repository and its GHCR image are `fdash-app/fdash` since the transfer of 2026-12-24
@@ -48,10 +49,11 @@ describe("the repository address", () => {
     );
   });
 
-  it("is nowhere the one from before the transfer", () => {
-    const leftovers = files
-      .filter((file) => !Object.keys(EXCEPTIONS).some((glob) => matchesGlob(file, glob)))
-      .filter((file) => readFileSync(join(repo, file), "utf8").toLowerCase().includes(OLD_ADDRESS));
-    expect(leftovers).toEqual([]);
+  it("is nowhere the one from before the transfer", async () => {
+    const checked = files.filter((file) => !Object.keys(EXCEPTIONS).some((glob) => matchesGlob(file, glob)));
+    const leftovers = (await readSources(checked)).filter(({ source }) =>
+      source.toLowerCase().includes(OLD_ADDRESS),
+    );
+    expect(leftovers.map(({ file }) => file)).toEqual([]);
   });
 });

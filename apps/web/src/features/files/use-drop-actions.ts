@@ -6,7 +6,7 @@ import { useCoreClient } from "../core-client-context.tsx";
 import type { DroppedItems } from "../drag/drag-environment.ts";
 import type { DirectDrop } from "../drag/dragged.ts";
 import { HAPTIC_MS } from "../gestures/haptics.ts";
-import { rememberJob } from "../jobs/use-jobs.ts";
+import { rememberStarted } from "../jobs/use-jobs.ts";
 import { droppedUpload } from "./drop-upload.ts";
 import { executeFileAction } from "./file-actions.ts";
 import type { FileActionEvents, useFileActions } from "./use-file-actions.ts";
@@ -32,10 +32,9 @@ export function useDropActions(
       const action = { kind: "transfer", mode, items, targetDir } as const;
       const job = await executeFileAction(client, action, { conflictPolicy: "ask" });
       if (!job.ok) return events.onFailed(job.error);
-      rememberJob(queryClient, job.value);
       // The dragged selection is done with; a row dragged alone left the selection as it was.
       if (selectionOf !== null) clearSelection(selectionOf);
-      events.onStarted(job.value.label);
+      rememberStarted(queryClient, job.value, () => events.onStarted(job.value.label));
     },
     [client, queryClient, events, platform, clearSelection],
   );
