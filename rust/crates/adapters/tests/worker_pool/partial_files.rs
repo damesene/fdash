@@ -1,0 +1,105 @@
+//! Where partial files are searched, and which of them are removed.
+
+use std::sync::Arc;
+
+use fdash_adapters::process::{
+    PartialFilePlace, RemovedPartials, partial_file_places, remove_partial_files,
+};
+use fdash_application::ports::BlockingVfs as _;
+use fdash_application::testing::{FakeClock, InMemoryRootRegistry, InMemoryVfs, test_path};
+use fdash_domain::{JobId, NameCharset, NameRules, Operation};
+
+use super::harness::plan_job;
+
+fn memory() -> InMemoryVfs {
+    InMemoryVfs::new(&test_path("/media"), Arc::new(FakeClock::new(1)))
+}
+
+fn place(dir: &str, deep: bool) -> PartialFilePlace {
+    let dir = test_path(dir);
+    PartialFilePlace { dir, deep }
+}
+
+fn remove(media: &Arc<InMemoryVfs>, places: &[PartialFilePlace]) -> RemovedPartials {
+    let roots = InMemoryRootRegistry::new([Arc::clone(media)]);
+    let job = JobId::parse("job-1").expect("an id");
+    remove_partial_files(&roots, &job, places)
+}
+
+const fn removed(removed: usize) -> RemovedPartials {
+    let complete = true;
+    RemovedPartials { removed, complete }
+}
+
+#[test]
+fn a_folder_that_receives_many_items_is_named_once() {
+    let operations = ["a", "b"].map(|name| Operation::Move {
+        from: test_path(&format!("/media/in/{name}")),
+        to: test_path(&format!("/media/out/{name}")),
+    });
+    let places = partial_file_places(&plan_job("job-1", operations.to_vec()));
+    let expected = [
+        place("/media/out", false),
+        place("/media/out/a", true),
+        place("/media/out/b", true),
+    ];
+    assert_eq!(places, expected);
+}
+
+#[test]
+fn a_copied_folder_is_found_under_the_name_it_got() {
+    let media = Arc::new(memory().with_capabilities(|capabilities| {
+        capabilities.name_rules = Some(NameRules {
+            charset: NameCharset::Windows,
+            requires_utf8: true,
+            max_length: 255,
+        });
+    }));
+    media
+        .seed_file("/out/a_b/.fdash-partial-job-1-1", "replaced name")
+        .seed_file("/out/show (3)/sub/.fdash-partial-job-1-2", "numbered name")
+        .seed_file("/out/show (2)", "a file")
+        .seed_file("/out/shown/.fdash-partial-job-1-3", "not searched");
+    let places = [
+        place("/media/out/a%3Ab", true),
+        place("/media/out/show", true),
+    ];
+    assert_eq!(remove(&media, &places), removed(2));
+    assert!(media.exists("/out/shown/.fdash-partial-job-1-3"));
+}
+
+#[test]
+fn only_partial_files_of_the_job_are_removed() {
+    let media = Arc::new(memory().with_capabilities(|capabilities| {
+        capabilities.supports_symlinks = true;
+    }));
+    media
+        .seed_file("/out/.fdash-partial-job-1-7", "x")
+        .seed_file("/out/.fdash-partial-job-2-7", "other job")
+        .seed_file("/out/keep.txt", "k")
+        .seed_file("/out/tree/deep/.fdash-partial-job-1-9", "y")
+        .seed_file("/elsewhere/.fdash-partial-job-1-3", "not searched");
+    // A link being copied has a partial name too; what it points to stays.
+    let link = test_path("/media/out/.fdash-partial-job-1-8");
+    media
+        .symlink(&link, &test_path("/media/out/keep.txt"))
+        .expect("a link");
+    let places = [place("/media/out", false), place("/media/out/tree", true)];
+    assert_eq!(remove(&media, &places), removed(3));
+    for kept in [
+        "/out/.fdash-partial-job-2-7",
+        "/out/keep.txt",
+        "/out/tree/deep",
+    ] {
+        assert!(media.exists(kept), "{kept}");
+    }
+    assert!(media.exists("/elsewhere/.fdash-partial-job-1-3"));
+}
+
+#[test]
+fn a_folder_that_is_gone_is_clean_and_one_out_of_reach_is_not() {
+    let media = Arc::new(memory());
+    media.seed_dir("/out");
+    assert_eq!(remove(&media, &[place("/media/gone", false)]), removed(0));
+    assert!(!remove(&media, &[place("/usb/out", false)]).complete);
+}

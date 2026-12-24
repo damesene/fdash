@@ -11,6 +11,8 @@
     reason = "a test starts processes and fails with a panic"
 )]
 
+#[cfg(windows)]
+mod console;
 mod exchange;
 mod node_parent;
 mod plugin_host;
