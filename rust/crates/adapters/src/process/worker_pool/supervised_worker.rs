@@ -28,6 +28,7 @@ use super::spawn_worker;
 use super::start_job::{plan_job, plugin_job, start_message};
 use super::stop::{Escalation, WorkerStop};
 
+mod exit;
 mod failures;
 
 /// One job's worker process under supervision (brief 7.1, 7.3, 7.4): checks every message, enforces
@@ -302,21 +303,6 @@ impl SupervisedWorker {
 
     fn job_field(&self) -> (&'static str, Json) {
         ("jobId", self.job_id().as_str().into())
-    }
-
-    async fn exited(self, status: ExitStatus) {
-        let (roots, logger) = (&self.options.roots, &self.options.logger);
-        let left_files = self.partials.remove_all(roots, logger).await;
-        let ended = if self.has_result {
-            WorkerExitReason::Completed
-        } else {
-            WorkerExitReason::Crashed
-        };
-        self.link.emit(WorkerEvent::Exited {
-            reason: self.reason.unwrap_or(ended),
-            status,
-            left_files,
-        });
     }
 }
 

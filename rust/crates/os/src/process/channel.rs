@@ -61,6 +61,15 @@ impl Channel {
         }
     }
 
+    /// Waits until the peer has taken everything that was written, where its end could otherwise be seen
+    /// before that: Node learns on Windows that a process ended while messages of it are still unread.
+    /// Nothing but the end of the peer or of this process ends the wait.
+    pub fn wait_until_read(&self) {
+        // It fails when the peer is gone, which reads nothing more.
+        #[cfg(windows)]
+        let _gone = self.pipe.flush();
+    }
+
     /// Ends the channel: the peer sees its end after what was written, a waiting read or write returns.
     pub fn close(&self) {
         self.pipe.close();

@@ -146,6 +146,8 @@ export async function createIsolationCore(
       launcher: new ForkProcessLauncher(),
       workerEntry: WORKER_ENTRY,
       runtimeArgs: OTHER_WORKER === undefined ? [...CHILD_RUNTIME_ARGS, ...(options.workerArgs ?? [])] : [],
+      // The worker of the Rust core starts plugin sandboxes with it.
+      ...(OTHER_WORKER === undefined ? {} : { env: { FDASH_NODE: process.execPath } }),
       describeRoot: (rootId) => roots.describeForWorker(rootId),
       roots,
       logger,
