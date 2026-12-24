@@ -25,6 +25,8 @@ export interface RunningJob {
   lastSteps?: JobStep[];
   /** Temporary files its worker left when it ended for the restart. */
   leftFiles?: readonly VfsPath[];
+  /** While it is stopped for a restart: the steps being stored, one report after the other. */
+  storing?: Promise<void>;
 }
 
 export interface WorkerEventDeps {

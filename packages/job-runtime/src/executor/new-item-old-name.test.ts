@@ -49,8 +49,7 @@ describe.each(["resume", "retry"] as const)("a %s of a move whose source is gone
           if (w.now === "in steps") env.media.editFile("/app.log", "new log", TIME + 60_000);
           env.media.reuseIdentity("/app.log", identity ?? "");
           if (how === "retry") expect(await job.retry()).toBe("started");
-          const warning =
-            "Left alone, because it is a new item under the name of one already taken: /media/app.log";
+          const warning = "Left alone, because it may not be the item the job began to move: /media/app.log";
           expect(await job.run()).toMatchObject({ status: "succeeded", result: { warnings: [warning] } });
           expect(await treeOf(env.all)).toEqual({
             "/media/app.log": "file new log",

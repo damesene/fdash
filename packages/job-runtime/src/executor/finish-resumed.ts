@@ -5,6 +5,7 @@ import {
   mayBeOtherItem,
   ok,
   type Result,
+  type StepRef,
   type VfsPath,
 } from "@fdash-app/domain";
 import { single } from "./byte-sources.ts";
@@ -44,8 +45,7 @@ export async function finishResumed(
   }
   if (other) {
     item.tally.partly = true;
-    state.kept.keep(item.ref);
-    state.warn("Left alone, because it is a new item under the name of one already taken", item.from);
+    leaveOther(state, item.ref, item.from);
   }
   if (other || remaining.kind === "done" || (remaining.kind === "compare" && mode === "copy")) {
     const { seq } = state.startStep(item.ref, item.from);
@@ -78,6 +78,12 @@ export async function finishResumed(
     },
     finish: () => removeCopiedSource(state, entry, target, { source: entry, copy }),
   });
+}
+
+/** Another item has the name of the one the job began to take: it stays, and no later operation deletes it. */
+export function leaveOther(state: ExecutionState, ref: StepRef, path: VfsPath): void {
+  state.kept.keep(ref);
+  state.warn("Left alone, because it may not be the item the job began to move", path);
 }
 
 /** Before the source of a copy made by an earlier attempt goes: the copy must not be the source. */

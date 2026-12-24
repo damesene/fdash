@@ -3,6 +3,7 @@ import {
   downloadInterrupted,
   type Job,
   type JobId,
+  type JobStep,
   ok,
   type Result,
 } from "@fdash-app/domain";
@@ -53,8 +54,24 @@ export async function cancelInMemory(
  * True for an event of a job that is being stopped for a restart. The stop holds the coordinator's
  * chain, so what matters after the restart is kept here for {@link interruptAll} to save.
  */
-export function keptForRestart(running: RunningJob | undefined, event: WorkerEvent): boolean {
+export function keptForRestart(
+  running: RunningJob | undefined,
+  event: WorkerEvent,
+  deps: { readonly jobs: JobRepository; readonly logger: Logger },
+): boolean {
   if (running?.lastSteps === undefined) return false;
+  if (event.type === "stepsIntended") {
+    // The worker waits for this before it removes the sources of what it has copied.
+    const steps = running.lastSteps.splice(0);
+    running.storing = (running.storing ?? Promise.resolve()).then(async () => {
+      await saveLastSteps(running.job.id, steps, deps);
+      const saved = await deps.jobs.saveIntents(running.job.id, event.steps);
+      if (!saved.ok) {
+        deps.logger.error("Cannot record job steps", { jobId: running.job.id, error: saved.error });
+      }
+      running.handle?.intentsRecorded(event.batch);
+    });
+  }
   if (event.type === "stepsDone") running.lastSteps.push(...event.steps);
   if (event.type === "exited" && event.leftFiles !== undefined) running.leftFiles = event.leftFiles;
   return true;
@@ -83,11 +100,8 @@ export async function interruptAll(
   jobs.running.clear();
   const ended: Job[] = [];
   for (const entry of running) {
-    if (entry.lastSteps !== undefined && entry.lastSteps.length > 0) {
-      const { id: jobId } = entry.job;
-      const saved = await deps.jobs.saveSteps(jobId, entry.lastSteps);
-      if (!saved.ok) deps.logger.error("Cannot record job steps", { jobId, error: saved.error });
-    }
+    await entry.storing;
+    await saveLastSteps(entry.job.id, entry.lastSteps ?? [], deps);
     await rememberLeftFiles(entry.job.id, entry.leftFiles, deps);
     const settled =
       entry.job.kind === "download"
@@ -96,4 +110,14 @@ export async function interruptAll(
     if (settled !== undefined) ended.push(settled);
   }
   return ended;
+}
+
+async function saveLastSteps(
+  jobId: JobId,
+  steps: readonly JobStep[],
+  { jobs, logger }: { readonly jobs: JobRepository; readonly logger: Logger },
+): Promise<void> {
+  if (steps.length === 0) return;
+  const saved = await jobs.saveSteps(jobId, steps);
+  if (!saved.ok) logger.error("Cannot record job steps", { jobId, error: saved.error });
 }

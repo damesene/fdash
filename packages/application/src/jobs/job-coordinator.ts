@@ -332,7 +332,7 @@ export class JobCoordinator implements JobScheduler, RestartJobs {
       saver: this.#saver,
       running: this.#running,
       onEvent: (event) => {
-        if (!keptForRestart(this.#running.get(job.id), event))
+        if (!keptForRestart(this.#running.get(job.id), event, this.#deps))
           void this.#serial(() => this.#onWorkerEvent(job.id, event));
       },
       ended: (ended) => this.#ended(ended),

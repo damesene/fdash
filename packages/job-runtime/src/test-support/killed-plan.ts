@@ -78,6 +78,9 @@ export class KillableJob {
   #partials: VfsPath[] = [];
   #changes = 0;
   #kill: Kill | undefined;
+  /** The change right before which the user cancels, and what tells the worker of it. */
+  #cancelAt: number | undefined;
+  #cancel: () => void = () => undefined;
   #dead = false;
 
   constructor(
@@ -103,11 +106,15 @@ export class KillableJob {
     return this.#changes;
   }
 
-  /** Runs one worker; `undefined` when it was killed. */
-  async run(kill?: Kill): Promise<ExecutionOutcome | undefined> {
+  /**
+   * Runs one worker; `undefined` when it was killed. `cancelAt`: the job is cancelled right before that
+   * change (by the user, or by a server that restarts).
+   */
+  async run(kill?: Kill, cancelAt?: number): Promise<ExecutionOutcome | undefined> {
     this.#attempt += 1;
     this.#changes = 0;
     this.#kill = kill;
+    this.#cancelAt = cancelAt;
     this.#dead = false;
     try {
       const outcome = await this.#execute();
@@ -156,20 +163,29 @@ export class KillableJob {
 
   async #execute(): Promise<ExecutionOutcome> {
     const { reports, arrive } = this.#reports();
+    const signal = {
+      aborted: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    };
+    this.#cancel = () => {
+      signal.aborted = true;
+      reports.cancel();
+    };
     const outcome = await executePlan({
       jobId: this.#jobId,
       plan: this.#plan,
       roots: this.#env.roots,
       recordedSteps: await this.#recorded(),
       continues: this.#attempt > 1,
-      signal: { aborted: false, addEventListener: () => undefined, removeEventListener: () => undefined },
+      signal,
       reporter: {
         progress: () => undefined,
         stepStarted: (_ref, _current, partial) => {
           if (partial !== undefined) this.#partials.push(partial);
         },
         stepDone: (step) => reports.ended(step),
-        stepsIntended: (steps) => reports.intended(steps),
+        stepsIntended: (steps, options) => reports.intended(steps, options),
         ask: async (): Promise<ConflictAnswer | undefined> => {
           reports.flush();
           return this.#answer === undefined
@@ -250,6 +266,7 @@ export class KillableJob {
       methods[name] = async (...args) => {
         if (this.#dead) throw new Killed();
         this.#changes += 1;
+        if (this.#cancelAt === this.#changes) this.#cancel();
         const killed = this.#kill?.at === this.#changes;
         if (killed && this.#kill?.when === "before") return this.#die();
         const result = await real(...args);

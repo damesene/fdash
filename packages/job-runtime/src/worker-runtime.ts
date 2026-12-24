@@ -295,7 +295,7 @@ export class WorkerRuntime {
           ...(partial === undefined ? {} : { partial: toPathDto(partial) }),
         }),
       stepDone: (step) => this.#steps.ended(step),
-      stepsIntended: (steps) => this.#steps.intended(steps),
+      stepsIntended: (steps, options) => this.#steps.intended(steps, options),
       ask: async (question) => {
         const answer = await this.#ask(question);
         return answer !== undefined && "resolution" in answer ? answer : undefined;

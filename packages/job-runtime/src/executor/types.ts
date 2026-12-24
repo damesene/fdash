@@ -26,6 +26,14 @@ import type {
 /** A question about a conflict or a name the target cannot store, both answered with a resolution. */
 export type UserQuestion = Omit<ConflictQuestion, "questionId"> | Omit<InvalidNameQuestion, "questionId">;
 
+export interface IntendOptions {
+  /**
+   * The job goes on after them also when it is cancelled: they are sent and waited for all the same. The
+   * wait ends with the worker at the latest, which the supervisor kills some time after a cancel.
+   */
+  readonly evenIfCancelled?: boolean;
+}
+
 /** Where the executor reports to; the worker runtime turns these into IPC messages. */
 export interface ExecutionReporter {
   /** Already throttled by the executor (at most four per second, brief 7.3). */
@@ -37,7 +45,7 @@ export interface ExecutionReporter {
    * Resolves when the steps are recorded durably, so they may begin, or when the job is cancelled
    * (check that before going on). Until then nothing of them may change a file.
    */
-  stepsIntended(steps: readonly IntendedStep[]): Promise<void>;
+  stepsIntended(steps: readonly IntendedStep[], options?: IntendOptions): Promise<void>;
   /** Asks the user; resolves `undefined` when the job is cancelled while it waits. */
   ask(question: UserQuestion): Promise<ConflictAnswer | undefined>;
   warn(message: string, fields?: Readonly<Record<string, unknown>>): void;

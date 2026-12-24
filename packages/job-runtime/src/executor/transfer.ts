@@ -158,6 +158,8 @@ async function transferDirectory(
   if (existing === undefined) {
     // Only a name of its own has to be found again; the asked one is found by asking again.
     if (!target.equals(item.requested)) await state.intend([stepOf(work, item, entry, target)]);
+    const cancelled = state.checkCancelled();
+    if (!cancelled.ok) return cancelled;
     const provider = state.provider(target);
     const made = provider.ok ? await provider.value.mkdir(target) : provider;
     if (!made.ok) return made;

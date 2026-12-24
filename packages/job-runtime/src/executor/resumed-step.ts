@@ -3,6 +3,7 @@ import {
   type Entry,
   isMarkedItem,
   isUnchanged,
+  mayBeOtherItem,
   ok,
   type RecordedOutcome,
   type Result,
@@ -17,7 +18,8 @@ export type StartedStep = Extract<RecordedOutcome, { status: "started" }>;
 /**
  * What is left of a step an earlier attempt began and did not report:
  * - `done`: the item is at the target, nothing is left. `other`: its old name holds an item that is not
- *   part of the step (a log file began anew) or cannot be told from one, so nothing is to be made of it;
+ *   part of the step (a log file began anew) or cannot be told from one, so nothing is to be made of it,
+ *   also when nothing shows that the step had begun;
  * - `compare`: the source is still there and the target has its kind, size and time. So has a file
  *   the user put there meanwhile: only equal contents make it the copy;
  * - `into`: a folder whose target exists; its contents go there;
@@ -47,6 +49,11 @@ export async function remainingOf(
   if (!source.ok) return landed ? ok({ kind: "done" }) : source;
   // The source's name holds another item by now, which a later step may have put there.
   if (target !== undefined && wasRenamed(started.intent, target, source.value)) return ok({ kind: "done" });
+  // The target exists. Whatever it holds, it may be all that is left of the recorded item: that one may
+  // have gone there, and the user may have changed it since.
+  if (target !== undefined && !landed && !isRecorded(started, source.value)) {
+    return ok({ kind: "done", other: true });
+  }
   if (source.value.kind === "directory") {
     if (target?.kind !== "directory") return ok({ kind: "again" });
     // Still the folder itself, before a rename to another case of its name.
@@ -63,4 +70,12 @@ export async function remainingOf(
   return ok(
     isMarkedItem(started.intent.source, source.value) ? { kind: "again" } : { kind: "done", other: true },
   );
+}
+
+/** Whether `source` is the item the step was about to take, changed or not, as far as that can be told. */
+function isRecorded({ intent }: StartedStep, source: Entry): boolean {
+  if (isMarkedItem(intent.source, source)) return true;
+  // A folder changes with its contents, which are decided one by one.
+  if (source.kind === "directory") return intent.source.kind === "directory";
+  return isUnchanged(intent.source, source) && !mayBeOtherItem(intent.source, source);
 }

@@ -115,6 +115,34 @@ describe("JobCoordinator during a restart (brief 8.4)", () => {
     expect(coordinator.runningJobs()).toBe(0);
   });
 
+  it("stores what a stopping worker still records, in order, and answers it", async () => {
+    const { coordinator, jobs, pool } = setup();
+    const running = copyJob("media");
+    unwrap(await coordinator.submit(running));
+    const worker = pool.workerFor(running.id);
+    const step = (index: number) => ({
+      operationIndex: index,
+      ref: stepRef(index, []),
+      source: testPath(`/media/a${index}`),
+      target: testPath(`/media/b${index}`),
+    });
+    const intent = { source: { kind: "file", size: 1, mtimeMs: 1 }, lookalike: true, copied: true } as const;
+    if (worker !== undefined) {
+      worker.lastEvents = [
+        { type: "stepsDone", steps: [{ seq: 1, ...step(0), status: "done", bytes: 1 }] },
+        { type: "stepsIntended", batch: 7, steps: [1, 2].map((index) => ({ ...step(index), intent })) },
+        { type: "stepsDone", steps: [{ seq: 2, ...step(1), status: "done", bytes: 1 }] },
+      ];
+    }
+    await coordinator.interruptRunning();
+    expect(worker?.recordedBatches).toEqual([7]);
+    expect(unwrap(await jobs.recordedSteps(running.id, { limit: 10 })).steps).toMatchObject([
+      { ref: "0:", status: "done" },
+      { ref: "1:", status: "done" },
+      { ref: "2:", status: "started", intent },
+    ]);
+  });
+
   it("remembers the files left by a worker that ended just before the restart", async () => {
     const { coordinator, jobs, pool, status } = setup();
     const running = copyJob("media");

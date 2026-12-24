@@ -24,7 +24,7 @@ import { KeptSources } from "./kept-sources.ts";
 import { ProgressTracker } from "./progress-tracker.ts";
 import { StepWindow } from "./step-window.ts";
 import { TargetNames } from "./target-names.ts";
-import type { ExecutionInput, UserQuestion } from "./types.ts";
+import type { ExecutionInput, IntendOptions, UserQuestion } from "./types.ts";
 
 /** Shared state of one plan execution: providers, step numbering, progress, skips and warnings. */
 export class ExecutionState {
@@ -121,9 +121,12 @@ export class ExecutionState {
     this.#repeated.add(ref);
   }
 
-  /** Records steps before they begin (brief 7.4); a cancelled job goes on to `checkCancelled`. */
-  async intend(steps: readonly IntendedStep[]): Promise<void> {
-    await this.input.reporter.stepsIntended(steps);
+  /**
+   * Records steps before they begin (brief 7.4). A cancelled job is not kept waiting and records nothing,
+   * so ask `checkCancelled` next; what changes files after a cancel too says so (`evenIfCancelled`).
+   */
+  async intend(steps: readonly IntendedStep[], options?: IntendOptions): Promise<void> {
+    await this.input.reporter.stepsIntended(steps, options);
   }
 
   /** Asks the user, after the steps decided before ran: the answer may take long. */

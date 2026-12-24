@@ -12,6 +12,7 @@ import {
 } from "@fdash-app/domain";
 import { single } from "./byte-sources.ts";
 import type { ExecutionState } from "./execution-state.ts";
+import { leaveOther } from "./finish-resumed.ts";
 import { afterItsItems, invalidTarget, mayHoldItems, renameTo } from "./item-steps.ts";
 import { remainingOf } from "./resumed-step.ts";
 import { hasContent } from "./same-contents.ts";
@@ -64,6 +65,7 @@ export async function renameItem(
   if (recorded?.status === "started") {
     const remaining = await remainingOf(state, recorded, source);
     if (remaining.ok && remaining.value.kind === "done") {
+      if (remaining.value.other === true) leaveOther(state, ref, path);
       const { seq } = state.startStep(ref, path);
       state.finishStep(seq, index, ref, "done", { source: path, target: recorded.target });
       state.progress.addItems(1);

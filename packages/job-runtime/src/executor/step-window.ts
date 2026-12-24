@@ -10,6 +10,7 @@ import {
   stepIntent,
   type VfsPath,
 } from "@fdash-app/domain";
+import type { IntendOptions } from "./types.ts";
 
 /**
  * How a step ran: `renamed` in one go, `copied` (a move then still has to `finish`), or `skipped`
@@ -51,7 +52,7 @@ export interface StepWindowHost {
   readonly progress: { addItems(items: number): void };
   provider(path: VfsPath): Result<VfsProvider, DomainError>;
   checkCancelled(): Result<void, DomainError>;
-  intend(steps: readonly IntendedStep[]): Promise<void>;
+  intend(steps: readonly IntendedStep[], options?: IntendOptions): Promise<void>;
   startStep(
     ref: StepRef,
     current: VfsPath,
@@ -171,14 +172,15 @@ export class StepWindow {
 
   /**
    * Where the target held an item that looked like the source, finding one there after the source is
-   * gone would prove nothing: that the copy is made is recorded first, for the group at once.
+   * gone would prove nothing: that the copy is made is recorded first, for the group at once. After a
+   * cancel too, because the sources still go.
    */
   async #recordCopied(copied: readonly CopiedStep[]): Promise<void> {
     const unproven = copied
       .map(({ step }) => intendedStep(step))
       .filter(({ intent }) => intent.lookalike === true)
       .map((step) => ({ ...step, intent: { ...step.intent, copied: true as const } }));
-    if (unproven.length > 0) await this.#host.intend(unproven);
+    if (unproven.length > 0) await this.#host.intend(unproven, { evenIfCancelled: true });
   }
 
   #end({ step, seq }: CopiedStep, end: StepEnd): void {
