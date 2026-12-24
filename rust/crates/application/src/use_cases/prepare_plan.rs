@@ -1,8 +1,12 @@
 //! Counterpart of `packages/application/src/use-cases/prepare-plan.ts`.
 
-use fdash_domain::{ConflictPolicy, DomainError, EntryName, TransferKind, UserIdentity, VfsPath};
+use fdash_domain::{
+    ConflictPolicy, DomainError, EntryName, Plan, PlanId, TransferKind, TransferPlanInput,
+    UserIdentity, VfsPath, build_create_folder_plan, build_create_folders_plan, build_delete_plan,
+    build_rename_plan, build_transfer_plan,
+};
 
-use super::not_ported::not_ported;
+use super::plan_checks::checked_plan;
 use crate::ports::StoredPlan;
 
 /// What the user asked for; each kind becomes a plan through the domain's plan builder.
@@ -45,6 +49,33 @@ impl PreparePlan {
         identity: &UserIdentity,
         request: PlanRequest,
     ) -> Result<StoredPlan, DomainError> {
-        not_ported("PreparePlan", (&self.deps, identity, request)).await
+        let id = PlanId::parse(&self.deps.ids.next())?;
+        let plan = checked_plan(&self.deps, identity, build(id, request)?).await?;
+        Ok(self.deps.plans.put(plan, &identity.id).await)
+    }
+}
+
+fn build(id: PlanId, request: PlanRequest) -> Result<Plan, DomainError> {
+    match request {
+        PlanRequest::Transfer {
+            kind,
+            sources,
+            target_dir,
+            conflict_policy,
+        } => build_transfer_plan(TransferPlanInput {
+            id,
+            kind,
+            sources: &sources,
+            target_dir: &target_dir,
+            conflict_policy,
+        }),
+        PlanRequest::CreateFolder { parent, name } => {
+            Ok(build_create_folder_plan(id, &parent, &name))
+        }
+        PlanRequest::CreateFolders { parent, folders } => {
+            build_create_folders_plan(id, &parent, &folders)
+        }
+        PlanRequest::Rename { path, new_name } => build_rename_plan(id, &path, new_name),
+        PlanRequest::Delete { paths } => build_delete_plan(id, &paths),
     }
 }

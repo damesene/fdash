@@ -1,8 +1,11 @@
 //! Counterpart of `packages/application/src/use-cases/start-draft.ts`.
 
-use fdash_domain::{ConflictPolicy, DomainError, JobId, UserIdentity, VfsPath};
+use fdash_domain::{
+    ConflictPolicy, DomainError, JobDraft, JobId, UserIdentity, VfsPath, materialize_template,
+};
 
-use super::not_ported::not_ported;
+use super::drafts::{own_draft, plan_id_of, transfer_plan};
+use super::plan_checks::checked_plan;
 use crate::JobView;
 
 use_case! {
@@ -23,7 +26,18 @@ impl StartDraft {
         target_dir: &VfsPath,
         conflict_policy: Option<ConflictPolicy>,
     ) -> Result<JobView, DomainError> {
-        let inputs = (&self.deps, identity, id, target_dir, conflict_policy);
-        not_ported("StartDraft", inputs).await
+        let (job, draft) = own_draft(&self.deps, identity, id).await?;
+        let plan = match &*draft {
+            JobDraft::Transfer(draft) => {
+                let policy = conflict_policy.unwrap_or(ConflictPolicy::Ask);
+                transfer_plan(&job, draft, target_dir, policy)?
+            }
+            JobDraft::PlanTemplate(template) => {
+                materialize_template(template, plan_id_of(&job)?, target_dir)
+            }
+        };
+        let plan = checked_plan(&self.deps, identity, plan).await?;
+        let started = self.deps.scheduler.consume_draft(&job, plan).await?;
+        Ok(started.into())
     }
 }

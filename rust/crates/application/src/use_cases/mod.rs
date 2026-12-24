@@ -34,7 +34,6 @@ mod job_queries;
 mod list_directory;
 mod list_roots;
 mod mounts;
-mod not_ported;
 mod pending_plans;
 mod plan_checks;
 mod plugin_columns;
