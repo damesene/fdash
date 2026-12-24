@@ -1,4 +1,4 @@
-import { type ChildProcess, fork } from "node:child_process";
+import { type ChildProcess, type CommonOptions, fork, type StdioOptions, spawn } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 import type {
   ExitListener,
@@ -13,6 +13,10 @@ import { CHILD_BINARY_IN_FD, CHILD_BINARY_OUT_FD } from "./binary-fds.ts";
 import { childEnvironment, parentEnvironment } from "./child-environment.ts";
 import { StreamTransport } from "./stream-transport.ts";
 
+/** Input ignored, output and errors shared, then the message channel and the two byte pipes. */
+const STDIO: StdioOptions = ["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"];
+const NODE_MODULE = /\.[cm]?[jt]s$/;
+
 /**
  * Launches Node.js children with `child_process.fork` and connects them through a
  * {@link StreamTransport}: JSON messages over the IPC channel (`serialization: "json"`, never
@@ -22,6 +26,10 @@ import { StreamTransport } from "./stream-transport.ts";
  * own children end when their link to it disconnects). Children are not tied to the parent's
  * lifetime by the OS; they must exit when the link disconnects (`connectToParent`). The child's
  * environment is the spec's (plus the OS variables Windows needs, {@link childEnvironment}).
+ *
+ * An entry that is not a JavaScript or TypeScript module is an executable that speaks the same link
+ * (the worker of the Rust core, docs/progress/rust-plan.md section 5): it is started as it is, with
+ * `runtimeArgs` before `args`.
  */
 export class ForkProcessLauncher implements ProcessLauncher {
   readonly #platform: NodeJS.Platform;
@@ -37,18 +45,26 @@ export class ForkProcessLauncher implements ProcessLauncher {
 
   spawn(spec: ProcessSpec): ManagedProcess {
     const ownGroup = this.#platform !== "win32" && spec.sameGroup !== true;
-    const child = fork(spec.entry, [...(spec.args ?? [])], {
+    const options = {
       detached: ownGroup,
       // Only Windows: a server without a console (a service, a scheduled task) would open a console
       // window for every child, and closing it would end the child. With a console, the children share it.
       windowsHide: true,
-      execArgv: [...(spec.runtimeArgs ?? []), ...permissionArgs(spec.permissions)],
       env: childEnvironment(spec.env, this.#platform, this.#systemEnv),
-      serialization: "json",
-      stdio: ["ignore", "inherit", "inherit", "ipc", "pipe", "pipe"],
-    });
-    return new ForkedProcess(child, ownGroup);
+    } satisfies CommonOptions & { detached: boolean };
+    return new ForkedProcess(startChild(spec, options), ownGroup);
   }
+}
+
+function startChild(spec: ProcessSpec, options: CommonOptions & { detached: boolean }): ChildProcess {
+  const args = [...(spec.args ?? [])];
+  const runtimeArgs = [...(spec.runtimeArgs ?? [])];
+  if (NODE_MODULE.test(spec.entry)) {
+    const execArgv = [...runtimeArgs, ...permissionArgs(spec.permissions)];
+    return fork(spec.entry, args, { ...options, execArgv, serialization: "json", stdio: STDIO });
+  }
+  if (spec.permissions !== undefined) throw new Error("Only a Node module runs under the permission model");
+  return spawn(spec.entry, [...runtimeArgs, ...args], { ...options, serialization: "json", stdio: STDIO });
 }
 
 export function permissionArgs(permissions: ProcessPermissions | undefined): string[] {

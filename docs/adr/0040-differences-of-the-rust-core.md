@@ -23,6 +23,10 @@ that is not in this list is a bug.
    beginning and end of each watched call, and the heartbeat stops while one is running for longer than
    a heartbeat interval. Watched are the calls that Node makes synchronously (metadata, small
    files). Data of larger files and every `fsync` are not, because they may rightly take long.
+   A disk that has to wake up must not get its job killed: a call is watched only under the condition
+   under which Node makes it synchronously, that a call of the same kind was answered in the same folder a
+   moment before (ADR-0039, "Sleeping disks", has the exact rule). So the first metadata call, the first
+   read of data and the first write or sync on a root are never watched.
    With `jobs.synchronousFileCalls: false` nothing is watched. Node stops watching a root it found
    slow (its 16 points); Rust has no such switch.
 3. **Files are opened relative to a directory handle.** Linux `openat2` with `RESOLVE_BENEATH`, an

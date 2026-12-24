@@ -24,17 +24,17 @@ arrives this way is ported by the owner of the package it touches.
 
 Everything is in `rust/`, so TypeScript tools ignore one folder.
 
-| Crate               | Node counterpart             | May depend on (workspace)                                             | Third party                                                                                                          |
-| ------------------- | ---------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `fdash-json`        | none (ADR-0040, 6)           | nothing                                                               | `ryu-js`                                                                                                             |
-| `fdash-domain`      | `domain`                     | json                                                                  | `thiserror`, `unicode-normalization`                                                                                 |
-| `fdash-contracts`   | `contracts`                  | json                                                                  | `regress`, `url`                                                                                                     |
-| `fdash-application` | `application`                | domain, json                                                          | `async-trait`, `futures-util`, `tokio` with the feature `sync` only                                                  |
-| `fdash-core-api`    | `core-api`                   | domain, application, contracts, json                                  | `serde_json`, `futures-util`                                                                                         |
-| `fdash-os`          | none (ADR-0040, 6)           | nothing                                                               | `rustix`, `windows-sys`, `libc`                                                                                      |
-| `fdash-adapters`    | `adapters-node`              | domain, application, contracts, core-api (`wire`), json, os           | `tokio`, `rusqlite`, `serde-saphyr`, `ureq`, `rustls`, `sha2`, `hmac`, `base64`, `uuid`, `flate2`, `semver`, `bytes` |
-| `fdash-job-runtime` | `job-runtime`                | domain, application, contracts, core-api (`wire`), adapters, json, os | `sha2`                                                                                                               |
-| `fdash-server`      | `apps/server`, `apps/worker` | all                                                                   | `axum`, `tokio`, `http-body-util`, `percent-encoding`, `httpdate`                                                    |
+| Crate               | Node counterpart             | May depend on (workspace)                                             | Third party                                                                                                                         |
+| ------------------- | ---------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `fdash-json`        | none (ADR-0040, 6)           | nothing                                                               | `ryu-js`                                                                                                                            |
+| `fdash-domain`      | `domain`                     | json                                                                  | `thiserror`, `unicode-normalization`                                                                                                |
+| `fdash-contracts`   | `contracts`                  | json                                                                  | `regress`, `url`                                                                                                                    |
+| `fdash-application` | `application`                | domain, json                                                          | `async-trait`, `bytes`, `futures-util`, `tokio` with the feature `sync` only                                                        |
+| `fdash-core-api`    | `core-api`                   | domain, application, contracts, json                                  | `serde_json`, `futures-util`                                                                                                        |
+| `fdash-os`          | none (ADR-0040, 6)           | nothing                                                               | `rustix`, `windows-sys`, `libc`                                                                                                     |
+| `fdash-adapters`    | `adapters-node`              | domain, application, contracts, core-api (`wire`), json, os           | `async-trait`, `tokio`, `rusqlite`, `serde-saphyr`, `ureq`, `rustls`, `sha2`, `hmac`, `base64`, `uuid`, `flate2`, `semver`, `bytes` |
+| `fdash-job-runtime` | `job-runtime`                | domain, application, contracts, core-api (`wire`), adapters, json, os | `sha2`                                                                                                                              |
+| `fdash-server`      | `apps/server`, `apps/worker` | all                                                                   | `axum`, `tokio`, `http-body-util`, `percent-encoding`, `httpdate`                                                                   |
 
 `fdash-json` holds JavaScript's texts and JSON values. Without it the domain, which may not know the
 contracts, would need a second model of the plugin input, error details and form values it carries, and a
@@ -139,6 +139,7 @@ are neither MIT nor Apache-2.0. For CDLA-Permissive-2.0, a licence for data, thi
 | Patterns        | `regress` 0.12.0 (2026-08-23)                                         | ECMAScript semantics with lookahead, which `regex` lacks                                                                                                                                                                            |                                       |
 | Numbers         | `ryu-js` 1.0.4 (2026-11-22)                                           | Writes numbers as JavaScript does                                                                                                                                                                                                   |                                       |
 | URLs            | `url` 2.5.9 (WHATWG)                                                  | `z.url()` and the network allow-list of plugins read a URL as `fetch` does. `ureq` needs it too. Added in step 2                                                                                                                    |                                       |
+| Bytes           | `bytes` 1.12.2                                                        | A piece of a stream is a view of what was read, never a copy, from the pipe to the HTTP response. The ports name it, so `fdash-application` uses it too (step 6)                                                                    |                                       |
 | Errors          | `thiserror` 2.0.24                                                    | Typed errors. No `anyhow`: expected failures are domain errors                                                                                                                                                                      |                                       |
 | Configuration   | `serde-saphyr` 3.1.0 (2026-12-13)                                     | `serde_yaml` is deprecated. With `strict_booleans`, because by default `yes` and `on` are true **(probe)**. It also reads `1_000` as a number, Node as text: refuse it                                                              |                                       |
 | Unix calls      | `rustix` 1.1.7 (2026-12-22)                                           | Safe `openat2`, `statx`, `renameat2`, signals. `cap-std` hides the calls we count, and by its design an absolute link is an escape even into the root **(unverified)**                                                              |                                       |
@@ -174,10 +175,15 @@ process tests check it long before the Rust server exists, and the gain of the w
 can be measured apart. For this the Node launcher on `rust-core` starts an entry that is not
 JavaScript with `spawn` and an `ipc` stdio entry instead of `fork`; the worker protocol is the same.
 
-| Platform | How the child gets the link                                                                                                                                                                                                                                                                                                                                                                                                 |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Linux    | Socket pairs on fds 3, 4 and 5, `NODE_CHANNEL_FD=3`, `NODE_CHANNEL_SERIALIZATION_MODE=json`, one JSON text per line. **(probe)** A plain Node child on Linux answered on fd 3, read fd 4, wrote fd 5 and saw the link close. The real plugin host was not run this way                                                                                                                                                      |
-| Windows  | Own `CreateProcessW` with the C runtime's table of handles in `lpReserved2` and a list of inherited handles; fd 3 is an overlapped named pipe, 4 and 5 are synchronous. Each write on fd 3 starts with libuv's 16-byte frame (`1, 0, length, 0` as little-endian `u32`). **(probe)** Today's plugin host with the checksum plugin and `--permission` answered `lifecycle.hello` this way. Bytes on 4 and 5 **(unverified)** |
+`fdash_os::process` starts children and has the blocking ends of a link; `adapters/src/process/` makes the
+port `MessageTransport` of them. Each side of a link has four threads (messages in and out, bytes in and
+out), and a parent one more that waits for the exit. The same code serves the server, where one waits in
+async code, and the worker, which has no async runtime: streams and events can be waited for in both ways.
+
+| Platform | How the child gets the link                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linux    | Socket pairs on fds 3, 4 and 5, `NODE_CHANNEL_FD=3`, `NODE_CHANNEL_SERIALIZATION_MODE=json`, one JSON text per line. Started with `posix_spawn`. The tests of the link run today's plugin host this way, with bytes both ways at once                                                                                                                                                                                         |
+| Windows  | Own `CreateProcessW` with the C runtime's table of handles in `lpReserved2` and a list of inherited handles; fd 3 is an overlapped named pipe, 4 and 5 are synchronous (Node opens them the same way for a child). Each write on fd 3 starts with libuv's 16-byte frame (`1, 0, length, 0` as little-endian `u32`). The tests of the link run today's plugin host under `--permission` this way, with bytes both ways at once |
 
 - **Start.** Explicit environment (`childEnvironment` rules), all other handles closed, no console
   window on Windows (`CREATE_NO_WINDOW`, as `dev` does since 26750d18). Its own process group, except a
@@ -245,7 +251,10 @@ How the guarantees of [file-jobs.md](../architecture/file-jobs.md) are kept:
 | Groups of 64 steps or 8 MiB, one sync | The same `StepWindow`; the files of a group are synced by up to 4 threads, then each folder once                                                                       |
 | Resume                                | The table of file-jobs.md row by row, as one function that returns an enum                                                                                             |
 | Cancel                                | An atomic flag, looked at before each call and between chunks. A failed or cancelled group still finishes copies already made                                          |
-| Hung disk                             | The watched heartbeat, the kill, the 10 s limit for removing partial files (ADR-0039)                                                                                  |
+| Hung disk                             | The watched heartbeat and the kill (ADR-0039). The removal of partial files is waited for at most 10 s; what is left is recorded and removed at the next start         |
+| Sleeping disk                         | A call is watched only when one of the same kind was answered in the same folder a moment before (ADR-0040, 2). The rule is one type, tested without a disk            |
+| Retried move                          | The same evidence as a resume: `copied`, identity, creation time, size and time. Never `succeeded` while files stay in both places                                     |
+| File times                            | One type in `fdash-os`, whole seconds and nanoseconds, floor to the millisecond in one function. No time passes through an `f64` before that                           |
 
 ## 7. Quality rules
 
@@ -296,10 +305,11 @@ these rules from the foundation, on `rust-core` only.
 | `e2e/` (Chromium, desktop and Android profile)                                                                                                | Unchanged. `FDASH_E2E_CORE=rust` lets `playwright.config.ts` start the executable under the same supervisor                                                 | I       |
 | `e2e/electron`, `transport/fetch`                                                                                                             | Not used until X. With X `e2e/electron` runs unchanged against both cores of the desktop app; the stream routes of `transport/fetch` are translated with it | X       |
 
-**Kill matrix.** The 13 plans of `killed-plan-cases.ts` (`perf/fs-calls`) become data in
+**Kill matrix.** The plans of `killed-plan-cases.ts` (`perf/fs-calls`) become data in
 `rust/vectors/killed-plans.json`. The Rust test ends the executor before and after every change of a
 plan, resumes, also after a second kill, and expects the files of an undisturbed run. It runs over the
-in-memory file system and over real folders. A process test then kills the real worker (SIGKILL, on Windows
+in-memory file system and over real folders, also with file times just below a millisecond boundary and
+before 1970 with a fraction. A process test then kills the real worker (SIGKILL, on Windows
 `TerminateProcess`) at random points under both servers.
 
 **Mixed runs.** Conformance and bench run in three combinations: Node server and Node worker, Node
@@ -429,7 +439,21 @@ Read at 6762fb19. The plan takes these from it, so A must not start before it is
 - worker protocol 11 with `synchronousFileCalls`; in Rust it only decides whether calls are watched;
 - partial files without a look first, times and mode of a copy from the opened file, an intent recorded
   again when the source changed;
-- `killed-plan-cases.ts` and `fewer-calls.test.ts`. The numbers of the latter are an upper limit for Rust.
+- `killed-plan-cases.ts` and `fewer-calls.test.ts`. The number of filesystem calls per file in the latter
+  is the upper limit for Rust.
+
+What its reviews found, which every package that touches files must know:
+
+- **A disk that has to wake up must not get its job killed.** Until a root has shown that it answers, the
+  first metadata call, the first read of data and the first write or sync are not watched in the way that
+  ends the job. The exact rule is the final text of ADR-0039.
+- **A retried move uses the same evidence as a resume** (`copied`, identity, creation time, size and time)
+  and never says `succeeded` while files stay in both places.
+- **The removal of partial files is waited for at most 10 s**; what is left is remembered for the cleanup
+  at the next start.
+- **File times come from one place and are never rounded through doubles.** A time just below a
+  millisecond boundary, or before 1970 with a fraction, made a resumed move miss its own copy. The kill
+  matrix contains such times.
 
 Not taken: `FsCalls`, `SlowCalls` and `EventLoopTurns` exist only because of Node's event loop.
 

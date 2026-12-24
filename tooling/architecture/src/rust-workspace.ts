@@ -31,7 +31,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
   crate("contracts", { workspace: ["json"], thirdParty: ["regress", "url"] }),
   crate("application", {
     workspace: ["domain", "json"],
-    thirdParty: ["async-trait", "futures-util", "tokio"],
+    thirdParty: ["async-trait", "bytes", "futures-util", "tokio"],
   }),
   crate("core-api", {
     workspace: ["application", "contracts", "domain", "json"],
@@ -42,6 +42,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
   crate("adapters", {
     workspace: ["application", "contracts", "core-api", "domain", "json", "os"],
     thirdParty: [
+      "async-trait",
       "base64",
       "bytes",
       "flate2",
@@ -55,7 +56,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
       "ureq",
       "uuid",
     ],
-    development: ["tempfile"],
+    development: ["futures-util", "tempfile"],
   }),
   crate("job-runtime", {
     workspace: ["adapters", "application", "contracts", "core-api", "domain", "json", "os"],

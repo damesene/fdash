@@ -7,7 +7,8 @@
         "tooling/wit-rust-guest/*.mjs",
         "tooling/docker/*.{mjs,d.mts}",
         "tooling/startup/*.mjs",
-        "tooling/desktop/*.mjs"
+        "tooling/desktop/*.mjs",
+        "rust/crates/*/tests/fixtures/**/*.{js,mjs}"
       ]
     },
     "packages/adapters-node": {

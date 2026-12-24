@@ -436,6 +436,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 name = "fdash-adapters"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "base64 0.23.1",
  "bytes",
  "fdash-application",
@@ -445,6 +446,7 @@ dependencies = [
  "fdash-json",
  "fdash-os",
  "flate2",
+ "futures-util",
  "hmac",
  "rusqlite",
  "rustls",
@@ -462,6 +464,7 @@ name = "fdash-application"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "bytes",
  "fdash-domain",
  "fdash-json",
  "futures-util",

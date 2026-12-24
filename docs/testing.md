@@ -90,6 +90,10 @@ fails when they are stale, and a Rust test replays them. Never edit a vector by 
 run, `pnpm gen:rust-contracts 2000` makes many more values per schema; generate again without the number
 before committing.
 
+The tests of the process link (`rust/crates/adapters/tests/link/`) run real children: the fixtures of
+`packages/adapters-node`, today's plugin host and a Rust peer. They need `node` in the path and the
+output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits for the type build.
+
 ## End-to-end tests in parallel
 
 The specs of one run share a server and its folders, so a run has one worker. `pnpm test:e2e:parallel`

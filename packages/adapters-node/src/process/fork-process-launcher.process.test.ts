@@ -80,6 +80,18 @@ describe("ForkProcessLauncher (probe)", () => {
     expect(child.send({ late: true })).toBe(false);
   });
 
+  it("starts an entry that is no module as a program on the same link", async () => {
+    const child = launcher.spawn({ entry: process.execPath, args: [join(fixtures, "echo-child.mjs")] });
+    started.push(child);
+    await nextMessage(child, "ready");
+    const echo = nextMessage(child, "echo");
+    child.send({ hello: "program" });
+    expect((await echo).message).toEqual({ hello: "program" });
+    const exit = exited(child);
+    child.close();
+    expect(await exit).toEqual({ code: 0, signal: null });
+  });
+
   it("a child that closes its transport ends by itself, binary pipes included", async () => {
     const child = spawn("closing-peer.mjs");
     await nextMessage(child, "ready");
