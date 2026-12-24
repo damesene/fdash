@@ -108,22 +108,25 @@ recorded size and time is compared by contents, as below, and moved without a wa
 
 **Creation times that repeat.** A new file under the old name can have the number and the creation time
 of the item that was moved away. Taken for that item, changed since, it would be moved over the copy with
-the policy `overwrite`, and the contents of the original would be lost. This happens in two cases:
+the policy `overwrite` or `overwriteIfNewer`, and the contents of the original would be lost. This happens in two cases:
 
 - both items were made within one step of the filesystem's clock (some milliseconds on Linux);
 - on FAT, Windows gives a new file the creation time of the one that had its name up to 15 s before
   ("tunneling"), and the number of a file is its place in the folder, which the new one can get.
 
-So the record says whether number and creation time prove anything (`StepIntent.weak`, `mayRepeat`). They
-do not when the item was created less than 2 s before the record or in the future, or when its creation
-time is a whole number of 10 ms. FAT and exFAT keep creation times at that precision, so every file there
-is `weak`; Node cannot tell the filesystem on Windows, and this needs no name of it. Elsewhere a time that
-round is rare, or was set by a program that unpacked the file. With a `weak` mark, a source that was changed
-is left alone, with the warning, when the marked item may have gone to the target (`mayHaveGone`): its copy
-was recorded as made (`copied`), or the item at the target has its creation time, which a rename keeps. An
-untouched source has the contents of the copy and is finished without a warning. The price: a source that
-the user really edited in the moment between the copy and its removal stays too, next to its older copy.
-The mark costs one more record per group of `weak` files, and no comparison that was not made before.
+So the record says whether number and creation time prove anything (`StepIntent.weak`, `mayRepeat`). They do
+not when the item was created less than 2 s before the record or in the future, or when its creation time is
+a whole number of 10 ms. FAT and exFAT keep creation times at that precision, so every file there is `weak`;
+Node cannot tell the filesystem on Windows, and this needs no name of it. Elsewhere a time that round is
+rare, or was set by a program that unpacked the file. With a `weak` mark, a source that was changed is left
+alone, with the warning, when the marked item may have gone to the target (`mayHaveGone`): its copy was
+recorded as made (`copied`), or the item at the target has its creation time and that is a whole number of
+10 ms, because a rename on FAT keeps the time and changes the number. Elsewhere a rename keeps the number,
+and an equal creation time at the target only means that the user put a file there within one step of the
+clock: the conflict policy decides about it as usual. An untouched source has the contents of the copy and
+is finished without a warning. The price: a source that the user really edited in the moment between the
+copy and its removal stays too, next to its older copy. The mark costs one more record per group of `weak`
+files, and no comparison that was not made before.
 
 Still open: a filesystem whose clock is more than 2 s behind the one of the server (a network share), for
 files made just before the move; and a rename on FAT whose target got the creation time of another file

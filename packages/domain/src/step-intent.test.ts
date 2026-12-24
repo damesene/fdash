@@ -125,8 +125,11 @@ describe("evidence that a step was done", () => {
     const copy = file({ identity: "2:1", born: "9" });
     expect(mayHaveGone(weak, copy)).toBe(false);
     expect(mayHaveGone({ ...weak, copied: true }, copy)).toBe(true);
-    // A rename keeps the creation time, also where it changes the number.
+    // A rename on FAT keeps the creation time and changes the number.
     expect(mayHaveGone(weak, { ...copy, born: `${NOW}000000` })).toBe(true);
+    // Elsewhere two items made in one step of the clock have the same one.
+    const born = `${NOW}000001`;
+    expect(mayHaveGone(stepIntent(file({ born }), undefined, NOW), { ...copy, born })).toBe(false);
     expect(mayHaveGone({ ...strong, copied: true }, copy)).toBe(false);
     expect(mayHaveGone(strong, { ...copy, born: "7" })).toBe(false);
   });

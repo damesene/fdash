@@ -131,20 +131,26 @@ const COARSE_NS = 10n * NS_PER_MS;
 function mayRepeat(born: string | undefined, now: number): boolean {
   if (born === undefined) return false;
   if (!/^\d+$/.test(born)) return true;
-  const time = BigInt(born);
-  return time % COARSE_NS === 0n || time > BigInt(Math.floor(now) - FRESH_MS) * NS_PER_MS;
+  return isCoarse(born) || BigInt(born) > BigInt(Math.floor(now) - FRESH_MS) * NS_PER_MS;
+}
+
+function isCoarse(born: string): boolean {
+  return /^\d+$/.test(born) && BigInt(born) % COARSE_NS === 0n;
 }
 
 /**
  * Whether the item at the source's path may be another one although its number and creation time are
  * those of the marked item: the mark is `weak`, and the marked item may have gone to `target`. That is
- * so when its copy was recorded as made, or when the item at the target has its creation time, which a
- * rename keeps. Ask it only of a source that no longer is as it was marked, or of one whose contents
- * differ from what is at the target.
+ * so when its copy was recorded as made, or when it may have been renamed on FAT: a rename changes the
+ * number there and keeps the creation time. Elsewhere it keeps the number too (`wasRenamed`), and an
+ * equal creation time only shows that both items were made in one step of the clock. Ask it only of a
+ * source that no longer is as it was marked, or of one whose contents differ from what is at the target.
  */
 export function mayHaveGone(intent: StepIntent, target: Entry): boolean {
   if (intent.weak !== true) return false;
-  return intent.copied === true || (target.born !== undefined && target.born === intent.source.born);
+  if (intent.copied === true) return true;
+  const { born } = intent.source;
+  return born !== undefined && isCoarse(born) && target.born === born;
 }
 
 /**

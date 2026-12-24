@@ -79,20 +79,6 @@ describe.each(["resume", "retry"] as const)("a %s of a move, with items made", (
         });
       });
 
-      it("leaves a new file alone after a rename that changed the number", async () => {
-        const env = setup(born, false);
-        const job = new KillableJob(env, [MOVE], { policy });
-        await job.run({ at: 1, when: "after" });
-        expect(await treeOf(env.all)).toEqual({ "/backup/app.log": "file OLD LOG" });
-        env.backup.reuseIdentity("/app.log", "1:77");
-        writeAnew(env, "a new log", born);
-        expect(await goOn(job)).toMatchObject({ status: "succeeded", result: { warnings: [WARNING] } });
-        expect(await treeOf(env.all)).toEqual({
-          "/media/app.log": "file a new log",
-          "/backup/app.log": "file OLD LOG",
-        });
-      });
-
       it("moves the source as it is now when it was rewritten before its copy was recorded", async () => {
         const env = setup(born);
         const job = new KillableJob(env, [MOVE], { policy });
@@ -119,6 +105,43 @@ describe.each(["resume", "retry"] as const)("a %s of a move, with items made", (
       });
     });
   });
+
+  it.each(POLICIES)(
+    "on FAT: leaves a new file alone after a rename that changed the number (%s)",
+    async (policy) => {
+      const born = BORN["long ago, on FAT"];
+      const env = setup(born, false);
+      const job = new KillableJob(env, [MOVE], { policy });
+      await job.run({ at: 1, when: "after" });
+      expect(await treeOf(env.all)).toEqual({ "/backup/app.log": "file OLD LOG" });
+      env.backup.reuseIdentity("/app.log", "1:77");
+      writeAnew(env, "a new log", born);
+      expect(await goOn(job)).toMatchObject({ status: "succeeded", result: { warnings: [WARNING] } });
+      expect(await treeOf(env.all)).toEqual({
+        "/media/app.log": "file a new log",
+        "/backup/app.log": "file OLD LOG",
+      });
+    },
+  );
+
+  it.each([
+    ["skip", { "/media/app.log": "file OLD LOG", "/backup/app.log": "file MY LOG!" }],
+    ["overwrite", { "/backup/app.log": "file OLD LOG" }],
+  ] as const)(
+    "just before the move: lets the policy %s decide about a like file of the user's that was made in the same step of the clock",
+    async (policy, left) => {
+      const born = BORN["just before the move"];
+      const env = setup(born);
+      const job = new KillableJob(env, [MOVE], { policy });
+      await job.run({ at: 1, when: "after" });
+      env.backup.seedFile("/app.log", "MY LOG!", TIME);
+      env.backup.reuseIdentity("/app.log", "2:20", born);
+      const outcome = await goOn(job);
+      expect(outcome).toMatchObject({ status: "succeeded" });
+      expect(outcome?.result.warnings).toBeUndefined();
+      expect(await treeOf(env.all)).toEqual(left);
+    },
+  );
 
   it("long ago, on another filesystem: takes a source that was edited after its copy was made", async () => {
     const env = setup(LONG_AGO);
