@@ -168,9 +168,6 @@ under the same operation numbers, with a copy of all its recorded steps
 - `ask` and `rename` become `skip` (brief 5.4), so a file that cannot be proven stays at both places
   and is counted in the job's `result.itemsSkipped`.
 
-Moves that a version before schema 7 left half finished have no such records: resumed, they still fail
-with `NOT_FOUND` when a file was moved but not reported. The file is at its target; start the rest again.
-
 ### Finished steps are looked at again
 
 Between two attempts the user may remove, move or edit what the first one made. So a resumed or retried
