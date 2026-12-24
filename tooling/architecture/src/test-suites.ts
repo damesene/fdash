@@ -34,9 +34,9 @@ export const TEST_SUITES: readonly TestSuite[] = [
   {
     name: "unit",
     description:
-      "Pure logic: no disk, network, processes or DOM (domain, application, contracts, core-api, web-core, rules)",
+      "Pure logic: no disk, network, processes or DOM (domain, application, contracts, web-core, rules)",
     include: [
-      "packages/{domain,application,contracts,core-api,web-core,plugin-sdk}/src/**/*.test.{ts,tsx}",
+      "packages/{domain,application,contracts,web-core,plugin-sdk}/src/**/*.test.{ts,tsx}",
       "tooling/*/src/**/*.test.ts",
     ],
     exclude: [...COMMON_EXCLUDE, PROCESS_TESTS],
@@ -52,9 +52,9 @@ export const TEST_SUITES: readonly TestSuite[] = [
   {
     name: "node",
     description:
-      "Node adapters, job runtime and the desktop app's main process in one process, with real temp folders and SQLite",
+      "The plugin host, the desktop app's main process and the plugins in one process, with real temp folders",
     include: [
-      "{packages/adapters-node,packages/job-runtime,apps/plugin-host,apps/desktop}/src/**/*.test.{ts,tsx}",
+      "apps/{plugin-host,desktop}/src/**/*.test.{ts,tsx}",
       "plugins/*/src/**/*.test.{ts,tsx}",
       "templates/plugin/src/**/*.test.ts",
     ],
@@ -63,7 +63,7 @@ export const TEST_SUITES: readonly TestSuite[] = [
   },
   {
     name: "process",
-    description: "Real worker and plugin processes: isolation, crashes, kills (needs `tsc -b` first)",
+    description: "Real plugin processes and programs (needs `tsc -b` first)",
     include: [`{apps,packages,plugins}/*/src/${PROCESS_TESTS}`, `tooling/*/src/${PROCESS_TESTS}`],
     exclude: [...COMMON_EXCLUDE],
     // Few files, each bound by the processes it starts: sharing would save little.

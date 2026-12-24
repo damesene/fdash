@@ -45,7 +45,7 @@ UTF-8), and a root configured with `windowsNames: true` gets the Windows charact
 the probe found (a read-only root, a share that maps characters; in `FDASH_ROOTS` the suffix
 `:rw:windows`), its UTF-8 requirement and length staying as the platform and probe say.
 Mounts have no rules. In the worker,
-`TargetNames` (job-runtime) checks every name a copy or move would write during the scan phase,
+The executor (`target_names.rs` of `fdash-job-runtime`) checks every name a copy or move would write during the scan phase,
 before any byte is written: a refused name becomes the question `invalidName` (source, target,
 `problem`, `suggestedName` from domain `safeName`; contracts `InvalidNameQuestionSchema`, API 5.5,
 `job.updated` v7), answered like a conflict with `skip` or `rename` and optionally for all; the user

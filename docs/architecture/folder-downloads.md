@@ -16,7 +16,7 @@ capability `operation.download`); `GET /plugins` lists the enabled roles as `Plu
   its owner, the coordinator queues it (lane and roots from its plan of one `pluginOperation`) and
   the response waits for the first bytes, then streams with the declared MIME type, an attachment
   disposition and no length. The response closing early cancels the job.
-- The worker (`job-runtime/src/download-job.ts`) runs the operation in a plugin sandbox with the
+- The worker (`rust/crates/job-runtime/src/plugin_sandbox/download_job.rs`) runs the operation in a plugin sandbox with the
   output kind `download`: one output, the file name only (`outputs.begin` once, `outputs.mkdir`
   refused). It opens a binary stream to the server, announced by the worker message
   `download { stream }` (worker protocol 5); `SupervisedWorker` hands it to the coordinator as the

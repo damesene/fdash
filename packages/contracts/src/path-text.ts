@@ -2,9 +2,9 @@ import type { PathSegmentDto, VfsPathDto } from "./common.ts";
 
 /**
  * The text form of a path for URLs and display (`/media/Movies/Alien%3A ...`, in a mount
- * `/media/a.zip//acme-zip.zip:/x`), from its wire form. It equals the domain's `VfsPath.toString()` for every valid path (a property test in
- * `adapters-node` holds them together), so clients without the domain build the same URLs the
- * server parses. Names that are not valid UTF-8 keep their raw bytes as `%XX`.
+ * `/media/a.zip//acme-zip.zip:/x`), from its wire form. Names are written as the core writes them (a test in
+ * `tooling/rust-codegen` compares them), so clients build the URLs the server parses. Names that are
+ * not valid UTF-8 keep their raw bytes as `%XX`.
  */
 export function formatPathText(path: VfsPathDto): string {
   if (path.mount === undefined) {

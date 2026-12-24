@@ -1,6 +1,6 @@
 # File jobs
 
-How the worker's executor (`packages/job-runtime/src/executor`) copies, moves, renames and resumes
+How the worker's executor (`rust/crates/job-runtime/src/executor`) copies, moves, renames and resumes
 without losing a file. The rules below are behaviour, pinned by the tests named at the end, and
 hold for any core that replaces this one.
 
@@ -391,9 +391,7 @@ decides per call:
   only held for a moment (on Windows by a virus scanner or a search index) is tried again up to five
   times within about 1.5 seconds. A worker that
   the kernel keeps until its call returns ends, and its job fails, only when the disk answers.
-- `ForkProcessLauncher` tells the end of a child only after its last messages, because Node may report the
-  exit first when this process was busy, and they carry the job's result and name partial files. It
-  waits until the link is closed, or until 2 seconds pass without another message. A worker that ended by itself is not
+- The end of a child is told only after its last messages, because they carry the job's result and name partial files. A worker that ended by itself is not
   reported as unresponsive when its heartbeat limit passes meanwhile.
 - What a failed step could not remove itself is removed after its worker ended, in the same way.
 - The start after a server stop searches the target folders of every interrupted job, plugin outputs
@@ -419,7 +417,7 @@ None of the guarantees above depends on the mode.
 
 ## Tests
 
-`packages/job-runtime/src/executor/`: `overlapping-roots`, `folder-views`, `meeting-names`,
+`rust/crates/job-runtime/tests/executor/` (file names there with `_`): `overlapping-roots`, `folder-views`, `meeting-names`,
 `resumed-plan`, `replaced-copy` (the user's file at the target of a killed step),
 `changed-results` (the user removes, moves or edits a finished result after every kill of those plans),
 `new-item-old-name` and `new-item-old-name-local` (a new item under the old name of a moved one, in memory
@@ -429,12 +427,10 @@ filesystem reuses none; there also after a cancel and with a copy the user touch
 `dependent-operations` (later operations that rely on a step the kill or the user's file prevented),
 `folder-order` (a folder or link that goes after files in it), `step-order`, `fewer-calls`, and `killed-plan`, which kills the worker before and after every single
 change of 16 plans, resumes (also after a second kill) and expects the files of an undisturbed run;
-the same with a retry in place of the resume; `killed-plan-local`, both on real folders with
-asynchronous and with synchronous calls, without the disk syncs (slow, and they prove
+the same with a retry in place of the resume, and both on real folders without the disk syncs (slow, and they prove
 nothing here, `step-order` pins them);
-`packages/adapters-node/src/vfs/overlapping-roots.test.ts`; with real workers in `tooling/conformance/src/`:
+`rust/crates/adapters/tests/vfs/overlapping_roots.rs`; with real workers in `tooling/conformance/src/`:
 `cases/overlapping-roots`, and in `fault-cases/` `killed-jobs`, `killed-retries` and `random-kills` (the worker is held at a
 chosen file call and killed there, so few files are enough), `hung-disk`, `sleeping-disk` and `slow-call`; a clean end of
-the server: `rust/crates/server/tests/shutdown.rs`; heartbeats and cancel: `rust/crates/server/tests/worker_files.rs`; synchronous calls:
-`synchronous-fs` and `slow-calls` in `packages/adapters-node/src/vfs/`; times: `file-time` and `file-time.process` in
-`packages/adapters-node/src/vfs/`.
+the server: `rust/crates/server/tests/shutdown.rs`; heartbeats and cancel: `rust/crates/server/tests/worker_files.rs`;
+times: `rust/crates/adapters/tests/vfs/file_time.rs`.

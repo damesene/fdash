@@ -44,10 +44,10 @@ Part of the [architecture overview](../architecture.md).
   plugin cancels its tasks.
 - **HTTP in tasks** (brief 8.8). A task's `http.fetch` is made by the worker, never by the sandbox
   (which has no network): `PluginTasks.prepare` passes the manifest's `permissions.network` in the
-  `pluginTask` start (`network`, worker protocol 7 and later), job-runtime `serveHttpFetch` checks the URL
+  `pluginTask` start (`network`, worker protocol 7 and later), `serve_http_fetch` of `fdash-job-runtime` checks the URL
   (`networkAllows`: `http:` or `https:`, no credentials, a listed host on the scheme's default port
   or on its listed port, `*.domain` for subdomains) and calls the `HttpClient` port
-  (`FetchHttpClient` in adapters-node, wired by the job worker; no redirects followed, 30 s default
+  (`UreqHttpClient` in `fdash-adapters`, wired by the job worker; no redirects followed, 30 s default
   and 120 s maximum timeout, aborted with the job). The body goes to the plugin on a binary
   stream. A request body is text only; the plugin host context answers `unsupported`.
 - **Web.** The enabled plugins' commands are registered as `plugin.<command id>` (their own titles
@@ -65,7 +65,7 @@ Part of the [architecture overview](../architecture.md).
   a command's title and icon now: the first of its `variants` whose clause holds, else its own;
   `MenuState.lookOf` and apps/web `commandView` feed menus, More, the action bar, the header and
   the function-key bar from it. A plugin command's `iconSvg` (sanitised at discovery by
-  `adapters-node/src/plugins/svg-icon.ts`, carried by `GET /plugins`) and its plugin badge are
+  `rust/crates/adapters/src/plugins/svg_icon.rs`, carried by `GET /plugins`) and its plugin badge are
   drawn by ui-kit `Glyph` (a CSS mask from a `data:` URL, never inline markup).
 - **Command categories** (owner decision 2026-12-21). A command may name a shared `category` and a
   plugin may declare categories (`contributes.categories`, `{ id, title, icon? }`); both optional.

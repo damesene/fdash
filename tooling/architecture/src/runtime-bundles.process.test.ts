@@ -9,7 +9,7 @@ const target = join(repo, ".test-tmp", `runtime-bundles-${process.pid}`);
 /**
  * The npm packages the plugin host may ship. One starts for every plugin and every plugin task, so a library
  * it never calls costs time and memory in each one: `yaml` and `pino` once came in through the index of
- * `adapters-node` (now its `./server` entry). Add a package here only when the process itself uses it.
+ * a package. Add a package here only when the process itself uses it.
  */
 const ALLOWED = ["@bytecodealliance/jco-transpile", "zod"];
 
