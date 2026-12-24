@@ -177,9 +177,6 @@ fn a_repeated_key_is_answered_with_the_first_outcome_and_acts_once() {
         };
         jobs.len()
     };
-    if first.as_ref().is_err_and(is_not_ported) {
-        return;
-    }
     let before = count();
     assert_eq!(create("copy", "draft-0001"), first);
     assert_eq!(count(), before);

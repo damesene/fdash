@@ -76,10 +76,6 @@ async fn a_browser_that_goes_away_in_the_middle_of_a_file_ends_the_job_at_once()
     let answer = server
         .send_body("PUT", &target(&whole), &headers, "hello")
         .await;
-    // The stub of `SendUploadFile` (rust-plan.md, section 9); goes away with `not_ported.rs`.
-    if answer.text().contains("is not ported yet") {
-        return;
-    }
     assert_eq!(answer.status, 200, "{}", answer.text());
     assert_eq!(ended(&server, &whole).await.status, JobStatus::Succeeded);
 
