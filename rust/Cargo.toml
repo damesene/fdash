@@ -37,7 +37,7 @@ libc = "0.2.192"
 percent-encoding = "2.3.2"
 regress = { version = "0.12.0", features = ["utf16"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
-rustix = { version = "1.1.7", features = ["event", "fs", "net", "pipe", "process", "time"] }
+rustix = { version = "1.1.7", features = ["event", "fs", "net", "pipe", "process", "stdio", "time"] }
 # `ring` instead of ureq's own choice (aws-lc-rs), which needs a C toolchain and CMake on Windows.
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 ryu-js = "1.0.4"
