@@ -94,3 +94,95 @@ pub(super) const RENDITION_HEADERS: HeaderSet = &[
     ("cross-origin-resource-policy", "cross-origin"),
     ("referrer-policy", "no-referrer"),
 ];
+
+/// The policies reviewed together (m6-plan item 9): what each kind of answer may load and run.
+#[cfg(test)]
+mod tests {
+    use super::{
+        APP_CSP, APP_HEADERS, CAPABILITY_CONTENT_HEADERS, CONTENT_HEADERS, DEFAULT_CSP,
+        FILE_CONTENT_CSP, HeaderSet, PLUGIN_ASSET_HEADERS, PLUGIN_PAGE_CSP, RENDITION_HEADERS,
+    };
+
+    /// The sources a policy names for a directive.
+    fn sources<'policy>(policy: &'policy str, directive: &str) -> Option<Vec<&'policy str>> {
+        policy.split(';').find_map(|part| {
+            let mut words = part.split_whitespace();
+            (words.next() == Some(directive)).then(|| words.collect())
+        })
+    }
+
+    fn policy_of(headers: HeaderSet) -> &'static str {
+        let mut policies = headers
+            .iter()
+            .filter(|(name, _)| *name == "content-security-policy");
+        let (_, policy) = policies.next().expect("a policy");
+        assert_eq!(policies.next(), None);
+        policy
+    }
+
+    #[test]
+    fn no_policy_allows_inline_scripts_or_eval() {
+        let rendition = policy_of(RENDITION_HEADERS);
+        for policy in [
+            APP_CSP,
+            FILE_CONTENT_CSP,
+            PLUGIN_PAGE_CSP,
+            DEFAULT_CSP,
+            rendition,
+        ] {
+            let scripts = sources(policy, "script-src").or_else(|| sources(policy, "default-src"));
+            let scripts = scripts.expect("a rule for scripts");
+            assert!(!scripts.contains(&"'unsafe-inline'"), "{policy}");
+            assert!(!policy.contains("'unsafe-eval'"), "{policy}");
+            assert!(!policy.contains('*'), "{policy}");
+        }
+    }
+
+    #[test]
+    fn the_app_loads_only_its_own_origin_and_is_never_framed() {
+        for (directive, allowed) in [
+            ("default-src", "'self'"),
+            ("script-src", "'self'"),
+            // `style` attributes in markup stay forbidden; only `<style>` elements may be inline.
+            ("style-src", "'self'"),
+            ("connect-src", "'self'"),
+            ("frame-src", "'self'"),
+            ("object-src", "'none'"),
+            ("base-uri", "'none'"),
+            ("frame-ancestors", "'none'"),
+        ] {
+            assert_eq!(
+                sources(APP_CSP, directive),
+                Some(vec![allowed]),
+                "{directive}"
+            );
+        }
+    }
+
+    #[test]
+    fn user_files_and_plugin_pages_are_in_a_sandbox_and_user_files_run_no_script() {
+        assert_eq!(sources(FILE_CONTENT_CSP, "sandbox"), Some(vec![]));
+        assert_eq!(
+            sources(FILE_CONTENT_CSP, "default-src"),
+            Some(vec!["'none'"])
+        );
+        assert_eq!(sources(FILE_CONTENT_CSP, "script-src"), None);
+        assert_eq!(
+            sources(PLUGIN_PAGE_CSP, "sandbox"),
+            Some(vec!["allow-scripts"])
+        );
+        assert_eq!(sources(PLUGIN_PAGE_CSP, "script-src"), Some(vec!["'self'"]));
+        assert_eq!(
+            sources(PLUGIN_PAGE_CSP, "frame-ancestors"),
+            Some(vec!["'self'"])
+        );
+    }
+
+    #[test]
+    fn every_kind_of_answer_carries_its_policy() {
+        assert_eq!(policy_of(APP_HEADERS), APP_CSP);
+        assert_eq!(policy_of(CONTENT_HEADERS), FILE_CONTENT_CSP);
+        assert_eq!(policy_of(CAPABILITY_CONTENT_HEADERS), FILE_CONTENT_CSP);
+        assert_eq!(policy_of(PLUGIN_ASSET_HEADERS), PLUGIN_PAGE_CSP);
+    }
+}
