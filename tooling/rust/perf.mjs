@@ -8,7 +8,7 @@ const PROFILE = ["--profile", "timing", "--locked", "--quiet"];
 const ALONE = ["--ignored", "--test-threads", "1", "--show-output"];
 const ADAPTERS = ["--package", "fdash-adapters"];
 
-runCargo("fdash-rust-perf", [
+await runCargo("rust-timing", [
   // The other process of the tests of the link; `cargo test --test` builds no examples.
   ["build", ...PROFILE, ...ADAPTERS, "--example", "pipe_peer"],
   // Their other skipped tests are helpers, hence the filter.

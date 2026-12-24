@@ -26,4 +26,4 @@ const COMMANDS = [
   ["check", "--package", "fdash-application", "--locked", "--quiet"],
 ];
 
-runCargo("fdash-rust-check", COMMANDS);
+await runCargo("rust", COMMANDS);
