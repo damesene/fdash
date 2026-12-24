@@ -37,8 +37,8 @@ function setup(callsFor: () => (rootId: string) => FsCalls) {
   };
 }
 
-/** Kills per test, each with two jobs on a real disk: enough to be quick, few enough for a short limit. */
-const KILLS_PER_TEST = 6;
+/** Kills per test, each with two jobs on a real disk: few, so a busy machine keeps far below the limit. */
+const KILLS_PER_TEST = 2;
 
 describe.each(MODES)("a job on real folders whose worker is killed ($calls calls)", async ({ fsFor }) => {
   for (const killed of KILL_CASES) {

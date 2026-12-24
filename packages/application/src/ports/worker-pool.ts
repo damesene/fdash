@@ -145,6 +145,13 @@ export interface WorkerHandle {
   kill(): Promise<void>;
 }
 
+/** A second search for the temporary files of some jobs, which ends by itself. */
+export interface JobSearch {
+  readonly jobIds: readonly JobId[];
+  /** Resolves when it has ended, with whether it looked everywhere and removed all it found. */
+  readonly searched: Promise<boolean>;
+}
+
 /** The search for temporary files that `cleanupOrphans` began and does not wait for. */
 export interface OrphanCleanup {
   readonly searched: Promise<boolean>;
@@ -196,11 +203,11 @@ export interface WorkerPool {
   cleanupOrphans(jobs: readonly Job[]): Promise<OrphanCleanup>;
 
   /**
-   * Searches once more for temporary files of jobs whose search did not end, now without a limit on
-   * the entries it looks at. Answers the jobs of which it looked everywhere and removed all it found: a
-   * root that does not answer only holds up the jobs that use it.
+   * Searches again for temporary files of jobs whose search did not end, now without a limit on the
+   * entries it looks at. The answer names every job once, in groups that end each by itself, so a root
+   * that does not answer only holds up the jobs that use it. Few groups are searched at a time, never two with a common root.
    */
-  searchAgain(jobs: readonly Job[]): Promise<readonly JobId[]>;
+  searchAgain(jobs: readonly Job[]): readonly JobSearch[];
 
   /**
    * Removes temporary files that stayed after jobs of an earlier run had ended, in a worker process.

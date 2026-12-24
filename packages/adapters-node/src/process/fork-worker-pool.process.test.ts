@@ -804,7 +804,8 @@ describe("ForkWorkerPool", () => {
 
   it.each([true, false])("searches again without a limit on the entries: complete %s", async (complete) => {
     const { pool, job, specs } = setup();
-    const searched = pool.searchAgain([job]);
+    const [search] = pool.searchAgain([job]);
+    expect(search?.jobIds).toEqual(["job-1"]);
     const cleaner = cleanupProcess(specs);
     const received: unknown[] = [];
     cleaner.worker.onMessage((message) => received.push(message));
@@ -816,7 +817,7 @@ describe("ForkWorkerPool", () => {
     if (complete) cleaner.worker.send({ type: "result", status: "succeeded" });
     await settle();
     cleaner.exit(complete ? 0 : null, complete ? null : "SIGKILL");
-    expect(await searched).toEqual(complete ? ["job-1"] : []);
+    expect(await search?.searched).toBe(complete);
   });
 
   it("searches again in one worker for each set of roots, so a dead disk stops no other job", async () => {
@@ -832,7 +833,8 @@ describe("ForkWorkerPool", () => {
       copyTo("job-3", "/media/b.txt"),
       copyTo("job-4", "/unplugged/a.txt"),
     ];
-    const searched = pool.searchAgain(jobs);
+    const searches = pool.searchAgain(jobs);
+    expect(searches.map(({ jobIds }) => jobIds)).toEqual([["job-1", "job-3"], ["job-2"], ["job-4"]]);
     expect(specs).toHaveLength(2);
     const [healthy, dead] = specs.map((spec) => spawned.get(spec));
     const received: unknown[] = [];
@@ -845,9 +847,53 @@ describe("ForkWorkerPool", () => {
     healthy?.worker.send({ type: "result", status: "succeeded" });
     await settle();
     healthy?.exit(0);
-    dead?.exit(null, "SIGKILL");
+    // Told while the other one still hangs.
+    expect(await searches[0]?.searched).toBe(true);
     // Nothing of a root that is no longer configured can be reached, so its search is over.
-    expect(await searched).toEqual(["job-1", "job-3", "job-4"]);
+    expect(await searches[2]?.searched).toBe(true);
+    dead?.exit(null, "SIGKILL");
+    expect(await searches[1]?.searched).toBe(false);
+  });
+
+  it("runs two second searches at a time, never two on the same root", async () => {
+    const { pool, job, specs } = setup();
+    const between = (id: string, from: string, to: string): Job => {
+      if (job.plan === undefined) throw new Error("No plan");
+      const operations = [{ type: "move", from: p(from), to: p(to) } as const];
+      return { ...job, id: id as JobId, plan: { ...job.plan, operations } };
+    };
+    const copies = [
+      between("job-2", "/media/a.txt", "/media/b.txt"),
+      between("job-3", "/usb/a.txt", "/usb/b.txt"),
+      between("job-4", "/media/a.txt", "/usb/b.txt"),
+    ];
+    const operations = copies.flatMap(({ plan }) => plan?.operations ?? []);
+    const both = job.plan === undefined ? job : { ...job, plan: { ...job.plan, operations } };
+    const searches = pool.searchAgain([...copies.slice(0, 2), both]);
+    expect(searches).toHaveLength(3);
+    expect(specs).toHaveLength(2);
+    // A job whose search still waits begins only after it.
+    unwrap(pool.start({ job: both, recordedSteps: NO_RECORDED_STEPS }, () => undefined));
+    await settle();
+    expect(specs).toHaveLength(2);
+    const processes = () => specs.map((spec) => spawned.get(spec));
+    processes()[1]?.exit(null, "SIGKILL");
+    expect(await searches[1]?.searched).toBe(false);
+    await settle();
+    // The other one still uses a root the last one needs.
+    expect(specs).toHaveLength(2);
+    processes()[0]?.exit(null, "SIGKILL");
+    expect(await searches[0]?.searched).toBe(false);
+    await settle();
+    expect(specs).toHaveLength(3);
+    expect(specs[2]?.args?.[0]).toContain("cleanup-again-2");
+    processes()[2]?.worker.send({ type: "result", status: "succeeded" });
+    await settle();
+    processes()[2]?.exit(0);
+    expect(await searches[2]?.searched).toBe(true);
+    await settle();
+    expect(specs).toHaveLength(4);
+    expect(specs[3]?.args?.[0]).toBe(`${WORKER_JOB_ARG}job-1`);
   });
 });
 

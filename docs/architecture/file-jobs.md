@@ -182,6 +182,12 @@ Known limits, in which a resumed job ends otherwise than an undisturbed one, wit
   removed, the resume fails in its scan and leaves the file at both places.
 - Rename `a` to `z`, copy `z`, delete `z`: killed before the first change, a retry is refused, because
   its plan is checked against the files and `z` does not exist yet. A resume works.
+- A file moved to another device whose old name holds a folder by then: when its copy is at the target,
+  the resume treats the folder as the source and the conflict policy decides. `overwrite` fails with
+  `ALREADY_EXISTS`, `rename` moves the folder under a numbered name, `skip` skips it, `ask` asks.
+- A file moved to another device with the policy `overwriteIfNewer`, over one of the same size and time:
+  killed before the copy is recorded as made, the resumed job can end with the file at both places,
+  because the copy is not proven and not older than its source.
 
 A controlled restart and a shutdown (`docker stop`) ask each worker to stop first
 (`WorkerHandle.stop`, at most 2 s, then SIGKILL) and store the steps it still reports. Intents are stored
@@ -288,11 +294,14 @@ decides per call:
   killed, reaches its limit of 5 minutes, of 100,000 entries per job, or cannot read a folder. So the
   jobs are marked before it (`job_unsearched`, schema version 10) until it ends well. A marked job that
   is no longer interrupted at the next start (it was resumed and ended) is searched again, without
-  the limit on entries, at every start until that ends well (`WorkerPool.searchAgain` answers the jobs
-  really searched). Jobs on different sets of roots get a worker each, so a mount that does not answer
-  keeps only its own jobs marked. The places come from the job's plan, so a job removed from the
-  history (`jobs.retentionDays`) is not searched any more. A root that is no longer configured counts
-  as searched.
+  the limit on entries, at every start until that ends well. `WorkerPool.searchAgain` answers a group of
+  jobs for each set of roots. Each group has a worker of its own and its marks are cleared as soon as
+  its search has ended well, so a mount that does not answer keeps only its own jobs marked. At most two
+  of these workers run at a time, never two that share a root (`Turns`), so a dead mount takes up one of
+  the two at most; the other groups wait. With two dead mounts all wait until those searches reach their limit. The places come from the job's plan, so a job removed from the
+  history (`jobs.retentionDays`) is not searched any more. Known limits: a tree that takes more than 5
+  minutes to search is never finished, so its search begins anew at every start; a root that is no
+  longer configured counts as searched, so partial files in it stay.
 - Partial files that could not be removed by then are recorded (`job_left_files`, also when the job is
   removed from the history or its worker was stopped for a restart). The next start removes them by their exact paths, without a look at the
   rest of their folders, in a cleanup worker of its own, and forgets them only when that succeeded.
