@@ -16,8 +16,13 @@ runs:
     - name: Install Chromium
       if: steps.browsers.outputs.cache-hit != 'true'
       shell: bash
-      run: pnpm exec playwright install --with-deps --only-shell chromium
-    - name: Install Chromium system dependencies
-      if: steps.browsers.outputs.cache-hit == 'true'
+      run: pnpm exec playwright install --only-shell chromium
+    # The runner image has every library Chromium needs. Playwright's `install-deps` would only add
+    # fonts, 22 MB from a mirror that has been too slow to finish within the job's time limit.
+    - name: Install missing system libraries
       shell: bash
-      run: pnpm exec playwright install-deps chromium
+      run: |
+        shell=$(find ~/.cache/ms-playwright -type f \( -name chrome-headless-shell -o -name headless_shell \) | head -n 1)
+        test -n "$shell"
+        libraries=$(ldd "$shell")
+        if grep 'not found' <<< "$libraries"; then pnpm exec playwright install-deps chromium; fi
