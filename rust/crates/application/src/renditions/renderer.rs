@@ -5,7 +5,6 @@ use std::fmt;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use async_trait::async_trait;
 use bytes::{Bytes, BytesMut};
 use fdash_domain::{
     DomainError, DomainErrorCode, EntryName, RenditionFormat, UserIdentity, VfsPath,
@@ -15,10 +14,8 @@ use futures_util::future::{BoxFuture, Shared};
 use futures_util::{FutureExt as _, StreamExt as _};
 use tokio::sync::oneshot;
 
-use crate::mounts::{MountHandle, MountSource};
-use crate::ports::{
-    ByteSource, CancelSignal, PluginRendition, ReadOptions, Render, RenditionInfo, VfsProvider,
-};
+use crate::mounts::{MountHandle, SourceFile};
+use crate::ports::{CancelSignal, PluginRendition, Render, RenditionInfo, VfsProvider};
 use crate::use_cases::UseCaseDeps;
 
 /// The most bytes a rendition may have (a 2048 px PNG with alpha stays far below).
@@ -302,21 +299,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 fn dropped() -> DomainError {
     let message = "The rendition is no longer needed";
     DomainError::new(DomainErrorCode::Cancelled, message)
-}
-
-/// The file a rendition is made of, as its plugin reads it.
-#[derive(Debug)]
-struct SourceFile {
-    provider: Arc<dyn VfsProvider>,
-    path: VfsPath,
-}
-
-#[async_trait]
-impl MountSource for SourceFile {
-    async fn read(&self, offset: u64, length: u64) -> Result<ByteSource, DomainError> {
-        let options = ReadOptions::between(offset, offset.saturating_add(length));
-        Ok(self.provider.read(&self.path, options).await?.data)
-    }
 }
 
 /// The plugin's rendition with its bytes, at most [`MAX_RENDITION_BYTES`].

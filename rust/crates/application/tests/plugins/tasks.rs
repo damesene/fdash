@@ -1,5 +1,5 @@
 //! Counterpart of `packages/application/src/plugins/plugin-tasks.test.ts`, without the job coordinator
-//! that runs the tasks.
+//! that runs the tasks (`task_jobs.rs`).
 
 use std::sync::Arc;
 
@@ -42,13 +42,13 @@ impl AccessPolicy for NoBackup {
     }
 }
 
-struct Setup {
-    core: TestCore,
-    plugins: Plugins,
-    tasks: PluginTasks,
+pub(crate) struct Setup {
+    pub(crate) core: TestCore,
+    pub(crate) plugins: Plugins,
+    pub(crate) tasks: PluginTasks,
 }
 
-fn setup(fs: PluginFileAccess) -> Setup {
+pub(crate) fn setup(fs: PluginFileAccess) -> Setup {
     let core = TestCore::new(FixedAccessPolicy::allow());
     let mut manifest = test_manifest("checksum");
     "2.0.0".clone_into(&mut manifest.version);
@@ -94,7 +94,7 @@ fn new_job() -> NewJob {
     }
 }
 
-fn task(plugin_id: &str) -> Job {
+pub(crate) fn task(plugin_id: &str) -> Job {
     let task = JobTask {
         plugin_id: plugin_id.to_owned(),
         task_name: "hash".to_owned(),
@@ -110,7 +110,7 @@ fn task(plugin_id: &str) -> Job {
     create_plugin_task_job(new_job(), task, label)
 }
 
-fn report(rows: usize) -> ReportTable {
+pub(crate) fn report(rows: usize) -> ReportTable {
     let name = || ReportCell::Text("a.txt".into());
     ReportTable {
         title: Some("Sizes".into()),
@@ -125,7 +125,7 @@ fn report(rows: usize) -> ReportTable {
     }
 }
 
-fn mkdir(path: &str) -> PluginTaskOutput {
+pub(crate) fn mkdir(path: &str) -> PluginTaskOutput {
     PluginTaskOutput {
         plan: Some(PluginPlanDraft {
             title: "Make".into(),

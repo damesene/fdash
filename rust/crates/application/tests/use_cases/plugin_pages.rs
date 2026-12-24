@@ -8,7 +8,7 @@ use fdash_application::testing::{
     FakeUrlSigner, FixedAccessPolicy, InMemoryPluginAssetReader, TestCore, test_manifest,
     test_path as p,
 };
-use fdash_application::use_cases::{ContentRange, FileContent, FileUrlGrant};
+use fdash_application::use_cases::{ContentRange, FILE_URL_SECONDS, FileContent, FileUrlGrant};
 use fdash_domain::{DomainError, DomainErrorCode};
 
 use super::plugin_core::{PluginCore, builtin, bytes_of, code};
@@ -93,6 +93,21 @@ fn serves_files_below_a_pages_folder_and_assets_of_the_current_version_only() {
     test.disable("text");
     let disabled = test.asset("text", "1.0.0", "dist/ui/app.js");
     assert_eq!(code(&disabled), Some(DomainErrorCode::NotFound));
+}
+
+#[test]
+fn gives_a_file_url_that_reads_the_file_until_it_expires() {
+    let test = setup();
+    let grant = test.file_url("text", "/media/docs/a.txt").unwrap();
+    assert_eq!(grant.expires_in_seconds, FILE_URL_SECONDS);
+    let whole = test.read_file(&grant.token, None).unwrap();
+    assert_eq!(bytes_of(whole.data), b"hello world");
+    let range = ContentRange { start: 6, end: 11 };
+    let part = test.read_file(&grant.token, Some(range)).unwrap();
+    assert_eq!(bytes_of(part.data), b"world");
+    test.core.clock.advance(i64::from(FILE_URL_SECONDS) * 1000);
+    let expired = test.read_file(&grant.token, None);
+    assert_eq!(code(&expired), Some(DomainErrorCode::PermissionDenied));
 }
 
 #[test]
