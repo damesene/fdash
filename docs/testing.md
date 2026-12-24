@@ -267,7 +267,8 @@ measured the same way ([benchmarks.md](benchmarks.md)). Its smoke mode runs in t
 collide).
 
 `tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its size
-against a budget (320 MB), that the licence texts are in the image (`LICENSE`,
+against a budget (320 MB; the image of the Rust core, `docker build --target runtime-rust`, is checked the
+same way), that the licence texts are in the image (`LICENSE`,
 `THIRD-PARTY-NOTICES.md`, the web bundle's licence file, the renditions plugin's LGPL-3.0 text),
 a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job

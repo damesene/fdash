@@ -16,6 +16,11 @@ export interface BenchContext {
   readonly pattern: Buffer;
   /** Longest wait for one job. */
   readonly jobTimeoutMs: number;
+  /**
+   * Records what the core answered in this repetition, without times and ids: every repetition and
+   * every core must answer the same (`answers.ts`). Called after the timed part.
+   */
+  answer(value: unknown): void;
 }
 
 /** Metric values of one repetition, by metric name. */
@@ -40,6 +45,8 @@ export interface Scenario {
   /** Before each repetition. */
   before?(context: BenchContext, repetition: number): Promise<void>;
   run(context: BenchContext, repetition: number): Promise<RepetitionValues>;
+  /** After each repetition, untimed: throws unless the operation did what was asked, on disk too. */
+  check?(context: BenchContext, repetition: number): Promise<void>;
   /** After each repetition. */
   after?(context: BenchContext, repetition: number): Promise<void>;
   /** Once, after the last repetition (also after a failure). */
@@ -74,7 +81,6 @@ export interface PlanTiming {
   readonly planMs: number;
   /** From the plan request to the job's final `job.updated` event. */
   readonly totalMs: number;
-  readonly operations: number;
 }
 
 /** Asks the core for a plan, submits it as a job and waits on the event stream until it succeeded. */
@@ -88,5 +94,7 @@ export async function runPlanJob(
   const planMs = performance.now() - started;
   const job = await context.api.call("submitJob", { body: { planId: plan.id } });
   await context.events.waitForJob(job.id, context.jobTimeoutMs);
-  return { planMs, totalMs: performance.now() - started, operations: plan.operations.length };
+  const totalMs = performance.now() - started;
+  context.answer(plan.operations.map(({ type }) => type));
+  return { planMs, totalMs };
 }

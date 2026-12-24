@@ -31,6 +31,8 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("DeletePlanRequestSchema", &DELETE_PLAN_REQUEST_SCHEMA, rewrite::<DeletePlanRequest>),
     ("DesktopClientMessageSchema", &DESKTOP_CLIENT_MESSAGE_SCHEMA, rewrite::<DesktopClientMessage>),
     ("DesktopCoreMessageSchema", &DESKTOP_CORE_MESSAGE_SCHEMA, rewrite::<DesktopCoreMessage>),
+    ("DesktopLinkClientMessageSchema", &DESKTOP_LINK_CLIENT_MESSAGE_SCHEMA, rewrite::<DesktopLinkClientMessage>),
+    ("DesktopLinkCoreMessageSchema", &DESKTOP_LINK_CORE_MESSAGE_SCHEMA, rewrite::<DesktopLinkCoreMessage>),
     ("DesktopVersionsSchema", &DESKTOP_VERSIONS_SCHEMA, rewrite::<DesktopVersions>),
     ("DesktopWindowControlsSchema", &DESKTOP_WINDOW_CONTROLS_SCHEMA, rewrite::<DesktopWindowControls>),
     ("DirectoryListingSchema", &DIRECTORY_LISTING_SCHEMA, rewrite::<DirectoryListingDto>),

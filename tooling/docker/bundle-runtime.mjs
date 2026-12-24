@@ -13,8 +13,10 @@ import { copyFile, mkdir, readdir, realpath } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { rolldown } from "rolldown";
 
+/** The one process of Node under the Rust core too. */
+export const PLUGIN_HOST_ENTRY = "apps/plugin-host/dist/main.js";
 /** The processes a core forks (brief 7). */
-export const FORKED_ENTRIES = ["apps/worker/dist/main.js", "apps/plugin-host/dist/main.js"];
+export const FORKED_ENTRIES = ["apps/worker/dist/main.js", PLUGIN_HOST_ENTRY];
 /** Every process of the server, as the Docker image runs it. */
 export const SERVER_ENTRIES = ["apps/server/dist/main.js", ...FORKED_ENTRIES];
 
