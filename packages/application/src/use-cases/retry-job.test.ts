@@ -29,6 +29,9 @@ import { RecordingLogger } from "../testing/recording-logger.ts";
 import { testPath as p } from "../testing/test-path.ts";
 import { createUseCases } from "./use-cases.ts";
 
+/** Long after every item here was made. */
+const NOW = 100_000;
+
 const guest: UserIdentity = { id: "guest" as never, displayName: "Guest" };
 
 async function failedJob(operations: readonly Operation[], conflictPolicy: ConflictPolicy = "ask") {
@@ -133,7 +136,7 @@ describe("retrying a failed job", () => {
       ref: stepRef(index, []),
       source: operation.from,
       target: operation.to,
-      intent: stepIntent(unwrap(await media.stat(operation.from)), undefined),
+      intent: stepIntent(unwrap(await media.stat(operation.from)), undefined, NOW),
     });
     unwrap(await deps.jobs.saveIntents(job.id, [await intended(moveA, 0), await intended(moveB, 1)]));
     unwrap(await media.rename(moveA.from, moveA.to, { overwrite: false }));
@@ -141,7 +144,7 @@ describe("retrying a failed job", () => {
     expect(retried.job.plan?.operations).toEqual([moveA, moveB]);
 
     const lost = await failedJob([moveA], "overwrite");
-    const intent = stepIntent(unwrap(await lost.media.stat(moveA.from)), undefined);
+    const intent = stepIntent(unwrap(await lost.media.stat(moveA.from)), undefined, NOW);
     unwrap(
       await lost.deps.jobs.saveIntents(lost.job.id, [
         { operationIndex: 0, ref: stepRef(0, []), source: moveA.from, target: moveA.to, intent },
@@ -164,7 +167,7 @@ describe("retrying a failed job", () => {
       ref: stepRef(1, []),
       source: moveB.from,
       target: moveB.to,
-      intent: stepIntent(unwrap(await media.stat(moveB.from)), undefined),
+      intent: stepIntent(unwrap(await media.stat(moveB.from)), undefined, NOW),
     };
     unwrap(await deps.jobs.saveIntents(job.id, [intended]));
     const step = { seq: 1, bytes: 0 } as const;
@@ -193,7 +196,7 @@ describe("retrying a failed job", () => {
 
   it("keeps the failed job and no other when the recorded steps cannot be stored", async () => {
     const { useCases, deps, pool, job, media } = await failedJob([moveA]);
-    const intent = stepIntent(unwrap(await media.stat(moveA.from)), undefined);
+    const intent = stepIntent(unwrap(await media.stat(moveA.from)), undefined, NOW);
     const ref = stepRef(0, []);
     unwrap(
       await deps.jobs.saveIntents(job.id, [
@@ -253,7 +256,7 @@ describe("retrying a failed job", () => {
         ref: stepRef(0, []),
         source: p("/media/docs/a.txt"),
         target: p("/media/docs/c.txt"),
-        intent: stepIntent(unwrap(await media.stat(p("/media/docs/a.txt"))), undefined),
+        intent: stepIntent(unwrap(await media.stat(p("/media/docs/a.txt"))), undefined, NOW),
       };
       unwrap(await deps.jobs.saveIntents(job.id, [intended]));
       const done = (operationIndex: number) => ({

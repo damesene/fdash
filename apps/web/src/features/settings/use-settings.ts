@@ -1,10 +1,12 @@
-import type { RouteBody, routes, UserSettingsDto } from "@fdash-app/contracts";
+import type { RouteBody, routes, UserSettingsDto, VfsPathDto } from "@fdash-app/contracts";
 import type { CoreClient } from "@fdash-app/web-core";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { CoreCallError, callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 
 export const settingsQueryKey = ["settings"] as const;
+const saveSettingsKey = ["settings", "save"] as const;
 
 /** What the UI uses until the settings are loaded (the server's defaults for a new user). */
 export const DEFAULT_SETTINGS: UserSettingsDto = {
@@ -26,16 +28,41 @@ export interface StoredSettings {
   readonly settings: UserSettingsDto;
 }
 
+export type SettingsPatch = RouteBody<typeof routes.updateSettings>;
+
+/** The settings as `patch` leaves them, as the core will answer; `homeFolder: null` removes the home. */
+function withPatch(settings: UserSettingsDto, patch: SettingsPatch): UserSettingsDto {
+  const { homeFolder, ...others } = { ...settings, ...patch } as Omit<UserSettingsDto, "homeFolder"> & {
+    readonly homeFolder?: VfsPathDto | null;
+  };
+  return homeFolder === undefined || homeFolder === null ? others : { ...others, homeFolder };
+}
+
+/**
+ * The user's settings: as stored, with the changes that are still being saved
+ * ({@link useSaveSettings}) on top, so a change applies at once, however slow the connection is.
+ * One that could not be saved is no longer on its way, so the stored settings show again. The query
+ * cache itself only ever holds what the core answered, with its revision.
+ */
 export function useSettings() {
   const client = useCoreClient();
+  const saving = useMutationState({
+    filters: { mutationKey: saveSettingsKey, status: "pending" },
+    select: (mutation) => mutation.state.variables as SettingsPatch,
+  });
   return useQuery({
     queryKey: settingsQueryKey,
     queryFn: async (): Promise<StoredSettings> => callValue(client.getSettings()),
     staleTime: 60_000,
+    select: useCallback(
+      (stored: StoredSettings): StoredSettings => ({
+        ...stored,
+        settings: saving.reduce(withPatch, stored.settings),
+      }),
+      [saving],
+    ),
   });
 }
-
-export type SettingsPatch = RouteBody<typeof routes.updateSettings>;
 
 /** How a save ended: stored as asked, or stored on top of a change made elsewhere meanwhile. */
 type SaveOutcome = "saved" | "mergedAfterConflict";
@@ -54,10 +81,16 @@ export async function saveSettings(client: CoreClient, patch: SettingsPatch, bas
   return { outcome: "mergedAfterConflict" as SaveOutcome, stored: second };
 }
 
+/**
+ * Saves settings changes one after another, so each is based on the revision the one before it left
+ * and the last one made is the one kept. {@link useSettings} shows them meanwhile.
+ */
 export function useSaveSettings() {
   const client = useCoreClient();
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: saveSettingsKey,
+    scope: { id: "settings" },
     mutationFn: async (patch: SettingsPatch) => {
       const current =
         queryClient.getQueryData<StoredSettings>(settingsQueryKey) ?? (await callValue(client.getSettings()));

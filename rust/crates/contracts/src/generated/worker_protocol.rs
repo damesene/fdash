@@ -7,7 +7,7 @@ use super::{common, entries, jobs, plans, plugin_runtime_schemas};
 
 pub const RECORDED_STEPS_PAGE_SIZE: u64 = 1_000;
 
-pub const WORKER_PROTOCOL_VERSION: u64 = 14;
+pub const WORKER_PROTOCOL_VERSION: u64 = 15;
 
 /// `PluginStoreRequestSchema`.
 #[derive(Debug, Clone, PartialEq)]
@@ -157,7 +157,7 @@ pub struct SupervisorToWorkerStart {
     pub synchronous_file_calls: bool,
 }
 
-wire_object!(SupervisorToWorkerStart = SUPERVISOR_TO_WORKER_START_SCHEMA, ["type" = Literal::Text("start"), "protocolVersion" = Literal::Number(14.0)], {
+wire_object!(SupervisorToWorkerStart = SUPERVISOR_TO_WORKER_START_SCHEMA, ["type" = Literal::Text("start"), "protocolVersion" = Literal::Number(15.0)], {
     required job "job",
     required heartbeat_interval_ms "heartbeatIntervalMs",
     required synchronous_file_calls "synchronousFileCalls",
@@ -165,7 +165,7 @@ wire_object!(SupervisorToWorkerStart = SUPERVISOR_TO_WORKER_START_SCHEMA, ["type
 
 pub static SUPERVISOR_TO_WORKER_START_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("start")]) },
-    Field { name: "protocolVersion", required: true, schema: &Schema::Values(&[Literal::Number(14.0)]) },
+    Field { name: "protocolVersion", required: true, schema: &Schema::Values(&[Literal::Number(15.0)]) },
     Field { name: "job", required: true, schema: &WORKER_JOB_SCHEMA },
     Field { name: "heartbeatIntervalMs", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: false }] } },
     Field { name: "synchronousFileCalls", required: true, schema: &Schema::Bool },
@@ -321,6 +321,7 @@ pub struct WorkerIntendedStepIntent {
     pub lookalike: bool,
     pub emptied: bool,
     pub copied: bool,
+    pub weak: bool,
 }
 
 wire_object!(WorkerIntendedStepIntent = WORKER_INTENDED_STEP_INTENT_SCHEMA, [], {
@@ -328,6 +329,7 @@ wire_object!(WorkerIntendedStepIntent = WORKER_INTENDED_STEP_INTENT_SCHEMA, [], 
     flag lookalike "lookalike" (Literal::Bool(true)),
     flag emptied "emptied" (Literal::Bool(true)),
     flag copied "copied" (Literal::Bool(true)),
+    flag weak "weak" (Literal::Bool(true)),
 });
 
 pub static WORKER_INTENDED_STEP_INTENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -335,6 +337,7 @@ pub static WORKER_INTENDED_STEP_INTENT_SCHEMA: Schema = Schema::Object { others:
     Field { name: "lookalike", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "emptied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "copied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
+    Field { name: "weak", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -772,6 +775,7 @@ pub struct WorkerRecordedStepDoneIntent {
     pub lookalike: bool,
     pub emptied: bool,
     pub copied: bool,
+    pub weak: bool,
 }
 
 wire_object!(WorkerRecordedStepDoneIntent = WORKER_RECORDED_STEP_DONE_INTENT_SCHEMA, [], {
@@ -779,6 +783,7 @@ wire_object!(WorkerRecordedStepDoneIntent = WORKER_RECORDED_STEP_DONE_INTENT_SCH
     flag lookalike "lookalike" (Literal::Bool(true)),
     flag emptied "emptied" (Literal::Bool(true)),
     flag copied "copied" (Literal::Bool(true)),
+    flag weak "weak" (Literal::Bool(true)),
 });
 
 pub static WORKER_RECORDED_STEP_DONE_INTENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -786,6 +791,7 @@ pub static WORKER_RECORDED_STEP_DONE_INTENT_SCHEMA: Schema = Schema::Object { ot
     Field { name: "lookalike", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "emptied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "copied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
+    Field { name: "weak", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -866,6 +872,7 @@ pub struct WorkerRecordedStepStartedIntent {
     pub lookalike: bool,
     pub emptied: bool,
     pub copied: bool,
+    pub weak: bool,
 }
 
 wire_object!(WorkerRecordedStepStartedIntent = WORKER_RECORDED_STEP_STARTED_INTENT_SCHEMA, [], {
@@ -873,6 +880,7 @@ wire_object!(WorkerRecordedStepStartedIntent = WORKER_RECORDED_STEP_STARTED_INTE
     flag lookalike "lookalike" (Literal::Bool(true)),
     flag emptied "emptied" (Literal::Bool(true)),
     flag copied "copied" (Literal::Bool(true)),
+    flag weak "weak" (Literal::Bool(true)),
 });
 
 pub static WORKER_RECORDED_STEP_STARTED_INTENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -880,6 +888,7 @@ pub static WORKER_RECORDED_STEP_STARTED_INTENT_SCHEMA: Schema = Schema::Object {
     Field { name: "lookalike", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "emptied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "copied", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
+    Field { name: "weak", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1047,11 +1056,11 @@ pub static WORKER_TO_SUPERVISOR_SCHEMA: Schema = Schema::Tagged { tag: "type", o
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkerToSupervisorReady {}
 
-wire_empty!(WorkerToSupervisorReady = WORKER_TO_SUPERVISOR_READY_SCHEMA, ["type" = Literal::Text("ready"), "protocolVersion" = Literal::Number(14.0)]);
+wire_empty!(WorkerToSupervisorReady = WORKER_TO_SUPERVISOR_READY_SCHEMA, ["type" = Literal::Text("ready"), "protocolVersion" = Literal::Number(15.0)]);
 
 pub static WORKER_TO_SUPERVISOR_READY_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("ready")]) },
-    Field { name: "protocolVersion", required: true, schema: &Schema::Values(&[Literal::Number(14.0)]) },
+    Field { name: "protocolVersion", required: true, schema: &Schema::Values(&[Literal::Number(15.0)]) },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

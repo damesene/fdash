@@ -170,7 +170,7 @@ export class PluginOutput {
     }
     const { source, to, overwrite, existing } = placed.value;
     // Recorded only now, when the size is known: nothing is at the target before the rename.
-    const intent = stepIntent({ ...source, size: bytes }, existing);
+    const intent = stepIntent({ ...source, size: bytes }, existing, state.now());
     await state.intend([{ operationIndex: index, ref, source: source.path, target: to, intent }]);
     const ready = state.checkCancelled();
     const renamed = ready.ok ? await provider.value.rename(partial, to, { overwrite }) : ready;

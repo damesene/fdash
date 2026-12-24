@@ -4,6 +4,7 @@ import {
   isMarkedItem,
   isUnchanged,
   mayBeOtherItem,
+  mayHaveGone,
   ok,
   type RecordedOutcome,
   type Result,
@@ -51,7 +52,7 @@ export async function remainingOf(
   if (target !== undefined && wasRenamed(started.intent, target, source.value)) return ok({ kind: "done" });
   // The target exists. Whatever it holds, it may be all that is left of the recorded item: that one may
   // have gone there, and the user may have changed it since.
-  if (target !== undefined && !landed && !isRecorded(started, source.value)) {
+  if (target !== undefined && !landed && !isRecorded(started, source.value, target)) {
     return ok({ kind: "done", other: true });
   }
   if (source.value.kind === "directory") {
@@ -68,14 +69,21 @@ export async function remainingOf(
   // The item itself, changed since it was copied: the copy is outdated. Else the target may be all that
   // is left of the recorded item.
   return ok(
-    isMarkedItem(started.intent.source, source.value) ? { kind: "again" } : { kind: "done", other: true },
+    isMarkedItem(started.intent.source, source.value) && !mayHaveGone(started.intent, target)
+      ? { kind: "again" }
+      : { kind: "done", other: true },
   );
 }
 
-/** Whether `source` is the item the step was about to take, changed or not, as far as that can be told. */
-function isRecorded({ intent }: StartedStep, source: Entry): boolean {
+/**
+ * Whether `source` is the item the step was about to take, changed or not, as far as that can be told.
+ * `target` holds something else than its copy, which may still be all that is left of it, edited since.
+ */
+function isRecorded({ intent }: StartedStep, source: Entry, target: Entry): boolean {
+  const unchanged = isUnchanged(intent.source, source);
+  if (mayHaveGone(intent, target) && (intent.copied === true || !unchanged)) return false;
   if (isMarkedItem(intent.source, source)) return true;
   // A folder changes with its contents, which are decided one by one.
   if (source.kind === "directory") return intent.source.kind === "directory";
-  return isUnchanged(intent.source, source) && !mayBeOtherItem(intent.source, source);
+  return unchanged && !mayBeOtherItem(intent.source, source);
 }

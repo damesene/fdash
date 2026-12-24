@@ -1,6 +1,6 @@
 //! Counterpart of `packages/job-runtime/src/executor/resumed-step.ts`.
 
-use fdash_domain::{DomainError, DomainErrorCode, Entry, EntryKind, ItemMark, StepIntent, VfsPath};
+use fdash_domain::{DomainError, DomainErrorCode, Entry, EntryKind, StepIntent, VfsPath};
 
 use super::execution_state::ExecutionState;
 
@@ -56,7 +56,7 @@ pub(super) fn remaining_of(
     }
     // The target exists. Whatever it holds, it may be all that is left of the recorded item: that one
     // may have gone there, and the user may have changed it since.
-    if !has_landed && !is_recorded(&intent.source, source) {
+    if !has_landed && !is_recorded(intent, source, &found) {
         return Ok(Remaining::Other);
     }
     if source.kind == EntryKind::Directory {
@@ -74,14 +74,20 @@ pub(super) fn remaining_of(
     }
     // The item itself, changed since it was copied: the copy is outdated. Else the target may be all
     // that is left of the recorded item.
-    if intent.source.is_marked_item(source) {
+    if intent.source.is_marked_item(source) && !intent.may_have_gone(&found) {
         return Ok(Remaining::Again);
     }
     Ok(Remaining::Other)
 }
 
 /// Whether `source` is the item the step was about to take, changed or not, as far as that can be told.
-fn is_recorded(mark: &ItemMark, source: &Entry) -> bool {
+/// `target` holds something else than its copy, which may still be all that is left of it, edited since.
+fn is_recorded(intent: &StepIntent, source: &Entry, target: &Entry) -> bool {
+    let mark = &intent.source;
+    let is_unchanged = mark.is_unchanged(source);
+    if intent.may_have_gone(target) && (intent.copied || !is_unchanged) {
+        return false;
+    }
     if mark.is_marked_item(source) {
         return true;
     }
@@ -89,5 +95,5 @@ fn is_recorded(mark: &ItemMark, source: &Entry) -> bool {
     if source.kind == EntryKind::Directory {
         return mark.kind == EntryKind::Directory;
     }
-    mark.is_unchanged(source) && !mark.may_be_other_item(source)
+    is_unchanged && !mark.may_be_other_item(source)
 }

@@ -198,7 +198,11 @@ impl PluginOutput<'_, '_, '_> {
             step_ref: self.output.step_ref.clone(),
             source: file.path.clone(),
             target: destination.to.clone(),
-            intent: StepIntent::new(&Entry { size, ..file }, destination.existing.as_ref()),
+            intent: StepIntent::new(
+                &Entry { size, ..file },
+                destination.existing.as_ref(),
+                self.scope.input.clock.now(),
+            ),
         };
         self.scope.lock().state.intend(&[step])?;
         let options = RenameOptions {

@@ -1,8 +1,8 @@
 //! What stays recorded of a step, and what its ref names.
 
 use fdash_domain::{
-    EntryKind, EntryName, ItemMark, JobStep, JobStepStatus, RecordedOutcome, StepIntent, StepRef,
-    VfsPath, ended_outcome,
+    EntryKind, EntryName, ItemMark, JobStep, JobStepStatus, Proof, RecordedOutcome, StepIntent,
+    StepRef, VfsPath, ended_outcome,
 };
 
 fn path(text: &str) -> VfsPath {
@@ -22,6 +22,7 @@ fn intent() -> StepIntent {
         lookalike: false,
         emptied: false,
         copied: false,
+        proof: Proof::Strong,
     }
 }
 

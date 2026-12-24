@@ -59,7 +59,7 @@ impl Transfer<'_, '_> {
             step_ref: item.step_ref.clone(),
             source: item.from.clone(),
             target: target.clone(),
-            intent: StepIntent::new(source, None),
+            intent: StepIntent::new(source, None, self.state.input.clock.now()),
         }
     }
 

@@ -3,7 +3,7 @@
 use fdash_application::ports::{JobScheduler, WorkerEvent};
 use fdash_application::testing::test_path;
 use fdash_domain::{
-    DomainErrorCode, EntryKind, IntendedStep, ItemMark, Job, JobStatus, StepIntent, StepRef,
+    DomainErrorCode, EntryKind, IntendedStep, ItemMark, Job, JobStatus, Proof, StepIntent, StepRef,
 };
 
 use super::support::{LIMITS, TestJobs, code, copy_in, copying, in_status};
@@ -85,6 +85,7 @@ fn stores_the_steps_a_worker_is_about_to_begin_before_it_may() {
             lookalike: false,
             emptied: false,
             copied: false,
+            proof: Proof::Strong,
         },
     };
     let steps = vec![step.clone()];

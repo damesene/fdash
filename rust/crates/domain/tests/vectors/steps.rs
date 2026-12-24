@@ -1,8 +1,8 @@
 //! Steps and what a resumed job decides from its records.
 
 use fdash_domain::{
-    Entry, EntryKind, IntendedStep, ItemMark, JobStep, JobStepStatus, RecordedOutcome, StepIntent,
-    StepRef, Symlink, ended_outcome, is_same_item, looks_copied,
+    Entry, EntryKind, IntendedStep, ItemMark, JobStep, JobStepStatus, Proof, RecordedOutcome,
+    StepIntent, StepRef, Symlink, ended_outcome, is_same_item, looks_copied,
 };
 use fdash_json::Json;
 
@@ -47,8 +47,9 @@ fn answer(function: &str, input: &Json) -> Json {
             ])
         }
         "stepIntent" => {
-            let [source, replaced] = arguments(input);
-            StepIntent::new(&entry(source), nullable(replaced, entry).as_ref()).json()
+            let [source, replaced, now] = arguments(input);
+            let replaced = nullable(replaced, entry);
+            StepIntent::new(&entry(source), replaced.as_ref(), integer(now)).json()
         }
         "resume" => {
             let [recorded, target, source] = arguments(input);
@@ -59,12 +60,14 @@ fn answer(function: &str, input: &Json) -> Json {
             let unchanged = target.is_some_and(|target| recorded.source.is_unchanged(target));
             let marked = target.is_some_and(|target| recorded.source.is_marked_item(target));
             let other = target.is_some_and(|target| recorded.source.may_be_other_item(target));
+            let gone = target.is_some_and(|target| recorded.may_have_gone(target));
             object([
                 ("landed", some(&recorded.has_landed(target, source))),
                 ("renamed", some(&renamed)),
                 ("unchanged", some(&unchanged)),
                 ("marked", some(&marked)),
                 ("other", some(&other)),
+                ("gone", some(&gone)),
             ])
         }
         _ => panic!("unknown function {function}"),
@@ -120,6 +123,7 @@ fn intent(json: &Json) -> StepIntent {
         lookalike: option(json, "lookalike").is_some(),
         emptied: option(json, "emptied").is_some(),
         copied: option(json, "copied").is_some(),
+        proof: Proof::weak_if(option(json, "weak").is_some()),
     }
 }
 
@@ -170,6 +174,7 @@ impl ToJson for StepIntent {
             ("lookalike", set(self.lookalike)),
             ("emptied", set(self.emptied)),
             ("copied", set(self.copied)),
+            ("weak", set(self.proof.is_weak())),
         ])
     }
 }

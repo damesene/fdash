@@ -21,10 +21,8 @@ export function stepCalls(many: Many): Calls[] {
       many("ended", ended),
       ([step, begun]) => domain.endedOutcome(step, begun ?? undefined) ?? null,
     ),
-    domainCalls(
-      "stepIntent",
-      many("intents", (maker) => [entry(maker), maker.maybe(() => entry(maker)) ?? null] as const),
-      ([source, replaced]) => domain.stepIntent(source, replaced ?? undefined),
+    domainCalls("stepIntent", [...REPEATED, ...many("intents", intended)], ([source, replaced, now]) =>
+      domain.stepIntent(source, replaced ?? undefined, now),
     ),
     domainCalls("resume", many("resumes", resumed, 4), ([intent, target, source]) => ({
       landed: domain.stepLanded(intent, target ?? undefined, source ?? undefined),
@@ -32,6 +30,7 @@ export function stepCalls(many: Many): Calls[] {
       unchanged: target !== null && domain.isUnchanged(intent.source, target),
       marked: target !== null && domain.isMarkedItem(intent.source, target),
       other: target !== null && domain.mayBeOtherItem(intent.source, target),
+      gone: target !== null && domain.mayHaveGone(intent, target),
     })),
     domainCalls("likeness", many("likenesses", likeness, 2), ([before, now]) => ({
       copied: domain.looksCopied(before, now),
@@ -67,6 +66,36 @@ function ended(maker: DomainMaker): readonly [domain.JobStep, domain.StepIntent 
   return [step, maker.maybe(() => begunIntent(maker, entry(maker)), 0.7) ?? null];
 }
 
+type Intended = readonly [domain.Entry, domain.Entry | null, number];
+
+function intended(maker: DomainMaker): Intended {
+  return [entry(maker), maker.maybe(() => entry(maker)) ?? null, NOW];
+}
+
+const NOW = 1_700_000_000_000;
+
+/** Creation times around the edges of what may repeat (`StepIntent.weak`). */
+const REPEATED: readonly Intended[] = [
+  ...["1699999998000000000", "1699999998000000001", "1699999997999999999", "1700000060000000001"],
+  ...["1600000000010000000", "1600000000011000000", "1600000000010000100", "0", "1", "007"],
+  ...["", "x", "-1", "+1", " 1", "1.5", "99999999999999999999999999999999999999999999999999"],
+].map((born) => [
+  {
+    path: domain.VfsPath.fromSegments("media" as domain.RootId, ["a" as domain.EntryName]),
+    name: "a" as domain.EntryName,
+    kind: "file",
+    size: 5,
+    mtimeMs: 1_000,
+    isHidden: false,
+    born,
+  },
+  null,
+  NOW,
+]);
+
+const ON_FAT = "1600000000010000000";
+const ELSEWHERE = "1600000000010000001";
+
 /** Few values, so that items look alike often. */
 function entry(maker: DomainMaker): domain.Entry {
   const { random } = maker;
@@ -79,7 +108,7 @@ function entry(maker: DomainMaker): domain.Entry {
     isHidden: false,
     ...maker.option("size", () => random.pick([5, 5, 6]), 0.8),
     ...maker.option("identity", () => random.pick(["1:1", "1:1", "1:2"]), 0.7),
-    ...maker.option("born", () => random.pick(["t1", "t1", "t2"]), 0.7),
+    ...maker.option("born", () => random.pick(["t1", "t1", "t2", ON_FAT, ON_FAT, ELSEWHERE]), 0.7),
     ...maker.option("bornUncertain", () => true as const),
   };
 }
@@ -90,6 +119,7 @@ function begunIntent(maker: DomainMaker, before: domain.Entry): domain.StepInten
     ...maker.option("lookalike", () => true as const, 0.3),
     ...maker.option("emptied", () => true as const, 0.1),
     ...maker.option("copied", () => true as const, 0.2),
+    ...maker.option("weak", () => true as const, 0.4),
   };
 }
 

@@ -4,7 +4,7 @@
 
 use fdash_contracts as dto;
 use fdash_domain::{
-    DomainError, IntendedStep, ItemMark, RecordedOutcome, RecordedStep, StepIntent, StepRef,
+    DomainError, IntendedStep, ItemMark, Proof, RecordedOutcome, RecordedStep, StepIntent, StepRef,
 };
 
 use super::numbers::{count_from_dto, count_to_dto, size_to_dto, whole, whole_size};
@@ -92,7 +92,7 @@ macro_rules! intent_codec {
 
             use super::super::values::same_values;
             use super::{
-                DomainError, ItemMark, StepIntent, dto, plain_text, size_to_dto, whole, whole_size,
+                DomainError, ItemMark, Proof, StepIntent, dto, plain_text, size_to_dto, whole, whole_size,
             };
 
             same_values!(kind_to_dto, kind_from_dto: EntryKind = $kind { File, Directory, Symlink, Other });
@@ -111,6 +111,7 @@ macro_rules! intent_codec {
                     lookalike: intent.lookalike,
                     emptied: intent.emptied,
                     copied: intent.copied,
+                    weak: intent.proof.is_weak(),
                 }
             }
 
@@ -128,6 +129,7 @@ macro_rules! intent_codec {
                     lookalike: intent.lookalike,
                     emptied: intent.emptied,
                     copied: intent.copied,
+                    proof: Proof::weak_if(intent.weak),
                 })
             }
         }
@@ -147,7 +149,7 @@ mod tests {
         intended_step_from_dto, intended_step_to_dto, recorded_step_from_dto, recorded_step_to_dto,
     };
 
-    const INTENT: &str = r#"{"source":{"kind":"file","size":3,"mtimeMs":-1,"identity":"local:1:2","born":"9","bornUncertain":true},"copied":true}"#;
+    const INTENT: &str = r#"{"source":{"kind":"file","size":3,"mtimeMs":-1,"identity":"local:1:2","born":"9","bornUncertain":true},"copied":true,"weak":true}"#;
     const PATH: &str = r#"{"rootId":"media","segments":["a"]}"#;
 
     #[test]

@@ -88,8 +88,8 @@ kind, size and time (within 2 s, for FAT) unless `lookalike` was recorded. An eq
 not make it the source, because ext4 and others give the number of a deleted file to the next new one:
 the creation time (`Entry.born`) must be equal too, which also proves a file renamed and edited later.
 Where one of the two is not known, kind, size and time must be equal instead. For the lookalikes of a
-group a second record, `copied`, is made after the sync and before the sources go; with it the copy
-counts again. It is sent and waited for after a cancel too, because the sources of that group still go. A
+group, and where the mark is `weak` (below), a second record, `copied`, is made after the sync and
+before the sources go; with it the copy counts again. It is sent and waited for after a cancel too, because the sources of that group still go. A
 rename over a lookalike on a filesystem without identities stays unproven. When nothing can be
 proved the job fails or repeats the step; it never reports success by a guess (a renamed and
 then edited file without a known creation time is such a failure).
@@ -105,10 +105,32 @@ the target holds: that may be all that is left of the recorded item, also when i
 the copy (the user edited it, or it is an unproven lookalike). The same holds when the source was
 replaced before anything was copied, because the record cannot tell the two apart. A source with the
 recorded size and time is compared by contents, as below, and moved without a warning.
-One case stays open: a new file that gets the number of the old one within the same step of the
-filesystem's clock (some milliseconds on Linux) has its creation time too and cannot be told from it.
-Tests with the Rust worker on ext4 met it, because it ends a job that fast; for Node it is expected, but
-was not reproduced.
+
+**Creation times that repeat.** A new file under the old name can have the number and the creation time
+of the item that was moved away. Taken for that item, changed since, it would be moved over the copy with
+the policy `overwrite` or `overwriteIfNewer`, and the contents of the original would be lost. This happens in two cases:
+
+- both items were made within one step of the filesystem's clock (some milliseconds on Linux);
+- on FAT, Windows gives a new file the creation time of the one that had its name up to 15 s before
+  ("tunneling"), and the number of a file is its place in the folder, which the new one can get.
+
+So the record says whether number and creation time prove anything (`StepIntent.weak`, `mayRepeat`). They do
+not when the item was created less than 2 s before the record or in the future, or when its creation time is
+a whole number of 10 ms. FAT and exFAT keep creation times at that precision, so every file there is `weak`;
+Node cannot tell the filesystem on Windows, and this needs no name of it. Elsewhere a time that round is
+rare, or was set by a program that unpacked the file. With a `weak` mark, a source that was changed is left
+alone, with the warning, when the marked item may have gone to the target (`mayHaveGone`): its copy was
+recorded as made (`copied`), or the item at the target has its creation time and that is a whole number of
+10 ms, because a rename on FAT keeps the time and changes the number. Elsewhere a rename keeps the number,
+and an equal creation time at the target only means that the user put a file there within one step of the
+clock: the conflict policy decides about it as usual. An untouched source has the contents of the copy and
+is finished without a warning. The price: a source that the user really edited in the moment between the
+copy and its removal stays too, next to its older copy. The mark costs one more record per group of `weak`
+files, and no comparison that was not made before.
+
+Still open: a filesystem whose clock is more than 2 s behind the one of the server (a network share), for
+files made just before the move; and a rename on FAT whose target got the creation time of another file
+that had its name just before.
 
 **While the source is still there, kind, size and time are never enough.** A file the user put at the
 target meanwhile can have them too. So the contents are compared first, by checksum whatever
@@ -322,6 +344,7 @@ None of the guarantees above depends on the mode.
 `new-item-old-name` and `new-item-old-name-local` (a new item under the old name of a moved one, in memory
 with and without creation times, and on real folders with a reused file number, skipped where the
 filesystem reuses none; there also after a cancel and with a copy the user touched or edited),
+`repeated-creation-time` (the same where the new item has the creation time of the old one too),
 `dependent-operations` (later operations that rely on a step the kill or the user's file prevented),
 `folder-order` (a folder or link that goes after files in it), `step-order`, `fewer-calls`, and `killed-plan`, which kills the worker before and after every single
 change of 16 plans, resumes (also after a second kill) and expects the files of an undisturbed run;

@@ -10,7 +10,8 @@ use fdash_application::ports::{
 use fdash_application::testing::{Recording, test_path};
 use fdash_application::{CoreEvent, RestartJobs};
 use fdash_domain::{
-    EntryKind, IntendedStep, ItemMark, JobStatus, JobStep, RecordedOutcome, StepIntent, StepRef,
+    EntryKind, IntendedStep, ItemMark, JobStatus, JobStep, Proof, RecordedOutcome, StepIntent,
+    StepRef,
 };
 
 use super::support::{ONE, TestJobs, copying, done_step};
@@ -112,6 +113,7 @@ fn stores_what_a_stopping_worker_still_records_in_order_and_answers_it() {
             lookalike: true,
             emptied: false,
             copied: true,
+            proof: Proof::Strong,
         },
     };
     let done = |index: usize| JobStep {

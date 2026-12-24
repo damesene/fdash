@@ -34,6 +34,7 @@ static INTENT: Schema = object(&[
     optional("lookalike", &YES),
     optional("emptied", &YES),
     optional("copied", &YES),
+    optional("weak", &YES),
 ]);
 
 static FORMAT: VersionedFormat = VersionedFormat {

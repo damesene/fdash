@@ -1,8 +1,8 @@
 //! Counterpart of the `job_steps` rows in `packages/adapters-node/src/persistence/sqlite/job-row.ts`.
 
 use fdash_domain::{
-    DomainErrorCode, EntryKind, ItemMark, JobStep, JobStepStatus, RecordedOutcome, RecordedStep,
-    RootId, StepIntent, StepRef, VfsPath,
+    DomainErrorCode, EntryKind, ItemMark, JobStep, JobStepStatus, Proof, RecordedOutcome,
+    RecordedStep, RootId, StepIntent, StepRef, VfsPath,
 };
 use fdash_json::MAX_SAFE_INTEGER;
 use rusqlite::Row;
@@ -78,5 +78,6 @@ fn unreadable_intent() -> StepIntent {
         lookalike: false,
         emptied: false,
         copied: false,
+        proof: Proof::Strong,
     }
 }

@@ -129,7 +129,7 @@ export async function deleteItem(
   }
   const source = afterOthers ? await state.stat(path) : undefined;
   if (source?.ok === true) {
-    const intent = stepIntent(source.value, undefined);
+    const intent = stepIntent(source.value, undefined, state.now());
     await state.intend([{ operationIndex: index, ref, source: path, target: path, intent }]);
   }
   const { seq } = state.startStep(ref, path);
@@ -200,7 +200,7 @@ export async function writeSmallFile(
     kind: "file",
     size: content.byteLength,
     // Set on the file too, so a resumed job recognises it.
-    mtimeMs: Math.floor(state.input.clock.now()),
+    mtimeMs: Math.floor(state.now()),
     isHidden: false,
   };
   const decision = await state.conflicts.decide(file, path, "content");
@@ -212,7 +212,7 @@ export async function writeSmallFile(
     return ok();
   }
   const { to: target, overwrite, existing } = decision.value;
-  const intent = stepIntent(file, existing);
+  const intent = stepIntent(file, existing, state.now());
   await state.intend([{ operationIndex: index, ref, source: path, target, intent }]);
   const cancelled = state.checkCancelled();
   if (!cancelled.ok) return cancelled;

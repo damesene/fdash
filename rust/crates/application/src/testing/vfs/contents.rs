@@ -1,6 +1,7 @@
 //! Counterpart of the methods of `in-memory-vfs.ts` that only tests call.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use bytes::Bytes;
 use fdash_domain::VfsPath;
@@ -87,6 +88,12 @@ impl InMemoryVfs {
     pub fn reuse_identity(&self, path: &str, identity: &str) {
         let node = self.resolve(&self.path(path)).expect("an item");
         identity.clone_into(&mut lock(&node.identity));
+    }
+
+    /// Gives the item at `path` the creation time of a removed one, where a filesystem repeats it.
+    pub fn repeat_born(&self, path: &str, born: u64) {
+        let node = self.resolve(&self.path(path)).expect("an item");
+        node.born.store(born, Ordering::Relaxed);
     }
 
     /// Content of a file as text, or `None` when it is missing or not a file.

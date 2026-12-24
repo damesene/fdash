@@ -18,7 +18,7 @@ pub(super) struct Node {
     /// What `Entry::identity` says; a filesystem may give a new item the number of a deleted one.
     pub(super) identity: Mutex<String>,
     /// Its own, whatever identity it has.
-    born: u64,
+    pub(super) born: AtomicU64,
     /// When it was changed after it was made, on the scale of `born`; 0: never.
     changed: AtomicU64,
     pub(super) kind: NodeKind,
@@ -72,7 +72,7 @@ impl Node {
         let born = next_event();
         Arc::new(Self {
             identity: Mutex::new(format!("memory:{born}")),
-            born,
+            born: AtomicU64::new(born),
             changed: AtomicU64::new(0),
             kind,
         })
@@ -82,7 +82,7 @@ impl Node {
     pub(super) fn edited(&self, kind: NodeKind) -> Arc<Self> {
         Arc::new(Self {
             identity: Mutex::new(lock(&self.identity).clone()),
-            born: self.born,
+            born: AtomicU64::new(self.born.load(Ordering::Relaxed)),
             changed: AtomicU64::new(next_event()),
             kind,
         })
@@ -96,10 +96,11 @@ impl Node {
     /// `Entry::born` and `Entry::born_uncertain`.
     pub(super) fn born(&self, times: CreationTimes) -> (String, bool) {
         let changed = self.changed.load(Ordering::Relaxed);
+        let born = self.born.load(Ordering::Relaxed);
         match times {
-            CreationTimes::None => (changed.max(self.born).to_string(), true),
-            CreationTimes::UntilChanged => (self.born.to_string(), changed == 0),
-            CreationTimes::Certain => (self.born.to_string(), false),
+            CreationTimes::None => (changed.max(born).to_string(), true),
+            CreationTimes::UntilChanged => (born.to_string(), changed == 0),
+            CreationTimes::Certain => (born.to_string(), false),
         }
     }
 

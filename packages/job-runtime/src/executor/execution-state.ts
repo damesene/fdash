@@ -81,6 +81,10 @@ export class ExecutionState {
     return this.input.roots.provider(path.rootId);
   }
 
+  now(): number {
+    return this.input.clock.now();
+  }
+
   async stat(path: VfsPath): Promise<Result<Entry, DomainError>> {
     const provider = this.provider(path);
     return provider.ok ? provider.value.stat(path) : provider;
