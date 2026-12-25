@@ -174,7 +174,7 @@ A case never imports the code of the core.
 
 `pnpm test:conformance --faults` runs the cases of `src/fault-cases/` instead: job workers whose disk
 hangs, sleeps or is slow in one call, and servers and workers that are really killed in the middle of a file job, which then is
-resumed or retried. They take longer, so CI runs them in a job of their own, also on Windows.
+resumed or retried. They take longer, so CI runs them in a job of their own, on Linux and Windows, as it does the suite itself.
 
 - `useTestedCore({ workerDisk: true })` runs the workers from a folder of the test, where each reads at its start
   what its disk does (`core().disk`, `harness/worker-disk.ts`). The server is the usual one and knows nothing of

@@ -116,7 +116,7 @@ the link's buffers and on an archive inside an archive (ADR-0042 "Asynchronous c
   with promises before; `pnpm gen:plugin-runtime` and `pnpm gen:rust-contracts` write the same bytes.
 - **The plugin host in Node needed no change**: jco runs asynchronous components. Its process tests pass
   with the test plugin built from the new WIT, and a provider that hung on both cases now passes them
-  there too (`spikes/wasmtime/tests/concurrent-calls.test.ts`).
+  there too (tried until the Node core went, ADR-0043).
 - **What changes is how a component behaves.** Its calls overlap wherever they wait, as those of a
   JavaScript plugin always did. A component that reads a value, waits and writes it back must expect
   another call in between; the test plugin's run counter had to be changed for that reason.
