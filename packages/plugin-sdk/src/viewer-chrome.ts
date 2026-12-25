@@ -1,4 +1,5 @@
-import { connect, type FrameFile, type FramePage, type FrameWindow } from "./frame-page.ts";
+import { connect, type FrameFile, type FramePage } from "./frame-page.ts";
+import type { FrameWindow } from "./frame-window.ts";
 
 /** An element that shows a line of text and can hide (a DOM `<p>` is one). */
 export interface ChromeText {

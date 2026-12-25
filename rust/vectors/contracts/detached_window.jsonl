@@ -1,0 +1,71 @@
+["AppToDetachedSchema",{"type":"tab","windowId":"-0-a/0","tab":{"kind":" Z00 0","dataVersion":66374797,"data":-1}}]
+["AppToDetachedSchema",{"type":"full","windowId":"0Z-- Z 0Z -a a/Z/0/ZZ/ 0  /-0aa/aZZ0a  Z0 --/a/  ///0a/Z-0- /000"}]
+["AppToDetachedSchema",0,null,[["","Invalid input: expected object, received number"]]]
+["AppToDetachedSchema","\udc80",null,[["","Invalid input: expected object, received string"]]]
+["AppToDetachedSchema",{"type":"tab","windowId":"é/","tab":{"kind":"é中","dataVersion":0,"data":"😀"}}]
+["AppToDetachedSchema",{"windowId":"\ud800a","type":"full"},{"type":"full","windowId":"\ud800a"}]
+["AppToDetachedSchema",{"type":"full","windowId":"\ud800 \"a/é中 \ud800éZ\\\udcff0-\udcff\u0000﻿-Z﻿\"a\udc80/\u0000a\\é\udc80\udc80\udcffZ中-\n\\- Zé/\ud800-\u0000𐃿😀\udcff0\u0000ééaé\u0000é Z\udcff"},null,[["windowId","Too big: expected string to have <=64 characters"]]]
+["AppToDetachedSchema",{"windowId":" \na","type":"close"},{"type":"close","windowId":" \na"}]
+["AppToDetachedSchema",{"type":"close","windowId":"/"}]
+["AppToDetachedSchema",{"type":"full","windowId":"Z/a/ "}]
+["AppToDetachedSchema",{"tab":"😀","type":"tab"},null,[["windowId","Invalid input: expected string, received undefined"],["tab","Invalid input: expected object, received string"]]]
+["AppToDetachedSchema",-9007199254740992,null,[["","Invalid input: expected object, received number"]]]
+["AppToDetachedSchema",{"type":"full","windowId":"中"}]
+["AppToDetachedSchema",{"tab":{"kind":" 0Z0a  ","dataVersion":1923036131,"data":"x"},"windowId":"7","type":"tab"},{"type":"tab","windowId":"7","tab":{"kind":" 0Z0a  ","dataVersion":1923036131,"data":"x"}}]
+["AppToDetachedSchema",{"type":"full","windowId":"ZZ0a/"}]
+["AppToDetachedSchema","",null,[["","Invalid input: expected object, received string"]]]
+["AppToDetachedSchema",{"type":"tab","windowId":"/-","tab":{"data":0,"dataVersion":0,"kind":"-a/000Z"}},{"type":"tab","windowId":"/-","tab":{"kind":"-a/000Z","dataVersion":0,"data":0}}]
+["AppToDetachedSchema",{"type":"tab","windowId":"Z","tab":{"kind":"/\udc80a 😀","dataVersion":59285,"data":"7"}}]
+["AppToDetachedSchema",{"type":"close"},null,[["windowId","Invalid input: expected string, received undefined"]]]
+["AppToDetachedSchema",{"type":"close","windowId":"Z","x-other":false},{"type":"close","windowId":"Z"}]
+["AppToDetachedSchema",{"type":"tab","windowId":"中\\ //","tab":{"data":[null],"dataVersion":0,"kind":"😀"}},{"type":"tab","windowId":"中\\ //","tab":{"kind":"😀","dataVersion":0,"data":[null]}}]
+["AppToDetachedSchema",{"type":"full","windowId":"-  ZaaZZ Z-0 / Z/a/Za/0/  / a- Z //-Z- 0/0 0Z0aZ /0 000a-/Z  --0","another":1},{"type":"full","windowId":"-  ZaaZZ Z-0 / Z/a/Za/0/  / a- Z //-Z- 0/0 0Z0aZ /0 000a-/Z  --0"}]
+["AppToDetachedSchema",{"windowId":"Z0 /0"},null,[["type","Invalid discriminator value. Expected 'tab' | 'full' | 'close'"]]]
+["AppToDetachedSchema",{"windowId":"\udcffZé/中 ﻿-\\/\u00000﻿/\udcff\udc80 a\n﻿-中\"éZ中a-\udc80é😀\né\udcffZ\n\udcff﻿--\\é\udc80\n é/中/\udcff﻿Zé﻿é-﻿a\n"},null,[["type","Invalid discriminator value. Expected 'tab' | 'full' | 'close'"]]]
+["DetachedTabSchema",{"data":true,"dataVersion":789546465,"kind":"/\ud800\ud800\u00000a\"\n/ a中\\é﻿\udc80\u0000\ud800\"a/\\𐃿\udcff\n\u0000😀 é-Z😀\u0000/\\﻿\n\\﻿é0-é\\-\udcff\"﻿\u0000\\\ud800/\\Z\"中Zé\ud800😀\udc80﻿"},null,[["kind","Too big: expected string to have <=64 characters"]]]
+["DetachedTabSchema",{"kind":"é\n","data":1e+300},null,[["dataVersion","Invalid input: expected number, received undefined"]]]
+["DetachedTabSchema",{"kind":"\udc80\udcff é \udc80","dataVersion":120,"data":{"x":1}}]
+["DetachedTabSchema",{"kind":" Z 中\"\\","dataVersion":2516063,"data":-1,"other":1e+300},{"kind":" Z 中\"\\","dataVersion":2516063,"data":-1}]
+["DetachedTabSchema",{"data":{},"dataVersion":0,"kind":"\udcff "},{"kind":"\udcff ","dataVersion":0,"data":{}}]
+["DetachedTabSchema",{"kind":"Z中a\ud800","dataVersion":3933095945216,"data":true}]
+["DetachedTabSchema",{"kind":"\ud800 é-0\"é\udcff a0\udcff \udcff😀\na﻿é \"/\udcff/\udc80 \\aa中é/中中𐃿 Z\udc80😀\u0000\udcff\u0000 😀\u0000  \ud800\\0﻿﻿﻿\ud800\u0000a-/\\é\udcff","dataVersion":13868,"data":true}]
+["DetachedTabSchema",{"kind":"0Z0Z0","dataVersion":67659336990720,"data":{}}]
+["DetachedTabSchema",{"kind":"0Z/","dataVersion":3,"data":9007199254740992}]
+["DetachedTabSchema",{"kind":"\udcffa0/﻿\u0000","data":""},null,[["dataVersion","Invalid input: expected number, received undefined"]]]
+["DetachedTabSchema",{"kind":"é/ ","dataVersion":209787677835264,"data":-1}]
+["DetachedTabSchema",{"kind":" 0aa 0   Z aZ/0/-Z/a0 -a // a -//ZZ/a- 0/0a 0/  /0Z-/Z/  Z0  --a","dataVersion":"😀","data":[null],"é\ud800":null},null,[["dataVersion","Invalid input: expected number, received string"]]]
+["DetachedTabSchema",{"kind":"-","dataVersion":14105,"data":""}]
+["DetachedTabSchema",{"kind":"Z/a","data":1e+300},null,[["dataVersion","Invalid input: expected number, received undefined"]]]
+["DetachedTabSchema",{"kind":" /","dataVersion":2926044,"data":"😀","x-other":"x"},{"kind":" /","dataVersion":2926044,"data":"😀"}]
+["DetachedTabSchema",{"dataVersion":0,"x-other":"\udc80"},null,[["kind","Invalid input: expected string, received undefined"],["data","Invalid input: expected nonoptional, received undefined"]]]
+["DetachedTabSchema",{"data":{"x":1},"dataVersion":524894,"kind":"-"},{"kind":"-","dataVersion":524894,"data":{"x":1}}]
+["DetachedTabSchema",{"kind":"a","dataVersion":2775902597,"data":-9007199254740992}]
+["DetachedTabSchema",{"kind":"😀/é","dataVersion":0,"data":"7"}]
+["DetachedTabSchema",{"kind":"/a","dataVersion":1,"data":1.5}]
+["DetachedTabSchema",{"kind":"a😀﻿\u0000","dataVersion":0,"data":"x"}]
+["DetachedTabSchema",{"data":-9007199254740992,"dataVersion":290027,"kind":" -"},{"kind":" -","dataVersion":290027,"data":-9007199254740992}]
+["DetachedTabSchema",{"kind":" /-","dataVersion":3187655245824,"data":""}]
+["DetachedTabSchema",-9007199254740992,null,[["","Invalid input: expected object, received number"]]]
+["DetachedToAppSchema",{"windowId":" ","type":"ready"},{"type":"ready","windowId":" "}]
+["DetachedToAppSchema",{"type":"ready","windowId":"/\udc80\n\u0000\udc80\udc80\u0000"}]
+["DetachedToAppSchema","\udc80",null,[["","Invalid input: expected object, received string"]]]
+["DetachedToAppSchema",{"windowId":"Zé \\﻿\udc80"},null,[["type","Invalid discriminator value. Expected 'ready' | 'shown' | 'changed' | 'attach'"]]]
+["DetachedToAppSchema",{"type":"shown","windowId":"0"}]
+["DetachedToAppSchema",-9007199254740992,null,[["","Invalid input: expected object, received number"]]]
+["DetachedToAppSchema",{"type":"attach","windowId":"/-Z// ","tab":{"kind":" ","dataVersion":0,"data":""}}]
+["DetachedToAppSchema",{"type":{"x":1},"windowId":"// /","another":1},null,[["type","Invalid discriminator value. Expected 'ready' | 'shown' | 'changed' | 'attach'"]]]
+["DetachedToAppSchema",{"type":"shown","windowId":" \udcff0\u0000\udcffé中"}]
+["DetachedToAppSchema",{"type":"changed","windowId":"Z","tab":{"data":9007199254740992,"dataVersion":190956437504,"kind":"/-/a/ "}},{"type":"changed","windowId":"Z","tab":{"kind":"/-/a/ ","dataVersion":190956437504,"data":9007199254740992}}]
+["DetachedToAppSchema",{"type":"attach","windowId":"Z\udc80Z\udcff","tab":{"kind":"/0Za/","data":-1}},null,[["tab.dataVersion","Invalid input: expected number, received undefined"]]]
+["DetachedToAppSchema",1e+300,null,[["","Invalid input: expected object, received number"]]]
+["DetachedToAppSchema",{"tab":{"kind":"Za é﻿","dataVersion":242195349635072,"data":"\udc80"},"windowId":"/a-  -Z","type":"changed"},{"type":"changed","windowId":"/a-  -Z","tab":{"kind":"Za é﻿","dataVersion":242195349635072,"data":"\udc80"}}]
+["DetachedToAppSchema",{"type":"changed","windowId":"/","tab":{"kind":"﻿\\","dataVersion":0,"data":-9007199254740992}}]
+["DetachedToAppSchema",{"windowId":"Z0-ZZ-/"},null,[["type","Invalid discriminator value. Expected 'ready' | 'shown' | 'changed' | 'attach'"]]]
+["DetachedToAppSchema","7",null,[["","Invalid input: expected object, received string"]]]
+["DetachedToAppSchema",{"type":"changed","windowId":"","tab":{"kind":"\udcff0","dataVersion":0,"data":"x"}}]
+["DetachedToAppSchema",{"type":"attach","windowId":"\n\ud800","tab":{"kind":"-Z0éa","dataVersion":0,"data":1.5}}]
+["DetachedToAppSchema",{"another":1,"windowId":"","type":"ready"},null,[["windowId","Too small: expected string to have >=1 characters"]]]
+["DetachedToAppSchema",{"type":"ready","windowId":"\n﻿é\"0"}]
+["DetachedToAppSchema",{"type":"ready","windowId":"\ud800\"é"}]
+["DetachedToAppSchema",{"type":"attach","windowId":"-0 0 0","tab":""},null,[["tab","Invalid input: expected object, received string"]]]
+["DetachedToAppSchema",{"windowId":"","type":"ready"},null,[["windowId","Too small: expected string to have >=1 characters"]]]

@@ -76,6 +76,11 @@ export function needsTouchLayout(input: InputMode): boolean {
   return input === "coarse";
 }
 
+/** Whether a tab may move to a window of its own: phones and tablets show one window of an app. */
+export function offersWindows(input: InputMode): boolean {
+  return input === "fine";
+}
+
 /**
  * Whether the list's cursor is what the user looks at, so keys pressed outside the list may act on
  * it: not on coarse input, where a finger names the row and the cursor is hardly seen.

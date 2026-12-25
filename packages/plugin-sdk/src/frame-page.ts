@@ -13,6 +13,7 @@ import {
   preloadedRenditionFits,
   type ViewState,
 } from "@fdash-app/contracts";
+import type { FrameDragEvent, FrameKeyEvent, FrameWindow } from "./frame-window.ts";
 import { StateSaver } from "./state-saver.ts";
 
 type Init = Extract<HostToFrame, { type: "init" }>;
@@ -26,51 +27,6 @@ export type FrameRendition = NonNullable<Init["rendition"]>;
 // The schemas have no transforms: what a call sends is what fdash parses.
 type Params<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["params"]["parse"]>;
 type Result<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["result"]["parse"]>;
-
-/** A key press as the page sees it; a DOM `KeyboardEvent` has these fields. */
-export interface FrameKeyEvent {
-  readonly code: string;
-  readonly key: string;
-  readonly ctrlKey: boolean;
-  readonly altKey: boolean;
-  readonly shiftKey: boolean;
-  readonly metaKey: boolean;
-  preventDefault(): void;
-}
-
-/** Something dragged over the page; a DOM `DragEvent` has these fields. */
-export interface FrameDragEvent {
-  readonly defaultPrevented: boolean;
-  readonly dataTransfer: { readonly types: readonly string[]; dropEffect: string } | null;
-  preventDefault(): void;
-}
-
-/** A message event as the page sees it; a DOM `MessageEvent` has these fields. */
-export interface FrameMessageEvent {
-  readonly data: unknown;
-  readonly source: unknown;
-}
-
-/**
- * What the SDK needs of the page's window (pass `window`): its parent to post to, its events and
- * its root element for the theme. Typed structurally, so the SDK needs no DOM types.
- */
-export interface FrameWindow {
-  readonly parent: unknown;
-  addEventListener(type: "message", listener: (event: FrameMessageEvent) => void): void;
-  addEventListener(type: "keydown", listener: (event: FrameKeyEvent) => void, capture: boolean): void;
-  addEventListener(type: "pagehide" | "visibilitychange", listener: () => void): void;
-  addEventListener(type: "dragover" | "drop", listener: (event: FrameDragEvent) => void): void;
-  readonly document: {
-    readonly documentElement: { readonly style: { setProperty(name: string, value: string): void } };
-  };
-  /**
-   * Timers, for the time limit of a call (a browser window has them); without them a call waits
-   * for its answer however long it takes.
-   */
-  readonly setTimeout?: (handler: () => void, ms: number) => unknown;
-  readonly clearTimeout?: (timer: never) => void;
-}
 
 /**
  * How long a call waits for fdash's answer: fdash answers within seconds or not at all (the
@@ -107,6 +63,11 @@ export interface FramePage {
   readonly locale: string;
   /** The file a viewer was opened on. */
   readonly file: FrameFile | undefined;
+  /**
+   * The page is in a window of its own (SDK 0.6), where fdash refuses `invokeCommand` and `openPath` with
+   * `UNSUPPORTED` and a message for the user: hide what needs them. It never changes while the page lives.
+   */
+  readonly detached: boolean;
   /**
    * Capabilities of the frame calls fdash answers beyond protocol 1's first set
    * (`frame.viewer.showing`); empty on an fdash before SDK 0.4.
@@ -344,6 +305,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       slot: init.slot,
       locale: init.locale,
       file: init.file,
+      detached: init.detached === true,
       capabilities,
       call,
       fileUrl: (path) => {

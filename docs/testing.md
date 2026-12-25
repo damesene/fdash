@@ -403,6 +403,7 @@ process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). I
 Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
 locally after changing apps/desktop, `server/src/desktop/` or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
 command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
+`desktop-detached-viewer.spec.ts` moves a viewer to a window of its own and back.
 `desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
 the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: a plugin in JavaScript
 runs on the Node it brings, a plugin of fdash starts none, and its own executable does not act as Node when asked to.

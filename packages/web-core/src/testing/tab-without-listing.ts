@@ -19,6 +19,7 @@ const PAGE_KIND: TabKind<{ readonly folder: VfsPathDto }> = {
   keys: () => new Map(),
   leaveCommand: "test-page.leave",
   copy: (data) => data,
+  detached: null,
 };
 
 /** Adds the kind to the registry; the returned function takes it out again (`afterAll`). */

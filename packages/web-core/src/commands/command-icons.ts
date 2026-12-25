@@ -69,6 +69,8 @@ export const COMMAND_ICONS = [
   "moveTabLeft",
   "moveTabRight",
   "moveTabToOther",
+  "detachTab",
+  "attachTab",
   "duplicateTab",
   "previousTab",
   "nextTab",

@@ -54,6 +54,7 @@ export function localWorkspaceLayout(
       cancel?.();
       cancel = timing.later(write, WORKSPACE_SAVE_DELAY_MS);
     },
+    flush: write,
   };
 }
 

@@ -1,4 +1,3 @@
-import type { DeviceSettingsStore, NavigationController, Platform } from "@fdash-app/web-core";
 import {
   activeFolder,
   backEndsSelection,
@@ -19,7 +18,6 @@ import { useDocumentTitle } from "../../ui/use-document-title.ts";
 import { useListEvents } from "../../ui/use-list-events.ts";
 import { useShellDrag } from "../../ui/use-shell-drag.ts";
 import { useClipboard } from "../clipboard/use-clipboard.ts";
-import type { DragEnvironment } from "../drag/drag-environment.ts";
 import { useFiles } from "../files/use-files.ts";
 import { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
 import { useJobCorner } from "../jobs/use-job-corner.ts";
@@ -31,7 +29,9 @@ import { usePanelViews } from "../panel/use-panel-view.ts";
 import { useTabsFollowRows } from "../panel/use-tabs-follow-rows.ts";
 import { useTabDefaultsSync } from "../settings/use-tab-defaults-sync.ts";
 import { useViewerWindow } from "../viewers/use-viewer-window.ts";
-import { useWorkspace, type WorkspaceStore } from "../workspace/workspace-store.ts";
+import { useDetachedWindows } from "../windows/use-detached-windows.ts";
+import { useWorkspace } from "../workspace/workspace-store.ts";
+import type { ShellInputs } from "./shell-inputs.ts";
 import { useActionBar } from "./use-action-bar.ts";
 import { useLayoutSurface } from "./use-layout-surface.ts";
 import { useNavigation } from "./use-navigation.ts";
@@ -43,24 +43,14 @@ import { useShellDialogActions } from "./use-shell-dialog-actions.ts";
 import { useShellMenus } from "./use-shell-menus.ts";
 import { useShellNotices } from "./use-shell-notices.ts";
 
-/** What the shell is started with (the app's environment). */
-export interface ShellInputs {
-  readonly store: WorkspaceStore;
-  /** The address and Back and Forward (brief 11.12). */
-  readonly navigation: NavigationController;
-  readonly platform: Platform;
-  readonly deviceSettings: DeviceSettingsStore;
-  /** Hit tests, keys and files from the computer while dragging; absent in component tests. */
-  readonly dragEnvironment?: DragEnvironment | undefined;
-}
-
 /**
  * The state and services every layout shares, wired together (the hooks under `features/shell`):
  * the workspace, the layout and input policies, data from the core, the command context with its
  * registry and keys, feature modules, menus, dialogs, drags, notices and jobs. `AppShell` draws
  * what this returns; behaviour stays in web-core commands.
  */
-export function useShell({ store, navigation, platform, deviceSettings, dragEnvironment }: ShellInputs) {
+export function useShell(inputs: ShellInputs) {
+  const { store, navigation, platform, deviceSettings, dragEnvironment, windows } = inputs;
   const { t, i18n } = useTranslation();
   const workspace = useWorkspace(store);
   const shape = useLayout(deviceSettings, platform);
@@ -100,6 +90,9 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
     setNotice: notices.setNotice,
     platform,
   });
+  const homeFolder = settings.homeFolder ?? null;
+  const post = notices.setNotice;
+  const detached = useDetachedWindows({ t, windows, store, platform, tabDefaults, homeFolder, post });
   // An upload's question about existing names waits while another dialog is open (R-W2).
   const otherDialogOpen =
     shellDialogOpen({ menu: menus.menu, picker, clipboard, dialogs, info: menus.info, modules }) ||
@@ -123,7 +116,7 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
     status: notices.status,
     setQuestions,
     saveSettingsPatch: notices.saveSettingsPatch,
-    homeFolder: settings.homeFolder ?? null,
+    homeFolder,
     views: {
       showPlaces: () => menus.setMenu({ kind: "places" }),
       showSurface: surface.show,
@@ -134,6 +127,7 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
       showInfo: menus.showInfo,
       openContextMenu: menus.openContextMenu,
       openSortMenu: () => menus.setMenu({ kind: "sort" }),
+      ...detached,
     },
     beforeRun: signals.clearMessages,
     input: shape.input,

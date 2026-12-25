@@ -69,6 +69,7 @@ export const VIEWER_KIND: TabKind<ViewerData> = {
   openPaths: ({ path }) => [path],
   opener: ({ opener }) => opener,
   leaveCommand: "viewer.close",
+  detached: { merge: ({ opener }, reported) => ({ ...reported, opener }) },
   // Escape closes, and the key that opened the viewer goes back and leaves it open (plan 3.3).
   keys: (chordsOf) =>
     new Map([

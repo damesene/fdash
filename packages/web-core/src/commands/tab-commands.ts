@@ -119,6 +119,7 @@ export const TAB_MENU_COMMAND_IDS: readonly string[] = [
   "tab.closeAll",
   "tab.copyToOther",
   "tab.moveToOther",
+  "tab.detach",
   "tab.moveLeft",
   "tab.moveRight",
   "tab.duplicate",

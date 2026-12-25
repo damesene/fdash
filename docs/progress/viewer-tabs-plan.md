@@ -510,10 +510,54 @@ export interface DetachedTab {
 }
 ```
 
-A small entry `window.html` with the content of one tab, its own layer and keeper. The tab's codec carries it over, the
-page loads again and takes its view state. The tab leaves the old window only after the new one says it is shown.
-Electron: its `BrowserWindow` options, the title bar insets and the permission policy need the same care as the main
-window (`apps/desktop/src/main/{app-window,window-controls,permissions}.ts`).
+**The design (2026-12-25).** Where it differs from the sketch above or from ADR-0038 section 4, this holds.
+
+- **Entry.** `window.html` with `src/window.tsx`: the providers of the app (taken out of `App` into one component both
+  use), a `WorkspaceStore` that holds one tab, the frame layer, `useViewerPages`, and what the tab's kind draws over a
+  whole window (`TabContent.Window`). There is no shell: no strip, panels, menus, action bar or jobs. The kind says
+  whether its tabs can be detached (`detachable`): only `viewer` for now.
+- **Codec.** The tab travels as the kind's own `StoredKind` (`encodeKind`, `decodeKind`), the form of the stored
+  workspace, view state included. The place it came from stays with the main window.
+- **Messages.** A `BroadcastChannel` in the browser and in Electron, where it works between `fdash:` pages too (tried on
+  Linux), so one adapter serves both and the main process carries no tab. Every message names the window's random id and
+  is a schema in `contracts`: from the window `ready`, `shown`, `changed` (its tab now) and `attach`; to it `tab`, `full`
+  and `close`. A side ignores a message it does not know, so more can be added.
+- **Who owns the tab.** The main window until the new one says `shown`; until then the tab stays in its strip. If that takes
+  more than 15 s, the window is closed and the tab stays. After `shown` the main window still owns the truth: it moves the
+  tab from the strip into a list `detached` of the workspace, with its last place, and the window only reports changes
+  (`changed`). The list is stored with the workspace. A pop-up the browser blocks leaves the tab where it is, and the
+  status line says so.
+- **The detached window closes** (its Close button, Escape, the system's button): the tab is closed, a locked one goes back
+  to its panel. The main window sees it by the window's handle (`closed`), so a reload of the detached window does not
+  count: it says `ready` again and gets the copy.
+- **Attach back** is a button in the header, as the window has no tab menu: `attach`, the tab goes back to its place, or to
+  the end of a panel that changed meanwhile, and the window closes. A full panel says so and the window stays.
+- **The main window closes or reloads:** it closes its windows, and at its next start the tabs in `detached` are tabs again.
+  One rule for the browser and Electron. ADR-0038 wants Electron to reopen the windows (section 4 below, point 9).
+- **A crash.** Of the main window: the detached ones live on. The next main window takes the tabs of `detached` back and
+  tells their windows to `close`. Of a detached window: its page is gone but the window is still there; reloaded, it gets
+  its tab from the main window again.
+- **What the page asks of the shell.** A plugin's command and "open this folder" need plans, dialogs and jobs, which the
+  window does not have. Both calls are refused with `UNSUPPORTED` and a message for the user: attach the tab back to use
+  this. The page can see that it is detached and hide such buttons (`page.detached`, documented in `docs/plugins.md`).
+  `showMessage` is a line in the window itself. "Open with another viewer" is not offered.
+- **Keys.** Escape closes the window. F3 does nothing. Copy and page keys belong to the page as before.
+- **The phone.** The command does not exist on touch layouts; web-core decides it with the kind and with what the platform
+  can do.
+- **Electron.** The app's page opens the window by `window.open` too, so both share one renderer process and a crash takes
+  both; the tab is back at the next load. `setWindowOpenHandler` allows exactly
+  `fdash://app/window.html`, with the same options as the main window (preload, sandbox, isolation, title bar), and gives
+  the new window the same guards (links outside, no navigation). The permission policy is the session's, so it holds. Each
+  window asks for its own channel to the core, which serves several already. A second start of the app must raise the
+  main window, not the first one of the list.
+- **Size.** The last size of a detached window is kept on the device; where it opens is left to the system.
+- **The place is reserved.** A detached tab counts in its panel, so a panel cannot fill up behind it. Only undoing a tab
+  set can still leave no room: then the window says so.
+- **Two windows of the app** share the stored workspace, so the second one finds the tab in it and tells the window to
+  `close`. The window asks its owner first (`ready`) and stays when that answers.
+
+**Tests.** In web-core with an in-memory `WindowHost` and a fake clock: the hand-over, no `shown` in time, every way of
+closing, a crash of each side, a full panel. E2e in Chromium with two pages; Electron in the Linux container.
 
 ### Step 11: live moves, tearing off, attaching by drag (L, Electron)
 
@@ -695,6 +739,11 @@ Written into the ADR as its amendment of 2026-12-25; the status is `Accepted`. T
 8. **Live moves in Electron.** The spike moved a `WebContentsView`, but plugin pages in the app are iframes, and an
    iframe cannot become a view without loading again. The ADR does not say that the desktop app needs another kind of
    frame layer for this (5.1).
+
+9. **Windows after a restart (proposed, for the owner).** The ADR says that after a reload a web build returns detached
+   tabs to the main window and Electron reopens their windows. Proposed for both: when the main window closes or reloads,
+   its detached windows close too, and their tabs are tabs again at its next start. It is one rule and no window is left
+   without the app. The ADR also says that either window survives the closing of the other; the detached one would not.
 
 ## 5. Risks and early checks
 

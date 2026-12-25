@@ -13,13 +13,30 @@ function calls(fileHints: CoreClient["fileHints"]) {
     client,
     pluginId: "image-viewer",
     file: () => PATH,
-    runOnFile: () => undefined,
-    openFolder: () => undefined,
+    shell: { runOnFile: () => undefined, openFolder: () => undefined },
     showMessage: () => undefined,
     showing: () => undefined,
     saveState: () => undefined,
   });
 }
+
+describe("frameCalls in a window of its own", () => {
+  it("refuses what needs the shell, with a message for the user", async () => {
+    const refused = frameCalls({
+      client: {} as CoreClient,
+      pluginId: "text-viewer",
+      file: () => PATH,
+      shell: { refusal: "Attach the tab back" },
+      showMessage: () => undefined,
+      showing: () => undefined,
+      saveState: () => undefined,
+    });
+    const refusal = { ok: false, error: { code: "UNSUPPORTED", message: "Attach the tab back" } };
+    expect(await refused.invokeCommand("text-viewer.count")).toEqual(refusal);
+    expect(await refused.openPath(PATH)).toEqual(refusal);
+    expect(await refused.showMessage("info", "Still here")).toEqual({ ok: true, value: null });
+  });
+});
 
 describe("frameCalls rendition (ADR-0034, viewer use)", () => {
   it("asks the core's hints for one file at the page's size and answers its rendition URL", async () => {

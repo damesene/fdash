@@ -955,4 +955,7 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: The view state is dropped with its file or viewer instead of being stored with the file's path. Reason: one place decides, and a state of another file cannot exist. (`state.save` names its file, so a word that comes late is not taken for the next one.)
 - 2026-12-25: The text viewer saves its place as a number of characters. Reason: pixels and lines change with the width of the panel. (Worked out once per saved state, so `page.saveState` also takes a function.)
 - 2026-12-25: The view state has a check of its own (depth 32, stops at the size) instead of the schema of any JSON. Reason: the schema calls itself at every level, so a page could make fdash fail with 6 KB.
+- 2026-12-25: A tab in a window of its own keeps its place in the count of its panel. Reason: a panel that filled up meanwhile would refuse it when it comes back, or lose it at the next start.
+- 2026-12-25: A locked tab whose window is closed goes back to its panel. Reason: a lock means that the tab is not closed by accident.
+- 2026-12-25: "Move to a new window" is listed only where it can run, not shown disabled. Reason: folders cannot have a window yet and touch devices never, so it would be dead in most menus.
 - 2026-12-25: No warm page of a closed viewer is built. Reason: measured on an idle computer, it gains 5 to 6 ms for pdf and image and loses 6 to 8 ms for text, under the 100 ms set as the limit before (viewer-tabs-plan.md step 7).

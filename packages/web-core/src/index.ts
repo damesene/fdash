@@ -21,4 +21,5 @@ export * from "./tab-kinds/index.ts";
 export * from "./targets/index.ts";
 export * from "./uploads/index.ts";
 export * from "./user-data/index.ts";
+export * from "./windows/index.ts";
 export * from "./workspace/index.ts";

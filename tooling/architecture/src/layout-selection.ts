@@ -21,6 +21,8 @@ export const LAYOUT_ALLOW_LIST: AllowList = {
   "apps/web/src/features/viewers/use-viewer-window.ts":
     "hands the layout to web-core, which decides whether a viewer may cover the window and which tabs are on screen",
   "apps/web/src/ui/layouts/layouts.ts": "the map from layout to composition",
+  "apps/web/src/ui/detached-shell.tsx":
+    "the root of a window with one tab: runs the policy for the input, theme and measured element; it has one composition and reads no layout",
   "apps/web/src/features/layout/use-layout.ts":
     "runs the layout policy (`decideLayout`) and holds its result",
   "apps/web/src/features/shell/use-shell-context.ts":

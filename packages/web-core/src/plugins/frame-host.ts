@@ -29,6 +29,8 @@ export interface FrameStart {
   readonly file?: Extract<HostToFrame, { type: "init" }>["file"];
   /** What the viewer saved for `file` before (`state.save`). */
   readonly state?: ViewState;
+  /** The page is in a window of its own. */
+  readonly detached?: true;
 }
 
 /** What may change while the page is open: the language, the app's keys, the plugin's settings. */
@@ -174,6 +176,7 @@ export class FrameHost {
           appKeys: [...this.#context.appKeys],
           ...(start.file === undefined ? {} : { file: start.file }),
           ...(start.state === undefined ? {} : { state: start.state }),
+          ...(start.detached === undefined ? {} : { detached: start.detached }),
           ...(fileUrl === undefined ? {} : { fileUrl }),
           ...(rendition === undefined ? {} : { rendition }),
           capabilities: Object.values(FRAME_CALL_CAPABILITIES),

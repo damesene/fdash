@@ -1,14 +1,7 @@
 import type { FrameToHost } from "@fdash-app/contracts";
 import { describe, expect, it, vi } from "vitest";
-import {
-  connect,
-  FRAME_CALL_TIMEOUT_MS,
-  FrameCallError,
-  type FrameDragEvent,
-  type FrameKeyEvent,
-  type FrameMessageEvent,
-  type FrameWindow,
-} from "./frame-page.ts";
+import { connect, FRAME_CALL_TIMEOUT_MS, FrameCallError } from "./frame-page.ts";
+import type { FrameDragEvent, FrameKeyEvent, FrameMessageEvent, FrameWindow } from "./frame-window.ts";
 
 const PATH = { rootId: "media", segments: ["a.txt"] };
 const TOKEN = "page-token-0123456789abcdef";
@@ -407,6 +400,11 @@ describe("connect", () => {
       page.fromParent({ ...INIT, capabilities: ["frame.viewer.showing", "frame.state"], ...init });
       return { page, frame: await connecting };
     };
+
+    it("tells the page whether it is in a window of its own", async () => {
+      expect((await connected()).frame.detached).toBe(false);
+      expect((await connected({ detached: true })).frame.detached).toBe(true);
+    });
 
     it("gives the page what it saved, and saves nothing fdash has already", async () => {
       const { page, frame } = await connected({ state: STATE });

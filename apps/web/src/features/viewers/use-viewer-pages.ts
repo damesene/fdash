@@ -1,4 +1,4 @@
-import type { PluginSettingsResponseDto, VfsPathDto } from "@fdash-app/contracts";
+import type { PluginSettingsResponseDto } from "@fdash-app/contracts";
 import {
   allTabs,
   findTab,
@@ -20,7 +20,7 @@ import type { FramePage } from "../frames/frame-layer.tsx";
 import { pluginSettingsKey } from "../plugins/use-plugin-settings.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
-import { frameCalls, type RunOnFile } from "./frame-calls.ts";
+import { type FrameShellCalls, frameCalls } from "./frame-calls.ts";
 import type { useViewers } from "./use-viewers.ts";
 import type { ViewersView } from "./viewers-context.ts";
 
@@ -34,9 +34,10 @@ export interface ViewerPagesDeps {
   /** The active viewer covers the window. */
   readonly fullWindow: boolean;
   readonly runOnTab: ViewersView["run"];
-  readonly runOnFile: RunOnFile;
-  readonly openFolder: (path: VfsPathDto) => void;
-  readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
+  /** The folders, dialogs and jobs around the pages; `null` in a window of its own, which has none. */
+  readonly shell:
+    | (FrameShellCalls & { readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined })
+    | null;
   readonly onNotice: PostMessage;
 }
 
@@ -84,6 +85,7 @@ export function useViewerPages(deps: ViewerPagesDeps): readonly FramePage[] {
           slot: "viewer",
           file: { path: data.path, displayName: viewedName(data) },
           ...(data.state === null ? {} : { state: data.state }),
+          ...(deps.shell === null ? { detached: true as const } : {}),
         },
         context: {
           locale: i18n.language,
@@ -100,18 +102,23 @@ export function useViewerPages(deps: ViewerPagesDeps): readonly FramePage[] {
             const now = findTab(store.getState(), tabId);
             return (now === undefined ? undefined : viewerData(now)?.path) ?? data.path;
           },
-          runOnFile: (...call) => latest.current.runOnFile(...call),
-          openFolder: (path) => {
-            latest.current.runOnTab(tabId, "viewer.close");
-            latest.current.openFolder(path);
-          },
+          shell:
+            deps.shell === null
+              ? { refusal: t("viewers.needsMainWindow") }
+              : {
+                  runOnFile: (...call) => latest.current.shell?.runOnFile(...call),
+                  openFolder: (path) => {
+                    latest.current.runOnTab(tabId, "viewer.close");
+                    latest.current.shell?.openFolder(path);
+                  },
+                },
           showMessage: (level, text) => latest.current.onNotice(text, level === "error" ? "error" : "info"),
           showing: (path) =>
             followShownFile(
               {
                 workspace: store.getState(),
                 dispatch: store.dispatch,
-                rowsOfTab: latest.current.rowsOfTab,
+                rowsOfTab: (id) => latest.current.shell?.rowsOfTab(id),
               },
               tabId,
               path,

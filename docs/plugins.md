@@ -560,6 +560,12 @@ as a menu would, and answers `null` as soon as fdash took it: the command's outc
 plan to confirm, a job) shows in fdash, not in the page. The SDK checks every call's params before
 sending (a `FrameCallError` with `VALIDATION_ERROR` otherwise), and fdash checks them again.
 
+The user may move a viewer to a window of its own. fdash's dialogs, jobs and folders are not there, so
+`invokeCommand` and `openPath` reject with a `FrameCallError` with the code `UNSUPPORTED`; its message tells the user
+to attach the tab back, so show it. `page.detached` (SDK 0.6) is `true` in such a window: a page can hide the buttons
+that need these calls. All other calls work as always. The page is loaded again when it moves, and gets what it saved
+with `page.saveState`.
+
 The channel belongs to the document that connected (frame protocol 2): fdash sends a random token
 in its first message and answers only messages that carry it, which the SDK does for you. If the
 page navigates its frame (a link the user follows, a reload), the new document has no token and

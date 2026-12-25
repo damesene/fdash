@@ -5,15 +5,18 @@
  */
 import { type FolderAction, reduceFolder, withFolder } from "../tab-kinds/folder/index.ts";
 import { openerOf } from "../tab-kinds/tab-questions.ts";
+import { attachAll, attachTab, closeDetached, findDetached, updateDetached } from "./tab-detach.ts";
 import { copyTab, moveTab } from "./tab-move.ts";
 import { replaceTabs, restoreTabs } from "./tab-replace.ts";
 import {
   canOpenTab,
   createTab,
+  findTab,
   folderData,
   type PanelIndex,
   type PanelState,
   panelOf,
+  type ReplacementTab,
   replacedPanel,
   successorIn,
   type TabState,
@@ -61,7 +64,24 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
       );
     }
     case "closeTab":
-      return closeTab(state, action);
+      return findTab(state, action.tabId)?.locked === true ? state : takeTab(state, action);
+    case "detachTab": {
+      const panel = panelOf(state, action.tabId);
+      const tab = findTab(state, action.tabId);
+      if (panel === undefined || tab === undefined || findDetached(state, action.windowId)) return state;
+      const left = takeTab(state, action);
+      if (left === state) return state;
+      const slot = { panel, index: state.panels[panel].tabs.indexOf(tab) };
+      return { ...left, detached: [...state.detached, { windowId: action.windowId, tab, slot }] };
+    }
+    case "setDetachedKind":
+      return updateDetached(state, action);
+    case "attachTab":
+      return attachTab(state, action);
+    case "closeDetached":
+      return closeDetached(state, action);
+    case "attachAll":
+      return attachAll(state);
     case "closeOtherTabs": {
       const panelIndex = panelOf(state, action.tabId);
       if (panelIndex === undefined) return state;
@@ -119,6 +139,10 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
           { ...state.panels[1], id: state.panels[0].id },
           { ...state.panels[0], id: state.panels[1].id },
         ],
+        detached: state.detached.map((entry) => ({
+          ...entry,
+          slot: { ...entry.slot, panel: entry.slot.panel === 0 ? 1 : 0 },
+        })),
       };
     case "navigate":
     case "back":
@@ -136,19 +160,19 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
 }
 
 /**
- * Closes a tab. When it was the one shown, the tab it was opened from takes over, also one in the
+ * Takes a tab out of its panel. When it was the one shown, the tab it was opened from takes over, also one in the
  * other panel if the user was here; else a neighbour does.
  */
-function closeTab(
+function takeTab(
   state: WorkspaceState,
-  action: Extract<WorkspaceAction, { readonly type: "closeTab" }>,
+  action: { readonly tabId: string; readonly replacement?: ReplacementTab },
 ): WorkspaceState {
   const panelIndex = panelOf(state, action.tabId);
   if (panelIndex === undefined) return state;
   const before = state.panels[panelIndex];
   const index = before.tabs.findIndex((tab) => tab.id === action.tabId);
   const gone = before.tabs[index];
-  if (gone === undefined || gone.locked) return state;
+  if (gone === undefined) return state;
   const closed = updatePanel(state, panelIndex, (panel) => {
     if (panel.tabs.length <= 1) return replacedPanel(state, panel, action.replacement) ?? panel;
     const tabs = panel.tabs.filter((tab) => tab !== gone);

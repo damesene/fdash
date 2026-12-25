@@ -8,4 +8,6 @@ import type { StoredWorkspaceLayout } from "../workspace/workspace-layout.ts";
 export interface WorkspaceLayoutStore {
   load(): unknown;
   save(layout: StoredWorkspaceLayout): void;
+  /** Writes what was saved last at once: a tab went to another window or came back. */
+  flush(): void;
 }
