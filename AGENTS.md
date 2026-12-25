@@ -127,7 +127,8 @@ tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, archi
                    core benchmark (`tooling/bench`), conformance suite of the core
                    (`tooling/conformance`), desktop staging
                    (`tooling/desktop`), release notes, tag and staged-tree checks (`tooling/release`),
-                   fingerprints of the plugin API and the HTTP API (`tooling/api-guard`),
+                   fingerprints of the plugin API and the HTTP API (`tooling/api-guard`), what a CI run
+                   leaves out and whether it passed (`tooling/ci`),
                    icon generation (`tooling/icon`), the preview (`tooling/preview`), WIT code
                    generation and the Rust guest (`tooling/wit-*`), the Wasm test plugin, the
                    build and check of the plugins in Rust (`tooling/rust-plugins`), the check of the Rust
@@ -201,7 +202,8 @@ Additional rules:
   Rust, the timing tests last and alone), prefixes their output with the step name and ends with a table of step times.
   It needs cargo, with the target `wasm32-unknown-unknown` and clang for the plugins in Rust (see `test:rust-plugins`).
 - `pnpm check:rust`: the step `rust` of `pnpm check` alone: `cargo fmt --check`, clippy, `cargo test`; it
-  answers at once while no Rust input changed since its last pass (docs/testing.md "Rust workspace").
+  answers at once while no Rust input changed since its last pass (docs/testing.md "Rust workspace"). CI runs its halves side by
+  side (`node tooling/rust/check.mjs --part lints|tests`).
 - `pnpm check:conformance`: the step `conformance` alone: the conformance suite without the plugin made from the
   template; it answers at once in the same way (docs/testing.md "Conformance suite").
 - `pnpm test:rust-plugins`: lints and tests the plugins in Rust as built components (docs/testing.md). Not in
@@ -249,6 +251,13 @@ Additional rules:
 - `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`
   (ADR-0023); `pnpm check` fails while they are stale, or while a source names another version of the
   interface than `PLUGIN_API_VERSION` (`plugin-interface-version.test.ts`).
+
+CI (docs/testing.md "CI") leaves out what passed before with the same content; on `main` everything runs from nothing. A push to
+`dev`, `main` or `ci/<name>` starts it.
+
+- A new job needs a row in `tooling/ci/src/gated-jobs.ts`, `record-pass` as its last step and its name in `needs` of the job `ci`.
+- A path goes into `tooling/ci/src/areas.ts` only when nothing that ignores that area reads it.
+- `FDASH_BUILT=1` makes the scripts take a core that is built already; they only check that its files are there.
 
 ## Coding conventions
 
