@@ -110,7 +110,8 @@ Web side:
   once and later calls reach the core (m6-plan item 17).
 - A viewer never waits forever (m6-plan item 16): `useFrameHost` reports a page that has not said
   `ready` within 15 s (`PAGE_START_LIMIT_MS`: its files did not load) and the desk tells `ViewerFrame`, which shows a
-  banner with Retry, which loads the page again in a new frame element; the SDK fails a frame
+  banner with Retry, which loads the page again in a new frame element (files cannot be dropped on it
+  meanwhile); the SDK fails a frame
   call fdash has not answered within 20 s (`FRAME_CALL_TIMEOUT_MS`, `IO_ERROR`); and the built-in
   viewers show a failed content read with Retry (a new URL, the read again).
 - `@fdash-app/plugin-sdk/web` `connect(window)` is the page's side: it says `ready`, accepts messages
