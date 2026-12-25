@@ -3,8 +3,8 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { buildDebug } from "../../rust/cargo.mjs";
 import { apiParts } from "./api-coverage/api-parts.ts";
+import { coverageProblems } from "./api-coverage/coverage-problems.ts";
 import { recording } from "./api-coverage/record.ts";
-import { coverageProblems, EXCEPTIONS } from "./api-coverage/uncovered.ts";
 import { BUILT_VARIABLE, builtinPlugins } from "./harness/builtin-plugin.ts";
 import { REPOSITORY, TARGET_VARIABLE } from "./harness/target.ts";
 import { type ConformanceOptions, isComplete, parseOptions, USAGE } from "./options.ts";
@@ -67,10 +67,7 @@ async function runComplete(runCases: (env: NodeJS.ProcessEnv) => number): Promis
   const parts = await apiParts();
   const problems = coverageProblems(parts, used);
   if (problems.length === 0) {
-    const excepted = Object.keys(EXCEPTIONS).length;
-    process.stdout.write(
-      `The cases use ${parts.length - excepted} parts of the API, ${excepted} are exceptions\n`,
-    );
+    process.stdout.write(`The cases use all ${parts.length} parts of the API\n`);
     return 0;
   }
   process.stderr.write(`Parts of the API without a case (tooling/conformance/src/api-coverage):\n`);

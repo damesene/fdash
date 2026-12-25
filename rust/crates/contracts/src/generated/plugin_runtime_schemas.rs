@@ -446,23 +446,6 @@ pub static HELLO_REPLY_SCHEMA: Schema = Schema::Object { others: OtherFields::Dr
     Field { name: "uses", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } },
 ] };
 
-/// `HostEventSchema`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct HostEvent {
-    pub name: WireText,
-    pub payload: Option<JsonValue>,
-}
-
-wire_object!(HostEvent = HOST_EVENT_SCHEMA, [], {
-    required name "name",
-    optional payload "payload",
-});
-
-pub static HOST_EVENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "name", required: true, schema: &Schema::Text { format: None, checks: &[] } },
-    Field { name: "payload", required: false, schema: &JSON_VALUE_SCHEMA },
-] };
-
 /// `HostHelloSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostHello {
@@ -1223,23 +1206,6 @@ RunContext = RUN_CONTEXT_SCHEMA {
 });
 
 pub static RUN_CONTEXT_SCHEMA: Schema = Schema::Values(&[Literal::Text("host"), Literal::Text("task"), Literal::Text("sandbox")]);
-
-/// `SettingProblemSchema`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SettingProblem {
-    pub key: WireText,
-    pub message: WireText,
-}
-
-wire_object!(SettingProblem = SETTING_PROBLEM_SCHEMA, [], {
-    required key "key",
-    required message "message",
-});
-
-pub static SETTING_PROBLEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "key", required: true, schema: &Schema::Text { format: None, checks: &[] } },
-    Field { name: "message", required: true, schema: &Schema::Text { format: None, checks: &[] } },
-] };
 
 /// `TargetPathSchema`.
 #[derive(Debug, Clone, PartialEq)]

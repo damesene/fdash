@@ -301,12 +301,6 @@ export interface Activation {
   event: string;
 }
 
-export interface HostEvent {
-  /** `settings.changed` in this version; unknown names are ignored. */
-  name: string;
-  payload?: JsonValue | undefined;
-}
-
 export interface CommandRequest {
   commandId: string;
   selection: VfsPath[];
@@ -361,11 +355,6 @@ export interface ColumnEntry {
   kind: EntryKind;
   size?: number | undefined;
   mtimeMs?: TimeMs | undefined;
-}
-
-export interface SettingProblem {
-  key: string;
-  message: string;
 }
 
 export interface TaskRequest {

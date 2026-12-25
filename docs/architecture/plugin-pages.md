@@ -117,7 +117,7 @@ Web side:
 - `@fdash-app/plugin-sdk/web` `connect(window)` is the page's side: it says `ready`, accepts messages
   from the parent window only, keeps the token of the first `init`, validates them, applies the
   theme to the root element, forwards the announced keys and offers `call`, `fileUrl` (its first
-  call for the opened file answers with `init.fileUrl` without a message), `onFile`, `onFocus`,
+  call for the opened file answers with `init.fileUrl` without a message), `onFocus`,
   `onContext` (message `context.changed`: always the whole context, so `FrameHost` reads the settings
   when the app does not know them and sends only the newest; the image viewer follows its size setting),
   `giveBackFocus`, `showing`, `rendition` (capability `frame.renditions`; its first call for

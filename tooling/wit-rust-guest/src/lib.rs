@@ -7,11 +7,9 @@ wit_bindgen::generate!({ path: "../../packages/contracts/wit", world: "plugin" }
 use exports::fdash::plugin::{
     columns::{self, ColumnEntry},
     commands::{self, Action, CommandRequest, Message, MessageLevel},
-    events::{self, HostEvent},
     lifecycle::{self, Activation, HelloReply, HostHello},
     operations::{self, OperationRequest},
     renditions::{self, Rendition, RenditionRequest},
-    settings_validation::{self, SettingProblem},
     tasks::{self, TaskRequest, TaskResult},
     vfs::{self, MountInfo, MountRequest},
 };
@@ -64,10 +62,6 @@ impl lifecycle::Guest for Plugin {
     }
 }
 
-impl events::Guest for Plugin {
-    async fn deliver(_event: HostEvent) {}
-}
-
 impl commands::Guest for Plugin {
     async fn invoke(call: CallInfo, request: CommandRequest) -> Result<Action, PluginError> {
         let previous = kv::get(call.id, KvScope::Global, "count".into()).await?;
@@ -81,16 +75,6 @@ impl commands::Guest for Plugin {
 impl columns::Guest for Plugin {
     async fn compute(_call: CallInfo, _column_id: String, entries: Vec<ColumnEntry>) -> Result<Vec<Json>, PluginError> {
         Ok(entries.iter().map(|e| e.size.map_or("null".into(), |s| s.to_string())).collect())
-    }
-}
-
-impl settings_validation::Guest for Plugin {
-    async fn validate(_call: CallInfo, settings: Json) -> Result<Vec<SettingProblem>, PluginError> {
-        if settings.trim_start().starts_with('{') {
-            Ok(vec![])
-        } else {
-            Ok(vec![SettingProblem { key: String::new(), message: "settings must be an object".into() }])
-        }
     }
 }
 

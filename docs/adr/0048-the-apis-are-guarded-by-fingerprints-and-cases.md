@@ -33,13 +33,13 @@ a version must be easy to drop.
 6. **A complete run of the conformance suite proves the coverage.** The harness notes the routes that answered with
    success, the events a case waited for, the messages of clients, and the functions that really ran between fdash and
    the plugins of the suite. A run of all cases fails with the parts nobody used. A run of chosen cases says nothing.
-   Exceptions stand in one list with their reasons, and an exception that is used fails as well.
+   There are no exceptions: what fdash never uses does not belong into the API.
    What it proves is only this: a route answered some request with a status from 200 to 299; an event of the type came
    to a case that waited for it; a client sent a message of the type (nothing answers it); a function was called by or in
    a plugin in JavaScript and ended without an error. Components are not noted, as nothing can stand before their
    code. The WebAssembly test plugin therefore calls every function that fdash offers in one case, which compares its
    list with the WIT. Of what fdash calls in a plugin, `columns.compute` runs in no component; the built-in plugins and
-   the test plugin have the rest, the exceptions aside.
+   the test plugin have the rest.
 7. **The page API is covered in a browser** (`e2e/desktop-page-api.spec.ts`), where its other half is. A table with an
    entry for every call and message is checked by its type, so `pnpm check` fails without a case for a new one,
    although the cases run only with the end-to-end tests.

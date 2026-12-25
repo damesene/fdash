@@ -50,20 +50,6 @@ interface lifecycle {
   deactivate: async func() -> result<_, plugin-error>;
 }
 
-/// Events the host sends to an active plugin.
-interface events {
-  use types.{json};
-
-  record host-event {
-    /// `settings.changed` in this version; unknown names are ignored.
-    name: string,
-    payload: option<json>,
-  }
-
-  /// One-way.
-  deliver: async func(event: host-event);
-}
-
 /// Command handlers (manifest `contributes.commands`): short, they return an action.
 interface commands {
   use types.{call-info, json, plan, plan-template, plugin-error, vfs-path};
@@ -138,19 +124,6 @@ interface columns {
 
   /// One value per entry, in order; JSON `null` for none.
   compute: async func(call: call-info, column-id: string, entries: list<column-entry>) -> result<list<json>, plugin-error>;
-}
-
-/// Checks settings before the core saves them.
-interface settings-validation {
-  use types.{call-info, json, plugin-error};
-
-  record setting-problem {
-    key: string,
-    message: string,
-  }
-
-  /// An empty list accepts the settings.
-  validate: async func(call: call-info, settings: json) -> result<list<setting-problem>, plugin-error>;
 }
 
 /// Long work in a job worker (manifest tasks): scanning, network lookups, analysis.

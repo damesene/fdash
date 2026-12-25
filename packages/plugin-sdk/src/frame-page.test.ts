@@ -255,17 +255,15 @@ describe("connect", () => {
     expect(page.key("Escape")).toBe(false);
   });
 
-  it("tells listeners about another file and the focus", async () => {
+  it("tells listeners about the focus", async () => {
     const page = fakeWindow();
     const connecting = connect(page.view);
     page.fromParent(INIT);
     const connected = await connecting;
     const seen: string[] = [];
-    connected.onFile((file) => seen.push(file.displayName));
     connected.onFocus(() => seen.push("focus"));
-    page.fromParent({ type: "file.show", file: { path: PATH, displayName: "b.txt" } });
     page.fromParent({ type: "focus.enter" });
-    expect(seen).toEqual(["b.txt", "focus"]);
+    expect(seen).toEqual(["focus"]);
   });
 
   it("tells listeners about dropped files; what came before the first one waits for it", async () => {

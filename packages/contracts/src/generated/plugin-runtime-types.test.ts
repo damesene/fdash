@@ -55,7 +55,6 @@ describe("generated plugin runtime types", () => {
     expectTypeOf<z.infer<typeof schemas.HostHelloSchema>>().toEqualTypeOf<types.HostHello>();
     expectTypeOf<z.infer<typeof schemas.HelloReplySchema>>().toEqualTypeOf<types.HelloReply>();
     expectTypeOf<z.infer<typeof schemas.ActivationSchema>>().toEqualTypeOf<types.Activation>();
-    expectTypeOf<z.infer<typeof schemas.HostEventSchema>>().toEqualTypeOf<types.HostEvent>();
     expectTypeOf<z.infer<typeof schemas.CommandRequestSchema>>().toEqualTypeOf<types.CommandRequest>();
     expectTypeOf<z.infer<typeof schemas.MessageLevelSchema>>().toEqualTypeOf<types.MessageLevel>();
     expectTypeOf<z.infer<typeof schemas.MessageSchema>>().toEqualTypeOf<types.Message>();
@@ -63,7 +62,6 @@ describe("generated plugin runtime types", () => {
     expectTypeOf<z.infer<typeof schemas.TaskStartSchema>>().toEqualTypeOf<types.TaskStart>();
     expectTypeOf<z.infer<typeof schemas.ActionSchema>>().toEqualTypeOf<types.Action>();
     expectTypeOf<z.infer<typeof schemas.ColumnEntrySchema>>().toEqualTypeOf<types.ColumnEntry>();
-    expectTypeOf<z.infer<typeof schemas.SettingProblemSchema>>().toEqualTypeOf<types.SettingProblem>();
     expectTypeOf<z.infer<typeof schemas.TaskRequestSchema>>().toEqualTypeOf<types.TaskRequest>();
     expectTypeOf<z.infer<typeof schemas.TaskResultSchema>>().toEqualTypeOf<types.TaskResult>();
     expectTypeOf<z.infer<typeof schemas.MountRequestSchema>>().toEqualTypeOf<types.MountRequest>();

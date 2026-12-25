@@ -219,7 +219,7 @@ A case never imports the code of the core.
 A run of all cases, also without the template, notes what they really used and fails with the parts of the API that none
 did: a route that answered with success, an event a case waited for, a message of a client, a function that a plugin
 called in fdash or fdash in a plugin (ADR-0048). A run of chosen cases notes nothing. So a new route, event or function of
-the WIT needs a case; `src/api-coverage/uncovered.ts` lists the few exceptions with their reasons. The plugins of
+the WIT needs a case, without exceptions. The plugins of
 the suite say what they call through `harness/recorded-plugin.js`, which stands before their own code.
 
 What the notes prove, and no more: some request to the route was answered with a status from 200 to 299; an event of the

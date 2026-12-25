@@ -3,13 +3,6 @@ import { expect } from "@playwright/test";
 import { patchSettings } from "../fixtures/work-root.ts";
 import { at, jobIn, type Opened, type PageCase, SHOWN } from "./page-case.ts";
 
-/** Messages of the protocol that fdash sends in no case yet, so there is nothing to test. */
-type NeverSent =
-  // Reserved: selection changes are not told to pages (docs/progress/open-questions.md, OQ-17).
-  | "event"
-  // fdash loads a viewer's page again for another file (docs/progress/viewer-tabs-plan.md).
-  | "file.show";
-
 async function init({ api }: Opened): Promise<void> {
   const init = await api.init();
   expect(init).toMatchObject({ protocolVersion: 2, pluginId: "e2e-api", locale: "en" });
@@ -66,7 +59,7 @@ async function focusEnter({ api }: Opened): Promise<void> {
 }
 
 /** A case for every message fdash sends a page; without one for a new message `tsc -b` fails. */
-export const FROM_FDASH: Readonly<Record<Exclude<HostToFrame["type"], NeverSent>, PageCase>> = {
+export const FROM_FDASH: Readonly<Record<HostToFrame["type"], PageCase>> = {
   init: { slot: "viewer", run: init },
   theme: { slot: "viewer", run: theme },
   "context.changed": { slot: "viewer", run: contextChanged },

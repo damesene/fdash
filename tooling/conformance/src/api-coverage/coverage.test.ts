@@ -1,7 +1,7 @@
 import { pluginRuntime, routes } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { apiParts, routeOf } from "./api-parts.ts";
-import { coverageProblems, EXCEPTIONS } from "./uncovered.ts";
+import { coverageProblems } from "./coverage-problems.ts";
 
 const parts = await apiParts();
 
@@ -40,30 +40,9 @@ describe("the parts of the API", () => {
 });
 
 describe("the coverage of a complete run", () => {
-  const all = ["route a", "event b"];
-
   it("names what no case uses", () => {
-    expect(coverageProblems(all, new Set(all), {})).toEqual([]);
-    expect(coverageProblems(all, new Set(["event b"]), {})).toEqual([
-      "route a: no case uses it with success",
-    ]);
-  });
-
-  it("takes an exception only while it is one", () => {
-    const reason = { "route a": "nothing calls it" };
-    expect(coverageProblems(all, new Set(["event b"]), reason)).toEqual([]);
-    expect(coverageProblems(all, new Set(all), reason)).toEqual([
-      "route a: a case uses it, so it is no exception any more",
-    ]);
-    expect(coverageProblems(["event b"], new Set(all), { "route c": "gone" })).toEqual([
-      "route c: is an exception but no part of the API",
-    ]);
-  });
-
-  it("has exceptions with a reason, for parts that exist", () => {
-    for (const [part, reason] of Object.entries(EXCEPTIONS)) {
-      expect(parts).toContain(part);
-      expect(reason.length, part).toBeGreaterThan(30);
-    }
+    const all = ["route a", "event b"];
+    expect(coverageProblems(all, new Set(all))).toEqual([]);
+    expect(coverageProblems(all, new Set(["event b"]))).toEqual(["route a: no case uses it with success"]);
   });
 });

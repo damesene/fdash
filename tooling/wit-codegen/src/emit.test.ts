@@ -47,7 +47,7 @@ const n = normalizeGenerated;
 describe("names", () => {
   it("turn kebab-case into camelCase members and PascalCase types", () => {
     expect(camel("overwrite-if-newer")).toBe("overwriteIfNewer");
-    expect(pascal("settings-validation")).toBe("SettingsValidation");
+    expect(pascal("overwrite-if-newer")).toBe("OverwriteIfNewer");
     expect(typeName("json")).toBe("JsonValue");
   });
 });

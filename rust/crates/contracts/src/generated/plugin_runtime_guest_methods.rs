@@ -10,10 +10,8 @@ pub static GUEST_METHODS: &[RuntimeMethod] = &[
     RuntimeMethod { name: "lifecycle.hello", params: &LIFECYCLE_HELLO_PARAMS_SCHEMA, result: Some(&plugin_runtime_schemas::HELLO_REPLY_SCHEMA) },
     RuntimeMethod { name: "lifecycle.activate", params: &LIFECYCLE_ACTIVATE_PARAMS_SCHEMA, result: Some(&LIFECYCLE_ACTIVATE_RESULT_SCHEMA) },
     RuntimeMethod { name: "lifecycle.deactivate", params: &LIFECYCLE_DEACTIVATE_PARAMS_SCHEMA, result: Some(&LIFECYCLE_DEACTIVATE_RESULT_SCHEMA) },
-    RuntimeMethod { name: "events.deliver", params: &EVENTS_DELIVER_PARAMS_SCHEMA, result: None },
     RuntimeMethod { name: "commands.invoke", params: &COMMANDS_INVOKE_PARAMS_SCHEMA, result: Some(&plugin_runtime_schemas::ACTION_SCHEMA) },
     RuntimeMethod { name: "columns.compute", params: &COLUMNS_COMPUTE_PARAMS_SCHEMA, result: Some(&COLUMNS_COMPUTE_RESULT_SCHEMA) },
-    RuntimeMethod { name: "settingsValidation.validate", params: &SETTINGS_VALIDATION_VALIDATE_PARAMS_SCHEMA, result: Some(&SETTINGS_VALIDATION_VALIDATE_RESULT_SCHEMA) },
     RuntimeMethod { name: "tasks.run", params: &TASKS_RUN_PARAMS_SCHEMA, result: Some(&plugin_runtime_schemas::TASK_RESULT_SCHEMA) },
     RuntimeMethod { name: "vfs.open", params: &VFS_OPEN_PARAMS_SCHEMA, result: Some(&plugin_runtime_schemas::MOUNT_INFO_SCHEMA) },
     RuntimeMethod { name: "vfs.stat", params: &VFS_STAT_PARAMS_SCHEMA, result: Some(&plugin_runtime_schemas::ENTRY_SCHEMA) },
@@ -64,20 +62,6 @@ wire_object!(CommandsInvokeParams = COMMANDS_INVOKE_PARAMS_SCHEMA, [], {
 pub static COMMANDS_INVOKE_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_INFO_SCHEMA },
     Field { name: "request", required: true, schema: &plugin_runtime_schemas::COMMAND_REQUEST_SCHEMA },
-] };
-
-/// `EventsDeliverParamsSchema`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct EventsDeliverParams {
-    pub event: plugin_runtime_schemas::HostEvent,
-}
-
-wire_object!(EventsDeliverParams = EVENTS_DELIVER_PARAMS_SCHEMA, [], {
-    required event "event",
-});
-
-pub static EVENTS_DELIVER_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "event", required: true, schema: &plugin_runtime_schemas::HOST_EVENT_SCHEMA },
 ] };
 
 /// `LifecycleActivateParamsSchema`.
@@ -164,28 +148,6 @@ pub static RENDITIONS_RENDER_PARAMS_SCHEMA: Schema = Schema::Object { others: Ot
     Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_INFO_SCHEMA },
     Field { name: "request", required: true, schema: &plugin_runtime_schemas::RENDITION_REQUEST_SCHEMA },
 ] };
-
-/// `SettingsValidationValidateParamsSchema`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SettingsValidationValidateParams {
-    pub call: plugin_runtime_schemas::CallInfo,
-    pub settings: plugin_runtime_schemas::JsonValue,
-}
-
-wire_object!(SettingsValidationValidateParams = SETTINGS_VALIDATION_VALIDATE_PARAMS_SCHEMA, [], {
-    required call "call",
-    required settings "settings",
-});
-
-pub static SETTINGS_VALIDATION_VALIDATE_PARAMS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "call", required: true, schema: &plugin_runtime_schemas::CALL_INFO_SCHEMA },
-    Field { name: "settings", required: true, schema: &plugin_runtime_schemas::JSON_VALUE_SCHEMA },
-] };
-
-/// `SettingsValidationValidateResultSchema`.
-pub type SettingsValidationValidateResult = Vec<plugin_runtime_schemas::SettingProblem>;
-
-pub static SETTINGS_VALIDATION_VALIDATE_RESULT_SCHEMA: Schema = Schema::List { item: &plugin_runtime_schemas::SETTING_PROBLEM_SCHEMA, checks: &[] };
 
 /// `TasksRunParamsSchema`.
 #[derive(Debug, Clone, PartialEq)]

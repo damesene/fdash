@@ -28,10 +28,8 @@ world base {
 world plugin {
   include base;
 
-  export events;
   export commands;
   export columns;
-  export settings-validation;
   export tasks;
   export vfs;
   export operations;

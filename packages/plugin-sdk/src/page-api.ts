@@ -154,8 +154,6 @@ export interface FramePage {
    * last one wins. Rejects with {@link FrameCallError}: `UNSUPPORTED` on an fdash that does not offer it.
    */
   readonly kv: PageStore;
-  /** Called when fdash shows another file in this page. */
-  onFile(listener: (file: FrameFile) => void): void;
   /**
    * A page in a tab of its own (capability `frame.drop`, listed in the manifest's `capabilities.uses`): called
    * with the files and folders the user dragged from a list and dropped on the page. They come on top of

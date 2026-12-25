@@ -387,6 +387,9 @@ recommendation with confidence, the default used if unanswered, and how hard it 
 - **Decided 2026-12-24: A.** The messages, the core event, the port and its fakes are gone (API 6.0.0). Listings are
   reloaded after jobs, on reconnect and when the window gets focus. Real watching can come back later as
   a feature of its own. The frame message `event` keeps `selection.changed`, which is not about watching.
+- **Decided 2026-12-25 (owner):** the frame message `event` goes too, as fdash never sent `selection.changed`. With it go the
+  other parts of the plugin API that fdash never used: the frame message `file.show` with the SDK's `page.onFile`, and the
+  functions `events.deliver` and `settings-validation.validate` of the WIT (ADR-0023 amendment).
 
 ## OQ-18: Overwrites that Windows refuses at random
 

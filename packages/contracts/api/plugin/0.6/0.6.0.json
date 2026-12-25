@@ -3,9 +3,6 @@
   "released": null,
   "shape": {
     "facts": {
-      "wit events": "a plugin's export",
-      "wit events.host-event": "record { name: string, payload: option<json> }",
-      "wit events.deliver": "async func(event: host-event)",
       "wit commands": "a plugin's export",
       "wit commands.command-request": "record { command-id: string, selection: list<vfs-path>, cwd: option<vfs-path>, layout: string, pointer: string, form-values: option<json>, form-context: option<json> }",
       "wit commands.message-level": "enum { info, warning, error }",
@@ -17,9 +14,6 @@
       "wit columns": "a plugin's export",
       "wit columns.column-entry": "record { path: vfs-path, kind: entry-kind, size: option<u64>, mtime-ms: option<time-ms> }",
       "wit columns.compute": "async func(call: call-info, column-id: string, entries: list<column-entry>) -> result<list<json>, plugin-error>",
-      "wit settings-validation": "a plugin's export",
-      "wit settings-validation.setting-problem": "record { key: string, message: string }",
-      "wit settings-validation.validate": "async func(call: call-info, settings: json) -> result<list<setting-problem>, plugin-error>",
       "wit tasks": "a plugin's export",
       "wit tasks.task-request": "record { task-id: string, input: json }",
       "wit tasks.task-result": "record { plan: option<plan>, report: option<report> }",
@@ -141,10 +135,8 @@
       "js GuestLifecycle.hello": "hello(hello: HostHello): HelloReply | Promise<HelloReply>",
       "js GuestLifecycle.activate": "activate(activation: Activation): void | Promise<void>",
       "js GuestLifecycle.deactivate": "deactivate(): void | Promise<void>",
-      "js GuestEvents.deliver": "deliver(event: HostEvent): void | Promise<void>",
       "js GuestCommands.invoke": "invoke(call: CallInfo, request: CommandRequest): Action | Promise<Action>",
       "js GuestColumns.compute": "compute(call: CallInfo, columnId: string, entries: ColumnEntry[]): JsonValue[] | Promise<JsonValue[]>",
-      "js GuestSettingsValidation.validate": "validate(call: CallInfo, settings: JsonValue): SettingProblem[] | Promise<SettingProblem[]>",
       "js GuestTasks.run": "run(call: CallInfo, request: TaskRequest): TaskResult | Promise<TaskResult>",
       "js GuestVfs.open": "open(call: CallInfo, request: MountRequest): MountInfo | Promise<MountInfo>",
       "js GuestVfs.stat": "stat(call: CallInfo, mount: MountId, path: PathSegment[]): Entry | Promise<Entry>",
@@ -163,10 +155,8 @@
       "js PluginHostImports.http": "http: HostHttp",
       "js PluginHostImports.bytes": "bytes: HostBytes",
       "js PluginGuestExports.lifecycle": "lifecycle: GuestLifecycle",
-      "js PluginGuestExports.events": "events?: GuestEvents",
       "js PluginGuestExports.commands": "commands?: GuestCommands",
       "js PluginGuestExports.columns": "columns?: GuestColumns",
-      "js PluginGuestExports.settingsValidation": "settingsValidation?: GuestSettingsValidation",
       "js PluginGuestExports.tasks": "tasks?: GuestTasks",
       "js PluginGuestExports.vfs": "vfs?: GuestVfs",
       "js PluginGuestExports.operations": "operations?: GuestOperations",
@@ -218,7 +208,6 @@
       "js HostHello": "interface HostHello { hostVersion: string; apiVersions: string[]; capabilities: string[]; context: RunContext; pluginId: string; }",
       "js HelloReply": "interface HelloReply { apiVersion: string; requires: string[]; uses: string[]; }",
       "js Activation": "interface Activation { event: string; }",
-      "js HostEvent": "interface HostEvent { name: string; payload?: JsonValue | undefined; }",
       "js CommandRequest": "interface CommandRequest { commandId: string; selection: VfsPath[]; cwd?: VfsPath | undefined; layout: string; pointer: string; formValues?: JsonValue | undefined; formContext?: JsonValue | undefined; }",
       "js MessageLevel": "type MessageLevel = \"info\" | \"warning\" | \"error\"",
       "js Message": "interface Message { level: MessageLevel; text: string; }",
@@ -226,7 +215,6 @@
       "js TaskStart": "interface TaskStart { taskId: string; input: JsonValue; label?: string | undefined; }",
       "js Action": "type Action = { tag: \"none\"; } | { tag: \"showMessage\"; val: Message; } | { tag: \"openForm\"; val: FormRequest; } | { tag: \"startTask\"; val: TaskStart; } | { tag: \"submitPlan\"; val: Plan; } | { tag: \"openPath\"; val: VfsPath; } | { tag: \"createDraft\"; val: PlanTemplate; }",
       "js ColumnEntry": "interface ColumnEntry { path: VfsPath; kind: EntryKind; size?: number | undefined; mtimeMs?: TimeMs | undefined; }",
-      "js SettingProblem": "interface SettingProblem { key: string; message: string; }",
       "js TaskRequest": "interface TaskRequest { taskId: string; input: JsonValue; }",
       "js TaskResult": "interface TaskResult { plan?: Plan | undefined; report?: Report | undefined; }",
       "js MountRequest": "interface MountRequest { mount: MountId; providerId: string; sourceName: PathSegment; sourceSize: number; }",
@@ -693,19 +681,6 @@
         },
         "required": ["type", "job"]
       },
-      "message to a page file.show": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "file.show"
-          },
-          "file": {
-            "$ref": "#/types/FrameFile"
-          }
-        },
-        "required": ["type", "file"]
-      },
       "message to a page files.dropped": {
         "type": "object",
         "properties": {
@@ -744,23 +719,6 @@
           }
         },
         "required": ["type", "files"]
-      },
-      "message to a page event": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "event"
-          },
-          "name": {
-            "type": "string",
-            "enum": ["selection.changed"]
-          },
-          "payload": {
-            "$ref": "#/types/__schema0"
-          }
-        },
-        "required": ["type", "name", "payload"]
       },
       "message to a page rpc.result": {
         "type": "object",

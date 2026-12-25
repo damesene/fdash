@@ -284,12 +284,6 @@ export const ActivationSchema = z.object({
   event: z.string(),
 });
 
-/** JSON form of {@link HostEvent}. */
-export const HostEventSchema = z.object({
-  name: z.string(),
-  payload: JsonValueSchema.optional(),
-});
-
 /** JSON form of {@link CommandRequest}. */
 export const CommandRequestSchema = z.object({
   commandId: z.string(),
@@ -343,12 +337,6 @@ export const ColumnEntrySchema = z.object({
   kind: EntryKindSchema,
   size: z.int().min(0).optional(),
   mtimeMs: TimeMsSchema.optional(),
-});
-
-/** JSON form of {@link SettingProblem}. */
-export const SettingProblemSchema = z.object({
-  key: z.string(),
-  message: z.string(),
 });
 
 /** JSON form of {@link TaskRequest}. */

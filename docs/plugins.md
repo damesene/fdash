@@ -562,7 +562,6 @@ const page = await connect(window); // theme applied, fdash's keys forwarded
 const file = page.file; // { path, displayName, size?, mimeType? }
 const { url } = await page.fileUrl(file.path); // short-lived capability URL, supports Range (the first call answers at once)
 const response = await fetch(url);
-page.onFile((next) => show(next)); // fdash shows another file in this page
 page.onContext(({ locale, settings }) => apply(locale, settings)); // all of it, when a part changed
 page.onFocus(() => element.focus());
 page.giveBackFocus();
