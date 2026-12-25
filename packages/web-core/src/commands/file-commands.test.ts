@@ -55,7 +55,11 @@ function setup(left: TabLocation, right: TabLocation) {
   return { registry, context, dispatch, requested };
 }
 
-const item = (name: string) => ({ path: { ...docs, segments: ["docs", name] }, displayName: name });
+const item = (name: string) => ({
+  path: { ...docs, segments: ["docs", name] },
+  displayName: name,
+  kind: "file",
+});
 
 describe("file commands", () => {
   it("have no target with the cursor on the parent row and nothing marked", async () => {

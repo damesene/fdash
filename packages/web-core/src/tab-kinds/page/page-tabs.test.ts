@@ -21,7 +21,9 @@ import { PAGE_TAB_COMMANDS } from "./commands.ts";
 import { handFiles, openPage, pageData, savePageState } from "./index.ts";
 
 const docs: VfsPathDto = { rootId: "media", segments: ["Docs"] };
-const FILES = [{ path: { rootId: "media", segments: ["Docs", "a.txt"] }, displayName: "a.txt" }];
+const FILES = [
+  { path: { rootId: "media", segments: ["Docs", "a.txt"] }, displayName: "a.txt", kind: "file" as const },
+];
 
 /** Left panel: tabs "a" (Docs, active) and "c"; right panel: "b". */
 function app() {
@@ -128,7 +130,9 @@ describe("a plugin's page in a tab", () => {
     shell.open();
     const names = () =>
       pageData(findTab(shell.state, "p1") ?? activeTab(shell.state))?.files?.map((file) => file.displayName);
-    const b = [{ path: { rootId: "media", segments: ["b.txt"] }, displayName: "b.txt" }];
+    const b = [
+      { path: { rootId: "media", segments: ["b.txt"] }, displayName: "b.txt", kind: "file" as const },
+    ];
     handFiles(shell.context(), "p1", b);
     expect(names()).toEqual(["a.txt", "b.txt"]);
     savePageState(shell.context(), "p1", "organizer.main", { session: 1 });

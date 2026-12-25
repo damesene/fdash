@@ -66,8 +66,8 @@ describe("dragPayload", () => {
     expect(dragPayload(left(["c.txt", "a.txt"]), rows, 2)).toEqual({
       from: src,
       items: [
-        { path: rows[0]?.path, displayName: "a.txt" },
-        { path: rows[2]?.path, displayName: "c.txt" },
+        { path: rows[0]?.path, displayName: "a.txt", kind: "file" },
+        { path: rows[2]?.path, displayName: "c.txt", kind: "file" },
       ],
       single: null,
     });
@@ -76,7 +76,7 @@ describe("dragPayload", () => {
   it("carries only the pressed row when it is outside the selection", () => {
     expect(dragPayload(left(["a.txt"]), rows, 1)).toEqual({
       from: src,
-      items: [{ path: rows[1]?.path, displayName: "b.txt" }],
+      items: [{ path: rows[1]?.path, displayName: "b.txt", kind: "file" }],
       single: "b.txt",
     });
   });

@@ -10,8 +10,10 @@ import {
   type Platform,
   type Row,
   restartAttention,
+  runPluginCommand,
   type TabDefaults,
   type TabMoveNote,
+  viewedName,
 } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useCallback, useMemo, useRef } from "react";
@@ -83,21 +85,30 @@ export function useShellContext(deps: ShellContextDeps) {
     deps.status.post(t("plugins.adminFailed", { message: errorText(t, error) }), "error"),
   );
   const isWritable = (path: VfsPathDto) => isWritableLocation(roots, path);
+  const { post } = deps.status;
+  const noteTabMove = useCallback(
+    (note: TabMoveNote) => {
+      const { text, kind } = tabMoveText(t, note);
+      post(text, kind);
+    },
+    [t, post],
+  );
   const openFolderHere = useCallback(
     (path: VfsPathDto) => {
       const workspace = store.getState();
-      navigateIn(
+      return navigateIn(
         {
           workspace,
           dispatch: store.dispatch,
           newTabId: store.newTabId,
           tabDefaults: store.tabDefaults,
+          noteTabMove,
         },
         workspace.activePanel,
         path,
       );
     },
-    [store],
+    [store, noteTabMove],
   );
   const mount = useCallback(
     (path: VfsPathDto) =>
@@ -122,14 +133,6 @@ export function useShellContext(deps: ShellContextDeps) {
     openFolder: openFolderHere,
     pointer: deps.input,
   });
-  const { post } = deps.status;
-  const noteTabMove = useCallback(
-    (note: TabMoveNote) => {
-      const { text, kind } = tabMoveText(t, note);
-      post(text, kind);
-    },
-    [t, post],
-  );
   const viewers = useViewers({
     t,
     plugins: plugins.list,
@@ -189,6 +192,8 @@ export function useShellContext(deps: ShellContextDeps) {
         .copyText(formatPathText(path))
         .then((copied) => deps.status.post(copied ? t("pathMenu.copied") : t("pathMenu.copyFailed"))),
   });
+  const pluginList = useRef(plugins.list);
+  pluginList.current = plugins.list;
   const contextRef = useRef(context);
   contextRef.current = context;
 
@@ -202,17 +207,14 @@ export function useShellContext(deps: ShellContextDeps) {
     [registry],
   );
 
-  // A plugin page's command runs on the file it shows, with the layout like one from the file menu.
-  const { invoke } = plugins;
-  const runOnFile = useCallback(
-    (pluginId: string, commandId: string, file: VfsPathDto | undefined) =>
-      invoke({
-        pluginId,
-        commandId,
-        request: { selection: file === undefined ? [] : [file], layout: deps.layout },
-      }),
-    [invoke, deps.layout],
-  );
+  // A plugin page's command runs on the file it shows, like one from the file menu.
+  const runOnFile = useCallback((pluginId: string, commandId: string, file: VfsPathDto | undefined) => {
+    const items =
+      file === undefined
+        ? []
+        : [{ path: file, displayName: viewedName({ path: file }), kind: "file" as const }];
+    return runPluginCommand(contextRef.current(), pluginList.current, { pluginId, commandId }, items, null);
+  }, []);
 
   return {
     registry,

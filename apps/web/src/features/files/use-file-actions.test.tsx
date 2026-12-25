@@ -14,7 +14,7 @@ const dst: VfsPathDto = { rootId: "work", segments: ["dst"] };
 const copy: DialogAction = {
   kind: "transfer",
   mode: "copy",
-  items: [{ path: { rootId: "work", segments: ["src", "a.txt"] }, displayName: "a.txt" }],
+  items: [{ path: { rootId: "work", segments: ["src", "a.txt"] }, displayName: "a.txt", kind: "file" }],
   targetDir: dst,
 };
 const plan = {
@@ -431,7 +431,7 @@ describe("useFileActions", () => {
     // A new dialog opens; the late answer of the old request changes nothing and submits nothing.
     const rename: DialogAction = {
       kind: "rename",
-      item: { path: { rootId: "work", segments: ["src", "a.txt"] }, displayName: "a.txt" },
+      item: { path: { rootId: "work", segments: ["src", "a.txt"] }, displayName: "a.txt", kind: "file" },
     };
     act(() => result.current.request(rename));
     await act(async () => {

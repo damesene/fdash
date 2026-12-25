@@ -721,20 +721,21 @@ page and a command that names it, and list `frame.v2` and `frame.tab` in `capabi
 "pages": [{ "id": "sorter.board", "title": "Sorter", "page": "ui/index.html", "mobile": true }]
 ```
 
-fdash opens the page itself and does not ask the server code. The page opens in the panel that is not
-active, so the list stays in view, and on a phone as the next tab. Every run of the command opens another
-tab. The page is built, connected and themed like a viewer's, with these differences:
+fdash opens the page itself and does not ask the server code, also when a page runs the command with
+`invokeCommand`. The page opens in the panel that is not active, so the list stays in view, and on a phone
+as the next tab. Every run of the command opens another tab. The page needs the SDK 0.6.0 or newer: one built
+with an older SDK stays blank in a tab. It is built, connected and themed like a viewer's, with these differences:
 
 ```ts
 const page = await connect(window);
 page.slot; // "tab" ("viewer" in a viewer); page.file is undefined
-page.files; // [{ path, displayName }]: what the page was opened with, or undefined
+page.files; // [{ path, displayName, kind }]: what the page was opened with, or undefined
 page.state; // what the page saved last, or undefined
 page.saveState({ session: id }); // for the tab, not for a file
 ```
 
-`page.files` holds the marked files and folders, or the one under the cursor when none is marked. fdash
-keeps them in memory only and never stores them, so tell these cases apart:
+`page.files` holds the marked files and folders, or the one under the cursor when none is marked; `kind` is the one of
+listings (`file`, `directory`, `symlink` or `other`) when the command ran. fdash keeps them in memory only and never stores them, so tell these cases apart:
 
 | `page.files`  | `page.state` | What it means                                                                     |
 | ------------- | ------------ | --------------------------------------------------------------------------------- |
@@ -742,17 +743,18 @@ keeps them in memory only and never stores them, so tell these cases apart:
 | an empty list | `undefined`  | The page was opened and there was nothing to hand over                            |
 | `undefined`   | a value      | The page saved a state. It stands for the files from then on                      |
 | `undefined`   | `undefined`  | fdash was started again before the page saved a state: the files are gone         |
+| `undefined`   | `undefined`  | Or the page saved a state and later took it back with `saveState(null)`           |
 
 So save a state as soon as the page has taken its files over, with what it needs to find its work again (an
-id, not a list of thousands of files: the limits of `saveState` are those of a viewer). In the last case say
+id, not a list of thousands of files: the limits of `saveState` are those of a viewer). In the last two cases say
 that the files have to be chosen again. A copy of the tab gets the files the original still has but never its state,
-because two pages would write to the same work; so a copy made after a state was saved is in the last case too.
+because two pages would write to the same work; so a copy made after a state was saved has neither.
 
 Files can be added while the page is open: list `frame.drop` in `capabilities.uses` and listen. The user drags
 files or folders from a list onto the page, which gets a dashed outline, and the page is told which ones:
 
 ```ts
-page.onFilesDropped((files) => add(files)); // [{ path, displayName }]
+page.onFilesDropped((files) => add(files)); // [{ path, displayName, kind }]
 ```
 
 Nothing is copied or moved. fdash adds them to `page.files` for a page that is loaded again before it saved a state;
@@ -764,12 +766,14 @@ What a page in a tab cannot do:
 
 - **Read files.** `listDirectory`, `stat`, `fileUrl` and `rendition` reject with a `FrameCallError` with the
   code `UNSUPPORTED`, whatever `permissions.fs` says. Reading belongs to a [task](#tasks) of the plugin, where it can
-  be watched and cancelled.
+  be watched and cancelled, but a page cannot hand its files to a task yet: for now it only knows their paths, names
+  and kinds.
 - **Move to a window of its own.** fdash does not offer it for these tabs, so `page.detached` is always `false`.
 
 Escape is the page's own: use it for the page's details and dialogs. fdash's other keys (tabs, the other panel, the
 jobs) are forwarded as in a viewer. `openPath` shows the folder and leaves the page open. `invokeCommand` runs a
-command of the plugin without files (an empty `selection`). A page that is in the background for long may be loaded
+command of the plugin without files (an empty `selection`). Both reject with the code `CONFLICT` when they need a new
+tab and the panel has as many as it may; fdash has told the user then. A page that is in the background for long may be loaded
 again, as a viewer is, so nothing that matters may live only in its memory.
 
 ## WebAssembly plugins

@@ -15,7 +15,7 @@ const badPath: VfsPathDto = { rootId: "work", segments: ["src", { bytes: "YmFk/y
 const copy: DialogAction = {
   kind: "transfer",
   mode: "copy",
-  items: [{ path: { rootId: "work", segments: ["src", "a.txt"] }, displayName: "a.txt" }],
+  items: [{ path: { rootId: "work", segments: ["src", "a.txt"] }, displayName: "a.txt", kind: "file" }],
   targetDir: dst,
 };
 
@@ -42,7 +42,7 @@ const pressEscape = (dialog: HTMLElement) =>
 describe("FileActionDialog", () => {
   it("renames a name that is not UTF-8 by its bytes, never by its display text (W-1)", () => {
     const { onConfirm } = show({
-      action: { kind: "rename", item: { path: badPath, displayName: "bad\\xFF.txt" } },
+      action: { kind: "rename", item: { path: badPath, displayName: "bad\\xFF.txt", kind: "file" } },
     });
     const field = screen.getByRole("textbox", { name: "Name" });
     expect(field).toHaveProperty("value", "bad%FF.txt");
@@ -59,7 +59,7 @@ describe("FileActionDialog", () => {
     const { onConfirm } = show({
       action: {
         kind: "rename",
-        item: { path: { ...src, segments: ["src", "a.txt"] }, displayName: "a.txt" },
+        item: { path: { ...src, segments: ["src", "a.txt"] }, displayName: "a.txt", kind: "file" },
       },
     });
     const field = screen.getByRole("textbox", { name: "Name" });

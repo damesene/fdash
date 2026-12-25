@@ -46,7 +46,7 @@ function fakeCore(submit: "ok" | "fail") {
 }
 
 const docs = { rootId: "media", segments: ["docs"] };
-const a = { path: { rootId: "media", segments: ["docs", "a"] }, displayName: "a" };
+const a = { path: { rootId: "media", segments: ["docs", "a"] }, displayName: "a", kind: "file" as const };
 
 describe("file actions", () => {
   it("discards the plan and submits nothing when the user gave up while it was prepared (R-W1)", async () => {

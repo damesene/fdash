@@ -7,7 +7,7 @@
  * plan. Nothing here talks to the core.
  */
 
-import type { VfsPathDto } from "@fdash-app/contracts";
+import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import { isEntryRow } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { resolveTransferTarget } from "../targets/target-resolver.ts";
@@ -22,6 +22,7 @@ import { cursorToEdited, type InlineRename, inlineRenameOf } from "./inline-rena
 export interface ActionItem {
   readonly path: VfsPathDto;
   readonly displayName: string;
+  readonly kind: EntryDto["kind"];
 }
 
 export type FileAction =
@@ -78,7 +79,7 @@ export function actionItems(context: FileContext): readonly ActionItem[] {
   const rows = context.rowsOf(context.workspace.activePanel) ?? [];
   return targetRows(folder, rows, context.menuScope)
     .filter(isEntryRow)
-    .map((row) => ({ path: row.path, displayName: row.displayName }));
+    .map((row) => ({ path: row.path, displayName: row.displayName, kind: row.kind }));
 }
 
 function writableHere(context: FileContext): boolean {

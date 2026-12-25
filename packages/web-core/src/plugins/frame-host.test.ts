@@ -651,7 +651,11 @@ describe("FrameHost", () => {
 
   it("tells the page about dropped files, those that came before it was ready right after init", () => {
     const { host, posted } = setup(true, "tab");
-    const [a, b] = ["a.txt", "b.txt"].map((displayName) => ({ path: PATH, displayName }));
+    const [a, b] = ["a.txt", "b.txt"].map((displayName) => ({
+      path: PATH,
+      displayName,
+      kind: "file" as const,
+    }));
     if (a === undefined || b === undefined) throw new Error("No files");
     host.filesDropped([a]);
     expect(posted).toEqual([]);

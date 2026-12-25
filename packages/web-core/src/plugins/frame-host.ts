@@ -8,74 +8,14 @@ import {
   type FrameRpcMethod,
   FrameToHostSchema,
   formatPathText,
-  type HostToFrame,
   preloadedRenditionFits,
   type VfsPathDto,
-  type ViewState,
 } from "@fdash-app/contracts";
 import { chordOf } from "../keymap/chord.ts";
 import { fittedRendition } from "./fitted-rendition.ts";
-import type { FrameCallResult, FrameCalls } from "./frame-calls.ts";
+import type { FrameCallResult } from "./frame-calls.ts";
+import type { FrameContext, FrameFiles, FrameHostDeps, FrameStart } from "./frame-host-deps.ts";
 import { Prefetched } from "./frame-prefetch.ts";
-
-type Init = Extract<HostToFrame, { type: "init" }>;
-type FrameFiles = readonly NonNullable<Init["files"]>[number][];
-
-/** The page's start: what `init` tells it. */
-export interface FrameStart {
-  readonly pluginId: string;
-  readonly slot: Init["slot"];
-  readonly theme: Readonly<Record<string, string>>;
-  readonly locale: string;
-  /** Shortcuts the app owns; the page forwards them (`key`). Canonical chords. */
-  readonly appKeys: readonly string[];
-  readonly file?: Init["file"];
-  /** Slot `tab`: what was marked when the page was opened; absent when that is not known any more. */
-  readonly files?: FrameFiles;
-  /** What the viewer saved for `file`, or the page of a tab for its tab, before (`state.save`). */
-  readonly state?: ViewState;
-  /** The page is in a window of its own. */
-  readonly detached?: true;
-}
-
-/** What may change while the page is open: the language, the app's keys, the plugin's settings. */
-export interface FrameContext extends Pick<FrameStart, "locale" | "appKeys"> {
-  /** Absent when the app does not know them: the host reads them for a plugin that uses them. */
-  readonly settings?: Readonly<Record<string, unknown>>;
-}
-
-export interface FrameHostDeps {
-  readonly start: FrameStart;
-  /**
-   * The channel's random per-page token (frame protocol 2, M5-7), from the app's frame connection:
-   * sent in `init`, required on every later message from the page.
-   */
-  readonly token: string;
-  /** The plugin's manifest grants `permissions.fs: "read"`: file calls are allowed. */
-  readonly readsFiles: boolean;
-  /**
-   * The plugin uses `frame.settings`: its settings are read while the frame loads, for the page's first
-   * call, and are part of what the page hears when its context changes.
-   */
-  readonly usesSettings?: boolean;
-  /**
-   * The frame's CSS size and the device pixel ratio, given when the plugin uses
-   * `frame.renditions`: a viewer's host asks for the shown file's rendition fitted to it while the
-   * frame loads (`defaultFittedEdge`, the shared rule).
-   */
-  readonly renditionFrame?: {
-    readonly width: number;
-    readonly height: number;
-    readonly devicePixelRatio: number;
-  };
-  readonly calls: FrameCalls;
-  /** Sends a message to the page (the app posts it to the frame's window). */
-  readonly post: (message: HostToFrame) => void;
-  /** The page forwarded one of the app's keys. */
-  readonly onKey: (chord: string) => void;
-  /** The page hands focus back to the app. */
-  readonly onFocusLeave: () => void;
-}
 
 const FILE_METHODS: ReadonlySet<FrameRpcMethod> = new Set([
   "listDirectory",
@@ -91,8 +31,8 @@ const TOKEN_MESSAGES: ReadonlySet<unknown> = new Set(["rpc.call", "key", "focus.
  * message whose `event.source` is the frame's window, and posts what it sends. Every message is
  * validated (`FrameToHostSchema`), every call's params and result against its `FRAME_RPC` entry;
  * an invalid message is dropped, an invalid call answered with `VALIDATION_ERROR`. File calls need
- * the plugin's `permissions.fs` and answer viewers only: a page in a tab of its own hands its files to a
- * task of its plugin; `invokeCommand` reaches only the plugin's own commands;
+ * the plugin's `permissions.fs` and answer viewers only: reading for a page in a tab of its own belongs
+ * to a task of its plugin, to which a page cannot hand its files yet; `invokeCommand` reaches only the plugin's own commands;
  * `viewer.showing` is taken only from a viewer and only for a file of the folder it was opened in
  * (OQ-12). Keys are forwarded only when the app announced them in `init`.
  *
@@ -315,7 +255,7 @@ export class FrameHost {
     if (!parsed.success) return failure("VALIDATION_ERROR", `Invalid params of ${method}`);
     const { slot } = this.#deps.start;
     if (FILE_METHODS.has(method) && slot === "tab") {
-      return failure("UNSUPPORTED", "A page in a tab of its own does not read files: hand them to a task");
+      return failure("UNSUPPORTED", "A page in a tab of its own cannot read files yet");
     }
     if (FILE_METHODS.has(method) && !this.#deps.readsFiles) {
       return failure("PERMISSION_DENIED", "This plugin may not read files");

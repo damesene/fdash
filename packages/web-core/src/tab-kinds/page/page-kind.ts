@@ -1,4 +1,10 @@
-import { checkViewState, type VfsPathDto, VfsPathSchema, type ViewState } from "@fdash-app/contracts";
+import {
+  checkViewState,
+  type EntryDto,
+  type VfsPathDto,
+  VfsPathSchema,
+  type ViewState,
+} from "@fdash-app/contracts";
 import { isRecord } from "../../workspace/is-record.ts";
 import { decodePlace } from "../stored-place.ts";
 import type { KindTab, TabDataCodec, TabKind } from "../tab-kind.ts";
@@ -7,6 +13,7 @@ import type { KindTab, TabDataCodec, TabKind } from "../tab-kind.ts";
 export interface PageFile {
   readonly path: VfsPathDto;
   readonly displayName: string;
+  readonly kind: EntryDto["kind"];
 }
 
 /** What the tab of a plugin's page knows. */

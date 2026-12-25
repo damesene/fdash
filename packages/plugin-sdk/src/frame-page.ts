@@ -19,6 +19,8 @@ import { StateSaver } from "./state-saver.ts";
 type Init = Extract<HostToFrame, { type: "init" }>;
 /** The file a viewer shows: its path, display name and, when known, size and MIME type. */
 export type FrameFile = NonNullable<Init["file"]>;
+/** A file or folder handed to a page in a tab of its own; `kind` tells a folder from a file. */
+export type HandedFile = NonNullable<Init["files"]>[number];
 /**
  * A rendition of a file (capability `frame.renditions`): its URL and size bucket, the source
  * image's pixel size and a placeholder, each when fdash has it; no `url` means "show the original".
@@ -70,7 +72,7 @@ export interface FramePage {
    * a {@link state}, which it gets instead, or fdash was started again before it saved one. Always
    * `undefined` in a viewer.
    */
-  readonly files: readonly FrameFile[] | undefined;
+  readonly files: readonly HandedFile[] | undefined;
   /**
    * The page is in a window of its own (SDK 0.6), where fdash refuses `invokeCommand` and `openPath` with
    * `UNSUPPORTED` and a message for the user: hide what needs them. It never changes while the page lives.
@@ -136,7 +138,7 @@ export interface FramePage {
    * {@link files}, and one may come twice. What is dropped before the page listens waits for the first
    * listener. An fdash that does not offer it never calls it.
    */
-  onFilesDropped(listener: (files: readonly FrameFile[]) => void): void;
+  onFilesDropped(listener: (files: readonly HandedFile[]) => void): void;
   /**
    * Called with the whole context when a part of it changes while the page is open: the language, the
    * plugin's settings or the keys fdash owns, which the SDK follows by itself. So it may be called
@@ -169,9 +171,9 @@ export function connect(view: FrameWindow): Promise<FramePage> {
     (view.parent as { postMessage(message: unknown, target: string): void }).postMessage(message, "*");
   const pending = new Map<number, Pending>();
   const fileListeners: ((file: FrameFile) => void)[] = [];
-  const dropListeners: ((files: readonly FrameFile[]) => void)[] = [];
+  const dropListeners: ((files: readonly HandedFile[]) => void)[] = [];
   /** Dropped before the page listens. */
-  let dropped: readonly FrameFile[] = [];
+  let dropped: readonly HandedFile[] = [];
   const contextListeners: ((context: FrameContext) => void)[] = [];
   const focusListeners: (() => void)[] = [];
   let saver: StateSaver | undefined;
@@ -306,6 +308,8 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       init.state,
     );
     shows = (path) => {
+      // The state of a page in a tab of its own is the tab's, whatever file it speaks of.
+      if (init.slot === "tab") return;
       states.reset();
       shownPath = path;
     };

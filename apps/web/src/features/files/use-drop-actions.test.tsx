@@ -11,7 +11,9 @@ import { type FileActionEvents, useFileActions } from "./use-file-actions.ts";
 afterEach(cleanup);
 
 const dst: VfsPathDto = { rootId: "work", segments: ["dst"] };
-const items = [{ path: { rootId: "work", segments: ["src", "a.txt"] }, displayName: "a.txt" }];
+const items = [
+  { path: { rootId: "work", segments: ["src", "a.txt"] }, displayName: "a.txt", kind: "file" as const },
+];
 const plan = { id: "p1", title: "t", operations: [], conflictPolicy: "ask", requiresConfirmation: false };
 const job = { id: "j1", label: { kind: "text", text: 'Copy "a.txt"' }, status: "queued" };
 

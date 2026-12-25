@@ -1,7 +1,8 @@
-import type { PluginSettingsResponseDto } from "@fdash-app/contracts";
+import type { PluginSettingsResponseDto, VfsPathDto } from "@fdash-app/contracts";
 import {
   allTabs,
   type Keymap,
+  PANEL_FULL,
   pageKeys,
   type Row,
   type TabState,
@@ -31,7 +32,11 @@ export interface TabPagesDeps {
   readonly runOnTab: ViewersView["run"];
   /** The folders, dialogs and jobs around the pages; `null` in a window of its own, which has none. */
   readonly shell:
-    | (FrameShellCalls & { readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined })
+    | (Pick<FrameShellCalls, "runOnFile"> & {
+        /** Answers whether the folder is shown; a full panel is told to the user. */
+        readonly openFolder: (path: VfsPathDto) => boolean;
+        readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
+      })
     | null;
   readonly onNotice: PostMessage;
 }
@@ -103,11 +108,11 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
             deps.shell === null
               ? { refusal: t("viewers.needsMainWindow") }
               : {
-                  runOnFile: (...call) => latest.current.shell?.runOnFile(...call),
+                  runOnFile: (...call) => latest.current.shell?.runOnFile(...call) ?? null,
                   openFolder: (path) => {
                     if (makeWay !== undefined) latest.current.runOnTab(tabId, makeWay);
                     else store.dispatch({ type: "activateTab", tabId });
-                    latest.current.shell?.openFolder(path);
+                    return latest.current.shell?.openFolder(path) === false ? PANEL_FULL : null;
                   },
                 },
           showMessage: (level, text) => latest.current.onNotice(text, level === "error" ? "error" : "info"),

@@ -65,6 +65,12 @@ export const FrameFileSchema = z.object({
 });
 
 /**
+ * A file or folder handed to a page in a tab of its own; `kind` as in listings, since such a page cannot
+ * ask with `stat`.
+ */
+const HandedFileSchema = FrameFileSchema.extend({ kind: EntrySchema.shape.kind });
+
+/**
  * A rendition of a file for a viewer page (capability `frame.renditions`, ADR-0034 viewer use):
  * a smaller image the page shows instead of the original until zoom needs more pixels. `url` is a
  * capability URL of the rendition (immutable bytes, readable without cookies, changes with the
@@ -181,7 +187,7 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
      * empty when there were none. Absent when fdash does not have them any more: the page saved a state,
      * which it gets instead, or fdash was started again before it saved one. They are never stored.
      */
-    files: z.array(FrameFileSchema).optional(),
+    files: z.array(HandedFileSchema).optional(),
     /**
      * What a page of this viewer saved for `file`, or a page of slot `tab` for its tab, with `state.save`
      * before it was loaded again.
@@ -230,7 +236,7 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("file.show"), file: FrameFileSchema }),
   /** Files and folders were dragged from a list and dropped on the page (slot `tab`, capability `frame.drop`). */
-  z.object({ type: z.literal("files.dropped"), files: z.array(FrameFileSchema).min(1) }),
+  z.object({ type: z.literal("files.dropped"), files: z.array(HandedFileSchema).min(1) }),
   z.object({
     type: z.literal("event"),
     name: z.enum(["selection.changed"]),
