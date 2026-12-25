@@ -22,7 +22,8 @@ back" in the window's header, `viewer.attach`). The page is loaded again in the 
 - **The window.** `window.html` with `src/window.tsx`: the app's providers, a workspace with one tab, and `DetachedShell`: what the kind
   draws over a window, the frame layer and a line for messages. No panels, menus, dialogs or jobs, so a page's
   `invokeCommand` and `openPath` are refused with `UNSUPPORTED`; the page knows from `init.detached`. Escape closes the
-  window. Only the keys of the window's own commands are taken (`keymapOf`), so F5 loads it again. A window that gets no
+  window. Only the keys of the window's own commands are taken (`keymapOf`), so F5 loads it again in a browser. The
+  desktop app has no menu and so no key that loads a window: F5 does nothing there. A window that gets no
   tab within 2 s says so and closes later, where the browser lets it. The service worker leaves `window.html` alone.
 
 | What happens                               | The tab                                                                                         |
@@ -46,4 +47,6 @@ Known limits, all rare and accepted:
 - Two windows of the app share one stored layout, and the last writer wins. When the second one saved it without the
   first one's detached tab and the first one crashes, no start knows the viewer's window any more: it stays open, and
   "Attach back" says that the main window does not answer.
+- A tab that came back while both panels were full stays in the stored layout until the next start, and its place counts
+  as taken: "New tab" is disabled one tab below the limit of its panel until then.
 - Undoing a tab set does nothing when a panel held only the tab that is in a window by now.

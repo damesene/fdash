@@ -47,7 +47,11 @@ export function DetachedApp({ client, platform, deviceSettings, link, i18n }: De
         const kind = tabFromWindow(tab);
         // Of another version of fdash: the app's window keeps it, or takes it back as it is.
         if (kind === undefined) owner.attach(tab);
-        else setShown({ owner, store: WorkspaceStore.withTab(kind) });
+        else {
+          // The app's window was busy, and this one said already that no tab comes.
+          setNotice(null);
+          setShown({ owner, store: WorkspaceStore.withTab(kind) });
+        }
       },
     });
     return () => owner.dispose();
