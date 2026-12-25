@@ -66,6 +66,28 @@ describe("the settings", () => {
     await waitFor(() => expect(notices.join()).toContain("could not be saved"));
   });
 
+  it("tell that a change was saved on top of one made elsewhere", async () => {
+    const { client, patches } = core();
+    const store = client.updateSettings;
+    const notices: string[] = [];
+    let missed = true;
+    showSettings(
+      {
+        ...client,
+        updateSettings: async (request) => {
+          if (!missed && store !== undefined) return store(request);
+          missed = false;
+          return { ok: false, error: { kind: "api", code: "CONFLICT", message: "", status: 409 } };
+        },
+      },
+      { notify: (text) => notices.push(text) },
+    );
+    choose("Theme", "dark");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Saved"));
+    expect(notices.join()).toContain("changed elsewhere");
+    expect(patches).toEqual([{ theme: "dark" }]);
+  });
+
   it("keep the settings of this device here, and the right button for the Total Commander mouse", async () => {
     const { client, patches } = core();
     const devices: unknown[] = [];

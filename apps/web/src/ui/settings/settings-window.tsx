@@ -76,7 +76,13 @@ export function SettingsWindow(props: SettingsWindowProps) {
   const [query, setQuery] = useState("");
   const [opened] = useState(() => Date.now());
   const saver = useSettingsSaver(notify);
-  const settings = useAppSettings(props.settings, props.deviceSettings, props.onDeviceSettings, saver);
+  const settings = useAppSettings(
+    props.settings,
+    props.deviceSettings,
+    props.onDeviceSettings,
+    saver,
+    notify,
+  );
   const plugins = usePluginsPage(props.pickFiles, notify);
   const examples = useMemo(() => ({ date: formats.date(opened) }), [formats, opened]);
   const sources = useMemo(

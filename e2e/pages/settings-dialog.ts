@@ -144,7 +144,9 @@ export class SettingsDialog {
   /** Turns a switch of a category on or off. */
   async setSwitch(category: SettingsCategory, name: string, on: boolean): Promise<void> {
     await this.show(category);
-    await this.dialog.getByRole("switch", { name, exact: true }).setChecked(on);
+    const button = this.dialog.getByRole("switch", { name, exact: true });
+    if ((await button.isChecked()) !== on) await button.click();
+    await expect(button).toBeChecked({ checked: on });
   }
 
   async setShowHidden(show: boolean): Promise<void> {

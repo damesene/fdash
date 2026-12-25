@@ -40,8 +40,6 @@ export function ViewTabs({ label, tabs, shown, onSelect, children }: ViewTabsPro
                   variant="ghost"
                   role="tab"
                   id={`${id}-${tab.id}`}
-                  aria-label={tab.label}
-                  {...(tab.count === undefined ? {} : { "aria-description": String(tab.count) })}
                   aria-selected={selected}
                   {...(selected ? { "aria-controls": `${id}-panel` } : {})}
                   className={cn(

@@ -11,6 +11,7 @@ test("Settings keeps its title and Close in view while its body scrolls", async 
   const app = new FdashApp(page);
   await app.open();
   await app.openSettings();
+  await app.settings.show("Files and tabs");
   // The on-screen keyboard leaves only the upper part of the phone's screen.
   await app.lowerWindow();
   await app.dialogFrame.expectActionsPinned(app.settings.dialog, ["Close"]);

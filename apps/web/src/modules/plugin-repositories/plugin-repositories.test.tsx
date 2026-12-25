@@ -317,7 +317,7 @@ describe("the plugins of a repository on the plugins page", () => {
     );
     expect(screen.queryByRole("alert")).toBeNull();
     await entry("Alarm");
-    fireEvent.click(screen.getByRole("tab", { name: "Installed" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Installed/ }));
     await entry("Clock");
   });
 

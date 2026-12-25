@@ -7,3 +7,10 @@
  */
 export const HIT_AREA =
   "relative after:absolute after:top-1/2 after:left-1/2 after:h-[max(100%,var(--fd-hit-area))] after:w-[max(100%,var(--fd-hit-area))] after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']";
+
+/**
+ * For a `Button` whose clickable area is the whole element it stands in (a row of a list opened by its name): the
+ * nearest `relative` ancestor. What comes after it there and has to be clicked itself needs `relative` too.
+ */
+export const HIT_AREA_OF_HOST =
+  "static after:inset-0 after:size-full after:translate-x-0 after:translate-y-0";

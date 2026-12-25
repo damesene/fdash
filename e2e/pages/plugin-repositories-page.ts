@@ -25,7 +25,7 @@ export class PluginRepositoriesPage {
   }
 
   async showTab(name: "Installed" | "Available"): Promise<void> {
-    const tab = this.plugins.dialog.getByRole("tab", { name, exact: true });
+    const tab = this.plugins.dialog.getByRole("tab", { name: new RegExp(`^${name}\\b`) });
     await tab.click();
     await expect(tab).toHaveAttribute("aria-selected", "true");
   }
@@ -54,7 +54,7 @@ export class PluginRepositoriesPage {
 
   /** The plugin is the first in the list. */
   async expectFirst(plugin: string): Promise<void> {
-    const entries = this.plugins.dialog.getByRole("listitem");
+    const entries = this.plugins.dialog.getByRole("tabpanel").getByRole("listitem");
     await expect.poll(async () => (await entries.allTextContents())[0]).toContain(plugin);
   }
 

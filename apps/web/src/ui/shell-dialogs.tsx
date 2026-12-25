@@ -14,7 +14,6 @@ import {
   tabName,
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
-import { useMemo } from "react";
 import type { useClipboard } from "../features/clipboard/use-clipboard.ts";
 import type { useFileActions } from "../features/files/use-file-actions.ts";
 import type { useFolderPicker } from "../features/folder-picker/use-folder-picker.ts";
@@ -91,15 +90,12 @@ export function ShellDialogs(props: ShellDialogsProps) {
   const openTabs = tabFolders(allTabs(workspace));
   const { hasDraft } = props;
   const { registry } = props;
-  const commands = useMemo(
-    () =>
-      registry.all().map((command) => ({
-        id: command.id,
-        title: groupedTitle(t, command, command.id),
-        ...(command.shortcutGroup === undefined ? {} : { group: command.shortcutGroup }),
-      })),
-    [registry, t],
-  );
+  // Read anew each time: the registry stays the same object while plugins add and remove their commands.
+  const commands = registry.all().map((command) => ({
+    id: command.id,
+    title: groupedTitle(t, command, command.id),
+    ...(command.shortcutGroup === undefined ? {} : { group: command.shortcutGroup }),
+  }));
   const open = (path: VfsPathDto) => {
     props.onMenuClose();
     props.onOpenFolder(path);

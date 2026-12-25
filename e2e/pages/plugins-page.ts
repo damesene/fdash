@@ -96,7 +96,9 @@ export class PluginsPage {
 
   /** Switches a listed plugin off or on (no restart needed) and waits until it is. */
   async setEnabled(name: string, enabled: boolean): Promise<void> {
-    await this.#switch(name).setChecked(enabled);
+    // It follows the core's answer, which `setChecked` does not wait for.
+    const button = this.#switch(name);
+    if ((await button.isChecked()) !== enabled) await button.click();
     await this.expectEnabled(name, enabled);
   }
 

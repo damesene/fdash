@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from "react";
 import { Button } from "./button.tsx";
 import { cn } from "./cn.ts";
+import { HIT_AREA_OF_HOST } from "./hit-area.ts";
 import { Icon } from "./icons.tsx";
 import { MarkedText, type TextRange } from "./marked-text.tsx";
 import { Tag } from "./tag.tsx";
@@ -45,12 +46,33 @@ export function EntryRow({ label, open, state, detail, tag, description, ...row 
     state === undefined && description === undefined ? undefined : `${id}-text`,
   ].filter((part) => part !== undefined);
   const about = facts.length === 0 ? {} : { "aria-describedby": facts.join(" ") };
+  const expanded = open?.expanded === undefined ? {} : { "aria-expanded": open.expanded };
+  const name = (
+    <span className="min-w-0 truncate">
+      <MarkedText text={label} found={row.found} />
+    </span>
+  );
   const texts = (
-    <span className="grid min-w-0 flex-1 gap-0.5 text-left">
+    <div className="relative -ml-1.5 flex h-full min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-sm px-1.5 leading-normal has-[button:hover]:bg-hover-bg">
       <span className={cn("flex min-w-0 items-center gap-1.5", row.dimmed === true && "text-muted-fg")}>
-        <span className="min-w-0 truncate">
-          <MarkedText text={label} found={row.found} />
-        </span>
+        {open === undefined ? (
+          name
+        ) : (
+          // Its text is the name alone; a press anywhere on the texts is one on it.
+          <Button
+            variant="ghost"
+            aria-label={open.label}
+            {...about}
+            {...expanded}
+            className={cn(
+              "h-auto min-w-0 shrink justify-start border-0 p-0 leading-normal font-normal hover:bg-transparent",
+              HIT_AREA_OF_HOST,
+            )}
+            onClick={open.onOpen}
+          >
+            {name}
+          </Button>
+        )}
         {detail === undefined ? null : (
           <span id={`${id}-detail`} className="min-w-0 shrink-9999 truncate text-sm text-muted-fg">
             {detail}
@@ -69,27 +91,13 @@ export function EntryRow({ label, open, state, detail, tag, description, ...row 
           {description}
         </span>
       )}
-    </span>
+    </div>
   );
-  const expanded = open?.expanded === undefined ? {} : { "aria-expanded": open.expanded };
   return (
     <li className="border-b border-border">
       <section aria-label={label} {...about}>
         <div className="flex h-(--fd-plugin-row-height) min-w-0 items-center gap-2">
-          {open === undefined ? (
-            texts
-          ) : (
-            <Button
-              variant="ghost"
-              aria-label={open.label}
-              {...about}
-              {...expanded}
-              className="-ml-1.5 h-full min-w-0 flex-1 justify-start px-1.5 leading-normal font-normal"
-              onClick={open.onOpen}
-            >
-              {texts}
-            </Button>
-          )}
+          {texts}
           {row.children}
           {open === undefined ? null : (
             // For the pointer alone: the button on the texts does the same and says what it leads to.

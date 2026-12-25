@@ -196,7 +196,7 @@ export class ActionBarSettings {
   /** The plugin commands offered under a list ("Plugin commands you can add"). */
   #offers(list: ActionBarList): Locator {
     return this.dialog
-      .getByRole("group", { name: list, exact: true })
+      .getByRole("region", { name: list, exact: true })
       .getByRole("list", { name: "Plugin commands you can add", exact: true });
   }
 
