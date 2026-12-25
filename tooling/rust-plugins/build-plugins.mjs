@@ -19,7 +19,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { parseArgs } from "node:util";
-import { cargoVersion } from "../rust/cargo.mjs";
+import { builtElsewhere, cargoVersion, isDelivered } from "../rust/cargo.mjs";
 import { clangVariables, fetchClang, findClang, noClang } from "./clang.mjs";
 import {
   ALL,
@@ -174,6 +174,14 @@ const ids = positionals.length > 0 ? positionals : Object.keys(values.testing ==
 const unknown = ids.find((id) => !Object.hasOwn(ALL, id));
 await attempt(unknown === undefined ? ids : [], async () => {
   if (unknown !== undefined) throw new Error(`Unknown plugin ${unknown}: ${Object.keys(ALL).join(", ")}`);
+  if (builtElsewhere()) {
+    for (const id of ids)
+      await attempt([id], () => {
+        if (!isDelivered(componentFile(id))) throw new Error(`${id} was not built`);
+        ship(id);
+      });
+    return;
+  }
   if (values["fetch-clang"] === true && findClang(cache) === undefined) await fetchClang(cache);
   const cargo = cargoVersion(workspace);
   if (cargo === undefined) throw new Error("The plugins in Rust cannot be built without cargo");

@@ -9,7 +9,7 @@ import { once } from "node:events";
 import { access } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cargoVersion } from "./cargo.mjs";
+import { builtElsewhere, cargoVersion, isDelivered } from "./cargo.mjs";
 
 const WINDOWS = process.platform === "win32";
 
@@ -19,6 +19,11 @@ export const releaseExecutable = (repo) =>
 
 /** Builds the executable and answers its path. */
 export async function buildRelease(repo) {
+  const executable = releaseExecutable(repo);
+  if (builtElsewhere()) {
+    if (!isDelivered(executable)) throw new Error("The release build of the core is missing");
+    return executable;
+  }
   if (cargoVersion() === undefined) throw new Error("The Rust core cannot be built without cargo");
   const target = join(repo, "rust/target/ship");
   const args = ["build", "--release", "--locked", "--package", "fdash-server", "--target-dir", target];
@@ -30,7 +35,6 @@ export async function buildRelease(repo) {
   });
   const [code] = await once(cargo, "exit");
   if (code !== 0) throw new Error(`cargo build ended with ${code}`);
-  const executable = releaseExecutable(repo);
   await access(executable);
   return executable;
 }
