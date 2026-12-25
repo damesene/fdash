@@ -1,4 +1,4 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { writeZip } from "@fdash-app/bench/zip-fixture";
 import { DirectoryListingSchema, formatPathText, RootSchema, type VfsPathDto } from "@fdash-app/contracts";
@@ -6,12 +6,19 @@ import { describe, expect, it } from "vitest";
 import { addBuiltinPlugin, PLUGIN_FORMS } from "../harness/builtin-plugin.ts";
 import { useTestedCore } from "../harness/core.ts";
 import { carryOut, copyInto, runCommand } from "../harness/plugins.ts";
-import { change, inMedia } from "../harness/requests.ts";
+import { change, inMedia, stopped, submit } from "../harness/requests.ts";
 
 /** Larger than one piece of a stream (1 MiB) and than what waits on the link, and no two pieces are the same. */
 const LARGE = Buffer.from(
   Array.from({ length: 6 << 20 }, (_, index) => (index ^ (index >> 11) ^ (index >> 19)) & 0xff),
 );
+
+/** The archive with another CRC-32 for its last file. */
+function withWrongCrc(zip: Buffer): Buffer {
+  const record = zip.lastIndexOf(Buffer.from("PK\x01\x02"));
+  zip.writeUInt32LE(zip.readUInt32LE(record + 16) ^ 1, record + 16);
+  return zip;
+}
 
 const entry = (name: string, content: Buffer) => ({ name, read: () => Promise.resolve(content) });
 
@@ -27,6 +34,9 @@ describe.each(PLUGIN_FORMS)("the zip plugin of fdash in %s", { timeout: 60_000 }
         entry("readme.txt", Buffer.from("R")),
         entry("sub/inner.zip", inner),
       ]);
+      const damaged = join(media, "damaged.zip");
+      await writeZip(damaged, [entry("sound.txt", Buffer.from("S")), entry("wrong.bin", LARGE)]);
+      await writeFile(damaged, withWrongCrc(await readFile(damaged)));
     },
   });
 
@@ -74,5 +84,14 @@ describe.each(PLUGIN_FORMS)("the zip plugin of fdash in %s", { timeout: 60_000 }
     const { plan } = await runCommand(core(), "plan", command, [inMedia("inner.zip")], inMedia());
     await carryOut(core(), plan.id);
     expect((await readFile(join(core().media, "inner/deep/large.bin"))).equals(LARGE)).toBe(true);
+  });
+
+  it("leaves nothing of a file whose bytes are not those that were packed", async () => {
+    const command = "archive-zip.unpack-to-folder";
+    const { plan } = await runCommand(core(), "plan", command, [inMedia("damaged.zip")], inMedia());
+    const job = await stopped(core(), (await submit(core(), plan.id)).id);
+    expect(job).toMatchObject({ status: "failed" });
+    expect(JSON.stringify(job)).toContain("CRC mismatch");
+    expect(await readdir(join(core().media, "damaged"))).toEqual(["sound.txt"]);
   });
 });
