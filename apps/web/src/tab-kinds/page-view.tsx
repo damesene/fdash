@@ -59,7 +59,8 @@ export function PageView(props: PageViewProps) {
   const missing = props.missing !== undefined;
 
   const { zones, highlight } = useDropState();
-  const showsPage = !missing;
+  // A page that did not start hears of no files: they would be lost.
+  const showsPage = !missing && !failed;
   useEffect(() => {
     const element = pagePlace.current;
     if (!takesFiles || !showsPage || element === null) return undefined;
