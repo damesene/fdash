@@ -404,7 +404,8 @@ no unknown code, because one built with another list does not load.
   the end. `changed` comes when the file got shorter than it was when the read opened it, or, for the source of a mount
   or a rendition, shorter than the size the plugin was told. A file that shrank between `stat` and the read only gives fewer
   bytes, so compare their number with the size where it matters. A read without a `length` goes to the end
-  the file has then, so one that grows is read with what was added.
+  the file has then, so one that grows is read with what was added. On a file system that reports more bytes than a file
+  holds (Linux sysfs) it ends with `changed`: name a `length` there.
 - A full disk while the bytes of an output are written ends the job with that error; the plugin's `write` does not hear of it.
 
 ## Commands and actions
