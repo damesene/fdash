@@ -29,6 +29,7 @@ export {
   connect,
   FRAME_CALL_TIMEOUT_MS,
   FrameCallError,
+  type FrameContext,
   type FrameFile,
   type FrameKeyEvent,
   type FrameMessageEvent,

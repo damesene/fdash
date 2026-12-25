@@ -208,7 +208,7 @@ default; arrays default to empty.
 | `contributes.operations[].download.mime`           | yes      | Its MIME type.                                                                                                                                                                                                                                     |
 | `contributes.viewers`                              |          | Pages that show a file (F3, "Open with…").                                                                                                                                                                                                         |
 | `contributes.viewers[].id`                         | yes      | `<plugin id>.<name>`.                                                                                                                                                                                                                              |
-| `contributes.viewers[].title`                      | yes      | Name in "Open with…" and the viewer's title bar.                                                                                                                                                                                                   |
+| `contributes.viewers[].title`                      | yes      | Name in "Open with…" and, after the file's, of its page's frame.                                                                                                                                                                                   |
 | `contributes.viewers[].page`                       | yes      | The built HTML page (`dist/ui/index.html`).                                                                                                                                                                                                        |
 | `contributes.viewers[].fileTypes`                  |          | File type ids it opens. Declare them: a file whose content tells another type than its name opens in the viewers of that type (without them, a viewer counts for the types its extensions belong to alone).                                        |
 | `contributes.viewers[].extensions`                 |          | Extensions it opens.                                                                                                                                                                                                                               |
@@ -546,6 +546,7 @@ const file = page.file; // { path, displayName, size?, mimeType? }
 const { url } = await page.fileUrl(file.path); // short-lived capability URL, supports Range (the first call answers at once)
 const response = await fetch(url);
 page.onFile((next) => show(next)); // fdash shows another file in this page
+page.onContext(({ locale, settings }) => apply(locale, settings)); // changed while the page is open
 page.onFocus(() => element.focus());
 page.giveBackFocus();
 await page.showing(otherPath); // viewer moved to another file of its folder
@@ -656,7 +657,7 @@ by it, and it answers the page's first `rendition` call for the file whatever si
 
 A page never waits forever: a call fdash has not answered within 20 s
 (`FRAME_CALL_TIMEOUT_MS`) rejects with a `FrameCallError` (`IO_ERROR`), and fdash shows the
-viewer with Retry when the page has not connected within 15 s (its files did not load). When a
+viewer with Retry when the page has not connected within 15 s (its files did not load). The page's frame is named after the file and the viewer's `title`. When a
 content read fails (`fetch` rejects or answers an error; the server restarted, the connection
 dropped), show the error with a Retry that asks `fileUrl` again and reads again, as the built-in
 viewers do, rather than leaving "Loading…" on screen. Give your own reads a time limit
@@ -668,8 +669,10 @@ The calls (`FRAME_RPC`): `listDirectory`, `stat` and `file.url` (need `permissio
 it) and `rendition.url` (capability `frame.renditions`, needs `permissions.fs`). File content never travels in messages: read it from `fileUrl`, which stays valid for
 `expiresInSeconds` (at most an hour). fdash passes its theme as `--fd-*` CSS custom properties
 (`--fd-fg`, `--fd-list-bg`, `--fd-font-sans`, ...) at start and on every change; give each a
-fallback so the page also works alone. The keys fdash owns (Escape closes a viewer, F3, tab
-switching) are forwarded by the SDK. Mark the viewer `"mobile": true` only when it works with
+fallback so the page also works alone. The keys fdash owns (Escape closes a viewer, F3
+goes back to the list, tab switching) are forwarded by the SDK, which also follows when the user
+changes them. A viewer is a tab and may stay open for hours, so listen to `page.onContext` if the
+page depends on the language or on the plugin's settings. Mark the viewer `"mobile": true` only when it works with
 touch. Several viewers can open one file: the user chooses the default per type, and "Open
 with…" lists the others.
 

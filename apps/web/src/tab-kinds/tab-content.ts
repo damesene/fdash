@@ -84,6 +84,10 @@ export interface TabContent {
   /** The shown page of the single layout. */
   readonly Page: ComponentType<PageProps>;
   readonly Neighbour: ComponentType<NeighbourProps>;
+  /** Over the whole window instead of in its panel, for a kind that can be (`coversWindow`). */
+  readonly Window: ComponentType<{ readonly tab: TabState }> | null;
+  /** The single layout's action bar has something to act on; without it the page is the taller. */
+  readonly actionBar: boolean;
 }
 
 /** The box of a page of the pager: its content fills it and never spills. */

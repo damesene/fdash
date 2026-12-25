@@ -10,6 +10,7 @@ import {
 } from "@fdash-app/web-core";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEnvironment } from "../drag/drag-environment.ts";
+import { useFrameCover } from "../frames/frame-desk-context.ts";
 import { type TabDrag, TabDragContext, type TabDragPointer } from "./tab-drag-context.ts";
 
 export interface TabDragLayerProps {
@@ -65,6 +66,8 @@ export function TabDragLayer(props: TabDragLayerProps) {
   }, [dragging, environment]);
   // A mouse drag shows the closed hand on the whole app, the copy cursor with Ctrl held.
   const copying = running?.at?.copy === true;
+  // A page under the pointer would keep the drag's moves for itself.
+  useFrameCover(running === null ? null : "pointer");
   useDragCursor(running?.pointer === "mouse" ? (copying ? "copy" : "grabbing") : null);
 
   const value = useMemo((): TabDrag => {

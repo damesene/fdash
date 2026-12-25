@@ -4,6 +4,8 @@
  * frames stay in the order they were made and one frame serves one page of one tab until it goes.
  */
 
+import type { InputMode } from "../layout/layout-policy.ts";
+
 /** What a frame is for. */
 export interface FrameKey {
   readonly tabId: string;
@@ -38,6 +40,15 @@ export interface KeeperLimits {
   /** Frames kept loaded behind the shown ones. */
   readonly hidden: number;
 }
+
+/**
+ * How many pages stay loaded behind the shown ones: each is a document with its file, so a phone keeps
+ * one (the way back to the last viewer) and a computer a few.
+ */
+export const HIDDEN_FRAMES: Readonly<Record<InputMode, KeeperLimits>> = {
+  fine: { hidden: 4 },
+  coarse: { hidden: 1 },
+};
 
 export const NO_FRAMES: KeeperState = { frames: [], turn: 0, nextId: 1 };
 

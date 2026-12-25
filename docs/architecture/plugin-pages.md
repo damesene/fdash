@@ -38,7 +38,13 @@ Web side:
   choice per extension (settings `defaultViewers`), else extension, MIME type (guessed from the
   extension, `file-match.ts`) and file type, a third-party plugin before a built-in one on a tie
   (decisions-log). File types resolve the same way (`resolveFileType`).
-- Commands `entry.view` (F3), `entry.openWith`, `viewer.switch` and `viewer.close` reach the app
+- A viewer is a tab (ADR-0038): the kind `viewer` (web-core `tab-kinds/viewer/`), whose data are the viewer, the file
+  it shows now and the tab it came from. `viewer-tabs.ts` holds the rules: `openViewer` (behind the tab it came from, or
+  the tab that shows the file with that viewer already), `leaveViewer` (`close` for Escape, Close and Back, `keep` for
+  the key of View; a locked viewer is only left), `switchViewer` and `followShownFile`. `viewer-form.ts` decides whether
+  the active viewer covers the window (`coversWindow`) and which tabs are on screen (`tabsOnScreen`); the choice is the
+  device setting `viewerFullWindow`, applied by `useViewerWindow` once a viewer was opened, so a start shows the tabs.
+- Commands `entry.view` (F3), `entry.openWith`, `viewer.switch` and `viewer.fullWindow` / `viewer.inPanel` reach the app
   through `ViewerControls` in the command context (`useViewers` in `features/viewers`); they act on
   exactly one file. The file menu lists View and Open with; the phone has them in More.
 - Opening a file (`entry.open`: Enter, a double-click, a tap; owner decision 2026-12-22) is
@@ -52,17 +58,22 @@ Web side:
 - Frames live in one layer (ADR-0038): an iframe that is moved in the document loads again, so
   `FrameLayer` (`apps/web/src/features/frames/`), a sibling of the layouts in `AppShell`, draws every page
   with the ui-kit `PluginFrame` and nothing else does (`plugin-frames.test.ts`). Which frames exist is
-  web-core `keepFrames` (shown ones, and hidden ones up to a limit, 0 until viewers are tabs). A view draws a `FrameSlot`,
-  an empty box that tells the `FrameDesk` its rectangle; a hidden frame keeps its last one.
-- A viewer is the ui-kit `ViewerFrame`: a region over the window with a header and the slot of its page (`useViewerPages`
-  says what the page loads and what its calls do), the layout behind it `inert`, only `FULL_WINDOW_KEYS` running. The page is in
+  web-core `keepFrames` (shown ones, and hidden ones up to `HIDDEN_FRAMES`). A view draws a `FrameSlot`,
+  an empty box that tells the `FrameDesk` its rectangle; a hidden frame keeps its last one. A page would swallow a drag
+  and would lie over what glides, so whoever needs it calls `useFrameCover`: `"pointer"` while something is dragged or a
+  floating panel is open (`FrameCovers`), `"all"` under a drawer, `"hidden"` while the phone's pages glide.
+- What a viewer's tab draws is `apps/web/src/tab-kinds/viewer/`: the ui-kit `ViewerFrame`, a region with a header and the
+  slot of its page, in its panel or over the window (`form`). Over the window it is drawn beside the layout, which
+  `CoveredArea` makes `inert`; floating parts of the layout (`CornerPanel`, the jobs)
+  are not drawn, as they are portalled out of the `inert` part, and come back as they were. Asking for the jobs from
+  there shows the layout again. `useViewerPages` says what each page loads and what its calls do. The page is in
   `<iframe sandbox="allow-scripts">`, its URL from `CoreClient.pluginAssetUrl` plus the theme in
   the fragment (contracts `frameThemeFragment`, the `FRAME_THEME_TOKENS` read on the UI root
   through `Platform.themeTokens` when the viewer opens; the URL stays the same afterwards). The
   SDK's head script (`@fdash-app/plugin-sdk/page/fdash-theme.js`, a classic script the page
   references first in its head and ships among its own files, so the page CSP allows it) applies
   them to the page's root before its first paint; the page is shown at once (m6-plan item 17, no
-  hiding until `init`). The fragment carries only the theme, never the channel's token. The page talks to
+  hiding until `init`). Its frame is named after the file and the viewer, as the focus goes straight into it. The fragment carries only the theme, never the channel's token. The page talks to
   fdash only through `postMessage`: `Platform.connectFrame` (browser: `infrastructure/frame-channel.ts`)
   delivers only messages whose `event.source` is that frame's window, and web-core `FrameHost`
   validates each message (`FrameToHostSchema`), the params and results of each call (`FRAME_RPC`),
@@ -77,8 +88,9 @@ Web side:
   it. Posts go to target `"*"` (the frame's origin is opaque), so the answer to a call the first
   page made just before navigating can still reach the next document until the second `load`.
   The SDK validates a call's params before posting it (M5-26). `init` carries the theme
-  (`FRAME_THEME_TOKENS`), the locale, the file and the keys the app keeps (Escape and F3 close a
-  viewer); file content comes from `file.url`
+  (`FRAME_THEME_TOKENS`), the locale, the file and the keys the app keeps (web-core `pageKeys`: those of the
+  tab's kind, Escape and F3, and those for tabs, the other panel and the jobs). The page lives as long as its tab, so
+  `context.changed` tells it a changed language, keys or settings; file content comes from `file.url`
   (`CoreClient.pluginFileUrl`, an absolute capability URL). A viewer's `FrameHost` asks for the
   opened file's URL when it is made, while the frame loads: `init.fileUrl` carries it when it came
   by `ready`, else it answers the page's first `file.url` for that file; either way it is used
@@ -115,9 +127,8 @@ Web side:
   file it shows with the frame call `viewer.showing` (OQ-12): `init.capabilities` tells the page
   whether the host answers it (`FRAME_CALL_CAPABILITIES`; the SDK's `showing` resolves `false`
   without a call on an older fdash), `FrameHost` takes it only from a viewer and only for a file of
-  the folder the viewer was opened in, `useViewers` renames the viewer after that file while
-  its page stays loaded (`OpenViewer.showing`), and web-core `followShownFile` puts the active
-  tab's cursor on it when the tab lists it, so closing the viewer leaves the cursor there.
+  the folder the viewer was opened in, and web-core `followShownFile` changes the file of the viewer's tab (its
+  name and the frame's follow, the page stays loaded) and puts the cursor of the tab it came from on it when that tab lists it, so closing the viewer leaves the cursor there.
 - `plugins/text-viewer` is the first built-in viewer, a page only (no server entry): see
   decisions-log for its reading and decoding rules.
 - `plugins/image-viewer` is a page too: each image is a `Picture` (`src/picture.ts`) drawn in one

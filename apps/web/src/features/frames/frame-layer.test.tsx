@@ -13,6 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -24,8 +25,11 @@ function pageOf(tabId: string, shown = true, page = "text"): FramePage {
     shown,
     url: `/assets/${page}/index.html`,
     label: tabId,
+    overWindow: false,
+    onFocus: () => undefined,
     host: {
-      start: { pluginId: "acme", slot: "viewer", locale: "en", appKeys: [] },
+      start: { pluginId: "acme", slot: "viewer" },
+      context: { locale: "en", appKeys: [] },
       readsFiles: false,
       calls: {} as FramePage["host"]["calls"],
       onKey: () => undefined,
@@ -34,7 +38,8 @@ function pageOf(tabId: string, shown = true, page = "text"): FramePage {
 }
 
 function setup(hidden = 2) {
-  const desk = new FrameDesk({ hidden });
+  const desk = new FrameDesk();
+  const limits = { hidden };
   const posted: string[] = [];
   const receive: ((data: unknown) => void)[] = [];
   const platform = {
@@ -56,10 +61,10 @@ function setup(hidden = 2) {
       {slots.map((tabId) => (
         <section key={tabId} aria-label={`View of ${tabId}`}>
           <Status tabId={tabId} />
-          <FrameSlot tabId={tabId} onFocusLeave={onLeave} />
+          <FrameSlot tabId={tabId} label={tabId} enterable onFocusLeave={onLeave} />
         </section>
       ))}
-      <FrameLayer desk={desk} pages={pages} platform={platform} themeKey="light" />
+      <FrameLayer desk={desk} pages={pages} limits={limits} platform={platform} themeKey="light" />
     </FrameDeskProvider>
   );
   return { desk, posted, receive, view };
@@ -77,14 +82,17 @@ function Status({ tabId }: { readonly tabId: string }) {
 const frames = () => screen.getAllByTestId("viewer-page");
 
 describe("the frame layer", () => {
-  it("draws the page of a shown tab with the theme in its URL and gives it the focus", () => {
-    const { view } = setup();
+  it("draws the page of a shown tab with the theme in its URL and leaves the focus alone", () => {
+    const { desk, view } = setup();
     render(view([pageOf("a")], ["a"]));
     const [frame] = frames();
     expect(frame?.getAttribute("title")).toBe("a");
     // The theme rides in the fragment, so the page is styled from its first paint (m6-plan item 17).
     expect(frame?.getAttribute("src")).toBe("/assets/text/index.html#--fd-fg=%23111&--fd-list-bg=%23fff");
-    expect(frame?.ownerDocument.activeElement).toBe(frame);
+    const active = () => frame?.ownerDocument.activeElement;
+    expect(active()).not.toBe(frame);
+    act(() => desk.focusPage("a"));
+    expect(active()).toBe(frame);
   });
 
   it("keeps the same element in the same place in the document whatever moves around it", () => {
@@ -101,9 +109,10 @@ describe("the frame layer", () => {
   });
 
   it("puts a frame where its slot is and leaves it there while its tab is hidden", () => {
-    const { desk, view } = setup();
+    const { view } = setup();
+    const place = { x: 5, y: 6, width: 70, height: 80 } as DOMRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(place);
     const { rerender } = render(view([pageOf("a")], ["a"]));
-    act(() => desk.place("a", { x: 5, y: 6, width: 70, height: 80 }));
     const style = frames()[0]?.getAttribute("style");
     expect(style).toContain("--frame-x: 5px");
     rerender(view([pageOf("a", false), pageOf("b")], ["b"]));
@@ -141,5 +150,47 @@ describe("the frame layer", () => {
     expect(posted).toEqual(["init", "focus.enter"]);
     act(() => receive[0]?.({ type: "focus.leave", token: TOKEN }));
     expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a page the focus once it is in sight when it was asked for before", () => {
+    const { desk, view } = setup();
+    desk.focusPage("b");
+    const { rerender } = render(view([pageOf("a"), pageOf("b", false)], ["a"]));
+    rerender(view([pageOf("a", false), pageOf("b")], ["b"]));
+    const [, second] = frames();
+    expect(second?.ownerDocument.activeElement).toBe(second);
+  });
+
+  it("follows the name of the page without loading it again", () => {
+    const { view } = setup();
+    const { rerender } = render(view([pageOf("a")], ["a"]));
+    const [frame] = frames();
+    rerender(view([{ ...pageOf("a"), label: "b.txt, Text viewer" }], ["a"]));
+    expect(frames()[0]).toBe(frame);
+    expect(frame?.getAttribute("title")).toBe("b.txt, Text viewer");
+  });
+
+  it("keeps pages out of the way of what lies or moves over them, the strongest need first", () => {
+    const { desk, view } = setup();
+    render(view([pageOf("a")], ["a"]));
+    const [drag, drawer, pager] = [{}, {}, {}];
+    const state = () => {
+      const classes = frames()[0]?.getAttribute("class") ?? "";
+      return {
+        pointer: !classes.includes("pointer-events-none"),
+        inert: frames()[0]?.hasAttribute("inert"),
+        seen: !classes.includes("invisible"),
+      };
+    };
+    act(() => desk.cover(drag, "pointer"));
+    expect(state()).toEqual({ pointer: false, inert: false, seen: true });
+    act(() => desk.cover(drawer, "all"));
+    expect(state()).toEqual({ pointer: false, inert: true, seen: true });
+    act(() => desk.cover(pager, "hidden"));
+    expect(state()).toMatchObject({ inert: true, seen: false });
+    act(() => {
+      for (const owner of [drag, drawer, pager]) desk.cover(owner, null);
+    });
+    expect(state()).toEqual({ pointer: true, inert: false, seen: true });
   });
 });

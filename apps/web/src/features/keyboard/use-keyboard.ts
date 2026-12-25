@@ -1,4 +1,11 @@
-import { type Keymap, keyPressAction, type Platform } from "@fdash-app/web-core";
+import {
+  activeTab,
+  type Keymap,
+  keyPressAction,
+  type Platform,
+  tabKeys,
+  type WorkspaceState,
+} from "@fdash-app/web-core";
 import { useEffect, useRef } from "react";
 
 export interface KeyboardOptions {
@@ -7,8 +14,8 @@ export interface KeyboardOptions {
   readonly run: (commandId: string) => void;
   /** Whether a command can run now (a disabled panel switch leaves Tab to the browser). */
   readonly isEnabled: (commandId: string) => boolean;
-  /** A view covers the window (a viewer): only its own keys run. */
-  readonly fullWindow: boolean;
+  /** Its active tab may give keys another meaning (web-core `tabKeys`). */
+  readonly workspace: WorkspaceState;
   /** A printable character typed in a file list that no key binds (type to filter, a module). */
   readonly onType: (text: string) => void;
 }
@@ -26,11 +33,12 @@ export function useKeyboard(options: KeyboardOptions): void {
   useEffect(
     () =>
       platform.onKeyDown((event) => {
+        const { keymap, workspace } = latest.current;
         const action = keyPressAction(
           event,
-          latest.current.keymap,
+          keymap,
           latest.current.isEnabled,
-          latest.current.fullWindow,
+          tabKeys(activeTab(workspace), keymap.chordsOf),
         );
         if (action.kind === "ignore") return;
         event.preventDefault();

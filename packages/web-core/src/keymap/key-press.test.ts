@@ -12,7 +12,7 @@ const press = (
   mods: Partial<Pick<KeyEventLike, "ctrlKey" | "altKey" | "shiftKey" | "metaKey">> = {},
   keys = keymap,
   isEnabled: (commandId: string) => boolean = () => true,
-  fullWindow = false,
+  kindKeys?: ReadonlyMap<string, string>,
 ) =>
   keyPressAction(
     {
@@ -29,7 +29,7 @@ const press = (
     },
     keys,
     isEnabled,
-    fullWindow,
+    kindKeys,
   );
 
 describe("what a key press does", () => {
@@ -144,20 +144,22 @@ describe("what a key press does", () => {
     expect(press("ArrowDown", "ArrowDown", "panel")).toEqual({ kind: "ignore" });
   });
 
-  it("runs only the view's own keys while it covers the window, wherever the focus is", () => {
-    const covered = (code: string, key: string, focus: KeyEventLike["focus"]) =>
-      press(code, key, focus, {}, keymap, () => true, true);
+  it("gives keys the meaning the active tab's kind has for them, but in dialogs and text fields", () => {
+    const kindKeys = new Map([
+      ["Escape", "viewer.close"],
+      ["F3", "viewer.back"],
+    ]);
+    const inViewer = (code: string, focus: KeyEventLike["focus"]) =>
+      press(code, code, focus, {}, keymap, () => true, kindKeys);
     for (const focus of ["control", "page", "list"] as const) {
-      for (const code of ["Escape", "F3"])
-        expect(covered(code, code, focus)).toEqual({ kind: "command", commandId: "viewer.close" });
-      // Delete, copy and the panel switch would act on what is behind the view.
-      expect(covered("F8", "F8", focus)).toEqual({ kind: "block" });
-      expect(covered("F5", "F5", focus)).toEqual({ kind: "block" });
-      expect(covered("Tab", "Tab", focus)).toEqual({ kind: "ignore" });
-      expect(covered("KeyA", "a", focus)).toEqual({ kind: "ignore" });
+      expect(inViewer("Escape", focus)).toEqual({ kind: "command", commandId: "viewer.close" });
+      expect(inViewer("F3", focus)).toEqual({ kind: "command", commandId: "viewer.back" });
+      expect(inViewer("F8", focus)).toEqual({ kind: "command", commandId: "entry.delete" });
     }
-    // A dialog over the view ("Open with") keeps its own Escape.
-    expect(covered("Escape", "Escape", "dialog")).toEqual({ kind: "ignore" });
+    // "Open with" over the viewer keeps its own Escape, and so does a path being typed.
+    expect(inViewer("Escape", "dialog")).toEqual({ kind: "ignore" });
+    expect(inViewer("F3", "dialog")).toEqual({ kind: "block" });
+    expect(inViewer("Escape", "text")).not.toEqual({ kind: "command", commandId: "viewer.close" });
   });
 
   it("leaves Tab to the browser while the panel switch cannot run, the single layout (m6-accessibility item 9)", () => {

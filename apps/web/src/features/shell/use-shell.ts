@@ -30,6 +30,7 @@ import { createFormatters } from "../panel/format.ts";
 import { usePanelViews } from "../panel/use-panel-view.ts";
 import { useTabsFollowRows } from "../panel/use-tabs-follow-rows.ts";
 import { useTabDefaultsSync } from "../settings/use-tab-defaults-sync.ts";
+import { useViewerWindow } from "../viewers/use-viewer-window.ts";
 import { useWorkspace, type WorkspaceStore } from "../workspace/workspace-store.ts";
 import { useActionBar } from "./use-action-bar.ts";
 import { useLayoutSurface } from "./use-layout-surface.ts";
@@ -72,12 +73,18 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
   const signals = usePanelSignals(workspace.activePanel);
   // Feature modules (type to filter) reach the shell only through `useModules` and `useModuleShell`.
   const modules = useModules(store, platform);
-  const { views, rowsRef } = usePanelViews(workspace, collator, modules.narrowing);
+  const { views, rowsRef, rowsOfTab } = usePanelViews(workspace, collator, modules.narrowing);
   useTabsFollowRows(store, views, modules.narrowing);
   const pageSizes = useRef<[number, number]>([20, 20]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
   const surface = useLayoutSurface(shownTabId(workspace));
-  const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
+  const viewerWindow = useViewerWindow({
+    layout: layout ?? "dual",
+    workspace,
+    shape,
+    corner: useJobCorner(jobs, data.jobsLoaded, platform.now),
+  });
+  const { corner } = viewerWindow;
   const menus = useShellMenus(store, rowsRef);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
   const hasDraft = clipboardDrafts(jobs).length > 0;
@@ -130,6 +137,7 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
     },
     beforeRun: signals.clearMessages,
     input: shape.input,
+    viewerWindow,
   });
   const { registry, run } = shell;
   const keymap = useKeymap(settings.keymap, registry);
@@ -139,7 +147,7 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
     keymap,
     run,
     isEnabled: shell.isEnabled,
-    fullWindow: shell.viewers.open !== null,
+    workspace,
     onType: modules.type,
   });
   const backEnds = layout !== undefined && backEndsSelection(layout, activeFolder(workspace));
@@ -221,5 +229,7 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
     panels,
     commandContext,
     shownSelection,
+    viewerWindow,
+    rowsOfTab,
   };
 }

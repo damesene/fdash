@@ -78,6 +78,13 @@ export class FrameCallError extends Error {
   }
 }
 
+/** What changed around a page that is open ({@link FramePage.onContext}). */
+export interface FrameContext {
+  readonly locale: string;
+  /** The plugin's settings, as {@link FramePage.settings} answers them; absent when they did not change. */
+  readonly settings?: Result<"settings.get">;
+}
+
 /** A plugin page connected to fdash (brief 8.7). */
 export interface FramePage {
   readonly pluginId: string;
@@ -119,11 +126,16 @@ export interface FramePage {
    * The plugin's settings for the user (capability `frame.settings`, listed in the manifest's
    * `capabilities.uses`): the values of the fields that are not secret, a field never saved with
    * its default. Resolves to `undefined` without asking on an fdash that does not offer it. Read
-   * them at start: a change takes effect the next time the page opens.
+   * them at start; a change made while the page is open comes to {@link onContext}.
    */
   settings(): Promise<Result<"settings.get"> | undefined>;
   /** Called when fdash shows another file in this page. */
   onFile(listener: (file: FrameFile) => void): void;
+  /**
+   * Called when the language or the plugin's settings change while the page is open. The keys fdash
+   * owns change with them; the SDK follows by itself.
+   */
+  onContext(listener: (context: FrameContext) => void): void;
   /** Called when fdash hands the focus to the page. */
   onFocus(listener: () => void): void;
   /** Gives the focus back to fdash (Tab past the page's last control, say). */
@@ -149,6 +161,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
     (view.parent as { postMessage(message: unknown, target: string): void }).postMessage(message, "*");
   const pending = new Map<number, Pending>();
   const fileListeners: ((file: FrameFile) => void)[] = [];
+  const contextListeners: ((context: FrameContext) => void)[] = [];
   const focusListeners: (() => void)[] = [];
   let nextId = 0;
   let appKeys = new Set<string>();
@@ -177,6 +190,14 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         case "theme":
           applyTheme(message.theme);
           return;
+        case "context.changed": {
+          appKeys = new Set(message.appKeys);
+          const { locale, settings } = message;
+          for (const listener of contextListeners) {
+            listener({ locale, ...(settings === undefined ? {} : { settings }) });
+          }
+          return;
+        }
         case "file.show":
           for (const listener of fileListeners) listener(message.file);
           return;
@@ -297,6 +318,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         return call("settings.get", {});
       },
       onFile: (listener) => fileListeners.push(listener),
+      onContext: (listener) => contextListeners.push(listener),
       onFocus: (listener) => focusListeners.push(listener),
       giveBackFocus: () => post({ type: "focus.leave", token: pageToken }),
     };

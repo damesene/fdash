@@ -1,6 +1,7 @@
 import {
   FRAME_THEME_TOKENS,
   type FrameCalls,
+  type FrameContext,
   FrameHost,
   type FrameStart,
   type Platform,
@@ -9,7 +10,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface FrameHostOptions {
   readonly platform: Pick<Platform, "connectFrame">;
-  readonly start: Omit<FrameStart, "theme">;
+  /** What the page starts with; read once, when its frame is made. */
+  readonly start: Omit<FrameStart, "theme" | "locale" | "appKeys">;
+  /** What may change while the page is open: it is told then (`context.changed`), never loaded again. */
+  readonly context: FrameContext;
   readonly readsFiles: boolean;
   /**
    * The plugin uses `frame.renditions`: a viewer's host asks for the shown file's rendition at the
@@ -39,8 +43,8 @@ export const PAGE_START_LIMIT_MS = 15_000;
 /**
  * Connects a plugin page's frame to a web-core `FrameHost` (brief 8.7) while it is mounted; returns
  * the ref callback for the iframe and whether the page failed to start (Retry loads it again in a
- * new frame element, which gets a new host). A new page (another viewer, another file) gets a new
- * host too. The page is shown at once: its theme comes in its URL and the SDK's
+ * new frame element, which gets a new host). One frame element keeps its host, as a page serves one
+ * host only. The page is shown at once: its theme comes in its URL and the SDK's
  * head script applies it before the first paint (m6-plan item 17).
  */
 export function useFrameHost(options: FrameHostOptions) {
@@ -51,14 +55,16 @@ export function useFrameHost(options: FrameHostOptions) {
   const host = useRef<{ readonly host: FrameHost; readonly theme: () => Record<string, string> } | null>(
     null,
   );
-  const { platform, start, readsFiles, renditions = false, settings = false } = options;
-  const startKey = JSON.stringify(start);
+  const { platform } = options;
+  const contextKey = JSON.stringify(options.context);
+  /** The context the page has or will start with. */
+  const told = useRef(contextKey);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `startKey` stands for `start`, which is rebuilt on every render.
   useEffect(() => {
     if (frame === null) return;
     setFailed(false);
     const silent = setTimeout(() => setFailed(true), PAGE_START_LIMIT_MS);
+    const { start, context, readsFiles, renditions = false, settings = false, calls } = latest.current;
     let created: FrameHost | null = null;
     const connection = platform.connectFrame(frame, (data) => created?.receive(data));
     const theme = () => connection.theme(FRAME_THEME_TOKENS);
@@ -66,11 +72,11 @@ export function useFrameHost(options: FrameHostOptions) {
     const known = size !== undefined && size.width > 0 && size.height > 0;
     created = new FrameHost({
       token: connection.token,
-      start: { ...start, theme: theme() },
+      start: { ...start, locale: context.locale, appKeys: context.appKeys, theme: theme() },
       readsFiles,
       ...(known ? { renditionFrame: size } : {}),
       prefetchSettings: settings,
-      calls: latest.current.calls,
+      calls,
       post: (message) => {
         connection.post(message);
         if (message.type === "init") {
@@ -82,18 +88,25 @@ export function useFrameHost(options: FrameHostOptions) {
       onFocusLeave: () => latest.current.onFocusLeave(),
     });
     host.current = { host: created, theme };
+    told.current = JSON.stringify(context);
     return () => {
       clearTimeout(silent);
       connection.close();
       host.current = null;
     };
-  }, [frame, platform, startKey, readsFiles, renditions, settings]);
+  }, [frame, platform]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the theme key says when the computed values changed.
   useEffect(() => {
     const current = host.current;
     current?.host.theme(current.theme());
   }, [options.themeKey]);
+
+  useEffect(() => {
+    if (told.current === contextKey) return;
+    told.current = contextKey;
+    host.current?.host.contextChanged(latest.current.context);
+  }, [contextKey]);
 
   /** Tells the page it has the focus now (the frame element got it, m6-accessibility item 14). */
   const focusEntered = useCallback(() => host.current?.host.focusEntered(), []);

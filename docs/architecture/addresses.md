@@ -19,10 +19,15 @@ folder changes of all tabs.
   undone or redone. Back entries removed while still the newest are gone back over; older ones
   stay and are skipped in the direction of travel. While a move the app started is under way,
   changes wait in a queue.
+- A tab whose kind says so (`TabKind.leaveCommand`: a viewer) is left by Back. `NavigationController` keeps one back entry for
+  that, for whichever such tab is active: set when the user activates one, taken away when another tab is shown. After a reload the
+  entry the browser still holds is taken over. Neither a start nor a Back press sets one, so Back on a locked viewer
+  uses it up until the user activates a viewer again (`leave-entry.test.ts`).
 - `web-core/navigation/replay.ts`: `folderChanges` (a tab present before and after with another
   folder; switching, opening, closing and swapping change none) and `replayActions` (activate the
   tab, then its own `back`/`forward` when that holds the folder, else `navigate`; a closed tab or
-  an earlier load's change replays in the active tab; a locked tab opens a new tab).
+  an earlier load's change replays in the active tab; a locked tab, and one that
+  lists no folder, shows the tab of its panel that has the folder already, else opens a new one).
 - `web-core/navigation/navigation-controller.ts`: `NavigationController` connects the timeline to
   the `NavigationHistory` port and the workspace store: records folder changes (not its own
   replays), keeps the address on the active folder (`replace`), opens the loaded address's folder

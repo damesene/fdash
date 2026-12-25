@@ -99,10 +99,9 @@ function setup() {
       },
       viewers: {
         count: () => viewerCount,
+        hasOther: () => viewerCount > 1,
         view: ({ name }) => void viewed.push(name),
         chooseViewer: ({ name }) => void asked.push(name),
-        shown: () => null,
-        close: () => undefined,
       },
       downloadFile: (path) => void downloaded.push(path),
       refresh: async (panel) => {

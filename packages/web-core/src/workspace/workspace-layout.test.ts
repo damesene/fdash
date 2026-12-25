@@ -147,8 +147,9 @@ describe("the stored workspace", () => {
       { ...stored, panels: [{ tabs: [unknown, ...left.tabs], activeTab: 0 }, right] },
       ids(),
     );
-    expect(restored?.workspace.panels[0].tabs).toHaveLength(left.tabs.length);
-    expect(restored?.workspace.panels[0].activeTabId).toBe("t1");
+    const panel = restored?.workspace.panels[0];
+    expect(panel?.tabs).toHaveLength(left.tabs.length);
+    expect(panel?.activeTabId).toBe(panel?.tabs[0]?.id);
   });
 
   it("mends damaged parts: bad tabs are dropped, empty panels show the roots, fields take defaults", () => {

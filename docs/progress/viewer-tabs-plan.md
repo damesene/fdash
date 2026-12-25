@@ -1,6 +1,6 @@
 # Viewers as tabs: plan
 
-Plan, 2026-12-25, for ADR-0038 (tab kinds, a frame layer, detachable windows). Steps 1 to 4 are built. The work
+Plan, 2026-12-25, for ADR-0038 (tab kinds, a frame layer, detachable windows). Steps 1 to 5 are built. The work
 is on branch `feat/viewer-tabs` and is not part of release 0.9.0. File names are those of commit `2b3a9293`. The code
 was read, nothing was run. What could not be known from reading is marked **(unverified)**.
 
@@ -295,7 +295,8 @@ export function keepFrames(
 - **Not a modal dialog any more.** A modal dialog makes everything outside it unreachable, the layer included. The full
   window viewer becomes a region named after the file; the shell under it is `inert`. It is used again in step 5.
 - The layer lies under menus and dialogs.
-- Files dropped on the region are refused: the drop zones ask for the element under the pointer, which is no panel (e2e).
+- Files dropped on the viewer's header are refused: the drop zones ask for the element under the pointer, which is no list
+  (e2e). A drop on the page itself goes to the page's own document, which fdash does not see, until step 9.
 - **The layer is a sibling of the layout**, not inside it. A change from the dual to the single layout replaces the whole
   composition; the iframe must stay the same object. A component test proves it.
 - **A hidden frame keeps its last rectangle** and is only hidden. A size of zero would make pages lay out again, lose their
@@ -370,6 +371,32 @@ reload, a tab set without viewers, F8 in a viewer does nothing, phone paging pas
 
 **Docs.** `docs/architecture/{layouts,plugin-pages,stored-state,accessibility}.md`, `docs/testing.md`; the wording for the
 brief is in section 6.
+
+**As built** (where it differs from the above):
+
+- **Icon and name.** A manifest has no icon for a viewer, so the tab has a file icon. The name is the last part of the
+  path, so `ViewerData` holds the path alone and nothing can disagree.
+- **Two entries of a kind** in web-core: `index.ts` (the model) and `commands.ts` (its commands), as commands import the
+  model of all kinds and one entry would be a circle.
+- **`viewer.fullWindow` and `viewer.inPanel`** are two commands instead of one with two names: a button always says
+  what it does, without a when key.
+- **Back** is as in 3.3, one entry kept by `NavigationController`. **Back to a folder** that was left in a viewer's or a
+  locked tab shows the tab of the same panel that has this folder already; a new tab is opened only without one.
+- **The jobs panel** is portalled beside the `inert` layout, so it is not drawn while a viewer covers the window and is back,
+  pinned or not, afterwards (`CoveredArea` in ui-kit, for every floating panel). The jobs key shows the layout again
+  with the panel.
+- **A dialog in front.** Everything portalled comes after the frame layer in the document, so a dialog opened while the
+  content probe runs stays in front and keeps the focus (e2e).
+- **The frame is named** "hello.txt, Text viewer" and follows the page to another file.
+- **3.6 in part.** The page itself says that its file cannot be read, with Retry. A message of fdash with Show folder is
+  not built.
+- **`check:module-removal`** did not learn kinds: viewers are core (ADR-0031), so removing them is no case to prove.
+- **A list loads again when its viewer is left**, as it does whenever a tab is shown again: nobody watches a folder that
+  is not on screen.
+- **A filter's field** no longer takes the focus when it is drawn again; the list has it after a viewer (`focusTaken`).
+- **Hidden frames** stay at 4 and 1. Measured once in headless Chromium on Windows, private memory of the renderer: 73 MB
+  with a list, then 20 MB more for each of two texts (one of 566 KB) and 12 MB for each of two photos, all left hidden. Not
+  measured: pdf, a phone, processor time of hidden pages.
 
 This is the largest step. If it grows past its size, the phone page is split off: until then the phone uses the full
 window form from step 4.
@@ -547,7 +574,8 @@ largest for pdf **(unverified)**.
   Back, with X, or by the tab strip. The alternative, that the SDK hands swipes over, needs a rule which of the two wins.
   Not now.
 - The path row and the action bar are hidden, so the page is almost as large as today. Full window is not offered.
-- Pull to refresh and the drawer's edge swipe do not work over the page. The drawer opens from its button.
+- Pull to refresh and the drawer's edge swipe do not work over the page. The drawer opens from its button
+  in a folder's path row, so after leaving the viewer (a keyboard opens it with Alt+B from the viewer's header).
 
 ### 3.12 Focus and screen readers
 

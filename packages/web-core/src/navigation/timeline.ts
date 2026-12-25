@@ -6,6 +6,10 @@
  * and are used first, so Back closes them before it changes folders. Switching tabs or panels only
  * changes the current entry's address.
  *
+ * One back entry has a fixed id ({@link LEAVE_ENTRY}): the active tab's, when Back leaves such a tab (a
+ * viewer). There is at most one. A folder change of another tab goes under it, and after a reload it
+ * is found again.
+ *
  * The browser reports a move only after it happened (`popstate`) and only with the entry it
  * landed on, so each entry stores its position (`index`) and the change it stands for; moves the
  * app starts itself (removing a back entry, skipping one no longer wanted) are counted as
@@ -15,6 +19,9 @@
 import { sameLocation, type TabLocation } from "../workspace/workspace-state.ts";
 import { addressOf } from "./folder-address.ts";
 import { decodeHistoryEntry, type FolderNavigation, type HistoryEntry } from "./history-entry.ts";
+
+/** The id of the back entry that leaves the active tab; the same in every page load. */
+export const LEAVE_ENTRY = "leave";
 
 interface BackEntryRecord {
   readonly id: string;
@@ -99,7 +106,8 @@ export function showFolder(state: TimelineState, shown: TabLocation): TimelineSt
 /**
  * A tab changed its folder (not by Back or Forward): a new entry, after which the active tab shows
  * `shown`. Back entries still wanted end here: a folder change leaves selection mode and closes
- * the dialog it came from; the newest one's entry is reused, so none stays behind.
+ * the dialog it came from; the newest one's entry is reused, so none stays behind. Only
+ * {@link LEAVE_ENTRY} is added again on top: the shown tab is still the one Back leaves.
  */
 export function recordNavigation(
   state: TimelineState,
@@ -113,15 +121,27 @@ export function recordNavigation(
   const address = addressOf(shown);
   const navigations = new Map([...state.navigations].filter(([at]) => at < index));
   navigations.set(index, navigation);
-  return {
+  const changed: TimelineStep = {
     state: { ...state, current: index, last: index, entry, address, navigations, backEntries: [] },
     effects: [{ kind: reuse ? "replace" : "push", address, entry }],
   };
+  if (!state.backEntries.some((record) => record.id === LEAVE_ENTRY)) return changed;
+  const held = pushBackEntry(changed.state, LEAVE_ENTRY);
+  return { state: held.state, effects: [...changed.effects, ...held.effects] };
 }
 
-/** Adds a back entry `id` on top: Back then uses it instead of changing folders. */
+/**
+ * Adds a back entry `id` on top: Back then uses it instead of changing folders. One that is there
+ * already stays, and one the browser still shows from before a reload is taken over; neither adds
+ * a second entry.
+ */
 export function pushBackEntry(state: TimelineState, id: string): TimelineStep {
   if (state.pending > 0) return queued(state, { kind: "pushBack", id });
+  if (state.backEntries.some((record) => record.id === id)) return { state, effects: [] };
+  if (state.entry.backEntry === id) {
+    const backEntries = [...state.backEntries, { id, index: state.current }];
+    return { state: { ...state, backEntries }, effects: [] };
+  }
   const index = state.current + 1;
   const entry: HistoryEntry = {
     index,
@@ -207,8 +227,10 @@ export function popped(
     backEntries,
     pending,
   };
+  // By its place too: a leave entry that a folder change went over has the id of the one in use.
   const unwanted =
-    entry.backEntry !== undefined && !backEntries.some((record) => record.id === entry.backEntry);
+    entry.backEntry !== undefined &&
+    !backEntries.some((record) => record.id === entry.backEntry && record.index === to);
   if (unwanted && to !== from) {
     // Forward onto the newest entry turns back instead. Forward past an end of unknown length
     // may move nowhere and report nothing, so only moves known to happen are counted.

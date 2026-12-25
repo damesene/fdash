@@ -7,6 +7,7 @@ import { JOB_COMMANDS, type JobsContext } from "../jobs/job-commands.ts";
 import { DISCARD_JOB_COMMAND, START_JOB_COMMAND } from "../jobs/start-job.ts";
 import { VIEWER_COMMANDS, type ViewerCommandContext } from "../plugins/viewer-commands.ts";
 import { STATUS_COMMANDS, type StatusCommandContext } from "../status/status-commands.ts";
+import { VIEWER_TAB_COMMANDS } from "../tab-kinds/viewer/commands.ts";
 import { BROWSE_COMMANDS } from "./browse-commands.ts";
 import type { Command } from "./command-registry.ts";
 import { FILE_COMMANDS } from "./file-commands.ts";
@@ -32,4 +33,5 @@ export const CORE_COMMANDS: readonly Command<CoreCommandContext>[] = [
   ...SHELL_COMMANDS,
   ...STATUS_COMMANDS,
   ...VIEWER_COMMANDS,
+  ...VIEWER_TAB_COMMANDS,
 ];

@@ -1,6 +1,7 @@
 import { type EntryDto, formatPathText, type RootDto } from "@fdash-app/contracts";
 import {
   activeTab,
+  allTabs,
   type CoreClient,
   entryRows,
   type FolderData,
@@ -16,7 +17,7 @@ import {
   withParentRow,
 } from "@fdash-app/web-core";
 import { useQuery } from "@tanstack/react-query";
-import { type RefObject, useMemo, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
 import { CoreCallError, callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 
@@ -181,6 +182,8 @@ export function usePanelViews(
 ): {
   readonly views: readonly [PanelView, PanelView];
   readonly rowsRef: RefObject<readonly [readonly Row[], readonly Row[]]>;
+  /** The rows a tab listed when it was last shown; `undefined` when it was not shown yet. */
+  readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
 } {
   const tabs = [activeTab(workspace, 0), activeTab(workspace, 1)] as const;
   const views = [
@@ -189,5 +192,17 @@ export function usePanelViews(
   ] as const;
   const rowsRef = useRef<readonly [readonly Row[], readonly Row[]]>([views[0].rows, views[1].rows]);
   rowsRef.current = [views[0].rows, views[1].rows];
-  return { views, rowsRef };
+  const lastRows = useRef<ReadonlyMap<string, readonly Row[]>>(new Map());
+  const first = views[0].rows;
+  const second = views[1].rows;
+  // After the render, so a tab that stopped listing (a viewer shows over it) keeps what it had.
+  useEffect(() => {
+    const open = new Set(allTabs(workspace).map((tab) => tab.id));
+    const next = new Map([...lastRows.current].filter(([tabId]) => open.has(tabId)));
+    for (const [panel, rows] of [first, second].entries())
+      next.set(activeTab(workspace, panel === 0 ? 0 : 1).id, rows);
+    lastRows.current = next;
+  }, [workspace, first, second]);
+  const rowsOfTab = useCallback((tabId: string) => lastRows.current.get(tabId), []);
+  return { views, rowsRef, rowsOfTab };
 }

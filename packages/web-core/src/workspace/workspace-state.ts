@@ -13,7 +13,7 @@ import {
   type TabDefaults,
 } from "../tab-kinds/folder/index.ts";
 import type { KindTab } from "../tab-kinds/tab-kind.ts";
-import { folderOf } from "../tab-kinds/tab-questions.ts";
+import { folderOf, openerOf } from "../tab-kinds/tab-questions.ts";
 import type { EntryNameDto, TabLocation } from "./tab-location.ts";
 
 export {
@@ -93,8 +93,13 @@ export type WorkspaceAction =
       /** Opens the tab behind the others: the active panel and its active tab stay as they are. */
       readonly background?: boolean;
     }
+  /** Opens a tab of any kind at `slot`, shown, its panel the active one. */
+  | { readonly type: "addTab"; readonly id: string; readonly kind: KindTab; readonly slot: TabSlot }
+  /** Gives a tab other data of its kind (a viewer's page shows another file). */
+  | { readonly type: "setTabKind"; readonly tabId: string; readonly kind: KindTab }
   /**
-   * Closes an unlocked tab. A panel's last tab closes only with `replacement`, which then becomes
+   * Closes an unlocked tab. The tab it was opened from is shown when it is still there, else its
+   * neighbour. A panel's last tab closes only with `replacement`, which then becomes
    * the panel's one tab; without it the last tab stays.
    */
   | { readonly type: "closeTab"; readonly tabId: string; readonly replacement?: ReplacementTab }
@@ -233,6 +238,15 @@ export function replacedPanel(
   if (replacement === undefined || panelOf(state, replacement.id) !== undefined) return null;
   const tab = createTab(replacement.id, replacement.location, replacement.defaults);
   return { ...panel, tabs: [tab], activeTabId: tab.id };
+}
+
+/**
+ * The tab a panel shows once `gone`, which was at `index`, left `rest`: the one it was opened from,
+ * else the one to its right, else the last.
+ */
+export function successorIn(rest: readonly TabState[], index: number, gone: TabState): TabState | undefined {
+  const opener = openerOf(gone);
+  return rest.find((tab) => tab.id === opener) ?? rest[Math.min(index, rest.length - 1)];
 }
 
 /** The panel holding `tabId`, or `undefined`. */

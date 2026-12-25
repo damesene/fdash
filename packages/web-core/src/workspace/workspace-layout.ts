@@ -7,6 +7,7 @@
  */
 import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
 import { decodeTabDefaults } from "../tab-kinds/folder/index.ts";
+import type { DecodeContext, TabPlace } from "../tab-kinds/tab-kind.ts";
 import { decodeKind, encodeKind, type StoredKind } from "../tab-kinds/tab-questions.ts";
 import { isRecord } from "./is-record.ts";
 import {
@@ -14,6 +15,7 @@ import {
   DEFAULT_TAB_DEFAULTS,
   type PanelIndex,
   type PanelState,
+  panelOf,
   type TabDefaults,
   type TabState,
   type WorkspaceState,
@@ -59,12 +61,17 @@ export function encodeWorkspaceLayout(
   state: WorkspaceState,
   tabDefaults: TabDefaults,
 ): StoredWorkspaceLayout {
+  const placeOf = (tabId: string): TabPlace | null => {
+    const panel = panelOf(state, tabId);
+    if (panel === undefined) return null;
+    return { panel, index: state.panels[panel].tabs.findIndex((tab) => tab.id === tabId) };
+  };
   const panel = (index: PanelIndex): StoredPanel => {
     // Every tab: the reducer keeps a panel within `MAX_TABS_PER_PANEL` (`canOpenTab`).
     const { tabs, activeTabId } = state.panels[index];
     const active = tabs.findIndex((tab) => tab.id === activeTabId);
     return {
-      tabs: tabs.map((tab) => ({ ...encodeKind(tab), locked: tab.locked })),
+      tabs: tabs.map((tab) => ({ ...encodeKind(tab, placeOf), locked: tab.locked })),
       activeTab: Math.max(active, 0),
     };
   };
@@ -118,12 +125,20 @@ export function restoreWorkspace(
   const layout = migrateWorkspaceLayout(stored);
   if (layout === undefined || !Array.isArray(layout.panels)) return undefined;
   const tabDefaults = decodeTabDefaults(layout.tabDefaults, DEFAULT_TAB_DEFAULTS);
+  const storedPanels = layout.panels as unknown[];
+  // Every stored tab has its id first, as a tab may name another by its place.
+  const storedTabs = ([0, 1] as const).map((index) => {
+    const raw = storedPanels[index];
+    const tabs = isRecord(raw) && Array.isArray(raw.tabs) ? (raw.tabs as unknown[]) : [];
+    return tabs.slice(0, MAX_TABS_PER_PANEL).map((tab) => ({ raw: tab, id: ids.newTabId() }));
+  });
+  const context: DecodeContext = {
+    defaults: tabDefaults,
+    tabAt: (place) => storedTabs[place.panel]?.[place.index]?.id,
+  };
   const panel = (index: PanelIndex): PanelState => {
-    const raw: unknown = (layout.panels as unknown[])[index];
-    const rawTabs = isRecord(raw) && Array.isArray(raw.tabs) ? (raw.tabs as unknown[]) : [];
-    const entries = rawTabs
-      .slice(0, MAX_TABS_PER_PANEL)
-      .map((tab) => decodeTab(tab, tabDefaults, ids.newTabId));
+    const raw = storedPanels[index];
+    const entries = (storedTabs[index] ?? []).map((tab) => decodeTab(tab.raw, tab.id, context));
     const tabs = entries.filter((tab) => tab !== undefined);
     const first = tabs[0] ?? createTab(ids.newTabId(), null, tabDefaults);
     // The active tab is counted among the stored tabs; when it could not be read the first is.
@@ -142,8 +157,8 @@ export function restoreWorkspace(
 }
 
 /** `undefined`: the tab cannot be read and is dropped. */
-function decodeTab(raw: unknown, defaults: TabDefaults, newTabId: () => string): TabState | undefined {
-  const kept = isRecord(raw) ? decodeKind(raw, defaults) : undefined;
+function decodeTab(raw: unknown, id: string, context: DecodeContext): TabState | undefined {
+  const kept = isRecord(raw) ? decodeKind(raw, context) : undefined;
   if (!isRecord(raw) || kept === undefined) return undefined;
-  return { id: newTabId(), ...kept, locked: raw.locked === true };
+  return { id, ...kept, locked: raw.locked === true };
 }

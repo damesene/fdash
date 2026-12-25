@@ -58,12 +58,15 @@ export function useNavigation(
   optionsRef.current = options;
   useEffect(
     () =>
-      navigation.start((reason) => {
-        const { t, store, setMessage } = optionsRef.current;
-        const { path, error } = reason as Unresolved;
-        const message = error === null ? t("panel.pathNotFolder", { path }) : errorText(t, error);
-        setMessage(store.getState().activePanel, message);
-      }),
+      navigation.start(
+        (reason) => {
+          const { t, store, setMessage } = optionsRef.current;
+          const { path, error } = reason as Unresolved;
+          const message = error === null ? t("panel.pathNotFolder", { path }) : errorText(t, error);
+          setMessage(store.getState().activePanel, message);
+        },
+        (commandId) => optionsRef.current.run(commandId),
+      ),
     [navigation],
   );
   useSelectionBack(navigation, options.backEndsSelection, options.run);

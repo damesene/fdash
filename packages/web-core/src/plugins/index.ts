@@ -28,10 +28,10 @@ export {
   type FileTypeViewer,
   fileTypesOverview,
 } from "./file-types-overview.ts";
+export type { FrameCallResult, FrameCalls } from "./frame-calls.ts";
 export {
   FRAME_THEME_TOKENS,
-  type FrameCallResult,
-  type FrameCalls,
+  type FrameContext,
   FrameHost,
   type FrameHostDeps,
   type FrameStart,
@@ -77,5 +77,11 @@ export {
   formFields,
 } from "./plugin-form.ts";
 export { reportCells, reportTsv } from "./report.ts";
-export { followShownFile, VIEWER_COMMANDS, type ViewerCommandContext } from "./viewer-commands.ts";
-export { type ViewerMatches, type ViewerOption, type ViewerQuery, viewersFor } from "./viewers.ts";
+export { VIEWER_COMMANDS, type ViewerCommandContext } from "./viewer-commands.ts";
+export {
+  type ViewerMatches,
+  type ViewerOption,
+  type ViewerQuery,
+  viewerById,
+  viewersFor,
+} from "./viewers.ts";

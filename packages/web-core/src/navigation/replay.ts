@@ -52,8 +52,9 @@ export function folderChanges(
  * active one and moves through its own history when that holds the folder, so Alt+Left and
  * Alt+Right stay in step with the browser's Back and Forward; otherwise it navigates there. A
  * change whose tab was closed, or that an earlier page load made, is replayed in the active tab.
- * A locked tab keeps its folder, and a tab that lists none has nothing to change: the folder opens in
- * a new tab of its panel, as for any navigation.
+ * A locked tab keeps its folder, and a tab that lists none has nothing to change: the tab of its panel
+ * that shows the folder already is activated, so pressing Back again and again piles up no tabs;
+ * without one the folder opens in a new tab there.
  */
 export function replayActions(
   workspace: WorkspaceState,
@@ -72,10 +73,11 @@ export function replayActions(
   const tab = ownPanel === undefined ? activeTab(workspace) : findTab(workspace, navigation.tabId);
   if (tab === undefined) return [];
   const activate: WorkspaceAction[] = ownPanel === undefined ? [] : [{ type: "activateTab", tabId: tab.id }];
-  return [...activate, ...moveTab(tab, panel, target, leaving, context)];
+  return [...activate, ...moveTab(workspace, tab, panel, target, leaving, context)];
 }
 
 function moveTab(
+  workspace: WorkspaceState,
   tab: TabState,
   panel: PanelIndex,
   target: TabLocation,
@@ -86,6 +88,11 @@ function moveTab(
   if (folder !== undefined && sameLocation(folder.location, target)) return [];
   const cursor = cursorFor(leaving, target);
   if (tab.locked || folder === undefined) {
+    const showing = workspace.panels[panel].tabs.find((other) => {
+      const shown = shownFolder(other);
+      return shown !== undefined && sameLocation(shown, target);
+    });
+    if (showing !== undefined) return [{ type: "activateTab", tabId: showing.id }];
     const defaults = folder === undefined ? tabDefaults : viewOptions(folder);
     return [{ type: "openTab", panel, id: newTabId(), location: target, defaults, cursor }];
   }

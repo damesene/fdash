@@ -3,7 +3,7 @@
 
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema, TaggedOption, TextCheck};
 use fdash_json::{Json, Record, WireText};
-use super::{common, manifest_contributions, rendition_routes};
+use super::{common, manifest_contributions, plugin_settings_dto, rendition_routes};
 
 pub const FRAME_CALL_CAPABILITIES: &[(&str, &str)] = &[
     ("viewer.showing", "frame.viewer.showing"),
@@ -195,6 +195,7 @@ pub static FRAME_TOKEN_SCHEMA: Schema = Schema::Text { format: None, checks: &[T
 pub enum HostToFrame {
     Init(HostToFrameInit),
     Theme(HostToFrameTheme),
+    ContextChanged(HostToFrameContextChanged),
     FileShow(HostToFrameFileShow),
     Event(HostToFrameEvent),
     RpcResult(HostToFrameRpcResult),
@@ -202,11 +203,12 @@ pub enum HostToFrame {
     FocusEnter,
 }
 
-wire_tagged!(HostToFrame = HOST_TO_FRAME_SCHEMA, "type", [FocusEnter: HostToFrameFocusEnter], [Init: [Literal::Text("init")], Theme: [Literal::Text("theme")], FileShow: [Literal::Text("file.show")], Event: [Literal::Text("event")], RpcResult: [Literal::Text("rpc.result")], RpcError: [Literal::Text("rpc.error")]]);
+wire_tagged!(HostToFrame = HOST_TO_FRAME_SCHEMA, "type", [FocusEnter: HostToFrameFocusEnter], [Init: [Literal::Text("init")], Theme: [Literal::Text("theme")], ContextChanged: [Literal::Text("context.changed")], FileShow: [Literal::Text("file.show")], Event: [Literal::Text("event")], RpcResult: [Literal::Text("rpc.result")], RpcError: [Literal::Text("rpc.error")]]);
 
 pub static HOST_TO_FRAME_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("init")], schema: &HOST_TO_FRAME_INIT_SCHEMA },
     TaggedOption { values: &[Literal::Text("theme")], schema: &HOST_TO_FRAME_THEME_SCHEMA },
+    TaggedOption { values: &[Literal::Text("context.changed")], schema: &HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("file.show")], schema: &HOST_TO_FRAME_FILE_SHOW_SCHEMA },
     TaggedOption { values: &[Literal::Text("event")], schema: &HOST_TO_FRAME_EVENT_SCHEMA },
     TaggedOption { values: &[Literal::Text("rpc.result")], schema: &HOST_TO_FRAME_RPC_RESULT_SCHEMA },
@@ -292,6 +294,26 @@ wire_object!(HostToFrameTheme = HOST_TO_FRAME_THEME_SCHEMA, ["type" = Literal::T
 pub static HOST_TO_FRAME_THEME_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("theme")]) },
     Field { name: "theme", required: true, schema: &FRAME_THEME_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostToFrameContextChanged {
+    pub locale: WireText,
+    pub app_keys: Vec<manifest_contributions::KeyChord>,
+    pub settings: Option<plugin_settings_dto::FormValuesDto>,
+}
+
+wire_object!(HostToFrameContextChanged = HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA, ["type" = Literal::Text("context.changed")], {
+    required locale "locale",
+    required app_keys "appKeys",
+    optional settings "settings",
+});
+
+pub static HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("context.changed")]) },
+    Field { name: "locale", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 2, message: None })] } },
+    Field { name: "appKeys", required: true, schema: &Schema::List { item: &manifest_contributions::KEY_CHORD_SCHEMA, checks: &[] } },
+    Field { name: "settings", required: false, schema: &plugin_settings_dto::FORM_VALUES_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

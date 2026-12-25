@@ -105,13 +105,16 @@
 ["FrameTokenSchema",false,null,[["","Invalid input: expected string, received boolean"]]]
 ["FrameTokenSchema","\u00000/\\😀 é\udcff 中中0 😀0 Z中\udc80\u00000/a中\udc80\udc80"]
 ["FrameTokenSchema","\udc80a0\\中😀\udcff aZé/ 0 \n\ud800/\udc80 \n0Z-é"]
-["HostToFrameSchema",{"result":false,"id":0,"type":"rpc.result"},{"type":"rpc.result","id":0,"result":false}]
-["HostToFrameSchema",{"type":"rpc.error","id":0,"error":{"code":"NOT_FOUND","message":"Z0 ","details":{}}}]
-["HostToFrameSchema",{"x-other":1e+300,"result":1.5,"id":0,"type":"rpc.result"},{"type":"rpc.result","id":0,"result":1.5}]
-["HostToFrameSchema",{"file":{"mimeType":" 0a--","size":-9007199254740992,"displayName":"","path":"😀"}},null,[["type","Invalid discriminator value. Expected 'init' | 'theme' | 'file.show' | 'event' | 'rpc.result' | 'rpc.error' | 'focus.enter'"]]]
-["HostToFrameSchema",{"type":"focus.enter"}]
-["HostToFrameSchema",{"file":{"size":1,"displayName":"/0","path":{"rootId":"3","segments":["  é﻿中﻿",{"bytes":"YWJj"}]}},"type":"file.show"},{"type":"file.show","file":{"path":{"rootId":"3","segments":["  é﻿中﻿",{"bytes":"YWJj"}]},"displayName":"/0","size":1}}]
-["HostToFrameSchema",{"file":{"mimeType":{},"size":2418,"displayName":"ZZ ","path":{"rootId":"😀","mount":{"source":{"segments":["0 a- ",[null],"aa/aa Z"],"rootId":"4-__3-_"},"providerId":"8-19rc-m07.b-409w----4"},"segments":["\\﻿Za\u0000",{"bytes":"Y==="}]}},"type":"file.show"},null,[["file.path.rootId","Invalid string: must match pattern /^[a-z0-9][a-z0-9_-]{0,31}$/"],["file.path.mount.source.segments.1","Invalid input"],["file.path.segments.1.bytes","Invalid base64-encoded string"],["file.mimeType","Invalid input: expected string, received object"]]]
+["HostToFrameSchema",{"payload":"","name":"selection.changed","type":"event"},{"type":"event","name":"selection.changed","payload":""}]
+["HostToFrameSchema",{"theme":{"--fd--29-i-p--2-":"0aa﻿\\","--fd--3--9n--":"Z  Z-"},"type":"theme"},{"type":"theme","theme":{"--fd--29-i-p--2-":"0aa﻿\\","--fd--3--9n--":"Z  Z-"}}]
+["HostToFrameSchema",{"type":"event","name":"selection.changed","payload":{},"another":1},{"type":"event","name":"selection.changed","payload":{}}]
+["HostToFrameSchema","\udc80",null,[["","Invalid input: expected object, received string"]]]
+["HostToFrameSchema",{"type":"context.changed","locale":"Z-","appKeys":["EzsOwnPro","EzsOwnPro",".\\J6d8lz"]}]
+["HostToFrameSchema",{"x":1},null,[["type","Invalid discriminator value. Expected 'init' | 'theme' | 'context.changed' | 'file.show' | 'event' | 'rpc.result' | 'rpc.error' | 'focus.enter'"]]]
+["HostToFrameSchema",{"payload":false,"name":"selection.changed","type":"event"},{"type":"event","name":"selection.changed","payload":false}]
+["HostToFrameSchema",{"file":{"size":761318267648,"displayName":"00/","path":{"segments":[{"bytes":"YR=="}],"mount":{"source":{"rootId":"g__72ou8---","segments":["\ud800é-é-","a﻿0Z"]},"providerId":"ll.9l-62w"},"rootId":"9i_ul-_3"}},"type":"file.show"},{"type":"file.show","file":{"path":{"rootId":"9i_ul-_3","mount":{"source":{"rootId":"g__72ou8---","segments":["\ud800é-é-","a﻿0Z"]},"providerId":"ll.9l-62w"},"segments":[{"bytes":"YR=="}]},"displayName":"00/","size":761318267648}}]
+["HostToFrameSchema",{"type":"rpc.error","id":0,"error":{"details":{" \u0000 ":9007199254740992},"message":"-a","code":"OUTSIDE_ROOT"}},{"type":"rpc.error","id":0,"error":{"code":"OUTSIDE_ROOT","message":"-a","details":{" \u0000 ":9007199254740992}}}]
+["HostToFrameSchema",{"error":{"code":"CYCLE","message":"\u0000/é\udcffa","details":{}},"id":12,"type":"rpc.error"},{"type":"rpc.error","id":12,"error":{"code":"CYCLE","message":"\u0000/é\udcffa","details":{}}}]
 ["HostToFrameSchema",1.5,null,[["","Invalid input: expected object, received number"]]]
 ["HostToFrameSchema",{"type":"rpc.error","id":0,"error":{"code":"DOWNLOAD_INTERRUPTED","message":"","details":{" ":[]}}}]
 ["HostToFrameSchema",{"type":"init","protocolVersion":2,"token":"Z 0/aaaZ  a0- 0/Z//a/Z","pluginId":"\n","slot":"sidePanel","theme":{"--fd---0--1bi":"a"},"locale":"\" é\u0000","appKeys":["Alt+Meta+~Hy","Ctrl+Alt+^~cVu"],"fileUrl":{"url":"ZZ-ZZ/","expiresInSeconds":3269},"rendition":{"edge":0,"pixelSize":{"width":2242,"height":0}},"capabilities":["aa \"/\u0000","Z/a-a0"]},null,[["rendition.edge","Too small: expected number to be >0"],["rendition.pixelSize.height","Too small: expected number to be >0"]]]
@@ -119,12 +122,9 @@
 ["HostToFrameSchema",[],null,[["","Invalid input: expected object, received array"]]]
 ["HostToFrameSchema",{"type":"rpc.result","id":56294618528,"result":"7"}]
 ["HostToFrameSchema",{"type":"rpc.result","id":12466,"result":"\udc80"}]
-["HostToFrameSchema",{"type":"theme","theme":{"--fd---g-f":"﻿- 中"}}]
-["HostToFrameSchema",0,null,[["","Invalid input: expected object, received number"]]]
-["HostToFrameSchema",{"type":"theme","theme":{"--fd--3--9n--":" aa0ZZ -0Z0--aZa// -/ 00-00Z/a0 0a00 ZZ0-Z-ZaaaZ/0-ZaaZaa/00 -/---/- - Z----/a-a 0  /00aZ--0Z/Z0Z0a-a -Z-//Za0-0-aa /0 -0Z0-a Z/--/ Z-/0  Z00-Z0  Z-Z /-0// a Z ZZ 000- 0Z/a/-0-aaZ0/0 Z0-Z-/ a/--Z/Z- a"}}]
-["HostToFrameSchema",{"capabilities":["a Z/ Z","﻿😀","é/\"\" "],"rendition":{"pixelSize":{"width":13637,"height":0},"edge":0},"file":{"path":{"segments":["\""],"mount":{"source":-9007199254740992,"providerId":"6-0-.noty"}},"displayName":"0Z/- /","mimeType":"0中Z\n/0"},"appKeys":[],"locale":"Z0","theme":{"--fd-ap":"0/ a"},"slot":"viewer","pluginId":"ZZ0/-a","token":"  0 aZ  /Za00//Z0/ /a-","protocolVersion":2,"type":"init"},null,[["file.path.rootId","Invalid input: expected string, received undefined"],["file.path.mount.source","Invalid input: expected object, received number"],["rendition.edge","Too small: expected number to be >0"],["rendition.pixelSize.height","Too small: expected number to be >0"]]]
-["HostToFrameSchema",{"file":{"path":false,"displayName":"00Z-0 ","size":0,"mimeType":"-0"},"type":"file.show"},null,[["file.path","Invalid input: expected object, received boolean"]]]
-["HostToFrameSchema",{"type":"rpc.result","id":0.5,"result":1e+300,"é\ud800":-1},null,[["id","Invalid input: expected int, received number"]]]
-["HostToFrameSchema",{"type":"theme","theme":{"--fd😀-name":"-Z-00","--fd--6-😀-v1rc9-p":false,"--fd----s--u-":"0"}},null,[["theme.--fd😀-name","Invalid key in record"],["theme.--fd--6-😀-v1rc9-p","Invalid key in record"]]]
-["HostToFrameSchema",{"type":"theme","theme":{"--fd-0-":"","--fd-name":"😀\udcff\\ é0ééaé中\n\"aaé0﻿\ud8000\\中 \\Z😀a\\中\udc80é﻿\\0Z\udc80\"\\\ud800 😀0\udcff中0\u0000\\a😀é\"é﻿/😀\"😀 \udcff\n😀\"😀éé/\udc80- 0😀\u0000é😀\n//中é﻿\né/😀é0\udc800éZ-Zé \udc80中\" a﻿ /a中\udc80\udc80é\né\udc80é\udcff\\\\中\\/\\ 0é-\ud800a Zéé0中0-\udcffé0éZ\u0000\udcff -\udc80-\\\n 😀\ud800é\u0000Z\udcff//é\u0000é﻿- /\u0000Z\udc80中 \u0000  \"\u0000é﻿/ZZé\ud800-\u0000中 😀\n 中0\udc80\udc80é-0é-﻿"}},null,[["theme.--fd-name","Too big: expected string to have <=200 characters"]]]
-["HostToFrameSchema",{"type":"file.show","file":{"path":1.5,"displayName":"/","size":114241399}},null,[["file.path","Invalid input: expected object, received number"]]]
+["HostToFrameSchema",{"type":"context.changed","locale":"/ZZ ","appKeys":["EzsOwnPro","Ctrl+Shift+6:\"xsQ"],"settings":0},null,[["settings","Invalid input: expected record, received number"]]]
+["HostToFrameSchema","😀",null,[["","Invalid input: expected object, received string"]]]
+["HostToFrameSchema",{"type":"event","name":"selection.changed","payload":{}}]
+["HostToFrameSchema",{"type":"context.changed","locale":"😀","appKeys":-9007199254740992},null,[["locale","Too small: expected string to have >=2 characters"],["appKeys","Invalid input: expected array, received number"]]]
+["HostToFrameSchema",{"settings":{"-Z-":"\\"},"appKeys":["EzsOwnPro"],"locale":"é\udcff中\u0000\né","type":"context.changed"},{"type":"context.changed","locale":"é\udcff中\u0000\né","appKeys":["EzsOwnPro"],"settings":{"-Z-":"\\"}}]
+["HostToFrameSchema",-1,null,[["","Invalid input: expected object, received number"]]]

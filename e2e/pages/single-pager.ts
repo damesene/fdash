@@ -140,6 +140,21 @@ export class SinglePager extends FileRows {
     await this.#swipe("left");
   }
 
+  /** Swipes the shown list to the left onto a page that is no list (a viewer's tab). */
+  async swipeLeftOntoViewer(): Promise<void> {
+    await this.expectSettled();
+    await this.swipeOver(this.#shownPage, "left");
+  }
+
+  /** A finger swipes over `target`; what comes of it is the test's to check. */
+  async swipeOver(target: Locator, direction: "left" | "right"): Promise<void> {
+    const [from, to] = direction === "left" ? [0.8, 0.15] : [0.2, 0.85];
+    await this.touch.swipe(
+      await this.touch.pointOf(target, from, 0.5),
+      await this.touch.pointOf(target, to, 0.5),
+    );
+  }
+
   /** Swipes the shown page to the right (towards the previous tab). */
   async swipeRight(): Promise<void> {
     await this.#swipe("right");

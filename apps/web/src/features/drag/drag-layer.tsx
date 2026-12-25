@@ -25,6 +25,7 @@ import {
 } from "@fdash-app/web-core";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFrameCover } from "../frames/frame-desk-context.ts";
 import type { PanelView } from "../panel/use-panel-view.ts";
 import { TabDragLayer, type TabDragLayerProps } from "../tab-drag/tab-drag-layer.tsx";
 import type { DragEnvironment, DroppedItems } from "./drag-environment.ts";
@@ -256,6 +257,8 @@ export function DragLayer(props: DragLayerProps) {
   const asked = props.question;
   const count = dragged?.items.length ?? 0;
   const mode = cancelled || outcome === null ? "refused" : dragImageMode(outcome);
+  // A page under the pointer would keep the drag's moves for itself.
+  useFrameCover(dragged === null ? null : "pointer");
   // A mouse drag shows the closed hand, or the copy cursor while a drop would copy (as a tab drag).
   useDragCursor(dragged?.pointer === "mouse" ? (mode === "copy" ? "copy" : "grabbing") : null);
   return (

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button.tsx";
@@ -19,6 +19,8 @@ function Harness() {
       </div>
       {open ? (
         <ViewerFrame
+          form="window"
+          active
           title="notes.txt"
           closeLabel="Close viewer"
           onClose={() => setOpen(false)}
@@ -54,22 +56,54 @@ describe("ViewerFrame", () => {
       );
   });
 
-  it("gives the focus back to where it was once it is closed", async () => {
-    render(<Harness />);
-    const opener = screen.getByRole("button", { name: "View" });
-    opener.focus();
-    fireEvent.click(opener);
-    const close = screen.getByRole("button", { name: "Close viewer" });
-    close.focus();
-    fireEvent.click(close);
-    expect(screen.queryByRole("region")).toBeNull();
-    await waitFor(() => expect(opener.ownerDocument.activeElement).toBe(opener));
+  it("is an ordinary row in a panel, tinted while the panel is the active one", () => {
+    const header = (active: boolean) => {
+      render(
+        <ViewerFrame form="panel" active={active} title="a" closeLabel="Close" onClose={() => undefined}>
+          {null}
+        </ViewerFrame>,
+      );
+      const classes = screen.getByRole("banner").getAttribute("class") ?? "";
+      cleanup();
+      return classes;
+    };
+    expect(header(true)).not.toContain("app-region");
+    expect(header(true)).toContain("bg-pathbar-active-bg");
+    expect(header(false)).toContain("bg-pathbar-bg");
+  });
+
+  it("tells when the focus left it, not when it moves inside", () => {
+    const onBlur = vi.fn();
+    render(
+      <>
+        <ViewerFrame
+          form="panel"
+          active
+          title="a"
+          closeLabel="Close"
+          onClose={() => undefined}
+          onBlur={onBlur}
+          tools={<Button>Tool</Button>}
+        >
+          {null}
+        </ViewerFrame>
+        <Button>Elsewhere</Button>
+      </>,
+    );
+    const focus = (name: string) => act(() => screen.getByRole("button", { name }).focus());
+    focus("Tool");
+    focus("Close");
+    expect(onBlur).not.toHaveBeenCalled();
+    focus("Elsewhere");
+    expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
   it("offers Retry while its page did not start", () => {
     const onRetry = vi.fn();
     render(
       <ViewerFrame
+        form="panel"
+        active
         title="notes.txt"
         closeLabel="Close viewer"
         onClose={() => undefined}
@@ -106,5 +140,17 @@ describe("PluginFrame", () => {
     expect(screen.getByTestId("viewer-page")).toBe(element);
     expect(element.getAttribute("style")).toBe(style);
     expect(element.hasAttribute("inert")).toBe(true);
+  });
+
+  it("hands the focus on when Tab leaves the page on either side, and is no Tab stop before", () => {
+    const onTabOut = vi.fn();
+    render(<PluginFrame src="about:blank" label="a" rect={rect} hidden={false} onTabOut={onTabOut} />);
+    const page = screen.getByTestId("viewer-page");
+    const guards = screen.getAllByRole("generic").filter((element) => element.tagName === "SPAN");
+    expect(guards.map((guard) => guard.tabIndex)).toEqual([-1, -1]);
+    act(() => page.focus());
+    expect(guards.map((guard) => guard.tabIndex)).toEqual([0, 0]);
+    for (const guard of guards) act(() => guard.focus());
+    expect(onTabOut).toHaveBeenCalledTimes(2);
   });
 });

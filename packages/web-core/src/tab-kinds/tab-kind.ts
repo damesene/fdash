@@ -26,18 +26,29 @@ export interface TabNames {
 }
 
 /** What a tab's icon shows, by meaning; the UI maps it to a drawing. */
-export type TabIcon = "roots" | "folder";
+export type TabIcon = "roots" | "folder" | "file";
+
+/** Where a tab is in the stored workspace: ids are new after a reload. */
+export interface TabPlace {
+  readonly panel: number;
+  readonly index: number;
+}
+
+/** What a kind reads its data back with. */
+export interface DecodeContext {
+  /** The view options tabs followed when they were stored. */
+  readonly defaults: TabDefaults;
+  /** The id a stored tab has now. */
+  readonly tabAt: (place: TabPlace) => string | undefined;
+}
 
 /** How a kind's data is stored with the workspace, versioned by the kind itself. */
 export interface TabDataCodec<Data> {
   readonly version: number;
-  /** Plain JSON; may leave out what matters only while the app runs. */
-  encode(data: Data): unknown;
-  /**
-   * The data stored by `version`; `undefined` when it cannot be used, and the tab is dropped.
-   * `defaults`: the view options tabs followed when they were stored.
-   */
-  decode(version: unknown, value: unknown, defaults: TabDefaults): Data | undefined;
+  /** Plain JSON; may leave out what matters only while the app runs. A tab it names is stored by its place. */
+  encode(data: Data, placeOf: (tabId: string) => TabPlace | null): unknown;
+  /** The data stored by `version`; `undefined` when it cannot be used, and the tab is dropped. */
+  decode(version: unknown, value: unknown, context: DecodeContext): Data | undefined;
 }
 
 /**
@@ -60,6 +71,18 @@ export interface TabKind<Data> {
   folder(data: Data): TabLocation;
   /** The paths the tab shows: archives they lie in stay open (`mounts.inUse`). */
   openPaths(data: Data): readonly VfsPathDto[];
+  /** The id of the tab it was opened from, shown again when it goes; that tab may be gone. */
+  opener(data: Data): string | null;
+  /**
+   * The keys that mean something else while a tab of the kind is active: chord to command id.
+   * `chordsOf`: the user's keys of a command.
+   */
+  keys(chordsOf: (commandId: string) => readonly string[]): ReadonlyMap<string, string>;
+  /**
+   * The command that leaves the tab: Escape runs it, and Back before it changes folders. `null`: Back
+   * does not leave tabs of this kind.
+   */
+  readonly leaveCommand: string | null;
   /** What a copy of the tab in the other panel starts with. */
   copy(data: Data): Data;
 }

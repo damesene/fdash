@@ -7,9 +7,10 @@ import {
   pages,
   type WorkspaceState,
 } from "@fdash-app/web-core";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
+import { useFrameCover } from "../../../features/frames/frame-desk-context.ts";
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
 import type { ListGestureListener, ListOverlayProps } from "../../../modules/index.ts";
 import { PAGE, type PagesModel, type PathRowProps } from "../../../tab-kinds/tab-content.ts";
@@ -57,6 +58,9 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
   const shownList = useRef<HTMLDivElement | null>(null);
   // A swipe pages only while no items are dragged.
   const { dragging } = useDropState();
+  // A plugin's page lies beside the pager and cannot glide with it: its place shows the file meanwhile.
+  const [moving, setMoving] = useState(false);
+  useFrameCover(moving ? "hidden" : null);
 
   const all = pages(workspace);
   const current = currentPageIndex(workspace);
@@ -120,6 +124,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
             onEnd: props.listGesture.end,
           }}
           onSnap={props.onSnap}
+          onMoving={setMoving}
           drawer={props.drawer}
         />
       </div>

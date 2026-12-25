@@ -7,8 +7,8 @@ import { useTranslation } from "react-i18next";
 import type { ShownReport } from "../features/plugins/use-plugins.ts";
 import type { useShellContext } from "../features/shell/use-shell-context.ts";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
+import { OpenWithDialog } from "./open-with-dialog.tsx";
 import { PluginFormDialog } from "./plugin-form-dialog.tsx";
-import { ViewerOverlay } from "./viewer-overlay.tsx";
 
 /** One operation of a plan in words, paths in their text form. */
 function operationText(t: TFunction, operation: PlanDto["operations"][number]): string {
@@ -162,28 +162,27 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
 }
 
 export interface PluginDialogsProps {
-  readonly shell: Pick<
-    ReturnType<typeof useShellContext>,
-    "plugins" | "viewers" | "registry" | "context" | "run"
-  >;
+  readonly shell: Pick<ReturnType<typeof useShellContext>, "plugins" | "viewers">;
   readonly platform: Pick<Platform, "copyText">;
   readonly onNotice: PostMessage;
 }
 
 /**
- * What plugins show: the header of an open viewer (its page is in the `FrameLayer`) and the "Open with…" question, and above them the plan preview
- * or the report dialog of plugin commands and tasks (at most one of those is open).
+ * What plugins ask and tell: the "Open with…" question, and above it the form, the plan preview or
+ * the report of plugin commands and tasks (of the last two at most one is open).
  */
 export function PluginDialogs({ shell, platform, onNotice }: PluginDialogsProps) {
-  const { plugins } = shell;
-  const context = shell.context();
+  const { plugins, viewers } = shell;
   return (
     <>
-      <ViewerOverlay
-        viewers={shell.viewers}
-        run={shell.run}
-        isEnabled={(commandId) => shell.registry.isEnabled(commandId, context)}
-      />
+      {viewers.question === null ? null : (
+        <OpenWithDialog
+          question={viewers.question}
+          onChoose={viewers.choose}
+          onDownload={viewers.download}
+          onClose={viewers.dismissQuestion}
+        />
+      )}
       {plugins.form !== null ? (
         <PluginFormDialog
           key={plugins.form.form.id}

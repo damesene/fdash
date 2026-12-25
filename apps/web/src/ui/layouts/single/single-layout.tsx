@@ -2,6 +2,7 @@ import type { VfsPathDto } from "@fdash-app/contracts";
 import { activeFolder, activeTab, canSwipeTabs, inSelectionMode, snapToPage } from "@fdash-app/web-core";
 import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { contentOf } from "../../../tab-kinds/tab-contents.ts";
 import { PlacesView } from "../../places-view.tsx";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
@@ -93,7 +94,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
             />
           </JobsPanel>
           {model.panelFooter(active, activeTab(workspace).id)}
-          <PhoneActionBar {...bar} />
+          {contentOf(activeTab(workspace)).actionBar ? <PhoneActionBar {...bar} /> : null}
         </>
       }
     >

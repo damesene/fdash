@@ -92,8 +92,9 @@ export function Drawer({ label, open, drag, settleMs, onClose, panelRef, content
   const progress = width > 0 ? shown / width : atRest ? 1 : 0;
 
   return (
+    // Not `isolate`: the scrim and the drawer lie over a plugin's page, which is beside the layout.
     <div
-      className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
       style={{ "--drawer-shift": shift, "--drawer-shown": progress, "--drawer-settle": `${settle}ms` }}
     >
       <div inert={open} className="isolate flex min-h-0 min-w-0 flex-1 flex-col *:shrink-0">

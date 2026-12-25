@@ -1,37 +1,34 @@
-import { formatSegmentDisplay, type PluginDto, type VfsPathDto } from "@fdash-app/contracts";
+import type { PluginDto, VfsPathDto } from "@fdash-app/contracts";
 import {
+  activeTab,
   fileTypeTable,
   hasContentRules,
   type InputMode,
+  openViewer,
+  switchViewer,
+  type TabMoveNote,
   type ViewedFile,
   type ViewerControls,
   type ViewerMatches,
   type ViewerOption,
+  viewerById,
   viewersFor,
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useContentTypes } from "../plugins/use-content-types.ts";
 import { useSettings } from "../settings/use-settings.ts";
-import type { PostMessage } from "../shell/use-status-messages.ts";
-
-/**
- * The viewer that is open: the file it was opened on (its page stays loaded for it), the file it
- * shows now (another of the folder once the page reported one, OQ-12) and how many viewers open it.
- */
-export interface OpenViewer {
-  readonly path: VfsPathDto;
-  readonly name: string;
-  readonly viewer: ViewerOption;
-  readonly count: number;
-  readonly showing: { readonly path: VfsPathDto; readonly name: string };
-}
+import type { WorkspaceStore } from "../workspace/workspace-store.ts";
+import type { ViewerWindow } from "./use-viewer-window.ts";
 
 /** The "Open with…" question: every viewer that opens the file, the default first (maybe none). */
 export interface ViewerQuestion {
   readonly path: VfsPathDto;
   readonly name: string;
   readonly matches: ViewerMatches;
+  /** The viewer's tab the choice replaces; else it opens a tab, from the tab `opener`. */
+  readonly tabId?: string;
+  readonly opener: string;
 }
 
 export interface ViewerDeps {
@@ -41,21 +38,22 @@ export interface ViewerDeps {
   readonly saveDefaultViewers: (defaultViewers: Readonly<Record<string, string>>, done: string) => void;
   /** Downloads a file ("Download" in "Open with…"). */
   readonly download: (path: VfsPathDto) => void;
-  /** The open viewer shows another file of its folder now (web-core `followShownFile`). */
-  readonly onShowing: (path: VfsPathDto) => void;
-  readonly setNotice: PostMessage;
+  readonly store: WorkspaceStore;
+  /** Tells the user that a panel is full. */
+  readonly noteTabMove: (note: TabMoveNote) => void;
+  readonly viewerWindow: Pick<ViewerWindow, "control" | "opened">;
 }
 
 /**
  * The viewers of plugins (brief 8.7, owner decision 2026-12-21): which open a file (web-core
- * `viewersFor`, with the user's "Always use" choices from the settings), the open one and the
- * "Open with…" question. Commands reach it through `ViewerControls`. Opening a file asks the
+ * `viewersFor`, with the user's "Always use" choices from the settings), opening it in a
+ * tab (web-core `openViewer`) and the "Open with…" question. Commands reach it through `ViewerControls`. Opening a file asks the
  * content probe first (ADR-0034, `open` look, cached per file revision), so a file whose content
  * tells another type than its name opens in that type's viewer; counting viewers (whether View is
  * offered) uses what is known of the type already.
  */
 export function useViewers(deps: ViewerDeps) {
-  const { t, plugins, input, saveDefaultViewers, download, onShowing } = deps;
+  const { t, plugins, input, saveDefaultViewers, download, store, noteTabMove, viewerWindow } = deps;
   const settings = useSettings().data?.settings;
   const choices = settings?.defaultViewers;
   const fileTypes = useMemo(() => fileTypeTable(plugins), [plugins]);
@@ -77,51 +75,61 @@ export function useViewers(deps: ViewerDeps) {
       matchesOf(file.name, hasContentRules(fileTypes) ? await contentTypes.probe(file, "open") : undefined),
     [matchesOf, contentTypes, fileTypes],
   );
-  const [open, setOpen] = useState<OpenViewer | null>(null);
   const [question, setQuestion] = useState<ViewerQuestion | null>(null);
-  const openRef = useRef(open);
-  openRef.current = open;
+  const { control, opened } = viewerWindow;
 
-  const show = useCallback((path: VfsPathDto, name: string, viewer: ViewerOption, count: number) => {
-    setQuestion(null);
-    setOpen({ path, name, viewer, count, showing: { path, name } });
-  }, []);
+  /** Shows the file in a tab; asked again after the probe, the workspace may have changed meanwhile. */
+  const show = useCallback(
+    (path: VfsPathDto, viewer: ViewerOption, opener: string) => {
+      opened();
+      openViewer(
+        { workspace: store.getState(), dispatch: store.dispatch, newTabId: store.newTabId, noteTabMove },
+        { viewerId: viewer.id, path, opener },
+      );
+    },
+    [store, noteTabMove, opened],
+  );
 
   const controls = useMemo(
     (): ViewerControls => ({
-      count: (row) =>
-        matchesOf(
-          row.displayName,
-          contentTypes.best({ path: row.path, size: row.size, mtimeMs: row.mtimeMs }),
-        ).viewers.length,
+      count: (file) => matchesOf(file.name, contentTypes.best(file)).viewers.length,
+      hasOther: (file, viewerId) =>
+        matchesOf(file.name, contentTypes.best(file)).viewers.some((viewer) => viewer.id !== viewerId),
       view: (file) => {
+        const opener = activeTab(store.getState()).id;
         void probedMatches(file).then((matches) => {
           const [first] = matches.viewers;
           // No viewer opens what the content is: ask, as "Open with…" does.
-          if (first === undefined) setQuestion({ path: file.path, name: file.name, matches });
-          else show(file.path, file.name, first, matches.viewers.length);
+          if (first === undefined) setQuestion({ path: file.path, name: file.name, matches, opener });
+          else show(file.path, first, opener);
         });
       },
       // Also with no viewer: the question then offers Download only (owner decision 2026-12-22).
-      chooseViewer: (file) => {
+      chooseViewer: (file, tabId) => {
+        const opener = activeTab(store.getState()).id;
         void probedMatches(file).then((matches) =>
-          setQuestion({ path: file.path, name: file.name, matches }),
+          setQuestion({
+            path: file.path,
+            name: file.name,
+            matches,
+            opener,
+            ...(tabId === undefined ? {} : { tabId }),
+          }),
         );
       },
-      shown: () => {
-        const current = openRef.current;
-        return current === null ? null : { ...current.showing, count: current.count };
-      },
-      close: () => setOpen(null),
+      ...(control === undefined ? {} : { fullWindow: control }),
     }),
-    [matchesOf, probedMatches, contentTypes, show],
+    [matchesOf, probedMatches, contentTypes, show, store, control],
   );
 
   /** Opens the file of the question in a viewer; `always` remembers it for the file's extension. */
   const choose = useCallback(
     (viewer: ViewerOption, always: boolean) => {
       if (question === null) return;
-      show(question.path, question.name, viewer, question.matches.viewers.length);
+      setQuestion(null);
+      const { path, tabId, opener } = question;
+      if (tabId === undefined) show(path, viewer, opener);
+      else switchViewer({ workspace: store.getState(), dispatch: store.dispatch }, tabId, viewer.id);
       const { extension } = question.matches;
       if (always && extension !== "") {
         saveDefaultViewers(
@@ -130,20 +138,7 @@ export function useViewers(deps: ViewerDeps) {
         );
       }
     },
-    [question, show, choices, saveDefaultViewers, t],
-  );
-
-  /** The page reports the file it shows now: the dialog is named after it, the cursor follows. */
-  const showing = useCallback(
-    (path: VfsPathDto) => {
-      const last = path.segments.at(-1);
-      if (last === undefined) return;
-      setOpen((current) =>
-        current === null ? null : { ...current, showing: { path, name: formatSegmentDisplay(last) } },
-      );
-      onShowing(path);
-    },
-    [onShowing],
+    [question, show, store, choices, saveDefaultViewers, t],
   );
 
   /** Downloads the file of the question ("Download" in "Open with…"). */
@@ -155,13 +150,13 @@ export function useViewers(deps: ViewerDeps) {
 
   return {
     controls,
-    open,
     question,
     choose,
-    showing,
     download: downloadAsked,
     dismissQuestion: useCallback(() => setQuestion(null), []),
-    /** The theme the pages follow; a change is sent to the open page. */
+    /** The viewer with an id; `undefined` when its plugin is not there or not enabled. */
+    viewerOf: useCallback((id: string) => viewerById(plugins, id), [plugins]),
+    /** The theme the pages follow; a change is sent to the open pages. */
     themeKey: settings?.theme ?? "system",
   };
 }

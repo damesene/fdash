@@ -1,4 +1,4 @@
-import { FRAME_CALL_CAPABILITIES, type PluginDto } from "@fdash-app/contracts";
+import { FRAME_CALL_CAPABILITIES, type PluginDto, type PluginViewerDto } from "@fdash-app/contracts";
 import { type InputMode, needsTouchLayout } from "../layout/layout-policy.ts";
 import { lastExtension, MATCH_RANK, matchedExtension, mimeRank, mimeTypeOf } from "./file-match.ts";
 import { decideFileType, type FileTypeTable, resolveFileType } from "./file-types.ts";
@@ -49,6 +49,28 @@ export interface ViewerQuery {
    * one of its extensions belongs to that type alone. Absent: by extension.
    */
   readonly contentType?: string;
+}
+
+function viewerOption(plugin: PluginDto, viewer: PluginViewerDto): ViewerOption {
+  return {
+    id: viewer.id,
+    title: viewer.title,
+    pluginId: plugin.id,
+    pluginVersion: plugin.version,
+    page: viewer.page,
+    readsFiles: plugin.permissions.fs === "read",
+    renditions: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["rendition.url"]),
+    settings: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["settings.get"]),
+  };
+}
+
+/** The viewer with an id; `undefined` when its plugin is not there or not enabled. */
+export function viewerById(plugins: readonly PluginDto[], id: string): ViewerOption | undefined {
+  for (const plugin of plugins) {
+    const viewer = plugin.status === "enabled" ? plugin.viewers?.find((each) => each.id === id) : undefined;
+    if (viewer !== undefined) return viewerOption(plugin, viewer);
+  }
+  return undefined;
 }
 
 /**
@@ -106,17 +128,7 @@ export function viewersFor(plugins: readonly PluginDto[], query: ViewerQuery): V
                 opensType ? MATCH_RANK.fileType : 0,
               );
         if (rank === 0) return [];
-        const option: ViewerOption = {
-          id: viewer.id,
-          title: viewer.title,
-          pluginId: plugin.id,
-          pluginVersion: plugin.version,
-          page: viewer.page,
-          readsFiles: plugin.permissions.fs === "read",
-          renditions: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["rendition.url"]),
-          settings: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["settings.get"]),
-        };
-        return [{ option, rank, builtin: plugin.source === "builtin", order }];
+        return [{ option: viewerOption(plugin, viewer), rank, builtin: plugin.source === "builtin", order }];
       }),
     )
     .sort(
