@@ -13,6 +13,12 @@ pub(in crate::server) static TEXT: Schema = Schema::Text {
     checks: &[],
 };
 
+/// Values of settings by field: any JSON.
+pub(in crate::server) static STORED_VALUES: Schema = Schema::Record {
+    key: &TEXT,
+    value: &Schema::Json,
+};
+
 /// `z.string().min(1)`.
 pub(in crate::server) static NOT_EMPTY: Schema = Schema::Text {
     format: None,

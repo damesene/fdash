@@ -42,8 +42,8 @@ device ids and without profiles to manage (2026-12-25, OQ-19).
 
 ## What happens to stored settings
 
-- `users/<id>/settings.json` (version 3 to 4) and `plugin-data/<id>/settings.json` (2 to 3) are migrated: all values become those of Everywhere, those equal to the
-  default are left out. An older fdash cannot read them afterwards.
+- `users/<id>/settings.json` (version 3 to 4) and `plugin-data/<id>/settings.json` (2 to 3) are migrated: all values become those of Everywhere. Of a user's settings
+  those equal to the default are left out, as version 3 stored every value whether chosen or not; a plugin's had only chosen ones. An older fdash cannot read them afterwards.
 - `fdash.deviceSettings` of a browser is taken over once: what differs from the default and has no value on the server yet goes to the set of that device.
   The first browser wins, then the key is removed. This code goes before 1.0.
 - The two sizes of the image viewer are lost if they were changed; the core has no rename of a plugin's fields. The changelog says so.

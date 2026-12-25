@@ -2,13 +2,12 @@
 
 use std::sync::Arc;
 
+use fdash_application::SettingsDocument;
 use fdash_application::plugins::{
     MAX_PLUGIN_KEY_UNITS, MAX_PLUGIN_STORE_BYTES, MAX_PLUGIN_VALUE_BYTES, PluginStore,
     PluginStoreAccess, PluginStoreCaller, PluginStoreRequest, StoreScope,
 };
-use fdash_application::ports::{
-    PluginKvScope, PluginKvStore as _, PluginSettingsChange, PluginSettingsRepository,
-};
+use fdash_application::ports::{PluginKvScope, PluginKvStore as _, PluginSettingsRepository};
 use fdash_application::testing::{InMemoryPluginKvStore, InMemoryPluginSettingsRepository, run};
 use fdash_domain::{DomainError, DomainErrorCode, PluginId, UserId, UserIdentity};
 use fdash_json::Json;
@@ -152,9 +151,10 @@ fn gives_plugin_code_its_settings() {
         answer.unwrap().unwrap().to_text()
     };
     assert_eq!(settings(), "{}");
-    let set = [("algorithm", Json::from("sha256"))].into_iter().collect();
-    let remove = Vec::new();
-    let change = PluginSettingsChange { set, remove };
-    run(setup.settings.update("checksum", change, 0)).unwrap();
+    let stored = SettingsDocument {
+        values: [("algorithm", Json::from("sha256"))].into_iter().collect(),
+        ..SettingsDocument::default()
+    };
+    run(setup.settings.save("checksum", stored, 0)).unwrap();
     assert_eq!(settings(), r#"{"algorithm":"sha256"}"#);
 }

@@ -7,6 +7,10 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ## Unreleased
 
+### Changed
+
+- **Going back to fdash 0.10 needs a step by hand:** fdash 0.10 does not start with the settings (`users/<user>/settings.json`) that this version writes from the first one you change. Stop fdash and restore your backup of `/config`.
+
 ## 0.10.0 - 2026-12-25
 
 ### Added

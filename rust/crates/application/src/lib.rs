@@ -37,7 +37,4 @@ pub use restart::{
     RestartControl, RestartJobs, RestartMode, RestartState, RestartView, RunningJobsListener,
 };
 pub use restart_coordinator::{PendingChanges, RestartCoordinator, RestartCoordinatorDeps};
-pub use settings::{
-    ActionBarOrder, DateFormat, HomeFolderChange, NewTabLocation, Revisioned, SizeFormat, Sort,
-    SortDirection, SortKey, Theme, UserSettings, UserSettingsPatch, ViewMode,
-};
+pub use settings::{Revisioned, SettingsChange, SettingsDocument, SettingsSet};

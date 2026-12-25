@@ -211,5 +211,7 @@ async fn many_slow_readers() {
 async fn a_plugin_that_ends_its_process_fails_the_call() {
     let (pool, _) = pool();
     pool.activate(&mirror()).await.expect("it starts");
-    assert_eq!(reason(call(&pool, command("exit")).await), "crashed");
+    // Not a test of speed: on a busy machine the process may take seconds to end.
+    let ended = call_within(&pool, command("exit"), Duration::from_secs(60)).await;
+    assert_eq!(reason(ended), "crashed");
 }

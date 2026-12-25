@@ -24,11 +24,12 @@ Part of the [architecture overview](../architecture.md).
 - **Host imports.** The host and the sandbox serve `log`, `kv` (scopes `global` and the caller's
   `user`) and `settings` (read); `files` (read-only), `job.progress` and `job.ask` only in a task.
   `kv` and `settings` always reach the server's `PluginStore` (SQLite `plugin_kv`,
-  `<config>/plugin-data/<id>/settings.json`, format 2 with a revision); the worker forwards them
+  `<config>/plugin-data/<id>/settings.json`, format 3 with a revision and sets, ADR-0053); the worker forwards them
   (`storeRequest`). The owner edits the settings through `GetPluginSettings` and
   `UpdatePluginSettings` (`GET`/`PATCH /plugins/:id/settings`, API 5.1.0): the manifest's form
   schema is checked by the domain (`plugin_form.rs`), a change is partial and based on a revision
-  (ADR-0019), and `secret` fields are answered only as set or not. The web app draws the form with
+  (ADR-0019), and `secret` fields are answered only as set or not. `?set=phone` changes what differs on a
+  phone, never a secret. `ListPluginSettings` answers all at once and leaves out what cannot be read. The web app draws the form with
   the ui-kit `FormFields` from web-core's `formFields`/`formAnswer`. Every host
   capability is one the core offers; a context that cannot serve an import answers
   `unsupported`.

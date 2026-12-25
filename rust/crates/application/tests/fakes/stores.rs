@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use fdash_application::SettingsDocument;
 use fdash_application::plugins::{NewForm, PendingForms, PluginCommandContext};
 use fdash_application::ports::{
     IdentityProvider, JobListFilter, JobOwner, JobRepository, PlanStore, RecordedStepPage,
@@ -11,7 +12,6 @@ use fdash_application::testing::{
     FakeClock, FakeIdentityProvider, FakeUrlSigner, InMemoryJobRepository, InMemoryPlanStore,
     InMemoryUserSettingsRepository, SequentialIds, run,
 };
-use fdash_application::{Theme, UserSettingsPatch};
 use fdash_domain::{
     ConflictPolicy, DomainErrorCode, FormSchema, Job, JobId, JobStatus, JobStep, JobStepStatus,
     NewJob, Plan, PlanId, PlanOrigin, RecordedOutcome, RecordedStep, StepRef, UserId, UserIdentity,
@@ -175,20 +175,21 @@ fn only_old_finished_jobs_are_pruned() {
 }
 
 #[test]
-fn settings_refuse_a_patch_of_an_outdated_revision() {
+fn settings_refuse_a_change_of_an_outdated_revision() {
     let settings = InMemoryUserSettingsRepository::default();
     let alice = user("alice");
     assert_eq!(run(settings.get(&alice)).unwrap().revision, 0);
-    let update = |theme, revision| {
-        let patch = UserSettingsPatch {
-            theme: Some(theme),
-            ..UserSettingsPatch::default()
+    let save = |theme: &str, revision| {
+        let settings_of_alice = SettingsDocument {
+            values: [("theme", theme.into())].into_iter().collect(),
+            ..SettingsDocument::default()
         };
-        run(settings.update(&alice, &patch, revision))
+        run(settings.save(&alice, settings_of_alice, revision))
     };
-    let dark = update(Theme::Dark, 0).unwrap();
-    assert_eq!((dark.revision, dark.value.theme), (1, Theme::Dark));
-    let stale = update(Theme::Light, 0);
+    let dark = save("dark", 0).unwrap();
+    assert_eq!(dark.revision, 1);
+    assert_eq!(dark.value.values.get("theme"), Some(&"dark".into()));
+    let stale = save("light", 0);
     assert_eq!(code(stale), Some(DomainErrorCode::Conflict));
     assert_eq!(run(settings.get(&alice)), Ok(dark));
 }

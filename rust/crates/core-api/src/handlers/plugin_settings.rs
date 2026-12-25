@@ -1,7 +1,8 @@
 //! Plugin forms and settings (brief 8.6, 8.8, API 5.1.0), and the values of a plugin's column for listed
 //! entries.
 
-use fdash_application::use_cases::{PluginColumnValue, PluginSettingsPatch, PluginSettingsView};
+use fdash_application::SettingsChange;
+use fdash_application::use_cases::{PluginColumnValue, PluginSettingsView};
 use fdash_contracts::{
     ListPluginSettingsResponseDto, ListPluginSettingsResponseItemsItem, PluginColumnParams,
     PluginColumnRequest, PluginColumnResponseDto, PluginColumnResponseValuesItem,
@@ -10,10 +11,9 @@ use fdash_contracts::{
 };
 
 use super::{Handled, name};
-use fdash_json::Record;
 
 use crate::dispatch::{Context, Input, Reply};
-use crate::mapping::{command_result_to_dto, form_schema_to_dto, form_values_to_dto, not_stored};
+use crate::mapping::{command_result_to_dto, form_schema_to_dto, form_values_to_dto, settings_set};
 use crate::wire::paths_from_dto;
 
 fn reply(settings: PluginSettingsView) -> Reply {
@@ -27,7 +27,7 @@ fn to_dto(settings: PluginSettingsView) -> PluginSettingsResponseDto {
         schema: form_schema_to_dto(&settings.schema),
         values: form_values_to_dto(&settings.values),
         sets: PluginSettingsResponseSets {
-            phone: Record::default(),
+            phone: form_values_to_dto(&settings.phone),
         },
         secrets: settings.secrets,
     }
@@ -50,24 +50,16 @@ pub(super) async fn get(api: &Context, mut input: Input) -> Handled {
     Ok(reply(settings.execute(input.caller()?, &id).await?))
 }
 
-/// `null` in a change clears the field.
+/// `null` in a change puts the field back.
 pub(super) async fn update(api: &Context, mut input: Input) -> Handled {
-    if input.query::<SettingsSetQuery>()?.set {
-        return Err(not_stored());
-    }
-    let values = input.body::<PluginSettingsPatchDto>()?.values;
-    let cleared = values.iter().filter(|(_, value)| value.is_none());
-    let clear = cleared.map(|(key, _)| key.clone()).collect();
-    let set = values
-        .into_iter()
-        .filter_map(|(key, value)| Some((key, value?.to_json())));
-    let patch = PluginSettingsPatch {
-        set: set.collect(),
-        clear,
-    };
+    let set = settings_set(&input.query::<SettingsSetQuery>()?);
+    let fields = input.body::<PluginSettingsPatchDto>()?.values.into_iter();
+    let fields = fields.map(|(key, value)| (key, value.map(|value| value.to_json())));
+    let fields = fields.collect();
+    let change = SettingsChange { set, fields };
     let id = input.params::<PluginIdParams>()?.id;
     let settings = &api.use_cases.update_plugin_settings;
-    let updated = settings.execute(input.caller()?, &id, patch, input.revision()?);
+    let updated = settings.execute(input.caller()?, &id, change, input.revision()?);
     Ok(reply(updated.await?))
 }
 

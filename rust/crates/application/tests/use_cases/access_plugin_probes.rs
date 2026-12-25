@@ -1,5 +1,6 @@
 //! One request to each use case of plugins, for `access.rs`.
 
+use fdash_application::SettingsChange;
 use fdash_application::ports::{Clock as _, PluginPackageUpload, UrlSigner as _};
 use fdash_application::testing::{FakeClock, FakeUrlSigner, test_path};
 use fdash_application::use_cases::*;
@@ -90,11 +91,9 @@ probe!(GetPluginSettings, |it, owner| Seen::of(
     it.execute(owner, PLUGIN).await
 ));
 probe!(UpdatePluginSettings, |it, owner| {
-    let patch = PluginSettingsPatch {
-        set: [("greeting", Json::from("Hi"))].into_iter().collect(),
-        clear: Vec::new(),
-    };
-    Seen::of(it.execute(owner, PLUGIN, patch, 0).await)
+    let greeting = [("greeting", Json::from("Hi"))].into_iter().collect();
+    let change = SettingsChange::of(None, greeting);
+    Seen::of(it.execute(owner, PLUGIN, change, 0).await)
 });
 probe!(GetFileHints, |it, owner| {
     let items = [FileHintRequest {
