@@ -140,6 +140,10 @@ Web side:
   leaves out quiet jobs that ended well, and the core's maintenance removes them ten minutes after their end.
   `pageTaskStep` decides when the preview of the plan opens by itself. `FrameJobs` (`plugins/frame-jobs.ts`)
   makes the message `job.changed` from all jobs, only those of the page's plugin, only when one changed.
+- **Data of a page** (ADR-0046, capability `frame.kv`): the frame calls `kv.*` go to the routes under `/plugins/:id/kv`
+  and the use case `UsePluginData`, which hands them to the `PluginStore` that serves plugin code, always in the scope
+  `user`. `SqlitePluginKvStore` keeps the bytes of each plugin in memory (it is the one writer) for the limit of all
+  data of a plugin.
 - The page shell is the SDK's (m6 item 18, A1): every page links `page/fdash-page.css` after the
   theme script and builds with `pageViteConfig` (`@fdash-app/plugin-sdk/vite`); the viewers use
   `viewerChrome` (status, note, Retry), `openViewer` (connect, locale, the reading region's name

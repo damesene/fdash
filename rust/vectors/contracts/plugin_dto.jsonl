@@ -319,6 +319,84 @@
 ["PluginCommandSchema",{"id":"a","title":"\u0000\u0000","placements":["contextMenu","palette","palette"],"when":"","keys":["-/\ud800\n\\"],"x-other":1e+300},{"id":"a","title":"\u0000\u0000","placements":["contextMenu","palette","palette"],"when":"","keys":["-/\ud800\n\\"]}]
 ["PluginCommandSchema",{"id":"a","title":"/","placements":[],"when":"é-  ﻿","keys":["a\"","\\ "]}]
 ["PluginCommandSchema",{"page":" Z0a0a","iconSvg":"﻿","keys":9007199254740992,"placements":["toolbar","😀"],"title":"\udcff\\\u0000\u0000\ud800","id":"/ é😀-中"},null,[["placements.1","Invalid option: expected one of \"contextMenu\"|\"toolbar\"|\"actionDialog\"|\"palette\""],["keys","Invalid input: expected array, received number"]]]
+["PluginDataEntrySchema",{"value":null}]
+["PluginDataEntrySchema",{"value":""}]
+["PluginDataEntrySchema",{}]
+["PluginDataEntrySchema",{"value":0}]
+["PluginDataEntrySchema",{"value":"😀"}]
+["PluginDataEntrySchema",{"value":[]}]
+["PluginDataEntrySchema",{"é\ud800":{"x":1}},{}]
+["PluginDataEntrySchema",{"value":1.5}]
+["PluginDataEntrySchema",{"another":1},{}]
+["PluginDataEntrySchema",{"value":"\udc80"}]
+["PluginDataEntrySchema","",null,[["","Invalid input: expected object, received string"]]]
+["PluginDataEntrySchema",{"value":-1}]
+["PluginDataEntrySchema",{"value":{"x":1}}]
+["PluginDataEntrySchema",{"value":false}]
+["PluginDataKeyQuery",{"key":"0/Z/0a-"}]
+["PluginDataKeyQuery",{"key":"/Z00Z"}]
+["PluginDataKeyQuery",{"key":"\udcff"}]
+["PluginDataKeyQuery",{"key":"-\n"}]
+["PluginDataKeyQuery",{"key":"0\\-/Z中"}]
+["PluginDataKeyQuery",{"key":"aZZ0"}]
+["PluginDataKeyQuery",{"key":"  /😀"}]
+["PluginDataKeyQuery",{"key":" \"\\﻿-a-"}]
+["PluginDataKeyQuery",{"key":"Z\\\\\\0"}]
+["PluginDataKeyQuery",{"key":"ZZ"}]
+["PluginDataKeyQuery",{"key":"Z- -Z /a  -/ -0Z -aaZa/a-//Z//aa/0ZZZ000 0- a0/0/0-a/a Z/  - /  0/ /Z Z0aZZ-/aaZ/-Z aZ Z00/0-Z/Za a0aa///Z-a/ --//0Z0//ZZ/-a -ZZ 0 0 a-0/ Z/Z0- Z a0ZZ-ZZZa-a/ 0 - -- aaZa0/a Z0//0/-Z--Za000- a// a// /0-0Z/aZ/Za00Z/a0Z/ Za-   aaa 0aa0/a0aa/a Z-aaZZZ/-a/ 00 "}]
+["PluginDataKeyQuery",{},null,[["key","Invalid input: expected string, received undefined"]]]
+["PluginDataKeyQuery",{"key":"\udcff\udcff中"}]
+["PluginDataKeyQuery",{"key":"-0/ZZZ  a /-  -0- Z Z00Z/a/0 000 /Z/-- Z0/aZ //Z/ZZ a/ //Z-Z Z0Z/Z/  - 0/aa  Z-- /0- /  --0a 00a -00/aaZ0//-/ZZZZ0// Z- aa /a --0-0- Z0Z0ZZZ aZ0 00/-Za/00 -aa-ZaZZa /a0--// 0-0 -0aZ/ 0Z0Za-aZ-Z Z0 /Z0Z a/Z--Z/a 00-0  //Z/0aa0Z-Z/aZa a - aZaaaZ/0aZ0 /0/0Z-/"}]
+["PluginDataKeyQuery",{"key":"😀\ud800\n\\é﻿0","another":1},{"key":"😀\ud800\n\\é﻿0"}]
+["PluginDataKeyQuery",{"key":"-"}]
+["PluginDataKeyQuery",{"key":"0"}]
+["PluginDataKeyQuery",{"key":" éa"}]
+["PluginDataKeyQuery",{"key":[]},null,[["key","Invalid input: expected string, received array"],["key","Too small: expected array to have >=1 items"]]]
+["PluginDataKeyQuery",-1,null,[["","Invalid input: expected object, received number"]]]
+["PluginDataKeyQuery",{"key":" \ud800\n\u0000\udcff"}]
+["PluginDataKeyQuery",{"key":"\udcffé  \""}]
+["PluginDataKeyQuery",{"key":"\udc80😀﻿a\u0000é\ud800/\ud8000-😀 \\Z\udcff 中😀\\\né﻿\udc80中中\n\udc8000-/-é𐂀\"𐂀\u0000\"\udc80\udc80aéa\ud800\\\né-/Zé0a\udcff\udcffZ-é中﻿ ﻿ 😀\u0000\"Z0𐂀😀é﻿Z\\\u0000Z\udc80éé- é /a\ud800\udcffé😀  😀Zé \n\udc80é😀😀é  é\udc80Zé-😀\u0000😀 \udc80 ﻿\u0000😀éé/😀\n😀﻿aa😀😀 \ud800\"/a\ud800Z\"0\"\"-é \na\"\u0000\" -\ud800 \u0000﻿\udc80é \n中é\u0000a / aé\"aé/\udcff\u0000\u0000中é﻿0é0中/0\udc80﻿﻿😀éZé中\udc80 \n \n\udcff\u0000Z -😀中é\\﻿ é \ud800😀﻿\udcff\u0000\ud800 é-𐂀 /0 \u0000 aé\n Z\udc80\\ ﻿\udc80\u0000/\udcff\udcff"},null,[["key","Too big: expected string to have <=256 characters"]]]
+["PluginDataKeyQuery",{"another":1,"key":"﻿\"  éé/"},{"key":"﻿\"  éé/"}]
+["PluginDataKeysQuery",{}]
+["PluginDataKeysQuery",{"prefix":" "}]
+["PluginDataKeysQuery","\udc80",null,[["","Invalid input: expected object, received string"]]]
+["PluginDataKeysQuery",{"prefix":"a"}]
+["PluginDataKeysQuery",{"prefix":"Z//-"}]
+["PluginDataKeysQuery",{"prefix":"a/"}]
+["PluginDataKeysQuery","😀",null,[["","Invalid input: expected object, received string"]]]
+["PluginDataKeysQuery",{"prefix":" \ud800中中0"}]
+["PluginDataKeysQuery",{"prefix":"a0/Z/a"}]
+["PluginDataKeysQuery",{"prefix":"\n/\\﻿\udcff\udcff"}]
+["PluginDataKeysQuery",{"prefix":"a0"}]
+["PluginDataKeysQuery",{"prefix":"00-/"}]
+["PluginDataKeysQuery",{"prefix":"\"é"}]
+["PluginDataKeysQuery",{"prefix":"中"}]
+["PluginDataKeysQuery",{"prefix":""}]
+["PluginDataKeysQuery",{"prefix":"0 a"}]
+["PluginDataKeysQuery",{"prefix":"Z///a"}]
+["PluginDataKeysQuery",{"prefix":"--/aZ/0- a/a aaZZ/- -Z 0Z-00 ZZ-a0  Z--00-Z0ZZ0/0/a0//0/a Z/Z- a- -a-0/-0/Z  - ZaZ //Z// -aa0a0--Z0-  0 00//Z -0Z/0Z0a- --/-a0- aaZ0Z0  a0Z0- 0a0a/ 0/a-Z   a Z0ZZ -a/ -a/aaZ-  a / Z/a00a0a aaa ZZaZ00Z//a- 0/-// Z-0Z a   0 00/  -Z/Za/Z-/0/-0Z0-///0 -0/ - -a"}]
+["PluginDataKeysQuery",{"prefix":"0-"}]
+["PluginDataKeysQuery",{"prefix":"Z\"\udc80/\n0"}]
+["PluginDataKeysQuery",{"prefix":"Z0a0a0"}]
+["PluginDataKeysSchema",{"keys":[]}]
+["PluginDataKeysSchema",{"keys":["a/é","","\ud800\udc80"]}]
+["PluginDataKeysSchema",{"keys":[""]}]
+["PluginDataKeysSchema",{"keys":["-ZZ0 /","\n﻿",""]}]
+["PluginDataKeysSchema",{"keys":["\u0000\udc80\ud800é","///a"]}]
+["PluginDataKeysSchema",{},null,[["keys","Invalid input: expected array, received undefined"]]]
+["PluginDataKeysSchema",{"keys":["Z Za",""],"other":[],"another":1},{"keys":["Z Za",""]}]
+["PluginDataKeysSchema",{"keys":["\n","\udcff\ud8000 0 ","-"]}]
+["PluginDataKeysSchema",{"keys":["-","/-ZZa/","a"]}]
+["PluginDataKeysSchema",false,null,[["","Invalid input: expected object, received boolean"]]]
+["PluginDataKeysSchema",{"keys":["a","","a/a/0"]}]
+["PluginDataKeysSchema",{"keys":["00-0",[null]]},null,[["keys.1","Invalid input: expected string, received array"]]]
+["PluginDataKeysSchema",{"keys":["0 ﻿","/\"\ud800Z ﻿"]}]
+["PluginDataKeysSchema",{"keys":[" a0","Za0a"," "]}]
+["PluginDataKeysSchema",{"keys":["\\a","\n"]}]
+["PluginDataKeysSchema",{"another":1},null,[["keys","Invalid input: expected array, received undefined"]]]
+["PluginDataKeysSchema",{"keys":["\ud800é\udc80ZZ"]}]
+["PluginDataKeysSchema",{"keys":["\n0😀/","00\udc80",""]}]
+["PluginDataKeysSchema",{"7":0,"keys":[]},{"keys":[]}]
 ["PluginDownloadSchema",{"operationId":"-a/","label":"﻿é﻿ 中\ud800","extension":".u1f6d3u2.92k98o5pet.53vcnkp9134.2ta.72o1.53w80w2n.4vs.rvb.0q1yf4dv2x.924t0nz24u.6091tz18w98","mime":"00//a"}]
 ["PluginDownloadSchema",{"mime":"0-0ZZ 0a/Zaa00/a0//Z Z/ a-/ 0Z0a0ZZ 0aaZZZ-00-- a-aaZ000 -/-a-00//-a0 a-/ Z0/Z -  // 0ZZ0aa-aa0a//aa-/0/Z  /aa Z0/a/ / Z-/0/Z-a 0 0aa0aZZ0-/-Z- 00Z Z  / /  0 Z-/Z/Z0/ a-Z0  -Z0--/--00-Z/ZZa0ZZ0a0aZ-0aZ/ 0-Z//aaa-Z- /0/ 0 -a /-/0/a Z/-a00a a0- 00aa/a/ZZ0Z-","extension":".6vb48.6qw6h9u.7","label":" /\udcff0","operationId":"Z /a"},{"operationId":"Z /a","label":" /\udcff0","extension":".6vb48.6qw6h9u.7","mime":"0-0ZZ 0a/Zaa00/a0//Z Z/ a-/ 0Z0a0ZZ 0aaZZZ-00-- a-aaZ000 -/-a-00//-a0 a-/ Z0/Z -  // 0ZZ0aa-aa0a//aa-/0/Z  /aa Z0/a/ / Z-/0/Z-a 0 0aa0aZZ0-/-Z- 00Z Z  / /  0 Z-/Z/Z0/ a-Z0  -Z0--/--00-Z/ZZa0ZZ0a0aZ-0aZ/ 0-Z//aaa-Z- /0/ 0 -a /-/0/a Z/-a00a a0- 00aa/a/ZZ0Z-"}]
 ["PluginDownloadSchema",{"operationId":"\n","label":"- \udc80\ud800-","extension":".jp5dnx55co69.ca.8qwxrumr1m6.x3co.e1.l0275.uny652zq6930.co.8.h7.67wot0t5b","mime":"中﻿\udcff0\udc80"}]
@@ -651,6 +729,30 @@
 ["RemovePluginQuery",{"another":1},{}]
 ["RemovePluginQuery",true,null,[["","Invalid input: expected object, received boolean"]]]
 ["RemovePluginQuery",{"x-other":1e+300,"deleteData":"false"},{"deleteData":"false"}]
+["SetPluginDataRequestSchema",{"key":"Z\"Z\udc80\\-","value":false}]
+["SetPluginDataRequestSchema",{"key":"/\\","value":{"x":1}}]
+["SetPluginDataRequestSchema",{"key":"a","value":"\udc80"}]
+["SetPluginDataRequestSchema",{"key":"😀\udc80","value":-9007199254740992}]
+["SetPluginDataRequestSchema",{"key":"0 ﻿\ud800Z","value":"7"}]
+["SetPluginDataRequestSchema",{"key":"\ud800﻿ ","value":1.5}]
+["SetPluginDataRequestSchema",{"value":null},null,[["key","Invalid input: expected string, received undefined"]]]
+["SetPluginDataRequestSchema",{"value":"\udc80"},null,[["key","Invalid input: expected string, received undefined"]]]
+["SetPluginDataRequestSchema",{"value":{},"key":"0"},{"key":"0","value":{}}]
+["SetPluginDataRequestSchema",{"key":" 0","value":[]}]
+["SetPluginDataRequestSchema",{"key":"/a-//a","value":9007199254740992}]
+["SetPluginDataRequestSchema",{"another":1,"key":"/😀\udcff😀aZ\udc80Z  0/\"-😀中éZ😀 Z﻿é-/é0é\u0000\udc80Z0a\udc80 \"aé\u0000a\\é\ud800\u0000\n\udcff中\udcff-中0﻿/\udc80😀\udcff中ZZ0aé﻿Z中\"\udc80é中\ud800𐂀\n-﻿中\u0000😀\n \udcff\"0 0a 😀ZaéZ\n \n0😀﻿ 0😀\ud800\"aZé\"/-a\u0000\\\u0000﻿Z \ud800﻿\udcfféa\udc80﻿\n\n/a中\néZ/\\\ud800/é-- /- é Z\ud800/中中é\u0000 é\"﻿\\0é0😀中é\"\"😀a0\" éé\u0000\udc80\u0000\ud800\ud800\ud800é 0a\udcff\ud800 😀Z00﻿\u0000Z 😀/\u0000é\udcff\udc80😀😀-é\u0000--😀 \udc80éé﻿﻿é😀\\ é\udcff中0中\" \udc80 \n中 ﻿\"/ Z中\\\u0000\n Z\udcff/é0"},null,[["key","Too big: expected string to have <=256 characters"],["value","Invalid input"]]]
+["SetPluginDataRequestSchema",{"value":-9007199254740992,"key":" /"},{"key":" /","value":-9007199254740992}]
+["SetPluginDataRequestSchema",{"value":"7","key":"\udc80\udc80\n\""},{"key":"\udc80\udc80\n\"","value":"7"}]
+["SetPluginDataRequestSchema",{"key":"Z-Z ","value":1e+300}]
+["SetPluginDataRequestSchema",{"value":0,"another":1},null,[["key","Invalid input: expected string, received undefined"]]]
+["SetPluginDataRequestSchema",{"key":"-Za0","value":""}]
+["SetPluginDataRequestSchema",{"key":"中","value":"7"}]
+["SetPluginDataRequestSchema",{"key":"中\"\u0000\\","value":[]}]
+["SetPluginDataRequestSchema",{"key":"/a0/aZ","value":-9007199254740992,"é\ud800":[null]},{"key":"/a0/aZ","value":-9007199254740992}]
+["SetPluginDataRequestSchema",{"value":-9007199254740992,"key":"ZZ/ 00Z"},{"key":"ZZ/ 00Z","value":-9007199254740992}]
+["SetPluginDataRequestSchema",{"key":"a","value":""}]
+["SetPluginDataRequestSchema",{"key":"0a/Z","value":"x"}]
+["SetPluginDataRequestSchema",{"key":"\n😀\\\\Zé﻿\udc80\ud800\na \n\udc80a \"0中aé﻿ \ud800é /\u0000﻿\"\u0000\\中\\\u0000é \udcff-éa/ Zé0Z 😀﻿éa0中\udcffé0﻿00😀é\ud800 -\udcff\udcff\udcff\"😀aZ\ud800é  \\\udcff  é-//\"Z𐂀/é0-\udcfféaZ\udcff中\u0000\udc80Z中中a中0-0/\n\u0000\udcfféa\"Z﻿Z\u0000\u0000\ud8000 \udcff\u0000😀éé中中中0😀😀-\udc80é\udcff\n﻿0  中\u0000𐃿\udcffé\udc80\n﻿0中\ud800\ud800中😀/\u0000\\\na😀é-\u0000﻿0é﻿\ud8000\u0000é0a a﻿𐃿\ud800Z \udcff𐃿\udcff\udc80\u0000aé﻿ \n\u0000\" ﻿-\ud800-中é \udcff-😀\\/\ud800 é/é é😀\n Zé\ud800a\\éa\u0000a\ud800/\" \\\udcffZ\n \nZé","value":null,"another":1},null,[["key","Too big: expected string to have <=256 characters"]]]
 ["StagedPluginParams",{"token":"lo-rtyIsE__WN0Y-_"}]
 ["StagedPluginParams",{"token":"_t-_z-__c_M_H4-w__O-m9-_C-F-2mK_-G7Q"}]
 ["StagedPluginParams",{"token":"k3_801X_tXG__R2_r_y_-t____-v__3PG0Yd9-_"}]

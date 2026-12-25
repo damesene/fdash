@@ -4,6 +4,7 @@ import type {
   FrameJob,
   FrameRpcMethod,
   HostToFrame,
+  JsonValue,
   ViewState,
 } from "@fdash-app/contracts";
 
@@ -40,6 +41,17 @@ export interface FrameContext {
    * use `frame.settings`, and when fdash could not read them.
    */
   readonly settings?: Result<"settings.get">;
+}
+
+/** The part of the plugin's store a page reaches ({@link FramePage.kv}). */
+export interface PageStore {
+  /** `undefined` when nothing is stored under the key. */
+  get(key: string): Promise<JsonValue | undefined>;
+  /** Any JSON of at most `PAGE_DATA_MAX_BYTES` (64 KiB). */
+  set(key: string, value: JsonValue): Promise<void>;
+  delete(key: string): Promise<void>;
+  /** The keys, sorted; those that start with `prefix` when it is given. */
+  list(prefix?: string): Promise<readonly string[]>;
 }
 
 /** A plugin page connected to fdash (brief 8.7). */
@@ -135,6 +147,13 @@ export interface FramePage {
    * the user closes a preview without running its plan.
    */
   onJob(listener: (job: FrameJob) => void): void;
+  /**
+   * What the plugin stored for the user, the scope `user` of `t.kv` (SDK 0.6, capability `frame.kv`, listed in the
+   * manifest's `capabilities.uses`): how a page gets the results of a task, and keeps what is more than its
+   * {@link state}. The keys and limits are those of `t.kv`. Two writers of one key do not hear of each other: the
+   * last one wins. Rejects with {@link FrameCallError}: `UNSUPPORTED` on an fdash that does not offer it.
+   */
+  readonly kv: PageStore;
   /** Called when fdash shows another file in this page. */
   onFile(listener: (file: FrameFile) => void): void;
   /**

@@ -55,6 +55,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0043](0043-the-core-is-written-in-rust.md)              | The core is written in Rust; the Node core leaves the repository              | Accepted (owner 2026-12-24)                                                 |
 | [0044](0044-drives-as-roots-of-the-desktop-app.md)       | The desktop app shows the drives of the machine as roots                      | Proposed (2026-12-24)                                                       |
 | [0045](0045-a-plugins-page-starts-its-tasks.md)          | A plugin's page starts its tasks, as quiet jobs                               | Proposed (2026-12-25)                                                       |
+| [0046](0046-a-plugins-page-uses-its-store.md)            | A plugin's page uses the store of its plugin                                  | Proposed (2026-12-25)                                                       |
 
 ADRs required in milestone M0 (brief section 15.5):
 

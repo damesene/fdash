@@ -3,7 +3,7 @@
 
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema, TaggedOption, TextCheck};
 use fdash_json::{Json, WireText};
-use super::{common, jobs, manifest_forms, plans, plugin_settings_dto};
+use super::{common, jobs, manifest_forms, page_data, plans, plugin_settings_dto};
 
 pub const MAX_FILE_URL_SECONDS: u64 = 3_600;
 
@@ -463,6 +463,62 @@ pub static PLUGIN_COMMAND_VARIANTS_ITEM_SCHEMA: Schema = Schema::Object { others
     Field { name: "when", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "title", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "iconSvg", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 8_192, message: None })] } },
+] };
+
+/// `PluginDataEntrySchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginDataEntry {
+    pub value: Option<Json>,
+}
+
+wire_object!(PluginDataEntry = PLUGIN_DATA_ENTRY_SCHEMA, [], {
+    optional value "value",
+});
+
+pub static PLUGIN_DATA_ENTRY_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "value", required: false, schema: &Schema::Json },
+] };
+
+/// `PluginDataKeyQuery`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginDataKeyQuery {
+    pub key: page_data::PageDataKey,
+}
+
+wire_object!(PluginDataKeyQuery = PLUGIN_DATA_KEY_QUERY, [], {
+    required key "key",
+});
+
+pub static PLUGIN_DATA_KEY_QUERY: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "key", required: true, schema: &page_data::PAGE_DATA_KEY_SCHEMA },
+] };
+
+/// `PluginDataKeysQuery`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginDataKeysQuery {
+    pub prefix: Option<WireText>,
+}
+
+wire_object!(PluginDataKeysQuery = PLUGIN_DATA_KEYS_QUERY, [], {
+    optional prefix "prefix",
+});
+
+pub static PLUGIN_DATA_KEYS_QUERY: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "prefix", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 256, message: None })] } },
+] };
+
+/// `PluginDataKeysSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PluginDataKeys {
+    pub keys: Vec<WireText>,
+}
+
+wire_object!(PluginDataKeys = PLUGIN_DATA_KEYS_SCHEMA, [], {
+    required keys "keys",
+});
+
+pub static PLUGIN_DATA_KEYS_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "keys", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } },
 ] };
 
 /// `PluginDownloadSchema`.
@@ -934,6 +990,23 @@ RemovePluginQueryDeleteData = REMOVE_PLUGIN_QUERY_DELETE_DATA_SCHEMA {
 });
 
 pub static REMOVE_PLUGIN_QUERY_DELETE_DATA_SCHEMA: Schema = Schema::Values(&[Literal::Text("true"), Literal::Text("false")]);
+
+/// `SetPluginDataRequestSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SetPluginDataRequest {
+    pub key: page_data::PageDataKey,
+    pub value: Json,
+}
+
+wire_object!(SetPluginDataRequest = SET_PLUGIN_DATA_REQUEST_SCHEMA, [], {
+    required key "key",
+    required value "value",
+});
+
+pub static SET_PLUGIN_DATA_REQUEST_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "key", required: true, schema: &page_data::PAGE_DATA_KEY_SCHEMA },
+    Field { name: "value", required: true, schema: &Schema::Json },
+] };
 
 /// `StagedPluginParams`.
 #[derive(Debug, Clone, PartialEq)]

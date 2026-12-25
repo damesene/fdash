@@ -6,7 +6,7 @@ use fdash_domain::RenditionLimits;
 
 use crate::RestartControl;
 use crate::mounts::RootResolver;
-use crate::plugins::{PluginAdmin, PluginHosts};
+use crate::plugins::{PluginAdmin, PluginHosts, PluginStoreAccess};
 use crate::ports::{
     AccessPolicy, Clock, DownloadScheduler, EventPublisher, IdGenerator, JobRepository,
     JobScheduler, Logger, PlanStore, PluginAssetReader, PluginPackageManager,
@@ -52,6 +52,8 @@ pub struct UseCaseDeps {
     /// Without it installing and removing plugins is `UNSUPPORTED`.
     pub packages: Option<Arc<dyn PluginPackageManager>>,
     pub plugin_settings: Arc<dyn PluginSettingsRepository>,
+    /// What plugins stored, for their pages (ADR-0046).
+    pub plugin_store: Arc<dyn PluginStoreAccess>,
     /// Files of plugin pages (brief 8.7).
     pub plugin_assets: Arc<dyn PluginAssetReader>,
     /// Signs capability URLs for file content (C-33).

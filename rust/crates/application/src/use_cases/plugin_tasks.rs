@@ -1,8 +1,7 @@
 //! Starts the tasks of plugins: for a command, and for a plugin's page (ADR-0045).
 
 use fdash_domain::{
-    DomainError, DomainErrorCode, JobId, JobLabel, JobTask, NewJob, UserIdentity,
-    create_plugin_task_job,
+    DomainError, JobId, JobLabel, JobTask, NewJob, UserIdentity, create_plugin_task_job,
 };
 use fdash_json::{Json, WireText};
 
@@ -12,7 +11,7 @@ use crate::plugins::PluginView;
 use crate::ports::AccessAction;
 
 /// The capability a plugin declares for pages that run its tasks (ADR-0020, ADR-0045).
-const FRAME_TASKS_CAPABILITY: &str = "frame.tasks";
+const FRAME_TASKS: &str = "frame.tasks";
 
 /// A task to start, by whatever asked for it.
 pub(super) struct NewPluginTask<'a> {
@@ -65,15 +64,7 @@ impl StartPluginTask {
         let deps = &self.deps;
         let action = AccessAction::Control;
         deps.check_plugin(identity, action, plugin_id).await?;
-        let plugin = deps.active_plugin(plugin_id).await?;
-        let mut capabilities = plugin.capabilities.iter();
-        if !capabilities.any(|declared| declared == FRAME_TASKS_CAPABILITY) {
-            let message = format!(
-                "A page of plugin '{plugin_id}' started a task without declaring '{FRAME_TASKS_CAPABILITY}'"
-            );
-            let error = DomainError::new(DomainErrorCode::PluginError, message);
-            return Err(error.with_details([("pluginId", plugin_id.into())]));
-        }
+        let plugin = deps.plugin_of_page(plugin_id, FRAME_TASKS).await?;
         let label = JobLabel::Plugin {
             plugin_id: plugin_id.to_owned(),
             command_id: None,

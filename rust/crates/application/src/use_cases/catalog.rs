@@ -12,7 +12,7 @@ use super::{
     ReadContent, ReadContentByCapability, ReadPluginAsset, ReadRendition, RemovePlugin,
     RequestRestart, ResumeJob, RetryJob, SaveUserDataItem, SaveUserDocument, SendUploadFile,
     StagePluginInstall, StartDraft, StartPluginTask, StatEntry, SubmitPlan, SubmitPluginForm,
-    UpdatePluginSettings, UpdateSettings, UploadFile, UseCaseDeps,
+    UpdatePluginSettings, UpdateSettings, UploadFile, UseCaseDeps, UsePluginData,
 };
 use crate::plugins::PendingForms;
 use crate::renditions::RenditionRenderer;
@@ -65,6 +65,7 @@ pub struct UseCases {
     pub cancel_plugin_change: CancelPluginChange,
     pub invoke_plugin_command: Arc<InvokePluginCommand>,
     pub start_plugin_task: StartPluginTask,
+    pub use_plugin_data: UsePluginData,
     pub compute_plugin_column: Arc<ComputePluginColumn>,
     pub get_file_hints: Arc<GetFileHints>,
     pub read_rendition: ReadRendition,
@@ -134,6 +135,7 @@ impl UseCases {
             remove_plugin: RemovePlugin::new(&deps),
             cancel_plugin_change: CancelPluginChange::new(&deps),
             start_plugin_task: StartPluginTask::new(&deps),
+            use_plugin_data: UsePluginData::new(&deps),
             compute_plugin_column: Arc::new(ComputePluginColumn::new(&deps)),
             get_file_hints: Arc::new(GetFileHints::new(&deps, &renditions)),
             read_rendition: ReadRendition::new(&deps, &renditions),

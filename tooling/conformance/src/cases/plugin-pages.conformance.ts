@@ -2,8 +2,11 @@ import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   API_PREFIX,
+  encodeQuery,
   ListPluginsResponseSchema,
   PluginColumnResponseSchema,
+  PluginDataEntrySchema,
+  PluginDataKeysSchema,
   PluginFileUrlResponseSchema,
   type VfsPathDto,
 } from "@fdash-app/contracts";
@@ -25,7 +28,8 @@ describe("a plugin with a page", { timeout: 60_000 }, () => {
       const blind = manifest
         .replace('"id": "pages"', '"id": "blind"')
         .replaceAll('"pages.', '"blind.')
-        .replace('"fs": "read"', '"fs": "none"');
+        .replace('"fs": "read"', '"fs": "none"')
+        .replace(', "frame.kv"', "");
       await writeFile(join(plugins, "blind/manifest.json"), blind);
     },
   });
@@ -49,6 +53,34 @@ describe("a plugin with a page", { timeout: 60_000 }, () => {
     expect(plugin?.commands).toMatchObject([{ id: "pages.open", page: "pages.tab" }]);
     const page = await core().request(`${ASSETS}/tab/index.html`);
     expect(await page.text()).toContain("<p>tab</p>");
+  });
+
+  it("keeps data of the user for its pages, apart from other plugins and within limits", async () => {
+    const at = (key: string, plugin = "pages") => `/plugins/${plugin}/kv${encodeQuery({ key })}`;
+    const read = async (key: string) => {
+      const response = await core().request(at(key));
+      expect(response.status).toBe(200);
+      return PluginDataEntrySchema.parse(await response.json()).value;
+    };
+    const set = (key: string, value: unknown) => change(core(), "PUT", "/plugins/pages/kv", { key, value });
+    const keys = async (prefix: string) => {
+      const response = await core().request(`/plugins/pages/kv/keys${encodeQuery({ prefix })}`);
+      return PluginDataKeysSchema.parse(await response.json()).keys;
+    };
+    const odd = "film/é & ?=%";
+    const value = { title: "Vetřelec", years: [1979, null] };
+    expect(await read(odd)).toBeUndefined();
+    expect((await set(odd, value)).status).toBe(204);
+    expect((await set("film/2", null)).status).toBe(204);
+    expect((await set("other", 1)).status).toBe(204);
+    expect(await read(odd)).toEqual(value);
+    expect(await read("film/2")).toBeNull();
+    expect(await keys("film/")).toEqual(["film/2", odd]);
+    expect((await change(core(), "DELETE", at("film/2"))).status).toBe(204);
+    expect((await change(core(), "DELETE", at("film/2"))).status).toBe(204);
+    expect(await keys("film/")).toEqual([odd]);
+    await refusal(await set("big", "x".repeat(64 * 1024)), 400, "VALIDATION_ERROR");
+    await refusal(await core().request(at(odd, "blind")), 403, "PERMISSION_DENIED");
   });
 
   it("has its files served under the policy of the sandbox, for good", async () => {

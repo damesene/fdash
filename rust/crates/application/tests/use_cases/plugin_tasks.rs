@@ -61,7 +61,8 @@ fn starts_a_quiet_job_of_the_user() {
 #[test]
 fn is_refused_without_the_capability_and_for_a_plugin_that_is_off() {
     let test = setup(&["frame.state"]);
-    assert_eq!(code(&test.start(None)), Some(DomainErrorCode::PluginError));
+    let refused = Some(DomainErrorCode::PermissionDenied);
+    assert_eq!(code(&test.start(None)), refused);
     let test = setup(&["frame.tasks"]);
     test.disable("shelf");
     assert_eq!(code(&test.start(None)), Some(DomainErrorCode::PluginError));

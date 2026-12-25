@@ -21,6 +21,7 @@ export {
   fittedEdge,
   isSmallStage,
   MAX_RENDITION_PIXEL_RATIO,
+  PAGE_DATA_MAX_BYTES,
   renditionPixelRatio,
   SMALL_STAGE_CSS_EDGE,
   SMALL_STAGE_EDGE,
@@ -43,6 +44,7 @@ export {
   type FramePage,
   type FrameRendition,
   type HandedFile,
+  type PageStore,
 } from "./page-api.ts";
 export { taskPath } from "./task-path.ts";
 export { PLUGIN_API_VERSION } from "./version.ts";

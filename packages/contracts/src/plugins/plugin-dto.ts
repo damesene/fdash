@@ -4,6 +4,7 @@ import { JobSchema } from "../jobs.ts";
 import { MAX_PLAN_SOURCES, PlanSchema } from "../plans.ts";
 import { PLUGIN_ID_PATTERN } from "./manifest-contributions.ts";
 import { FormSchemaSchema } from "./manifest-forms.ts";
+import { PageDataKeySchema } from "./page-data.ts";
 import { FormValuesSchema } from "./plugin-settings-dto.ts";
 
 /**
@@ -296,6 +297,18 @@ export const StartPluginTaskRequestSchema = z.object({
   /** Absent: the job is named after the plugin. */
   title: z.string().min(1).max(200).optional(),
 });
+
+/** `?key=` of an entry of a plugin's store, as its pages reach it. */
+export const PluginDataKeyQuery = z.object({ key: PageDataKeySchema });
+
+/** `value` is absent when there is no such entry. */
+export const PluginDataEntrySchema = z.object({ value: z.json().optional() });
+
+export const SetPluginDataRequestSchema = z.object({ key: PageDataKeySchema, value: z.json() });
+
+/** Every key without `prefix`. */
+export const PluginDataKeysQuery = z.object({ prefix: z.string().max(256).optional() });
+export const PluginDataKeysSchema = z.object({ keys: z.array(z.string()) });
 
 export const PluginColumnParams = z.object({
   id: z.string().regex(PLUGIN_ID_PATTERN),

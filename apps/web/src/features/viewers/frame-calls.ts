@@ -56,6 +56,9 @@ function answer<T>(result: ClientResult<T>): FrameCallResult {
   return result.ok ? { ok: true, value: result.value } : { ok: false, error: errorBody(result.error) };
 }
 
+/** The answer of a call that only says whether it was done. */
+const done = (result: ClientResult<unknown>): FrameCallResult => (result.ok ? DONE : answer(result));
+
 /**
  * What a plugin page's calls do (brief 8.7), on behalf of the user and always through the core:
  * the core checks access and the plugin's permission again (`file.url`). A command runs like one
@@ -107,9 +110,22 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
       }),
     cancelTask: (jobId) =>
       inShell(async () => {
-        const asked = await client.cancelJob({ params: { id: jobId } });
-        return asked.ok ? DONE : answer(asked);
+        return done(await client.cancelJob({ params: { id: jobId } }));
       }),
+    data: {
+      get: async (key) => answer(await client.getPluginData({ params: { id: pluginId }, query: { key } })),
+      set: async (key, value) =>
+        done(await client.setPluginData({ params: { id: pluginId }, body: { key, value } })),
+      delete: async (key) =>
+        done(await client.deletePluginData({ params: { id: pluginId }, query: { key } })),
+      list: async (prefix) =>
+        answer(
+          await client.listPluginData({
+            params: { id: pluginId },
+            query: prefix === undefined ? {} : { prefix },
+          }),
+        ),
+    },
     // The rendition's state, placeholder and source size from the batch hints route (ADR-0034); the
     // core checks the read access and signs the URL for the user.
     // The plugins page's values: secrets never leave the core, so a page cannot get one.

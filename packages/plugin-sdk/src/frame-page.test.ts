@@ -536,3 +536,35 @@ describe("tasks of a page (ADR-0045)", () => {
     expect(frame.sent.filter((message) => message.type === "rpc.call")).toEqual([]);
   });
 });
+
+describe("the store of a page (ADR-0046)", () => {
+  it("reads and changes what the plugin stored, and refuses what fdash would not take", async () => {
+    const frame = fakeWindow();
+    const connected = connect(frame.view);
+    frame.fromParent({ ...INIT, capabilities: ["frame.kv"] });
+    const { kv } = await connected;
+    let id = 0;
+    const answered = async <T>(asked: Promise<T>, method: string, params: unknown, result: unknown) => {
+      await Promise.resolve();
+      expect(frame.sent.at(-1)).toMatchObject({ method, params });
+      frame.fromParent({ type: "rpc.result", id, result });
+      id += 1;
+      return asked;
+    };
+    expect(await answered(kv.get("a"), "kv.get", { key: "a" }, { value: [1] })).toEqual([1]);
+    expect(await answered(kv.get("b"), "kv.get", { key: "b" }, {})).toBeUndefined();
+    await answered(kv.set("a", { n: 1 }), "kv.set", { key: "a", value: { n: 1 } }, null);
+    await answered(kv.delete("a"), "kv.delete", { key: "a" }, null);
+    expect(await answered(kv.list("a"), "kv.list", { prefix: "a" }, { keys: ["ab"] })).toEqual(["ab"]);
+    const refused = { code: "VALIDATION_ERROR" };
+    await expect(kv.set("a", "x".repeat(64 * 1024))).rejects.toMatchObject(refused);
+    await expect(kv.get("")).rejects.toMatchObject(refused);
+  });
+
+  it("is not offered by an older fdash", async () => {
+    const frame = fakeWindow();
+    const connected = connect(frame.view);
+    frame.fromParent(INIT);
+    await expect((await connected).kv.get("a")).rejects.toMatchObject({ code: "UNSUPPORTED" });
+  });
+});

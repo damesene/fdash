@@ -1,12 +1,13 @@
 //! The key-value data of plugins in SQLite.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use fdash_application::ports::{PluginKvScope, PluginKvStore};
 use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::{Json, WireText};
-use rusqlite::OptionalExtension as _;
+use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 
 use super::database::{SqliteDatabase, SqliteError};
 
@@ -15,11 +16,17 @@ use super::database::{SqliteDatabase, SqliteError};
 #[derive(Debug)]
 pub struct SqlitePluginKvStore {
     database: Arc<SqliteDatabase>,
+    /// The bytes each plugin stored, counted when it first writes: to count them at every write takes long for
+    /// a plugin with many entries. Only the thread of the database changes them.
+    totals: Arc<Mutex<HashMap<String, u64>>>,
 }
 
 impl SqlitePluginKvStore {
     pub fn new(database: Arc<SqliteDatabase>) -> Self {
-        Self { database }
+        Self {
+            database,
+            totals: Arc::default(),
+        }
     }
 }
 
@@ -52,18 +59,38 @@ impl PluginKvStore for SqlitePluginKvStore {
         scope: &PluginKvScope,
         key: &WireText,
         value: Json,
-    ) -> Result<(), DomainError> {
-        let [plugin_id, scope, owner_id, key] = entry(plugin_id, scope, key);
+        max_total_bytes: u64,
+    ) -> Result<bool, DomainError> {
+        let entry = entry(plugin_id, scope, key);
+        let value = value.to_text();
+        let totals = Arc::clone(&self.totals);
         let write = self.database.run(move |connection| {
+            let [plugin_id, .., key] = &entry;
+            let new = (key.len() + value.len()) as u64;
+            let old = size_of(connection, &entry)?;
+            let known = totals
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get(plugin_id)
+                .copied();
+            let total = known.map_or_else(|| total_of(connection, plugin_id), Ok)?;
+            let total = total.saturating_sub(old).saturating_add(new);
+            if new > old && total > max_total_bytes {
+                return Ok(false);
+            }
             let mut insert = connection.prepare_cached(
                 "INSERT INTO plugin_kv (plugin_id, scope, owner_id, key, value_json)
                  VALUES (?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT (plugin_id, scope, owner_id, key)
                    DO UPDATE SET value_json = excluded.value_json",
             )?;
-            insert.execute([plugin_id, scope, owner_id, key, value.to_text()])
+            let [plugin_id, scope, owner_id, key] = &entry;
+            insert.execute([plugin_id, scope, owner_id, key, &value])?;
+            let mut totals = totals.lock().unwrap_or_else(PoisonError::into_inner);
+            totals.insert(plugin_id.clone(), total);
+            Ok(true)
         });
-        write.await.map(drop).map_err(unusable)
+        write.await.map_err(unusable)
     }
 
     async fn delete(
@@ -73,22 +100,34 @@ impl PluginKvStore for SqlitePluginKvStore {
         key: &WireText,
     ) -> Result<(), DomainError> {
         let entry = entry(plugin_id, scope, key);
+        let totals = Arc::clone(&self.totals);
         let delete = self.database.run(move |connection| {
+            let old = size_of(connection, &entry)?;
             connection.execute(
                 "DELETE FROM plugin_kv
                  WHERE plugin_id = ?1 AND scope = ?2 AND owner_id = ?3 AND key = ?4",
-                entry,
-            )
+                params_from_iter(&entry),
+            )?;
+            let mut totals = totals.lock().unwrap_or_else(PoisonError::into_inner);
+            let [plugin_id, ..] = &entry;
+            if let Some(total) = totals.get_mut(plugin_id) {
+                *total = total.saturating_sub(old);
+            }
+            Ok(())
         });
-        delete.await.map(drop).map_err(unusable)
+        delete.await.map_err(unusable)
     }
 
     async fn delete_plugin(&self, plugin_id: &str) -> Result<(), DomainError> {
         let plugin_id = plugin_id.to_owned();
+        let totals = Arc::clone(&self.totals);
         let delete = self.database.run(move |connection| {
-            connection.execute("DELETE FROM plugin_kv WHERE plugin_id = ?1", [plugin_id])
+            connection.execute("DELETE FROM plugin_kv WHERE plugin_id = ?1", [&plugin_id])?;
+            let mut totals = totals.lock().unwrap_or_else(PoisonError::into_inner);
+            totals.remove(&plugin_id);
+            Ok(())
         });
-        delete.await.map(drop).map_err(unusable)
+        delete.await.map_err(unusable)
     }
 
     async fn list(
@@ -119,6 +158,27 @@ impl PluginKvStore for SqlitePluginKvStore {
         }
         Ok(keys.into_iter().map(WireText::from).collect())
     }
+}
+
+/// The bytes of one entry with its key; 0 when it is not there.
+fn size_of(connection: &Connection, entry: &[String; 4]) -> rusqlite::Result<u64> {
+    let mut select = connection.prepare_cached(
+        "SELECT octet_length(key) + octet_length(value_json) FROM plugin_kv
+         WHERE plugin_id = ?1 AND scope = ?2 AND owner_id = ?3 AND key = ?4",
+    )?;
+    let size = select.query_row(params_from_iter(entry), |row| row.get::<_, i64>(0));
+    Ok(size.optional()?.map_or(0, i64::unsigned_abs))
+}
+
+/// The bytes of all entries of a plugin with their keys.
+fn total_of(connection: &Connection, plugin_id: &str) -> rusqlite::Result<u64> {
+    let total = connection.query_row(
+        "SELECT COALESCE(SUM(octet_length(key) + octet_length(value_json)), 0) FROM plugin_kv
+         WHERE plugin_id = ?1",
+        [plugin_id],
+        |row| row.get::<_, i64>(0),
+    );
+    total.map(i64::unsigned_abs)
 }
 
 /// The columns of the primary key.

@@ -42,6 +42,21 @@ impl UseCaseDeps {
         Err(DomainError::new(DomainErrorCode::PluginError, message).with_details(details))
     }
 
+    /// The plugin whose page asks, when it may run now and declares `capability` (ADR-0020).
+    pub(super) async fn plugin_of_page(
+        &self,
+        plugin_id: &str,
+        capability: &str,
+    ) -> Result<Arc<PluginView>, DomainError> {
+        let plugin = self.active_plugin(plugin_id).await?;
+        if plugin.capabilities.iter().any(|name| name == capability) {
+            return Ok(plugin);
+        }
+        let message = format!("Plugin '{plugin_id}' does not list '{capability}' in its manifest");
+        let error = DomainError::new(DomainErrorCode::PermissionDenied, message);
+        Err(error.with_details([("pluginId", plugin_id.into())]))
+    }
+
     /// Stops everything a plugin that may no longer run is doing.
     pub(super) async fn stop_plugin(&self, plugin_id: &str) -> Result<(), DomainError> {
         let deps = PluginShutdownDeps {
