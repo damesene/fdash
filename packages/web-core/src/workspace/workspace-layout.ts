@@ -10,9 +10,11 @@ import { decodeTabDefaults } from "../tab-kinds/folder/index.ts";
 import type { DecodeContext, TabPlace } from "../tab-kinds/tab-kind.ts";
 import { decodeKind, encodeKind, type StoredKind } from "../tab-kinds/tab-questions.ts";
 import { isRecord } from "./is-record.ts";
+import { attachAll } from "./tab-detach.ts";
 import {
   createTab,
   DEFAULT_TAB_DEFAULTS,
+  type DetachedTabState,
   type PanelIndex,
   type PanelState,
   panelOf,
@@ -24,9 +26,10 @@ import {
 /**
  * Version of the stored form; a change adds a step to {@link MIGRATIONS} that turns the previous
  * version into the next, except until the v1 release: an older layout is not used, and the workspace
- * starts fresh. 2: tabs have a kind, which versions its own `data` (ADR-0038).
+ * starts fresh. 2: tabs have a kind, which versions its own `data` (ADR-0038). 3: tabs in windows of
+ * their own (`detached`).
  */
-export const WORKSPACE_LAYOUT_SCHEMA_VERSION = 2;
+export const WORKSPACE_LAYOUT_SCHEMA_VERSION = 3;
 
 /** A tab: its kind's part and its lock. */
 export interface StoredTab extends StoredKind {
@@ -39,11 +42,18 @@ export interface StoredPanel {
   readonly activeTab: number;
 }
 
+/** A tab in a window of its own, with the place it goes back to. */
+export interface StoredDetachedTab extends StoredTab {
+  readonly windowId: string;
+  readonly place: TabPlace;
+}
+
 /** The stored form (plain JSON). */
 export interface StoredWorkspaceLayout {
   readonly schemaVersion: typeof WORKSPACE_LAYOUT_SCHEMA_VERSION;
   readonly activePanel: PanelIndex;
   readonly panels: readonly [StoredPanel, StoredPanel];
+  readonly detached: readonly StoredDetachedTab[];
   /**
    * The user's tab defaults the tabs were following when stored: after a reload a tab field still
    * equal to them follows the defaults again, as before the reload (`applyTabDefaults`).
@@ -53,8 +63,11 @@ export interface StoredWorkspaceLayout {
 
 /** What a stored workspace gives back. */
 export interface RestoredWorkspace {
+  /** The tabs that had windows of their own are tabs of their panels again. */
   readonly workspace: WorkspaceState;
   readonly tabDefaults: TabDefaults;
+  /** Those windows, should they still be open (this one crashed): they are told to close. */
+  readonly returnedWindows: readonly string[];
 }
 
 export function encodeWorkspaceLayout(
@@ -79,6 +92,12 @@ export function encodeWorkspaceLayout(
     schemaVersion: WORKSPACE_LAYOUT_SCHEMA_VERSION,
     activePanel: state.activePanel,
     panels: [panel(0), panel(1)],
+    detached: state.detached.map(({ windowId, tab, slot }) => ({
+      ...encodeKind(tab, placeOf),
+      locked: tab.locked,
+      windowId,
+      place: slot,
+    })),
     tabDefaults,
   };
 }
@@ -149,11 +168,29 @@ export function restoreWorkspace(
       activeTabId: (wanted ?? first).id,
     };
   };
-  const workspace: WorkspaceState = {
+  const storedDetached = Array.isArray(layout.detached) ? (layout.detached as unknown[]) : [];
+  const detached = storedDetached
+    .slice(0, 2 * MAX_TABS_PER_PANEL)
+    .map((raw) => decodeDetached(raw, ids.newTabId(), context))
+    .filter((entry) => entry !== undefined);
+  const workspace = attachAll({
     panels: [panel(0), panel(1)],
     activePanel: layout.activePanel === 1 ? 1 : 0,
+    detached,
+  });
+  return {
+    workspace: { ...workspace, detached: [] },
+    tabDefaults,
+    returnedWindows: detached.map((entry) => entry.windowId),
   };
-  return { workspace, tabDefaults };
+}
+
+function decodeDetached(raw: unknown, id: string, context: DecodeContext): DetachedTabState | undefined {
+  const tab = decodeTab(raw, id, context);
+  if (tab === undefined || !isRecord(raw) || typeof raw.windowId !== "string") return undefined;
+  const place = isRecord(raw.place) ? raw.place : {};
+  const index = typeof place.index === "number" ? place.index : MAX_TABS_PER_PANEL;
+  return { windowId: raw.windowId, tab, slot: { panel: place.panel === 1 ? 1 : 0, index } };
 }
 
 /** `undefined`: the tab cannot be read and is dropped. */

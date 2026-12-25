@@ -57,7 +57,7 @@ describe("the filter in the shell", () => {
     try {
       const [left, right] = new WorkspaceStore().getState().panels;
       const page = { ...left, tabs: [tabWithoutListing("page", docs)], activeTabId: "page" };
-      const store = new WorkspaceStore({ panels: [page, right], activePanel: 0 });
+      const store = new WorkspaceStore({ panels: [page, right], activePanel: 0, detached: [] });
       const runtime = new FilterRuntime(testModuleHost(store));
       expect(runtime.type("m")).toBe(false);
       expect(runtime.getSnapshot().filters).toEqual({});

@@ -9,15 +9,21 @@ import {
 } from "@fdash-app/web-core";
 
 /** Runs a plugin command on one file, like the file menu does (the shell adds what it knows). */
-export type RunOnFile = (pluginId: string, commandId: string, file: VfsPathDto) => void;
+type RunOnFile = (pluginId: string, commandId: string, file: VfsPathDto) => void;
+
+/** What a page asks of the shell around it; it needs folders, dialogs and jobs. */
+export interface FrameShellCalls {
+  readonly runOnFile: RunOnFile;
+  readonly openFolder: (path: VfsPathDto) => void;
+}
 
 export interface FrameCallDeps {
   readonly client: CoreClient;
   readonly pluginId: string;
   /** The file the page shows now: a command the page runs gets it as its selection. */
   readonly file: () => VfsPathDto;
-  readonly runOnFile: RunOnFile;
-  readonly openFolder: (path: VfsPathDto) => void;
+  /** In a window of its own there is no shell: the calls are refused with this message for the user. */
+  readonly shell: FrameShellCalls | { readonly refusal: string };
   readonly showMessage: (level: "info" | "warning" | "error", text: string) => void;
   /** A viewer shows another file of its folder now (checked by `FrameHost`, OQ-12). */
   readonly showing: (path: VfsPathDto) => void;
@@ -42,7 +48,12 @@ function answer<T>(result: ClientResult<T>): FrameCallResult {
  * from a menu, on the shown file, and its outcome (a plan, a job) shows the same way.
  */
 export function frameCalls(deps: FrameCallDeps): FrameCalls {
-  const { client, pluginId } = deps;
+  const { client, pluginId, shell } = deps;
+  const inShell = (act: (shell: FrameShellCalls) => void): FrameCallResult => {
+    if ("refusal" in shell) return { ok: false, error: { code: "UNSUPPORTED", message: shell.refusal } };
+    act(shell);
+    return { ok: true, value: null };
+  };
   return {
     listDirectory: async (path, cursor) =>
       answer(
@@ -52,14 +63,9 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
       ),
     stat: async (path) => answer(await client.stat({ query: { path: formatPathText(path) } })),
     fileUrl: async (path) => answer(await client.pluginFileUrl(pluginId, formatPathText(path))),
-    invokeCommand: async (commandId) => {
-      deps.runOnFile(pluginId, commandId, deps.file());
-      return { ok: true, value: null };
-    },
-    openPath: async (path) => {
-      deps.openFolder(path);
-      return { ok: true, value: null };
-    },
+    invokeCommand: async (commandId) =>
+      inShell(({ runOnFile }) => runOnFile(pluginId, commandId, deps.file())),
+    openPath: async (path) => inShell(({ openFolder }) => openFolder(path)),
     showMessage: async (level, text) => {
       deps.showMessage(level, text);
       return { ok: true, value: null };

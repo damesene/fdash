@@ -1,8 +1,10 @@
 /**
  * Moving the active tab with the keyboard or the tab menu (owner decision 2026-12-22): one place
- * left or right, or to the other panel's end. In the single layout left and right walk its one
+ * left or right, to the other panel's end, or to a window of its own (ADR-0038). In the single layout left and right walk its one
  * strip, so the first tab of the second panel moves to the end of the first panel and back.
  */
+import { DEFAULT_INPUT, offersWindows } from "../layout/layout-policy.ts";
+import { isDetachable } from "../tab-kinds/tab-questions.ts";
 import { stripTabIds } from "../workspace/single-layout.ts";
 import { activeTab, type PanelIndex, panelOf, type TabSlot } from "../workspace/workspace-state.ts";
 import type { BrowseCommand, BrowseContext } from "./browse-context.ts";
@@ -56,5 +58,14 @@ export const TAB_MOVE_COMMANDS: readonly BrowseCommand[] = [
       const slot = { panel, index: workspace.panels[panel].tabs.length };
       placeTab(context, { tabId: activeTab(workspace).id, slot, copy: false });
     },
+  },
+  {
+    // Listed only where it can run: never on touch, nor for a tab whose kind cannot have a window.
+    id: "tab.detach",
+    titleKey: "commands.tab.detach",
+    icon: "detachTab",
+    isEnabled: ({ workspace, input, detachTab }) =>
+      detachTab !== undefined && offersWindows(input ?? DEFAULT_INPUT) && isDetachable(activeTab(workspace)),
+    run: ({ workspace, detachTab }) => detachTab?.(activeTab(workspace).id),
   },
 ];

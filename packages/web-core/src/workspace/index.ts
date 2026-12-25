@@ -33,6 +33,7 @@ export {
   createTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
+  type DetachedTabState,
   type EntryNameDto,
   type FolderData,
   findTab,

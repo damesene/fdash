@@ -193,6 +193,10 @@ export const EN = {
     moved: "Tab moved to position {{position}} of {{count}} in the {{panel}}",
     copied: "Tab copied to position {{position}} of {{count}} in the {{panel}}",
     full: "The {{panel}} already has {{max}} tabs",
+    /** Why a tab did not move to a window of its own, in the status line. */
+    windowBlocked: "The browser blocked the new window. Allow pop-ups for this site and try again.",
+    windowClosed: "The new window was closed before it showed the tab. The tab stayed here.",
+    windowSilent: "The new window did not load. The tab stayed here.",
     leftPanel: "left panel",
     rightPanel: "right panel",
   },
@@ -308,6 +312,10 @@ export const EN = {
     retry: "Retry",
     /** The name of a viewer's page: focus goes straight into it, so it says the file too. */
     pageName: "{{file}}, {{viewer}}",
+    /** In a window of its own: why the tab did not go back, and what a page is told of a refused call. */
+    attachFull: "The panel of this tab is full. Close a tab there and try again.",
+    attachAlone: "The main window does not answer. Open fdash again: this file is among its tabs.",
+    needsMainWindow: "This does not work in a window of its own. Attach the tab back to use this.",
     missing:
       "The viewer of this file cannot be shown: its plugin is not there or disabled, or it does not work with touch.",
   },
@@ -702,6 +710,7 @@ export const EN = {
       back: "Back to the list",
       fullWindow: "Full window",
       inPanel: "Back to the panel",
+      attach: "Attach back",
     },
     clipboard: {
       copy: "Copy to clipboard",
@@ -768,6 +777,7 @@ export const EN = {
       moveLeft: "Move tab left",
       moveRight: "Move tab right",
       moveToOther: "Move tab to other panel",
+      detach: "Move to a new window",
       duplicate: "Duplicate tab",
       setHome: "Set as home",
     },

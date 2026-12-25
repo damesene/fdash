@@ -58,6 +58,18 @@ export function copiedKind(tab: KindTab): KindTab {
   return { kindId: tab.kindId, kindData: kindOf(tab).copy(tab.kindData) };
 }
 
+/** Whether the tab may have a window of its own. */
+export function isDetachable(tab: KindTab): boolean {
+  return kindOf(tab).detached !== null;
+}
+
+/** The tab after its own window reported what it shows; `null` when the report does not fit the tab. */
+export function mergedKind(tab: KindTab, reported: KindTab): KindTab | null {
+  const { detached } = kindOf(tab);
+  if (detached === null || reported.kindId !== tab.kindId) return null;
+  return { kindId: tab.kindId, kindData: detached.merge(tab.kindData, reported.kindData) };
+}
+
 /** What the tab's kind keeps of it in the stored workspace. */
 export interface StoredKind {
   readonly kind: string;

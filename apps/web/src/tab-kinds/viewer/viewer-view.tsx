@@ -22,6 +22,7 @@ const TOOLS = [
   { id: "viewer.switch", icon: "openWith", label: "commands.viewer.switch" },
   { id: "viewer.fullWindow", icon: "fullWindow", label: "commands.viewer.fullWindow" },
   { id: "viewer.inPanel", icon: "leaveFullWindow", label: "commands.viewer.inPanel" },
+  { id: "viewer.attach", icon: "attachTab", label: "commands.viewer.attach" },
 ] as const;
 
 /**

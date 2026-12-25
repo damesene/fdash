@@ -37,14 +37,11 @@ export {
   FRAME_CALL_TIMEOUT_MS,
   FrameCallError,
   type FrameContext,
-  type FrameDragEvent,
   type FrameFile,
-  type FrameKeyEvent,
-  type FrameMessageEvent,
   type FramePage,
   type FrameRendition,
-  type FrameWindow,
 } from "./frame-page.ts";
+export type { FrameDragEvent, FrameKeyEvent, FrameMessageEvent, FrameWindow } from "./frame-window.ts";
 export { PLUGIN_API_VERSION } from "./version.ts";
 export {
   type ChromeButton,

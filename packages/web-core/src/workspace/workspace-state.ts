@@ -53,6 +53,15 @@ export interface PanelState {
 export interface WorkspaceState {
   readonly panels: readonly [PanelState, PanelState];
   readonly activePanel: PanelIndex;
+  /** Tabs in windows of their own; this window keeps the truth about them (`tab-detach.ts`). */
+  readonly detached: readonly DetachedTabState[];
+}
+
+/** A tab shown in a window of its own, with the place it had and goes back to. */
+export interface DetachedTabState {
+  readonly windowId: string;
+  readonly tab: TabState;
+  readonly slot: TabSlot;
 }
 
 /**
@@ -144,6 +153,21 @@ export type WorkspaceAction =
   | { readonly type: "activateTab"; readonly tabId: string }
   | { readonly type: "setLocked"; readonly tabId: string; readonly locked: boolean }
   | { readonly type: "swapPanels" }
+  /** The window `windowId` shows the tab now: it leaves its panel as if closed, a locked one too. */
+  | {
+      readonly type: "detachTab";
+      readonly tabId: string;
+      readonly windowId: string;
+      readonly replacement?: ReplacementTab;
+    }
+  /** What the window shows now. */
+  | { readonly type: "setDetachedKind"; readonly windowId: string; readonly kind: KindTab }
+  /** Puts the tab back into its panel, shown; refused while the panel is full. */
+  | { readonly type: "attachTab"; readonly windowId: string }
+  /** The user closed the window: its tab is closed too, a locked one goes back to its panel. */
+  | { readonly type: "closeDetached"; readonly windowId: string }
+  /** Every tab in a window of its own goes back to its panel, behind the others: this window goes. */
+  | { readonly type: "attachAll" }
   /** What changes the folder a tab shows; other kinds of tabs ignore it. */
   | FolderAction;
 
@@ -181,6 +205,7 @@ export function createWorkspace(
       { id: ids.panels[1], tabs: [createTab(ids.tabs[1], null, defaults)], activeTabId: ids.tabs[1] },
     ],
     activePanel: 0,
+    detached: [],
   };
 }
 
@@ -214,10 +239,21 @@ export function findTab(state: WorkspaceState, tabId: string): TabState | undefi
 /**
  * Whether `panel` may take one more tab. A panel holds at most `MAX_TABS_PER_PANEL` tabs, the most
  * a saved tab set keeps per panel (decisions-log, M4-4): the reducer refuses one more, so the
- * restored workspace and a saved tab set always keep every tab.
+ * restored workspace and a saved tab set always keep every tab. A tab in a window of its own keeps its
+ * place, so it can always come back.
  */
 export function canOpenTab(state: WorkspaceState, panel: PanelIndex): boolean {
+  return state.panels[panel].tabs.length + reservedPlaces(state, panel) < MAX_TABS_PER_PANEL;
+}
+
+/** Whether a tab that comes back from its window finds room in the panel. */
+export function hasRoom(state: WorkspaceState, panel: PanelIndex): boolean {
   return state.panels[panel].tabs.length < MAX_TABS_PER_PANEL;
+}
+
+/** The places of a panel kept for tabs in windows of their own. */
+export function reservedPlaces(state: WorkspaceState, panel: PanelIndex): number {
+  return state.detached.filter((entry) => entry.slot.panel === panel).length;
 }
 
 /**

@@ -1,11 +1,13 @@
 import { BackEntryProvider } from "@fdash-app/ui-kit";
-import type { CoreClient, DeviceSettingsStore, Platform, WorkspaceLayoutStore } from "@fdash-app/web-core";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type {
+  CoreClient,
+  DeviceSettingsStore,
+  Platform,
+  WindowHost,
+  WorkspaceLayoutStore,
+} from "@fdash-app/web-core";
 import type { i18n } from "i18next";
 import { useState } from "react";
-import { I18nextProvider } from "react-i18next";
-import { shouldRetry } from "../features/core-call.ts";
-import { CoreClientProvider } from "../features/core-client-context.tsx";
 import type { DragEnvironment } from "../features/drag/drag-environment.ts";
 import { useMountsInUse } from "../features/mounts/use-mounts-in-use.ts";
 import { ListPlacesProvider } from "../features/panel/list-places-context.tsx";
@@ -13,6 +15,7 @@ import { createNavigation } from "../features/shell/use-navigation.ts";
 import { useWorkspacePersistence } from "../features/workspace/use-workspace-persistence.ts";
 import { WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { AppShell } from "../ui/app-shell.tsx";
+import { AppProviders } from "./app-providers.tsx";
 
 export interface AppProps {
   readonly client: CoreClient;
@@ -23,6 +26,8 @@ export interface AppProps {
   readonly workspaceLayout: WorkspaceLayoutStore;
   /** Dragging in the browser (hit tests, keys, files from the computer). */
   readonly dragEnvironment?: DragEnvironment;
+  /** Opens windows for tabs. */
+  readonly windows?: WindowHost;
   readonly i18n: i18n;
   readonly reloadSuggested: boolean;
   readonly onReload: () => void;
@@ -30,13 +35,6 @@ export interface AppProps {
 
 export function App(props: AppProps) {
   const { client, platform, deviceSettings, workspaceLayout, i18n, reloadSuggested, onReload } = props;
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        // Coming back to the window reloads only what no live event keeps current (`useReloadOnReturn`).
-        defaultOptions: { queries: { retry: shouldRetry, refetchOnWindowFocus: false } },
-      }),
-  );
   // The stored workspace comes back before the navigation controller starts, so restoring it adds
   // no history entries; the loaded address's folder then opens in the active tab as before.
   const [store] = useState(() => WorkspaceStore.restored(workspaceLayout.load()));
@@ -44,24 +42,21 @@ export function App(props: AppProps) {
   useWorkspacePersistence(store, workspaceLayout);
   useMountsInUse(store, client);
   return (
-    <I18nextProvider i18n={i18n}>
-      <CoreClientProvider client={client}>
-        <QueryClientProvider client={queryClient}>
-          <BackEntryProvider addBackEntry={navigation.pushBackEntry}>
-            <ListPlacesProvider>
-              <AppShell
-                store={store}
-                navigation={navigation}
-                platform={platform}
-                deviceSettings={deviceSettings}
-                {...(props.dragEnvironment === undefined ? {} : { dragEnvironment: props.dragEnvironment })}
-                reloadSuggested={reloadSuggested}
-                onReload={onReload}
-              />
-            </ListPlacesProvider>
-          </BackEntryProvider>
-        </QueryClientProvider>
-      </CoreClientProvider>
-    </I18nextProvider>
+    <AppProviders client={client} i18n={i18n}>
+      <BackEntryProvider addBackEntry={navigation.pushBackEntry}>
+        <ListPlacesProvider>
+          <AppShell
+            store={store}
+            navigation={navigation}
+            platform={platform}
+            deviceSettings={deviceSettings}
+            dragEnvironment={props.dragEnvironment}
+            windows={props.windows}
+            reloadSuggested={reloadSuggested}
+            onReload={onReload}
+          />
+        </ListPlacesProvider>
+      </BackEntryProvider>
+    </AppProviders>
   );
 }

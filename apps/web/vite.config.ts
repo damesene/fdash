@@ -20,8 +20,10 @@ const WORKSPACE_PACKAGES = /^@fdash-app\//;
 const BUILD_ID_FILE = "build.json";
 /** The licences of every bundled dependency (Vite's `build.license`, sorted, so deterministic). */
 const LICENSE_FILE = "THIRD-PARTY-LICENSES.md";
-/** Build outputs the service worker does not precache: the page itself and files nobody fetches offline. */
-const NOT_PRECACHED = new Set(["index.html", BUILD_ID_FILE, LICENSE_FILE]);
+/** The page of a window with one tab (ADR-0038). */
+const WINDOW_PAGE = "window.html";
+/** Build outputs the service worker does not precache: the pages themselves and files nobody fetches offline. */
+const NOT_PRECACHED = new Set(["index.html", WINDOW_PAGE, BUILD_ID_FILE, LICENSE_FILE]);
 
 /**
  * Runs the manifest's generator (`src/infrastructure/web-manifest.ts`) on the sources, so it
@@ -182,5 +184,10 @@ export default defineConfig({
     headers: { "content-security-policy": DEV_CSP },
     proxy: { "/api": { target: "http://127.0.0.1:8080", ws: true } },
   },
-  build: { outDir: "dist", sourcemap: true, license: { fileName: LICENSE_FILE } },
+  build: {
+    outDir: "dist",
+    sourcemap: true,
+    license: { fileName: LICENSE_FILE },
+    rolldownOptions: { input: ["index.html", WINDOW_PAGE] },
+  },
 });

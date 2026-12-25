@@ -67,6 +67,8 @@ export interface BrowseContext {
    * readers); absent in contexts that announce nothing.
    */
   readonly noteTabMove?: (note: TabMoveNote) => void;
+  /** Moves a tab to a window of its own; absent where the environment opens no windows. */
+  readonly detachTab?: (tabId: string) => void;
   /** Turns a panel's path bar into a text field (the user types a path). */
   readonly editPath: (panel: PanelIndex) => void;
   /**

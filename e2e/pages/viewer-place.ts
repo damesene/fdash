@@ -23,8 +23,20 @@ export class ViewerPlace {
 
   /** The place scrolled to, once the device keeps it: the states of the viewers' tabs hold `saved`. */
   async whenKept(saved: RegExp): Promise<number> {
-    await expect.poll(() => this.#page.evaluate("localStorage.getItem('fdash.workspace')")).toMatch(saved);
+    await expect.poll(() => this.#kept()).toMatch(saved);
     return this.#scrollTop();
+  }
+
+  /** The place `move` goes to, once the device keeps another one than before. */
+  async whenKeptAfter(move: () => Promise<void>): Promise<number> {
+    const before = await this.#kept();
+    await move();
+    await expect.poll(() => this.#kept()).not.toBe(before);
+    return this.#scrollTop();
+  }
+
+  #kept(): Promise<unknown> {
+    return this.#page.evaluate("localStorage.getItem('fdash.workspace')");
   }
 
   /** The page is at the same place again, to a line. */

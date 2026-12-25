@@ -3,9 +3,9 @@
  * the workspace reducer's `moveTab` and `copyTab`, and what a drop of a dragged tab at a slot would
  * do. Generic over the tab: the whole `TabState` moves, whatever kind of tab it is.
  */
-import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
 import { copiedKind } from "../tab-kinds/tab-questions.ts";
 import {
+  canOpenTab,
   findTab,
   type PanelIndex,
   type PanelState,
@@ -23,11 +23,13 @@ type CopyTab = Extract<WorkspaceAction, { readonly type: "copyTab" }>;
 
 const clampIndex = (index: number, length: number) => Math.max(0, Math.min(Math.trunc(index), length));
 
-function insertAt(tabs: readonly TabState[], index: number, tab: TabState): readonly TabState[] {
-  return [...tabs.slice(0, index), tab, ...tabs.slice(index)];
+/** The tabs with `tab` at `index`, or at the end when there are fewer. */
+export function insertTab(tabs: readonly TabState[], index: number, tab: TabState): readonly TabState[] {
+  const at = clampIndex(index, tabs.length);
+  return [...tabs.slice(0, at), tab, ...tabs.slice(at)];
 }
 
-function withPanels(
+export function withPanels(
   state: WorkspaceState,
   activePanel: PanelIndex,
   changed: Partial<Record<PanelIndex, PanelState>>,
@@ -60,17 +62,17 @@ export function moveTab(state: WorkspaceState, action: MoveTab): WorkspaceState 
     const index = clampIndex(action.slot.index, source.tabs.length);
     const target = index > fromIndex ? index - 1 : index;
     if (target === fromIndex && source.activeTabId === tab.id && state.activePanel === to) return state;
-    const tabs = insertAt(rest, target, tab);
+    const tabs = insertTab(rest, target, tab);
     return withPanels(state, to, { [to]: { ...source, tabs, activeTabId: tab.id } });
   }
   const destination = state.panels[to];
-  if (destination.tabs.length >= MAX_TABS_PER_PANEL) return state;
+  if (!canOpenTab(state, to)) return state;
   const neighbour = successorIn(rest, fromIndex, tab);
   let left: PanelState | null = { ...source, tabs: rest };
   if (neighbour === undefined) left = replacedPanel(state, source, action.replacement);
   else if (source.activeTabId === tab.id) left = { ...source, tabs: rest, activeTabId: neighbour.id };
   if (left === null) return state;
-  const tabs = insertAt(destination.tabs, clampIndex(action.slot.index, destination.tabs.length), tab);
+  const tabs = insertTab(destination.tabs, action.slot.index, tab);
   return withPanels(state, to, {
     [from]: left,
     [to]: { ...destination, tabs, activeTabId: tab.id },
@@ -87,9 +89,9 @@ export function copyTab(state: WorkspaceState, action: CopyTab): WorkspaceState 
   const to = action.slot.panel;
   const panel = state.panels[to];
   if (original === undefined || panelOf(state, action.id) !== undefined) return state;
-  if (panel.tabs.length >= MAX_TABS_PER_PANEL) return state;
+  if (!canOpenTab(state, to)) return state;
   const copy: TabState = { id: action.id, ...copiedKind(original), locked: false };
-  const tabs = insertAt(panel.tabs, clampIndex(action.slot.index, panel.tabs.length), copy);
+  const tabs = insertTab(panel.tabs, action.slot.index, copy);
   return withPanels(state, state.activePanel, { [to]: { ...panel, tabs, activeTabId: copy.id } });
 }
 
@@ -111,7 +113,7 @@ export function tabDropOutcome(
   if (from === undefined) return { kind: "none" };
   const target = state.panels[slot.panel];
   const grows = copy || from !== slot.panel;
-  if (grows && target.tabs.length >= MAX_TABS_PER_PANEL) return { kind: "full", panel: slot.panel };
+  if (grows && !canOpenTab(state, slot.panel)) return { kind: "full", panel: slot.panel };
   if (!copy && from === slot.panel) {
     const index = target.tabs.findIndex((tab) => tab.id === tabId);
     if (slot.index === index || slot.index === index + 1) return { kind: "none" };

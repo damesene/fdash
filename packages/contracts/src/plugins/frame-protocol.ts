@@ -174,6 +174,12 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     /** What a page of this viewer saved for `file` with `state.save` before it was loaded again. */
     state: ViewStateSchema.optional(),
     /**
+     * The page is in a window of its own (ADR-0038), which has neither fdash's dialogs nor its jobs and
+     * folders: `invokeCommand` and `openPath` are refused with `UNSUPPORTED` until the user attaches the
+     * tab back. A page can hide what needs them. Absent otherwise; it never changes for a loaded page.
+     */
+    detached: z.literal(true).optional(),
+    /**
      * A capability URL of `file`, as `file.url` answers it, when fdash had it by `ready` (m6-plan
      * item 17): fdash asks for it while the frame loads, so a viewer fetches at once. Absent when
      * the plugin may not read files or the URL came later; `file.url` is then answered from the

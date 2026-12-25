@@ -67,6 +67,7 @@ function workspace(active: 0 | 1): WorkspaceState {
       { id: "right", tabs: [right], activeTabId: "r1" },
     ],
     activePanel: active,
+    detached: [],
   };
 }
 

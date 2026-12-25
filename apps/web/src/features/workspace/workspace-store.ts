@@ -1,6 +1,7 @@
 import {
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
+  type KindTab,
   restoreWorkspace,
   type TabDefaults,
   type WorkspaceAction,
@@ -24,6 +25,8 @@ export class WorkspaceStore {
    * workspace starts with the defaults it was stored with.
    */
   tabDefaults: TabDefaults = DEFAULT_TAB_DEFAULTS;
+  /** Windows whose tabs the restored workspace took back; those still open are told to close. */
+  returnedWindows: readonly string[] = [];
 
   constructor(initial?: WorkspaceState) {
     this.#state =
@@ -42,7 +45,15 @@ export class WorkspaceStore {
     if (restored !== undefined) {
       store.#state = restored.workspace;
       store.tabDefaults = restored.tabDefaults;
+      store.returnedWindows = restored.returnedWindows;
     }
+    return store;
+  }
+
+  /** A workspace for a window with one tab: shown in the first panel; nothing shows the others. */
+  static withTab(kind: KindTab): WorkspaceStore {
+    const store = new WorkspaceStore();
+    store.dispatch({ type: "addTab", id: store.newTabId(), kind, slot: { panel: 0, index: 0 } });
     return store;
   }
 

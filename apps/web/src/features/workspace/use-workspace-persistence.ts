@@ -8,11 +8,15 @@ import type { WorkspaceStore } from "./workspace-store.ts";
  * next load (`WorkspaceStore.restored`).
  */
 export function useWorkspacePersistence(store: WorkspaceStore, layouts: WorkspaceLayoutStore): void {
-  useEffect(
-    () =>
-      store.subscribe(() => {
-        layouts.save(encodeWorkspaceLayout(store.getState(), store.tabDefaults));
-      }),
-    [store, layouts],
-  );
+  useEffect(() => {
+    let elsewhere = store.getState().detached.length;
+    return store.subscribe(() => {
+      const state = store.getState();
+      layouts.save(encodeWorkspaceLayout(state, store.tabDefaults));
+      if (state.detached.length === elsewhere) return;
+      // Two windows know the tab now: a crash before the pause ends would double or lose it.
+      elsewhere = state.detached.length;
+      layouts.flush();
+    });
+  }, [store, layouts]);
 }

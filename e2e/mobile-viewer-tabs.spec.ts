@@ -94,3 +94,11 @@ test("a swipe pages from a folder to the viewer beside it; over its page the fin
   await app.viewers.expectOpen(HELLO, TEXT_VIEWER);
   await expect(app.single.activeTab).toHaveAccessibleName(HELLO);
 });
+
+test("a phone does not offer a window for a viewer", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openHello(app);
+  await app.single.longPressTab(HELLO);
+  await app.menus.expectItem(`Tab ${HELLO}`, "Duplicate tab");
+  await app.menus.expectNoItem(`Tab ${HELLO}`, "Move to a new window");
+});

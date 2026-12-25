@@ -9,6 +9,7 @@ import {
   folderData,
   type PanelIndex,
   type PanelState,
+  reservedPlaces,
   sameLocation,
   type TabLocation,
   type TabState,
@@ -40,7 +41,7 @@ export function replaceTabs(state: WorkspaceState, action: ReplaceTabs): Workspa
     const locked = kept(index);
     const added = action.panels[index]
       .filter((tab) => !locked.some((lockedTab) => shows(lockedTab, tab.location)))
-      .slice(0, MAX_TABS_PER_PANEL - locked.length)
+      .slice(0, Math.max(0, MAX_TABS_PER_PANEL - locked.length - reservedPlaces(state, index)))
       .map((tab) => createTab(tab.id, tab.location, action.defaults));
     const tabs = [...locked, ...added];
     const active = added[0] ?? tabs[0];
@@ -50,17 +51,19 @@ export function replaceTabs(state: WorkspaceState, action: ReplaceTabs): Workspa
     }
     return { ...state.panels[index], tabs, activeTabId: active.id };
   };
-  return { panels: [fill(0), fill(1)], activePanel: 0 };
+  return { ...state, panels: [fill(0), fill(1)], activePanel: 0 };
 }
 
 /**
  * Puts back panels saved earlier (the workspace before a tab set opened), keeping the panels' own
- * ids. Panels that break an invariant (no tab, an active tab not among them, ids used twice) leave
- * the state unchanged.
+ * ids. A tab that is in a window of its own by now stays there. Panels that break an invariant (no tab,
+ * an active tab not among them, ids used twice) leave the state unchanged.
  */
 export function restoreTabs(state: WorkspaceState, action: RestoreTabs): WorkspaceState {
-  const ids = [...action.panels[0].tabs, ...action.panels[1].tabs].map((tab) => tab.id);
-  const valid = action.panels.every(
+  const [first, second] = action.panels;
+  const panels = [inApp(state, first), inApp(state, second)] as const;
+  const ids = [...panels[0].tabs, ...panels[1].tabs].map((tab) => tab.id);
+  const valid = panels.every(
     (panel) =>
       panel.tabs.length > 0 &&
       panel.tabs.length <= MAX_TABS_PER_PANEL &&
@@ -68,8 +71,16 @@ export function restoreTabs(state: WorkspaceState, action: RestoreTabs): Workspa
   );
   if (!valid || new Set(ids).size !== ids.length) return state;
   const restore = (index: PanelIndex): PanelState => ({
-    ...action.panels[index],
+    ...panels[index],
     id: state.panels[index].id,
   });
-  return { panels: [restore(0), restore(1)], activePanel: action.activePanel };
+  return { ...state, panels: [restore(0), restore(1)], activePanel: action.activePanel };
+}
+
+/** The panel without the tabs shown in windows of their own. */
+function inApp(state: WorkspaceState, panel: PanelState): PanelState {
+  const tabs = panel.tabs.filter((tab) => !state.detached.some((entry) => entry.tab.id === tab.id));
+  if (tabs.length === panel.tabs.length) return panel;
+  const active = tabs.find((tab) => tab.id === panel.activeTabId) ?? tabs[0];
+  return { ...panel, tabs, activeTabId: active?.id ?? panel.activeTabId };
 }

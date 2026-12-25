@@ -83,6 +83,11 @@ export interface TabKind<Data> {
    * does not leave tabs of this kind.
    */
   readonly leaveCommand: string | null;
+  /**
+   * What the app keeps of a tab shown in a window of its own when that window reports what it shows;
+   * the window knows no other tabs. `null`: tabs of this kind cannot have a window of their own.
+   */
+  readonly detached: { merge(kept: Data, reported: Data): Data } | null;
   /** What a copy of the tab in the other panel starts with. */
   copy(data: Data): Data;
 }

@@ -22,6 +22,7 @@ export const FOLDER_KIND: TabKind<FolderData> = {
   opener: () => null,
   keys: () => NO_KEYS,
   leaveCommand: null,
+  detached: null,
   copy: (folder) => newFolderData(folder.location, viewOptions(folder), folder.cursor),
 };
 

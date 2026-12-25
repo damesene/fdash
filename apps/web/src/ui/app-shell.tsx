@@ -5,7 +5,8 @@ import { FrameCovers } from "../features/frames/frame-covers.tsx";
 import { FrameDesk } from "../features/frames/frame-desk.ts";
 import { FrameDeskProvider } from "../features/frames/frame-desk-context.ts";
 import { FrameLayer } from "../features/frames/frame-layer.tsx";
-import { type ShellInputs, useShell } from "../features/shell/use-shell.ts";
+import type { ShellInputs } from "../features/shell/shell-inputs.ts";
+import { useShell } from "../features/shell/use-shell.ts";
 import { useViewerPages } from "../features/viewers/use-viewer-pages.ts";
 import { commandsOnTab, ViewersProvider, type ViewersView } from "../features/viewers/viewers-context.ts";
 import { contentOf } from "../tab-kinds/tab-contents.ts";
@@ -36,10 +37,11 @@ export function AppShell({
   platform,
   deviceSettings,
   dragEnvironment,
+  windows,
   reloadSuggested,
   onReload,
 }: AppShellProps) {
-  const shellState = useShell({ store, navigation, platform, deviceSettings, dragEnvironment });
+  const shellState = useShell({ store, navigation, platform, deviceSettings, dragEnvironment, windows });
   const { t, workspace, shape, layout, data, settingsQuery, settings, roots, jobs } = shellState;
   const { collator, signals, modules, views, tabDefaults, surface, corner, menus, questions } = shellState;
   const { setQuestions, hasDraft, formatters, actionBar, picker, notices, clipboard, dialogs } = shellState;
@@ -58,9 +60,7 @@ export function AppShell({
     viewers: shell.viewers,
     fullWindow: covered,
     runOnTab: onTab.run,
-    runOnFile: shell.runOnFile,
-    openFolder: shell.openFolder,
-    rowsOfTab,
+    shell: { runOnFile: shell.runOnFile, openFolder: shell.openFolder, rowsOfTab },
     onNotice: notices.setNotice,
   });
   const viewersView: ViewersView = {

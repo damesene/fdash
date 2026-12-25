@@ -16,6 +16,8 @@ export const SHARE_TIME_HEADER = "x-fdash-shared-at";
 export const SHARE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 /** The cached page served for navigations while offline. */
 export const SHELL_PAGE = "/index.html";
+/** The page of a window with one tab: never answered with the whole app, as other navigations are offline. */
+const WINDOW_PAGE = "/window.html";
 
 const SHARE_ENTRY_PREFIX = "/__fdash-share/";
 const API_PREFIX = "/api";
@@ -123,6 +125,7 @@ export function chooseStrategy(
   if (path === API_PREFIX || path.startsWith(`${API_PREFIX}/`)) return "passThrough";
   if (request.method === "POST" && shareTarget !== null && path === shareTarget.path) return "shareTarget";
   if (request.method !== "GET") return "passThrough";
+  if (path === WINDOW_PAGE) return "passThrough";
   if (request.mode === "navigate") return "navigation";
   if (path.startsWith("/assets/")) return "cacheFirst";
   // The worker script is fetched by the browser itself; never answer it from a cache.
