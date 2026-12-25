@@ -678,6 +678,7 @@ dependencies = [
  "tokio",
  "ureq",
  "uuid",
+ "wasmparser",
 ]
 
 [[package]]

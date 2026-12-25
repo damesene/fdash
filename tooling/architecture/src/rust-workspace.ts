@@ -61,6 +61,7 @@ export const RUST_CRATES: readonly CrateRule[] = [
       "tokio",
       "ureq",
       "uuid",
+      "wasmparser",
     ],
     development: ["tempfile"],
   }),

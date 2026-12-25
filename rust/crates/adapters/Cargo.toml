@@ -34,6 +34,7 @@ sha2.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 ureq.workspace = true
 uuid.workspace = true
+wasmparser.workspace = true
 
 [dev-dependencies]
 fdash-application = { workspace = true, features = ["testing"] }
