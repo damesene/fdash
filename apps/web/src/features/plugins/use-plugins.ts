@@ -1,10 +1,4 @@
-import type {
-  JobReportDto,
-  PlanDto,
-  PluginCommandResultDto,
-  PluginDto,
-  VfsPathDto,
-} from "@fdash-app/contracts";
+import type { JobReportDto, PluginCommandResultDto, PluginDto, VfsPathDto } from "@fdash-app/contracts";
 import {
   type CommandRegistry,
   type CoreClientError,
@@ -22,6 +16,7 @@ import { errorText } from "../errors/error-text.ts";
 import { jobName } from "../jobs/job-label-text.ts";
 import { rememberJob, rememberStarted } from "../jobs/use-jobs.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
+import { usePlanPreview } from "./use-plan-preview.ts";
 import type { OpenPluginForm } from "./use-plugin-form.ts";
 import { usePluginList } from "./use-plugin-list.ts";
 
@@ -68,7 +63,7 @@ export function usePlugins(deps: PluginDeps) {
       for (const remove of unregister) remove();
     };
   }, [commands, registry]);
-  const [preview, setPreview] = useState<PlanDto | null>(null);
+  const { preview, showPlan, decide } = usePlanPreview(t, setNotice);
   const [report, setReport] = useState<ShownReport | null>(null);
   const [form, setForm] = useState<OpenPluginForm | null>(null);
   const failed = useCallback(
@@ -90,7 +85,7 @@ export function usePlugins(deps: PluginDeps) {
           );
           return;
         case "plan":
-          setPreview(result.plan);
+          showPlan(result.plan);
           return;
         case "draft":
           // A job waiting for Start (ADR-0027): its chip shows on the jobs bar.
@@ -105,7 +100,7 @@ export function usePlugins(deps: PluginDeps) {
           return;
       }
     },
-    [t, setNotice, openFolder, queryClient],
+    [t, setNotice, openFolder, queryClient, showPlan],
   );
 
   const invoke = useCallback(
@@ -118,31 +113,6 @@ export function usePlugins(deps: PluginDeps) {
         .then((result) => (result.ok ? outcome(call.pluginId, result.value) : failed(result.error)));
     },
     [client, pointer, outcome, failed],
-  );
-
-  /**
-   * Runs the previewed plan as a job without the operations the user unticked (`true`), or
-   * discards it (`false`).
-   */
-  const decide = useCallback(
-    (run: boolean, excluded: readonly number[] = []) => {
-      const plan = preview;
-      setPreview(null);
-      if (plan === null) return;
-      if (!run) {
-        void client.discardPlan({ params: { id: plan.id } });
-        return;
-      }
-      const request =
-        excluded.length === 0 ? { planId: plan.id } : { planId: plan.id, excludedOperations: [...excluded] };
-      void client.submitJob({ body: request }).then((result) => {
-        if (!result.ok) return failed(result.error);
-        rememberStarted(queryClient, result.value, () =>
-          setNotice(t("plugins.planSubmitted", { title: plan.title })),
-        );
-      });
-    },
-    [client, preview, queryClient, failed, setNotice, t],
   );
 
   const showReport = useCallback(
@@ -158,8 +128,8 @@ export function usePlugins(deps: PluginDeps) {
     (planId: string) =>
       void client
         .getPlan({ params: { id: planId } })
-        .then((result) => (result.ok ? setPreview(result.value) : failed(result.error))),
-    [client, failed],
+        .then((result) => (result.ok ? showPlan(result.value) : failed(result.error))),
+    [client, failed, showPlan],
   );
 
   return {

@@ -97,6 +97,7 @@ export { type JobRowItem, JobsDrawer, type JobsDrawerProps, type JobsSection } f
 export { KeyRecorder, type KeyRecorderProps, type RecordedKey } from "./key-recorder.tsx";
 export { Keycap, type KeycapProps } from "./keycap.tsx";
 export { LeadingIcon } from "./leading-icon.tsx";
+export { LongList, type LongListProps } from "./long-list.tsx";
 export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } from "./menu.tsx";
 export { MENU_BOUNDARY_MARK } from "./menu-boundary.tsx";
 export { Modal, type ModalProps } from "./modal.tsx";

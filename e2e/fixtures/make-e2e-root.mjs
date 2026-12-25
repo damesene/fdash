@@ -44,7 +44,7 @@ if (process.platform === "win32") file("link to readme", "fdash end-to-end fixtu
 else symlinkSync("readme.txt", join(root, "link to readme"));
 
 // An installed test plugin (`<config>/plugins/e2e-demo/1.0.0`) for the plugin flows: commands that
-// propose a plan (a folder `from-plugin`, or `first` and `second`, in the folder shown), one that starts a slow task
+// propose a plan (a folder `from-plugin`, `first` and `second`, or `tree` with `leaf` in it, in the folder shown), one that starts a slow task
 // reporting its progress in steps, and settings (a greeting and a secret key) that "Greet" reads
 // through its runtime and reports (the key only as set or not), and "Name a folder…", which asks
 // for the name in a form and then proposes the folder; a details-list column "Name length". Plain JavaScript in the module shape `definePlugin` produces.
@@ -61,6 +61,7 @@ writeFileSync(
     activation: [
       "onCommand:e2e-demo.plan",
       "onCommand:e2e-demo.plan-two",
+      "onCommand:e2e-demo.plan-tree",
       "onCommand:e2e-demo.slow",
       "onCommand:e2e-demo.greet",
       "onCommand:e2e-demo.name-folder",
@@ -85,6 +86,12 @@ writeFileSync(
         {
           id: "e2e-demo.plan-two",
           title: "Propose two folders",
+          placements: ["contextMenu"],
+          when: "targetCount > 0",
+        },
+        {
+          id: "e2e-demo.plan-tree",
+          title: "Propose a folder tree",
           placements: ["contextMenu"],
           when: "targetCount > 0",
         },
@@ -123,7 +130,10 @@ export default {
             return { tag: "startTask", val: { taskId: "slow", input: null, label: "Slow demo task" } };
           }
           const at = request.cwd;
-          const mkdir = (name) => ({ tag: "mkdir", val: { path: { ...at, segments: [...at.segments, text(name)] } } });
+          const mkdir = (...names) => ({
+            tag: "mkdir",
+            val: { path: { ...at, segments: [...at.segments, ...names.map(text)] } },
+          });
           if (request.commandId === "e2e-demo.name-folder") {
             // A form first; its answer runs this command again, with the values.
             if (request.formValues === undefined) {
@@ -152,6 +162,11 @@ export default {
               tag: "submitPlan",
               val: { title: "Create two folders", operations: [mkdir("first"), mkdir("second")], conflictPolicy: "skip" },
             };
+          }
+          if (request.commandId === "e2e-demo.plan-tree") {
+            // The second folder needs the first.
+            const operations = [mkdir("tree"), mkdir("tree", "leaf")];
+            return { tag: "submitPlan", val: { title: "Create a tree", operations, conflictPolicy: "skip" } };
           }
           return {
             tag: "submitPlan",

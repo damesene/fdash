@@ -114,6 +114,7 @@ test("lists the core's commands, a separator and the Archive submenu, opened by 
     "Greet",
     "Name a folder…",
     "Propose a folder",
+    "Propose a folder tree",
     "Propose two folders",
     "Slow task",
   ]);

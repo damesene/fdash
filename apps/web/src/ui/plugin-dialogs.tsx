@@ -1,9 +1,10 @@
 import { formatPathText, formatSegmentDisplay, type PlanDto } from "@fdash-app/contracts";
-import { Button, Checkbox, DataTable, Modal } from "@fdash-app/ui-kit";
+import { Button, Checkbox, DataTable, FormError, LongList, Modal } from "@fdash-app/ui-kit";
 import { type Platform, reportCells, reportTsv } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { ShownPlan } from "../features/plugins/use-plan-preview.ts";
 import type { ShownReport } from "../features/plugins/use-plugins.ts";
 import type { useShellContext } from "../features/shell/use-shell-context.ts";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
@@ -39,7 +40,7 @@ function operationText(t: TFunction, operation: PlanDto["operations"][number]): 
 }
 
 export interface PlanPreviewDialogProps {
-  readonly plan: PlanDto;
+  readonly shown: ShownPlan;
   /**
    * `true`: run the plan as a job without the operations at the indexes `excluded` (the core
    * validates the rest again); `false`: discard it.
@@ -50,10 +51,12 @@ export interface PlanPreviewDialogProps {
 /**
  * A plan a plugin proposed (brief 8.5, 8.6): every operation listed with a checkbox, all ticked;
  * the user unticks wrong ones (a bad match of the movie organizer) and nothing changes until Run,
- * which needs at least one ticked operation.
+ * which needs at least one ticked operation. The dialog stays while the core answers Run and when it refuses
+ * the plan, with the reason, so the user can tick again what the rest needs.
  */
-export function PlanPreviewDialog({ plan, onDecide }: PlanPreviewDialogProps) {
+export function PlanPreviewDialog({ shown, onDecide }: PlanPreviewDialogProps) {
   const { t } = useTranslation();
+  const { plan, sending, refusal } = shown;
   const [excluded, setExcluded] = useState<ReadonlySet<number>>(new Set());
   const origin = plan.origin.kind === "plugin" ? plan.origin.pluginId : "fdash";
   const total = plan.operations.length;
@@ -76,12 +79,16 @@ export function PlanPreviewDialog({ plan, onDecide }: PlanPreviewDialogProps) {
             variant="primary"
             data-autofocus
             disabled={chosen === 0}
-            onClick={() =>
+            // Not `disabled`: the button keeps the focus for another try.
+            aria-disabled={sending}
+            onClick={(event) => {
+              // Enter on a checkbox runs it too, and a checkbox disabled meanwhile would lose the focus.
+              event.currentTarget.focus();
               onDecide(
                 true,
                 [...excluded].sort((a, b) => a - b),
-              )
-            }
+              );
+            }}
           >
             {t("plugins.confirmPlan")}
           </Button>
@@ -89,23 +96,32 @@ export function PlanPreviewDialog({ plan, onDecide }: PlanPreviewDialogProps) {
       }
     >
       <p className="m-0">{t("plugins.planBy", { plugin: origin })}</p>
-      <ol aria-label={t("plugins.planOperations", { count: total })} className="m-0 grid list-none p-0">
-        {plan.operations.map((operation, index) => (
-          // Operations are listed in plan order, which never changes while the dialog is open.
-          // biome-ignore lint/suspicious/noArrayIndexKey: the plan is fixed data.
-          <li key={index} className="wrap-anywhere">
+      <LongList
+        label={t("plugins.planOperations", { count: total })}
+        count={total}
+        renderItem={(index) => {
+          const operation = plan.operations[index];
+          return operation === undefined ? null : (
             <Checkbox
               label={operationText(t, operation)}
               checked={!excluded.has(index)}
+              // The core has the ticks already.
+              disabled={sending}
               onCheckedChange={(checked) => toggle(index, checked)}
             />
-          </li>
-        ))}
-      </ol>
-      {chosen < total ? (
-        <p role="status" className="m-0 text-muted-fg">
-          {t("plugins.planChosen", { chosen, total })}
-        </p>
+          );
+        }}
+      />
+      {chosen < total || refusal !== null ? (
+        // In view however far the operations are scrolled.
+        <div className="sticky -bottom-1 grid gap-1 bg-surface py-1">
+          {chosen < total ? (
+            <p role="status" className="m-0 text-muted-fg">
+              {t("plugins.planChosen", { chosen, total })}
+            </p>
+          ) : null}
+          {refusal === null ? null : <FormError>{refusal}</FormError>}
+        </div>
       ) : null}
     </Modal>
   );
@@ -198,7 +214,7 @@ export function PluginDialogs({ shell, platform, onNotice }: PluginDialogsProps)
         />
       ) : null}
       {plugins.preview !== null ? (
-        <PlanPreviewDialog plan={plugins.preview} onDecide={plugins.decide} />
+        <PlanPreviewDialog key={plugins.preview.plan.id} shown={plugins.preview} onDecide={plugins.decide} />
       ) : null}
       {plugins.preview === null && plugins.report !== null ? (
         <ReportDialog

@@ -43,6 +43,7 @@ test("moving Refresh to the end puts it into More, survives a reload, and Reset 
     "Greet",
     "Name a folder…",
     "Propose a folder",
+    "Propose a folder tree",
     "Propose two folders",
     "Slow task",
   ]);

@@ -105,6 +105,21 @@ test("an operation unticked in the preview is left out of the job", async ({ pag
   expect(existsSync(join(WORK_ROOT, "src", "second"))).toBe(false);
 });
 
+test("a plan the core refuses stays in the preview with the reason and runs once it is put right", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openSrc(app);
+  await app.left.click("a.txt");
+  await app.left.list.press("Shift+F10");
+  await app.menus.choose(FILE_MENU, "Propose a folder tree");
+  await app.plugins.untick("Create a tree", "Create folder /work/src/tree");
+  await app.plugins.runRefused("Create a tree", "/work/src/tree: The item does not exist (any more).");
+  await app.plugins.tick("Create a tree", "Create folder /work/src/tree");
+  await app.plugins.runPlan("Create a tree");
+  await expect.poll(() => existsSync(join(WORK_ROOT, "src", "tree", "leaf"))).toBe(true);
+});
+
 test("a plugin's settings: a secret is write-only and the plugin reads them", async ({ page }) => {
   const app = new FdashApp(page);
   const plugins = new PluginsPage(page);
