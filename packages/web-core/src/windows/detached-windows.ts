@@ -4,6 +4,12 @@ import type { OpenedWindow, WindowHost } from "../ports/window-host.ts";
 /** How long a new window may take to show its tab; then it is closed and the tab stays where it is. */
 export const DETACH_LIMIT_MS = 15_000;
 
+/**
+ * How long the app's window must outlive a window of its own for that one to count as closed by the user. When
+ * the browser or the desktop app quits, all windows go within moments, in any order, and the tab must stay.
+ */
+export const CLOSED_AFTER_MS = 1_000;
+
 /** Why a tab stayed in the app's window. */
 export type DetachFailure =
   /** The environment opened no window. */
@@ -11,7 +17,9 @@ export type DetachFailure =
   /** The window was closed before it showed the tab. */
   | "closed"
   /** The window did not show the tab in time. */
-  | "silent";
+  | "silent"
+  /** The window cannot show this tab (another version of fdash). */
+  | "refused";
 
 /** The app's window owns the truth about every tab, also of those shown elsewhere. */
 export interface DetachedTabsOwner {
@@ -40,12 +48,13 @@ export interface DetachedWindowsDeps {
 
 /** Where the tab is shown: in the app's window until the new window shows it. */
 type Shown =
-  | { readonly in: "app"; readonly tabId: string; readonly cancelLimit: () => void }
-  | { readonly in: "window"; readonly tab: DetachedTab };
+  { readonly in: "app"; readonly tabId: string } | { readonly in: "window"; readonly tab: DetachedTab };
 
 interface Entry {
   readonly window: OpenedWindow;
   shown: Shown;
+  /** Stops what waits for the window: the limit to show the tab, or the time after it was closed. */
+  cancelWait: () => void;
 }
 
 /** The hand-over of tabs between the app's window and windows of their own (ADR-0038): none is lost or doubled. */
@@ -74,12 +83,12 @@ export class DetachedWindows {
       owner.stayed(tabId, "blocked");
       return;
     }
-    const cancelLimit = later(() => {
+    const cancelWait = later(() => {
       this.#close(windowId);
-      owner.stayed(tabId, "silent");
+      this.#stayed(tabId, "silent");
     }, DETACH_LIMIT_MS);
-    this.#entries.set(windowId, { window, shown: { in: "app", tabId, cancelLimit } });
-    window.onClosed(() => this.#closedByUser(windowId));
+    this.#entries.set(windowId, { window, shown: { in: "app", tabId }, cancelWait });
+    window.onClosed(() => this.#closed(windowId));
   }
 
   /** Ends the hand-over: the windows close and nothing is heard of them any more. */
@@ -91,18 +100,29 @@ export class DetachedWindows {
   /** The app's window goes, and so do the others. It may come back as it was (the browser's Back). */
   #closeAll(): void {
     if (this.#entries.size === 0) return;
-    for (const [windowId, { window }] of [...this.#entries]) {
-      // Closed just before: its tab does not come back with those of the others.
-      if (window.isClosed()) this.#closedByUser(windowId);
-      else this.#close(windowId);
-    }
+    for (const windowId of [...this.#entries.keys()]) this.#close(windowId);
     this.#deps.owner.returned();
   }
 
-  #closedByUser(windowId: string): void {
-    const shown = this.#forget(windowId)?.shown;
-    if (shown?.in === "app") this.#deps.owner.stayed(shown.tabId, "closed");
-    else if (shown !== undefined) this.#deps.owner.closed(windowId);
+  /** A window is gone. Its tab is closed only when this window is still there a moment later. */
+  #closed(windowId: string): void {
+    const entry = this.#entries.get(windowId);
+    if (entry === undefined) return;
+    const { shown } = entry;
+    if (shown.in === "app") {
+      this.#forget(windowId);
+      this.#stayed(shown.tabId, "closed");
+      return;
+    }
+    entry.cancelWait = this.#deps.later(() => {
+      this.#forget(windowId);
+      this.#deps.owner.closed(windowId);
+    }, CLOSED_AFTER_MS);
+  }
+
+  /** Nothing to say of a tab that the user closed meanwhile. */
+  #stayed(tabId: string, why: DetachFailure): void {
+    if (this.#deps.owner.tab(tabId) !== undefined) this.#deps.owner.stayed(tabId, why);
   }
 
   #receive(message: DetachedToApp): void {
@@ -124,7 +144,7 @@ export class DetachedWindows {
         return;
       case "shown":
         if (shown.in === "window") return;
-        shown.cancelLimit();
+        entry.cancelWait();
         entry.shown = { in: "window", tab };
         owner.detached(shown.tabId, windowId, tab);
         return;
@@ -135,7 +155,12 @@ export class DetachedWindows {
         owner.changed(windowId, message.tab);
         return;
       case "attach":
-        if (shown.in === "app") return;
+        if (shown.in === "app") {
+          // The window gives the tab up before it showed it.
+          this.#close(windowId);
+          this.#stayed(shown.tabId, "refused");
+          return;
+        }
         if (owner.attach(windowId, message.tab)) this.#close(windowId);
         else host.post({ type: "full", windowId });
         return;
@@ -148,7 +173,7 @@ export class DetachedWindows {
 
   #forget(windowId: string): Entry | undefined {
     const entry = this.#entries.get(windowId);
-    if (entry?.shown.in === "app") entry.shown.cancelLimit();
+    entry?.cancelWait();
     this.#entries.delete(windowId);
     return entry;
   }

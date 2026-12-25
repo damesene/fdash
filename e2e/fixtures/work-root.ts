@@ -163,6 +163,9 @@ export function writeViewerFiles(): void {
     (_, index) => `Line ${String(index + 1).padStart(5, "0")} of the large file`,
   );
   writeFileSync(join(folder, "large.txt"), `${lines.join("\n")}\n`);
+  // Windows line ends, and two of three lines empty.
+  const spaced = Array.from({ length: 2_000 }, (_, index) => `Paragraph ${String(index + 1)}\r\n\r\n\r\n`);
+  writeFileSync(join(folder, "spaced.txt"), spaced.join(""));
   writeFileSync(join(folder, "latin1.txt"), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x20, 0x80, 0x0a]));
   writeFileSync(join(folder, "binary.txt"), Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01, 0x02, 0xff]));
   writeFileSync(join(folder, "app.log"), "2026-12-21 started\n2026-12-21 ready\n");

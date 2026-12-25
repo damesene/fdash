@@ -191,6 +191,20 @@ test("the text viewer is where it was after a reload, and after its page was dro
   await place.expectAt(left);
 });
 
+test("the place is kept in a text with Windows line ends and empty lines", async ({ page }) => {
+  const app = new FdashApp(page);
+  const place = new ViewerPlace(page);
+  await openTexts(app);
+  await view(app, "spaced.txt", TEXT_VIEWER);
+  // The line at the top is another one of three each time, the empty ones among them.
+  for (const pixels of [2000, 2020, 2040, 2060]) {
+    const left = await place.whenKeptAfter(() => place.scrollTo(pixels));
+    await app.history.reload();
+    await app.viewers.expectOpen("spaced.txt", TEXT_VIEWER);
+    await place.expectAt(left);
+  }
+});
+
 test("Back leaves a locked viewer open", async ({ page }) => {
   const app = new FdashApp(page);
   await openTexts(app);

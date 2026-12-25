@@ -61,6 +61,7 @@ test("Escape closes the window and its tab; F3 does nothing there", async ({ pag
   await window.viewers.pressInHeader(HELLO, "F3");
   await window.viewers.expectOpen(HELLO, TEXT_VIEWER);
   await window.closeWithEscape(HELLO);
+  await new ViewerPlace(page).expectNoneDetached();
   await app.tabMoves.expectNames(app.left.tabs, ["texts"]);
   await app.history.reload();
   await app.left.expectFolder("texts");
@@ -75,6 +76,21 @@ test("a window that is loaded again shows its tab again", async ({ page }) => {
   await window.page.reload();
   await window.viewers.expectOpen(HELLO, TEXT_VIEWER);
   await app.tabMoves.expectNames(app.left.tabs, ["texts"]);
+});
+
+test("F5 is the browser's in the window, F3 is not", async ({ page }) => {
+  const app = new FdashApp(page);
+  await view(app, HELLO);
+  const window = await DetachedWindow.open(app, page, HELLO);
+  await window.viewers.expectOpen(HELLO, TEXT_VIEWER);
+  // Playwright's keys do not reach the browser's own shortcuts, so the test asks who would get them.
+  expect(await window.leavesToBrowser(HELLO, "F5")).toBe(true);
+  expect(await window.leavesToBrowser(HELLO, "F3")).toBe(false);
+});
+
+test("a window without a tab says so", async ({ page }) => {
+  await new FdashApp(page).open();
+  for (const id of ["", "#unknown"]) await (await DetachedWindow.openWithoutTab(page, id)).expectEmpty();
 });
 
 test("the tab is back when the app's window is loaded again, and its window is closed", async ({ page }) => {

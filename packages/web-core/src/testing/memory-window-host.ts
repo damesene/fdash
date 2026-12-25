@@ -21,7 +21,6 @@ export class MemoryWindowHost implements WindowHost {
       onClosed: (listener) => {
         this.#open.set(windowId, listener);
       },
-      isClosed: () => !this.#open.has(windowId),
       close: () => {
         this.#open.delete(windowId);
       },
@@ -50,11 +49,6 @@ export class MemoryWindowHost implements WindowHost {
   /** A window says something. */
   say(message: DetachedToApp): void {
     for (const listener of this.#listeners) listener(message);
-  }
-
-  /** The user closes a window, and `onClosed` has not said so yet. */
-  closeUnnoticed(windowId: string): void {
-    this.#open.delete(windowId);
   }
 
   /** The user closes a window. */

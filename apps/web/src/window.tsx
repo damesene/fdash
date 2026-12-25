@@ -12,18 +12,15 @@ import "@fdash-app/ui-kit/theme.css";
 
 /** The entry of `window.html`: one tab in a window of its own (ADR-0038). A reload gets the tab again. */
 reloadOnMissingChunks(sessionStore());
-const link = browserWindowOwnerLink();
-if (link !== undefined) {
-  const { client, platform } = appEnvironment();
-  createRoot(appRoot()).render(
-    <StrictMode>
-      <DetachedApp
-        client={client}
-        platform={platform}
-        deviceSettings={localDeviceSettings()}
-        link={link}
-        i18n={createI18n()}
-      />
-    </StrictMode>,
-  );
-}
+const { client, platform } = appEnvironment();
+createRoot(appRoot()).render(
+  <StrictMode>
+    <DetachedApp
+      client={client}
+      platform={platform}
+      deviceSettings={localDeviceSettings()}
+      link={browserWindowOwnerLink()}
+      i18n={createI18n()}
+    />
+  </StrictMode>,
+);

@@ -35,17 +35,20 @@ export function attachTab(state: WorkspaceState, action: Action<"attachTab">): W
 
 /**
  * The window was closed, and its tab with it. A locked tab is not closed by that: it goes back behind the
- * others, into the other panel when its own is full.
+ * others, into the other panel when its own is full, and stays detached when both are.
  */
 export function closeDetached(state: WorkspaceState, action: Action<"closeDetached">): WorkspaceState {
   const entry = findDetached(state, action.windowId);
   if (entry === undefined) return state;
+  if (!entry.tab.locked) return { ...state, detached: without(state, entry) };
   const panel = roomFor(state, entry.slot.panel);
-  if (entry.tab.locked && panel !== undefined) return putBack(state, entry, panel, "behind");
-  return { ...state, detached: without(state, entry) };
+  return panel === undefined ? state : putBack(state, entry, panel, "behind");
 }
 
-/** Every detached tab as a tab of its panel again: the app starts, and the windows it had are gone. */
+/**
+ * Every detached tab as a tab of its panel again: the app starts, and the windows it had are gone. One that finds both
+ * panels full (a tab set was undone) stays detached, so it is stored and comes back at a later start.
+ */
 export function attachAll(state: WorkspaceState): WorkspaceState {
   return state.detached.reduce((current, entry) => {
     const panel = roomFor(current, entry.slot.panel);

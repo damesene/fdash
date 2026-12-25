@@ -1,15 +1,17 @@
 import type { AppToDetached, DetachedTab } from "@fdash-app/contracts";
 import type { WindowOwnerLink } from "../ports/window-host.ts";
 
-/** How long the app's window may take to give a new window its tab. */
-export const TAB_LIMIT_MS = 15_000;
 /** How long an app's window that is there may take to answer. */
 export const OWNER_LIMIT_MS = 2_000;
+/** How long the window then still waits for its tab before it closes, where the browser lets it. */
+export const TAB_LIMIT_MS = 13_000;
 
 /** What the user is told in the window. */
 export type DetachedNotice =
   /** The tab's panel is full, so it cannot go back. */
   | "full"
+  /** The window has no tab: the browser opened it again, or its address was kept. */
+  | "empty"
   /** The app's window is gone (it crashed): nobody takes the tab. */
   | "alone";
 
@@ -35,7 +37,10 @@ export class DetachedTabWindow {
     const { link, later } = deps;
     this.#stop = link.onMessage((message) => this.#receive(message));
     // Without an answer there is no tab for it: a window the browser restored, or an address kept by hand.
-    this.#cancelWait = later(() => link.close(), TAB_LIMIT_MS);
+    this.#cancelWait = later(() => {
+      deps.notice("empty");
+      this.#cancelWait = later(() => link.close(), TAB_LIMIT_MS);
+    }, OWNER_LIMIT_MS);
     link.post({ type: "ready", windowId: link.windowId });
   }
 

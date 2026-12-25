@@ -8,7 +8,13 @@ import {
   isTypingKey,
   type KeyInput,
 } from "./chord.ts";
-import { allowedInTextInput, buildKeymap, DEFAULT_DESKTOP_KEYMAP, knownOverrides } from "./keymap.ts";
+import {
+  allowedInTextInput,
+  buildKeymap,
+  DEFAULT_DESKTOP_KEYMAP,
+  keymapOf,
+  knownOverrides,
+} from "./keymap.ts";
 
 const press = (code: string, mods: Partial<KeyInput> = {}): KeyInput => ({
   code,
@@ -138,6 +144,14 @@ describe("keymap", () => {
     expect(keymap.commandFor("NumpadEnter")).toBe("view.refresh");
     expect(keymap.commandFor("Enter")).toBe("entry.open");
     expect(keymap.conflicts).toEqual([{ chord: "NumpadEnter", commandIds: ["view.refresh", "entry.open"] }]);
+  });
+
+  it("of a window with few commands leaves the keys of the others to the browser", () => {
+    const keymap = keymapOf(buildKeymap(DEFAULT_DESKTOP_KEYMAP), (id) => id === "tab.close");
+    expect([keymap.commandFor("F5"), keymap.bound.has("F5")]).toEqual([undefined, false]);
+    expect([...keymap.bound.values()]).toContain("tab.close");
+    // Its viewer still finds the key that opened it.
+    expect(keymap.chordsOf("entry.view")).toEqual(["F3"]);
   });
 
   it("lets only Escape through while typing in a text field", () => {

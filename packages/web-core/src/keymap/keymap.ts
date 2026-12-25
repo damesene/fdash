@@ -83,6 +83,15 @@ export interface Keymap {
   readonly invalid: readonly { readonly commandId: string; readonly chord: string }[];
 }
 
+/**
+ * The keymap of a window that has only some commands: the keys of the others are the browser's there (F5 loads the
+ * window again). `chordsOf` still knows them, as a kind of tab may use the key of a command for something else.
+ */
+export function keymapOf(keymap: Keymap, has: (commandId: string) => boolean): Keymap {
+  const bound = new Map([...keymap.bound].filter(([, commandId]) => has(commandId)));
+  return { ...keymap, bound, commandFor: (chord) => bound.get(chord) };
+}
+
 export function buildKeymap(defaults: KeymapBindings, overrides: KeymapBindings = {}): Keymap {
   const bindings = new Map<string, readonly string[]>();
   const invalid: { commandId: string; chord: string }[] = [];

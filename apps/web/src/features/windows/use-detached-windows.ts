@@ -27,6 +27,7 @@ const REASONS: Readonly<Record<DetachFailure, string>> = {
   blocked: "tabMenu.windowBlocked",
   closed: "tabMenu.windowClosed",
   silent: "tabMenu.windowSilent",
+  refused: "tabMenu.windowRefused",
 };
 
 /** The windows with tabs of this one (ADR-0038): returns what moves a tab to a new one. */

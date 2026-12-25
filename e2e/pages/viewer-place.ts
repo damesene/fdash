@@ -35,6 +35,18 @@ export class ViewerPlace {
     return this.#scrollTop();
   }
 
+  async scrollTo(pixels: number): Promise<void> {
+    const main = new Viewers(this.#page).shownFrameElement.contentFrame().getByRole("main");
+    await main.evaluate((element: Scrolled, top) => {
+      element.scrollTop = top;
+    }, pixels);
+  }
+
+  /** This device keeps no tab in a window of its own: a closing window's tab is closed too, a moment later. */
+  async expectNoneDetached(): Promise<void> {
+    await expect.poll(() => this.#kept()).toContain('"detached":[]');
+  }
+
   #kept(): Promise<unknown> {
     return this.#page.evaluate("localStorage.getItem('fdash.workspace')");
   }
