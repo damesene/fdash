@@ -2,20 +2,20 @@
 
 use std::sync::Arc;
 
-use fdash_domain::{DomainError, DomainErrorCode, JobStatus};
+use fdash_domain::{DomainError, DomainErrorCode};
 use fdash_json::{Json, from_integer};
 
 use super::download_jobs::DOWNLOAD_CLAIM_MS;
 use crate::ports::{
-    Clock, DownloadScheduler, JobListFilter, JobOwner, JobRepository, JobScheduler, Logger,
-    PlanStore, UploadScheduler, error_field,
+    Clock, DownloadScheduler, JobRepository, JobScheduler, Logger, PlanStore, UploadScheduler,
+    error_field,
 };
 
 /// An upload whose next file has not begun for this long fails (ADR-0029): the browser that sends it
 /// is gone (a tab closed between two files, or before the first).
 pub const UPLOAD_IDLE_MS: i64 = 10 * 60 * 1000;
 
-/// A page's task that left nothing to look at (`Job::is_spent`) is removed this long after its end: clients
+/// A page's task that left nothing to look at (`Job::is_spent`, or its plan is gone) is removed this long after its end: clients
 /// do not list it, but one that missed its last event can still ask how it ended.
 pub const SPENT_TASK_MS: i64 = 10 * 60 * 1000;
 
@@ -96,23 +96,28 @@ impl Maintenance {
         report
     }
 
-    /// Through the scheduler, so clients hear of the removal.
+    /// Through the scheduler, so clients hear of the removal. A task whose plan nobody can open any more
+    /// (it expired, was discarded or was started) has nothing left to look at either. One that cannot be
+    /// removed stays for the next run and holds up no other.
     async fn remove_spent_tasks(&self, finished_before: i64) -> Result<usize, DomainError> {
-        let ended = JobListFilter {
-            owner: JobOwner::All,
-            statuses: Some(vec![JobStatus::Succeeded, JobStatus::Cancelled]),
-            limit: None,
-        };
         let mut removed = 0;
-        for job in self.jobs.list(ended).await? {
-            let is_old = job.finished_at.is_some_and(|at| at < finished_before);
-            if !(is_old && job.is_spent()) {
+        for task in self.jobs.ended_page_tasks(finished_before).await? {
+            if let Some(plan) = &task.plan_id
+                && self.plans.holds(plan, &task.owner_id).await
+            {
                 continue;
             }
-            match self.scheduler.discard(&job.id).await {
+            match self.scheduler.discard(&task.id).await {
                 Ok(()) => removed += 1,
                 Err(error) if error.code == DomainErrorCode::NotFound => {}
-                Err(error) => return Err(error),
+                Err(error) => {
+                    let fields = [
+                        ("jobId", task.id.as_str().into()),
+                        ("error", error_field(&error)),
+                    ];
+                    let message = "Cannot remove an ended task of a page";
+                    self.logger.error(message, fields);
+                }
             }
         }
         Ok(removed)

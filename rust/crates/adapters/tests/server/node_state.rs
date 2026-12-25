@@ -107,22 +107,41 @@ fn assert_tables(raw: &Connection) {
     let tables = part("tables");
     for (table, expected) in tables.as_object().unwrap() {
         let table = table.as_str().unwrap();
-        let actual = rows(raw, &format!("SELECT * FROM {table}"));
+        // The version of the schema moves on; the tests of the migrations hold it.
+        if table == "schema_meta" {
+            continue;
+        }
+        // A column that came after the Node core is not in its rows.
+        let columns = list(expected).first().map_or_else(
+            || "*".to_owned(),
+            |row| {
+                let columns = row.as_object().unwrap().iter();
+                let columns: Vec<_> = columns.map(|(name, _)| name.as_str().unwrap()).collect();
+                columns.join(", ")
+            },
+        );
+        let actual = rows(raw, &format!("SELECT {columns} FROM {table}"));
         assert_eq!(sorted(&actual), sorted(expected), "{table}");
     }
 }
 
 #[test]
-fn makes_the_database_schema_of_the_node_core() {
+fn a_new_database_has_the_schema_of_a_migrated_one_of_the_node_core() {
+    let folder = ConfigFolder::new();
+    let file = folder.file("fdash.db");
+    node_database(&file);
+    let migrated = SqliteDatabase::open(&file).unwrap();
     let db = JobDatabase::new();
     let sql = "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name";
     let actual = rows(&db.raw(), sql);
+    let expected = rows(&Connection::open(&file).unwrap(), sql);
+    migrated.close();
     // The two sources indent the statements differently.
     let plain = |schema: &Json| {
         let text = schema.to_text().replace("\\n", " ");
         text.split_whitespace().collect::<Vec<_>>().join(" ")
     };
-    assert_eq!(plain(&actual), plain(&part("schema")));
+    assert_eq!(plain(&actual), plain(&expected));
 }
 
 #[test]

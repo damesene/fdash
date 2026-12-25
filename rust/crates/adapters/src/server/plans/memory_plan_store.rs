@@ -125,6 +125,15 @@ impl PlanStore for MemoryPlanStore {
         Ok(self.used(&mut plans, pending, elapsed))
     }
 
+    async fn holds(&self, id: &PlanId, owner_id: &UserId) -> bool {
+        let elapsed = self.options.clock.elapsed();
+        self.plans().iter().any(|pending| {
+            pending.plan.id == *id
+                && pending.owner_id == *owner_id
+                && !self.is_expired(pending, elapsed)
+        })
+    }
+
     async fn delete(&self, id: &PlanId, owner_id: &UserId) {
         let mut plans = self.plans();
         plans.retain(|pending| pending.plan.id != *id || pending.owner_id != *owner_id);

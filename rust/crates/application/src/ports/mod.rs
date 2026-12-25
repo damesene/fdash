@@ -53,8 +53,8 @@ pub use http_client::{HttpClient, HttpRequest, HttpResponse};
 pub use id_generator::IdGenerator;
 pub use identity_provider::{IdentityProvider, RequestMeta};
 pub use job_repository::{
-    JobListFilter, JobLogEntry, JobOwner, JobRepository, LeftFiles, RecordedStepPage,
-    RecordedStepPageRequest,
+    EndedPageTask, FinishedJobFilter, FinishedJobs, JobListFilter, JobLogEntry, JobOwner,
+    JobRepository, LeftFiles, RecordedStepPage, RecordedStepPageRequest,
 };
 pub use job_scheduler::{DraftChange, JobScheduler};
 pub use logger::{LogLevel, Logger, error_field};
