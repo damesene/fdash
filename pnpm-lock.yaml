@@ -199,6 +199,9 @@ importers:
       '@electron/fuses':
         specifier: 1.8.0
         version: 1.8.0
+      '@fdash-app/contracts':
+        specifier: workspace:*
+        version: link:packages/contracts
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1

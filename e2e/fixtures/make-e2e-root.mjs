@@ -2,6 +2,7 @@
 // every run starts the same. Run by the Playwright web server command before the server starts.
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
+import { writePageApiPlugin } from "./page-api-plugin.ts";
 import { COLON_NAME, RAW_NAME } from "./special-names.ts";
 
 const [rootArg, configArg, workArg] = process.argv.slice(2);
@@ -393,3 +394,6 @@ at("later").addEventListener("click", () => {
 post({ type: "ready", protocolVersion: 2 });
 `,
 );
+
+// An installed plugin whose page makes the calls a test tells it (`<config>/plugins/e2e-api/1.0.0`).
+writePageApiPlugin(config);
