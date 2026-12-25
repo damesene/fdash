@@ -98,13 +98,14 @@ impl PluginVfsProviderFactory for PluginMountFactory {
         let name = spec.source.name().cloned();
         let calls = HostMountCalls {
             deps: Arc::clone(&self.deps),
-            plugin_id: declaration.plugin_id,
+            plugin_id: declaration.plugin_id.clone(),
             open: OpenMount {
                 mount: MountHandle {
                     id: self.next_mount(),
                     source: Arc::new(SourceFile {
                         provider: source,
                         path: spec.source,
+                        size: source_size,
                     }),
                 },
                 provider_id: provider_id.to_owned(),
@@ -119,7 +120,8 @@ impl PluginVfsProviderFactory for PluginMountFactory {
         };
         let opened = calls.call(calls.open.clone()).await;
         opened.map_err(|error| open_failure(error, &calls.open.source_name))?;
-        let provider = PluginMountProvider::new(root, Arc::new(calls), file.mtime_ms);
+        let provider =
+            PluginMountProvider::new(root, declaration.plugin_id, Arc::new(calls), file.mtime_ms);
         Ok(Arc::new(provider))
     }
 }
@@ -145,12 +147,15 @@ impl PluginMountFactoryDeps {
 pub(crate) struct SourceFile {
     pub(crate) provider: Arc<dyn VfsProvider>,
     pub(crate) path: VfsPath,
+    /// As the plugin was told it. A read past it is shorter; a file that ends before it changed.
+    pub(crate) size: u64,
 }
 
 #[async_trait]
 impl MountSource for SourceFile {
     async fn read(&self, offset: u64, length: u64) -> Result<ByteSource, DomainError> {
-        let options = ReadOptions::between(offset, offset.saturating_add(length));
+        let end = offset.saturating_add(length).min(self.size);
+        let options = ReadOptions::between(offset.min(end), end);
         Ok(self.provider.read(&self.path, options).await?.data)
     }
 }
@@ -258,5 +263,41 @@ fn open_failure(error: DomainError, name: &EntryName) -> DomainError {
     DomainError {
         details: error.details,
         ..DomainError::new(DomainErrorCode::Unsupported, message)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use futures_util::TryStreamExt as _;
+
+    use super::{Arc, DomainError, MountSource as _, SourceFile};
+    use crate::testing::{FakeClock, InMemoryVfs, TestTasks, test_path};
+
+    #[test]
+    fn a_source_ends_where_the_plugin_was_told_and_fails_when_it_shrank() {
+        let vfs = InMemoryVfs::new(&test_path("/media"), Arc::new(FakeClock::new(1)));
+        vfs.seed_file("/a.zip", "0123456789");
+        let vfs = Arc::new(vfs);
+        let source = SourceFile {
+            provider: Arc::clone(&vfs) as _,
+            path: test_path("/media/a.zip"),
+            size: 10,
+        };
+        let read = |offset, length| -> Result<Vec<u8>, DomainError> {
+            TestTasks::default().run(async {
+                let chunks: Vec<_> = source.read(offset, length).await?.try_collect().await?;
+                Ok(chunks.concat())
+            })
+        };
+        assert_eq!(read(2, 3).unwrap(), b"234");
+        assert_eq!(read(8, 99).unwrap(), b"89");
+        assert_eq!(read(3, u64::MAX).unwrap(), b"3456789");
+        assert_eq!(read(10, 5).unwrap(), b"");
+        assert_eq!(read(50, 5).unwrap(), b"");
+        vfs.seed_file("/a.zip", "0123");
+        assert_eq!(read(0, 4).unwrap(), b"0123");
+        let details = read(2, 99).unwrap_err().details.unwrap();
+        assert_eq!(details.get("reason"), Some(&"changed".into()));
+        assert_eq!(read(50, 5).unwrap(), b"");
     }
 }

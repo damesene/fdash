@@ -1,5 +1,7 @@
 // A provider of mounts: an `.arc` file is a JSON object of names and texts. One with the name
-// `__crash` ends the plugin's process when it is opened, one with `__hang` never answers.
+// `__crash` ends the plugin's process when it is opened, one with `__hang` never answers. One with `__ends` holds
+// `ends.txt`: how many bytes reads gave that reach or begin past the end of the archive. Of a name that starts with
+// `less-` or `more-` it gives a byte less or more than it tells, and it tells no size of one that starts with `unsized-`.
 
 const text = (val) => ({ tag: "text", val });
 const plan = (title, conflictPolicy, operation) => ({
@@ -33,7 +35,8 @@ export default {
     const entry = (archive, name) => {
       const content = archive[name];
       if (content === undefined) throw Object.assign(new Error("missing"), { code: "notFound" });
-      return { name: text(name), kind: "file", size: Buffer.byteLength(content), mtimeMs: 0 };
+      const size = name.startsWith("unsized-") ? undefined : Buffer.byteLength(content);
+      return { name: text(name), kind: "file", size, mtimeMs: 0 };
     };
 
     return {
@@ -63,6 +66,14 @@ export default {
           const archive = JSON.parse(await readText(await host.source.read(call.id, mount, 0, sourceSize)));
           if ("__crash" in archive) process.exit(3);
           while ("__hang" in archive);
+          if ("__ends" in archive) {
+            const sizes = [];
+            for (const offset of [0, sourceSize - 1, sourceSize, sourceSize + 50]) {
+              const stream = await host.source.read(call.id, mount, offset, sourceSize + 99);
+              sizes.push((await readText(stream)).length);
+            }
+            archive["ends.txt"] = sizes.join(" ");
+          }
           mounts.set(mount, archive);
           return {};
         },
@@ -74,9 +85,13 @@ export default {
           const archive = mounts.get(mount);
           return { entries: Object.keys(archive).map((name) => entry(archive, name)) };
         },
-        async read(call, mount, path) {
+        async read(call, mount, path, offset = 0, length = Number.POSITIVE_INFINITY) {
           const stream = await host.bytes.open(call.id);
-          const content = new TextEncoder().encode(mounts.get(mount)[path[0].val]);
+          const name = path[0].val;
+          const wanted = new TextEncoder().encode(mounts.get(mount)[name]).slice(offset, offset + length);
+          const content = name.startsWith("less-")
+            ? wanted.slice(0, -1)
+            : Buffer.concat([wanted, Buffer.alloc(name.startsWith("more-") ? 1 : 0)]);
           // The reader takes the bytes only once it has the stream.
           void host.bytes.write(stream, content).then(() => host.bytes.finish(stream));
           return stream;
@@ -95,7 +110,8 @@ export default {
             await writeFile(call, output, JSON.stringify(packed));
             return;
           }
-          const archive = JSON.parse(await readText(await host.files.read(call.id, inputs[0])));
+          // More than there is: it ends with the file.
+          const archive = JSON.parse(await readText(await host.files.read(call.id, inputs[0], 0, 1_000_000)));
           const within = (name) => ({
             ...output,
             segments: [...output.segments, ...name.split("/").map(text)],

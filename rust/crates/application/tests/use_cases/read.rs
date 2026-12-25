@@ -2,10 +2,11 @@
 
 use std::sync::Arc;
 
+use fdash_application::plugins::{FileSignature, VfsProviderDeclaration};
 use fdash_application::ports::VfsProvider as _;
 use fdash_application::testing::{InMemoryVfs, TestCore, test_path};
 use fdash_application::use_cases::{ContentRange, FileContent, ListDirectoryOptions};
-use fdash_domain::{DirectoryListing, DomainError, DomainErrorCode, EntryKind};
+use fdash_domain::{DirectoryListing, DomainError, DomainErrorCode, EntryKind, ProviderId};
 
 use super::support::{Refusing, Setup, code, root, text_of};
 
@@ -232,4 +233,33 @@ fn checks_read_access_on_the_target_of_a_symlink_too() {
     });
     let linked = read(&test, "/media/link", |_| Ok(None));
     assert_eq!(code(linked), DomainErrorCode::PermissionDenied);
+}
+
+/// A TAR is told by bytes far behind the end of a small ZIP.
+#[test]
+fn a_file_shorter_than_the_longest_signature_is_still_told_by_its_own() {
+    let test = Setup::with(media, |core, _| {
+        let provider = |id: &str, bytes: &[u8], offset| VfsProviderDeclaration {
+            provider_id: ProviderId::parse(id).unwrap(),
+            plugin_id: "acme".to_owned(),
+            label: id.into(),
+            extensions: vec![],
+            signatures: vec![FileSignature {
+                bytes: bytes.to_vec(),
+                offset,
+            }],
+        };
+        let mut providers = core.plugins.providers.lock().unwrap();
+        providers.push(provider("acme.tar", b"ustar", 257));
+        providers.push(provider("acme.json", b"{\"/x", 0));
+    });
+    let source = test_path("/media/b.zip");
+    let choices = test
+        .use_cases
+        .list_mount_providers
+        .execute(&test.owner, &source);
+    let choices = test.run(choices).unwrap();
+    let offered = choices.on_enter.iter().chain(&choices.open_as);
+    let offered: Vec<_> = offered.map(|choice| choice.id.as_str()).collect();
+    assert_eq!(offered, ["acme.json"]);
 }

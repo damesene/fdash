@@ -16,7 +16,7 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
     prepare: ({ plugins }) =>
       addPlugin(plugins, "twin", runtime, {
         commands: [
-          ...["sizes", "plan", "ask", "reread", "crash", "hang"].map((task) => `start-${task}`),
+          ...["sizes", "plan", "ask", "ends", "reread", "crash", "hang"].map((task) => `start-${task}`),
           "make",
         ],
         uses: ["frame.tasks"],
@@ -80,6 +80,13 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
     expect((await reportOf(core(), id)).rows).toEqual([{ choice: "b" }]);
   });
 
+  it("gets the bytes there are when it asks for more, and no error", async () => {
+    const { id } = await startByCommand("ends", "a.txt");
+    await jobIn(core(), id, "succeeded", "failed");
+    const answers = ["5", "2", "0", "0"].map((answer) => ({ answer }));
+    expect((await reportOf(core(), id)).rows).toEqual(answers);
+  });
+
   it("hears that a file is no longer what it began to read", async () => {
     const file = join(core().media, "shrinks");
     // More than a plugin may have unread, so that fdash has not read all of it at the question.
@@ -90,7 +97,7 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
     const answer = { questionId: question?.questionId, choice: "on" };
     expect((await change(core(), "POST", `/jobs/${id}/answer`, answer)).status).toBe(200);
     await jobIn(core(), id, "succeeded", "failed");
-    expect((await reportOf(core(), id)).rows).toEqual([{ answer: "changed" }]);
+    expect((await reportOf(core(), id)).rows).toEqual([{ answer: "changed" }, { answer: "changed" }]);
   });
 
   it("is started by a page of the plugin as a quiet job", async () => {

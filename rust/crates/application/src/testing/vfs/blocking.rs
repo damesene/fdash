@@ -42,10 +42,9 @@ impl BlockingVfs for InMemoryVfs {
             .flatten()
             .map(|child| child.node.entry(dir.child(&child.name)))
             .collect();
-        if !options.child_counts {
-            for entry in &mut entries {
-                entry.child_count = None;
-            }
+        for entry in &mut entries {
+            entry.child_count = entry.child_count.filter(|_| options.child_counts);
+            entry.size = entry.size.filter(|_| self.tells_sizes);
         }
         let Some(page_size) = self.page_size else {
             let cursor = None;
@@ -73,11 +72,13 @@ impl BlockingVfs for InMemoryVfs {
         let identity = self.identity_of(&node);
         let born = identity.is_some().then(|| node.born(self.creation_times));
         let (born, born_uncertain) = born.unzip();
+        let entry = node.entry(path.clone());
         Ok(Entry {
+            size: entry.size.filter(|_| self.tells_sizes),
             born,
             born_uncertain: born_uncertain.unwrap_or_default(),
             identity,
-            ..node.entry(path.clone())
+            ..entry
         })
     }
 
@@ -247,7 +248,9 @@ impl InMemoryVfs {
             mtime_ms: *mtime_ms,
             mode: *mode,
         };
-        Ok((bytes, wanted > content.len(), opened))
+        // Nothing is read for an empty range, wherever it lies.
+        let shrank = wanted > place(range.start).max(content.len()) && !options.at_most;
+        Ok((bytes, shrank, opened))
     }
 
     /// Refuses a write that cannot succeed, before anything is read for it.

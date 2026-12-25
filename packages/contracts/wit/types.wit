@@ -40,7 +40,7 @@ interface types {
     no-space,
     /// Another program holds the item. The same call may succeed later.
     busy,
-    /// The file is not what it was when the plugin looked at it or began to read it.
+    /// The file or archive is not what it was when it was opened.
     changed,
     plugin-error,
   }

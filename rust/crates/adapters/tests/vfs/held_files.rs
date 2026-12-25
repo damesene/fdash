@@ -6,15 +6,16 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use fdash_adapters::plugins::mapping::to_runtime_error;
-use fdash_application::ports::{BlockingVfs as _, ReadOptions, RenameOptions};
+use fdash_application::ports::{BlockingVfs as _, RenameOptions};
 use fdash_application::testing::test_path;
 use fdash_contracts::plugin_runtime::ErrorCode;
 use fdash_domain::{DomainError, DomainErrorCode as Code};
 
-use crate::folder::{TestFolder, code, data, overwriting};
+use crate::folder::{TestFolder, code, data, overwriting, read};
 
 /// `FILE_SHARE_READ | FILE_SHARE_WRITE`: others may read and write, but not replace or remove.
 const NOT_REPLACEABLE: u32 = 3;
+const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 /// Well below the time for which a rename is tried again.
 const A_MOMENT: Duration = Duration::from_millis(150);
 
@@ -44,6 +45,11 @@ fn move_b_to_a(folder: &TestFolder, overwrite: bool) -> Result<(), DomainError> 
         confine_to: None,
     };
     folder.root().rename(&from, &to, &options)
+}
+
+/// The code a plugin gets for the failure.
+fn told(read: Result<String, DomainError>) -> ErrorCode {
+    to_runtime_error(&read.unwrap_err()).code
 }
 
 #[test]
@@ -76,17 +82,39 @@ fn a_file_held_on_stays_and_the_error_is_told() {
     assert_eq!(folder.names("root/docs"), ["a.txt", "b.txt"]);
 }
 
-/// `ERROR_SHARING_VIOLATION`, as a program causes it that shares its file with nobody.
+/// `ERROR_SHARING_VIOLATION`, as a program causes it that shares its file with nobody. fdash opens files as a
+/// backup program does, so with the backup privilege in use (an administrator's Git Bash, a service) Windows
+/// lets it read this one. CI runs without the privilege, so that the refusal is tested there.
 #[test]
 fn a_plugin_that_reads_a_file_held_alone_hears_that_it_is_busy() {
     let folder = TestFolder::new();
     let mut alone = File::options();
     alone.read(true).share_mode(0);
-    let _held = alone.open(folder.path("root/docs/a.txt")).unwrap();
-    let path = test_path("/media/docs/a.txt");
-    let read = folder.root().read(&path, ReadOptions::default());
-    let error = read.map(|_| ()).unwrap_err();
-    assert_eq!(to_runtime_error(&error).code, ErrorCode::Busy);
+    let file = folder.path("root/docs/a.txt");
+    let _held = alone.open(&file).unwrap();
+    let mut backup = File::options();
+    backup.read(true).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    let is_privileged = backup.open(&file).is_ok();
+    let read = read(&folder.root(), "/media/docs/a.txt");
+    if is_privileged {
+        assert_eq!(read.unwrap(), "a");
+    } else {
+        assert_eq!(told(read), ErrorCode::Busy);
+    }
+}
+
+/// `ERROR_LOCK_VIOLATION`: the file opens, and its bytes are refused whatever the privileges.
+#[test]
+fn a_plugin_that_reads_a_locked_file_hears_that_it_is_busy() {
+    let folder = TestFolder::new();
+    let mut shared = File::options();
+    let held = shared.read(true).write(true);
+    let held = held.open(folder.path("root/docs/a.txt")).unwrap();
+    held.lock().unwrap();
+    let locked = read(&folder.root(), "/media/docs/a.txt");
+    assert_eq!(told(locked), ErrorCode::Busy);
+    held.unlock().unwrap();
+    assert_eq!(read(&folder.root(), "/media/docs/a.txt").unwrap(), "a");
 }
 
 #[test]

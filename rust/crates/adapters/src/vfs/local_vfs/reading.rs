@@ -36,7 +36,7 @@ impl LocalVfs {
         let names = os_names(path)?;
         let file = self.follow(&names, || root.file(&names));
         let file = file.map_err(|error| resolve_error(&error, path))?;
-        let reader = LocalFileReader {
+        let mut reader = LocalFileReader {
             file,
             disk: Arc::clone(&self.disk),
             folder: path.parent().map_or(Ok(PathBuf::new()), |folder| {
@@ -45,6 +45,7 @@ impl LocalVfs {
             path: path.clone(),
             position: range.start,
             end: range.end,
+            promised: range.end.unwrap_or(0),
             asked: 0,
         };
         let failed = |error: io::Error| fs_error(&error, path);
@@ -60,6 +61,9 @@ impl LocalVfs {
             }
             // It is large or being written, so it is read to its end as usual.
             stats = reader.stats().map_err(failed)?;
+        }
+        if options.at_most {
+            reader.promised = range.end.unwrap_or(stats.size).min(stats.size);
         }
         Ok(self.opened(Box::new(reader), &stats))
     }
@@ -90,6 +94,8 @@ struct LocalFileReader {
     path: VfsPath,
     position: u64,
     end: Option<u64>,
+    /// The file has to reach up to here; when it ends before, it shrank.
+    promised: u64,
     /// Bytes asked for so far.
     asked: usize,
 }
@@ -145,7 +151,7 @@ impl ByteReader for LocalFileReader {
             read()
         };
         let read = read.map_err(|error| fs_error(&error, &self.path))?;
-        if read == 0 && self.end.is_some() {
+        if read == 0 && self.position < self.promised {
             // Fewer bytes than announced: fail, so nobody waits for bytes that never come (M1-01).
             let message = "The file shrank while it was read";
             return Err(changed_error(message, &self.path));

@@ -297,7 +297,8 @@ are and Windows gets its own:
   `e2e/fixtures/special-names.ts`, and a folder is made unwritable with `setWritable`
   (`e2e/fixtures/folder-access.ts`), never `chmod`.
 - An administrator's Git Bash hands its programs the backup privilege, which ignores access lists, so
-  tests of an unreadable folder fail there: use PowerShell or a shell that is not elevated.
+  tests of an unreadable folder fail there: use PowerShell or a shell that is not elevated. With it fdash also
+  reads a file that another program shares with nobody; a locked one is refused all the same (`held_files.rs`).
 - Compare repository paths through `repoPath` (`tooling/architecture/src/repo-path.ts`).
 - A test that scans many files of the repository reads them with `readSources`
   (`tooling/architecture/src/read-sources.ts`), never one after another: the first read of a file on

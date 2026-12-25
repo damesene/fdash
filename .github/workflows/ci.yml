@@ -354,6 +354,9 @@ jobs:
           key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock', 'plugins/Cargo.lock', 'tooling/rust-plugins/component/Cargo.lock') }}
           restore-keys: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-
       - name: Format, lints and tests
+        # Not Git Bash: see the step "Tests (node)". With the backup privilege Windows also lets a file be read
+        # that a program shares with nobody (held_files.rs).
+        shell: pwsh
         run: node tooling/rust/check.mjs --always
       - name: Fetch the crates of the plugins too, for the cache that other jobs read
         run: |

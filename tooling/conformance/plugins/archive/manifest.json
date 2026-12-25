@@ -8,6 +8,15 @@
   "activation": ["onVfsProvider:arc", "onCommand:archive.unpack", "onCommand:archive.pack"],
   "permissions": { "fs": "read", "network": [] },
   "contributes": {
+    "fileTypes": [
+      {
+        "id": "note",
+        "title": "Note",
+        "icon": "note.svg",
+        "extensions": [".note"],
+        "content": [{ "text": true }]
+      }
+    ],
     "commands": [
       { "id": "archive.unpack", "title": "Unpack", "placements": ["palette"] },
       { "id": "archive.pack", "title": "Pack", "placements": ["palette"] }

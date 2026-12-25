@@ -1,11 +1,18 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { DirectoryListingSchema, formatPathText, RootSchema, type VfsPathDto } from "@fdash-app/contracts";
+import {
+  DirectoryListingSchema,
+  formatPathText,
+  PlanSchema,
+  RootSchema,
+  routes,
+  type VfsPathDto,
+} from "@fdash-app/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
 import { EventClient } from "../harness/events.ts";
 import { carryOut, copyInto, runCommand } from "../harness/plugins.ts";
-import { change, inMedia, refusal } from "../harness/requests.ts";
+import { change, inMedia, refusal, stopped, submit } from "../harness/requests.ts";
 
 describe("a file opened as a folder", { timeout: 60_000 }, () => {
   const core = useTestedCore({ plugins: true, settings: { plugins: { callTimeoutSeconds: 2 } } });
@@ -132,6 +139,87 @@ describe("a file opened as a folder", { timeout: 60_000 }, () => {
     expect((await readdir(file("tree"))).sort()).toEqual(["empty", "full"]);
     expect(await readdir(file("tree", "empty"))).toEqual([]);
     expect(await readFile(file("tree", "full", "z.txt"), "utf8")).toBe("deep");
+  });
+
+  it("ends a read of its source with the file, also inside another one", async () => {
+    const inner = JSON.stringify({ __ends: "" });
+    await archive("ends.arc", { __ends: "", "inner.arc": inner });
+    const outer = await rootOf("ends.arc");
+    const source = { ...outer.path, segments: ["inner.arc"] };
+    const opened = await change(core(), "POST", "/mounts", { source });
+    expect(opened.status).toBe(200);
+    const { path } = RootSchema.parse(((await opened.json()) as { root: unknown }).root);
+    const contentOf = async (root: VfsPathDto) => {
+      const file = encodeURIComponent(formatPathText({ ...root, segments: ["ends.txt"] }));
+      return (await core().request(`/fs/content?path=${file}`)).text();
+    };
+    const size = JSON.stringify({ __ends: "", "inner.arc": inner }).length;
+    expect(await contentOf(outer.path)).toBe(`${size} 1 0 0`);
+    expect(await contentOf(path)).toBe(`${inner.length} 1 0 0`);
+
+    // An operation reads an input inside a mount, and asks for more than there is.
+    await archive("holds.arc", { "small.arc": JSON.stringify({ "s.txt": "small" }) });
+    const holds = await rootOf("holds.arc");
+    await mkdir(file("small"));
+    const input = { ...holds.path, segments: ["small.arc"] };
+    const { plan } = await runCommand(core(), "plan", "archive.unpack", [input], inMedia("small"));
+    await carryOut(core(), plan.id);
+    expect(await readFile(file("small", "s.txt"), "utf8")).toBe("small");
+  });
+
+  it("copies and downloads no file of which its provider gives another size than it told", async () => {
+    await archive("wrong.arc", {
+      "less-a.txt": "content",
+      "more-a.txt": "content",
+      "unsized-a.txt": "content",
+    });
+    const root = await rootOf("wrong.arc");
+    await mkdir(file("wrong"));
+    const planOf = (kind: string, name: string) =>
+      change(core(), "POST", "/plans/transfer", {
+        kind,
+        sources: [{ ...root.path, segments: [name] }],
+        targetDir: inMedia("wrong"),
+        conflictPolicy: "ask",
+      });
+    for (const name of ["less-a.txt", "more-a.txt"]) {
+      const { id } = PlanSchema.parse(await (await planOf("copy", name)).json());
+      const failed = await stopped(core(), (await submit(core(), id)).id);
+      expect(failed.status).toBe("failed");
+      expect(failed.error).toMatchObject({
+        code: "PLUGIN_ERROR",
+        details: { pluginId: "archive", reason: "wrongSize" },
+      });
+      expect(await readdir(file("wrong"))).toEqual([]);
+
+      const inside = encodeURIComponent(formatPathText({ ...root.path, segments: [name] }));
+      for (const headers of [{}, { range: "bytes=2-4" }]) {
+        // Refused before the first byte, or broken off: never an answer that looks whole.
+        const isWhole = async () => {
+          const response = await core().request(`/fs/content?path=${inside}`, { headers });
+          await response.text();
+          return response.ok;
+        };
+        expect(await isWhole().catch(() => false)).toBe(false);
+      }
+    }
+    // Nothing can be held against a file whose size the provider does not know.
+    await copyInto(core(), { ...root.path, segments: ["unsized-a.txt"] }, "wrong");
+    expect(await readFile(file("wrong", "unsized-a.txt"), "utf8")).toBe("content");
+    // Nothing is moved out of an archive, so no source is removed after a copy.
+    expect((await planOf("move", "less-a.txt")).ok).toBe(false);
+  });
+
+  it("knows a small file by its content, also when its provider tells no size", async () => {
+    await archive("untyped.arc", { "unsized-note": "a note", note: "a note" });
+    const { path } = await rootOf("untyped.arc");
+    const items = ["unsized-note", "note"].map((name) => ({
+      path: { ...path, segments: [name] },
+      probe: true,
+    }));
+    const response = await change(core(), "POST", "/fs/hints", { items, edge: 100 });
+    const hints = routes.fileHints.response.parse(await response.json()).items;
+    expect(hints.map((hint) => hint.contentType)).toEqual(["note", "note"]);
   });
 
   it.each([

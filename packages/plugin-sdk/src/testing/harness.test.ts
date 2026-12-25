@@ -328,6 +328,42 @@ describe("plugin test harness", () => {
     ).toEqual(["source.read"]);
   });
 
+  it("ends a read with the file when the plugin asks for more, as fdash does", async () => {
+    const sizes: number[] = [];
+    const count = async (chunks: AsyncIterable<Uint8Array>) => {
+      let size = 0;
+      for await (const chunk of chunks) size += chunk.length;
+      sizes.push(size);
+    };
+    const reads = definePlugin({
+      tasks: {
+        async ends(_input, t) {
+          const path = { rootId: "test", mounts: [], segments: [{ tag: "text" as const, val: "a.txt" }] };
+          for (const offset of [0, 3, 5, 50]) await count(t.files.read(path, { offset, length: 99 }));
+          return {};
+        },
+      },
+      vfsProviders: {
+        ends: {
+          async open(source) {
+            for (const offset of [0, 3, 5, 50]) sizes.push((await source.read(offset, 99)).length);
+            return {
+              stat: () => ({ name: source.name, kind: "directory" }),
+              list: () => [],
+              async *read() {
+                yield utf8Bytes("");
+              },
+            };
+          },
+        },
+      },
+    });
+    const harness = createPluginHarness(reads, { files: { "a.txt": "hello" } });
+    await harness.task("ends", null);
+    await harness.mount("ends", utf8Bytes("hello"));
+    expect(sizes).toEqual([5, 2, 0, 0, 5, 2, 0, 0]);
+  });
+
   it("fails clearly when the plugin does not export what is called", async () => {
     const empty = createPluginHarness(definePlugin({}));
     await expect(empty.columns("demo.year", [])).rejects.toThrow("exports no 'columns'");

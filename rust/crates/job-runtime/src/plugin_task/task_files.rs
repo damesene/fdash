@@ -162,6 +162,7 @@ impl<'a> TaskFiles<'a> {
         let end = read.length.map(|length| start.saturating_add(length));
         let options = ReadOptions {
             range: Some(ByteRange { start, end }),
+            at_most: true,
             now: false,
         };
         let content = vfs.read(&at, options);

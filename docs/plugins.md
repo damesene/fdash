@@ -380,28 +380,32 @@ Expected failures are thrown as `pluginError(code, message)`; fdash shows the me
 plugin failure. A call to fdash that fails throws an error with one of the same codes, also in the middle of a file
 that is read. Nothing has to be caught: an error that goes on ends the command or the job and is shown.
 
-| Code               | What happened                                                                | What to do                                                              |
-| ------------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `notFound`         | the item, root or mount is not there (any more)                              | leave the item out and go on, or list the folder again                  |
-| `alreadyExists`    | something else has this name                                                 | choose another name                                                     |
-| `notADirectory`    | a folder was needed, this is something else                                  | treat it as a file, or leave it out                                     |
-| `permissionDenied` | no right to it, outside of what the plugin may use, or a read-only disk      | do not try again; say which item it was                                 |
-| `invalidInput`     | the arguments of the call are wrong                                          | a mistake in the plugin, or in what the user gave it: say what is wrong |
-| `unsupported`      | this fdash, disk or file cannot do that                                      | do without it                                                           |
-| `cancelled`        | the user cancelled, or nobody waits any more                                 | stop, and let the error go on                                           |
-| `timeout`          | no answer in time                                                            | try once more at most                                                   |
-| `noSpace`          | the disk is full or a quota is used up                                       | stop: the next write fails too; say how much is needed, if you know     |
-| `busy`             | another program holds the item (Windows more often than Linux)               | go on with the others and try it again at the end, then name it         |
-| `changed`          | the file is not what it was when the plugin looked at it or began to read it | throw away what was read; ask for its `stat` again and begin anew, once |
-| `ioError`          | any other failure of a disk, a connection or a stream                        | leave the item out and name it, or let the error go on                  |
-| `pluginError`      | a failure of the plugin itself, or of fdash with no better code              | let it go on                                                            |
+| Code               | What happened                                                                                                                    | What to do                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `notFound`         | the item, root or mount is not there (any more)                                                                                  | leave the item out and go on, or list the folder again                  |
+| `alreadyExists`    | something else has this name                                                                                                     | choose another name                                                     |
+| `notADirectory`    | a folder was needed, this is something else                                                                                      | treat it as a file, or leave it out                                     |
+| `permissionDenied` | no right to it, outside of what the plugin may use, a read-only disk or plugin store; on Windows also a file about to be deleted | do not try again; say which item it was                                 |
+| `invalidInput`     | the arguments of the call are wrong                                                                                              | a mistake in the plugin, or in what the user gave it: say what is wrong |
+| `unsupported`      | this fdash, disk or file cannot do that                                                                                          | do without it                                                           |
+| `cancelled`        | the user cancelled, or nobody waits any more                                                                                     | stop, and let the error go on                                           |
+| `timeout`          | no answer in time                                                                                                                | try once more at most                                                   |
+| `noSpace`          | the disk is full or a quota is used up                                                                                           | stop: the next write fails too; say how much is needed, if you know     |
+| `busy`             | another program holds the item (Windows more often than Linux)                                                                   | go on with the others and try it again at the end, then name it         |
+| `changed`          | the file or archive is not what it was when it was opened                                                                        | throw away what was read; ask for its `stat` again and begin anew, once |
+| `ioError`          | any other failure of a disk, a connection or a stream                                                                            | leave the item out and name it, or let the error go on                  |
+| `pluginError`      | a failure of the plugin itself, or of fdash with no better code                                                                  | let it go on                                                            |
 
 **Treat a code you do not know as `ioError`.** `errorCodeOf(error)` of the SDK does it: it answers the code of an
 error, `ioError` for a code it does not know and `undefined` for an exception that is no such error. A component meets
 no unknown code, because one built with another list does not load.
 
-- `changed` comes from a read with a `length` when the file ends before it, so give it the size that `stat` answered. A read
-  without a `length` goes to the end the file has then.
+- A read gives at most `length` bytes and ends with the file, without an error: nothing at all when `offset` is at or past
+  the end. `changed` comes when the file got shorter than it was when the read opened it, or, for the source of a mount
+  or a rendition, shorter than the size the plugin was told. A file that shrank between `stat` and the read only gives fewer
+  bytes, so compare their number with the size where it matters. A read without a `length` goes to the end
+  the file has then, so one that grows is read with what was added. On a file system that reports more bytes than a file
+  holds (Linux sysfs) it ends with `changed`: name a `length` there.
 - A full disk while the bytes of an output are written ends the job with that error; the plugin's `write` does not hear of it.
 
 ## Commands and actions
@@ -557,6 +561,11 @@ vfsProviders: {
 
 Browsing runs in the plugin host; copying out of an archive runs the same code in a job's
 sandbox. A provider keeps nothing between mounts.
+
+**Give exactly the bytes you tell.** The `size` in an entry is a promise: a read that gives fewer or more bytes, of the
+whole file or of the range asked for, fails, so that a damaged archive never becomes a short copy. Leave `size` out when
+you do not know it; nothing is checked then, and the file can be copied but not opened in a viewer. When the source ends
+early, throw: `source.read` answers fewer bytes at the end of the archive, not an error.
 
 ## HTTP and the network allowlist
 

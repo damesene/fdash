@@ -28,7 +28,7 @@ export type TimeMs = number;
  *
  * - `noSpace`: No room is left on the disk, or a quota is used up.
  * - `busy`: Another program holds the item. The same call may succeed later.
- * - `changed`: The file is not what it was when the plugin looked at it or began to read it.
+ * - `changed`: The file or archive is not what it was when it was opened.
  */
 export type ErrorCode =
   | "notFound"
