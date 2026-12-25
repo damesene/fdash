@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { PHOTO_SIZE, writeMediaFiles, writePhotoFiles } from "./fixtures/media-files.ts";
+import { PHOTO_SIZE, writeManyImages, writeMediaFiles, writePhotoFiles } from "./fixtures/media-files.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { ImageViewerPage } from "./pages/image-viewer.ts";
@@ -17,15 +17,8 @@ const IMAGE_VIEWER = "Image viewer";
 const LARGE_SCREENS = "Image size on large screens";
 const SMALL_SCREENS = "Image size on small screens";
 
-/** The device opens viewers over the whole window from now on: a picture there is wider than in a panel. */
-async function rememberFullWindow(app: FdashApp): Promise<void> {
-  writeMediaFiles();
-  await app.left.goTo("/work/media");
-  await app.left.cursorTo("a-red.png");
-  await app.left.list.press("F3");
-  await app.viewers.setFullWindow("a-red.png", true);
-  await app.viewers.close("a-red.png");
-}
+/** A window so wide that a picture in a panel has the room of a large screen (more than 1024 pixels). */
+const WIDE = { width: 2580, height: 900 };
 
 /** Saves the image size the viewer takes where the picture has the room of a small screen. */
 async function chooseSmallScreens(page: Page, app: FdashApp, size: string): Promise<void> {
@@ -59,8 +52,33 @@ test("an image whose read fails offers Retry and is shown once the server answer
   await expect(viewer.button("Retry")).toBeHidden();
 });
 
+// Owner decision 2026-12-25: with two panels Tab switches them, so there the page's keys do what its buttons do.
+test("the page's keys work after Tab came back to it, and with one panel Shift+Tab reaches its buttons", async ({
+  page,
+}) => {
+  writeMediaFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/media");
+  await app.left.cursorTo("a-red.png");
+  await app.left.list.press("F3");
+  const viewer = new ImageViewerPage(page);
+  await viewer.expectImage("a-red.png", 320, 200);
+  await app.viewers.pressInPage("a-red.png", IMAGE_VIEWER, "Tab");
+  await app.left.expectFocused();
+  await app.press("Tab");
+  await app.viewers.pressInPage("a-red.png", IMAGE_VIEWER, "1");
+  await expect(viewer.zoom).toHaveText("100 %");
+
+  await page.setViewportSize({ width: 420, height: 800 });
+  await app.viewers.expectPageFills();
+  await app.viewers.pressInPage("a-red.png", IMAGE_VIEWER, "Shift+Tab");
+  await expect(viewer.button("Zoom in")).toBeFocused();
+});
+
 test("F3 shows an image fitted, steps through the folder's images and zooms", async ({ page }) => {
   writeMediaFiles();
+  await page.setViewportSize(WIDE);
   const app = new FdashApp(page);
   await app.open();
   await app.left.goTo("/work/media");
@@ -69,8 +87,6 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await app.viewers.expectOpen("a-red.png", "Image viewer");
   const viewer = new ImageViewerPage(page);
   await viewer.expectOpen();
-  // Over the whole window, as wide as the pictures' sizes below expect.
-  await app.viewers.setFullWindow("a-red.png", true);
   await viewer.press("Home");
   await viewer.expectImage("a-red.png", 320, 200);
   // A small image is never enlarged to fit.
@@ -116,6 +132,30 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await expect(app.left.list).toBeFocused();
 });
 
+// The list the image came from is in view beside the viewer (owner decision 2026-12-25).
+test("the cursor of the list beside the viewer follows the image shown and scrolls into view", async ({
+  page,
+}) => {
+  writeManyImages();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/many");
+  await app.left.cursorTo("100.png");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("100.png", IMAGE_VIEWER);
+  const viewer = new ImageViewerPage(page);
+  // The page knows its folder's images now.
+  await expect(viewer.position).toHaveText("1 of 60 · 100.png");
+  await viewer.press("ArrowRight");
+  await app.viewers.expectShowing("101.png");
+  await app.left.expectCursor("101.png");
+  await expect(app.left.row("159.png")).not.toBeInViewport();
+  await viewer.press("End");
+  await app.viewers.expectShowing("159.png");
+  await app.left.expectCursor("159.png");
+  await expect(app.left.row("159.png")).toBeInViewport({ ratio: 0.9 });
+});
+
 // ADR-0034, viewer use: the placeholder at once, a screen-sized rendition, the original only for zoom.
 // The viewer's host has the core make the placeholder and the photo's size, so this holds whether
 // or not the list shows thumbnails (it does not wait for them).
@@ -123,9 +163,9 @@ test("shows a large image's placeholder, then its rendition, and the original on
   page,
 }) => {
   writePhotoFiles();
+  await page.setViewportSize(WIDE);
   const app = new FdashApp(page);
   await app.open();
-  await rememberFullWindow(app);
   await app.left.goTo("/work/photos");
   const viewer = new ImageViewerPage(page);
   const reads = viewer.recordReads();
@@ -136,7 +176,7 @@ test("shows a large image's placeholder, then its rendition, and the original on
   await viewer.expectPlaceholder("p1.png");
   await renditions.release();
   // The rendition: 2048 pixels long, the size fdash makes nearest above the fitted picture (the
-  // photo fills the 1280 pixel wide window, more than 1024).
+  // photo fills the panel, more than 1024 pixels wide).
   await viewer.expectDrawn("p1.png", 2048, 788);
   await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
   // The next image's rendition is fetched ahead; no original is read while the rendition is enough.
@@ -162,6 +202,7 @@ test("shows a large image's placeholder, then its rendition, and the original on
 // ADR-0034, 2026-12-23: the image viewer's settings choose the rendition's size; Auto by default.
 test("the image size setting chooses the rendition the viewer shows", async ({ page }) => {
   writePhotoFiles();
+  await page.setViewportSize(WIDE);
   const app = new FdashApp(page);
   await app.open();
   await app.openSettings();
@@ -174,7 +215,6 @@ test("the image size setting chooses the rendition the viewer shows", async ({ p
   await plugins.close();
   await app.settings.cancel();
 
-  await rememberFullWindow(app);
   await app.left.goTo("/work/photos");
   await app.left.cursorTo("p1.png");
   await app.left.list.press("F3");

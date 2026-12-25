@@ -6,7 +6,11 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FrameDesk } from "../../features/frames/frame-desk.ts";
 import { FrameDeskProvider } from "../../features/frames/frame-desk-context.ts";
-import { ViewersProvider, type ViewersView } from "../../features/viewers/viewers-context.ts";
+import {
+  type ButtonCommand,
+  ViewersProvider,
+  type ViewersView,
+} from "../../features/viewers/viewers-context.ts";
 import { WorkspaceStore } from "../../features/workspace/workspace-store.ts";
 import { renderWithApp } from "../../test-support/render.tsx";
 import { ViewerView } from "./viewer-view.tsx";
@@ -15,12 +19,17 @@ afterEach(cleanup);
 
 const TEXT = { id: "text.text", title: "Text viewer", pluginId: "text" } as ViewerOption;
 
+const COMMANDS: Readonly<Record<string, ButtonCommand>> = {
+  "viewer.switch": { titleKey: "commands.viewer.switch", icon: "openWith" },
+  "tab.detach": { titleKey: "commands.tab.detach", icon: "detachTab" },
+};
+
 /** A viewer's tab on notes.txt with its header; `desk` holds its page as if it were loaded. */
 function show(options: Partial<ViewersView> = {}, outside = false) {
   const store = new WorkspaceStore();
   const { getState: workspace, dispatch, newTabId } = store;
   openViewer(
-    { workspace: workspace(), dispatch, newTabId, noteTabMove: () => undefined },
+    { workspace: workspace(), dispatch, newTabId, noteTabMove: () => undefined, layout: "dual" },
     { viewerId: TEXT.id, path: { rootId: "media", segments: ["notes.txt"] }, opener: null },
   );
   const tab = activeTab(workspace());
@@ -35,8 +44,7 @@ function show(options: Partial<ViewersView> = {}, outside = false) {
     viewerOf: () => TEXT,
     pageOf: () => undefined,
     run,
-    isEnabled: (_tabId: string, id: string) => id !== "viewer.inPanel",
-    fullWindow: false,
+    commandOn: (_tabId: string, id: string) => COMMANDS[id],
     ...options,
   };
   const ui = (token: number, shown = true) => (
@@ -57,14 +65,21 @@ describe("ViewerView", () => {
   it("is named after the file and runs its commands on its own tab", () => {
     const { run, tab } = show();
     const region = screen.getByRole("region", { name: "notes.txt" });
-    for (const name of ["Open with another viewer", "Full window", "Close viewer"])
+    for (const name of ["Open with another viewer", "Move to a new window"])
       fireEvent.click(within(region).getByRole("button", { name }));
-    expect(within(region).queryByRole("button", { name: "Back to the panel" })).toBeNull();
+    // No Close: the tab has its own X. "Attach back" cannot run here.
+    expect(within(region).getAllByRole("button")).toHaveLength(2);
     expect(run.mock.calls).toEqual([
       [tab.id, "viewer.switch"],
-      [tab.id, "viewer.fullWindow"],
-      [tab.id, "viewer.close"],
+      [tab.id, "tab.detach"],
     ]);
+  });
+
+  it("has no button where no command can run (touch), and the focus the page hands back is on its name", () => {
+    const { desk, tab } = show({ commandOn: () => undefined });
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => desk.leaveFocus(tab.id));
+    expect(focusOf()).toBe(screen.getByRole("heading", { name: "notes.txt" }));
   });
 
   it("asks for the focus for its page when it appears and nothing else has it, and at every new token", () => {
@@ -98,16 +113,16 @@ describe("ViewerView", () => {
     const place = screen.getByRole("group", { name: "notes.txt" });
     expect(place.tabIndex).toBe(0);
     act(() => desk.leaveFocus(tab.id));
-    expect(focusOf()).toBe(screen.getByRole("button", { name: "Close viewer" }));
+    expect(focusOf()).toBe(screen.getByRole("button", { name: "Move to a new window" }));
     expect(place.tabIndex).toBe(-1);
     act(() => screen.getByLabelText("Elsewhere").focus());
     expect(place.tabIndex).toBe(0);
   });
 
-  it("says that the plugin is gone, with the focus on Close", () => {
+  it("says that the plugin is gone, with the focus on its header", () => {
     show({ viewerOf: () => undefined });
     expect(screen.getByRole("region", { name: "notes.txt" }).textContent).toContain("is not there");
-    expect(focusOf()).toBe(screen.getByRole("button", { name: "Close viewer" }));
+    expect(focusOf()).toBe(screen.getByRole("button", { name: "Move to a new window" }));
   });
 
   it("does not call a plugin gone while the plugins are not known", () => {

@@ -44,10 +44,10 @@ export function withPanels(
 /**
  * Moves the tab to its slot, keeping its whole state (history, trail, cursor, selection, view
  * options, lock). It becomes the active tab of the target panel, which becomes the active panel.
- * In the source panel the tab it was opened from, else the one to the right, takes over if the moved one was active (as closing
- * it does); a source panel left empty gets `replacement` (owner decision 2026-12-22: a new tab on
- * the home folder, or the roots overview). Refused (state unchanged): an unknown tab, a full
- * target panel, or a panel left empty without `replacement` (or with an id in use).
+ * If the moved tab was active, the source panel shows what it would show after closing it (`successorIn`);
+ * a source panel left empty gets `replacement` (owner decision 2026-12-22: a new tab on the home folder,
+ * or the roots overview). Refused (state unchanged): an unknown tab, a full target panel, or a panel left
+ * empty without `replacement` (or with an id in use).
  */
 export function moveTab(state: WorkspaceState, action: MoveTab): WorkspaceState {
   const from = panelOf(state, action.tabId);
@@ -67,10 +67,10 @@ export function moveTab(state: WorkspaceState, action: MoveTab): WorkspaceState 
   }
   const destination = state.panels[to];
   if (!canOpenTab(state, to)) return state;
-  const neighbour = successorIn(rest, fromIndex, tab);
+  const next = successorIn(source, tab);
   let left: PanelState | null = { ...source, tabs: rest };
-  if (neighbour === undefined) left = replacedPanel(state, source, action.replacement);
-  else if (source.activeTabId === tab.id) left = { ...source, tabs: rest, activeTabId: neighbour.id };
+  if (next === undefined) left = replacedPanel(state, source, action.replacement);
+  else if (source.activeTabId === tab.id) left = { ...source, tabs: rest, activeTabId: next.id };
   if (left === null) return state;
   const tabs = insertTab(destination.tabs, action.slot.index, tab);
   return withPanels(state, to, {

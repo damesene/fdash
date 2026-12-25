@@ -19,8 +19,6 @@ export const COMMAND_ICONS = [
   "copyTo",
   "moveTo",
   "viewFile",
-  "fullWindow",
-  "leaveFullWindow",
   "openWith",
   "info",
   // The clipboard
@@ -60,6 +58,7 @@ export const COMMAND_ICONS = [
   "copyPath",
   // Panels and tabs
   "focusOther",
+  "focusButtons",
   "swapPanels",
   "newTab",
   "closeTab",

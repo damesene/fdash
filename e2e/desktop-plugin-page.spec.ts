@@ -2,6 +2,7 @@ import { expect, test } from "./fixtures/test.ts";
 import { writeViewerFiles } from "./fixtures/work-root.ts";
 import { BoardPage } from "./pages/board-page.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { KeyboardAccess } from "./pages/keyboard-access.ts";
 
 /**
  * A plugin's page in a tab of its own (ADR-0038): its command opens it in the inactive panel with what is
@@ -39,6 +40,18 @@ test("a command opens the page in the other panel with the marked files, and Esc
   await board.close();
   await board.expectHidden();
   await expect(app.right.tab("Board")).toHaveCount(0);
+});
+
+test("Tab is the page's, and Alt+F10 leads out of it to the panel's buttons", async ({ page }) => {
+  const app = new FdashApp(page);
+  const board = new BoardPage(page);
+  await openBoard(app, board);
+  await board.expectFocused();
+  await new KeyboardAccess(page).tabTo(board.button("Save"), 3);
+  await app.press("Alt+F10");
+  await app.right.expectTabFocused("Roots");
+  await app.press("Escape");
+  await board.expectFocused();
 });
 
 test("after a reload the page has its state, or is told that its files are not known", async ({ page }) => {

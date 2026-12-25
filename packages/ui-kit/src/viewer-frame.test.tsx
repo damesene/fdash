@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
+import { createRef, type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button.tsx";
 import { PluginFrame } from "./plugin-frame.tsx";
 import { UiRoot } from "./ui-root.tsx";
-import { ViewerFrame } from "./viewer-frame.tsx";
+import { focusFrameHeader, ViewerFrame } from "./viewer-frame.tsx";
 import { DRAG_REGION, HEADER_HEIGHT, NO_DRAG_REGION, TITLE_BAR_INSETS } from "./window-region.ts";
 
 afterEach(cleanup);
@@ -22,8 +22,7 @@ function Harness() {
           form="window"
           active
           title="notes.txt"
-          closeLabel="Close viewer"
-          onClose={() => setOpen(false)}
+          close={{ label: "Close page", onClose: () => setOpen(false) }}
           tools={<Button>Open with</Button>}
         >
           <p>The page</p>
@@ -41,7 +40,7 @@ describe("ViewerFrame", () => {
     const region = screen.getByRole("region", { name: "notes.txt" });
     expect(region.textContent).toContain("The page");
     expect(within(region).getByRole("button", { name: "Open with" })).toBeTruthy();
-    expect(within(region).getByRole("button", { name: "Close viewer" })).toBeTruthy();
+    expect(within(region).getByRole("button", { name: "Close page" })).toBeTruthy();
   });
 
   it("has the title bar's height, insets and drag region in its header, but not on its controls", () => {
@@ -50,7 +49,7 @@ describe("ViewerFrame", () => {
     const classes = (element: Element) => element.getAttribute("class")?.split(/\s+/) ?? [];
     const wanted = `${HEADER_HEIGHT} ${TITLE_BAR_INSETS} ${DRAG_REGION}`.split(" ");
     expect(classes(screen.getByRole("banner"))).toEqual(expect.arrayContaining(wanted));
-    for (const name of ["Open with", "Close viewer"])
+    for (const name of ["Open with", "Close page"])
       expect(classes(screen.getByRole("button", { name }))).toEqual(
         expect.arrayContaining(NO_DRAG_REGION.split(" ")),
       );
@@ -59,7 +58,7 @@ describe("ViewerFrame", () => {
   it("is an ordinary row in a panel, tinted while the panel is the active one", () => {
     const header = (active: boolean) => {
       render(
-        <ViewerFrame form="panel" active={active} title="a" closeLabel="Close" onClose={() => undefined}>
+        <ViewerFrame form="panel" active={active} title="a">
           {null}
         </ViewerFrame>,
       );
@@ -80,8 +79,7 @@ describe("ViewerFrame", () => {
           form="panel"
           active
           title="a"
-          closeLabel="Close"
-          onClose={() => undefined}
+          close={{ label: "Close", onClose: () => undefined }}
           onBlur={onBlur}
           tools={<Button>Tool</Button>}
         >
@@ -98,6 +96,25 @@ describe("ViewerFrame", () => {
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
+  it("takes the focus on the last button of its header, or on its heading without one", () => {
+    const focused = (tools: ReactNode) => {
+      const header = createRef<HTMLElement>();
+      render(
+        <ViewerFrame form="panel" active title="notes.txt" headerRef={header} tools={tools}>
+          {null}
+        </ViewerFrame>,
+      );
+      act(() => {
+        if (header.current !== null) focusFrameHeader(header.current);
+      });
+      const text = screen.getByRole("banner").ownerDocument.activeElement?.textContent;
+      cleanup();
+      return text;
+    };
+    expect(focused([<Button key="a">First</Button>, <Button key="b">Last</Button>])).toBe("Last");
+    expect(focused(null)).toBe("notes.txt");
+  });
+
   it("offers Retry while its page did not start", () => {
     const onRetry = vi.fn();
     render(
@@ -105,8 +122,6 @@ describe("ViewerFrame", () => {
         form="panel"
         active
         title="notes.txt"
-        closeLabel="Close viewer"
-        onClose={() => undefined}
         failure={{ message: "The viewer did not load", retryLabel: "Retry", onRetry }}
       >
         {null}

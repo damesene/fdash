@@ -1,6 +1,7 @@
 import { KEY_PANEL_SELECTOR } from "@fdash-app/ui-kit";
 import type { KeyEventLike, Platform } from "@fdash-app/web-core";
 import { BrowserNavigationHistory } from "./browser-navigation-history.ts";
+import { isWalked, walkButtons } from "./button-walk.ts";
 import { connectFrame, themeTokens } from "./frame-channel.ts";
 import { randomUuid } from "./random-uuid.ts";
 import { CacheStorageSharedFiles } from "./shared-files.ts";
@@ -64,6 +65,8 @@ export const browserPlatform: Platform = {
     return () => query.removeEventListener("change", handle);
   },
 
+  walkButtons: (panel, leave) => walkButtons(document, panel, leave),
+
   onWindowSignal: (listener) => onWindowSignal(listener),
 
   history: new BrowserNavigationHistory(window),
@@ -118,5 +121,6 @@ function focusOf(target: EventTarget | null): KeyEventLike["focus"] {
   ) {
     return "text";
   }
+  if (isWalked(target)) return "buttons";
   return target.closest("[role=listbox]") === null ? "control" : "list";
 }

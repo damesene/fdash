@@ -11,7 +11,10 @@ export type KeymapBindings = Readonly<Record<string, readonly string[]>>;
 
 /** The core's default keys. Commands of later milestones keep their keys reserved already. */
 const CORE_KEYMAP: KeymapBindings = {
-  "panel.focusOther": ["Tab"],
+  // With two panels backwards is the same place (owner decision 2026-12-25).
+  "panel.focusOther": ["Tab", "Shift+Tab"],
+  // The usual key for a toolbar in web editors.
+  "panel.focusButtons": ["Alt+F10"],
   "entry.open": ["Enter", "NumpadEnter"],
   "entry.contextMenu": ["Shift+F10", "ContextMenu"],
   "navigate.parent": ["Backspace"],

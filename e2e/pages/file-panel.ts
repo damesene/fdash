@@ -183,6 +183,11 @@ export class FilePanel extends FileRows {
     await this.crumbs.getByRole("button", { name, exact: true }).focus();
   }
 
+  /** A crumb of the path bar. */
+  crumb(name: string): Locator {
+    return this.crumbs.getByRole("button", { name, exact: true });
+  }
+
   /** Opens a folder of the breadcrumb trail by clicking its crumb. */
   async clickCrumb(name: string): Promise<void> {
     await this.crumbs.getByRole("button", { name, exact: true }).click();

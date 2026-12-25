@@ -24,6 +24,7 @@ export function fakePlatform(overrides: Partial<Platform> = {}) {
       pointerListeners.add(listener);
       return () => pointerListeners.delete(listener);
     },
+    walkButtons: () => undefined,
     onWindowSignal: (listener) => {
       windowListeners.add(listener);
       return () => windowListeners.delete(listener);

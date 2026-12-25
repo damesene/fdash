@@ -162,6 +162,7 @@ describe("the stored workspace", () => {
         panels: [
           {
             activeTab: 1,
+            shownBefore: ["x", 9, 1, 0],
             tabs: [
               folder({ location: { rootId: 5 } }),
               folder({

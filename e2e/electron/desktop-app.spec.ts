@@ -70,10 +70,6 @@ test("opens a viewer whose page and file come through fdash:", async () => {
     await app.viewers.expectOpen("readme.txt", "Text viewer");
     await app.viewers.expectPageFrom("readme.txt", "Text viewer", "fdash://");
     await expect(app.viewers.textOf("readme.txt")).toHaveText("hello from the desktop app\n");
-    // Over the window its header is the window's title bar; Playwright's click would also reach a button under the
-    // OS buttons, so its place is checked first.
-    await app.viewers.setFullWindow("readme.txt", true);
-    await app.viewers.expectClearOfWindowButtons("readme.txt");
     await app.viewers.close("readme.txt");
   } finally {
     await electron.close();

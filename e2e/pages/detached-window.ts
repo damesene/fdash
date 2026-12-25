@@ -3,7 +3,7 @@ import { FdashApp } from "./fdash-app.ts";
 import type { Viewers } from "./viewers.ts";
 
 /**
- * A viewer in a window of its own (ADR-0038): the tab menu's "Move to a new window" opens it, "Attach
+ * A viewer in a window of its own (ADR-0038): "Move to a new window" in the tab menu or its header opens it, "Attach
  * back" in its header gives the tab back. It has the viewer and a line for messages, nothing else.
  */
 export class DetachedWindow {
@@ -18,10 +18,17 @@ export class DetachedWindow {
     this.viewers = this.#app.viewers;
   }
 
-  /** Moves the shown tab `name` of the left panel to a window. */
+  /** Moves the shown tab `name` of the right panel, where a viewer of the left one's list opens, to a window. */
   static async open(app: FdashApp, mainPage: Page, name: string): Promise<DetachedWindow> {
     const opened = mainPage.waitForEvent("popup");
     await DetachedWindow.ask(app, name);
+    return new DetachedWindow(await opened);
+  }
+
+  /** Moves the viewer on `name` to a window with the button in its header. */
+  static async openFromHeader(app: FdashApp, mainPage: Page, name: string): Promise<DetachedWindow> {
+    const opened = mainPage.waitForEvent("popup");
+    await app.viewers.viewer(name).getByRole("button", { name: "Move to a new window", exact: true }).click();
     return new DetachedWindow(await opened);
   }
 
@@ -34,7 +41,7 @@ export class DetachedWindow {
 
   /** Chooses the command without waiting for a window. */
   static async ask(app: FdashApp, name: string): Promise<void> {
-    await app.left.openTabMenu(name);
+    await app.right.openTabMenu(name);
     await app.menus.choose(`Tab ${name}`, "Move to a new window");
   }
 

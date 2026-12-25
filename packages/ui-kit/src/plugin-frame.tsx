@@ -24,8 +24,6 @@ export interface PluginFrameProps {
   readonly shield?: "pointer" | "all";
   /** Files dragged over it can be dropped there now: it is outlined, as its own content hides what is under it. */
   readonly dropOver?: boolean;
-  /** It lies over the layout, on a view over the whole window; else only over the panel it is in. */
-  readonly overWindow?: boolean;
   /** The element's id, for the view that names it as its own (`aria-owns`). */
   readonly id?: string;
   /** The page's element, for its message channel. */
@@ -45,19 +43,7 @@ export interface PluginFrameProps {
  * (its slot hands it the focus), and a guard on each side catches the focus as it leaves.
  */
 export function PluginFrame(props: PluginFrameProps) {
-  const {
-    src,
-    label,
-    rect,
-    hidden,
-    shield,
-    dropOver = false,
-    overWindow = false,
-    id,
-    ref,
-    onFocus,
-    onTabOut,
-  } = props;
+  const { src, label, rect, hidden, shield, dropOver = false, id, ref, onFocus, onTabOut } = props;
   const [focused, setFocused] = useState(false);
   // biome-ignore lint/a11y/noStaticElementInteractions: it has the focus only until it hands it on.
   const guard = <span tabIndex={focused ? 0 : -1} onFocus={onTabOut} className="fixed" />;
@@ -90,8 +76,7 @@ export function PluginFrame(props: PluginFrameProps) {
           "--frame-h": `${rect.height}px`,
         }}
         className={cn(
-          "fixed top-(--frame-y) left-(--frame-x) h-(--frame-h) w-(--frame-w) border-0 bg-surface",
-          overWindow ? "z-40" : "z-0",
+          "fixed z-0 top-(--frame-y) left-(--frame-x) h-(--frame-h) w-(--frame-w) border-0 bg-surface",
           hidden && "invisible",
           dropOver && "outline-2 -outline-offset-2 outline-drop-outline outline-dashed",
           shield !== undefined && "pointer-events-none",

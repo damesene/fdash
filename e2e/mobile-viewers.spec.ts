@@ -4,7 +4,7 @@ import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * Viewers on a phone (M5 L5): View and Open with are in More for the one selected file; the viewer
- * fills the screen and Back or Close ends it; "Open with…" is a bottom sheet.
+ * fills the screen and Back or its tab's X ends it; "Open with…" is a bottom sheet.
  */
 const MORE = "More actions";
 

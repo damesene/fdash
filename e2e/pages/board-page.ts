@@ -82,6 +82,11 @@ export class BoardPage {
     await expect(this.page).toBeFocused();
   }
 
+  /** A button in the page. */
+  button(name: string): Locator {
+    return this.#content.getByRole("button", { name, exact: true });
+  }
+
   async press(key: string): Promise<void> {
     await this.#content.getByRole("main").press(key);
   }

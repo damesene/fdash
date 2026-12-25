@@ -343,6 +343,7 @@ let token;
 let saved = 0;
 let first;
 let askLater = false;
+let appKeys = [];
 const list = (files) => at("files").append(...files.map((file) => {
   const item = document.createElement("li");
   item.textContent = file.displayName;
@@ -352,7 +353,7 @@ window.addEventListener("message", (event) => {
   if (event.source !== parent || event.data?.type === undefined) return;
   const message = event.data;
   if (message.type === "init") {
-    ({ token } = message);
+    ({ token, appKeys } = message);
     saved = message.state?.saved ?? 0;
     first = message.files?.[0];
     list(message.files ?? []);
@@ -372,6 +373,11 @@ window.addEventListener("message", (event) => {
 });
 window.addEventListener("keydown", (event) => {
   if (event.code === "Escape") at("keys").textContent = String(Number(at("keys").textContent) + 1);
+  // The keys of fdash go back to it, as the SDK does it.
+  const { code, ctrlKey: ctrl, altKey: alt, shiftKey: shift, metaKey: meta } = event;
+  if (!appKeys.includes((ctrl ? "Ctrl+" : "") + (alt ? "Alt+" : "") + (shift ? "Shift+" : "") + code)) return;
+  event.preventDefault();
+  post({ type: "key", token, code, ctrl, alt, shift, meta });
 });
 at("save").addEventListener("click", () => {
   saved += 1;

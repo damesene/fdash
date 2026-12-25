@@ -5,10 +5,10 @@ import {
   hasContentRules,
   type InputMode,
   needsTouchLayout,
+  type OpenBesideContext,
   openViewer,
   pageById,
   switchViewer,
-  type TabMoveNote,
   type ViewedFile,
   type ViewerControls,
   type ViewerMatches,
@@ -21,7 +21,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useContentTypes } from "../plugins/use-content-types.ts";
 import { useSettings } from "../settings/use-settings.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
-import type { ViewerWindow } from "./use-viewer-window.ts";
 
 /** The "Open with…" question: every viewer that opens the file, the default first (maybe none). */
 export interface ViewerQuestion {
@@ -41,9 +40,8 @@ export interface ViewerDeps {
   /** Downloads a file ("Download" in "Open with…"). */
   readonly download: (path: VfsPathDto) => void;
   readonly store: WorkspaceStore;
-  /** Tells the user that a panel is full. */
-  readonly noteTabMove: (note: TabMoveNote) => void;
-  readonly viewerWindow: Pick<ViewerWindow, "control" | "opened">;
+  /** What decides where a viewer opens, asked when it does: the window may change while the probe runs. */
+  readonly openContext: () => OpenBesideContext;
 }
 
 /**
@@ -55,7 +53,7 @@ export interface ViewerDeps {
  * offered) uses what is known of the type already.
  */
 export function useViewers(deps: ViewerDeps) {
-  const { t, plugins, input, saveDefaultViewers, download, store, noteTabMove, viewerWindow } = deps;
+  const { t, plugins, input, saveDefaultViewers, download, store } = deps;
   const settings = useSettings().data?.settings;
   const choices = settings?.defaultViewers;
   const fileTypes = useMemo(() => fileTypeTable(plugins), [plugins]);
@@ -77,20 +75,14 @@ export function useViewers(deps: ViewerDeps) {
       matchesOf(file.name, hasContentRules(fileTypes) ? await contentTypes.probe(file, "open") : undefined),
     [matchesOf, contentTypes, fileTypes],
   );
+  const openContext = useRef(deps.openContext);
+  openContext.current = deps.openContext;
   const [question, setQuestion] = useState<ViewerQuestion | null>(null);
-  const { control, opened } = viewerWindow;
 
   /** Shows the file in a tab; asked again after the probe, the workspace may have changed meanwhile. */
-  const show = useCallback(
-    (path: VfsPathDto, viewer: ViewerOption, opener: string) => {
-      opened();
-      openViewer(
-        { workspace: store.getState(), dispatch: store.dispatch, newTabId: store.newTabId, noteTabMove },
-        { viewerId: viewer.id, path, opener },
-      );
-    },
-    [store, noteTabMove, opened],
-  );
+  const show = useCallback((path: VfsPathDto, viewer: ViewerOption, opener: string) => {
+    openViewer(openContext.current(), { viewerId: viewer.id, path, opener });
+  }, []);
 
   const controls = useMemo(
     (): ViewerControls => ({
@@ -119,9 +111,8 @@ export function useViewers(deps: ViewerDeps) {
           }),
         );
       },
-      ...(control === undefined ? {} : { fullWindow: control }),
     }),
-    [matchesOf, probedMatches, contentTypes, show, store, control],
+    [matchesOf, probedMatches, contentTypes, show, store],
   );
 
   /** Opens the file of the question in a viewer; `always` remembers it for the file's extension. */
