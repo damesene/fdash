@@ -41,6 +41,7 @@ Each change is also marked in place with its source in parentheses: an ADR, a `d
 31. 2026-12-25: in the desktop app the main process and its windows are linked by Electron message ports (ADR-0014 amendment 2026-12-23): 7.1.
 32. 2026-12-25: a plugin depends on the version of the plugin API, not on that of an SDK or of fdash, and its package ends in `.fdplug` (ADR-0020 amendment 2026-12-25): 2, 4, 8.2, 8.4, 8.5, 8.9, 15.2.
 33. 2026-12-25: the parts of the plugin API that fdash never used are gone, among them the check of settings by a plugin and the page message `event` (decisions-log 2026-12-25, ADR-0023 amendment): 8.1, 8.7.
+34. 2026-12-25: a viewer opens in the inactive panel, Tab and Shift+Tab switch panels in it too, Alt+F10 goes to the buttons, and the volume name of a drive is a description of its own (decisions-log 2026-12-25, ADR-0038, ADR-0044 amendment): 5.1, 8.7, 11.4, 11.10.
 
 Still pending: any row added to STATUS "To confirm afterwards" after C-118. See `docs/progress/STATUS.md` and `docs/progress/open-questions.md`.
 
@@ -220,7 +221,7 @@ Additional rules:
 
 ### 5.1 Roots and paths
 
-- **Root**: a named top-level location configured by the administrator, typically a mounted volume. The desktop app adds a root for each drive of the machine by itself (on Linux one for the whole tree) unless `desktop.drives: false`; a server never does (owner decision 2026-12-24, ADR-0044). `{ path: VfsPath, label, capabilities }`, where `path` is the root directory (a configured root or a mount) and capabilities are `writable`, `caseSensitive`, `supportsSymlinks`, `supportsPosixPermissions`.
+- **Root**: a named top-level location configured by the administrator, typically a mounted volume. The desktop app adds a root for each drive of the machine by itself (on Linux one for the whole tree) unless `desktop.drives: false`; a server never does (owner decision 2026-12-24, ADR-0044). `{ path: VfsPath, label, volumeName?, capabilities }`, where `path` is the root directory (a configured root or a mount), `volumeName` the name of a drive's volume, shown only as a description in lists of roots, and capabilities are `writable`, `caseSensitive`, `supportsSymlinks`, `supportsPosixPermissions`.
 - **VfsPath** (structured, owner decision A1, ADR-0004): `{ rootId, mount?, segments[] }`.
   - `rootId` is always the id of a configured root or a drive, also for a path inside a mounted archive, so access rules per root (ADR-0016) cover archives too.
   - `mount` is present when the location is inside a file opened as a folder: `{ source: VfsPath, providerId }` (see mounted roots below).
@@ -911,7 +912,8 @@ Default desktop keymap (all remappable, conflicts detected):
 
 | Keys | Command |
 |---|---|
-| Tab | Switch active panel |
+| Tab, Shift+Tab | Switch active panel, from a file list and from a viewer; with one panel, in a window of its own and in a plugin's page they keep the browser's meaning |
+| Alt+F10 | Focus the buttons of the active panel (two panels); the arrow keys walk them, Escape goes back |
 | Enter | Open entry (a file a VFS provider can open is mounted as a folder; any other file opens in its default viewer, else "Open with…", which also offers Download; never a silent download; owner decision, decisions-log 2026-12-22) |
 | Backspace | Parent directory (at a mount's root: the folder holding the archive) |
 | Insert, Space | Toggle selection and move cursor down |
@@ -1003,7 +1005,7 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
 
 - The UI meets WCAG 2.2 level AA (owner decision 2026-12-23), checked by axe-core scans of the main states in both themes on desktop and on a phone (`docs/testing.md`); the findings of the M6 pass and their checks are in `docs/progress/m6-accessibility.md`.
 - The file list uses grid or listbox ARIA semantics with a roving tabindex and a visible focus indicator.
-- Each tab strip is a WAI-ARIA tab list (audit 2026-12-21): one tab stop, the active tab; Left and Right (Home and End) move focus between the tabs, Enter or Space activates the focused tab, Tab goes on to what follows; the app's tab keys (Alt+comma, Alt+period, Alt+number) work there too.
+- Each tab strip is a WAI-ARIA tab list (audit 2026-12-21): one tab stop, the active tab; Left and Right (Home and End) move focus between the tabs, Enter or Space activates the focused tab, Tab goes on to what follows, except with two panels after Alt+F10 or while a viewer is the active tab, where it switches the panel; the app's tab keys (Alt+comma, Alt+period, Alt+number) work there too.
 - All UI strings go through i18next; English is the only locale in v1. Dates and sizes are formatted with `Intl`.
 
 ### 11.11 Plugin changes and restart
