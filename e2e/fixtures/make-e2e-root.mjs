@@ -280,6 +280,7 @@ writeFileSync(
           placements: ["contextMenu"],
           page: "e2e-board.board",
         },
+        { id: "e2e-board.ask", title: "Name a shelf", placements: ["contextMenu"], when: "false" },
       ],
       pages: [{ id: "e2e-board.board", title: "Board", page: "ui/index.html", mobile: true }],
     },
@@ -291,9 +292,22 @@ writeFileSync(
   create() {
     return {
       lifecycle: {
-        hello: () => ({ sdkVersion: "0.6.0", requires: ["tasks"], uses: [] }),
+        hello: () => ({ sdkVersion: "0.6.0", requires: ["tasks", "commands"], uses: ["forms"] }),
         activate() {},
         deactivate() {},
+      },
+      commands: {
+        invoke(call, { formValues }) {
+          if (formValues === undefined) {
+            const properties = { name: { type: "string", title: "Shelf name" } };
+            const schema = { type: "object", properties, required: ["name"] };
+            const form = { title: "Name the shelf", schema, initialValues: { name: "from-form" }, submitCommand: "e2e-board.ask" };
+            return { tag: "openForm", val: form };
+          }
+          const segments = ["texts", formValues.name].map((val) => ({ tag: "text", val }));
+          const operations = [{ tag: "mkdir", val: { path: { rootId: "work", mounts: [], segments } } }];
+          return { tag: "submitPlan", val: { title: "Create from-form", operations, conflictPolicy: "skip" } };
+        },
       },
       tasks: {
         run(call, { taskId, input }) {
@@ -315,7 +329,8 @@ writeFileSync(
 <script src="page.js" defer></script></head><body><main tabindex="0" aria-label="Board">
 <h1>Board</h1><ul id="files" aria-label="Files"></ul><p id="start" role="status" aria-label="Start"></p>
 <p id="call" role="note"></p><button id="save">Save</button> <button id="read">Read</button>
-<button id="propose">Propose</button> <button id="fail">Fail</button><ul id="jobs" aria-label="Jobs"></ul>
+<button id="propose">Propose</button> <button id="fail">Fail</button>
+<button id="ask">Ask</button> <button id="later">Ask later</button><ul id="jobs" aria-label="Jobs"></ul>
 <output id="keys" aria-label="Escapes">0</output></main></body></html>
 `,
 );
@@ -326,6 +341,7 @@ const at = (id) => document.getElementById(id);
 let token;
 let saved = 0;
 let first;
+let askLater = false;
 const list = (files) => at("files").append(...files.map((file) => {
   const item = document.createElement("li");
   item.textContent = file.displayName;
@@ -348,6 +364,7 @@ window.addEventListener("message", (event) => {
     item.id = jobId;
     item.textContent = kind + " " + status;
     at("jobs").append(item);
+    if (askLater && status === "succeeded") ask();
   }
   if (message.type === "rpc.error") at("call").textContent = message.error.code;
   if (message.type === "rpc.result") at("call").textContent = "answered";
@@ -365,6 +382,14 @@ const start = (taskId, title) =>
   post({ type: "rpc.call", token, id: 3, method: "task.start", params: { taskId, input: { file: first.path }, title } });
 at("propose").addEventListener("click", () => start("propose", "Looking for a shelf"));
 at("fail").addEventListener("click", () => start("fail", "Failing on purpose"));
+const ask = () =>
+  post({ type: "rpc.call", token, id: 4, method: "invokeCommand", params: { commandId: "e2e-board.ask" } });
+at("ask").addEventListener("click", ask);
+// By itself, once a task has ended.
+at("later").addEventListener("click", () => {
+  askLater = true;
+  start("propose", "Looking for a shelf");
+});
 post({ type: "ready", protocolVersion: 2 });
 `,
 );

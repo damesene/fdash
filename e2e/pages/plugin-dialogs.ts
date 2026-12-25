@@ -37,6 +37,11 @@ export class PluginDialogs {
     await this.form(title).getByRole("button", { name: "OK", exact: true }).click();
   }
 
+  /** The form opened for a page: the focus is on none of its controls. */
+  async expectFormUnfocused(title: string): Promise<void> {
+    await expect(this.form(title)).toBeFocused();
+  }
+
   async cancelForm(title: string): Promise<void> {
     await this.form(title).getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(this.form(title)).toBeHidden();
@@ -65,6 +70,24 @@ export class PluginDialogs {
   async runRefused(title: string, reason: string): Promise<void> {
     await this.plan(title).getByRole("button", { name: "Run", exact: true }).click();
     await expect(this.plan(title).getByRole("alert")).toHaveText(reason);
+  }
+
+  /** Runs a plan whose preview opened by itself: Run takes nothing in its first moment. */
+  async runOpenedPlan(title: string): Promise<void> {
+    await expect(this.plan(title)).toBeFocused();
+    await this.#page.clock.runFor(1000);
+    await this.runPlan(title);
+  }
+
+  /** Runs such a plan with an Enter on Run that is held down until the preview is gone. */
+  async runOpenedPlanHoldingEnter(title: string): Promise<void> {
+    await expect(this.plan(title)).toBeFocused();
+    await this.#page.clock.runFor(1000);
+    await this.plan(title).getByRole("button", { name: "Run", exact: true }).focus();
+    await this.#page.keyboard.down("Enter");
+    await expect(this.plan(title)).toBeHidden();
+    await this.#page.keyboard.down("Enter");
+    await this.#page.keyboard.up("Enter");
   }
 
   async runPlan(title: string): Promise<void> {

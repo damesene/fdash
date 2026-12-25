@@ -23,6 +23,7 @@ export function PluginFormDialog({ shown, ...handlers }: PluginFormDialogProps) 
     <Modal
       title={shown.form.title}
       onClose={form.cancel}
+      unasked={shown.unasked}
       actions={
         <>
           <Button onClick={form.cancel}>{t("pluginForms.cancel")}</Button>

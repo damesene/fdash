@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useBackEntry } from "./back-entry.tsx";
 import { cn } from "./cn.ts";
 import { DialogFrame, type DialogSlots } from "./dialog-frame.tsx";
-import { enterRunsPrimary } from "./dialog-primary.ts";
+import { useEnterRunsPrimary } from "./dialog-primary.ts";
 import { useFocusReturn } from "./focus-return.ts";
 import { usePortalContainer } from "./ui-root.tsx";
 
@@ -25,7 +25,8 @@ export interface SheetProps extends DialogSlots {
  */
 export function Sheet({ title, onClose, children, role = "dialog", className, ...slots }: SheetProps) {
   const container = usePortalContainer();
-  const focus = useFocusReturn();
+  const focus = useFocusReturn(slots.unasked);
+  const onKeyDown = useEnterRunsPrimary(slots.unasked);
   useBackEntry(onClose);
   return (
     <RadixDialog.Root
@@ -40,7 +41,7 @@ export function Sheet({ title, onClose, children, role = "dialog", className, ..
           role={role}
           aria-describedby={undefined}
           {...focus}
-          onKeyDown={enterRunsPrimary}
+          onKeyDown={onKeyDown}
           className={cn(
             "fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-hidden",
             "rounded-t-lg border border-b-0 border-border bg-surface pt-3 text-fg wrap-anywhere",

@@ -19,35 +19,42 @@ export type StartPageTask = (
  */
 export function usePageTasks(options: {
   readonly jobs: readonly JobDto[];
-  /** The tabs on screen. */
-  readonly shown: readonly { readonly id: string }[];
+  /** Whether the user is in the page of a tab now: a preview that opens by itself reaches nobody else. */
+  readonly isAttended: (tabId: string) => boolean;
   readonly plugins: Pick<ReturnType<typeof usePlugins>, "preview" | "reviewPlan">;
-  /** The job's card has nothing more to say: its preview opens. */
+  /** The job's card has nothing more to say: its preview is open. */
   readonly dismissCard: (jobId: string) => void;
 }): { readonly start: StartPageTask } {
-  const { jobs, shown, plugins, dismissCard } = options;
+  const { jobs, plugins } = options;
   const client = useCoreClient();
   const queryClient = useQueryClient();
   /** Job id to the tab of its page. */
   const [started, setStarted] = useState<ReadonlyMap<string, string>>(new Map());
   /** A plan is on its way to its preview. */
   const opening = useRef(false);
+  const latest = useRef(options);
+  latest.current = options;
   const { preview, reviewPlan } = plugins;
 
   useEffect(() => {
-    const step = pageTaskStep(jobs, started, {
-      isShown: (tabId) => shown.some((tab) => tab.id === tabId),
-      previewOpen: preview !== null || opening.current,
-    });
+    const busy = preview !== null || opening.current;
+    const step = pageTaskStep(jobs, started, (tabId) => !busy && latest.current.isAttended(tabId));
     if (step.settled.length === 0) return;
     setStarted((known) => new Map([...known].filter(([jobId]) => !step.settled.includes(jobId))));
     if (step.preview === undefined) return;
-    dismissCard(step.preview.jobId);
+    const { jobId, planId } = step.preview;
+    const tabId = started.get(jobId);
     opening.current = true;
-    void reviewPlan(step.preview.planId, step.preview.jobId).finally(() => {
-      opening.current = false;
-    });
-  }, [jobs, started, shown, preview, reviewPlan, dismissCard]);
+    // The user may have gone on while the plan was fetched.
+    const mayOpen = () => tabId !== undefined && latest.current.isAttended(tabId);
+    void reviewPlan(planId, jobId, mayOpen)
+      .then((shown) => {
+        if (shown) latest.current.dismissCard(jobId);
+      })
+      .finally(() => {
+        opening.current = false;
+      });
+  }, [jobs, started, preview, reviewPlan]);
 
   const start = useCallback<StartPageTask>(
     async (tabId, pluginId, { taskId, input, title }) => {

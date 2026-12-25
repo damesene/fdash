@@ -2,7 +2,7 @@ import { formatPathText, formatSegmentDisplay, type PlanDto } from "@fdash-app/c
 import { Button, Checkbox, DataTable, FormError, LongList, Modal } from "@fdash-app/ui-kit";
 import { type Platform, reportCells, reportTsv } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShownPlan } from "../features/plugins/use-plan-preview.ts";
 import type { ShownReport } from "../features/plugins/use-plugins.ts";
@@ -39,6 +39,22 @@ function operationText(t: TFunction, operation: PlanDto["operations"][number]): 
   }
 }
 
+/** How long Run takes nothing in a preview that opened by itself: a press then was meant for something else. */
+export const UNASKED_PAUSE_MS = 1000;
+
+/** Whether Run waits, from the opening of a preview nobody asked for and again after every `press` meanwhile. */
+function usePause(unasked: boolean): { readonly paused: boolean; readonly press: () => void } {
+  const [paused, setPaused] = useState(unasked);
+  const [presses, setPresses] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a press starts the pause again
+  useEffect(() => {
+    if (!paused) return undefined;
+    const timer = setTimeout(() => setPaused(false), UNASKED_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [paused, presses]);
+  return { paused, press: () => setPresses((count) => count + 1) };
+}
+
 export interface PlanPreviewDialogProps {
   readonly shown: ShownPlan;
   /**
@@ -52,11 +68,13 @@ export interface PlanPreviewDialogProps {
  * A plan a plugin proposed (brief 8.5, 8.6): every operation listed with a checkbox, all ticked;
  * the user unticks wrong ones (a bad match of the movie organizer) and nothing changes until Run,
  * which needs at least one ticked operation. The dialog stays while the core answers Run and when it refuses
- * the plan, with the reason, so the user can tick again what the rest needs.
+ * the plan, with the reason, so the user can tick again what the rest needs. One that opened by itself
+ * (`unasked`) must be read first: neither a key nor a click that was on its way runs it.
  */
 export function PlanPreviewDialog({ shown, onDecide }: PlanPreviewDialogProps) {
   const { t } = useTranslation();
   const { plan, sending, refusal } = shown;
+  const { paused, press } = usePause(shown.unasked === true);
   const [excluded, setExcluded] = useState<ReadonlySet<number>>(new Set());
   const origin = plan.origin.kind === "plugin" ? plan.origin.pluginId : "fdash";
   const total = plan.operations.length;
@@ -72,6 +90,7 @@ export function PlanPreviewDialog({ shown, onDecide }: PlanPreviewDialogProps) {
     <Modal
       title={t("plugins.planTitle", { title: plan.title })}
       onClose={() => onDecide(false, [])}
+      unasked={shown.unasked === true}
       actions={
         <>
           <Button onClick={() => onDecide(false, [])}>{t("plugins.cancelPlan")}</Button>
@@ -80,8 +99,9 @@ export function PlanPreviewDialog({ shown, onDecide }: PlanPreviewDialogProps) {
             data-autofocus
             disabled={chosen === 0}
             // Not `disabled`: the button keeps the focus for another try.
-            aria-disabled={sending}
+            aria-disabled={sending || paused}
             onClick={(event) => {
+              if (paused) return press();
               // Enter on a checkbox runs it too, and a checkbox disabled meanwhile would lose the focus.
               event.currentTarget.focus();
               onDecide(

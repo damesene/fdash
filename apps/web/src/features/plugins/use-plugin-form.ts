@@ -9,6 +9,8 @@ import { problemTexts, refusedFields } from "./form-items.ts";
 export interface OpenPluginForm {
   readonly pluginId: string;
   readonly form: Extract<PluginCommandResultDto, { type: "form" }>["form"];
+  /** A page ran the command: what the user types may be meant for something else, here and in what follows. */
+  readonly unasked: boolean;
 }
 
 export interface PluginFormHandlers {

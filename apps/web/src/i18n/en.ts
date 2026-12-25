@@ -334,7 +334,9 @@ export const EN = {
     planBy:
       "Proposed by the plugin {{plugin}}. Nothing changes until you confirm. Untick what should not run.",
     planChosen: "{{chosen}} of {{total}} will run.",
-    planRefused: "{{title}} did not start: {{reason}}",
+    planDiscarded: "The plan {{title}} was discarded, because another one was open. Start it again.",
+    pageLeft:
+      "{{title}} was not opened, because you were not in its page any more or a dialog was open. Start it again.",
     planUnknown:
       "It is not known whether {{title}} started: {{reason}} Look at the jobs before you start it again.",
     planRefusedAt: "{{path}}: {{reason}}",

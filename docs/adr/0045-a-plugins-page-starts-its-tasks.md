@@ -44,10 +44,23 @@ Two things follow from tasks started by a page:
    finished jobs of the user it holds the last 100 quiet jobs that failed or left a plan or a report, and the last
    100 that left nothing. The app does not show the latter; they are there for a page whose window lost its
    connection while they ended.
-5. **The preview opens at once** when the task of a page proposes a plan, while the page is on screen in the window
-   that started the task and no other preview is open. In any other case the plan waits on the job's card as before,
-   so a preview never covers something else the user went on to. After the preview was answered the task's job
-   goes with the next maintenance (4). The user still confirms every plan.
+5. **The preview opens at once** when the task of a page proposes a plan, in the window that started the task, while
+   the user is in that page: its tab is the active one, the focus is in its frame, fdash's window has the focus,
+   and no dialog, menu or drawer is open. This is asked again when the plan has been fetched. In any other case, also while another preview is
+   open, the plan waits on the job's card as before and does not open later by itself. The card goes when the
+   preview is open, and the task's job goes with the
+   next maintenance (4) after the preview was answered. The user still confirms every plan.
+6. **A dialog the user did not ask for has to be read first.** That is a preview that opened by itself, and the form
+   and the preview a command led to which the page ran, also the preview after its form was answered. The focus
+   starts on the dialog, not on a control, and Enter answers it only on its button: a page can time a dialog under a
+   key or a click. Run of such a preview takes nothing in the first second and shows so; a press meanwhile starts
+   the second again. In every dialog a held Enter that repeats presses no action.
+
+   A page's command has the condition of point 5 as well. When the user is not in the page, the call is refused with
+   `CONFLICT`; when they left it before the command's form or plan came, that is discarded with a notice. Otherwise
+   a page out of sight could open dialogs without end.
+7. **An open preview is never replaced.** The plan of a command that comes meanwhile is discarded with a notice that
+   names it, as no job's card keeps it.
 
 ## Alternatives considered
 

@@ -104,6 +104,27 @@ describe("the frame layer", () => {
     expect(active()).toBe(frame);
   });
 
+  it("knows whether the user is in a page: it has the focus, and no dialog, menu or drawer is open", () => {
+    const { desk, receive, view } = setup();
+    const { container } = render(view([pageOf("a"), pageOf("b")], ["a", "b"]));
+    act(() => receive[0]?.(READY));
+    expect(desk.hasUser("a")).toBe(false);
+    act(() => desk.focusPage("a", null));
+    expect(["a", "b", "gone"].map((tabId) => desk.hasUser(tabId))).toEqual([true, false, false]);
+    // The user is in another window: the page keeps the focus of this one.
+    const inWindow = vi.spyOn(container.ownerDocument, "hasFocus").mockReturnValue(false);
+    expect(desk.hasUser("a")).toBe(false);
+    inWindow.mockReturnValue(true);
+    expect(desk.hasUser("a")).toBe(true);
+    const drawer = {};
+    act(() => desk.cover(drawer, "all"));
+    expect(desk.hasUser("a")).toBe(false);
+    act(() => desk.cover(drawer, null));
+    // What a modal view does to all that is outside it.
+    container.setAttribute("aria-hidden", "true");
+    expect(desk.hasUser("a")).toBe(false);
+  });
+
   it("hands files dropped on a page to that page alone, and knows the page they are over", () => {
     const { desk, posted, receive, view } = setup();
     const onFiles = vi.fn();

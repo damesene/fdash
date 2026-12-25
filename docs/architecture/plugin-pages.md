@@ -140,7 +140,9 @@ Web side:
   leaves out quiet jobs that ended well, and the core's maintenance removes them ten minutes after their end
   (`JobRepository::ended_page_tasks`), those whose plan is gone too. `ListJobs` limits quiet jobs apart from the
   user's (`FinishedJobs`: 500 own, 100 with something to look at, 100 spent).
-  `pageTaskStep` decides when the preview of the plan opens by itself. `FrameJobs` (`plugins/frame-jobs.ts`)
+  `pageTaskStep` decides when the preview of the plan opens by itself: only while the user is in the page
+  (`FrameDesk.hasUser`). The rule that an open preview is not replaced is in `usePlanPreview`; `unasked` marks a
+  form or a preview the user did not ask for (ui-kit `Modal`). A page's `invokeCommand` has the same condition. `FrameJobs` (`plugins/frame-jobs.ts`)
   makes the message `job.changed` from all jobs, only those of the page's plugin, only when one changed.
 - **Data of a page** (ADR-0046, capability `frame.kv`): the frame calls `kv.*` go to the routes under `/plugins/:id/kv`
   and the use case `UsePluginData`, which hands them to the `PluginStore` that serves plugin code, always in the scope

@@ -53,9 +53,10 @@ export function AppShell({
   const shownTab = activeTab(workspace);
   const { Window: Covering } = contentOf(shownTab);
   const onTab = commandsOnTab({ store, registry, context: shell.context, run });
+  const isAttended = (tabId: string) => activeTab(store.getState()).id === tabId && desk.hasUser(tabId);
   const pageTasks = usePageTasks({
     jobs: data.knownJobs,
-    shown: viewerWindow.onScreen,
+    isAttended,
     plugins: shell.plugins,
     dismissCard: corner.dismiss,
   });
@@ -68,8 +69,8 @@ export function AppShell({
     fullWindow: covered,
     runOnTab: onTab.run,
     shell: {
-      runOnFile: shell.runOnFile,
-      openFolder: shell.openFolder,
+      ...shell,
+      isAttended,
       rowsOfTab,
       startTask: pageTasks.start,
       jobs: data.knownJobs,

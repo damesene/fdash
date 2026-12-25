@@ -10,6 +10,7 @@ import { PluginFormDialog } from "./plugin-form-dialog.tsx";
 afterEach(cleanup);
 
 const shown: OpenPluginForm = {
+  unasked: false,
   pluginId: "zip",
   form: {
     id: "form-1",
