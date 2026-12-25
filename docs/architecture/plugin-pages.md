@@ -144,6 +144,8 @@ Web side:
   (`FrameDesk.hasUser`). The rule that an open preview is not replaced is in `usePlanPreview`; `unasked` marks a
   form or a preview the user did not ask for (ui-kit `Modal`). A page's `invokeCommand` has the same condition. `FrameJobs` (`plugins/frame-jobs.ts`)
   makes the message `job.changed` from all jobs, only those of the page's plugin, only when one changed.
+  A job it told as unfinished that a list lacks is asked for by id (`FrameCalls.findJob`); one the core does not have
+  ends as `failed`.
 - **Data of a page** (ADR-0046, capability `frame.kv`): the frame calls `kv.*` go to the routes under `/plugins/:id/kv`
   and the use case `UsePluginData`, which hands them to the `PluginStore` that serves plugin code, always in the scope
   `user`. `SqlitePluginKvStore` keeps the bytes of each plugin in memory (it is the one writer) for the limit of all

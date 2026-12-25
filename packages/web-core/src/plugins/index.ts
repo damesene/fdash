@@ -37,7 +37,7 @@ export {
 } from "./frame-calls.ts";
 export { FrameHost } from "./frame-host.ts";
 export type { FrameContext, FrameHostDeps, FrameStart } from "./frame-host-deps.ts";
-export { frameJobs } from "./frame-jobs.ts";
+export { frameJob, frameJobs } from "./frame-jobs.ts";
 export { type FrameRenditionAnswer, frameRendition } from "./frame-rendition.ts";
 export { FRAME_THEME_TOKENS } from "./frame-theme-tokens.ts";
 export { mayOpenAsFolder } from "./mount-match.ts";

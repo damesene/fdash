@@ -1,4 +1,4 @@
-import type { ErrorBody, JsonValue, VfsPathDto, ViewState } from "@fdash-app/contracts";
+import type { ErrorBody, FrameJob, JsonValue, VfsPathDto, ViewState } from "@fdash-app/contracts";
 
 /** A frame call's answer: its result (validated against `FRAME_RPC` before it is sent) or an error. */
 export type FrameCallResult =
@@ -22,6 +22,9 @@ export interface FrameTask {
   readonly input: JsonValue;
   readonly title?: string;
 }
+
+/** What the core says of one job: its state, that it has no such job, or nothing (it was not reached). */
+export type FoundJob = FrameJob | "gone" | "unknown";
 
 /** What the frame's calls do (brief 8.7); each is reached only after its params were validated. */
 export interface FrameCalls {
@@ -50,6 +53,8 @@ export interface FrameCalls {
   startTask(task: FrameTask): Promise<FrameCallResult>;
   /** Asks a job to stop that the host knows as a task of the page's plugin. */
   cancelTask(jobId: string): Promise<FrameCallResult>;
+  /** Asks the core for a job of the page's plugin; for the host itself, no page can call it. */
+  findJob(jobId: string): Promise<FoundJob>;
   /** What the page's plugin stored for the user (`frame.kv`); the core knows whether the plugin may. */
   readonly data: {
     get(key: string): Promise<FrameCallResult>;

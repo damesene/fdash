@@ -12,6 +12,7 @@ import {
   type FrameCallResult,
   type FrameCalls,
   type FrameTask,
+  frameJob,
   frameRendition,
 } from "@fdash-app/web-core";
 
@@ -112,6 +113,11 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
       inShell(async () => {
         return done(await client.cancelJob({ params: { id: jobId } }));
       }),
+    findJob: async (jobId) => {
+      const found = await client.getJob({ params: { id: jobId } });
+      if (found.ok) return frameJob(found.value, pluginId) ?? "unknown";
+      return found.error.kind === "api" && found.error.code === "NOT_FOUND" ? "gone" : "unknown";
+    },
     data: {
       get: async (key) => answer(await client.getPluginData({ params: { id: pluginId }, query: { key } })),
       set: async (key, value) =>

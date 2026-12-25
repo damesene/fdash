@@ -100,6 +100,7 @@ export function useFrameHost(options: FrameHostOptions) {
     told.current = JSON.stringify(context);
     return () => {
       clearTimeout(silent);
+      created?.close();
       connection.close();
       host.current = null;
     };
