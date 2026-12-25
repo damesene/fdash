@@ -12,6 +12,7 @@ const press = (
   mods: Partial<Pick<KeyEventLike, "ctrlKey" | "altKey" | "shiftKey" | "metaKey">> = {},
   keys = keymap,
   isEnabled: (commandId: string) => boolean = () => true,
+  fullWindow = false,
 ) =>
   keyPressAction(
     {
@@ -28,6 +29,7 @@ const press = (
     },
     keys,
     isEnabled,
+    fullWindow,
   );
 
 describe("what a key press does", () => {
@@ -140,6 +142,22 @@ describe("what a key press does", () => {
     expect(press("F8", "F8", "panel")).toEqual({ kind: "block" });
     expect(press("Escape", "Escape", "panel")).toEqual({ kind: "ignore" });
     expect(press("ArrowDown", "ArrowDown", "panel")).toEqual({ kind: "ignore" });
+  });
+
+  it("runs only the view's own keys while it covers the window, wherever the focus is", () => {
+    const covered = (code: string, key: string, focus: KeyEventLike["focus"]) =>
+      press(code, key, focus, {}, keymap, () => true, true);
+    for (const focus of ["control", "page", "list"] as const) {
+      for (const code of ["Escape", "F3"])
+        expect(covered(code, code, focus)).toEqual({ kind: "command", commandId: "viewer.close" });
+      // Delete, copy and the panel switch would act on what is behind the view.
+      expect(covered("F8", "F8", focus)).toEqual({ kind: "block" });
+      expect(covered("F5", "F5", focus)).toEqual({ kind: "block" });
+      expect(covered("Tab", "Tab", focus)).toEqual({ kind: "ignore" });
+      expect(covered("KeyA", "a", focus)).toEqual({ kind: "ignore" });
+    }
+    // A dialog over the view ("Open with") keeps its own Escape.
+    expect(covered("Escape", "Escape", "dialog")).toEqual({ kind: "ignore" });
   });
 
   it("leaves Tab to the browser while the panel switch cannot run, the single layout (m6-accessibility item 9)", () => {

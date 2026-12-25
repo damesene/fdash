@@ -22,9 +22,14 @@ function rootTokenOf(element: ThemedElement, name: string): string {
   return view === null ? "" : view.getComputedStyle(root).getPropertyValue(name).trim();
 }
 
+/** A document with the mark of `markPage`, which a load would take away. */
+interface MarkedElement {
+  readonly ownerDocument: { fdashMarked?: boolean };
+}
+
 /**
- * Viewers of plugins (M5 L5, brief 8.7): a viewer fills the window as a dialog named after the
- * file, its page in a frame named after the viewer; "Open <name> with" lists the viewers of a file
+ * Viewers of plugins (M5 L5, brief 8.7): a viewer fills the window as a region named after the
+ * file, over it (not inside) its page in a frame named after the viewer (ADR-0038); "Open <name> with" lists the viewers of a file
  * and Download, with "Always use for .ext" when a viewer opens it.
  */
 export class Viewers {
@@ -35,20 +40,22 @@ export class Viewers {
   }
 
   viewer(fileName: string): Locator {
-    return this.#page.getByRole("dialog", { name: fileName, exact: true });
+    return this.#page.getByRole("region", { name: fileName, exact: true });
   }
 
   /**
    * The open viewer whatever file it shows now (a page that steps through its folder renames it,
-   * OQ-12): the dialog holding a viewer's page.
+   * OQ-12): the region with the viewer's Close button.
    */
   get shown(): Locator {
-    return this.#page.getByRole("dialog").filter({ has: this.#page.getByTestId("viewer-page") });
+    return this.#page
+      .getByRole("region")
+      .filter({ has: this.#page.getByRole("button", { name: "Close viewer", exact: true }) });
   }
 
   /** The open viewer's page element and the page in it, whatever file it shows. */
   get shownFrameElement(): Locator {
-    return this.shown.getByTestId("viewer-page");
+    return this.#page.getByTestId("viewer-page");
   }
 
   /** The open viewer is named after the file it shows now. */
@@ -56,9 +63,9 @@ export class Viewers {
     await expect(this.shown).toHaveAccessibleName(fileName);
   }
 
-  /** The viewer's page element (its title names the viewer: `expectOpen` checks it). */
-  frameElement(fileName: string, _viewerTitle: string): Locator {
-    return this.viewer(fileName).getByTestId("viewer-page");
+  /** The page element of the viewer open on a file (one at a time; `expectOpen` checks both names). */
+  frameElement(_fileName: string, _viewerTitle: string): Locator {
+    return this.shownFrameElement;
   }
 
   /** The page inside the viewer's frame. */
@@ -67,6 +74,7 @@ export class Viewers {
   }
 
   async expectOpen(fileName: string, viewerTitle: string): Promise<void> {
+    await expect(this.viewer(fileName)).toBeVisible();
     await expect(this.frameElement(fileName, viewerTitle)).toBeVisible();
     await expect(this.frameElement(fileName, viewerTitle)).toHaveAttribute("title", viewerTitle);
   }
@@ -106,6 +114,7 @@ export class Viewers {
 
   async expectClosed(fileName: string): Promise<void> {
     await expect(this.viewer(fileName)).toBeHidden();
+    await expect(this.shownFrameElement).toHaveCount(0);
   }
 
   /** The text viewer's text (its focusable text region, named by the file). */
@@ -125,6 +134,30 @@ export class Viewers {
       const attempt = (read) => { try { read(); return "reachable"; } catch { return "blocked"; } };
       return [attempt(() => window.parent.document.title), attempt(() => document.cookie), String(window.origin)];
     })()`);
+  }
+
+  /** Marks the open viewer's document; `expectSamePage` tells whether it was loaded again since. */
+  async markPage(): Promise<void> {
+    await this.shownFrameElement
+      .contentFrame()
+      .getByRole("main")
+      .evaluate((element: MarkedElement) => {
+        element.ownerDocument.fdashMarked = true;
+      });
+  }
+
+  /** The viewer's page is as wide as the window. */
+  async expectPageFills(width: number): Promise<void> {
+    await expect.poll(async () => (await this.shownFrameElement.boundingBox())?.width).toBe(width);
+  }
+
+  async expectSamePage(): Promise<void> {
+    expect(
+      await this.shownFrameElement
+        .contentFrame()
+        .getByRole("main")
+        .evaluate((element: MarkedElement) => element.ownerDocument.fdashMarked),
+    ).toBe(true);
   }
 
   /** The text viewer's status line (size, encoding) and its note (an encoding fallback). */
@@ -216,6 +249,23 @@ export class Viewers {
     const title = await this.viewer(fileName).getByRole("heading", { name: fileName }).boundingBox();
     if (title === null) throw new Error("The viewer's title is not shown");
     expect(title.x + title.width, "the title before the buttons").toBeLessThanOrEqual(Math.min(...starts));
+  }
+
+  /** The file's name in the viewer's header, outside its page. */
+  header(fileName: string): Locator {
+    return this.viewer(fileName).getByRole("heading", { name: fileName, exact: true });
+  }
+
+  /** A key pressed with the focus on the viewer's Close button, so outside its page. */
+  async pressInHeader(fileName: string, key: string): Promise<void> {
+    const close = this.viewer(fileName).getByRole("button", { name: "Close viewer", exact: true });
+    await close.focus();
+    await close.press(key);
+  }
+
+  /** No dialog is open over the viewer (none of the app's commands ran). */
+  async expectNothingAsked(): Promise<void> {
+    await expect(this.#page.getByRole("dialog")).toHaveCount(0);
   }
 
   async close(fileName: string): Promise<void> {

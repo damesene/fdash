@@ -100,6 +100,7 @@ export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } fro
 export { MENU_BOUNDARY_MARK } from "./menu-boundary.tsx";
 export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
+export { type FrameRect, PluginFrame, type PluginFrameProps } from "./plugin-frame.tsx";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
 export { type RowThumbnailImage, thumbnailLeading } from "./row-thumbnail.tsx";

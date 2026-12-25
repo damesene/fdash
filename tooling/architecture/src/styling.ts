@@ -211,8 +211,6 @@ const OUTLINE_NONE_ALLOW_LIST: Readonly<Record<string, string>> = {
     "the restart overlay holds focus while the app cannot be used; it has no controls",
   "packages/ui-kit/src/drawer.tsx": "the drawer takes focus only on open; its controls draw the ring",
   "packages/ui-kit/src/corner-panel.tsx": "the jobs panel takes focus only on open; its rows draw the ring",
-  "packages/ui-kit/src/viewer-frame.tsx":
-    "the viewer overlay takes focus only on open; its controls draw the ring",
   "packages/ui-kit/src/file-list.tsx":
     "the listbox shows focus as the cursor row while it has :focus-visible (item 4)",
   "packages/ui-kit/src/inline-name-editor.tsx":

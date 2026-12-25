@@ -1,0 +1,145 @@
+// @vitest-environment happy-dom
+import type { HostToFrame } from "@fdash-app/contracts";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FrameDesk } from "./frame-desk.ts";
+import { FrameDeskProvider, useFrameStatus } from "./frame-desk-context.ts";
+import { FrameLayer, type FramePage } from "./frame-layer.tsx";
+import { FrameSlot } from "./frame-slot.tsx";
+import { PAGE_START_LIMIT_MS } from "./use-frame-host.ts";
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const TOKEN = "fake-frame-token-0123456789";
+
+function pageOf(tabId: string, shown = true, page = "text"): FramePage {
+  return {
+    key: { tabId, page },
+    shown,
+    url: `/assets/${page}/index.html`,
+    label: tabId,
+    host: {
+      start: { pluginId: "acme", slot: "viewer", locale: "en", appKeys: [] },
+      readsFiles: false,
+      calls: {} as FramePage["host"]["calls"],
+      onKey: () => undefined,
+    },
+  };
+}
+
+function setup(hidden = 2) {
+  const desk = new FrameDesk({ hidden });
+  const posted: string[] = [];
+  const receive: ((data: unknown) => void)[] = [];
+  const platform = {
+    themeTokens: () => ({ "--fd-fg": "#111", "--fd-list-bg": "#fff" }),
+    connectFrame: (_frame: object, onData: (data: unknown) => void) => {
+      receive.push(onData);
+      return {
+        token: TOKEN,
+        post: (message: unknown) => void posted.push((message as HostToFrame).type),
+        theme: () => ({}),
+        frameSize: () => ({ width: 1000, height: 500, devicePixelRatio: 1 }),
+        close: () => undefined,
+      };
+    },
+  };
+  /** The window: views with a slot each, in the order of `slots`, beside the layer. */
+  const view = (pages: readonly FramePage[], slots: readonly string[], onLeave = () => undefined) => (
+    <FrameDeskProvider value={desk}>
+      {slots.map((tabId) => (
+        <section key={tabId} aria-label={`View of ${tabId}`}>
+          <Status tabId={tabId} />
+          <FrameSlot tabId={tabId} onFocusLeave={onLeave} />
+        </section>
+      ))}
+      <FrameLayer desk={desk} pages={pages} platform={platform} themeKey="light" />
+    </FrameDeskProvider>
+  );
+  return { desk, posted, receive, view };
+}
+
+function Status({ tabId }: { readonly tabId: string }) {
+  const { failed, retry } = useFrameStatus(tabId);
+  return failed ? (
+    <button type="button" onClick={retry}>
+      Retry {tabId}
+    </button>
+  ) : null;
+}
+
+const frames = () => screen.getAllByTestId("viewer-page");
+
+describe("the frame layer", () => {
+  it("draws the page of a shown tab with the theme in its URL and gives it the focus", () => {
+    const { view } = setup();
+    render(view([pageOf("a")], ["a"]));
+    const [frame] = frames();
+    expect(frame?.getAttribute("title")).toBe("a");
+    // The theme rides in the fragment, so the page is styled from its first paint (m6-plan item 17).
+    expect(frame?.getAttribute("src")).toBe("/assets/text/index.html#--fd-fg=%23111&--fd-list-bg=%23fff");
+    expect(frame?.ownerDocument.activeElement).toBe(frame);
+  });
+
+  it("keeps the same element in the same place in the document whatever moves around it", () => {
+    const { view } = setup();
+    const { rerender } = render(view([pageOf("a"), pageOf("b")], ["a", "b"]));
+    const before = frames();
+    // The tabs change their order, their views change places, one goes behind, the layout is replaced.
+    rerender(view([pageOf("b"), pageOf("a")], ["b", "a"]));
+    expect(frames()).toEqual(before);
+    rerender(view([pageOf("b"), pageOf("a", false)], ["b"]));
+    rerender(view([pageOf("a"), pageOf("b")], []));
+    rerender(view([pageOf("a"), pageOf("b")], ["a", "b"]));
+    expect(frames().map((frame, index) => frame === before[index])).toEqual([true, true]);
+  });
+
+  it("puts a frame where its slot is and leaves it there while its tab is hidden", () => {
+    const { desk, view } = setup();
+    const { rerender } = render(view([pageOf("a")], ["a"]));
+    act(() => desk.place("a", { x: 5, y: 6, width: 70, height: 80 }));
+    const style = frames()[0]?.getAttribute("style");
+    expect(style).toContain("--frame-x: 5px");
+    rerender(view([pageOf("a", false), pageOf("b")], ["b"]));
+    const [hidden, shown] = frames();
+    expect(hidden?.getAttribute("style")).toBe(style);
+    expect([hidden, shown].map((frame) => frame?.hasAttribute("inert"))).toEqual([true, false]);
+  });
+
+  it("removes the frame of a closed tab", () => {
+    const { view } = setup();
+    const { rerender } = render(view([pageOf("a")], ["a"]));
+    rerender(view([], []));
+    expect(screen.queryAllByTestId("viewer-page")).toEqual([]);
+  });
+
+  it("offers Retry for a page that did not start, which loads it in a new frame", () => {
+    const { view } = setup();
+    render(view([pageOf("a")], ["a"]));
+    const [first] = frames();
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => void vi.advanceTimersByTime(PAGE_START_LIMIT_MS));
+    fireEvent.click(screen.getByRole("button", { name: "Retry a" }));
+    expect(frames()).toHaveLength(1);
+    expect(frames()[0]).not.toBe(first);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("tells the page when it gets the focus and the view when the page hands it back (item 14)", () => {
+    const { posted, receive, view } = setup();
+    const onLeave = vi.fn();
+    render(view([pageOf("a")], ["a"], onLeave));
+    act(() => receive[0]?.({ type: "ready", protocolVersion: 2 }));
+    const [frame] = frames();
+    if (frame !== undefined) fireEvent.focus(frame);
+    expect(posted).toEqual(["init", "focus.enter"]);
+    act(() => receive[0]?.({ type: "focus.leave", token: TOKEN }));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+});

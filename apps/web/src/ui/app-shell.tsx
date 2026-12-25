@@ -1,5 +1,10 @@
 import { Banner, UiRoot } from "@fdash-app/ui-kit";
+import { useState } from "react";
+import { FrameDesk } from "../features/frames/frame-desk.ts";
+import { FrameDeskProvider } from "../features/frames/frame-desk-context.ts";
+import { FrameLayer } from "../features/frames/frame-layer.tsx";
 import { type ShellInputs, useShell } from "../features/shell/use-shell.ts";
+import { useViewerPages } from "../features/viewers/use-viewer-pages.ts";
 import { appMenuAttention, standingMessages } from "./app-shell-parts.ts";
 import { pathRowEndWithHome } from "./go-home-button.tsx";
 import { jobsModel } from "./job-items.ts";
@@ -8,6 +13,9 @@ import { LAYOUTS } from "./layouts/layouts.ts";
 import { PluginDialogs } from "./plugin-dialogs.tsx";
 import { RestartOverlay } from "./restart-overlay.tsx";
 import { ShellDialogs } from "./shell-dialogs.tsx";
+
+/** Pages kept loaded behind the shown ones: none until viewers are tabs (ADR-0038, step 5). */
+const HIDDEN_FRAMES = { hidden: 0 };
 
 export interface AppShellProps extends ShellInputs {
   readonly reloadSuggested: boolean;
@@ -36,6 +44,9 @@ export function AppShell({
   const { setQuestions, hasDraft, formatters, actionBar, picker, notices, clipboard, dialogs } = shellState;
   const { files, inlineEditor, shell, registry, run, keymap, longPress, listEvents, hold, drag } = shellState;
   const { panels, commandContext, shownSelection } = shellState;
+  const [desk] = useState(() => new FrameDesk(HIDDEN_FRAMES));
+  const framePages = useViewerPages({ ...shell, onNotice: notices.setNotice });
+  const covered = shell.viewers.open !== null;
   const Composition = layout === undefined ? null : LAYOUTS[layout];
 
   return (
@@ -44,115 +55,126 @@ export function AppShell({
       input={shape.input}
       theme={settings.theme}
       density={shape.deviceSettings.density}
-      className="flex flex-col overscroll-none *:shrink-0"
+      className="overscroll-none"
     >
-      {Composition === null ? null : (
-        <Composition
-          header={{
-            menuOpen: menus.menu?.kind === "app",
-            openMenu: (anchor) => menus.setMenu({ kind: "app", anchor }),
-            attention: appMenuAttention(t, registry, commandContext, hasDraft, actionBar),
-          }}
-          frame={{
-            top: reloadSuggested ? (
-              <Banner message={t("app.reloadMessage")} actionLabel={t("app.reload")} onAction={onReload} />
-            ) : null,
-            drag,
-            hold,
-            rowDecorations: (props) => modules.rowDecorators({ ...props, device: shape.deviceSettings }),
-            inlineEditor,
-          }}
-          status={{
-            message: notices.status.message(standingMessages(t, data.connected, settingsQuery, keymap)),
-            run,
-          }}
-          jobs={{
-            ...jobsModel(
-              t,
-              corner,
-              jobs,
-              run,
-              (commandId, jobId) => registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),
-              (job) => modules.jobDetails({ job, formats: formatters, now: platform.now() }),
-            ),
-            headingEnd: modules.jobsHeading(),
-            restartScheduled: commandContext.restartScheduled === true,
-          }}
-          workspace={{
-            store,
-            workspace,
-            views,
-            roots,
-            settings,
-            deviceSettings: shape.deviceSettings,
-            saveDeviceSettings: shape.saveDeviceSettings,
-            tabDefaults,
-            collator,
-            narrowing: modules.narrowing,
-            panelFooter: modules.panelFooter,
-            pathRowEnd: pathRowEndWithHome({ t, registry, store, run }, modules.pathRowEnd),
-            placesSections: modules.placesSections,
-            listGesture: modules.listGesture,
-            listOverlay: modules.listOverlay,
-            signals,
-            listEvents,
-            onLongPress: longPress,
-            handlers: panels.handlers,
-            viewportWidth: () => shape.width,
-            run,
-            openFolder: panels.openFolder,
-            onMenu: menus.setMenu,
-          }}
-          surface={surface}
-          bar={{
-            keymap,
-            registry,
-            context: commandContext,
-            hasDraft,
-            actionBar,
-            selection: shownSelection,
-            formats: formatters,
-            run,
-            onMenu: menus.setMenu,
-          }}
+      <FrameDeskProvider value={desk}>
+        {/* A view over the window covers the layout: nothing behind it takes focus, clicks or keys. */}
+        <div inert={covered} className="flex h-full min-h-0 flex-col *:shrink-0">
+          {Composition === null ? null : (
+            <Composition
+              header={{
+                menuOpen: menus.menu?.kind === "app",
+                openMenu: (anchor) => menus.setMenu({ kind: "app", anchor }),
+                attention: appMenuAttention(t, registry, commandContext, hasDraft, actionBar),
+              }}
+              frame={{
+                top: reloadSuggested ? (
+                  <Banner
+                    message={t("app.reloadMessage")}
+                    actionLabel={t("app.reload")}
+                    onAction={onReload}
+                  />
+                ) : null,
+                drag,
+                hold,
+                rowDecorations: (props) => modules.rowDecorators({ ...props, device: shape.deviceSettings }),
+                inlineEditor,
+              }}
+              status={{
+                message: notices.status.message(standingMessages(t, data.connected, settingsQuery, keymap)),
+                run,
+              }}
+              jobs={{
+                ...jobsModel(
+                  t,
+                  corner,
+                  jobs,
+                  run,
+                  (commandId, jobId) =>
+                    registry.isEnabled(commandId, { ...commandContext, targetJobId: jobId }),
+                  (job) => modules.jobDetails({ job, formats: formatters, now: platform.now() }),
+                ),
+                headingEnd: modules.jobsHeading(),
+                restartScheduled: commandContext.restartScheduled === true,
+              }}
+              workspace={{
+                store,
+                workspace,
+                views,
+                roots,
+                settings,
+                deviceSettings: shape.deviceSettings,
+                saveDeviceSettings: shape.saveDeviceSettings,
+                tabDefaults,
+                collator,
+                narrowing: modules.narrowing,
+                panelFooter: modules.panelFooter,
+                pathRowEnd: pathRowEndWithHome({ t, registry, store, run }, modules.pathRowEnd),
+                placesSections: modules.placesSections,
+                listGesture: modules.listGesture,
+                listOverlay: modules.listOverlay,
+                signals,
+                listEvents,
+                onLongPress: longPress,
+                handlers: panels.handlers,
+                viewportWidth: () => shape.width,
+                run,
+                openFolder: panels.openFolder,
+                onMenu: menus.setMenu,
+              }}
+              surface={surface}
+              bar={{
+                keymap,
+                registry,
+                context: commandContext,
+                hasDraft,
+                actionBar,
+                selection: shownSelection,
+                formats: formatters,
+                run,
+                onMenu: menus.setMenu,
+              }}
+            />
+          )}
+        </div>
+        <JobQuestions
+          jobs={jobs}
+          loaded={data.jobsLoaded}
+          roots={roots}
+          formats={formatters}
+          questions={questions}
+          onQuestions={setQuestions}
+          onNotice={notices.setNotice}
         />
-      )}
-      <JobQuestions
-        jobs={jobs}
-        loaded={data.jobsLoaded}
-        roots={roots}
-        formats={formatters}
-        questions={questions}
-        onQuestions={setQuestions}
-        onNotice={notices.setNotice}
-      />
-      <PluginDialogs shell={shell} platform={platform} onNotice={notices.setNotice} />
-      <RestartOverlay onReload={onReload} />
-      <ShellDialogs
-        t={t}
-        registry={registry}
-        keymap={keymap}
-        actionBar={actionBar}
-        commandContext={commandContext}
-        hasDraft={hasDraft}
-        run={run}
-        menu={menus.menu}
-        onMenuClose={() => menus.setMenu(null)}
-        files={files}
-        defaultPolicy={settings.defaultConflictPolicy}
-        picker={picker}
-        roots={roots}
-        modules={modules}
-        onOpenFolder={panels.openFolder}
-        clipboard={clipboard}
-        dialogs={dialogs}
-        settings={settings}
-        deviceSettings={shape.deviceSettings}
-        saving={data.saving}
-        info={menus.info}
-        formats={formatters}
-        onInfoClose={() => menus.setInfo(null)}
-      />
+        <PluginDialogs shell={shell} platform={platform} onNotice={notices.setNotice} />
+        <FrameLayer desk={desk} pages={framePages} platform={platform} themeKey={shell.viewers.themeKey} />
+        <RestartOverlay onReload={onReload} />
+        <ShellDialogs
+          t={t}
+          registry={registry}
+          keymap={keymap}
+          actionBar={actionBar}
+          commandContext={commandContext}
+          hasDraft={hasDraft}
+          run={run}
+          menu={menus.menu}
+          onMenuClose={() => menus.setMenu(null)}
+          files={files}
+          defaultPolicy={settings.defaultConflictPolicy}
+          picker={picker}
+          roots={roots}
+          modules={modules}
+          onOpenFolder={panels.openFolder}
+          clipboard={clipboard}
+          dialogs={dialogs}
+          settings={settings}
+          deviceSettings={shape.deviceSettings}
+          saving={data.saving}
+          info={menus.info}
+          formats={formatters}
+          onInfoClose={() => menus.setInfo(null)}
+        />
+      </FrameDeskProvider>
     </UiRoot>
   );
 }

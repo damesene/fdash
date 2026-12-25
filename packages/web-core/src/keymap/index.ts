@@ -8,6 +8,7 @@ export {
   type KeyInput,
   keyName,
 } from "./chord.ts";
+export { FULL_WINDOW_KEYS } from "./full-window-keys.ts";
 export { type KeyPressAction, keyPressAction } from "./key-press.ts";
 export {
   allowedInTextInput,

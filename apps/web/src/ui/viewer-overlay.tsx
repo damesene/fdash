@@ -1,42 +1,23 @@
-import { formatPathText, frameThemeFragment } from "@fdash-app/contracts";
-import {
-  Checkbox,
-  ChoiceList,
-  Icon,
-  IconButton,
-  Modal,
-  usePortalContainer,
-  ViewerFrame,
-} from "@fdash-app/ui-kit";
-import { FRAME_THEME_TOKENS, type Platform } from "@fdash-app/web-core";
-import { useRef, useState } from "react";
+import { Checkbox, ChoiceList, Icon, IconButton, Modal, ViewerFrame } from "@fdash-app/ui-kit";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useCoreClient } from "../features/core-client-context.tsx";
-import type { PostMessage } from "../features/shell/use-status-messages.ts";
-import { frameCalls, type RunOnFile } from "../features/viewers/frame-calls.ts";
-import { useFrameHost } from "../features/viewers/use-frame-host.ts";
+import { useFrameStatus } from "../features/frames/frame-desk-context.ts";
+import { FrameSlot } from "../features/frames/frame-slot.tsx";
+import { FULL_WINDOW_VIEWER } from "../features/viewers/use-viewer-pages.ts";
 import type { OpenViewer, useViewers, ViewerQuestion } from "../features/viewers/use-viewers.ts";
-
-/** Keys the app keeps while a viewer page has the focus: both close the viewer. */
-const VIEWER_APP_KEYS = ["Escape", "F3"];
 
 export interface ViewerOverlayProps {
   readonly viewers: ReturnType<typeof useViewers>;
-  readonly platform: Pick<Platform, "connectFrame" | "themeTokens">;
   readonly run: (commandId: string) => void;
   readonly isEnabled: (commandId: string) => boolean;
-  readonly runOnFile: RunOnFile;
-  readonly openFolder: (path: OpenViewer["path"]) => void;
-  readonly onNotice: PostMessage;
 }
 
-/** The open viewer and the "Open with…" question (brief 8.7, owner decision 2026-12-21). */
-export function ViewerOverlay(props: ViewerOverlayProps) {
-  const { viewers } = props;
+/** The open viewer over the window and the "Open with…" question (brief 8.7, owner decision 2026-12-21). */
+export function ViewerOverlay({ viewers, run, isEnabled }: ViewerOverlayProps) {
   return (
     <>
       {viewers.open === null ? null : (
-        <ViewerPage key={pageKey(viewers.open)} shown={viewers.open} {...props} />
+        <FullWindowViewer shown={viewers.open} run={run} isEnabled={isEnabled} />
       )}
       {viewers.question === null ? null : (
         <OpenWithDialog
@@ -50,73 +31,28 @@ export function ViewerOverlay(props: ViewerOverlayProps) {
   );
 }
 
-function pageKey(open: OpenViewer): string {
-  return `${open.viewer.id}\u0000${formatPathText(open.path)}`;
-}
-
-function ViewerPage({
+/** The viewer's header and the place of its page, which the frame layer draws there. */
+function FullWindowViewer({
   shown,
-  viewers,
-  platform,
   run,
   isEnabled,
-  runOnFile,
-  openFolder,
-  onNotice,
-}: ViewerOverlayProps & { readonly shown: OpenViewer }) {
-  const { t, i18n } = useTranslation();
-  const client = useCoreClient();
-  const { viewer } = shown;
-  // The page's host keeps the calls it was made with: they read the file shown now through this.
-  const shownNow = useRef(shown.showing.path);
-  shownNow.current = shown.showing.path;
-  // The theme travels in the page URL's fragment, read once: the page is styled from its first
-  // paint (m6-plan item 17); later changes reach it as messages, so the URL never changes.
-  const container = usePortalContainer();
-  const [themeFragment] = useState(() =>
-    frameThemeFragment(platform.themeTokens(container, FRAME_THEME_TOKENS)),
-  );
+}: Omit<ViewerOverlayProps, "viewers"> & { readonly shown: OpenViewer }) {
+  const { t } = useTranslation();
+  const { failed, retry } = useFrameStatus(FULL_WINDOW_VIEWER);
   // Where focus goes when the page hands it back (Tab past its last control): the Close button.
   const closeButton = useRef<HTMLButtonElement>(null);
-  const { frameRef, failed, focusEntered } = useFrameHost({
-    platform,
-    start: {
-      pluginId: viewer.pluginId,
-      slot: "viewer",
-      locale: i18n.language,
-      appKeys: VIEWER_APP_KEYS,
-      file: { path: shown.path, displayName: shown.name },
-    },
-    readsFiles: viewer.readsFiles,
-    renditions: viewer.renditions,
-    settings: viewer.settings,
-    calls: frameCalls({
-      client,
-      pluginId: viewer.pluginId,
-      file: () => shownNow.current,
-      runOnFile,
-      openFolder: (path) => {
-        run("viewer.close");
-        openFolder(path);
-      },
-      showMessage: (level, text) => onNotice(text, level === "error" ? "error" : "info"),
-      showing: viewers.showing,
-    }),
-    onKey: () => run("viewer.close"),
-    onFocusLeave: () => closeButton.current?.focus(),
-    themeKey: viewers.themeKey,
-  });
+  const focusClose = useCallback(() => closeButton.current?.focus(), []);
   return (
     <ViewerFrame
       title={shown.showing.name}
-      src={`${client.pluginAssetUrl(viewer.pluginId, viewer.pluginVersion, viewer.page)}${themeFragment}`}
-      frameLabel={viewer.title}
       closeLabel={t("commands.viewer.close")}
       onClose={() => run("viewer.close")}
-      frameRef={frameRef}
-      onFrameFocus={focusEntered}
       closeRef={closeButton}
-      {...(failed ? { failure: { message: t("viewers.pageFailed"), retryLabel: t("viewers.retry") } } : {})}
+      {...(failed
+        ? {
+            failure: { message: t("viewers.pageFailed"), retryLabel: t("viewers.retry"), onRetry: retry },
+          }
+        : {})}
       tools={
         isEnabled("viewer.switch") ? (
           <IconButton
@@ -128,7 +64,9 @@ function ViewerPage({
           </IconButton>
         ) : null
       }
-    />
+    >
+      <FrameSlot tabId={FULL_WINDOW_VIEWER} onFocusLeave={focusClose} />
+    </ViewerFrame>
   );
 }
 

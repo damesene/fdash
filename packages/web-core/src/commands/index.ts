@@ -25,6 +25,7 @@ export {
   variant,
 } from "./command-look.ts";
 export { type Command, type CommandOutcome, CommandRegistry, commandTitle } from "./command-registry.ts";
+export { CORE_COMMANDS, type CoreCommandContext } from "./core-commands.ts";
 export {
   type ActionItem,
   actionItems,

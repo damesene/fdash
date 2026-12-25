@@ -1,14 +1,13 @@
 import type { MenuAnchor, MenuItem } from "@fdash-app/ui-kit";
 import {
   activeFolder,
-  type ClipboardContext,
   type CommandLook,
   type CommandMenuKind,
   type CommandRegistry,
+  type CoreCommandContext,
   commandLook,
   type InputMode,
   inSelectionMode,
-  type JobsContext,
   type Keymap,
   lookTitle,
   type MenuCommandEntry,
@@ -18,12 +17,8 @@ import {
   menuEntries,
   type PluginCommandContext,
   pluginMenuCommandIds,
-  type ShellCommandContext,
   type StandingMessage,
-  type StatusCommandContext,
   selectionSummary,
-  type TabMenuContext,
-  type ViewerCommandContext,
   type WorkspaceState,
   whenLookup,
 } from "@fdash-app/web-core";
@@ -33,14 +28,9 @@ import type { PanelView } from "../features/panel/use-panel-view.ts";
 import type { ActionBarState } from "../features/shell/use-action-bar.ts";
 import { iconOf } from "./command-icon.ts";
 
-/** What commands see: the file panels, the jobs, the clipboard, the tab menu's and the shell's services. */
-export type AppContext = JobsContext &
-  ClipboardContext &
-  TabMenuContext &
-  ShellCommandContext &
-  StatusCommandContext &
-  PluginCommandContext &
-  ViewerCommandContext & {
+/** What commands see: what the core's do, and what plugins' need. */
+export type AppContext = CoreCommandContext &
+  PluginCommandContext & {
     /** Always known in the app: `decideInput` decided it. */
     readonly input: InputMode;
   };

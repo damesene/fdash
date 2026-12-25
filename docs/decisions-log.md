@@ -932,3 +932,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: A tab's kind and data are the fields `kindId` and `kindData`. Reason: with names used for nothing else a check by name finds every read outside `tab-kinds/`, without type information (ADR-0038).
 - 2026-12-25: A tab opened beside a tab that lists no folder (a typed path, Go home, Back) takes the view options of the settings. Reason: there is no folder tab to copy them from (ADR-0038).
 - 2026-12-25: `hasListing` and the commands ask whether a tab has the data of a folder; a kind has no separate flag for it. Reason: a flag could say something else than the data (ADR-0038).
+- 2026-12-25: A viewer over the window is a region with the layout behind it `inert`, no longer a modal dialog; only `FULL_WINDOW_KEYS` run meanwhile. Reason: its page is drawn by the frame layer outside it, which a modal dialog would make unreachable (ADR-0038).
+- 2026-12-25: After "Open with" in an open viewer, closing it gives the focus back to the list. Reason: the viewer over the window stays the same view while its page changes, so it remembers where the focus was first.
