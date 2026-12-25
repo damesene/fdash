@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { PHOTO_SIZE, writeMediaFiles, writePhotoFiles } from "./fixtures/media-files.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
@@ -13,6 +14,7 @@ import { PluginsPage } from "./pages/plugins-page.ts";
 const IMAGES = "3";
 const IMAGE_VIEWER = "Image viewer";
 const LARGE_SCREENS = "Image size on large screens";
+const SMALL_SCREENS = "Image size on small screens";
 
 /** The device opens viewers over the whole window from now on: a picture there is wider than in a panel. */
 async function rememberFullWindow(app: FdashApp): Promise<void> {
@@ -22,6 +24,18 @@ async function rememberFullWindow(app: FdashApp): Promise<void> {
   await app.left.list.press("F3");
   await app.viewers.setFullWindow("a-red.png", true);
   await app.viewers.close("a-red.png");
+}
+
+/** Saves the image size the viewer takes where the picture has the room of a small screen. */
+async function chooseSmallScreens(page: Page, app: FdashApp, size: string): Promise<void> {
+  await app.openSettings();
+  await app.settings.openPlugins();
+  const plugins = new PluginsPage(page);
+  await plugins.openSettings(IMAGE_VIEWER);
+  await plugins.chooseSetting(IMAGE_VIEWER, SMALL_SCREENS, size);
+  await plugins.saveSettings(IMAGE_VIEWER);
+  await plugins.close();
+  await app.settings.cancel();
 }
 
 // m6-plan item 16: an image that cannot be read now offers Retry, which shows it once it can.
@@ -166,4 +180,21 @@ test("the image size setting chooses the rendition the viewer shows", async ({ p
   const viewer = new ImageViewerPage(page);
   // Medium is the 1024 rendition, where Auto shows the 2048 one on this window.
   await viewer.expectDrawn("p1.png", 1024, 394);
+});
+
+// The page hears of the setting while it is open (`page.onContext`, SDK 0.6).
+test("an image shown already follows a change of the size setting", async ({ page }) => {
+  writePhotoFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/photos");
+  await app.left.cursorTo("p1.png");
+  await app.left.list.press("F3");
+  const viewer = new ImageViewerPage(page);
+  // In its panel the picture has the room of a small screen, for which Auto takes the 1024 rendition.
+  await viewer.expectDrawn("p1.png", 1024, 394);
+  await chooseSmallScreens(page, app, "Large (sharper)");
+  await viewer.expectDrawn("p1.png", 2048, 788);
+  // The server keeps the setting for the tests after this one.
+  await chooseSmallScreens(page, app, "Auto (match the screen)");
 });

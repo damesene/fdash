@@ -58,7 +58,7 @@ export function FrameSlot({ tabId, label, enterable, onFocusLeave, children }: F
       aria-label={label}
       {...(live ? { "aria-owns": frameElementId(tabId) } : {})}
       tabIndex={live && enterable ? 0 : -1}
-      onFocus={() => desk.focusPage(tabId)}
+      onFocus={(event) => desk.focusPage(tabId, event.currentTarget)}
       className="grid min-h-0 w-full flex-1 place-content-center outline-none"
     >
       {children}

@@ -4,6 +4,7 @@ import {
   connect,
   FRAME_CALL_TIMEOUT_MS,
   FrameCallError,
+  type FrameDragEvent,
   type FrameKeyEvent,
   type FrameMessageEvent,
   type FrameWindow,
@@ -29,11 +30,13 @@ function fakeWindow() {
   const style: Record<string, string> = {};
   let onMessage: (event: FrameMessageEvent) => void = () => undefined;
   let onKey: (event: FrameKeyEvent) => void = () => undefined;
+  const onDrag = new Map<string, (event: FrameDragEvent) => void>();
   const view: FrameWindow = {
     parent,
     addEventListener: (type: string, listener: never) => {
       if (type === "message") onMessage = listener;
-      else onKey = listener;
+      else if (type === "keydown") onKey = listener;
+      else onDrag.set(type, listener);
     },
     document: {
       documentElement: {
@@ -62,7 +65,28 @@ function fakeWindow() {
     });
     return prevented;
   };
-  return { view, sent, style, fromParent, onMessage: (event: FrameMessageEvent) => onMessage(event), key };
+  /** Drags something over the page or drops it: what the browser may still do with it. */
+  const drag = (type: "dragover" | "drop", types: readonly string[], defaultPrevented = false) => {
+    let prevented = defaultPrevented;
+    const dataTransfer = { types, dropEffect: "copy" };
+    onDrag.get(type)?.({
+      defaultPrevented,
+      dataTransfer,
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    return { prevented, dropEffect: dataTransfer.dropEffect };
+  };
+  return {
+    view,
+    sent,
+    style,
+    fromParent,
+    onMessage: (event: FrameMessageEvent) => onMessage(event),
+    key,
+    drag,
+  };
 }
 
 describe("connect", () => {
@@ -210,7 +234,17 @@ describe("connect", () => {
     ]);
   });
 
-  it("follows a change of the keys, and tells listeners about the language and settings", async () => {
+  it("refuses files the page does nothing with, and leaves the rest alone", () => {
+    const page = fakeWindow();
+    void connect(page.view);
+    for (const type of ["dragover", "drop"] as const) {
+      expect(page.drag(type, ["Files"])).toEqual({ prevented: true, dropEffect: "none" });
+      expect(page.drag(type, ["Files"], true)).toEqual({ prevented: true, dropEffect: "copy" });
+      expect(page.drag(type, ["text/plain"])).toEqual({ prevented: false, dropEffect: "copy" });
+    }
+  });
+
+  it("follows a change of the keys, and tells listeners the whole context", async () => {
     const page = fakeWindow();
     const connecting = connect(page.view);
     page.fromParent(INIT);

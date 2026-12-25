@@ -16,6 +16,7 @@ import { DETAILS_COLUMNS, type FileListRow, FileRow, FileRowEditor, type RowClic
 import { focusIsFree } from "./focus-return.ts";
 import type { InlineNameEditorProps } from "./inline-name-editor.tsx";
 import { useKeyedFocus } from "./keyed-focus.ts";
+import { type ListPlaceOptions, useListPlace } from "./list-place.ts";
 import { useDensity, useInputDensity } from "./ui-root.tsx";
 
 export type { FileListRow } from "./file-row.tsx";
@@ -99,6 +100,8 @@ export interface FileListProps {
    * went nowhere else, the list takes it back.
    */
   readonly editor?: FileListEditor | undefined;
+  /** Which list this is and where places are kept, so it comes back to where it was scrolled to. */
+  readonly place?: ListPlaceOptions;
 }
 
 /** Rows rendered above and below the visible part. */
@@ -148,14 +151,9 @@ export function FileList(props: FileListProps) {
   const { onPageSize } = props;
   useEffect(() => onPageSize(pageRows), [pageRows, onPageSize]);
 
-  // Keep the cursor row in view.
-  useLayoutEffect(() => {
-    const element = viewport.current;
-    if (element === null || cursorIndex < 0 || height === 0) return;
-    const top = cursorIndex * rowHeight;
-    if (top < element.scrollTop) element.scrollTop = top;
-    else if (top + rowHeight > element.scrollTop + height) element.scrollTop = top + rowHeight - height;
-  }, [cursorIndex, height, rowHeight]);
+  const loaded = rows.length > 0;
+  const { place } = props;
+  useListPlace({ viewport, place, loaded, cursorIndex, height, rowHeight, onScrolled: setScrollTop });
 
   const { focusToken, active } = props;
   const requested = useRef(false);

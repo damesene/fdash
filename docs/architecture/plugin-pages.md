@@ -104,6 +104,8 @@ Web side:
   from the parent window only, keeps the token of the first `init`, validates them, applies the
   theme to the root element, forwards the announced keys and offers `call`, `fileUrl` (its first
   call for the opened file answers with `init.fileUrl` without a message), `onFile`, `onFocus`,
+  `onContext` (message `context.changed`: always the whole context, so `FrameHost` reads the settings
+  when the app does not know them and sends only the newest; the image viewer follows its size setting),
   `giveBackFocus`, `showing`, `rendition` (capability `frame.renditions`; its first call for
   the opened file answers with `init.rendition` by `preloadedRenditionFits`) and `settings`
   (capability `frame.settings`, frame call `settings.get`: the plugin's settings without secrets,

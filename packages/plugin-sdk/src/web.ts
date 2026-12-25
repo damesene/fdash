@@ -30,6 +30,7 @@ export {
   FRAME_CALL_TIMEOUT_MS,
   FrameCallError,
   type FrameContext,
+  type FrameDragEvent,
   type FrameFile,
   type FrameKeyEvent,
   type FrameMessageEvent,

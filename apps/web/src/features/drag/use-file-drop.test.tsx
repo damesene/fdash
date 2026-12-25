@@ -10,6 +10,8 @@ import {
 } from "@fdash-app/web-core";
 import { act, cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FrameDesk } from "../frames/frame-desk.ts";
+import { FrameDeskProvider } from "../frames/frame-desk-context.ts";
 import type { DragEnvironment, DroppedItems, FileDragListener } from "./drag-environment.ts";
 import { DropZones } from "./drop-zones.ts";
 import { useFileDrop } from "./use-file-drop.ts";
@@ -70,7 +72,10 @@ function setup() {
     },
   };
   const onUpload = vi.fn();
-  const hook = renderHook(() => useFileDrop(environment, zones, context, onUpload));
+  const desk = new FrameDesk();
+  const hook = renderHook(() => useFileDrop(environment, zones, context, onUpload), {
+    wrapper: ({ children }) => <FrameDeskProvider value={desk}>{children}</FrameDeskProvider>,
+  });
   const files = () => {
     if (listener === null) throw new Error("Nobody watches file drags");
     return listener;
@@ -78,7 +83,7 @@ function setup() {
   const point = (element: Element) => {
     under = element;
   };
-  return { hook, files, point, onUpload, stop };
+  return { hook, files, point, onUpload, stop, desk };
 }
 
 const items: Promise<DroppedItems> = Promise.resolve({ files: [], folders: [], unreadable: [] });
@@ -109,6 +114,16 @@ describe("useFileDrop", () => {
     expect(hook.result.current).toBeNull();
     act(() => files().drop(1, 1, items));
     expect(onUpload).not.toHaveBeenCalled();
+  });
+
+  it("keeps the pointer from plugins' pages while files are over the app, wherever they are", () => {
+    const { files, desk } = setup();
+    for (const end of [() => files().leave(), () => files().drop(1, 1, items)]) {
+      act(() => void files().over(1, 1));
+      expect(desk.getState().cover).toBe("pointer");
+      act(end);
+      expect(desk.getState().cover).toBeNull();
+    }
   });
 
   it("clears the highlight when the drag leaves, and stops watching when unmounted", () => {

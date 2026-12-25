@@ -35,6 +35,13 @@ export interface FrameKeyEvent {
   preventDefault(): void;
 }
 
+/** Something dragged over the page; a DOM `DragEvent` has these fields. */
+export interface FrameDragEvent {
+  readonly defaultPrevented: boolean;
+  readonly dataTransfer: { readonly types: readonly string[]; dropEffect: string } | null;
+  preventDefault(): void;
+}
+
 /** A message event as the page sees it; a DOM `MessageEvent` has these fields. */
 export interface FrameMessageEvent {
   readonly data: unknown;
@@ -49,6 +56,7 @@ export interface FrameWindow {
   readonly parent: unknown;
   addEventListener(type: "message", listener: (event: FrameMessageEvent) => void): void;
   addEventListener(type: "keydown", listener: (event: FrameKeyEvent) => void, capture: boolean): void;
+  addEventListener(type: "dragover" | "drop", listener: (event: FrameDragEvent) => void): void;
   readonly document: {
     readonly documentElement: { readonly style: { setProperty(name: string, value: string): void } };
   };
@@ -78,10 +86,13 @@ export class FrameCallError extends Error {
   }
 }
 
-/** What changed around a page that is open ({@link FramePage.onContext}). */
+/** What is around a page now, all of it, whichever part changed ({@link FramePage.onContext}). */
 export interface FrameContext {
   readonly locale: string;
-  /** The plugin's settings, as {@link FramePage.settings} answers them; absent when they did not change. */
+  /**
+   * The plugin's settings, as {@link FramePage.settings} answers them; absent for a plugin that does not
+   * use `frame.settings`, and when fdash could not read them.
+   */
   readonly settings?: Result<"settings.get">;
 }
 
@@ -132,8 +143,9 @@ export interface FramePage {
   /** Called when fdash shows another file in this page. */
   onFile(listener: (file: FrameFile) => void): void;
   /**
-   * Called when the language or the plugin's settings change while the page is open. The keys fdash
-   * owns change with them; the SDK follows by itself.
+   * Called with the whole context when a part of it changes while the page is open: the language, the
+   * plugin's settings or the keys fdash owns, which the SDK follows by itself. So it may be called
+   * with values the page has already. An fdash before SDK 0.6 never calls it.
    */
   onContext(listener: (context: FrameContext) => void): void;
   /** Called when fdash hands the focus to the page. */
@@ -152,7 +164,8 @@ interface Pending {
 /**
  * Connects a plugin page to fdash: says `ready`, waits for `init`, applies the theme (`--fd-*`
  * custom properties on the root element) and keeps it current, forwards the keys fdash owns
- * (Escape closes a viewer) and validates every message: only those from the parent window, of the
+ * (Escape closes a viewer), refuses files dropped on the page unless the page takes them (the browser
+ * would open the file instead of fdash) and validates every message: only those from the parent window, of the
  * protocol's shape, and results of the method called. Every message after `ready` carries the
  * token fdash sent in `init` (frame protocol 2).
  */
@@ -246,6 +259,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       },
       true,
     );
+    for (const type of ["dragover", "drop"] as const) view.addEventListener(type, refuseFiles);
     post({ type: "ready", protocolVersion: FRAME_PROTOCOL_VERSION });
   });
 
@@ -323,6 +337,13 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       giveBackFocus: () => post({ type: "focus.leave", token: pageToken }),
     };
   }
+}
+
+/** Files over a page that does nothing with them: the browser would leave fdash and open them. */
+function refuseFiles(event: FrameDragEvent): void {
+  if (event.defaultPrevented || event.dataTransfer?.types.includes("Files") !== true) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "none";
 }
 
 const MODIFIERS = /^(?:Control|Alt|Shift|Meta|OS)(?:Left|Right)$/;

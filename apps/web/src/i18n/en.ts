@@ -308,7 +308,8 @@ export const EN = {
     retry: "Retry",
     /** The name of a viewer's page: focus goes straight into it, so it says the file too. */
     pageName: "{{file}}, {{viewer}}",
-    missing: "The plugin that showed this file is not there or is disabled.",
+    missing:
+      "The viewer of this file cannot be shown: its plugin is not there or disabled, or it does not work with touch.",
   },
   plugins: {
     taskStarted: "Started: {{label}}",

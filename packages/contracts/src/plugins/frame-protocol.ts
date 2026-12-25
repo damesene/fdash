@@ -184,9 +184,11 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("theme"), theme: FrameThemeSchema }),
   /**
-   * What `init` said has changed while the page lives on (a tab may stay open for hours): the language,
-   * the keys fdash owns and, for a page that uses `frame.settings`, its plugin's settings (absent:
-   * unchanged). A page built with an SDK that does not know the message drops it.
+   * Something `init` or `settings.get` said has changed while the page lives on (a tab may stay open for
+   * hours). The message is the whole context as it is now, not what changed: the language, the keys
+   * fdash owns and, for a page that uses `frame.settings`, its plugin's settings (absent only when
+   * fdash could not read them). A page built with an SDK that does not know the message drops it; no
+   * capability announces it, as the page asks for nothing and cannot do otherwise without it.
    */
   z.object({
     type: z.literal("context.changed"),

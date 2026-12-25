@@ -40,8 +40,8 @@ export class FrameDesk {
   readonly #focusLeave = new Map<string, () => void>();
   readonly #focusPage = new Map<string, () => void>();
   readonly #covers = new Map<object, FrameCover>();
-  /** The tab whose page gets the focus once it can take it. */
-  #focusWanted: string | null = null;
+  /** The tab whose page gets the focus once it can take it, and what had the focus when it was asked for. */
+  #focusWanted: { readonly tabId: string; readonly from: Element | null } | null = null;
   #state: DeskState = { keeper: NO_FRAMES, rects: new Map(), failed: new Set(), cover: null };
 
   readonly getState = (): DeskState => this.#state;
@@ -92,20 +92,30 @@ export class FrameDesk {
     this.#focusLeave.get(tabId)?.();
   }
 
-  /** Gives the page of a tab the focus, now or once it is loaded and in sight. */
-  focusPage(tabId: string): void {
-    this.#focusWanted = tabId;
+  /**
+   * Gives the page of a tab the focus, now or once it has started and is in sight. `from` has the focus
+   * now: a page that takes it later asks whether the user went on from there meanwhile.
+   */
+  focusPage(tabId: string, from: Element | null): void {
+    this.#focusWanted = { tabId, from };
     this.#focusPage.get(tabId)?.();
   }
 
-  /** The page of a tab can take the focus now, by `focus`; it takes it if it was asked to meanwhile. */
-  onFocusPage(tabId: string, focus: () => void): () => void {
+  /**
+   * The page of a tab can take the focus now, by `focus`; it takes it if it was asked to meanwhile and
+   * `mayTake` says that the focus is still where it was then, or free.
+   */
+  onFocusPage(tabId: string, focus: () => void, mayTake: (from: Element | null) => boolean): () => void {
     const take = () => {
       this.#focusWanted = null;
       focus();
     };
     this.#focusPage.set(tabId, take);
-    if (this.#focusWanted === tabId) take();
+    const wanted = this.#focusWanted;
+    if (wanted?.tabId === tabId) {
+      this.#focusWanted = null;
+      if (mayTake(wanted.from)) focus();
+    }
     return () => {
       if (this.#focusPage.get(tabId) === take) this.#focusPage.delete(tabId);
     };

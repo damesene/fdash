@@ -8,6 +8,7 @@ import { shouldRetry } from "../features/core-call.ts";
 import { CoreClientProvider } from "../features/core-client-context.tsx";
 import type { DragEnvironment } from "../features/drag/drag-environment.ts";
 import { useMountsInUse } from "../features/mounts/use-mounts-in-use.ts";
+import { ListPlacesProvider } from "../features/panel/list-places-context.tsx";
 import { createNavigation } from "../features/shell/use-navigation.ts";
 import { useWorkspacePersistence } from "../features/workspace/use-workspace-persistence.ts";
 import { WorkspaceStore } from "../features/workspace/workspace-store.ts";
@@ -47,15 +48,17 @@ export function App(props: AppProps) {
       <CoreClientProvider client={client}>
         <QueryClientProvider client={queryClient}>
           <BackEntryProvider addBackEntry={navigation.pushBackEntry}>
-            <AppShell
-              store={store}
-              navigation={navigation}
-              platform={platform}
-              deviceSettings={deviceSettings}
-              {...(props.dragEnvironment === undefined ? {} : { dragEnvironment: props.dragEnvironment })}
-              reloadSuggested={reloadSuggested}
-              onReload={onReload}
-            />
+            <ListPlacesProvider>
+              <AppShell
+                store={store}
+                navigation={navigation}
+                platform={platform}
+                deviceSettings={deviceSettings}
+                {...(props.dragEnvironment === undefined ? {} : { dragEnvironment: props.dragEnvironment })}
+                reloadSuggested={reloadSuggested}
+                onReload={onReload}
+              />
+            </ListPlacesProvider>
           </BackEntryProvider>
         </QueryClientProvider>
       </CoreClientProvider>

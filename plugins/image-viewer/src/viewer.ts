@@ -35,7 +35,7 @@ export class ImageViewer {
   readonly #el: ViewerElements;
   readonly #chrome: ViewerChrome;
   readonly #store: RenditionStore;
-  readonly #settings: SizeSettings;
+  #settings: SizeSettings;
   #images: Shown[];
   #index = 0;
   #zoom: Zoom = FIT;
@@ -199,13 +199,20 @@ export class ImageViewer {
     this.#picture.upgradeIfNeeded(scale, this.fitted, actual);
   }
 
+  /** The size settings changed: the shown picture gets sharper if they ask for more, and the next ones follow them. */
+  setSizes(settings: SizeSettings): void {
+    if (settings.small === this.#settings.small && settings.large === this.#settings.large) return;
+    this.#settings = settings;
+    this.layout();
+  }
+
   #pictureOf(shown: Shown): Picture {
     const picture: Picture = new Picture({
       shown,
       page: this.#page,
       elements: this.#el,
       store: this.#store,
-      settings: this.#settings,
+      settings: () => this.#settings,
       current: () => this.#picture === picture,
       relayout: (rebase) => this.layout(rebase),
     });

@@ -1,5 +1,8 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { COMPUTER } from "./fixtures/run-folders.ts";
 import { expect, test } from "./fixtures/test.ts";
-import { writeViewerFiles } from "./fixtures/work-root.ts";
+import { WORK_ROOT, writeViewerFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -44,6 +47,48 @@ test("F3 goes back to the list and leaves the viewer open; F3 on the file shows 
   await view(app, HELLO, TEXT_VIEWER);
   await app.tabMoves.expectNames(app.left.tabs, ["texts", HELLO]);
   await app.viewers.expectSamePage();
+});
+
+test("the list is where it was scrolled to after a viewer and after another tab", async ({ page }) => {
+  mkdirSync(join(WORK_ROOT, "long"));
+  for (let index = 100; index < 400; index += 1) writeFileSync(join(WORK_ROOT, "long", `${index}.txt`), "");
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/long");
+  await expect(app.left.status).toContainText("300");
+  await app.mouse.wheelOver(app.left.row("103.txt"), 3000);
+  await expect(app.left.row("103.txt")).toBeHidden();
+  const names = await app.left.rowNames();
+  const middle = names[Math.floor(names.length / 2)] ?? "";
+  const before = await app.left.rowBox(middle);
+  await app.left.openWithDoubleClick(middle);
+  await app.viewers.expectOpen(middle, TEXT_VIEWER);
+  await app.viewers.pressInHeader(middle, "Escape");
+  await app.viewers.expectClosed(middle);
+  await app.left.expectCursor(middle);
+  expect(await app.left.rowBox(middle)).toEqual(before);
+
+  await app.tabMoves.newTabButton(app.left.tabStrip).click();
+  await app.left.goTo("/work");
+  await app.left.tab("long").click();
+  await app.left.expectCursor(middle);
+  expect(await app.left.rowBox(middle)).toEqual(before);
+});
+
+test("a file dropped from the computer on a viewer opens nothing", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await view(app, HELLO, TEXT_VIEWER);
+  await expect(app.viewers.textOf(HELLO)).toContainText("Hello from fdash");
+  await app.viewers.markPage();
+  const address = page.url();
+  mkdirSync(COMPUTER, { recursive: true });
+  writeFileSync(join(COMPUTER, "dropped.txt"), "from the computer");
+  await app.left.dropFromDisk(app.viewers.frameElement(HELLO, TEXT_VIEWER), [join(COMPUTER, "dropped.txt")]);
+  await app.viewers.expectOpen(HELLO, TEXT_VIEWER);
+  await app.viewers.expectSamePage();
+  expect(page.url()).toBe(address);
+  expect(page.context().pages()).toHaveLength(1);
 });
 
 test("two viewers stay loaded while their tabs take turns", async ({ page }) => {
@@ -128,7 +173,7 @@ test("Full window covers the tabs, and the device opens the next viewer the same
   await expect(app.viewers.textOf(HELLO)).toContainText("Hello from fdash");
   await app.viewers.markPage();
   await app.viewers.setFullWindow(HELLO, true);
-  await app.viewers.expectPageFills(page.viewportSize()?.width ?? 0);
+  await app.viewers.expectPageFills();
   await app.viewers.expectSamePage();
   await app.viewers.expectCovers(app.left.tab("texts"));
   await app.viewers.pressInHeader(HELLO, "Escape");
@@ -195,7 +240,7 @@ test("a pinned jobs panel stays out of reach after the layout changed under the 
   const app = new FdashApp(page);
   await viewOverPinnedJobs(app);
   await page.setViewportSize({ width: 420, height: 800 });
-  await app.viewers.expectPageFills(420);
+  await app.viewers.expectPageFills();
   await page.setViewportSize({ width: 1280, height: 720 });
   await app.viewers.expectFullWindow(HELLO, true);
   await expectJobsOutOfReach(app);

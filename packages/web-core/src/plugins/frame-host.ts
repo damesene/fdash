@@ -29,6 +29,7 @@ export interface FrameStart {
 
 /** What may change while the page is open: the language, the app's keys, the plugin's settings. */
 export interface FrameContext extends Pick<FrameStart, "locale" | "appKeys"> {
+  /** Absent when the app does not know them: the host reads them for a plugin that uses them. */
   readonly settings?: Readonly<Record<string, unknown>>;
 }
 
@@ -42,12 +43,15 @@ export interface FrameHostDeps {
   /** The plugin's manifest grants `permissions.fs: "read"`: file calls are allowed. */
   readonly readsFiles: boolean;
   /**
+   * The plugin uses `frame.settings`: its settings are read while the frame loads, for the page's first
+   * call, and are part of what the page hears when its context changes.
+   */
+  readonly usesSettings?: boolean;
+  /**
    * The frame's CSS size and the device pixel ratio, given when the plugin uses
    * `frame.renditions`: a viewer's host asks for the shown file's rendition fitted to it while the
    * frame loads (`defaultFittedEdge`, the shared rule).
    */
-  /** The plugin uses `frame.settings`: its settings are read while the frame loads, for the page's first call. */
-  readonly prefetchSettings?: boolean;
   readonly renditionFrame?: {
     readonly width: number;
     readonly height: number;
@@ -98,6 +102,8 @@ export class FrameHost {
   readonly #rendition: Prefetched | undefined;
   /** The plugin's settings, read while the frame loads; used once. */
   #settings: Promise<FrameCallResult> | undefined;
+  /** Counts the changes of the context: only the newest is told. */
+  #change = 0;
   /** The language and keys as the page knows them, or will from `init`. */
   #context: Pick<FrameStart, "locale" | "appKeys">;
 
@@ -118,7 +124,7 @@ export class FrameHost {
       file === undefined || renditionFrame === undefined
         ? undefined
         : new Prefetched(file.path, fittedRendition(calls, file.path, renditionFrame));
-    this.#settings = deps.prefetchSettings === true ? calls.settings() : undefined;
+    this.#settings = deps.usesSettings === true ? calls.settings() : undefined;
   }
 
   /** Whether the page said `ready` and got `init`. */
@@ -224,8 +230,9 @@ export class FrameHost {
   }
 
   /**
-   * The language, the app's keys or the plugin's settings changed. A page that did not start yet gets the
-   * new language and keys in `init` and reads the settings itself.
+   * The language, the app's keys or the plugin's settings changed: the page is told all of them as they
+   * are now. A page that did not start yet gets the new language and keys in `init` and reads the
+   * settings itself.
    */
   contextChanged({ locale, appKeys, settings }: FrameContext): void {
     this.#context = { locale, appKeys };
@@ -233,13 +240,28 @@ export class FrameHost {
       this.#settings = undefined;
       return;
     }
-    if (this.#closed) return;
-    const values = FormValuesSchema.safeParse(settings);
+    void this.#tellContext({ locale, appKeys, ...(settings === undefined ? {} : { settings }) });
+  }
+
+  async #tellContext({ locale, appKeys, settings }: FrameContext): Promise<void> {
+    this.#change += 1;
+    const change = this.#change;
+    let values: unknown;
+    if (this.#deps.usesSettings === true) {
+      values = settings;
+      if (values === undefined) {
+        const read = await this.#deps.calls.settings();
+        values = read.ok ? read.value : undefined;
+      }
+    }
+    // The message is the whole context, so a newer one says all of this one too.
+    if (this.#closed || change !== this.#change) return;
+    const known = valid(FormValuesSchema.safeParse(values));
     this.#deps.post({
       type: "context.changed",
       locale,
       appKeys: [...appKeys],
-      ...(settings !== undefined && values.success ? { settings: values.data } : {}),
+      ...(known === undefined ? {} : { settings: known }),
     });
   }
 

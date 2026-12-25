@@ -76,7 +76,7 @@ test("the viewer's page stays loaded when the layout changes under it", async ({
   await expect(app.viewers.textOf("hello.txt")).toContainText("Hello from fdash");
   await app.viewers.markPage();
   await page.setViewportSize({ width: 420, height: 800 });
-  await app.viewers.expectPageFills(420);
+  await app.viewers.expectPageFills();
   await app.viewers.expectSamePage();
 });
 
