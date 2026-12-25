@@ -36,11 +36,11 @@ and More list them in an "Archive" submenu (owner decision 2026-12-21).
 
 ## Code
 
-| Folder or file       | Role                                                                                      |
-| -------------------- | ----------------------------------------------------------------------------------------- |
-| `plugin/`            | The plugin: provider (`mounts.rs`), operations (`unpack.rs`, `pack.rs`) and commands      |
-| `format/`            | Zip reader and writer, a crate without a call to the host                                 |
-| `testing/`           | The format behind a JSON interface, for `tooling/rust-plugins/tests/zip` only             |
+| Folder or file | Role                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------ |
+| `plugin/`      | The plugin: provider (`mounts.rs`), operations (`unpack.rs`, `pack.rs`) and commands |
+| `format/`      | Zip reader and writer, a crate without a call to the host                            |
+| `testing/`     | The format behind a JSON interface, for `tooling/rust-plugins/tests/zip` only        |
 
 Build: `pnpm --filter @fdash-app/plugin-archive-zip build` (the component `dist/server.wasm`); tests:
 `pnpm test:rust-plugins archive-zip` (docs/testing.md "Plugins in Rust").
