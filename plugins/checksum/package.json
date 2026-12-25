@@ -5,7 +5,7 @@
   "description": "Built-in plugin: SHA-256 checksums of the selected files as a report.",
   "type": "module",
   "scripts": {
-    "build": "vite build"
+    "build": "node ../../tooling/rust-plugins/build-plugins.mjs checksum"
   },
   "dependencies": {
     "@fdash-app/plugin-sdk": "workspace:*"

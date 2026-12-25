@@ -103,3 +103,15 @@ lto = "thin"
 # A panic must unwind, so that one failed request does not end the server.
 panic = "unwind"
 strip = "symbols"
+
+# The timing tests (docs/testing.md). Optimised as a release, but without what makes only its build slow.
+[profile.timing]
+inherits = "release"
+codegen-units = 16
+lto = false
+strip = "none"
+
+# The compiler of the WebAssembly plugins is a library: without optimisation it takes ten times as long, so that a
+# test or the app from source waits seconds for the first thumbnail.
+[profile.dev.package."*"]
+opt-level = 1

@@ -25,14 +25,12 @@ jobs:
       # As in the job "Rust" of ci.yml.
       RUSTUP_TOOLCHAIN: 1.100.1
       CARGO_DENY_VERSION: 0.22.3
-      # The trial's workspaces go when its host and plugins move into the product.
+      # The trial's host goes when both forms of the plugins are measured (ADR-0042).
       WORKSPACES: >-
         rust
         spikes/wasmtime/host
-        spikes/wasmtime/archive-zip
-        spikes/wasmtime/checksum
-        spikes/wasmtime/renditions
-        spikes/wasmtime/plugin-build/component
+        plugins
+        tooling/rust-plugins/component
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

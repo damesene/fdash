@@ -125,6 +125,14 @@ describe("decodeEntryName", () => {
       expect(decodeEntryName(utf8(name), 0).unsafe, name).toBe(true);
     expect(decodeEntryName(utf8("a/..b/c"), 0).unsafe).toBe(false);
   });
+
+  it("marks names fdash or a disk cannot hold unsafe: NUL, more than 1,000 folders, a part over 4,096 bytes", () => {
+    for (const name of ["a\0b", "a\0/b", "a/".repeat(1001), `a/${"b".repeat(4097)}`])
+      expect(decodeEntryName(utf8(name), 0).unsafe, name.slice(0, 5)).toBe(true);
+    expect(decodeEntryName(Uint8Array.of(0x82, 0), 0).unsafe).toBe(true);
+    for (const name of ["a/".repeat(1000), `a/${"b".repeat(4096)}`])
+      expect(decodeEntryName(utf8(name), 0).unsafe, name.slice(0, 5)).toBe(false);
+  });
 });
 
 describe("encodeEntryName", () => {

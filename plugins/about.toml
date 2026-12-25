@@ -1,0 +1,19 @@
+# The licence texts of the crates in a plugin (tooling/rust-plugins/licence-texts.mjs), shipped with it as
+# dist/licenses/rust-crates.md. A crate under another licence fails the build. The list is that of deny.toml,
+# compared by tooling/release/src/rust-licences.test.ts.
+accepted = [
+  "Apache-2.0",
+  "MIT",
+  "Unicode-3.0",
+  "Zlib",
+]
+targets = [
+  "wasm32-unknown-unknown",
+]
+# Only what is linked in.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+
+# fdash's own crates: their licence is LICENSE, that of the SDK is Apache-2.0.
+[private]
+ignore = true

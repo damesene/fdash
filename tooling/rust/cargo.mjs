@@ -4,16 +4,21 @@ import { once } from "node:events";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const NO_CARGO = `cargo was not found. The core of fdash is written in Rust, so this needs it:
+const NO_CARGO = `cargo was not found. The core of fdash and some of its plugins are written in Rust, so this needs it:
 install Rust (https://rustup.rs) in the version of \`rust-version\` in rust/Cargo.toml or a newer one,
 make sure that cargo is in the PATH, and try again.
 `;
 
-/** What `cargo --version --verbose` says; undefined, after telling the user how to get it, without cargo. */
-export function cargoVersion() {
-  const result = spawnSync("cargo", ["--version", "--verbose"], { encoding: "utf8", windowsHide: true });
+/**
+ * What `cargo --version --verbose` says in the folder `cwd`, whose rust-toolchain.toml counts; undefined, after telling
+ * the user how to get it, without cargo.
+ */
+export function cargoVersion(cwd) {
+  const args = ["--version", "--verbose"];
+  const result = spawnSync("cargo", args, { cwd, encoding: "utf8", windowsHide: true });
   if (result.status === 0) return result.stdout;
-  process.stderr.write(NO_CARGO);
+  // rustup is there but not the toolchain: it says so itself.
+  process.stderr.write(result.error === undefined ? result.stderr : NO_CARGO);
   return undefined;
 }
 

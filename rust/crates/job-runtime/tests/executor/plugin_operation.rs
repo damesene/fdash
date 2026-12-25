@@ -152,6 +152,31 @@ fn skips_existing_files_with_the_skip_policy() {
     assert_eq!(run.steps[0].status, JobStepStatus::Skipped);
 }
 
+/// Whatever a plugin operation skips, the later delete leaves what it read: the archive may have the only
+/// copy of a file, and one that was not written has none of the originals.
+#[test]
+fn keeps_what_an_operation_read_when_it_skipped_something() {
+    for (operation_id, output, original) in [
+        ("unpack", "/media/out", "/out/a.txt"),
+        ("pack", "/media/taken.zip", "/taken.zip"),
+    ] {
+        let env = setup();
+        env.media.seed_file("/taken.zip", "old");
+        let plan = vec![operation(operation_id, output), delete("/media/in.zip")];
+        let options = RunOptions {
+            policy: ConflictPolicy::Skip,
+            plugins: Some(&FakeRunner::default()),
+            ..RunOptions::default()
+        };
+        let run = run_plan(&env, plan, options);
+        assert!(run.succeeded(), "{:?}", run.outcome);
+        let text = |path| env.media.read_text(path);
+        assert_eq!(text(original).as_deref(), Some("old"), "{operation_id}");
+        assert_eq!(text("/in.zip").as_deref(), Some("zip bytes"));
+        assert_eq!((run.skipped(), run.warnings.len()), (2, 1));
+    }
+}
+
 /// The plan that unpacks to a new folder and deletes the archive.
 fn unpack_and_delete() -> Vec<Operation> {
     vec![operation("unpack", "/media/new"), delete("/media/in.zip")]

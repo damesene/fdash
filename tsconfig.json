@@ -27,6 +27,7 @@
     { "path": "tooling/bench" },
     { "path": "tooling/conformance" },
     { "path": "tooling/dev" },
-    { "path": "tooling/rust-codegen" }
+    { "path": "tooling/rust-codegen" },
+    { "path": "tooling/rust-plugins" }
   ]
 }

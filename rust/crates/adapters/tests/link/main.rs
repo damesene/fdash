@@ -23,6 +23,7 @@ mod node_parent;
 mod plugin_host;
 mod processes;
 mod streams;
+mod timing;
 
 use std::path::PathBuf;
 use std::time::Duration;

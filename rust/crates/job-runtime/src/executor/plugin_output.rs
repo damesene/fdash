@@ -20,6 +20,8 @@ pub(super) struct NewOutput {
     pub(super) step_ref: StepRef,
     /// The path the plugin named.
     pub(super) path: VfsPath,
+    /// That path in the folder as it was made: one above it may have got another name.
+    pub(super) to: VfsPath,
     /// Set on the file and recorded, so a resumed job recognises it.
     pub(super) mtime_ms: i64,
 }
@@ -67,11 +69,12 @@ pub(super) struct PluginOutput<'o, 's, 'a> {
 }
 
 /// Decides about an output file before any byte comes; `None` when the plugin need not write it.
-/// `make_folder` makes the folder it goes into.
+/// `make_folder` makes the folder it goes into and answers its path there, `None` when that folder is
+/// skipped: then the file is no step of its own, as in a copy.
 pub(super) fn begin_output<'o, 's, 'a>(
     scope: &'o OutputScope<'s, 'a>,
-    output: NewOutput,
-    make_folder: impl FnOnce(&mut Shared<'s, 'a>) -> Result<(), DomainError>,
+    mut output: NewOutput,
+    make_folder: impl FnOnce(&mut Shared<'s, 'a>) -> Result<Option<VfsPath>, DomainError>,
 ) -> Result<Option<PluginOutput<'o, 's, 'a>>, DomainError> {
     let mut shared = scope.lock();
     if let Some(ended) = shared.state.ended_before(&output.step_ref) {
@@ -79,7 +82,11 @@ pub(super) fn begin_output<'o, 's, 'a>(
         shared.state.progress.add_items(1);
         return Ok(None);
     }
-    make_folder(&mut shared)?;
+    let Some(to) = make_folder(&mut shared)? else {
+        shared.state.progress.add_items(1);
+        return Ok(None);
+    };
+    output.to = to;
     let state = &mut *shared.state;
     let aim = match claimed(state, &output.step_ref) {
         Some(claimed) => Aim::Claimed(claimed),
@@ -87,7 +94,7 @@ pub(super) fn begin_output<'o, 's, 'a>(
             Placement::Into(place) => Aim::Place(*place),
             Placement::Skip(reason) => {
                 let started = start(state, &output, None);
-                skip(state, &started, &output.path, reason);
+                skip(state, &started, &output.to, reason);
                 return Ok(None);
             }
         },
@@ -118,7 +125,7 @@ fn claimed(state: &ExecutionState<'_>, step_ref: &StepRef) -> Option<Entry> {
 
 /// The name the target can store (G45) and what happens to an item that has it.
 fn place(state: &mut ExecutionState<'_>, output: &NewOutput) -> Result<Placement, DomainError> {
-    let Some(target) = state.target_name(&output.path, &output.path)? else {
+    let Some(target) = state.target_name(&output.path, &output.to)? else {
         return Ok(Placement::Skip(SkipReason::Chosen));
     };
     let file = new_file(&target, None, output.mtime_ms);
@@ -248,7 +255,7 @@ impl OutputSink for PluginOutput<'_, '_, '_> {
                 state.finish_step(&self.started, StepPaths::only_target(&to), size);
             }
             Ok((_, Written::Skipped(reason))) => {
-                skip(state, &self.started, &self.output.path, reason);
+                skip(state, &self.started, &self.output.to, reason);
             }
             Err(error) => {
                 let paths = StepPaths::only_target(self.aim.target());

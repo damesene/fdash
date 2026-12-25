@@ -7,13 +7,16 @@ import { decodeUtf8, encodeUtf8 } from "./utf8.ts";
 /** General purpose flag bit 11: the name and comment are UTF-8. */
 export const FLAG_UTF8 = 0x0800;
 const SLASH = 0x2f;
+/** The deepest path and the longest name in it that are taken; fdash knows no longer names. */
+const MAX_SEGMENTS = 1000;
+const MAX_SEGMENT_BYTES = 4096;
 
 /** An entry name split into path segments. */
 export interface DecodedName {
   readonly segments: readonly PathSegment[];
   /** The name ends with `/`. */
   readonly isDirectory: boolean;
-  /** Absolute, drive-relative, empty or containing `..`: never extract it. */
+  /** Absolute, drive-relative, empty, too long, too deep, or containing `..` or NUL: never extract it. */
   readonly unsafe: boolean;
 }
 
@@ -46,14 +49,15 @@ export function decodeEntryName(raw: Uint8Array, flags: number, unicodePath?: Un
 
   const parts = splitOnSlash(bytes);
   const isDirectory = bytes.length > 0 && bytes[bytes.length - 1] === SLASH;
-  let unsafe = bytes[0] === SLASH;
+  let unsafe = bytes[0] === SLASH || bytes.includes(0);
   const segments: PathSegment[] = [];
   for (const part of parts) {
     const segment = decodeSegment(part, encoding);
     if (segment.tag === "text" && (segment.val === "" || segment.val === ".")) continue;
-    if (segment.tag === "text" && segment.val === "..") unsafe = true;
+    if ((segment.tag === "text" && segment.val === "..") || part.length > MAX_SEGMENT_BYTES) unsafe = true;
     segments.push(segment);
   }
+  if (segments.length > MAX_SEGMENTS) unsafe = true;
   const first = segments[0];
   if (first === undefined || (first.tag === "text" && /^[A-Za-z]:/.test(first.val))) unsafe = true;
   return { segments, isDirectory, unsafe };

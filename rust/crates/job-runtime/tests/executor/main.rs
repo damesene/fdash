@@ -20,6 +20,7 @@ mod meeting_names;
 mod new_folder_old_name;
 mod new_item_old_name;
 mod new_item_old_name_local;
+mod output_folder_names;
 mod overlapping_roots;
 mod plan_executor;
 mod plugin_operation;

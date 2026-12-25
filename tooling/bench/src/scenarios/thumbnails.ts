@@ -29,7 +29,7 @@ export const thumbnailScenario: Scenario = {
   unsupported: async (context) =>
     (await canMakePhotos(REPO))
       ? missingPlugin(context, RENDITIONS_PLUGIN)
-      : "the photos are made with the files of plugins/renditions: build it first",
+      : "the photos are made with the package wasm-vips: run pnpm install",
   prepare: (context) =>
     writePhotos(REPO, photos(context), {
       photos: context.sizes.photos,

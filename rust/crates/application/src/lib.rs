@@ -1,5 +1,6 @@
 //! Counterpart of `packages/application/src/index.ts`.
 
+mod bounded_cache;
 mod events;
 pub mod idempotency;
 mod instance_config;

@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
  */
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 const APACHE = new Set(["packages/contracts", "packages/plugin-sdk", "templates/plugin"]);
-const APACHE_LICENSE_FILES = ["packages/contracts", "packages/plugin-sdk", "templates/plugin"];
+const APACHE_LICENSE_FILES = [...APACHE, "packages/fdash-plugin-sdk"];
 
 interface Manifest {
   readonly dir: string;
@@ -65,6 +65,24 @@ function licenseViolations(all: readonly Manifest[]): string[] {
   });
 }
 
+/**
+ * What breaks ADR-0030 in the manifest of the SDK in Rust, whose shared versions stand in `workspace`: another licence, or
+ * a dependency by path, for what this repository holds besides is AGPL.
+ */
+function crateViolations(manifest: string, workspace: string): string[] {
+  const wrong = /^license = "Apache-2\.0"$/m.test(manifest) ? [] : ["license is not Apache-2.0"];
+  const sections = manifest.split(/^(?=\[)/m).filter((section) => /^\[[^\]]*dependencies/.test(section));
+  const lines = sections.flatMap((section) => section.split("\n").slice(1));
+  const local = lines.flatMap((line) => {
+    const name = /^([\w-]+)/.exec(line)?.[1];
+    if (name === undefined) return [];
+    const shared = workspace.split("\n").find((candidate) => candidate.startsWith(`${name} =`));
+    const given = line.includes("workspace = true") ? `${line} ${shared ?? ""}` : line;
+    return /\bpath\s*=/.test(given) ? [`${name} is a crate of the repository`] : [];
+  });
+  return [...wrong, ...local];
+}
+
 describe("licences (ADR-0030)", () => {
   it("every package carries the licence the ADR gives it, and Apache packages use no AGPL code", () => {
     expect(licenseViolations(manifests())).toEqual([]);
@@ -79,6 +97,20 @@ describe("licences (ADR-0030)", () => {
     expect(violations).toEqual([
       "packages/plugin-sdk: Apache package depends on @fdash-app/domain",
       "packages/domain: license MIT, not AGPL-3.0-or-later",
+    ]);
+  });
+
+  it("gives the plugin SDK in Rust the same licence, and no AGPL crate of the repository", () => {
+    const manifest = (path: string) => readFileSync(join(repo, path, "Cargo.toml"), "utf8");
+    expect(crateViolations(manifest("packages/fdash-plugin-sdk"), manifest("plugins"))).toEqual([]);
+    const workspace = 'png = "1"\nfdash-zip-format = { path = "archive-zip/format" }\n';
+    const wrong =
+      'license = "AGPL-3.0-or-later"\n[dependencies]\npng.workspace = true\nfdash-zip-format = { workspace = true }\n' +
+      'fdash-domain = { path = "../../rust/crates/domain" }\n[lints]\nworkspace = true\n';
+    expect(crateViolations(wrong, workspace)).toEqual([
+      "license is not Apache-2.0",
+      "fdash-zip-format is a crate of the repository",
+      "fdash-domain is a crate of the repository",
     ]);
   });
 

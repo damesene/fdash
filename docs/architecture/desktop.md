@@ -24,7 +24,8 @@ renderer (apps/web build, sandboxed, context isolation)
   cannot close the windows. `coreExecutable` names the executable: that of the package in a packaged app, in development
   `rust/target/debug/fdash-server` or the path in `FDASH_DESKTOP_CORE_EXECUTABLE`, which a packaged app ignores.
 - **Link.** The core is a child process on the framed pipe link (`CoreLink`, `native-core.ts`), with an environment of a few named
-  variables. Plugin processes run on the app's own Node (`pluginNode`: `resources/node` in a packaged app, in development
+  variables. Plugins in WebAssembly, all of fdash's own among them, run in processes of the core's executable (ADR-0042),
+  plugins in JavaScript on the app's own Node (`pluginNode`: `resources/node` in a packaged app, in development
   `FDASH_NODE` or the Node that runs pnpm), which the app names in the link's `start` message; Electron's executable is no Node in a package
   (fuses off, `electron-builder.config.cjs`). On Linux `LD_LIBRARY_PATH` names the folder of the `libatomic` it needs, and the
   core and its workers hand it on. On Linux the core first closes
@@ -91,7 +92,7 @@ renderer (apps/web build, sandboxed, context isolation)
   runtime bundles of [Build and delivery](../architecture.md#build-and-delivery) (staged by `tooling/desktop/stage-desktop.mjs` with
   `stage-runtime.mjs --desktop`: about 300 plain files, copied the same way on every system;
   `tooling/desktop/package-desktop.mjs` runs the whole build for CI and `package:local`),
-  because the permission model grants real paths. `resources/node` holds the official Node for plugins and its
+  because the permission model grants real paths. `resources/node` holds the official Node for plugins in JavaScript and its
   licence (`stage-node.mjs`, version in `.node-version`). electron-builder keeps Electron's
   `LICENSE.electron.txt` and Chromium's `LICENSES.chromium.html` next to the executable. Release flow in
   docs/releasing.md "Desktop line".

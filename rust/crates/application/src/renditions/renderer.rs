@@ -14,6 +14,7 @@ use futures_util::future::{BoxFuture, Shared};
 use futures_util::{FutureExt as _, StreamExt as _};
 use tokio::sync::oneshot;
 
+use super::fatal_files::{FatalFiles, WatchedSource};
 use crate::mounts::{MountHandle, SourceFile};
 use crate::ports::{CancelSignal, PluginRendition, Render, RenditionInfo, VfsProvider};
 use crate::use_cases::UseCaseDeps;
@@ -98,7 +99,8 @@ type Rendered = Result<(RenditionInfo, Bytes), DomainError>;
 /// Makes renditions with their plugins (ADR-0034): one render at a time per plugin (a WebAssembly codec
 /// holds a whole image in memory), requests for the same key share one render, a render nobody wants any
 /// more is dropped before its turn, results and expected failures are cached, and the plugin's host is
-/// restarted after any failed render so a wedged or bloated codec never serves the next one. A render
+/// restarted after any failed render so a wedged or bloated codec never serves the next one. A file whose
+/// render crashed the plugin or ran out of time is not tried again until the core restarts. A render
 /// that has begun runs to its end in a task of its own, also when who asked went away. Copies share
 /// their renders.
 #[derive(Clone)]
@@ -111,6 +113,7 @@ struct Renderer {
     /// Held by the render in progress, by plugin; the others wait in the order they came.
     turns: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     sources: AtomicU32,
+    fatal: FatalFiles,
 }
 
 struct Pending {
@@ -126,7 +129,14 @@ impl RenditionRenderer {
             pending: Mutex::default(),
             turns: Mutex::default(),
             sources: AtomicU32::new(FIRST_SOURCE),
+            fatal: FatalFiles::new(),
         }))
+    }
+
+    /// Whether a render of this file ended the plugin's process since the core started: then it is not
+    /// tried again, in any size.
+    pub(crate) fn is_fatal(&self, request: &RenditionRequest) -> bool {
+        self.0.fatal.contains(request)
     }
 
     /// The rendition's bytes, made now. `gone` is asked when its turn comes: when everyone who asked for
@@ -231,6 +241,10 @@ impl Renderer {
             let message = format!("The file is larger than {most} bytes");
             return self.cannot(key, "tooLarge", message).await;
         }
+        if self.fatal.contains(request) {
+            let message = "The plugin stopped working on this file";
+            return Err(unsupported(message.to_owned(), "crashed"));
+        }
         let plugin_id = request.provider.plugin_id.as_str();
         // The upper half of the numbers, over and over.
         let id = self.sources.fetch_add(1, Ordering::Relaxed) | FIRST_SOURCE;
@@ -238,11 +252,12 @@ impl Renderer {
             provider,
             path: path.clone(),
         };
+        let source = Arc::new(WatchedSource::new(Arc::new(source)));
         let render = Render {
             rendition_id: request.provider.rendition_id.clone(),
             source: MountHandle {
                 id: id.into(),
-                source: Arc::new(source),
+                source: Arc::clone(&source) as _,
             },
             source_name: name.clone(),
             source_size: *size,
@@ -256,7 +271,7 @@ impl Renderer {
         };
         let (info, bytes) = match rendition {
             Ok(rendition) => rendition,
-            Err(error) => return self.failed(key, plugin_id, error).await,
+            Err(error) => return self.failed(key, request, &source, error).await,
         };
         let cache = &self.deps.rendition_cache;
         if let Err(error) = cache.store(key, &info, bytes.clone()).await {
@@ -268,7 +283,14 @@ impl Renderer {
         Ok((info, bytes))
     }
 
-    async fn failed(&self, key: &str, plugin_id: &str, error: DomainError) -> Rendered {
+    async fn failed(
+        &self,
+        key: &str,
+        request: &RenditionRequest,
+        source: &WatchedSource,
+        error: DomainError,
+    ) -> Rendered {
+        let plugin_id = request.provider.plugin_id.as_str();
         let details = error.details.as_ref();
         let reason = details.and_then(|details| details.get("reason")?.as_text()?.as_str());
         let reason = reason.unwrap_or(error.code.as_str()).to_owned();
@@ -279,6 +301,7 @@ impl Renderer {
         if EXPECTED_FAILURES.contains(&reason.as_str()) {
             return self.cannot(key, &reason, error.message).await;
         }
+        self.fatal.failed(request, &reason, source);
         let fields = [("pluginId", plugin_id.into()), ("reason", reason.into())];
         self.deps.logger.warn("A rendition failed", fields);
         Err(error)
@@ -287,9 +310,13 @@ impl Renderer {
     /// Remembers that there is no rendition of this file.
     async fn cannot(&self, key: &str, reason: &str, message: String) -> Rendered {
         self.deps.rendition_cache.store_failure(key, reason).await;
-        Err(DomainError::new(DomainErrorCode::Unsupported, message)
-            .with_details([("reason", reason.into())]))
+        Err(unsupported(message, reason))
     }
+}
+
+fn unsupported(message: String, reason: &str) -> DomainError {
+    DomainError::new(DomainErrorCode::Unsupported, message)
+        .with_details([("reason", reason.into())])
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

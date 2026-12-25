@@ -360,7 +360,7 @@ fdash is licensed under the [GNU Affero General Public License v3.0 or later](LI
 a modified fdash for other people over a network, the AGPL requires you to offer them its source
 code.
 
-The plugin SDK (`packages/plugin-sdk`), the contracts it re-exports (`packages/contracts`) and the
+The plugin SDKs (`packages/plugin-sdk`, for Rust `packages/fdash-plugin-sdk`), the contracts (`packages/contracts`) and the
 plugin template (`templates/plugin`) are licensed under the [Apache License 2.0](packages/plugin-sdk/LICENSE),
 so plugins may use any licence, open source or proprietary.
 

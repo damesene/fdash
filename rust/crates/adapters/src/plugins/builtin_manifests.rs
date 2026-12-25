@@ -22,7 +22,7 @@ fn builtin_plugins() -> Vec<(PathBuf, PluginManifestInfo)> {
     let folders = fs::read_dir(plugins)
         .unwrap()
         .map(|entry| entry.unwrap().path());
-    let folders = folders.filter(|folder| folder.is_dir());
+    let folders = folders.filter(|folder| folder.is_dir() && !folder.ends_with(".cargo"));
     let read = |folder: PathBuf| {
         let manifest = fs::read_to_string(folder.join("manifest.json")).unwrap();
         let manifest = manifest_from_json(Json::parse(&manifest).unwrap());

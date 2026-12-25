@@ -8,6 +8,7 @@ import { EventStream } from "./event-stream.ts";
 import { dataPattern, ensureFreeSpace, freeBytes, removePath } from "./fixtures.ts";
 import { currentLoad, describeMachine, gitCommit } from "./machine.ts";
 import type { BenchOptions, Sizes } from "./options.ts";
+import { pluginForms } from "./plugin-forms.ts";
 import { openProcessSampler } from "./process-sampler.ts";
 import { renderSummary } from "./report.ts";
 import {
@@ -56,6 +57,7 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
     await stageCoreBundle(repo, options.bundleInto);
   }
   if (options.buildsRust) await buildRelease(repo);
+  const plugins = await pluginForms(options.target);
   const sampled = options.target.kind === "start" || options.target.pid !== undefined;
   const sampler = sampled ? await openProcessSampler() : undefined;
   let build = "unknown";
@@ -116,6 +118,7 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
       baseUrl:
         options.target.kind === "start" ? `http://127.0.0.1:${options.target.port}` : options.target.origin,
       runtime: options.runtime,
+      ...(plugins === undefined ? {} : { plugins }),
       ...optional("commit", gitCommit(repo)),
     },
     machine: { ...machine, loadAverageAfter: currentLoad() },

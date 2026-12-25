@@ -11,7 +11,7 @@ const json = (file: string) => JSON.parse(read(file)) as Record<string, unknown>
 /** Every built-in plugin and the template, as repository-relative folders. */
 const PLUGINS = [
   ...readdirSync(join(repo, "plugins"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .map((entry) => `plugins/${entry.name}`),
   "templates/plugin",
 ];

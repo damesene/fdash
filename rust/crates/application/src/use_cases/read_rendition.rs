@@ -33,7 +33,8 @@ impl fmt::Debug for RenditionContent {
 /// while the token has not expired (at most a day, `PERMISSION_DENIED` after), the file has the size and
 /// modification time the token was made for and the plugin is still enabled in the same version; from the
 /// cache, or made now by the plugin (one at a time per plugin, dropped when `gone` is cancelled before its
-/// turn). A remembered failure answers `UNSUPPORTED` without asking the plugin again.
+/// turn). A remembered failure, or a file that ended the plugin's process before, answers `UNSUPPORTED`
+/// without asking the plugin again.
 #[derive(Debug, Clone)]
 pub struct ReadRendition {
     deps: Arc<UseCaseDeps>,

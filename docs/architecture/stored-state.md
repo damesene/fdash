@@ -52,10 +52,12 @@ before any byte is written: a refused name becomes the question `invalidName` (s
 cancels the job to stop it. A skipped folder is not scanned further. The execution asks the same
 `TargetNames` again and gets the recorded answers, so it never asks twice; names are never changed
 without an answer and never normalised. Names a plan gives itself (`mkdir`, `rename`, `writeFile`,
-a plugin operation's declared outputs and folders it creates) fail the job with `INVALID_NAME`
-(details `problem`, `suggestedName`) in the scan or before the folder is made; a file a plugin
-operation writes (unpacking) is asked about before its bytes come. Answers are not stored: a resumed
-job asks again for the names it has not written yet. An upload (ADR-0029, no waiting jobs) is
+a plugin operation's declared outputs) fail the job with `INVALID_NAME` (details `problem`,
+`suggestedName`) in the scan. A file or folder a plugin operation writes below its output (unpacking)
+is asked about when the plugin names it: what is below a renamed folder goes into it, what is below a
+skipped one is not written. That answer is recorded as a step of the folder, so a resumed job does not
+ask again; other answers are not stored: a resumed job asks again for the names it has not written yet.
+An upload (ADR-0029, no waiting jobs) is
 refused by `CreateUploadJob` with `INVALID_NAME` before anything is created, a single file sent
 with `PUT /fs/upload` by `UploadFile` likewise (M6-24). The Windows device names (`CON`, `PRN`,
 `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9` and the superscript digits, with any extension)

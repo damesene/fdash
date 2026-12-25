@@ -9,11 +9,11 @@ use fdash_domain::{
 use futures_util::StreamExt as _;
 
 use super::UseCaseDeps;
-use super::bounded_cache::BoundedCache;
 use super::file_hint_types::{
     FileHint, FileHintError, FileHintRequest, ProbedType, RenditionFacts, RenditionHint,
     RenditionLink,
 };
+use crate::bounded_cache::BoundedCache;
 use crate::ports::{CachedRendition, ReadOptions, VfsProvider};
 use crate::renditions::{
     FileRoles, RenditionProvider, RenditionRenderer, RenditionRequest, RenditionSource,
@@ -66,6 +66,8 @@ struct Offer {
     token: String,
     /// The file's cache keys by bucket, the asked bucket first.
     keys: Vec<(u32, String)>,
+    /// The file ended the plugin's process before: only what is cached is offered.
+    is_fatal: bool,
     /// Asked with `facts`: the smallest rendition, made when no placeholder is cached.
     smallest: Option<(RenditionRequest, Arc<dyn VfsProvider>)>,
 }
@@ -131,7 +133,12 @@ impl GetFileHints {
             let known = |(edge, key): &(u32, String)| Some((*edge, cached.get(key)?));
             let asked = offer.keys.first().and_then(|(_, key)| cached.get(key));
             let facts = cached_facts(offer.keys.iter().filter_map(known));
-            let rendition = if let Some(CachedRendition::Failed { .. }) = asked {
+            let is_failed = match asked {
+                Some(CachedRendition::Failed { .. }) => true,
+                Some(CachedRendition::Ready { .. }) => false,
+                None => offer.is_fatal,
+            };
+            let rendition = if is_failed {
                 RenditionHint::Failed { edge: bucket }
             } else {
                 let link = RenditionLink {
@@ -196,6 +203,7 @@ impl GetFileHints {
             keys: edges
                 .map(|edge| (edge, rendition_key(&request.with_edge(edge))))
                 .collect(),
+            is_fatal: self.renditions.is_fatal(request),
             smallest: None,
         }
     }

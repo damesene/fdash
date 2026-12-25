@@ -16,6 +16,9 @@ use super::types::{ExecutionInput, RecordedSteps};
 /// an attempt after an earlier one every skipped item is (`skipped`): files change between the two, so
 /// a skip proves no other copy, whatever attempt decided it.
 ///
+/// A plugin operation that skipped anything keeps all its inputs in every attempt: a file left out of an
+/// unpacked archive may exist only in it, and an archive that was not written has none of the originals.
+///
 /// Names are compared without case and composition, so two items may count as one: then one more is
 /// kept. An item that a later step moves elsewhere is not followed.
 #[derive(Debug)]
@@ -42,7 +45,9 @@ impl<'a> KeptSources<'a> {
 
     /// The step was skipped by the conflict policy or the user.
     pub(super) fn skipped(&mut self, step_ref: &StepRef) {
-        if self.continues {
+        let operation = step_ref.parts().map(|(index, _)| index);
+        let operation = operation.and_then(|index| self.plan.operations.get(index));
+        if self.continues || matches!(operation, Some(Operation::Plugin(_))) {
             self.keep(step_ref);
         }
     }

@@ -137,6 +137,18 @@ that is not in this list is a bug.
 29. **Whether a move between two roots is a rename is decided by the folders of the two items**, the nearest ones that are
     there, not by the roots. Node compares the roots, so it copies between `/` and a home folder on a disk of its own, and
     it tries a rename first where another disk is mounted inside one of the roots.
+30. **A folder of an unpacked archive whose name the target cannot store is asked about** like a file: it is skipped with
+    all that is in it, or gets the suggested name. Node ends the job with `INVALID_NAME` there, after writing what
+    came before, and at each retry. A folder that meets a file follows the conflict policy, as a copied one does; Node
+    ends the job with `ALREADY_EXISTS`.
+31. **What a plugin operation read stays when it skipped anything**, also in a first attempt: a later delete of the same
+    plan is skipped with a warning. Node deletes the archive although a file of it was left out, and the originals
+    although their archive was not written because its name was taken.
+32. **A file whose rendition ended its plugin's process is not tried again until the server restarts**, in any size:
+    the plugin crashed, or was stopped for giving no answer in time, after it had begun to read the file. The file counts
+    as one without a rendition (`failed`, `UNSUPPORTED`) until it changes or the plugin gets another version. Node tries
+    it again each time it is asked for, and the third time within ten minutes disables the plugin. Three such files still
+    do that in both.
 
 ## Alternatives considered
 
@@ -150,7 +162,7 @@ that is not in this list is a bug.
 
 ## Consequences
 
-- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20, 22 and 27 to 29, which have their own
+- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20, 22 and 27 to 31, which have their own
   tests.
 - Points 3 and 4 are stronger than in Node; point 7 is work the Rust core does not do. The comparison
   names all three.

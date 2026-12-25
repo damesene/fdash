@@ -71,7 +71,7 @@ test("runs plugins for commands, thumbnails and the download of a folder", async
   } finally {
     await electron.close();
   }
-  // Node's own warnings about its flags come from the plugin processes and are not the core's.
+  // The core's own entries: a line that is none, such as a warning of a library, the app logs under another name.
   const errors = desktopLog(dataDir).flatMap(({ name, level, msg }) =>
     name === "fdash" && Number(level) >= 50 ? [msg] : [],
   );

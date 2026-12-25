@@ -1,11 +1,14 @@
 # syntax=docker/dockerfile:1
 
-# ---- rust-build: the executable of the core and the licence texts of its crates ----
-# The same Debian as the stage `runtime`, so the executable finds the C library it was linked against.
-FROM rust:1.100.1-slim-trixie AS rust-build
-WORKDIR /app/rust
+# ---- rust-tools: Rust, and what collects the licence texts of crates ----
+# The same Debian as the stage `runtime`, so the core's executable finds the C library it was linked against.
+FROM rust:1.100.1-slim-trixie AS rust-tools
 # A layer of its own: it changes only with the version.
 RUN cargo install --locked --features cli cargo-about@0.9.3 && rm -rf /usr/local/cargo/registry
+
+# ---- rust-build: the executable of the core and the licence texts of its crates ----
+FROM rust-tools AS rust-build
+WORKDIR /app/rust
 COPY rust ./
 # The cache keeps the crates of others; ours are always built, because cargo goes by file times and a
 # checkout can bring files older than the last build.
@@ -19,6 +22,24 @@ RUN --mount=type=cache,id=fdash-cargo-registry,target=/usr/local/cargo/registry 
       --output-file /rust-core/THIRD-PARTY-LICENSES-RUST.md about.hbs \
  && cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" \
       /rust-core/licenses/rust-standard-library.html
+
+# ---- plugins-build: the built-in plugins in Rust, WebAssembly for every platform, and their licence texts ----
+FROM rust-tools AS plugins-build
+# The toolchain of the image, without the components plugins/rust-toolchain.toml adds for development.
+ENV RUSTUP_TOOLCHAIN=$RUST_VERSION
+RUN rustup target add wasm32-unknown-unknown
+# For the C in `renditions`: clang compiles it for WebAssembly, llvm-ar archives it.
+RUN apt-get update && apt-get install -y --no-install-recommends clang llvm && rm -rf /var/lib/apt/lists/*
+COPY --from=node:26-trixie-slim /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+COPY packages/contracts/wit ./packages/contracts/wit
+COPY packages/fdash-plugin-sdk ./packages/fdash-plugin-sdk
+COPY tooling/rust ./tooling/rust
+COPY tooling/rust-plugins ./tooling/rust-plugins
+COPY plugins ./plugins
+RUN --mount=type=cache,id=fdash-cargo-registry,target=/usr/local/cargo/registry \
+    node tooling/rust-plugins/build-plugins.mjs \
+ && node tooling/rust-plugins/licence-texts.mjs
 
 # ---- build: install everything, compile, then stage the runtime files ----
 FROM node:26-slim AS build
@@ -40,9 +61,15 @@ COPY LICENSE THIRD-PARTY-NOTICES.md ./
 RUN --mount=type=cache,id=fdash-pnpm-store,target=/pnpm-store \
     pnpm install --frozen-lockfile --store-dir /pnpm-store
 # Only the projects the image needs (the root `tsc -b` would also check e2e, which is not in the
-# build context): the plugin host with its packages, then the web bundle and built-in plugins.
+# build context): the plugin host with its packages, then the web bundle and the built-in plugins
+# but those in Rust, which come from their own stage.
 RUN pnpm exec tsc -b apps/plugin-host \
- && pnpm exec turbo run build --filter=@fdash-app/web --filter='./plugins/*'
+ && pnpm exec turbo run build --filter=@fdash-app/web --filter='./plugins/*' \
+      --filter='!@fdash-app/plugin-archive-zip' --filter='!@fdash-app/plugin-checksum' \
+      --filter='!@fdash-app/plugin-renditions'
+COPY --from=plugins-build /app/plugins/archive-zip/dist ./plugins/archive-zip/dist
+COPY --from=plugins-build /app/plugins/checksum/dist ./plugins/checksum/dist
+COPY --from=plugins-build /app/plugins/renditions/dist ./plugins/renditions/dist
 # The core, the bundled plugin host, the web bundle, the plugins and the licence texts; no node_modules.
 COPY --from=rust-build /rust-core /rust-core
 RUN node tooling/docker/stage-runtime.mjs /runtime --rust-core /rust-core --core-version "$FDASH_VERSION" \

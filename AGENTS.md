@@ -48,7 +48,7 @@ brief disagree, the brief wins and this file must be fixed.
 | `docs/progress/`         | `STATUS.md`, `open-questions.md`, milestone plans (`m1-plan.md`) and reviews (`m1-review.md`). |
 | `docs/releasing.md`      | How to release the server line (`v*`) and the desktop line (`desktop-v*`), owner steps.        |
 | `docs/plugins.md`        | The plugin author's guide (SDK, manifest, capabilities, page builds).                          |
-| `THIRD-PARTY-NOTICES.md` | Where the licence texts of shipped third-party code are, and the LGPL source links.            |
+| `THIRD-PARTY-NOTICES.md` | Where the licence texts of shipped third-party code are.                                       |
 
 ## Architectural principles
 
@@ -119,9 +119,11 @@ packages/
   job-runtime/     Code executed inside worker processes
   plugin-sdk/      Public semver API for plugin authors (entry points `server`, `web`, `testing`,
                    `vite` for plugin page builds and `page/*` for the page theme and stylesheet)
+  fdash-plugin-sdk/ The same API for plugins written in Rust (a crate, not published yet)
   web-core/        Frontend model and logic without React
   ui-kit/          Presentational React components (props in, events out)
-plugins/           Built-in plugins, same format and SDK as external plugins
+plugins/           Built-in plugins, same format and SDK as external plugins; those in Rust share the
+                   workspace `plugins/Cargo.toml`
 templates/plugin/  Template for new plugins
 tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, architecture tests,
                    Docker entrypoint, runtime staging and image checks (`tooling/docker`), startup
@@ -130,8 +132,9 @@ tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, archi
                    (`tooling/conformance`), desktop staging
                    (`tooling/desktop`), release notes, tag and staged-tree checks (`tooling/release`),
                    icon generation (`tooling/icon`), the preview (`tooling/preview`), WIT code
-                   generation and the Rust guest (`tooling/wit-*`), the Wasm test plugin, the check of
-                   the Rust workspace (`tooling/rust`) and its code generation (`tooling/rust-codegen`)
+                   generation and the Rust guest (`tooling/wit-*`), the Wasm test plugin, the
+                   build and check of the plugins in Rust (`tooling/rust-plugins`), the check of the Rust
+                   workspace (`tooling/rust`) and its code generation (`tooling/rust-codegen`)
 rust/              The Rust core, one crate per layer: the core that is shipped (see "Rust core")
 spikes/            Throwaway spikes kept for reference (Electron, image codecs, OQ-6 plugins); not built
                    by `pnpm check`
@@ -194,6 +197,9 @@ Additional rules:
   prefixes their output with the step name and ends with a table of step times.
 - `pnpm check:rust`: the step `rust` of `pnpm check` alone: `cargo fmt --check`, clippy, `cargo test`; it
   answers at once while no Rust input changed since its last pass (docs/testing.md "Rust workspace").
+- `pnpm test:rust-plugins`: lints and tests the plugins in Rust as built components (docs/testing.md). Not in
+  `pnpm check`; CI runs it. It and `pnpm build` need Rust with the target `wasm32-unknown-unknown` and clang 16
+  or newer (`node tooling/rust-plugins/build-plugins.mjs --fetch-clang` puts a pinned one into `node_modules/.cache`).
 - `pnpm test:unit`, `test:web`, `test:node`, `test:process`, `test:perf`: one test suite
   (`docs/testing.md` "Test suites"); CI runs them as parallel jobs. Name a test that starts a
   process `*.process.test.ts`.
@@ -266,8 +272,8 @@ Additional rules:
   (`*.old`, the SQLite file likewise) with a logged warning, and the server starts empty. At the
   v1 release all migrations collapse into one baseline version and the rule applies again.
 - Licences (ADR-0030): every `package.json` carries its SPDX `license`: `AGPL-3.0-or-later`, except
-  `contracts` and `plugin-sdk` (and `templates/plugin`), which are `Apache-2.0` and never depend on
-  an AGPL package (`tooling/architecture/src/licenses.test.ts`). Contributors sign `CLA.md`.
+  `contracts`, `plugin-sdk` and `fdash-plugin-sdk` (and `templates/plugin`), which are `Apache-2.0`
+  and never depend on an AGPL package (`tooling/architecture/src/licenses.test.ts`). Contributors sign `CLA.md`.
 - Tests that spawn processes write under `.test-tmp/` (the OS temp directory may be memory-backed).
   Vitest takes its number of workers from the machine (`testWorkers`: 3 on small ones and in CI, up
   to 8); `FDASH_TEST_WORKERS` overrides it when heavy runs share the machine.

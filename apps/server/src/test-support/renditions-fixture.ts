@@ -5,22 +5,19 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const REPOSITORY = fileURLToPath(new URL("../../../../", import.meta.url));
-const RENDITIONS = join(REPOSITORY, "plugins", "renditions");
+const JAVASCRIPT = join(REPOSITORY, "node_modules/.cache/fdash-plugins/javascript/renditions");
 
-/** Builds the built-in renditions plugin (Vite) and copies its package into `dir/renditions`. */
+/** Builds the JavaScript form of the renditions plugin and copies its package into `dir/renditions`. */
 export async function installRenditionsPlugin(dir: string): Promise<string> {
-  // Started through Node, not through pnpm, whose command on Windows is a script `execFile` cannot start.
-  const vite = join(REPOSITORY, "node_modules", "vite", "bin", "vite.js");
-  await promisify(execFile)(process.execPath, [vite, "build"], { cwd: RENDITIONS, maxBuffer: 16 << 20 });
+  const build = join(REPOSITORY, "tooling/rust-plugins/build-javascript.mjs");
+  await promisify(execFile)(process.execPath, [build, "renditions"], { maxBuffer: 16 << 20 });
   const folder = join(dir, "renditions");
-  mkdirSync(folder, { recursive: true });
-  cpSync(join(RENDITIONS, "manifest.json"), join(folder, "manifest.json"));
-  cpSync(join(RENDITIONS, "dist"), join(folder, "dist"), { recursive: true });
+  cpSync(JAVASCRIPT, folder, { recursive: true });
   return folder;
 }
 
 /** The module of wasm-vips the plugin build ships, for making test images in the test process. */
-export const VIPS_MODULE = join(RENDITIONS, "dist", "vendor", "wasm-vips", "vips-node.mjs");
+export const VIPS_MODULE = join(JAVASCRIPT, "dist", "vendor", "wasm-vips", "vips-node.mjs");
 
 /**
  * A third-party plugin in `dir/probe` that asks for worker threads in its manifest and renders

@@ -18,6 +18,7 @@ use fdash_application::use_cases::{
     RenditionHint, RenditionLink,
 };
 use fdash_domain::{DomainError, DomainErrorCode, PixelSize, PluginSource, RenditionFormat};
+use futures_util::FutureExt as _;
 use futures_util::future::join3;
 
 use super::plugin_core::{PluginCore, builtin, bytes_of, code, plugin_error};
@@ -479,7 +480,7 @@ fn remembers_an_expected_failure_and_restarts_the_plugins_host() {
 }
 
 #[test]
-fn tries_again_after_an_unexpected_failure() {
+fn tries_again_after_an_unexpected_failure_before_the_file_was_read() {
     let test = setup();
     test.answer_with(|_, _| Err(plugin_error("crashed")));
     let token = test.token("/media/a.png");
@@ -487,6 +488,45 @@ fn tries_again_after_an_unexpected_failure() {
         test.read(&token).unwrap_err();
     }
     assert_eq!(test.calls.len(), 2);
+}
+
+/// No counterpart: a file that ends its plugin's process again and again would have the plugin disabled.
+#[test]
+fn does_not_try_a_file_again_that_ended_the_plugins_process_while_it_was_read() {
+    for reason in ["crashed", "timeout"] {
+        let test = setup();
+        test.core
+            .media
+            .seed_file("/b.png", [PNG, b"pixels"].concat());
+        let small = link(test.rendition_hint("/media/a.png", 128.0)).token;
+        test.read(&small).unwrap();
+        test.answer_with(move |call, _| {
+            if let PluginGuestCall::Render(render) = call {
+                let read = render.source.source.read(0, 1).now_or_never();
+                drop(read.unwrap().unwrap());
+            }
+            Err(plugin_error(reason))
+        });
+        let token = test.token("/media/a.png");
+        let first = test.read(&token);
+        assert_eq!(code(&first), Some(DomainErrorCode::PluginError));
+        let again = test.read(&token);
+        assert_eq!(code(&again), Some(DomainErrorCode::Unsupported));
+        assert_eq!(test.calls.len(), 2);
+        // The same in every size but the one that was made before.
+        for edge in [256, 1024] {
+            let hint = test.rendition_hint("/media/a.png", f64::from(edge));
+            assert_eq!(hint, RenditionHint::Failed { edge });
+        }
+        test.read(&small).unwrap();
+        // Another file, and the file once it has changed, are tried.
+        test.read(&test.token("/media/b.png")).unwrap_err();
+        test.core.clock.advance(5_000);
+        let changed = [PNG, b"changed"].concat();
+        test.core.media.seed_file("/a.png", changed);
+        test.read(&test.token("/media/a.png")).unwrap_err();
+        assert_eq!(test.calls.len(), 4);
+    }
 }
 
 #[test]

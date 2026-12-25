@@ -14,7 +14,8 @@ use super::execution_state::ExecutionState;
 /// asked about (`InvalidName`: skip, or rename to a safe name) before any byte is written; the
 /// execution calls it again for the same items and gets the same answers without asking twice. Only
 /// answers the user gave one by one are kept (by source path), plus one answer for all; names the root
-/// accepts cost a rules lookup.
+/// accepts cost a rules lookup. The files and folders a plugin writes below its output are known only when
+/// it names them, so those are asked about then.
 #[derive(Debug, Default)]
 pub(super) struct NameAnswers {
     by_source: HashMap<VfsPath, NameAnswer>,
@@ -74,7 +75,7 @@ impl ExecutionState<'_> {
     }
 
     /// Fails with `INVALID_NAME` when the root cannot store the name of `path`: for names a plan
-    /// gives itself (a new folder, a rename, a written file, a plugin operation's output), which have
+    /// gives itself (a new folder, a rename, a written file, a plugin operation's declared output), which have
     /// no item to skip.
     pub(super) fn check_name(&self, path: &VfsPath) -> Result<(), DomainError> {
         let (Some(name), Some(rules)) = (path.name(), self.name_rules(path)) else {
