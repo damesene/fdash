@@ -44,7 +44,7 @@ WebAssembly plugins in wasmtime: the process of one plugin and the compiler ([We
 
 ## `fdash-server`
 
-The executable. `mode.rs` chooses what it is: the server, a worker (`--fdash-job=<id>`, `worker/`) the core of the desktop app (`desktop`, [Desktop app](desktop.md)), a WebAssembly plugin (`--fdash-plugin=<id>`) or the compiler of one (`--fdash-compile-plugin`, [WebAssembly plugins](wasm-plugins.md)).
+The executable. `mode.rs` chooses what it is: the server, a worker (`--fdash-job=<id>`, `worker/`), the core of the desktop app (`desktop`, [Desktop app](desktop.md)), a WebAssembly plugin (`--fdash-plugin=<id>`) or the compiler of one (`--fdash-compile-plugin`, [WebAssembly plugins](wasm-plugins.md)).
 
 **Start.** `start_core` (`composition/start_core.rs`) reads the configuration, chooses the adapters (`stores.rs`, `workers.rs`, `plugin_adapters.rs`), wires the core (`core.rs`) and starts it. It takes the environment, the installation and what ends the process from its caller, and opens no port, so the desktop app uses it with a transport of its own. An operator's mistake is answered as a text. `run_server` adds the HTTP transport, the signals and the exit code (0 after a signal, 75 for a restart, 1 for a failed start or end). A worker inherits no environment, so it is told as `FDASH_NODE` which Node runs plugin sandboxes; the server looks that up in `PATH` once at its start.
 

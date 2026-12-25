@@ -402,8 +402,7 @@ off.
 - A worker that the kernel keeps until its call returns ends, and its job fails, only when the disk answers.
 - The server waits at most 10 seconds for the removal of a killed worker's partial files. A file that is
   only held for a moment (on Windows by a virus scanner or a search index) is tried again up to five
-  times within about 1.5 seconds. A worker that
-  the kernel keeps until its call returns ends, and its job fails, only when the disk answers.
+  times within about 1.5 seconds.
 - The end of a child is told only after its last messages, because they carry the job's result and name partial files. A worker that ended by itself is not
   reported as unresponsive when its heartbeat limit passes meanwhile.
 
