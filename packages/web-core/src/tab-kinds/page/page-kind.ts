@@ -18,7 +18,7 @@ export interface PageFile {
 
 /** What the tab of a plugin's page knows. */
 export interface PageData {
-  /** The page's id (`file-organizer.organize`), without a version: an updated plugin opens it with its new page. */
+  /** The page's id (`shelve.list`), without a version: an updated plugin opens it with its new page. */
   readonly pageId: string;
   /** The page's title when it was opened: the tab has its name before the plugins are known. */
   readonly title: string;

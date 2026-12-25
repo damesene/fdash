@@ -95,6 +95,19 @@ export function previousTag(current: ReleaseTag, tags: readonly string[]): Relea
   return best;
 }
 
+/**
+ * Checks that the fingerprints of the APIs are marked as released before a tag makes them so (ADR-0048): from then on
+ * they never change. `releases` has the mark of each API's current version.
+ */
+export function unmarkedApiProblem(
+  tag: string,
+  releases: Readonly<Record<string, string | null>>,
+): string | undefined {
+  const unmarked = Object.keys(releases).filter((name) => releases[name] === null);
+  if (unmarked.length === 0) return undefined;
+  return `${tag} would release versions that may still change (${unmarked.join(", ")}): run pnpm api:update --release ${tag} and commit first`;
+}
+
 /** Where each line's version is set, the one place per line (docs/releasing.md). */
 export const VERSION_FILES: Readonly<Record<ReleaseLine, string>> = {
   server: "package.json",

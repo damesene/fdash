@@ -23,6 +23,10 @@ export type TargetSpec =
       readonly extraEnv: Readonly<Record<string, string>>;
       /** Starts on the configuration and state an earlier instance left; otherwise both begin empty. */
       readonly keepState?: boolean;
+      /** Gets its standard output, its log, as it comes. */
+      readonly onStdout?: (text: string) => void;
+      /** Gets its standard error output as it comes. */
+      readonly onStderr?: (text: string) => void;
       /** argv of its job worker without the job's argument, for `worker-start`; unknown for another command. */
       readonly worker?: readonly string[];
     }
@@ -110,12 +114,14 @@ export async function startCore(
     // a window on the desktop, a console host in the numbers, and a Ctrl+C typed into it ends the job.
     detached: process.platform !== "win32",
     windowsHide: true,
-    stdio: ["ignore", "ignore", "pipe"],
+    stdio: ["ignore", spec.onStdout === undefined ? "ignore" : "pipe", "pipe"],
     env: { ...inheritedEnvironment(), ...coreEnvironment(configDir, roots, spec.port), ...spec.extraEnv },
   });
+  if (spec.onStdout !== undefined) child.stdout?.setEncoding("utf8").on("data", spec.onStdout);
   let stderr = "";
-  child.stderr?.on("data", (chunk: Buffer) => {
-    stderr = (stderr + chunk.toString("utf8")).slice(-4000);
+  child.stderr?.setEncoding("utf8").on("data", (text: string) => {
+    stderr = (stderr + text).slice(-4000);
+    spec.onStderr?.(text);
   });
   const exited = new Promise<number | null>((done) => child.once("exit", (code) => done(code)));
   return {

@@ -199,6 +199,9 @@ importers:
       '@electron/fuses':
         specifier: 1.8.0
         version: 1.8.0
+      '@fdash-app/contracts':
+        specifier: workspace:*
+        version: link:packages/contracts
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1
@@ -443,6 +446,24 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
 
+  tooling/api-guard:
+    dependencies:
+      '@fdash-app/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@fdash-app/release':
+        specifier: workspace:*
+        version: link:../release
+      '@fdash-app/web-core':
+        specifier: workspace:*
+        version: link:../../packages/web-core
+      '@fdash-app/wit-codegen':
+        specifier: workspace:*
+        version: link:../wit-codegen
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   tooling/architecture:
     dependencies:
       '@fdash-app/contracts':
@@ -478,6 +499,9 @@ importers:
       '@fdash-app/dev':
         specifier: workspace:*
         version: link:../dev
+      '@fdash-app/wit-codegen':
+        specifier: workspace:*
+        version: link:../wit-codegen
 
   tooling/dev:
     dependencies:

@@ -4,6 +4,7 @@
     "noEmit": true,
     "tsBuildInfoFile": "../.test-tmp/e2e.tsbuildinfo"
   },
+  "references": [{ "path": "../packages/contracts" }],
   "include": [
     ".",
     "../playwright.config.ts",

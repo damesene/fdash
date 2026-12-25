@@ -134,16 +134,12 @@ interface http {
     value: string,
   }
 
-  variant http-body {
-    text(string),
-    %stream(stream-id),
-  }
-
   record http-request {
     method: string,
     url: string,
     headers: list<http-header>,
-    body: option<http-body>,
+    /// Always text.
+    body: option<string>,
     timeout-ms: option<u32>,
   }
 
@@ -164,7 +160,7 @@ interface http {
 interface bytes {
   use types.{call-id, plugin-error, stream-id};
 
-  /// Opens an outgoing stream for the call `call` (a `vfs.read` result, an output, a request body).
+  /// Opens an outgoing stream for the call `call` (a `vfs.read` result, an output).
   open: async func(call: call-id) -> result<stream-id, plugin-error>;
   /// The next chunk of an incoming stream, at most `max-bytes`; empty at the end.
   read: async func(%stream: stream-id, max-bytes: u32) -> result<list<u8>, plugin-error>;

@@ -362,7 +362,9 @@ export default definePlugin({
 
 Every handler gets a context: `ctx.call` (`{ id, caller: { userId, displayName } }`, the owner in
 fdash 1.x), `ctx.signal` (`aborted`, `onAbort(listener)`: the call is no longer needed),
-`ctx.log.write(level, message, fields?)` (structured, never file content or secrets),
+`ctx.log.write(level, message, fields?)` (a line in the log of the server, cut after 4,000 UTF-16 units, with your
+`pluginId` and in a task the `jobId`; `fields` is any JSON, written below the key `fields`, or only its size as
+`fieldsTooLarge` above 64 KiB; never file content or secrets),
 `ctx.kv.get/set/delete/list(scope, ...)` with the scopes `global` (the whole instance) and `user`
 (the caller; a key has 1 to 256 UTF-16 units, a value at most 64 KiB as JSON, all data of the plugin together at most 64 MiB, or `set` fails with
 `invalidInput`), and `ctx.settings()`. Many parallel calls of the host count into the memory fdash
@@ -560,7 +562,6 @@ const page = await connect(window); // theme applied, fdash's keys forwarded
 const file = page.file; // { path, displayName, size?, mimeType? }
 const { url } = await page.fileUrl(file.path); // short-lived capability URL, supports Range (the first call answers at once)
 const response = await fetch(url);
-page.onFile((next) => show(next)); // fdash shows another file in this page
 page.onContext(({ locale, settings }) => apply(locale, settings)); // all of it, when a part changed
 page.onFocus(() => element.focus());
 page.giveBackFocus();
@@ -1029,6 +1030,8 @@ is installed already.
 An addition raises only the patch before 1.0, because a new minor version is another line: every plugin with
 `^0.6.0` would be refused and every component would have to be built again for something it does not use. A plugin
 that needs the addition says so in its range (`^0.6.1`), and an fdash without it refuses the plugin at install.
+fdash may send a page a message of a new type at any time; that is an addition. The page part of the SDK drops what it does not
+know. A page without the SDK must do the same: look at `type` and ignore every message it has no use for.
 In WIT a new field of a record or a new case of a variant or an enum is a change of shape, so it is breaking: a
 component is bound to the exact layout.
 

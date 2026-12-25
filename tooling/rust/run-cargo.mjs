@@ -13,6 +13,7 @@ const workspace = join(fileURLToPath(new URL("../..", import.meta.url)), "rust")
 
 /** The Node code that Rust tests start: the plugin host and the other ends of the core's links. */
 const NODE_INPUTS = [
+  "tooling/wasm-test-plugin/plugin.wasm",
   "apps/plugin-host/src",
   "apps/desktop/src/main",
   "apps/desktop/src/shared",

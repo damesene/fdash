@@ -32,7 +32,8 @@ use fdash::plugin::types::{
     PluginError, Report, ReportColumn, TransferOp, VfsPath,
 };
 use fdash::plugin::log::{self, LogLevel};
-use fdash::plugin::{bytes, files};
+use fdash::plugin::http::{self, HttpRequest};
+use fdash::plugin::{bytes, files, outputs, settings, source};
 use serde_json::{Value, json};
 use std::cell::Cell;
 
@@ -107,6 +108,12 @@ async fn pile_answers(call: u32) -> Result<Action, PluginError> {
         unsafe { begin_get(call, user, KEY.as_ptr(), KEY.len(), result_area().as_mut_ptr().cast()) };
     }
     hang()
+}
+
+/// A line with fields, one of them named like one of fdash's own.
+fn log_fields() {
+    let fields = json!({ "count": 3, "pluginId": "other", "jobId": "other" });
+    log::write(LogLevel::Warn, "a plugin says", Some(&fields.to_string()));
 }
 
 /// 1 GB of log.
@@ -237,6 +244,10 @@ impl commands::Guest for Plugin {
                 level: MessageLevel::Info,
                 text: format!("selected {}", request.selection.len()),
             })),
+            "log" => {
+                log_fields();
+                Ok(Action::ShowMessage(Message { level: MessageLevel::Info, text: "logged".into() }))
+            }
             "crash" => panic!("crash requested"),
             "hang" => hang(),
             "hog" => hog(),
@@ -348,6 +359,7 @@ fn code_name(code: ErrorCode) -> &'static str {
         ErrorCode::PermissionDenied => "permissionDenied",
         ErrorCode::InvalidInput => "invalidInput",
         ErrorCode::NotFound => "notFound",
+        ErrorCode::Unsupported => "unsupported",
         _ => "another error",
     }
 }
@@ -378,6 +390,81 @@ async fn foreign(call: &CallInfo, inside: &VfsPath) -> TaskResult {
     report(None, &[("answer", "Answer", ColumnKind::Text)], json!([{ "answer": answer }]))
 }
 
+fn told<T>(answer: Result<T, PluginError>, text: impl FnOnce(T) -> String) -> String {
+    answer.map_or_else(|refused| code_name(refused.code).into(), text)
+}
+
+/// Calls every function that fdash offers and tells what each answered. The selection: a folder with a file. `url`: a
+/// server that answers a request with its body.
+async fn functions(call: &CallInfo, selection: &[VfsPath], url: &str) -> Result<TaskResult, PluginError> {
+    let [folder, file] = selection else {
+        return Err(error(ErrorCode::InvalidInput, "a folder and a file"));
+    };
+    let mut rows = vec![];
+    let mut tell = |function: &str, answer: String| rows.push(json!({ "function": function, "answer": answer }));
+
+    log::write(LogLevel::Info, "every function", None);
+    tell("log.write", "told".into());
+    progress(call, 1, 1, None);
+    tell("job.progress", "told".into());
+    let (user, key) = (KvScope::User, "functions/a");
+    tell("kv.set", told(kv::set(call.id, user, key.into(), "[1]".into()).await, |()| "done".into()));
+    tell("kv.get", told(kv::get(call.id, user, key.into()).await, |value| value.unwrap_or_default()));
+    tell("kv.list", told(kv::list(call.id, user, Some("functions/".into())).await, |keys| keys.join(",")));
+    tell("kv.delete", told(kv::delete(call.id, user, key.into()).await, |()| "done".into()));
+    tell("settings.get", told(settings::get(call.id).await, |value| value));
+    tell("files.stat", told(files::stat(call.id, file.clone()).await, |entry| format!("{:?}", entry.size)));
+    let listing = files::list_dir(call.id, folder.clone(), None).await;
+    tell("files.listDir", told(listing, |listing| listing.entries.len().to_string()));
+
+    let read = files::read(call.id, file.clone(), Some(1), Some(3)).await?;
+    tell("files.read", "a stream".into());
+    tell("bytes.read", told(bytes::read(read, 2).await, |piece| String::from_utf8_lossy(&piece).into_owned()));
+    bytes::cancel(read);
+    tell("bytes.cancel", "told".into());
+
+    let body = bytes::open(call.id).await?;
+    tell("bytes.open", "a stream".into());
+    // Nobody asked for it: the core drops what comes.
+    tell("bytes.write", told(bytes::write(body, b"echo".to_vec()).await, |()| "done".into()));
+    tell("bytes.finish", told(bytes::finish(body).await, |()| "done".into()));
+    let request = HttpRequest {
+        method: "POST".into(),
+        url: url.into(),
+        headers: vec![],
+        body: Some("echo".into()),
+        timeout_ms: Some(10_000),
+    };
+    let mut text = Vec::new();
+    let answer = match http::fetch(call.id, request).await {
+        Ok(response) => {
+            loop {
+                let piece = bytes::read(response.body, 65_536).await?;
+                if piece.is_empty() {
+                    break;
+                }
+                text.extend(piece);
+            }
+            format!("{} {}", response.status, String::from_utf8_lossy(&text))
+        }
+        Err(refused) => refused.message,
+    };
+    tell("http.fetch", answer);
+
+    let dropped = bytes::open(call.id).await?;
+    bytes::abort(dropped);
+    tell("bytes.abort", "told".into());
+    // Only for an operation and a mount; a task is refused.
+    tell("outputs.mkdir", told(outputs::mkdir(call.id, folder.clone()).await, |()| "done".into()));
+    let output = bytes::open(call.id).await?;
+    let begun = outputs::begin(call.id, file.clone(), output, None).await;
+    bytes::abort(output);
+    tell("outputs.begin", told(begun, |_| "done".into()));
+    tell("source.read", told(source::read(call.id, 1, 0, 1).await, |_| "a stream".into()));
+    let columns = [("function", "Function", ColumnKind::Text), ("answer", "Answer", ColumnKind::Text)];
+    Ok(report(None, &columns, Value::Array(rows)))
+}
+
 impl tasks::Guest for Plugin {
     async fn run(call: CallInfo, request: TaskRequest) -> Result<TaskResult, PluginError> {
         let input: Value = serde_json::from_str(&request.input).map_err(|e| error(ErrorCode::InvalidInput, e.to_string()))?;
@@ -394,6 +481,7 @@ impl tasks::Guest for Plugin {
                     VfsPath { root_id: at.root_id.clone(), mounts: vec![], segments: vec![PathSegment::Text("from-task".into())] };
                 Ok(TaskResult { plan: Some(mkdir_plan("Create from-task", path)), report: None })
             }
+            "functions" => functions(&call, &selection, input["url"].as_str().unwrap_or_default()).await,
             "ask" => ask(&call).await,
             "clean-up" => {
                 let answered = ask(&call).await;
@@ -401,6 +489,10 @@ impl tasks::Guest for Plugin {
                 answered
             }
             "kv" => count_runs(&call).await,
+            "log" => {
+                log_fields();
+                Ok(TaskResult { plan: None, report: None })
+            }
             "crash" => panic!("crash requested"),
             "hang" => hang(),
             "hog" => hog(),

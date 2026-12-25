@@ -96,7 +96,6 @@ export interface PluginHarness {
   command(commandId: string, request?: HarnessCommandRequest): Promise<pluginRuntime.Action>;
   task(taskId: string, input: JsonValue): Promise<pluginRuntime.TaskResult>;
   columns(columnId: string, entries: readonly pluginRuntime.ColumnEntry[]): Promise<JsonValue[]>;
-  validateSettings(settings: JsonValue): Promise<pluginRuntime.SettingProblem[]>;
   /** Opens `source` with a VFS provider (its manifest id) as fdash mounts an archive. */
   mount(providerId: string, source: Uint8Array, sourceName?: string): Promise<HarnessMount>;
   /**
@@ -236,10 +235,6 @@ export function createPluginHarness(plugin: PluginModule, options: PluginHarness
     columns: (columnId, entries) =>
       invoke("columns.compute", [columnId, entries], (call) =>
         exported("columns").compute(call, columnId, [...entries]),
-      ),
-    validateSettings: (settings) =>
-      invoke("settingsValidation.validate", [settings], (call) =>
-        exported("settingsValidation").validate(call, settings),
       ),
     mount: (providerId, source, sourceName = "source") =>
       mountOf({ providerId, source, sourceName, record, streams, invoke, vfs: () => exported("vfs") }),

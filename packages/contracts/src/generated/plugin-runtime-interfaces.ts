@@ -11,7 +11,6 @@ import type {
   CommandRequest,
   Entry,
   HelloReply,
-  HostEvent,
   HostHello,
   HttpRequest,
   HttpResponse,
@@ -29,7 +28,6 @@ import type {
   Question,
   Rendition,
   RenditionRequest,
-  SettingProblem,
   StreamId,
   TaskRequest,
   TaskResult,
@@ -146,7 +144,7 @@ export interface HostHttp {
  * Requests fail with a `PluginError` (a rejected promise, or an error thrown by a plugin).
  */
 export interface HostBytes {
-  /** Opens an outgoing stream for the call `call` (a `vfs.read` result, an output, a request body). */
+  /** Opens an outgoing stream for the call `call` (a `vfs.read` result, an output). */
   open(call: CallId): Promise<StreamId>;
   /** The next chunk of an incoming stream, at most `max-bytes`; empty at the end. */
   read(stream: StreamId, maxBytes: number): Promise<Uint8Array>;
@@ -175,16 +173,6 @@ export interface GuestLifecycle {
 }
 
 /**
- * Events the host sends to an active plugin.
- *
- * Guest interface `events` (a plugin export).
- */
-export interface GuestEvents {
-  /** One-way. */
-  deliver(event: HostEvent): void | Promise<void>;
-}
-
-/**
  * Command handlers (manifest `contributes.commands`): short, they return an action.
  *
  * Guest interface `commands` (a plugin export).
@@ -203,17 +191,6 @@ export interface GuestCommands {
 export interface GuestColumns {
   /** One value per entry, in order; JSON `null` for none. */
   compute(call: CallInfo, columnId: string, entries: ColumnEntry[]): JsonValue[] | Promise<JsonValue[]>;
-}
-
-/**
- * Checks settings before the core saves them.
- *
- * Guest interface `settings-validation` (a plugin export).
- * Requests fail with a `PluginError` (a rejected promise, or an error thrown by a plugin).
- */
-export interface GuestSettingsValidation {
-  /** An empty list accepts the settings. */
-  validate(call: CallInfo, settings: JsonValue): SettingProblem[] | Promise<SettingProblem[]>;
 }
 
 /**
@@ -296,10 +273,8 @@ export interface PluginHostImports {
 /** What a plugin implements (exports of the world `plugin`); only the base world's exports are required. */
 export interface PluginGuestExports {
   lifecycle: GuestLifecycle;
-  events?: GuestEvents;
   commands?: GuestCommands;
   columns?: GuestColumns;
-  settingsValidation?: GuestSettingsValidation;
   tasks?: GuestTasks;
   vfs?: GuestVfs;
   operations?: GuestOperations;

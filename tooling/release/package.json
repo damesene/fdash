@@ -5,6 +5,13 @@
   "private": true,
   "description": "Release tooling: checks a release tag against the version and writes the draft release notes (docs/releasing.md).",
   "type": "module",
+  "exports": {
+    ".": {
+      "@fdash-app/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "devDependencies": {
     "@fdash-app/contracts": "workspace:*"
   }

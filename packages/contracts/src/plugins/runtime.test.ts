@@ -53,7 +53,7 @@ describe("plugin runtime JSON form", () => {
 });
 
 describe("plugin runtime methods", () => {
-  it("cover brief 8: activation, commands, tasks, VFS providers, operations, KV, events, logging", () => {
+  it("cover brief 8: activation, commands, tasks, VFS providers, operations, KV, logging", () => {
     expect(Object.keys(rt.GUEST_METHODS)).toEqual(
       expect.arrayContaining(["lifecycle.hello", "lifecycle.activate", "commands.invoke", "columns.compute"]),
     );
@@ -97,7 +97,6 @@ describe("plugin runtime methods", () => {
   it("make one-way functions notifications and `_` a null result", () => {
     expect(rt.HOST_METHODS["log.write"].resultSchema).toBeNull();
     expect(rt.HOST_METHODS["job.progress"].resultSchema).toBeNull();
-    expect(rt.GUEST_METHODS["events.deliver"].resultSchema).toBeNull();
     expect(rt.GUEST_METHODS["vfs.close"].resultSchema.parse(null)).toBeNull();
     expect(rt.HOST_METHODS["kv.get"].resultSchema.parse(null)).toBeNull();
   });

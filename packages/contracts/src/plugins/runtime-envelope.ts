@@ -12,7 +12,7 @@ import { z } from "zod";
  * - request `{ jsonrpc, id, method, params }`; response `{ jsonrpc, id, result }` (`null` for
  *   `result<_, plugin-error>`) or `{ jsonrpc, id, error }`;
  * - notification `{ jsonrpc, method, params }`: a WIT function without a result (`log.write`,
- *   `job.progress`, `events.deliver`) or one of the transport notifications below.
+ *   `job.progress`) or one of the transport notifications below.
  *
  * Ids are numbers chosen by the sender, unique among its requests in flight; the id of a request
  * from the host is the `call-id` the plugin passes to host functions acting for that call.

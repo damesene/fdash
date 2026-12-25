@@ -20,7 +20,7 @@ use fdash_contracts::plugin_runtime::{
     CallInfo, ErrorCode, HostHello, LifecycleHelloParams, PluginError, RunContext,
 };
 use fdash_domain::{DomainError, DomainErrorCode, UserId, UserIdentity};
-use fdash_json::WireText;
+use fdash_json::{JsonObject, WireText};
 use tokio::sync::watch;
 use tokio::time::timeout;
 
@@ -39,6 +39,8 @@ pub enum PluginProcessEvent {
     Log {
         level: LogLevel,
         message: WireText,
+        /// What the log has of the plugin's own fields, under names that fdash uses for nothing else.
+        fields: JsonObject,
     },
     /// Comes once, last.
     Exited(PluginHostExitReason),

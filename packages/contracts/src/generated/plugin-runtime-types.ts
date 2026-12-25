@@ -250,13 +250,12 @@ export interface HttpHeader {
   value: string;
 }
 
-export type HttpBody = { tag: "text"; val: string } | { tag: "stream"; val: StreamId };
-
 export interface HttpRequest {
   method: string;
   url: string;
   headers: HttpHeader[];
-  body?: HttpBody | undefined;
+  /** Always text. */
+  body?: string | undefined;
   timeoutMs?: number | undefined;
 }
 
@@ -299,12 +298,6 @@ export interface HelloReply {
 export interface Activation {
   /** The activation event that started the plugin (`onCommand:<id>`, `onColumn:<id>`, ...). */
   event: string;
-}
-
-export interface HostEvent {
-  /** `settings.changed` in this version; unknown names are ignored. */
-  name: string;
-  payload?: JsonValue | undefined;
 }
 
 export interface CommandRequest {
@@ -361,11 +354,6 @@ export interface ColumnEntry {
   kind: EntryKind;
   size?: number | undefined;
   mtimeMs?: TimeMs | undefined;
-}
-
-export interface SettingProblem {
-  key: string;
-  message: string;
 }
 
 export interface TaskRequest {

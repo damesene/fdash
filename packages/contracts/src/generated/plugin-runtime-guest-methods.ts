@@ -11,7 +11,6 @@ import {
   CommandRequestSchema,
   EntrySchema,
   HelloReplySchema,
-  HostEventSchema,
   HostHelloSchema,
   JsonValueSchema,
   ListingSchema,
@@ -22,7 +21,6 @@ import {
   PathSegmentSchema,
   RenditionRequestSchema,
   RenditionSchema,
-  SettingProblemSchema,
   StreamIdSchema,
   TaskRequestSchema,
   TaskResultSchema,
@@ -47,11 +45,6 @@ export const LifecycleDeactivateParamsSchema = z.object({});
 /** Result of `lifecycle.deactivate` when it succeeds. */
 export const LifecycleDeactivateResultSchema = z.null();
 
-/** Named parameters of `events.deliver`. */
-export const EventsDeliverParamsSchema = z.object({
-  event: HostEventSchema,
-});
-
 /** Named parameters of `commands.invoke`. */
 export const CommandsInvokeParamsSchema = z.object({
   call: CallInfoSchema,
@@ -68,14 +61,6 @@ export const ColumnsComputeParamsSchema = z.object({
 });
 /** Result of `columns.compute` when it succeeds. */
 export const ColumnsComputeResultSchema = z.array(JsonValueSchema);
-
-/** Named parameters of `settings-validation.validate`. */
-export const SettingsValidationValidateParamsSchema = z.object({
-  call: CallInfoSchema,
-  settings: JsonValueSchema,
-});
-/** Result of `settings-validation.validate` when it succeeds. */
-export const SettingsValidationValidateResultSchema = z.array(SettingProblemSchema);
 
 /** Named parameters of `tasks.run`. */
 export const TasksRunParamsSchema = z.object({
@@ -172,14 +157,6 @@ export const GUEST_METHODS = {
     paramsSchema: LifecycleDeactivateParamsSchema,
     resultSchema: LifecycleDeactivateResultSchema,
   },
-  /** One-way. */
-  "events.deliver": {
-    interface: "events",
-    func: "deliver",
-    params: ["event"],
-    paramsSchema: EventsDeliverParamsSchema,
-    resultSchema: null,
-  },
   "commands.invoke": {
     interface: "commands",
     func: "invoke",
@@ -194,14 +171,6 @@ export const GUEST_METHODS = {
     params: ["call", "columnId", "entries"],
     paramsSchema: ColumnsComputeParamsSchema,
     resultSchema: ColumnsComputeResultSchema,
-  },
-  /** An empty list accepts the settings. */
-  "settingsValidation.validate": {
-    interface: "settingsValidation",
-    func: "validate",
-    params: ["call", "settings"],
-    paramsSchema: SettingsValidationValidateParamsSchema,
-    resultSchema: SettingsValidationValidateResultSchema,
   },
   "tasks.run": {
     interface: "tasks",

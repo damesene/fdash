@@ -446,23 +446,6 @@ pub static HELLO_REPLY_SCHEMA: Schema = Schema::Object { others: OtherFields::Dr
     Field { name: "uses", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } },
 ] };
 
-/// `HostEventSchema`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct HostEvent {
-    pub name: WireText,
-    pub payload: Option<JsonValue>,
-}
-
-wire_object!(HostEvent = HOST_EVENT_SCHEMA, [], {
-    required name "name",
-    optional payload "payload",
-});
-
-pub static HOST_EVENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "name", required: true, schema: &Schema::Text { format: None, checks: &[] } },
-    Field { name: "payload", required: false, schema: &JSON_VALUE_SCHEMA },
-] };
-
 /// `HostHelloSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostHello {
@@ -489,48 +472,6 @@ pub static HOST_HELLO_SCHEMA: Schema = Schema::Object { others: OtherFields::Dro
     Field { name: "pluginId", required: true, schema: &Schema::Text { format: None, checks: &[] } },
 ] };
 
-/// `HttpBodySchema`.
-#[derive(Debug, Clone, PartialEq)]
-pub enum HttpBody {
-    Text(HttpBodyText),
-    Stream(HttpBodyStream),
-}
-
-wire_tagged!(HttpBody = HTTP_BODY_SCHEMA, "tag", [], [Text: [Literal::Text("text")], Stream: [Literal::Text("stream")]]);
-
-pub static HTTP_BODY_SCHEMA: Schema = Schema::Tagged { tag: "tag", options: &[
-    TaggedOption { values: &[Literal::Text("text")], schema: &HTTP_BODY_TEXT_SCHEMA },
-    TaggedOption { values: &[Literal::Text("stream")], schema: &HTTP_BODY_STREAM_SCHEMA },
-] };
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct HttpBodyText {
-    pub val: WireText,
-}
-
-wire_object!(HttpBodyText = HTTP_BODY_TEXT_SCHEMA, ["tag" = Literal::Text("text")], {
-    required val "val",
-});
-
-pub static HTTP_BODY_TEXT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "tag", required: true, schema: &Schema::Values(&[Literal::Text("text")]) },
-    Field { name: "val", required: true, schema: &Schema::Text { format: None, checks: &[] } },
-] };
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct HttpBodyStream {
-    pub val: plugin_runtime_host_methods::FilesReadResult,
-}
-
-wire_object!(HttpBodyStream = HTTP_BODY_STREAM_SCHEMA, ["tag" = Literal::Text("stream")], {
-    required val "val",
-});
-
-pub static HTTP_BODY_STREAM_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "tag", required: true, schema: &Schema::Values(&[Literal::Text("stream")]) },
-    Field { name: "val", required: true, schema: &plugin_runtime_host_methods::FILES_READ_RESULT_SCHEMA },
-] };
-
 /// `HttpHeaderSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HttpHeader {
@@ -554,7 +495,7 @@ pub struct HttpRequest {
     pub method: WireText,
     pub url: WireText,
     pub headers: Vec<HttpHeader>,
-    pub body: Option<HttpBody>,
+    pub body: Option<WireText>,
     pub timeout_ms: Option<u64>,
 }
 
@@ -570,7 +511,7 @@ pub static HTTP_REQUEST_SCHEMA: Schema = Schema::Object { others: OtherFields::D
     Field { name: "method", required: true, schema: &Schema::Text { format: None, checks: &[] } },
     Field { name: "url", required: true, schema: &Schema::Text { format: None, checks: &[] } },
     Field { name: "headers", required: true, schema: &Schema::List { item: &HTTP_HEADER_SCHEMA, checks: &[] } },
-    Field { name: "body", required: false, schema: &HTTP_BODY_SCHEMA },
+    Field { name: "body", required: false, schema: &Schema::Text { format: None, checks: &[] } },
     Field { name: "timeoutMs", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }, NumberCheck { bound: Bound::Max, limit: 4_294_967_295.0, inclusive: true }] } },
 ] };
 
@@ -1223,23 +1164,6 @@ RunContext = RUN_CONTEXT_SCHEMA {
 });
 
 pub static RUN_CONTEXT_SCHEMA: Schema = Schema::Values(&[Literal::Text("host"), Literal::Text("task"), Literal::Text("sandbox")]);
-
-/// `SettingProblemSchema`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SettingProblem {
-    pub key: WireText,
-    pub message: WireText,
-}
-
-wire_object!(SettingProblem = SETTING_PROBLEM_SCHEMA, [], {
-    required key "key",
-    required message "message",
-});
-
-pub static SETTING_PROBLEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "key", required: true, schema: &Schema::Text { format: None, checks: &[] } },
-    Field { name: "message", required: true, schema: &Schema::Text { format: None, checks: &[] } },
-] };
 
 /// `TargetPathSchema`.
 #[derive(Debug, Clone, PartialEq)]

@@ -7,7 +7,9 @@
 //   and `packages/contracts/src/modules/<name>/` when the module declares per-user data (ADR-0032);
 // - its lines in the registries and module indexes: the import or export of `./<name>/...` and
 //   the registry entry `<name>: ...`;
-// - its end-to-end specs `e2e/*-<name>.spec.ts` and page objects `e2e/pages/<name>-*.ts`.
+// - what is generated for Rust from the contracts of such a module (`pnpm gen:rust-contracts`; the Rust workspace itself
+//   is not built);
+// - its end-to-end specs `e2e/*-<name>.spec.ts`, those of the desktop app in `e2e/electron/`, and page objects `e2e/pages/<name>-*.ts`.
 //
 // The copy shares the installed packages (`node_modules`) with the repository and is deleted at
 // the end. Exit code 0: the app type-checks and its tests pass without the module.
@@ -129,8 +131,10 @@ function removeModule() {
     writeFileSync(join(copy, file), kept.join("\n"));
     removed.push(`${lines.length - kept.length} line(s) of ${file}`);
   }
+  const isSpec = (file) => file.endsWith(`-${name}.spec.ts`);
   for (const [dir, matches] of [
-    ["e2e", (file) => file.endsWith(`-${name}.spec.ts`)],
+    ["e2e", isSpec],
+    ["e2e/electron", isSpec],
     ["e2e/pages", (file) => file.startsWith(`${name}-`)],
   ]) {
     for (const file of readdirSync(join(copy, dir)).filter(matches)) {
@@ -145,8 +149,12 @@ copyTree();
 const removed = removeModule();
 console.log(`Removed the module "${name}" in ${copy}:\n  ${removed.join("\n  ")}`);
 const [pnpm, ...pnpmArgs] = pnpmCommand();
+// Without the data of a module the HTTP API is another one, whose version rises when the module really goes (ADR-0048).
+// Deleted in the copy: `--exclude` of the command line does not reach Vitest's projects.
+rmSync(join(copy, "tooling/api-guard/src/fingerprints.test.ts"));
 const steps = [
   [pnpm, [...pnpmArgs, "exec", "tsc", "-b"]],
+  [pnpm, [...pnpmArgs, "run", "gen:rust-contracts"]],
   [pnpm, [...pnpmArgs, "exec", "depcruise", "apps", "packages", "--config", "dependency-cruiser.config.mjs"]],
   [pnpm, [...pnpmArgs, "exec", "vitest", "run", "--project", "unit", "--project", "web"]],
 ];

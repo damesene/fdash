@@ -14,6 +14,7 @@ import {
   type FrameTask,
   frameJob,
   frameRendition,
+  pageSettings,
 } from "@fdash-app/web-core";
 
 /**
@@ -137,7 +138,7 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
     // The plugins page's values: secrets never leave the core, so a page cannot get one.
     settings: async () => {
       const read = await client.getPluginSettings({ params: { id: pluginId } });
-      return read.ok ? { ok: true, value: read.value.values } : answer(read);
+      return read.ok ? { ok: true, value: pageSettings(read.value) } : answer(read);
     },
     rendition: async (path, edge, facts) => {
       const item = { path, rendition: true, ...(facts === true ? { facts } : {}) };

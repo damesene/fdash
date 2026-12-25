@@ -76,7 +76,10 @@ publish.
 2. Update the README where it describes the state of the project (it becomes the Docker Hub
    overview).
 3. Set `version` in the root `package.json` (for example `0.9.0`, or `0.9.1-rc.1` for a
-   pre-release) and commit: `chore: release 0.9.0`.
+   pre-release), run `pnpm api:update --release v0.9.0` and commit: `chore: release 0.9.0`. The command marks the
+   versions of the plugin API and the HTTP API as released, after which their fingerprints never change
+   (docs/testing.md "Fingerprints of the APIs"); the workflow refuses a tag without the mark, and one when a file that
+   an earlier release marked is gone or marked anew. To take a mark back, see "Taking a mark back".
 4. Preview the notes if you like: `pnpm release:notes v0.9.0 --to HEAD`.
 5. Tag and push the tag:
 
@@ -98,6 +101,17 @@ publish.
 8. **Publish** the release. That starts the `publish-image` job: it checks the tag against
    `package.json` again, builds and checks amd64 and arm64 again, publishes them in both registries with the
    tags above and syncs the Docker Hub overview. When one platform fails, no tag appears: run the failed jobs again.
+
+### Taking a mark back
+
+The mark is the promise of a **published** final release. While nothing is published it may go: a release that failed before
+step 8, or a release candidate, which promises nothing. Only when the API has to change once more:
+
+1. In the files of `packages/contracts/api/` that name this tag, write `"released": null` (or revert the commit when it
+   did nothing else). A file that names an earlier release stays as it is.
+2. Change the API, `pnpm api:update`, and mark again with `--release` and the tag of the next try.
+
+After publishing a final release a mark never goes; the check of the next tag finds it out.
 
 ### Building the image by hand
 
@@ -134,7 +148,9 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
 `version` in `apps/desktop/package.json`; it embeds the core of the root `package.json`.
 `pnpm release:check-tag desktop-v<version>` checks a tag against it.
 
-1. Set `version` in `apps/desktop/package.json`, commit, push, wait for CI.
+1. Set `version` in `apps/desktop/package.json`. When a version of the plugin API or the HTTP API is in no release yet, the
+   desktop release is the first with it: run `pnpm api:update --release desktop-v0.1.0`, which writes nothing otherwise.
+   Commit, push, wait for CI.
 2. Tag and push: `git tag desktop-v0.1.0 && git push origin desktop-v0.1.0`.
 3. The workflow's `desktop-build` job checks the tag and builds on two runners, unsigned:
    Linux (AppImage and deb) and Windows (NSIS, **experimental**: for a tag `continue-on-error`,

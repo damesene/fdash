@@ -346,29 +346,6 @@
 ["pluginRuntime.HelloReplySchema",{"apiVersion":"0-","uses":["\ud800a- \"中"]},null,[["requires","Invalid input: expected array, received undefined"]]]
 ["pluginRuntime.HelloReplySchema",{"uses":[],"requires":["Za0/"],"apiVersion":"/aZZ-/"},{"apiVersion":"/aZZ-/","requires":["Za0/"],"uses":[]}]
 ["pluginRuntime.HelloReplySchema",{"apiVersion":-1,"uses":null},null,[["apiVersion","Invalid input: expected string, received number"],["requires","Invalid input: expected array, received undefined"],["uses","Invalid input: expected array, received null"]]]
-["pluginRuntime.HostEventSchema",{"name":"\u0000aé\\中","payload":1.5}]
-["pluginRuntime.HostEventSchema",{"name":-1,"payload":-9007199254740992},null,[["name","Invalid input: expected string, received number"]]]
-["pluginRuntime.HostEventSchema",{"7":true,"payload":1e+300,"name":"0"},{"name":"0","payload":1e+300}]
-["pluginRuntime.HostEventSchema",{},null,[["name","Invalid input: expected string, received undefined"]]]
-["pluginRuntime.HostEventSchema",{"name":"///Z"}]
-["pluginRuntime.HostEventSchema",{"name":""}]
-["pluginRuntime.HostEventSchema",{"name":"a"}]
-["pluginRuntime.HostEventSchema",{"name":"/Z0Z0"}]
-["pluginRuntime.HostEventSchema",{"name":"","payload":0}]
-["pluginRuntime.HostEventSchema",{"name":"-","payload":"\udc80"}]
-["pluginRuntime.HostEventSchema",{"name":"é/"}]
-["pluginRuntime.HostEventSchema",{"name":"0","payload":{"x":1}}]
-["pluginRuntime.HostEventSchema",{"name":"a-a /a"}]
-["pluginRuntime.HostEventSchema",{"name":"/-ZZ"}]
-["pluginRuntime.HostEventSchema",9007199254740992,null,[["","Invalid input: expected object, received number"]]]
-["pluginRuntime.HostEventSchema",{"name":"\udcff"}]
-["pluginRuntime.HostEventSchema",{"name":"/-Za"}]
-["pluginRuntime.HostEventSchema",{"name":"\ud800 a"}]
-["pluginRuntime.HostEventSchema",{"payload":9007199254740992},null,[["name","Invalid input: expected string, received undefined"]]]
-["pluginRuntime.HostEventSchema",{"name":" ","payload":true}]
-["pluginRuntime.HostEventSchema",{"name":"é\u0000","payload":true}]
-["pluginRuntime.HostEventSchema",{"payload":null},null,[["name","Invalid input: expected string, received undefined"]]]
-["pluginRuntime.HostEventSchema",{"name":"/ ","é\ud800":false},{"name":"/ "}]
 ["pluginRuntime.HostHelloSchema",{"pluginId":" /a--0","context":"host","capabilities":["Za/aZZ"],"apiVersions":["aaZ-0-"],"hostVersion":""},{"hostVersion":"","apiVersions":["aaZ-0-"],"capabilities":["Za/aZZ"],"context":"host","pluginId":" /a--0"}]
 ["pluginRuntime.HostHelloSchema",{"hostVersion":"﻿中\"𐂀\udc80","apiVersions":["中","﻿ \u0000\u0000","Z"],"capabilities":[],"context":"host","pluginId":"Za ","é\ud800":"😀"},{"hostVersion":"﻿中\"𐂀\udc80","apiVersions":["中","﻿ \u0000\u0000","Z"],"capabilities":[],"context":"host","pluginId":"Za "}]
 ["pluginRuntime.HostHelloSchema",{"hostVersion":"  ","context":"host","pluginId":" aZ"},null,[["apiVersions","Invalid input: expected array, received undefined"],["capabilities","Invalid input: expected array, received undefined"]]]
@@ -393,30 +370,6 @@
 ["pluginRuntime.HostHelloSchema",{"hostVersion":"\n\"","context":"host","pluginId":"Z"},null,[["apiVersions","Invalid input: expected array, received undefined"],["capabilities","Invalid input: expected array, received undefined"]]]
 ["pluginRuntime.HostHelloSchema",{"hostVersion":" /aa0","apiVersions":["é00"],"capabilities":["- ","Z中é\ud800\"","a/a"],"context":false,"pluginId":"\" "},null,[["context","Invalid option: expected one of \"host\"|\"task\"|\"sandbox\""]]]
 ["pluginRuntime.HostHelloSchema",{"hostVersion":-1,"apiVersions":[],"capabilities":["\n\\\udcff"],"context":0,"pluginId":"Z﻿","other":1.5,"another":1},null,[["hostVersion","Invalid input: expected string, received number"],["context","Invalid option: expected one of \"host\"|\"task\"|\"sandbox\""]]]
-["pluginRuntime.HttpBodySchema",{"tag":"text","val":" 0/Z0"}]
-["pluginRuntime.HttpBodySchema",{"tag":"text","val":"","another":1},{"tag":"text","val":""}]
-["pluginRuntime.HttpBodySchema",{"tag":"stream","val":1594172594}]
-["pluginRuntime.HttpBodySchema",{},null,[["tag","Invalid discriminator value. Expected 'text' | 'stream'"]]]
-["pluginRuntime.HttpBodySchema",{"val":"aa0 Z","tag":"text"},{"tag":"text","val":"aa0 Z"}]
-["pluginRuntime.HttpBodySchema",{"tag":"text","val":" "}]
-["pluginRuntime.HttpBodySchema",{"val":" 0","tag":"text"},{"tag":"text","val":" 0"}]
-["pluginRuntime.HttpBodySchema",{"tag":"stream","val":2266912862}]
-["pluginRuntime.HttpBodySchema",{"val":"","tag":"text"},{"tag":"text","val":""}]
-["pluginRuntime.HttpBodySchema",{"x":1},null,[["tag","Invalid discriminator value. Expected 'text' | 'stream'"]]]
-["pluginRuntime.HttpBodySchema",{"tag":"text","val":""}]
-["pluginRuntime.HttpBodySchema",{"val":"","another":1},null,[["tag","Invalid discriminator value. Expected 'text' | 'stream'"]]]
-["pluginRuntime.HttpBodySchema",{"tag":"stream","val":1026974197}]
-["pluginRuntime.HttpBodySchema",{"val":""},null,[["tag","Invalid discriminator value. Expected 'text' | 'stream'"]]]
-["pluginRuntime.HttpBodySchema",0,null,[["","Invalid input: expected object, received number"]]]
-["pluginRuntime.HttpBodySchema",{"val":3486003913,"tag":[null]},null,[["tag","Invalid discriminator value. Expected 'text' | 'stream'"]]]
-["pluginRuntime.HttpBodySchema",{"tag":"stream","val":2535092723}]
-["pluginRuntime.HttpBodySchema",{"val":2522809511,"tag":"stream"},{"tag":"stream","val":2522809511}]
-["pluginRuntime.HttpBodySchema",{"tag":"stream","val":1503716979}]
-["pluginRuntime.HttpBodySchema",{"val":2250453204,"tag":"stream"},{"tag":"stream","val":2250453204}]
-["pluginRuntime.HttpBodySchema",{"tag":"stream","val":2014032006}]
-["pluginRuntime.HttpBodySchema",{"tag":"stream","val":1487159979,"another":1},{"tag":"stream","val":1487159979}]
-["pluginRuntime.HttpBodySchema",{"tag":"stream","val":{}},null,[["val","Invalid input: expected number, received object"]]]
-["pluginRuntime.HttpBodySchema",9007199254740992,null,[["","Invalid input: expected object, received number"]]]
 ["pluginRuntime.HttpHeaderSchema",{"value":"-0","name":""},{"name":"","value":"-0"}]
 ["pluginRuntime.HttpHeaderSchema",{"name":"aé😀\udcff\udcff ","value":"-/Z"}]
 ["pluginRuntime.HttpHeaderSchema",{"name":"😀\n\\\ud800","value":"é","é\ud800":"😀"},{"name":"😀\n\\\ud800","value":"é"}]
@@ -441,30 +394,30 @@
 ["pluginRuntime.HttpHeaderSchema",{"value":"-aa-a","name":"\u0000"},{"name":"\u0000","value":"-aa-a"}]
 ["pluginRuntime.HttpHeaderSchema",{"value":"ZZ","name":"é\ud800"},{"name":"é\ud800","value":"ZZ"}]
 ["pluginRuntime.HttpHeaderSchema",{"other":null,"value":"aZZ","name":"Z/ZZ/"},{"name":"Z/ZZ/","value":"aZZ"}]
-["pluginRuntime.HttpRequestSchema",{"method":"﻿\udcff中😀0\n","url":"\n﻿\udc80a","headers":[],"body":{"tag":"stream","val":1879834335}}]
-["pluginRuntime.HttpRequestSchema",{"body":{"tag":"stream","val":3739191698},"headers":[{"value":"é0\n\nZ","name":"0a"},{"name":false,"value":""},{"name":"\udc80-éZ-é"}],"url":" \u0000\udc80/﻿","method":"😀\udcff"},null,[["headers.1.name","Invalid input: expected string, received boolean"],["headers.2.value","Invalid input: expected string, received undefined"]]]
-["pluginRuntime.HttpRequestSchema",{"method":"","url":"","headers":[{"name":"\u0000Z","value":"\""}],"body":{"tag":"stream","val":4139273866}}]
-["pluginRuntime.HttpRequestSchema",{"method":"\ud800Z \n\udc80\u0000","url":" 0Z","headers":[{"name":0,"value":true},{"name":null}],"body":{"7":"7","tag":"text","val":"-","another":1},"timeoutMs":3894558819},null,[["headers.0.name","Invalid input: expected string, received number"],["headers.0.value","Invalid input: expected string, received boolean"],["headers.1.name","Invalid input: expected string, received null"],["headers.1.value","Invalid input: expected string, received undefined"]]]
-["pluginRuntime.HttpRequestSchema",{"method":"/-","url":"Z/aa/ ","headers":[{"name":"","value":"-"},{"name":"","value":"-0"}],"body":{"val":44741205,"tag":"stream"},"timeoutMs":1715132083},{"method":"/-","url":"Z/aa/ ","headers":[{"name":"","value":"-"},{"name":"","value":"-0"}],"body":{"tag":"stream","val":44741205},"timeoutMs":1715132083}]
-["pluginRuntime.HttpRequestSchema",{"timeoutMs":604423579,"headers":[{"name":"é\" 0中","value":"-0"}],"url":" ﻿ \\﻿","method":""},{"method":"","url":" ﻿ \\﻿","headers":[{"name":"é\" 0中","value":"-0"}],"timeoutMs":604423579}]
-["pluginRuntime.HttpRequestSchema",{"method":"/0a0","url":"","headers":["","\udc80",{"value":"-a  ","é\ud800":[null]}],"body":{"tag":"text","val":"aZ0/a0"},"timeoutMs":2345172686},null,[["headers.0","Invalid input: expected object, received string"],["headers.1","Invalid input: expected object, received string"],["headers.2.name","Invalid input: expected string, received undefined"]]]
-["pluginRuntime.HttpRequestSchema",{"method":"-﻿\n","url":"\"a\"\\ ","headers":[{"value":"-Z","name":"-- / Z"}],"body":{"x-other":null,"val":980733460,"tag":"stream"},"timeoutMs":4294967295.5},null,[["timeoutMs","Invalid input: expected int, received number"]]]
-["pluginRuntime.HttpRequestSchema",{"method":"0Z00 ","url":" éZ中😀\n","headers":[{"name":"Zaa","value":"  "}],"timeoutMs":1769275507}]
-["pluginRuntime.HttpRequestSchema",{"method":"  Z -","url":"\n😀Z\u0000 \udc80","headers":[],"another":1},{"method":"  Z -","url":"\n😀Z\u0000 \udc80","headers":[]}]
-["pluginRuntime.HttpRequestSchema",{"method":" ","url":"/-","headers":[{"name":"aa/-","value":" a﻿"},"\udc80"],"body":{"val":"﻿a","tag":"text"}},null,[["headers.1","Invalid input: expected object, received string"]]]
-["pluginRuntime.HttpRequestSchema",{"method":"/Z 0aa","url":"a-a Z","body":{"val":"\udc80","tag":"stream"},"timeoutMs":4010868251},null,[["headers","Invalid input: expected array, received undefined"],["body.val","Invalid input: expected number, received string"]]]
-["pluginRuntime.HttpRequestSchema",{"method":" -/a0a","url":"","headers":[{"name":"\u0000","value":"/\udc80\udcff😀\""},{"name":"-00a-0","value":"\ud800aa\n\udc80😀"},{"name":"/ ","value":"\udc80 /"}],"body":{"val":"Z- ","tag":"text"},"timeoutMs":3268574648},{"method":" -/a0a","url":"","headers":[{"name":"\u0000","value":"/\udc80\udcff😀\""},{"name":"-00a-0","value":"\ud800aa\n\udc80😀"},{"name":"/ ","value":"\udc80 /"}],"body":{"tag":"text","val":"Z- "},"timeoutMs":3268574648}]
-["pluginRuntime.HttpRequestSchema",{"method":"a-é","url":"\udcff\\\\\n\u0000","headers":[{"value":"\u0000\udc80","name":"aa /Z"}],"body":{"val":"/","tag":"text"},"timeoutMs":4294967295},{"method":"a-é","url":"\udcff\\\\\n\u0000","headers":[{"name":"aa /Z","value":"\u0000\udc80"}],"body":{"tag":"text","val":"/"},"timeoutMs":4294967295}]
-["pluginRuntime.HttpRequestSchema",{"method":"ZZ0a ","url":"Z0/a","headers":[{"value":"-😀ééé/","name":"éa"}],"body":{"x":1},"é\ud800":true,"another":1},null,[["body.tag","Invalid discriminator value. Expected 'text' | 'stream'"]]]
-["pluginRuntime.HttpRequestSchema",{"method":" \udc80\"\u0000\\","url":"00","headers":[{"name":"\udc80","another":1},{"x":1}],"body":{"tag":"text"}},null,[["headers.0.value","Invalid input: expected string, received undefined"],["headers.1.name","Invalid input: expected string, received undefined"],["headers.1.value","Invalid input: expected string, received undefined"],["body.val","Invalid input: expected string, received undefined"]]]
-["pluginRuntime.HttpRequestSchema",{"method":"","url":"\ud800/Z Z","headers":[{"name":"// ","value":"-/Z/a"},{"name":"/ 0","value":""},{"value":"a //a","name":"\n//😀aZ"}]},{"method":"","url":"\ud800/Z Z","headers":[{"name":"// ","value":"-/Z/a"},{"name":"/ 0","value":""},{"name":"\n//😀aZ","value":"a //a"}]}]
-["pluginRuntime.HttpRequestSchema",{"method":" 0/-aa","url":"Z","headers":[{"name":"--a//","value":"/Z aZ"},{"name":"\udcff\udc80Z","value":" "}]}]
-["pluginRuntime.HttpRequestSchema",{"method":"/","url":"0//","headers":9007199254740992,"timeoutMs":327602902},null,[["headers","Invalid input: expected array, received number"]]]
-["pluginRuntime.HttpRequestSchema",{"method":"\u0000","url":" Z","headers":[{"name":"--Z","value":{"x":1},"another":1},-9007199254740992]},null,[["headers.0.value","Invalid input: expected string, received object"],["headers.1","Invalid input: expected object, received number"]]]
-["pluginRuntime.HttpRequestSchema",{"body":{"val":"﻿\udc80","tag":"text"},"headers":[{"name":"","value":"/0Z   "}],"url":"Z ZZ","method":""},{"method":"","url":"Z ZZ","headers":[{"name":"","value":"/0Z   "}],"body":{"tag":"text","val":"﻿\udc80"}}]
-["pluginRuntime.HttpRequestSchema",{"method":"/0 -","url":"/ \udc80","headers":[{"name":"-\u0000\\\n \u0000","value":"\"a😀\né"}],"body":{"tag":"text","val":""},"timeoutMs":3840968558,"é\ud800":-1},{"method":"/0 -","url":"/ \udc80","headers":[{"name":"-\u0000\\\n \u0000","value":"\"a😀\né"}],"body":{"tag":"text","val":""},"timeoutMs":3840968558}]
-["pluginRuntime.HttpRequestSchema",{"method":"😀","url":"0","headers":[{"another":1,"value":"a","name":"é"},{"name":"0","value":false},{"value":"\\😀é","name":"\u0000\""}],"body":{"tag":"stream","val":3294010695},"timeoutMs":2821887348,"other":0},null,[["headers.1.value","Invalid input: expected string, received boolean"]]]
-["pluginRuntime.HttpRequestSchema",{"7":1e+300,"method":"0-\\\udc80","url":"a/","headers":[{"value":"-0a","name":"Z/0--a"},{"name":"a","value":"//","another":1},-1],"another":1},null,[["headers.2","Invalid input: expected object, received number"]]]
+["pluginRuntime.HttpRequestSchema",{"timeoutMs":778666117,"body":"\"0","headers":[],"url":"\n﻿\udc80a","method":"﻿\udcff中😀0\n"},{"method":"﻿\udcff中😀0\n","url":"\n﻿\udc80a","headers":[],"body":"\"0","timeoutMs":778666117}]
+["pluginRuntime.HttpRequestSchema",{"method":"","url":"/","headers":[{"name":"/","value":"/ -"},{"name":"😀","value":""},{"value":"\\\\ \udc80\udc80","name":"a 0a"}],"body":"a","timeoutMs":4294967295},{"method":"","url":"/","headers":[{"name":"/","value":"/ -"},{"name":"😀","value":""},{"name":"a 0a","value":"\\\\ \udc80\udc80"}],"body":"a","timeoutMs":4294967295}]
+["pluginRuntime.HttpRequestSchema",{"method":"","url":"00Z- a","headers":[],"timeoutMs":465133960}]
+["pluginRuntime.HttpRequestSchema",{"timeoutMs":858795857,"body":" 0Z","headers":[{"name":"😀\u0000--","value":0},{"name":-1,"value":"-/-/","other":-9007199254740992}],"url":"","method":"\\"},null,[["headers.0.value","Invalid input: expected string, received number"],["headers.1.name","Invalid input: expected string, received number"]]]
+["pluginRuntime.HttpRequestSchema",{"headers":[{"name":"0 Z-Z","value":"Z/00"},{"name":"/-","value":"Z/aa/ "}],"url":"﻿Za0中 ","method":""},{"method":"","url":"﻿Za0中 ","headers":[{"name":"0 Z-Z","value":"Z/00"},{"name":"/-","value":"Z/aa/ "}]}]
+["pluginRuntime.HttpRequestSchema",{"body":" ","headers":[{"name":"/ ","value":"/ \\\nZ"},[null],{"value":"a","name":"- "}],"url":" \"\"","method":"-"},null,[["headers.1","Invalid input: expected object, received array"]]]
+["pluginRuntime.HttpRequestSchema",{"method":"","url":"-a /","headers":[],"body":"0a/a a"}]
+["pluginRuntime.HttpRequestSchema",{"7":-1,"method":"\u0000","headers":{},"timeoutMs":4121186015,"another":1},null,[["url","Invalid input: expected string, received undefined"],["headers","Invalid input: expected array, received object"]]]
+["pluginRuntime.HttpRequestSchema",{"body":"/\udcff\\\"\"é","headers":[{"name":"a0a ","value":"/a\"\n"},{"name":"\"é ","value":"-Z 00"},{"name":" \udc80","value":" "}],"url":"","method":"-"},{"method":"-","url":"","headers":[{"name":"a0a ","value":"/a\"\n"},{"name":"\"é ","value":"-Z 00"},{"name":" \udc80","value":" "}],"body":"/\udcff\\\"\"é"}]
+["pluginRuntime.HttpRequestSchema",{"body":"Zaa","headers":[{"value":"00","name":"\"﻿😀\udc80"},{"name":"","value":""}],"url":"Za0a","method":"Z0/"},{"method":"Z0/","url":"Za0a","headers":[{"name":"\"﻿😀\udc80","value":"00"},{"name":"","value":""}],"body":"Zaa"}]
+["pluginRuntime.HttpRequestSchema",{"body":"0","headers":[{"value":"Z\u0000","name":"/ ééZ"}],"url":"0Z","method":""},{"method":"","url":"0Z","headers":[{"name":"/ ééZ","value":"Z\u0000"}],"body":"0"}]
+["pluginRuntime.HttpRequestSchema",{"method":"é","url":"/éé中😀\udcff","body":true},null,[["headers","Invalid input: expected array, received undefined"],["body","Invalid input: expected string, received boolean"]]]
+["pluginRuntime.HttpRequestSchema",{"method":"  -Z","url":" \\\u0000\"\n","headers":[{"name":"0a","value":" ﻿\udcff\n"},{"name":"Z-éa😀 ","value":" 0"}],"body":"","timeoutMs":4294967295}]
+["pluginRuntime.HttpRequestSchema",{"method":"\ud8000","url":"0aa aa","headers":[{"name":"\u0000","value":"/\udc80\udcff😀\""},{"name":"-00a-0","value":"\ud800aa\n\udc80😀"},{"name":"/ "}],"body":" ","timeoutMs":1367526625},null,[["headers.2.value","Invalid input: expected string, received undefined"]]]
+["pluginRuntime.HttpRequestSchema",{"method":"ZZ- -","headers":[{"name":"a-0-"},{"name":"00","value":"\\"}]},null,[["url","Invalid input: expected string, received undefined"],["headers.0.value","Invalid input: expected string, received undefined"]]]
+["pluginRuntime.HttpRequestSchema",{"body":"a/ a","headers":[],"url":"Za/a-0","method":1.5},null,[["method","Invalid input: expected string, received number"]]]
+["pluginRuntime.HttpRequestSchema",{"body":" \udc80\"\u0000\\","headers":[{"name":"","value":"é\\ééa"},{"name":"/Z\ud800 ","value":"a\ud800/a😀Z"}],"url":"ZZ0a ","method":"\udcff"},{"method":"\udcff","url":"ZZ0a ","headers":[{"name":"","value":"é\\ééa"},{"name":"/Z\ud800 ","value":"a\ud800/a😀Z"}],"body":" \udc80\"\u0000\\"}]
+["pluginRuntime.HttpRequestSchema",{"method":" - \"","url":" a/a/ ","headers":[{"name":"","value":"Z/"}]}]
+["pluginRuntime.HttpRequestSchema",{"method":" a","url":"Z  - Z","headers":[],"body":"\udc80/\ud800"}]
+["pluginRuntime.HttpRequestSchema",{"url":"/ 0","headers":[],"timeoutMs":4146608598,"other":true},null,[["method","Invalid input: expected string, received undefined"]]]
+["pluginRuntime.HttpRequestSchema",{"method":"aa0 Z","url":"Zé\na-\"","headers":[{"value":"","name":"\n😀é"},{"name":"Z 0--a","value":""}],"timeoutMs":0},{"method":"aa0 Z","url":"Zé\na-\"","headers":[{"name":"\n😀é","value":""},{"name":"Z 0--a","value":""}],"timeoutMs":0}]
+["pluginRuntime.HttpRequestSchema",{"method":"\udc80Z\ud800﻿ ","url":"-aa-0","headers":[{"name":"é0\u0000\udc80","value":""},{"name":" /Z","value":"\\é Z"},{"name":"--Z","value":"a0/a0a"}],"body":"a"}]
+["pluginRuntime.HttpRequestSchema",{"method":"a","url":"aZ0","headers":[{"name":"😀/﻿é","value":" Z0a"},{"value":"éZ\ud800\\﻿","name":"Za0Z"},{"name":" Z a-0","value":"0"}]},{"method":"a","url":"aZ0","headers":[{"name":"😀/﻿é","value":" Z0a"},{"name":"Za0Z","value":"éZ\ud800\\﻿"},{"name":" Z a-0","value":"0"}]}]
+["pluginRuntime.HttpRequestSchema",{},null,[["method","Invalid input: expected string, received undefined"],["url","Invalid input: expected string, received undefined"],["headers","Invalid input: expected array, received undefined"]]]
 ["pluginRuntime.JsonValueSchema",[]]
 ["pluginRuntime.JsonValueSchema",true]
 ["pluginRuntime.JsonValueSchema","7"]
@@ -1026,29 +979,6 @@
 ["pluginRuntime.RunContextSchema","sandbox"]
 ["pluginRuntime.RunContextSchema",9007199254740992,null,[["","Invalid option: expected one of \"host\"|\"task\"|\"sandbox\""]]]
 ["pluginRuntime.RunContextSchema",null,null,[["","Invalid option: expected one of \"host\"|\"task\"|\"sandbox\""]]]
-["pluginRuntime.SettingProblemSchema",{"key":"\udcff中😀中\udcff/","message":"-0 😀"}]
-["pluginRuntime.SettingProblemSchema",{"key":"0aZ -a","message":"Z"}]
-["pluginRuntime.SettingProblemSchema",{"key":"\ud800中a\u0000","message":""}]
-["pluginRuntime.SettingProblemSchema",[],null,[["","Invalid input: expected object, received array"]]]
-["pluginRuntime.SettingProblemSchema",{"key":"\ud800\" ","message":""}]
-["pluginRuntime.SettingProblemSchema",{"key":"  -0-/","message":"Z"}]
-["pluginRuntime.SettingProblemSchema",{"key":"a","message":" \"\n "}]
-["pluginRuntime.SettingProblemSchema",{"message":""},null,[["key","Invalid input: expected string, received undefined"]]]
-["pluginRuntime.SettingProblemSchema",{"key":"0a","message":"/Z"}]
-["pluginRuntime.SettingProblemSchema",{"message":"a","key":"Z0"},{"key":"Z0","message":"a"}]
-["pluginRuntime.SettingProblemSchema",{"message":"a","key":"///"},{"key":"///","message":"a"}]
-["pluginRuntime.SettingProblemSchema",{"x":1},null,[["key","Invalid input: expected string, received undefined"],["message","Invalid input: expected string, received undefined"]]]
-["pluginRuntime.SettingProblemSchema",{"key":"a","message":" 0/0Z"}]
-["pluginRuntime.SettingProblemSchema",{"message":"😀-\udcff中","key":" 0a00Z"},{"key":" 0a00Z","message":"😀-\udcff中"}]
-["pluginRuntime.SettingProblemSchema",{"key":"Zaa0","message":"é\udcff 0😀"}]
-["pluginRuntime.SettingProblemSchema",{"key":"éZ﻿ ","message":"0aa"}]
-["pluginRuntime.SettingProblemSchema",{"message":"\\/","key":"﻿﻿a\ud800中"},{"key":"﻿﻿a\ud800中","message":"\\/"}]
-["pluginRuntime.SettingProblemSchema",{"message":"","key":"Z\udc80é é"},{"key":"Z\udc80é é","message":""}]
-["pluginRuntime.SettingProblemSchema",{"message":" Z-0","key":"Z00-Z"},{"key":"Z00-Z","message":" Z-0"}]
-["pluginRuntime.SettingProblemSchema",{"key":"-","message":""}]
-["pluginRuntime.SettingProblemSchema",{"key":" ","message":" 0/a/"}]
-["pluginRuntime.SettingProblemSchema",{"message":" ","key":"-a0/a"},{"key":"-a0/a","message":" "}]
-["pluginRuntime.SettingProblemSchema",{"key":"\u00000","message":{"x":1}},null,[["message","Invalid input: expected string, received object"]]]
 ["pluginRuntime.TargetPathSchema",{"segments":[{"val":"﻿ aa","tag":"bytes"},{"tag":"bytes","val":"\ud800😀-\"\udcff\udc80"}]},{"segments":[{"tag":"bytes","val":"﻿ aa"},{"tag":"bytes","val":"\ud800😀-\"\udcff\udc80"}]}]
 ["pluginRuntime.TargetPathSchema",{"segments":[{"val":"Za--","tag":"bytes"},{"val":"é 中0😀","tag":"text"},{"val":"ZZZ/Z","tag":"bytes"}]},{"segments":[{"tag":"bytes","val":"Za--"},{"tag":"text","val":"é 中0😀"},{"tag":"bytes","val":"ZZZ/Z"}]}]
 ["pluginRuntime.TargetPathSchema",{"segments":[{"val":"-"},0,{"tag":"bytes","val":"aa0"}]},null,[["segments.0.tag","Invalid discriminator value. Expected 'text' | 'bytes'"],["segments.1","Invalid input: expected object, received number"]]]

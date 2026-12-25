@@ -53,7 +53,6 @@ export function connect(view: FrameWindow): Promise<FramePage> {
   const post = (message: FrameToHost) =>
     (view.parent as { postMessage(message: unknown, target: string): void }).postMessage(message, "*");
   const pending = new Map<number, Pending>();
-  const fileListeners: ((file: FrameFile) => void)[] = [];
   const dropListeners: ((files: readonly HandedFile[]) => void)[] = [];
   /** Dropped before the page listens. */
   let dropped: readonly HandedFile[] = [];
@@ -101,10 +100,6 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         case "job.changed":
           jobs.changed(message.job);
           return;
-        case "file.show":
-          shows?.(message.file.path);
-          for (const listener of fileListeners) listener(message.file);
-          return;
         case "files.dropped":
           if (dropListeners.length === 0) dropped = [...dropped, ...message.files];
           for (const listener of dropListeners) listener(message.files);
@@ -132,8 +127,6 @@ export function connect(view: FrameWindow): Promise<FramePage> {
           call?.reject(new FrameCallError(message.error));
           return;
         }
-        case "event":
-          return;
       }
     });
     view.addEventListener(
@@ -276,7 +269,6 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       },
       kv: pageStore(call, offered),
       onJob: (listener) => jobs.listen(listener),
-      onFile: (listener) => fileListeners.push(listener),
       onFilesDropped: (listener) => {
         dropListeners.push(listener);
         const waiting = dropped;

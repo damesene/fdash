@@ -16,8 +16,10 @@ impl Hosts {
                 plugin_id,
                 level,
                 message,
+                fields,
             } => {
-                let fields = [("pluginId", plugin_id.into())].into_iter().collect();
+                let own = ("pluginId".into(), plugin_id.into());
+                let fields = fields.into_iter().chain([own]).collect();
                 logger.log(level, &message.to_string_lossy(), fields);
                 return;
             }

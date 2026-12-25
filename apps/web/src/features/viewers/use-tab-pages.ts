@@ -6,6 +6,7 @@ import {
   NOT_IN_PAGE,
   PANEL_FULL,
   pageKeys,
+  pageSettings,
   type Row,
   type TabState,
   type WorkspaceState,
@@ -93,7 +94,10 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
       enabled: false,
     })),
   });
-  const settingsOf = (pluginId: string) => saved[pluginIds.indexOf(pluginId)]?.data?.values;
+  const settingsOf = (pluginId: string) => {
+    const known = saved[pluginIds.indexOf(pluginId)]?.data;
+    return known === undefined ? undefined : pageSettings(known);
+  };
 
   return open.map(({ tab, page, name, start, calls, onFiles, makeWay }): FramePage => {
     const tabId = tab.id;

@@ -293,14 +293,8 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
    * the page gets those fdash still has, so a page that was loaded again finds the task it left.
    */
   z.object({ type: z.literal("job.changed"), job: FrameJobSchema }),
-  z.object({ type: z.literal("file.show"), file: FrameFileSchema }),
   /** Files and folders were dragged from a list and dropped on the page (slot `tab`, capability `frame.drop`). */
   z.object({ type: z.literal("files.dropped"), files: z.array(HandedFileSchema).min(1) }),
-  z.object({
-    type: z.literal("event"),
-    name: z.enum(["selection.changed"]),
-    payload: z.json(),
-  }),
   /** `result` is validated against `FRAME_RPC[method].result` of the call with this `id`. */
   z.object({ type: z.literal("rpc.result"), id: z.int().nonnegative(), result: z.json() }),
   z.object({ type: z.literal("rpc.error"), id: z.int().nonnegative(), error: ErrorBodySchema }),

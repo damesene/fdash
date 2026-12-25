@@ -124,6 +124,7 @@ tooling/           Shared tsconfig, ESLint and dependency-cruiser configs, archi
                    core benchmark (`tooling/bench`), conformance suite of the core
                    (`tooling/conformance`), desktop staging
                    (`tooling/desktop`), release notes, tag and staged-tree checks (`tooling/release`),
+                   fingerprints of the plugin API and the HTTP API (`tooling/api-guard`),
                    icon generation (`tooling/icon`), the preview (`tooling/preview`), WIT code
                    generation and the Rust guest (`tooling/wit-*`), the Wasm test plugin, the
                    build and check of the plugins in Rust (`tooling/rust-plugins`), the check of the Rust
@@ -237,6 +238,9 @@ Additional rules:
 - `pnpm gen:rust-contracts`: regenerate the Rust types, schema tables and vectors from the zod contracts;
   `pnpm check` fails while they are stale.
 - `pnpm format`: apply Biome formatting.
+- `pnpm api:update`: rewrites the fingerprints of the current API versions (`packages/contracts/api/`), refuses
+  released ones; `--release <tag>` marks them as released, `--notation` rewrites released files of which only the
+  notation changed (docs/releasing.md, ADR-0048).
 - `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`
   (ADR-0023); `pnpm check` fails while they are stale, or while a source names another version of the
   interface than `PLUGIN_API_VERSION` (`plugin-interface-version.test.ts`).
@@ -263,6 +267,9 @@ Additional rules:
 - Every `eslint-disable`, `biome-ignore` or `@ts-expect-error` carries a reason; `@ts-ignore` is banned.
 - Contract schemas avoid refinements, transforms and regex flags that do not convert to JSON Schema
   (`json-schema.test.ts` fails otherwise).
+- A change of an API updates its fingerprint and version in the same change (`pnpm api:update`, ADR-0048), and a new
+  route, event, plugin function or page call gets a behaviour case with it (docs/testing.md). A version of the plugin
+  API is dropped by deleting its folder in `packages/contracts/api/` and its entry in `PLUGIN_API_VERSIONS`.
 - A change to a stored shape adds a migration and a test that decodes the previous version.
   **Exception until the v1 release** (owner decision 2026-12-21): nothing is in use yet, so stored
   shapes (user JSON files, the SQLite schema) may change without migrations and stored data may be

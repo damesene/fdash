@@ -1,4 +1,12 @@
-import { API_PREFIX, API_VERSION, type WsServerMessage, WsServerMessageSchema } from "@fdash-app/contracts";
+import {
+  API_PREFIX,
+  API_VERSION,
+  WsClientMessageSchema,
+  type WsServerMessage,
+  WsServerMessageSchema,
+} from "@fdash-app/contracts";
+import { clientMessagePart } from "../api-coverage/api-parts.ts";
+import { awaited, used } from "../api-coverage/record.ts";
 import type { TestedCore } from "./core.ts";
 
 const PATIENCE_MS = 15_000;
@@ -49,6 +57,8 @@ export class EventClient {
   }
 
   send(message: unknown): void {
+    const { data } = WsClientMessageSchema.safeParse(message);
+    if (data !== undefined) used(clientMessagePart(data.type));
     this.sendText(JSON.stringify(message));
   }
 
@@ -62,13 +72,15 @@ export class EventClient {
   }
 
   /** The first message of `type` that `matches`, when it comes. */
-  next<T extends WsServerMessage["type"]>(
+  async next<T extends WsServerMessage["type"]>(
     type: T,
     matches: (message: Extract<WsServerMessage, { type: T }>) => boolean = () => true,
   ): Promise<Extract<WsServerMessage, { type: T }>> {
     const isWanted = (message: WsServerMessage): message is Extract<WsServerMessage, { type: T }> =>
       message.type === type && matches(message as Extract<WsServerMessage, { type: T }>);
-    return this.#until(`a ${type} event`, () => this.#messages.find(isWanted));
+    const message = await this.#until(`a ${type} event`, () => this.#messages.find(isWanted));
+    awaited(type);
+    return message;
   }
 
   /** The code the core closes the connection with. */

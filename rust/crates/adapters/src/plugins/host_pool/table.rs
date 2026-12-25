@@ -85,10 +85,15 @@ impl Shared {
         self.tell(match event {
             // Its successor would be taken for the one that ended.
             PluginProcessEvent::Exited(_) if !self.forget(&plugin_id, run) => return,
-            PluginProcessEvent::Log { level, message } => PluginHostEvent::Log {
+            PluginProcessEvent::Log {
+                level,
+                message,
+                fields,
+            } => PluginHostEvent::Log {
                 plugin_id,
                 level,
                 message,
+                fields,
             },
             PluginProcessEvent::Exited(reason) => PluginHostEvent::Exited {
                 plugin_ids: vec![plugin_id],

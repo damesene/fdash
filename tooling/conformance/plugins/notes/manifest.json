@@ -1,0 +1,17 @@
+{
+  "id": "notes",
+  "name": "Notes and logs",
+  "version": "1.0.0",
+  "api": "^0.6.0",
+  "entry": { "server": "server.js" },
+  "permissions": { "fs": "read", "network": [] },
+  "contributes": {
+    "commands": [
+      { "id": "notes.keep", "title": "Keep the names", "placements": ["palette"] },
+      { "id": "notes.forget", "title": "Forget the names", "placements": ["palette"] },
+      { "id": "notes.kept", "title": "What is kept", "placements": ["palette"] },
+      { "id": "notes.log", "title": "Write to the log", "placements": ["palette"] },
+      { "id": "notes.beginnings", "title": "How the files begin", "placements": ["palette"] }
+    ]
+  }
+}

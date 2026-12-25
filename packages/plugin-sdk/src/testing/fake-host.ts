@@ -24,7 +24,7 @@ export interface HarnessLogEntry {
   readonly fields: JsonValue | undefined;
 }
 
-/** An HTTP request of a task as the harness's `http` handler sees it, its body as text. */
+/** An HTTP request of a task as the harness's `http` handler sees it. */
 export interface HarnessHttpRequest {
   readonly method: string;
   readonly url: string;
@@ -201,15 +201,11 @@ export function fakeHost(setup: FakeHostSetup, record: FakeHostRecord): Host {
         if (setup.network !== undefined && !networkAllows(request.url, setup.network)) {
           throw pluginError("permissionDenied", `'${request.url}' is not in the plugin's network permission`);
         }
-        // As in fdash: streamed request bodies are not supported yet.
-        if (request.body?.tag === "stream")
-          throw pluginError("unsupported", "Streamed request bodies are not supported yet");
-        const body = request.body?.val;
         const response = await setup.http({
           method: request.method,
           url: request.url,
           headers: request.headers,
-          body,
+          body: request.body,
         });
         const bytes =
           typeof response.body === "string" ? utf8Bytes(response.body) : (response.body ?? new Uint8Array());

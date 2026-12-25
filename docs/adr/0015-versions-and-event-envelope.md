@@ -71,3 +71,9 @@ events, and a payload could not evolve without breaking old clients.
 
 `fs.changed` and the client messages `watch` and `unwatch` are removed (OQ-17): no core ever watched folders. A client
 that still sends one is disconnected like after any invalid message, so the API version is 6.0.0.
+
+## Amendment 2026-12-25
+
+From now on a new value in an answer, such as an error code or a job kind, raises the major version, because a client that
+knows the list refuses it. Version 2.2.0 raised only the minor for `UPLOAD_INTERRUPTED`. The fingerprint of the API decides
+(ADR-0048).

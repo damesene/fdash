@@ -36,6 +36,7 @@ async fn assert_each_ends_its_process_alone(attacks: &[(&str, &str)]) {
                 plugin_id,
                 level: LogLevel::Error,
                 message,
+                ..
             },
             PluginHostEvent::Exited { plugin_ids, reason },
         ] = heard.as_slice()

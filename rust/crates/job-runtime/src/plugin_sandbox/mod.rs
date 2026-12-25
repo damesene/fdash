@@ -12,9 +12,8 @@ use fdash_adapters::plugins::sandbox::{SandboxLog, SandboxRuntime};
 use fdash_application::ports::{BlockingRoots, HttpClient, LogLevel, ProcessLauncher};
 use fdash_contracts::plugin_runtime::Caller;
 use fdash_contracts::{
-    JsonObject, WireText, WorkerJobDownload, WorkerJobPlan, WorkerJobPluginTask,
-    WorkerToSupervisor, WorkerToSupervisorLog, WorkerToSupervisorLogLevel,
-    WorkerToSupervisorResult,
+    WireText, WorkerJobDownload, WorkerJobPlan, WorkerJobPluginTask, WorkerToSupervisor,
+    WorkerToSupervisorLog, WorkerToSupervisorLogLevel, WorkerToSupervisorResult,
 };
 use fdash_domain::{DomainError, DomainErrorCode, Plan, UserId, UserIdentity};
 
@@ -82,8 +81,8 @@ pub(crate) fn caller_of(caller: &Caller) -> Result<UserIdentity, DomainError> {
 /// Sends what the plugins of a job log to the job's log.
 pub(crate) fn plugin_log(context: &Arc<JobContext>) -> SandboxLog {
     let context = Arc::clone(context);
-    Arc::new(move |plugin_id, level, message| {
-        let field = (WireText::from("pluginId"), plugin_id.into());
+    Arc::new(move |plugin_id, level, message, fields| {
+        let own = (WireText::from("pluginId"), plugin_id.into());
         let line = WorkerToSupervisorLog {
             level: match level {
                 LogLevel::Debug => WorkerToSupervisorLogLevel::Debug,
@@ -91,8 +90,8 @@ pub(crate) fn plugin_log(context: &Arc<JobContext>) -> SandboxLog {
                 LogLevel::Warn => WorkerToSupervisorLogLevel::Warn,
                 LogLevel::Error => WorkerToSupervisorLogLevel::Error,
             },
-            message: message.clone(),
-            fields: Some(JsonObject::from_iter([field])),
+            message,
+            fields: Some(fields.into_iter().chain([own]).collect()),
         };
         context.outbox().send(&WorkerToSupervisor::Log(line));
     })

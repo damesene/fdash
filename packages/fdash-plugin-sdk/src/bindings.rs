@@ -44,11 +44,6 @@ guest!(
     "fdash:sdk-lifecycle/sdk-lifecycle"
 );
 guest!(
-    events,
-    "package fdash:sdk-events; world sdk-events { export fdash:plugin/events@0.6.0; }",
-    "fdash:sdk-events/sdk-events"
-);
-guest!(
     commands,
     "package fdash:sdk-commands; world sdk-commands { export fdash:plugin/commands@0.6.0; }",
     "fdash:sdk-commands/sdk-commands"
@@ -57,11 +52,6 @@ guest!(
     columns,
     "package fdash:sdk-columns; world sdk-columns { export fdash:plugin/columns@0.6.0; }",
     "fdash:sdk-columns/sdk-columns"
-);
-guest!(
-    settings_validation,
-    "package fdash:sdk-settings-validation; world sdk-settings-validation { export fdash:plugin/settings-validation@0.6.0; }",
-    "fdash:sdk-settings-validation/sdk-settings-validation"
 );
 guest!(
     tasks,

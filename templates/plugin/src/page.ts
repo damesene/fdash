@@ -34,14 +34,9 @@ const opened = await openViewer(window, {
   noFile: "No file to count.",
 });
 if (opened !== undefined) {
-  const { page } = opened;
-  let shown = opened.file;
-  chrome.onRetry(() => void show(page, shown));
-  page.onFile((file) => {
-    shown = file;
-    void show(page, file);
-  });
-  void show(page, shown);
+  const { page, file } = opened;
+  chrome.onRetry(() => void show(page, file));
+  void show(page, file);
 }
 
 async function show(page: FramePage, file: FrameFile): Promise<void> {

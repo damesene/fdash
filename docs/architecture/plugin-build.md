@@ -25,7 +25,7 @@ installed through the staging of the plugins page; built-in plugins ship as fold
   drops the `@fdash-app/source` condition from `exports`, `prepack` runs `tsc -b`. Nothing in the
   build publishes.
 - **Test harness.** `@fdash-app/plugin-sdk/testing` `createPluginHarness(plugin, options)` calls a
-  plugin's guest exports as fdash does (handshake, commands, tasks, columns, settings validation,
+  plugin's guest exports as fdash does (handshake, commands, tasks, columns,
   VFS mounts, operations) against an in-memory host: a fake file tree, kv by scope and caller,
   settings, `http` and `answer` handlers, streams in chunks, collected operation outputs. It logs
   every message both ways except `bytes.*`; given the manifest it validates it and enforces

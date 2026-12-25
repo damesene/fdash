@@ -126,6 +126,42 @@ changed only together with a deliberate change of what the plugin does. The comm
 the difference between the old answer and the new one. `builtin.component.ts` compares the handshake of every plugin
 with its manifest.
 
+## Fingerprints of the APIs
+
+`packages/contracts/api/` holds what others depend on in readable files, and `fingerprints.test.ts` of
+`tooling/api-guard` (unit suite) compares them with the sources (ADR-0048):
+
+| Folder               | What its files say                                                                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api/plugin/<line>/` | The plugin API (`PLUGIN_API_VERSION`): the WIT and its JavaScript form, the manifest, the messages and calls of pages with their limits, capabilities, the keys of when clauses, the theme names a page gets               |
+| `api/http/<line>/`   | The HTTP and WebSocket API (`API_VERSION`): routes with their requests and answers, the error body with its codes, the messages of a client, the events with their versions, the values of the user data (`/me/data/:key`) |
+
+A line is the versions compatible with each other (`0.6`, `6`) and has one file per version. A change of shape fails
+the test with what changed, whether it is breaking or an addition, the version it needs and the command. Texts
+(comments, descriptions) are no part of the shape, and types may be renamed.
+
+- **After a change on purpose** raise the version if the message asks for it, run `pnpm api:update` and commit the file.
+- **The check checks itself.** `every-change.test.ts` changes the committed files in many places, one at a time (a
+  field gone, a new value, another default, an unknown keyword, ...), and fails when one is not reported.
+- **Breaking or not** depends on who sends the value: a new required field breaks those who send it, a new value of
+  a list breaks those who receive it. What the check does not know to be safe is breaking. An event whose own version
+  (`WS_PAYLOAD_VERSIONS`) rises is an addition, as an older client then loads its state again.
+- **Released versions.** `released` in a file names the first release that has the version; the update refuses to
+  change it from then on, and compares with the last released file. `pnpm api:update --release <tag>` sets it before a
+  tag (docs/releasing.md).
+- **After an upgrade of zod or TypeScript** the same API may be written in another way. Where the check knows both ways,
+  nothing fails. Where it reports a difference it has no rule for, run
+  `pnpm api:update --notation`, which writes the last released files anew and keeps their mark, and read the diff before
+  the commit: it must show another way to say the same. The command refuses as soon as a rule finds a change. That is the proof there is, as far as the
+  rules go: when a rule sees a change and none was made, let `schema-reader.ts` write the new notation in the old way.
+- **To drop a version of the plugin API** delete its folder and its entry in `PLUGIN_API_VERSIONS`, nothing else: a
+  test fails while the two disagree. Whatever else is kept for one version belongs into its folder, later also a
+  test plugin built with that version. The HTTP API serves only its newest line, so its old folder goes when the
+  major version rises.
+
+Not in the fingerprint: the functions of the SDK, its page stylesheet and its test harness. A plugin has its own copy
+of them, so an fdash cannot break them; they count with the version of the SDK package.
+
 ## Conformance suite
 
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
@@ -135,7 +171,7 @@ HTTP and WebSocket. It is the specification of what is visible from outside: a r
 needs what they need ("Plugins in Rust": `renditions` needs clang).
 
 `pnpm check` runs the suite in its step `conformance` (`pnpm check:conformance` alone), without the plugin made from the
-template, which takes minutes. The step answers at once while nothing the server is made of changed since its last pass. CI
+template, which takes minutes (`--without-template`). The step answers at once while nothing the server is made of changed since its last pass. CI
 runs every case.
 
 `--node <executable>` runs the plugins on another Node than the suite: for a new version of
@@ -159,22 +195,43 @@ proposes it, because the routes of the core make only one kind of plan each.
 
 What the cases prove about real plugin processes:
 
-| Cases                 | What they prove                                                                                                                                                                                          |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `intruder`            | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
-| `plugin-tasks`        | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds); one a page started                                                                    |
-| `plugin-isolation`    | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
-| `builtin-archive-zip` | The zip plugin as it ships: an archive in an archive, read whole, in part and copied out by a job; unpacked; a wrong CRC leaves no file                                                                  |
-| `builtin-renditions`  | The renditions plugin as it ships; worker threads for no plugin, whatever it is called                                                                                                                   |
-| `plugin-package`      | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
-| `bundled-host`        | A JavaScript plugin in the shipped bundle of the plugin host, and a WebAssembly one beside it                                                                                                            |
-| `movie-organizer`     | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
-| `plugin-pages`        | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
+| Cases                   | What they prove                                                                                                                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `intruder`              | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
+| `plugin-tasks`          | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds); one a page started                                                                    |
+| `plugin-isolation`      | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
+| `builtin-archive-zip`   | The zip plugin as it ships: an archive in an archive, read whole, in part and copied out by a job; unpacked; a wrong CRC leaves no file                                                                  |
+| `builtin-renditions`    | The renditions plugin as it ships; worker threads for no plugin, whatever it is called                                                                                                                   |
+| `plugin-package`        | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
+| `bundled-host`          | A JavaScript plugin in the shipped bundle of the plugin host, and a WebAssembly one beside it                                                                                                            |
+| `plugin-host-functions` | The store by prefix, the log, a file read only in part                                                                                                                                                   |
+| `plugin-changes`        | A small package installed, replaced and removed, each at the restart, and each cancelled                                                                                                                 |
+| `movie-organizer`       | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
+| `plugin-pages`          | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
 
 A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe
 without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.
 
 A case never imports the code of the core.
+
+### Every part of the API has a case
+
+A run of all cases, also without the template, notes what they really used and fails with the parts of the API that none
+did: a route that answered with success, an event a case waited for, a message of a client, a function that a plugin
+called in fdash or fdash in a plugin (ADR-0048). A run of chosen cases notes nothing. So a new route, event or function of
+the WIT needs a case, without exceptions. The plugins of
+the suite say what they call through `harness/recorded-plugin.js`, which stands before their own code.
+
+What the notes prove, and no more: some request to the route was answered with a status from 200 to 299; an event of the
+type reached a case that waited for it; a client sent a message of the type, whatever the server made of it; a function was called by or
+in a plugin in **JavaScript** and ended without an error. Whether a case looks at the answer is up to its review. Components are not
+noted. For them `wasm-tasks` has the WebAssembly test plugin call every function that fdash offers and compares its list with the
+WIT, so a new one fails there too. What fdash calls in a component is covered by the test plugin (`lifecycle`, `commands`,
+`tasks`) and the built-in ones (`vfs`, `operations`, `renditions`); no component computes `columns`, a known gap.
+
+The calls and messages of a plugin's page need a browser: `e2e/desktop-page-api.spec.ts` has a case for each, from a page in
+its sandboxed frame to the server and back. Its tables (`e2e/page-api/`) name every one by type, so `tsc -b`, and with it
+`pnpm check`, fails without a case for a new one; the cases themselves run with the end-to-end tests.
 
 ### Killed jobs and bad disks
 
@@ -403,8 +460,9 @@ reload (the web build matches the core; meaningful against a packaged app), and 
 process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
 `xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the
 Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
-locally after changing apps/desktop, `server/src/desktop/` or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
-command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
+locally after changing apps/desktop, `server/src/desktop/` or the desktop adapters. `desktop-plugins.spec.ts` runs a plugin's
+command, uploads files and installs a plugin with a restart of the core; `desktop-thumbnails.spec.ts` and
+`desktop-folder-download.spec.ts` do the same for those modules and go with them.
 `desktop-detached-viewer.spec.ts` moves a viewer to a window of its own and back.
 `desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
 the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: a plugin in JavaScript

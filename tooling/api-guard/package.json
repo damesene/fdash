@@ -1,0 +1,15 @@
+{
+  "name": "@fdash-app/api-guard",
+  "license": "AGPL-3.0-or-later",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Fingerprints of the plugin API and the HTTP and WebSocket API: a change without a new version fails (ADR-0048).",
+  "type": "module",
+  "dependencies": {
+    "@fdash-app/contracts": "workspace:*",
+    "@fdash-app/release": "workspace:*",
+    "@fdash-app/web-core": "workspace:*",
+    "@fdash-app/wit-codegen": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

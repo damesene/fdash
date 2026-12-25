@@ -258,24 +258,20 @@ pub enum HostToFrame {
     Theme(HostToFrameTheme),
     ContextChanged(HostToFrameContextChanged),
     JobChanged(HostToFrameJobChanged),
-    FileShow(HostToFrameFileShow),
     FilesDropped(HostToFrameFilesDropped),
-    Event(HostToFrameEvent),
     RpcResult(HostToFrameRpcResult),
     RpcError(HostToFrameRpcError),
     FocusEnter,
 }
 
-wire_tagged!(HostToFrame = HOST_TO_FRAME_SCHEMA, "type", [FocusEnter: HostToFrameFocusEnter], [Init: [Literal::Text("init")], Theme: [Literal::Text("theme")], ContextChanged: [Literal::Text("context.changed")], JobChanged: [Literal::Text("job.changed")], FileShow: [Literal::Text("file.show")], FilesDropped: [Literal::Text("files.dropped")], Event: [Literal::Text("event")], RpcResult: [Literal::Text("rpc.result")], RpcError: [Literal::Text("rpc.error")]]);
+wire_tagged!(HostToFrame = HOST_TO_FRAME_SCHEMA, "type", [FocusEnter: HostToFrameFocusEnter], [Init: [Literal::Text("init")], Theme: [Literal::Text("theme")], ContextChanged: [Literal::Text("context.changed")], JobChanged: [Literal::Text("job.changed")], FilesDropped: [Literal::Text("files.dropped")], RpcResult: [Literal::Text("rpc.result")], RpcError: [Literal::Text("rpc.error")]]);
 
 pub static HOST_TO_FRAME_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("init")], schema: &HOST_TO_FRAME_INIT_SCHEMA },
     TaggedOption { values: &[Literal::Text("theme")], schema: &HOST_TO_FRAME_THEME_SCHEMA },
     TaggedOption { values: &[Literal::Text("context.changed")], schema: &HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("job.changed")], schema: &HOST_TO_FRAME_JOB_CHANGED_SCHEMA },
-    TaggedOption { values: &[Literal::Text("file.show")], schema: &HOST_TO_FRAME_FILE_SHOW_SCHEMA },
     TaggedOption { values: &[Literal::Text("files.dropped")], schema: &HOST_TO_FRAME_FILES_DROPPED_SCHEMA },
-    TaggedOption { values: &[Literal::Text("event")], schema: &HOST_TO_FRAME_EVENT_SCHEMA },
     TaggedOption { values: &[Literal::Text("rpc.result")], schema: &HOST_TO_FRAME_RPC_RESULT_SCHEMA },
     TaggedOption { values: &[Literal::Text("rpc.error")], schema: &HOST_TO_FRAME_RPC_ERROR_SCHEMA },
     TaggedOption { values: &[Literal::Text("focus.enter")], schema: &HOST_TO_FRAME_FOCUS_ENTER_SCHEMA },
@@ -440,20 +436,6 @@ pub static HOST_TO_FRAME_JOB_CHANGED_SCHEMA: Schema = Schema::Object { others: O
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct HostToFrameFileShow {
-    pub file: FrameFile,
-}
-
-wire_object!(HostToFrameFileShow = HOST_TO_FRAME_FILE_SHOW_SCHEMA, ["type" = Literal::Text("file.show")], {
-    required file "file",
-});
-
-pub static HOST_TO_FRAME_FILE_SHOW_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("file.show")]) },
-    Field { name: "file", required: true, schema: &FRAME_FILE_SCHEMA },
-] };
-
-#[derive(Debug, Clone, PartialEq)]
 pub struct HostToFrameFilesDropped {
     pub files: Vec<HostToFrameFilesDroppedFilesItem>,
 }
@@ -501,21 +483,6 @@ HostToFrameFilesDroppedFilesItemKind = HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_KI
 });
 
 pub static HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct HostToFrameEvent {
-    pub payload: Json,
-}
-
-wire_object!(HostToFrameEvent = HOST_TO_FRAME_EVENT_SCHEMA, ["type" = Literal::Text("event"), "name" = Literal::Text("selection.changed")], {
-    required payload "payload",
-});
-
-pub static HOST_TO_FRAME_EVENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("event")]) },
-    Field { name: "name", required: true, schema: &Schema::Values(&[Literal::Text("selection.changed")]) },
-    Field { name: "payload", required: true, schema: &Schema::Json },
-] };
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostToFrameRpcResult {

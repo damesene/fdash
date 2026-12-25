@@ -13,12 +13,14 @@ export interface ConformanceOptions {
   readonly target: ConformanceTarget;
   /** Whether the cases with bad disks and killed processes run (`src/fault-cases`) instead of the others. */
   readonly faults: boolean;
+  /** Whether the case of the plugin made from the template, which takes minutes, is left out (`pnpm check`). */
+  readonly withoutTemplate: boolean;
   /** What Vitest gets as it is: files to run, `-t <name>`. */
   readonly vitestArgs: readonly string[];
 }
 
 export const USAGE =
-  "Usage: pnpm test:conformance [--node <executable>] [--packaged <resources folder>] [--faults] [files or Vitest options after --]";
+  "Usage: pnpm test:conformance [--node <executable>] [--packaged <resources folder>] [--faults] [--without-template] [files or Vitest options after --]";
 
 /** The core and the Node of a packaged desktop app, by its `resources` folder. */
 function packagedApp(resources: string): ConformanceTarget {
@@ -28,6 +30,9 @@ function packagedApp(resources: string): ConformanceTarget {
   return { node, executable: file("core", "fdash-server") };
 }
 
+/** Whether every case runs that uses a part of the API, so none may be left out (`api-coverage/`). */
+export const isComplete = ({ faults, vitestArgs }: ConformanceOptions) => !faults && vitestArgs.length === 0;
+
 /** The command line of `pnpm test:conformance`; throws an `Error` with the usage when it is wrong. */
 export function parseOptions(argv: readonly string[]): ConformanceOptions {
   const { values, positionals } = parseArgs({
@@ -36,13 +41,15 @@ export function parseOptions(argv: readonly string[]): ConformanceOptions {
       node: { type: "string" },
       faults: { type: "boolean", default: false },
       packaged: { type: "string" },
+      "without-template": { type: "boolean", default: false },
     },
     allowPositionals: true,
   });
+  const withoutTemplate = values["without-template"];
   if (values.packaged !== undefined) {
     if (values.faults) throw new Error("A packaged app has no worker with --faults");
-    return { target: packagedApp(values.packaged), faults: false, vitestArgs: positionals };
+    return { target: packagedApp(values.packaged), faults: false, withoutTemplate, vitestArgs: positionals };
   }
   const target = values.node === undefined ? {} : { node: { path: resolve(values.node) } };
-  return { target, faults: values.faults, vitestArgs: positionals };
+  return { target, faults: values.faults, withoutTemplate, vitestArgs: positionals };
 }

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { JobSchema, PlanSchema } from "@fdash-app/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
+import { EventClient } from "../harness/events.ts";
 import { addPlugin, carryOut, copyInto, PLUGIN_RUNTIMES, reportOf, runCommand } from "../harness/plugins.ts";
 import { change, inMedia, jobIn, refusal } from "../harness/requests.ts";
 
@@ -57,9 +58,13 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
   });
 
   it("goes on with the answer to its question", async () => {
+    const client = await EventClient.welcomed(core());
     const { id } = await startByCommand("ask");
     const { question } = await jobIn(core(), id, "waitingInput", "failed");
     expect(question).toMatchObject({ kind: "choice", title: "Pick", message: "Which one?" });
+    const told = await client.next("job.question", ({ payload }) => payload.id === id);
+    expect(told.payload.question).toEqual(question);
+    client.close();
     const answer = { questionId: question?.questionId, choice: "b" };
     expect((await change(core(), "POST", `/jobs/${id}/answer`, answer)).status).toBe(200);
     await jobIn(core(), id, "succeeded", "failed");

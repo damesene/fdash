@@ -139,6 +139,18 @@ The version of this package is the version of the plugin API and no longer that 
 same day). The constant is `PLUGIN_API_VERSION` everywhere. A host serves its own line only: a component of an older
 patch version is linked under the names it carries, one of another line is refused.
 
+## Amendment 2026-12-25: no interface that fdash does not use
+
+The guest interfaces `events` (`deliver`) and `settings-validation` (`validate`) are gone (owner, 2026-12-25): fdash never
+called them. Settings are checked against the schema in the manifest alone, and a plugin that needs the current ones
+reads them with `settings.get`. The guest interfaces are now `lifecycle`, `commands`, `columns`, `tasks`, `vfs`, `operations`
+and `renditions`. The version stays 0.6.0, as nothing is released; components are built again. A function that fdash
+really calls can be added later as an addition (ADR-0020).
+
+The body of an HTTP request is a text (`option<string>`) instead of a variant with a stream, which fdash always refused
+(owner, 2026-12-25). A streamed body can come later as a function of its own beside `fetch` that takes the request and a
+`stream-id`: an addition, which no existing plugin notices.
+
 ## Alternatives considered
 
 - zod as the source with WIT generated (the spike prototype): works today and keeps "zod at

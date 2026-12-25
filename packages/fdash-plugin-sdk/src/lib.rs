@@ -35,14 +35,10 @@ macro_rules! guest_interfaces {
 guest_interfaces! {
     /// Offered by every plugin, through [`Plugin`].
     lifecycle as Lifecycle;
-    /// Events of fdash.
-    events as Events;
     /// Handlers of the manifest's `contributes.commands`: short, they answer with an action.
     commands as Commands;
     /// Values of the manifest's `contributes.columns`.
     columns as Columns;
-    /// Checks settings before fdash saves them.
-    settings_validation as SettingsValidation;
     /// Long work in a job.
     tasks as Tasks;
     /// Files opened as read-only folders.
