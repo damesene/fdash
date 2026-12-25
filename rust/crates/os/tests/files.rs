@@ -37,6 +37,33 @@ fn link_folder(target: &Path, link: &Path) {
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn tells_which_drives_there_are_and_what_is_on_one() {
+    use std::path::{Component, Prefix};
+    // Only the drive this test works on is asked: another one may have to spin up.
+    let here = std::env::current_dir().unwrap();
+    let Some(Component::Prefix(prefix)) = here.components().next() else {
+        panic!("{here:?} has no drive");
+    };
+    let (Prefix::Disk(letter) | Prefix::VerbatimDisk(letter)) = prefix.kind() else {
+        panic!("{here:?} is on no drive");
+    };
+    let letters = fdash_os::fs::drive_letters();
+    assert!(letters.contains(&char::from(letter)), "{letters:?}");
+    let root = format!(r"{}:\", char::from(letter));
+    let volume = fdash_os::fs::volume_at(Path::new(&root)).unwrap().unwrap();
+    assert!(volume.writable);
+    // One number, whichever folder of the drive is opened.
+    let below = fdash_os::fs::Root::open(&here).unwrap().device().unwrap();
+    assert_eq!(volume.device, Some(below));
+    let free = ('A'..='Z')
+        .find(|letter| !letters.contains(letter))
+        .unwrap();
+    let missing = fdash_os::fs::volume_at(Path::new(&format!(r"{free}:\")));
+    assert_eq!(missing.unwrap(), None);
+}
+
 #[test]
 fn makes_reads_renames_and_removes_items() {
     let dir = TempDir::new().unwrap();

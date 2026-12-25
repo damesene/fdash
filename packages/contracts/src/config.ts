@@ -69,6 +69,7 @@ const PLUGINS_DEFAULTS = {
   recycleAboveMegabytes: DEFAULT_PLUGIN_RECYCLE_ABOVE_MEGABYTES,
 } as const;
 
+const DESKTOP_DEFAULTS = { drives: true } as const;
 const RENDITIONS_DEFAULTS = { cacheMegabytes: 1024, renderTimeoutSeconds: 15 } as const;
 
 /**
@@ -152,6 +153,16 @@ export const FdashConfigSchema = z.strictObject({
       renderTimeoutSeconds: positiveInt.default(RENDITIONS_DEFAULTS.renderTimeoutSeconds),
     })
     .default(RENDITIONS_DEFAULTS),
+  /** What only the desktop app reads; a server ignores it. */
+  desktop: z
+    .strictObject({
+      /**
+       * Every drive of the machine is a root too (ADR-0044), after those in `roots`. A root with the
+       * id or the path of a drive stands for it.
+       */
+      drives: z.boolean().default(DESKTOP_DEFAULTS.drives),
+    })
+    .default(DESKTOP_DEFAULTS),
 });
 
 export type FdashConfigInput = z.input<typeof FdashConfigSchema>;

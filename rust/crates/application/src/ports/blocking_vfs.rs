@@ -23,7 +23,7 @@ pub trait BlockingVfs: fmt::Debug + Send + Sync {
         path: &VfsPath,
         options: ReadOptions,
     ) -> Result<OpenedContent<Box<dyn ByteReader>>, DomainError>;
-    fn free_space(&self) -> Result<Option<u64>, DomainError>;
+    fn free_space(&self, dir: &VfsPath) -> Result<Option<u64>, DomainError>;
     fn mkdir(&self, path: &VfsPath, confine_to: Option<&VfsPath>) -> Result<(), DomainError>;
     fn write(
         &self,

@@ -41,6 +41,7 @@ pub struct LocalVfs {
     root: VfsPath,
     os_path: PathBuf,
     capabilities: RootCapabilities,
+    expected_disk: Option<u64>,
     clock: Arc<dyn Clock>,
     disk: Arc<WatchedRoot>,
 }
@@ -51,6 +52,8 @@ pub struct LocalVfsOptions {
     pub root: VfsPath,
     pub os_path: PathBuf,
     pub capabilities: RootCapabilities,
+    /// Every call fails while another disk is there.
+    pub expected_disk: Option<u64>,
     /// Measures how slow the disk is, and the time for counting.
     pub clock: Arc<dyn Clock>,
     /// Watches the calls of a job; nobody looks at that of the server.
@@ -63,6 +66,7 @@ impl LocalVfs {
             root: options.root,
             os_path: options.os_path,
             capabilities: options.capabilities,
+            expected_disk: options.expected_disk,
             clock: options.clock,
             disk: Arc::new(WatchedRoot::new(options.calls)),
         }
@@ -72,11 +76,16 @@ impl LocalVfs {
         &self.disk
     }
 
-    /// About the root's own folder.
-    pub(super) fn stats_of_root(&self) -> Result<Stats, DomainError> {
-        let folder = self.open_folder(&self.root)?;
-        self.look(&folder.folder, Path::new(".."))
-            .map_err(|error| fs_error(&error, &self.root))
+    /// About a folder, links followed.
+    pub(super) fn stats_of_folder(&self, dir: &VfsPath) -> Result<Stats, DomainError> {
+        let place = self.open_folder(dir)?;
+        let key = if dir.is_root() {
+            Path::new("..")
+        } else {
+            &place.key
+        };
+        self.look(&place.folder, key)
+            .map_err(|error| fs_error(&error, dir))
     }
 
     fn look(&self, folder: &Folder, key: &Path) -> std::io::Result<Stats> {
@@ -117,11 +126,11 @@ impl BlockingVfs for LocalVfs {
         self.read_file(path, options)
     }
 
-    fn free_space(&self) -> Result<Option<u64>, DomainError> {
-        let place = self.open_folder(&self.root)?;
+    fn free_space(&self, dir: &VfsPath) -> Result<Option<u64>, DomainError> {
+        let place = self.open_folder(dir)?;
         let ask = || place.folder.free_space();
-        let free = self.disk.call(DiskUse::Metadata, Path::new(".."), ask);
-        free.map(Some).map_err(|error| fs_error(&error, &self.root))
+        let free = self.disk.call(DiskUse::Metadata, &place.key, ask);
+        free.map(Some).map_err(|error| fs_error(&error, dir))
     }
 
     fn mkdir(&self, path: &VfsPath, confine_to: Option<&VfsPath>) -> Result<(), DomainError> {

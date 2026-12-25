@@ -9,12 +9,13 @@ use fdash_domain::{
 };
 
 use super::coordination::Coordination;
+use super::job_disks::disks_of;
 use super::job_rules::{refused, refused_in_status};
 use crate::plugins::PluginTaskSupport;
 use crate::ports::{
     CancelSource, Clock, DownloadFile, DownloadScheduler, DraftChange, EventPublisher,
-    JobRepository, JobScheduler, Logger, TaskSpawner, UploadFileOutcome, UploadFileTicket,
-    UploadScheduler, WorkerPool,
+    JobRepository, JobScheduler, Logger, RootRegistry, TaskSpawner, UploadFileOutcome,
+    UploadFileTicket, UploadScheduler, WorkerPool,
 };
 use crate::{JobAnswer, JobView, RestartJobs, RunningJobsListener};
 
@@ -33,6 +34,7 @@ pub struct JobCoordinatorLimits {
 pub struct JobCoordinatorDeps {
     pub jobs: Arc<dyn JobRepository>,
     pub pool: Arc<dyn WorkerPool>,
+    pub roots: Arc<dyn RootRegistry>,
     pub events: Arc<dyn EventPublisher>,
     pub clock: Arc<dyn Clock>,
     pub logger: Arc<dyn Logger>,
@@ -74,7 +76,8 @@ impl JobCoordinator {
 
 #[async_trait]
 impl JobScheduler for JobCoordinator {
-    async fn submit(&self, job: Job) -> Result<Job, DomainError> {
+    async fn submit(&self, mut job: Job) -> Result<Job, DomainError> {
+        job.disks = disks_of(&*self.0.deps.roots, job.plan.as_deref()).await;
         let submit = |jobs: Arc<Coordination>| async move { jobs.submit(job).await };
         self.0.serial(submit).await
     }
@@ -98,8 +101,9 @@ impl JobScheduler for JobCoordinator {
 
     async fn consume_draft(&self, based_on: &Job, plan: Arc<Plan>) -> Result<Job, DomainError> {
         let based_on = based_on.clone();
+        let disks = disks_of(&*self.0.deps.roots, Some(&plan)).await;
         let consume = |jobs: Arc<Coordination>| async move {
-            let consumed = jobs.consume_draft(&based_on, plan);
+            let consumed = jobs.consume_draft(&based_on, plan, disks);
             consumed.await
         };
         self.0.serial(consume).await

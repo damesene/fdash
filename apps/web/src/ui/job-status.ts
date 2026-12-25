@@ -1,7 +1,7 @@
 import type { JobDto } from "@fdash-app/contracts";
 import { isPartlyDone, jobNote } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
-import { reasonText } from "../features/errors/error-text.ts";
+import { errorText } from "../features/errors/error-text.ts";
 import { jobName } from "../features/jobs/job-label-text.ts";
 
 /** Whether a job command applies to a job now (the command registry, with `targetJobId`). */
@@ -16,7 +16,7 @@ export function noteText(t: TFunction, job: JobDto): string | undefined {
 /** A job's state in words, e.g. "Running", "Done, 3 skipped" or "Failed: disk full". */
 export function statusText(t: TFunction, job: JobDto): string {
   if (job.status === "failed" && job.error !== undefined) {
-    const message = reasonText(t, job.error.code);
+    const message = errorText(t, { kind: "api", ...job.error });
     return t(job.retriedAs === undefined ? "jobs.failedWith" : "jobs.retriedWith", { message });
   }
   if (job.status === "failed" && job.retriedAs !== undefined) return t("jobs.retried");
@@ -34,6 +34,6 @@ export function endedText(t: TFunction, job: JobDto): string {
   if (job.status === "failed" && job.error === undefined) return t("jobs.ended.failedNoReason", { label });
   return t(`jobs.ended.${job.status}`, {
     label,
-    message: job.error === undefined ? "" : reasonText(t, job.error.code),
+    message: job.error === undefined ? "" : errorText(t, { kind: "api", ...job.error }),
   });
 }

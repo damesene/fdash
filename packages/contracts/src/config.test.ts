@@ -29,6 +29,7 @@ describe("FdashConfigSchema", () => {
         recycleAboveMegabytes: 600,
       },
       renditions: { cacheMegabytes: 1024, renderTimeoutSeconds: 15 },
+      desktop: { drives: true },
     });
   });
 

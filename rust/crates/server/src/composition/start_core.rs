@@ -17,7 +17,9 @@ use fdash_adapters::system::{
     UuidV7IdGenerator,
 };
 use fdash_adapters::vfs::LocalRootRegistry;
-use fdash_application::ports::{Clock, IdGenerator as _, Logger, ProcessLauncher, TaskSpawner};
+use fdash_application::ports::{
+    Clock, Drives, IdGenerator as _, Logger, ProcessLauncher, TaskSpawner,
+};
 use fdash_contracts::{FdashConfig, USER_DATA_DEFINITIONS};
 use fdash_core_api::{CoreApi, CoreApiParts};
 use fdash_domain::DomainError;
@@ -40,6 +42,8 @@ pub(crate) struct StartCoreOptions<'start> {
     pub(crate) installation: &'start Installation,
     /// Ends the process; a restart (brief 8.4) asks for code 75, and the host starts it again.
     pub(crate) exit: Box<dyn Fn(u8) + Send + Sync>,
+    /// The drives to show as roots, unless the configuration switches them off; a server has none.
+    pub(crate) drives: Option<Arc<dyn Drives>>,
 }
 
 /// A wired and started core, ready for a transport.
@@ -70,6 +74,7 @@ pub(crate) async fn start_core(
         environment,
         installation,
         exit,
+        drives,
     }: StartCoreOptions<'_>,
 ) -> Result<StartedCore, String> {
     let config = read_config(environment, installation)?;
@@ -84,8 +89,7 @@ pub(crate) async fn start_core(
     let state_dir = installation.config_file.parent().unwrap_or(Path::new("."));
     let (settings, user_data) = user_stores(state_dir, &logger).await?;
     let database = Arc::new(open_database(state_dir)?);
-    let roots = LocalRootRegistry::open(&config.roots, &clock);
-    let roots = Arc::new(roots.map_err(|error| told(&error))?);
+    let roots = local_roots(&config, drives, &clock)?;
     let rendition_cache = Arc::new(open_rendition_cache(state_dir, &config, &clock, &logger)?);
     let launcher: Arc<dyn ProcessLauncher> = Arc::new(ChildProcessLauncher::new(
         installation.node.clone().into_os_string(),
@@ -186,6 +190,16 @@ fn read_config(
         path_rules: PathRules::NATIVE,
     };
     load_config(&source).map_err(|error| error.to_string())
+}
+
+fn local_roots(
+    config: &FdashConfig,
+    drives: Option<Arc<dyn Drives>>,
+    clock: &Arc<dyn Clock>,
+) -> Result<Arc<LocalRootRegistry>, String> {
+    let drives = drives.filter(|_| config.desktop.drives);
+    let roots = LocalRootRegistry::open_with(&config.roots, drives, clock);
+    roots.map(Arc::new).map_err(|error| told(&error))
 }
 
 fn json_logger(

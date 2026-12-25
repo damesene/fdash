@@ -10,6 +10,7 @@ use fdash_domain::{
 use fdash_json::{Json, from_integer};
 
 use super::JobCoordinatorLimits;
+use super::job_disks::roots_of;
 use crate::ports::{ExitStatus, WorkerExitReason, WorkerResult};
 use crate::{JobAnswer, JobQuestion};
 
@@ -38,8 +39,7 @@ fn lane_of(plan: &Plan) -> Lane {
     }
 }
 
-/// What a job takes while it runs: a place in its lane and on the configured roots it reads or writes
-/// (mounted paths count for their configured root).
+/// What a job takes while it runs: a place in its lane and on the roots of its plan.
 #[derive(Debug, Clone)]
 pub(super) struct Slot {
     lane: Lane,
@@ -49,20 +49,14 @@ pub(super) struct Slot {
 impl Slot {
     /// Without slots of the fast lane, small plans share the normal lane instead of waiting forever.
     pub(super) fn of(plan: Option<&Plan>, limits: &JobCoordinatorLimits) -> Self {
-        let operations = plan.map_or(&[][..], |plan| &plan.operations);
-        let mut roots = HashSet::new();
-        for operation in operations {
-            for path in operation.sources().iter().chain(&*operation.writes()) {
-                if !roots.contains(path.root_id()) {
-                    roots.insert(path.root_id().clone());
-                }
-            }
-        }
         let lane = match plan {
             Some(plan) if limits.fast_lane_slots > 0 => lane_of(plan),
             _ => Lane::Normal,
         };
-        Self { lane, roots }
+        Self {
+            lane,
+            roots: roots_of(plan),
+        }
     }
 
     /// Whether a job may start next to the `running` ones: the fast lane has its own slots; the normal

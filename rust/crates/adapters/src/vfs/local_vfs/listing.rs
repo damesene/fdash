@@ -79,7 +79,7 @@ impl LocalVfs {
 
     pub(super) fn look_up(&self, path: &VfsPath) -> Result<Entry, DomainError> {
         let Some(name) = path.name() else {
-            let stats = self.stats_of_root()?;
+            let stats = self.stats_of_folder(path)?;
             return Ok(with_identity(
                 self.entry(path.clone(), &stats.look(), None),
                 &stats,

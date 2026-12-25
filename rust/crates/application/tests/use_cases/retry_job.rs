@@ -11,7 +11,7 @@ use fdash_application::testing::{InMemoryVfs, test_path};
 use fdash_domain::{
     ConflictPolicy, DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobLabel, JobStatus,
     JobStep, JobStepStatus, NewJob, Operation, Plan, PlanId, PlanOrigin, PluginOperation,
-    RecordedOutcome, RecordedStep, StepIntent, StepRef, UserIdentity, create_plan_job,
+    RecordedOutcome, RecordedStep, RootId, StepIntent, StepRef, UserIdentity, create_plan_job,
 };
 use fdash_json::Json;
 use futures_util::FutureExt as _;
@@ -360,4 +360,24 @@ fn refuses_a_plugin_plan_whose_plugin_no_longer_offers_the_operation() {
     let failed = failed(vec![operation], ConflictPolicy::Ask);
     assert!(failed.retry().is_err());
     assert_eq!(failed.retried_as(), None);
+}
+
+#[test]
+fn a_retry_waits_for_the_disk_of_the_failed_job() {
+    let path = test_path(A);
+    let mut failed = failed(vec![Operation::Delete { path }], ConflictPolicy::Ask);
+    failed.job.disks = vec![(RootId::parse("media").unwrap(), 1)];
+    let test = &failed.test;
+    test.run(test.core.jobs.save(&failed.job)).unwrap();
+    // The other disk has no such file, so the delete looks done there.
+    test.roots.put_disk("media", 2);
+    failed.remove(A);
+    let refused = failed.retry().unwrap_err();
+    assert_eq!(refused.code, DomainErrorCode::IoError);
+    let reason = refused.details.as_ref().unwrap().get("reason");
+    assert_eq!(reason, Some(&Json::from("otherDisk")));
+    assert_eq!(failed.retried_as(), None);
+    test.roots.put_disk("media", 1);
+    failed.media.seed_file("/docs/a.txt", "a");
+    assert_eq!(failed.retry().unwrap().disks, failed.job.disks);
 }

@@ -8,15 +8,21 @@ use fdash_domain::{DomainError, Root, RootId, VfsPath};
 
 use super::{RenameOptions, VfsProvider};
 
-/// The configured roots. The set is fixed for the lifetime of the process (roots come from
-/// `fdash.yaml`), so `list` and `provider` do not wait.
+/// The configured roots (`fdash.yaml`), which are fixed for the lifetime of the process, and in the desktop
+/// app the drives of the machine, which come and go (ADR-0044).
 #[async_trait]
 pub trait RootRegistry: fmt::Debug + Send + Sync {
-    /// Roots in configuration order.
-    fn list(&self) -> &[Root];
+    /// The configured roots in their order, then the drives that are there now.
+    async fn list(&self) -> Vec<Root>;
 
-    /// The provider of a root, or `NOT_FOUND` for an unknown id.
+    /// One root, or `NOT_FOUND` for an unknown id. A drive is known also while it is not there.
+    fn root(&self, id: &RootId) -> Result<Root, DomainError>;
+
+    /// The provider of a root that [`RootRegistry::root`] knows. Its calls fail while the root is not there.
     fn provider(&self, id: &RootId) -> Result<Arc<dyn VfsProvider>, DomainError>;
+
+    /// The number of the disk that is in a drive now; none for a root that is no drive or does not answer.
+    async fn disk(&self, id: &RootId) -> Option<u64>;
 
     /// True when moving from `a` to `b` can be a single rename (brief 7.5 "same device means a single
     /// rename"), also when they are in different roots on the same filesystem. Always true within one

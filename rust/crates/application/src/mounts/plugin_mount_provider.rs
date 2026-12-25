@@ -149,7 +149,7 @@ impl VfsProvider for PluginMountProvider {
         Ok(OpenedContent { data, opened: None })
     }
 
-    async fn free_space(&self) -> Result<Option<u64>, DomainError> {
+    async fn free_space(&self, _: &VfsPath) -> Result<Option<u64>, DomainError> {
         Ok(None)
     }
 

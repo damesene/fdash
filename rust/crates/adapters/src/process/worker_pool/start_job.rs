@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use fdash_application::ports::{ManagedProcess, WorkerStartRequest};
 use fdash_contracts::{
     self as dto, SupervisorToWorker, SupervisorToWorkerStart, WorkerJob, WorkerJobPlan,
-    WorkerRecordedStep, WorkerRoot,
+    WorkerRecordedStep, WorkerRoot, WorkerRootProvider,
 };
 use fdash_core_api::wire::plan_to_dto;
 use fdash_domain::{DomainError, DomainErrorCode, Job, JobKind, Plan, RootId};
@@ -55,7 +55,13 @@ pub(super) fn roots_of(
         _ => {
             let plan = job.plan.as_ref();
             let plan = plan.ok_or_else(|| unsupported(job, "Only plan jobs run in workers yet"))?;
-            described(job, touched_roots(plan).iter(), options)
+            let mut roots = described(job, touched_roots(plan).iter(), options)?;
+            for root in &mut roots {
+                let WorkerRootProvider::Local(local) = &mut root.provider;
+                let mut disks = job.disks.iter();
+                local.disk = disks.find_map(|(id, disk)| (id.as_str() == root.id).then_some(*disk));
+            }
+            Ok(roots)
         }
     }
 }

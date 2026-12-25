@@ -15,6 +15,7 @@ use std::time::Duration;
 use std::{env, io};
 
 use fdash_adapters::process::connect_to_parent;
+use fdash_adapters::vfs::SystemDrives;
 use fdash_application::ports::{IncomingStream, LinkEvent, LinkEvents, MessageTransport};
 use fdash_contracts::{
     Contract as _, DesktopLinkClientMessage, DesktopLinkClientMessageStart, DesktopLinkCoreMessage,
@@ -51,6 +52,9 @@ pub(crate) fn run_desktop(environment: &Environment) -> ExitCode {
             "The files of the app stay open in its core: {error}"
         ));
     }
+    // The app shows the drives, and one may be empty. The workers inherit it.
+    #[cfg(windows)]
+    fdash_os::process::no_error_dialogs();
     let (transport, events) = match connect_to_parent() {
         Ok(connected) => connected,
         Err(error) => {
@@ -132,10 +136,12 @@ async fn start_for(
         .map_err(|error| format!("{} cannot be written: {error}", config.display()))?;
     let web = WebApp::load_for_start(installation.web_dir.as_deref())?;
     let environment = environment.for_desktop();
+    let drives = SystemDrives::new().map_err(|error| error.message)?;
     let started = start_core(StartCoreOptions {
         environment: &environment,
         installation: &installation,
         exit,
+        drives: Some(Arc::new(drives)),
     });
     Ok((started.await?, web))
 }

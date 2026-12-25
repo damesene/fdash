@@ -156,6 +156,7 @@ pub(crate) fn job(json: &Json) -> Job {
         owner_id: UserId::parse(&text_of(json, "ownerId")).expect("a valid id"),
         label: label(field(json, "label")),
         plan: option(json, "plan").map(plan).map(Arc::new),
+        disks: Vec::new(),
         draft: option(json, "draft").map(draft).map(Arc::new),
         task: option(json, "task").map(task).map(Arc::new),
         progress: progress(field(json, "progress")),

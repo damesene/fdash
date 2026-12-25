@@ -32,6 +32,8 @@ use windows as system;
 
 pub use system::{Child, PipeEnd};
 #[cfg(windows)]
+pub use windows::no_error_dialogs;
+#[cfg(windows)]
 pub(crate) use windows::succeeded;
 
 /// A program to start.

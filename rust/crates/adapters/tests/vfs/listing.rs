@@ -243,6 +243,10 @@ fn stops_a_cancelled_listing() {
 
 #[test]
 fn tells_the_free_space() {
-    let free = TestFolder::new().root().free_space().unwrap();
+    let folder = TestFolder::new();
+    let root = folder.root();
+    let free = root.free_space(&test_path("/media/docs")).unwrap();
     assert!(free.unwrap() > 0);
+    let missing = root.free_space(&test_path("/media/none"));
+    assert_eq!(code(missing), Some(Code::NotFound));
 }

@@ -30,6 +30,11 @@ impl Root {
         })
     }
 
+    /// The number of the disk that the folder is on.
+    pub fn device(&self) -> io::Result<u64> {
+        Ok(self.folder.stats()?.device)
+    }
+
     /// The folder that `names` lead to, through links that stay in the root.
     pub fn folder(&self, names: &[OsString]) -> Result<Folder, ResolveError> {
         self.open_below(names, FOLDER_FLAGS).map(Folder::new)

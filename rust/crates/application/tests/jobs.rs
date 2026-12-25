@@ -6,6 +6,7 @@
 mod jobs {
     pub(crate) mod coordinator;
     pub(crate) mod downloads;
+    pub(crate) mod job_disks;
     pub(crate) mod log_lines;
     pub(crate) mod maintenance;
     pub(crate) mod questions;

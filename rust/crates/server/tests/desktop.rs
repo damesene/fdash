@@ -218,6 +218,37 @@ async fn serves_the_json_routes_of_a_window_and_no_others() {
     }
 }
 
+/// The drives are those of this machine, which are only asked for their names.
+#[tokio::test]
+async fn shows_the_drives_unless_the_configuration_switches_them_off() {
+    let folder = tempfile::tempdir().expect("a folder");
+    prepare(folder.path());
+    let file = folder.path().join("state").join("fdash.yaml");
+    let config = fs::read_to_string(&file).expect("a configuration");
+    let without = format!("{config}desktop:\n  drives: false\n");
+    let drive = if cfg!(windows) {
+        let path = folder.path().display().to_string();
+        path.get(..1).expect("a letter").to_ascii_lowercase()
+    } else {
+        "filesystem".to_owned()
+    };
+    for (config, is_shown) in [(config, true), (without, false)] {
+        fs::write(&file, config).expect("a file");
+        let mut core = Core::spawn(&[]);
+        core.send_start(folder.path());
+        Core::assert_ready(core.message().await);
+        core.send(r#"{"type":"window.open","windowId":"1"}"#);
+        core.say(
+            "1",
+            r#"{"type":"call","id":1,"route":"listRoots","request":{}}"#,
+        );
+        let roots = core.window_text("1").await;
+        assert!(roots.contains(r#""rootId":"media""#), "{roots}");
+        let root = format!(r#""rootId":"{drive}""#);
+        assert_eq!(roots.contains(&root), is_shown, "{roots}");
+    }
+}
+
 /// Both are longer than a message may be.
 #[tokio::test]
 async fn long_texts_come_and_go_as_streams() {

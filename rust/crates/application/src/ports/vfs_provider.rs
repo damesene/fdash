@@ -153,8 +153,9 @@ pub trait VfsProvider: fmt::Debug + Send + Sync {
         options: ReadOptions,
     ) -> Result<OpenedContent<ByteSource>, DomainError>;
 
-    /// Free bytes on the root's volume, or `None` when the provider cannot tell.
-    async fn free_space(&self) -> Result<Option<u64>, DomainError>;
+    /// Free bytes on the disk that holds the folder `dir`, which may be another one than the root's, or
+    /// `None` when the provider cannot tell.
+    async fn free_space(&self, dir: &VfsPath) -> Result<Option<u64>, DomainError>;
 
     /// Creates one directory; the parent must exist. Existing target: `ALREADY_EXISTS`. `confine_to`
     /// as in [`WriteOptions`].

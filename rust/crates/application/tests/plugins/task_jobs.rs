@@ -9,7 +9,7 @@ use fdash_application::ports::{
     ExitStatus, JobRepository as _, JobScheduler as _, PlanStore as _, WorkerEvent,
     WorkerExitReason, WorkerResult,
 };
-use fdash_application::testing::TestCore;
+use fdash_application::testing::{InMemoryRootRegistry, TestCore};
 use fdash_domain::{DomainErrorCode, Job, JobId, JobReport, JobStatus, UserIdentity};
 
 use super::tasks::{Setup, mkdir, report, setup, task};
@@ -26,6 +26,7 @@ impl TaskJobs {
         let coordinator = JobCoordinator::new(JobCoordinatorDeps {
             jobs: core.jobs.clone(),
             pool: core.workers.clone(),
+            roots: Arc::new(InMemoryRootRegistry::default()),
             events: core.events.clone(),
             clock: core.clock.clone(),
             logger: core.logger.clone(),

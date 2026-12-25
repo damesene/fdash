@@ -22,4 +22,4 @@ pub use linux::{Folder, Root};
 pub use resolve_error::ResolveError;
 pub use stats::{ItemKind, ItemLook, Stats};
 #[cfg(windows)]
-pub use windows::{Folder, Root};
+pub use windows::{Folder, Root, Volume, drive_letters, volume_at};

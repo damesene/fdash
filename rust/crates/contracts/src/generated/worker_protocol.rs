@@ -966,15 +966,18 @@ pub static WORKER_ROOT_PROVIDER_SCHEMA: Schema = Schema::Tagged { tag: "type", o
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkerRootProviderLocal {
     pub os_path: WireText,
+    pub disk: Option<u64>,
 }
 
 wire_object!(WorkerRootProviderLocal = WORKER_ROOT_PROVIDER_LOCAL_SCHEMA, ["type" = Literal::Text("local")], {
     required os_path "osPath",
+    optional disk "disk",
 });
 
 pub static WORKER_ROOT_PROVIDER_LOCAL_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("local")]) },
     Field { name: "osPath", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "disk", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
 ] };
 
 /// `WorkerRootSchema`.

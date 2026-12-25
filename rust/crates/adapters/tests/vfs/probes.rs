@@ -2,14 +2,15 @@
 //! `local-vfs-provider.test.ts` of `packages/adapters-node/src/vfs`.
 
 use fdash_application::ports::RootRegistry as _;
-use fdash_domain::{NameCharset, NameRules, RootCapabilities};
+use fdash_application::testing::test_path;
+use fdash_domain::{NameCharset, NameRules, RootCapabilities, RootId};
 
 use crate::folder::{TestFolder, open};
 
 fn probed(folder: &TestFolder, path: &str, writable: bool) -> RootCapabilities {
     let registry = folder.registry(&[("media", path, writable)]);
-    let root = registry.list().first().unwrap();
-    root.capabilities.clone()
+    let root = registry.root(test_path("/media").root_id()).unwrap();
+    root.capabilities
 }
 
 #[test]
@@ -54,7 +55,7 @@ fn a_root_declared_as_a_windows_share_refuses_its_names_also_on_linux() {
     let mut root = folder.config("media", "root", true);
     root.windows_names = Some(true);
     let registry = open(&[root]);
-    let root = registry.list().first().unwrap();
+    let root = registry.root(&RootId::parse("media").unwrap()).unwrap();
     let rules = root.capabilities.name_rules.unwrap();
     assert_eq!(rules.charset, NameCharset::Windows);
     // The rest stays as the disk answered it.
