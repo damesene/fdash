@@ -35,10 +35,19 @@ const PATIENCE: Duration = Duration::from_secs(60);
 
 /// The test plugin as if it had been built for another version (of the same length) of the plugin API.
 fn test_plugin_for(api_version: &str) -> &'static [u8] {
-    let (built, other) = ("@0.6.0", format!("@{api_version}"));
+    test_plugin_naming("@0.6.0", &format!("@{api_version}"))
+}
+
+/// The test plugin as if the API it was built for had another name (of the same length) for something.
+fn test_plugin_naming(built: &str, other: &str) -> &'static [u8] {
+    assert_eq!(built.len(), other.len());
     let mut component = TEST_PLUGIN.to_vec();
-    let named = TEST_PLUGIN.windows(built.len()).enumerate();
-    for (at, _) in named.filter(|(_, bytes)| *bytes == built.as_bytes()) {
+    let windows = TEST_PLUGIN.windows(built.len()).enumerate();
+    let named: Vec<usize> = windows
+        .filter_map(|(at, bytes)| (bytes == built.as_bytes()).then_some(at))
+        .collect();
+    assert!(!named.is_empty(), "the test plugin does not name {built}");
+    for at in named {
         let place = component.iter_mut().skip(at);
         place.zip(other.bytes()).for_each(|(old, new)| *old = new);
     }
@@ -453,6 +462,39 @@ fn a_component_built_for_a_newer_patch_or_another_line_is_refused() {
     let core = Core::start_on("0.6.1", MEMORY, &newer, |link| Arc::new(link));
     let answer = core.answer("lifecycle.hello", &hello("test"));
     assert!(answer.contains("apiVersion"), "{answer}");
+}
+
+/// The types of a component stand in it and are converted by name, so they need not be those of the host's WIT. To a
+/// component, a WIT that got a case or an optional field later is one that has names it does not know: here `write-file`
+/// of `operation` and `writable` of `entry`. The guard of the API calls both compatible (`tooling/api-guard`).
+#[test]
+fn a_component_runs_when_the_host_knows_cases_and_fields_that_it_does_not() {
+    let handshake = |component| {
+        let core = Core::with(&compiled(component));
+        let answer = core.answer("lifecycle.hello", &hello("test"));
+        assert!(answer.contains("apiVersion"), "{answer}");
+        core
+    };
+    let core = handshake(test_plugin_naming("write-file", "write-filx"));
+    let plan = core.answer("commands.invoke", &command("plan"));
+    assert!(plan.contains(r#""operations":[{"tag":"mkdir""#), "{plan}");
+
+    let core = handshake(test_plugin_naming("writable", "writablx"));
+    core.call("tasks.run", &task("folders", FILE));
+    core.next_with("files.stat");
+    core.say(r#"{"jsonrpc":"2.0","id":1,"result":{"name":{"tag":"text","val":"f"},"kind":"directory","writable":true}}"#);
+    core.next_with(r#""rows":[{"writable":null}]"#);
+}
+
+/// `bytes` alone is linked with types of the host, and with it what it uses: `error-code` cannot grow within a line.
+#[test]
+fn a_component_with_other_error_codes_than_the_host_does_not_load() {
+    let core = Core::with(&compiled(test_plugin_naming("io-error", "io-errox")));
+    let answer = core.answer("lifecycle.hello", &hello("test"));
+    assert!(
+        answer.contains(r#""error""#) && answer.contains("io-errox"),
+        "{answer}"
+    );
 }
 
 #[test]
