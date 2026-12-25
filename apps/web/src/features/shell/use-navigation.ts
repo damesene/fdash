@@ -4,6 +4,7 @@ import {
   type CoreClientError,
   NavigationController,
   type Platform,
+  type TabMoveNote,
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useEffect, useRef } from "react";
@@ -52,6 +53,8 @@ export function useNavigation(
     readonly store: WorkspaceStore;
     /** Shows a message in a panel (`usePanelSignals`). */
     readonly setMessage: (panel: 0 | 1, message: string) => void;
+    /** Tells the user that a full panel took no tab for a folder. */
+    readonly noteTabMove: (note: TabMoveNote) => void;
   },
 ): void {
   const optionsRef = useRef(options);
@@ -66,6 +69,7 @@ export function useNavigation(
           setMessage(store.getState().activePanel, message);
         },
         (commandId) => optionsRef.current.run(commandId),
+        (note) => optionsRef.current.noteTabMove(note),
       ),
     [navigation],
   );

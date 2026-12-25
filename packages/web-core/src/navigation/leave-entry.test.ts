@@ -69,6 +69,7 @@ function start(initial: WorkspaceState, history = new MemoryNavigationHistory())
       if (!tab.locked) dispatch({ type: "closeTab", tabId: tab.id });
       else if (other !== undefined) dispatch({ type: "activateTab", tabId: other.id });
     },
+    () => undefined,
   );
   const press = (key: "back" | "forward") => {
     history[key]();

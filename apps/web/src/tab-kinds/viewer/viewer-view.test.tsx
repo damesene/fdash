@@ -20,7 +20,7 @@ function show(options: Partial<ViewersView> = {}, outside = false) {
   const store = new WorkspaceStore();
   const { getState: workspace, dispatch, newTabId } = store;
   openViewer(
-    { workspace: workspace(), dispatch, newTabId },
+    { workspace: workspace(), dispatch, newTabId, noteTabMove: () => undefined },
     { viewerId: TEXT.id, path: { rootId: "media", segments: ["notes.txt"] }, opener: null },
   );
   const tab = activeTab(workspace());

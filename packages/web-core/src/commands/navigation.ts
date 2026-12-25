@@ -2,13 +2,13 @@ import { folderData, viewOptions } from "../tab-kinds/folder/index.ts";
 import {
   activeTab,
   archiveHolder,
-  canOpenTab,
   type EntryNameDto,
   listedFolder,
   type PanelIndex,
   type TabLocation,
 } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
+import { openFolderTab } from "./tab-place.ts";
 
 /**
  * Shows `location` in a panel's active tab, or in a new tab of that panel when the active one is
@@ -28,19 +28,13 @@ export function navigateIn(
   context.dispatch({ type: "focusPanel", panel });
   const folder = folderData(tab);
   if (tab.locked || folder === undefined) {
-    if (!canOpenTab(context.workspace, panel)) {
-      context.noteTabMove?.({ kind: "full", panel });
-      return false;
-    }
-    context.dispatch({
-      type: "openTab",
+    return openFolderTab(context, {
       panel,
       id: context.newTabId(),
       location,
       defaults: folder === undefined ? context.tabDefaults : viewOptions(folder),
       cursor,
     });
-    return true;
   }
   context.dispatch({
     type: "navigate",

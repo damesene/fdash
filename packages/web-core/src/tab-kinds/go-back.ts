@@ -1,24 +1,24 @@
-import { lastTabReplacement, type TabPlaceContext } from "../commands/tab-place.ts";
+import { lastTabReplacement, openFolderTab, type TabPlaceContext } from "../commands/tab-place.ts";
 import { activeTab, findTab, successorIn, type WorkspaceState } from "../workspace/workspace-state.ts";
 import { openerOf } from "./tab-questions.ts";
 
 export type LeaveContext = Pick<
   TabPlaceContext,
-  "workspace" | "dispatch" | "newTabId" | "tabDefaults" | "homeFolder"
+  "workspace" | "dispatch" | "newTabId" | "tabDefaults" | "homeFolder" | "noteTabMove"
 >;
 
 /**
  * Shows the tab the active one was opened from, else its neighbour, else a new tab on the home folder;
  * the tab that was left stays open.
  */
-export function goBack({ workspace, dispatch, newTabId, tabDefaults, homeFolder }: LeaveContext): void {
+export function goBack(context: LeaveContext): void {
+  const { workspace, dispatch, newTabId, tabDefaults, homeFolder } = context;
   const next = tabBefore(workspace);
   if (next !== undefined) {
     dispatch({ type: "activateTab", tabId: next });
     return;
   }
-  dispatch({
-    type: "openTab",
+  openFolderTab(context, {
     panel: workspace.activePanel,
     id: newTabId(),
     location: homeFolder ?? null,

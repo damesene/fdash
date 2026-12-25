@@ -226,6 +226,7 @@ export function useShellContext(deps: ShellContextDeps) {
     isWritable,
     downloadFile: download,
     openFolder: openFolderHere,
+    noteTabMove,
     plugins,
     viewers,
     runOnFile,
