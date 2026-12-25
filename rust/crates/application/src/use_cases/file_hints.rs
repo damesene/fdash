@@ -295,14 +295,14 @@ impl File {
         }
     }
 
-    /// The first [`CONTENT_PROBE_BYTES`] of the file; `None` when it cannot be read. The range ends at the
-    /// file's size: providers fail a range past the end (a file that shrank while read).
+    /// The first [`CONTENT_PROBE_BYTES`] of the file; `None` when it cannot be read. It asks for at most
+    /// so many: a provider may tell no size, and a shorter file is no failure.
     async fn head(&self) -> Option<Vec<u8>> {
         let most = u64::try_from(CONTENT_PROBE_BYTES).unwrap_or(u64::MAX);
-        let end = self.entry.size.map_or(most, |size| size.min(most));
         let options = ReadOptions {
+            at_most: true,
             now: true,
-            ..ReadOptions::between(0, end)
+            ..ReadOptions::between(0, most)
         };
         let opened = self.provider.read(&self.entry.path, options).await;
         let mut stream = opened.ok()?.data;

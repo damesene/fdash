@@ -42,10 +42,9 @@ impl BlockingVfs for InMemoryVfs {
             .flatten()
             .map(|child| child.node.entry(dir.child(&child.name)))
             .collect();
-        if !options.child_counts {
-            for entry in &mut entries {
-                entry.child_count = None;
-            }
+        for entry in &mut entries {
+            entry.child_count = entry.child_count.filter(|_| options.child_counts);
+            entry.size = entry.size.filter(|_| self.tells_sizes);
         }
         let Some(page_size) = self.page_size else {
             let cursor = None;
@@ -73,11 +72,13 @@ impl BlockingVfs for InMemoryVfs {
         let identity = self.identity_of(&node);
         let born = identity.is_some().then(|| node.born(self.creation_times));
         let (born, born_uncertain) = born.unzip();
+        let entry = node.entry(path.clone());
         Ok(Entry {
+            size: entry.size.filter(|_| self.tells_sizes),
             born,
             born_uncertain: born_uncertain.unwrap_or_default(),
             identity,
-            ..node.entry(path.clone())
+            ..entry
         })
     }
 

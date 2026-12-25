@@ -1,5 +1,6 @@
 //! Hints and renditions of files.
 
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use fdash_application::plugins::{
@@ -11,7 +12,8 @@ use fdash_application::ports::{
     PluginRendition, Render, UrlSigner as _, byte_source,
 };
 use fdash_application::testing::{
-    FakeUrlSigner, FixedAccessPolicy, TestCore, discovered, test_manifest, test_path as p,
+    FakeUrlSigner, FixedAccessPolicy, InMemoryVfs, TestCore, discovered, test_manifest,
+    test_path as p,
 };
 use fdash_application::use_cases::{
     FileHint, FileHintError, FileHintRequest, ProbedType, RenditionContent, RenditionFacts,
@@ -223,6 +225,23 @@ fn tells_ambiguous_and_missing_extensions_apart_by_content_without_plugin_code()
     let expected = ["video", "text", "text", "image"].map(|id| Some(known(id)));
     assert_eq!(test.types(&items), expected);
     assert!(test.calls.is_empty());
+}
+
+#[test]
+fn knows_a_small_file_by_content_when_its_provider_tells_no_size() {
+    let mut core = TestCore::new(FixedAccessPolicy::allow());
+    let media = InMemoryVfs::new(&p("/media"), core.clock.clone()).without_sizes();
+    media
+        .seed_file("/README", "Read me.\n")
+        .seed_file("/photo", PNG);
+    core.media = Arc::new(media);
+    let test = PluginCore::with(core, [builtin(file_types())], |_| {});
+    let items = ["/media/README", "/media/photo"].map(|path| FileHintRequest {
+        probe: true,
+        ..ask(path)
+    });
+    let expected = ["text", "image"].map(|id| Some(known(id)));
+    assert_eq!(test.types(&items), expected);
 }
 
 #[test]

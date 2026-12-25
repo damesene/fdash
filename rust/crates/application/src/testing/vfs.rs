@@ -44,6 +44,7 @@ pub struct InMemoryVfs {
     top: Arc<Node>,
     capacity: Option<u64>,
     page_size: Option<usize>,
+    tells_sizes: bool,
     identities: Identities,
     creation_times: CreationTimes,
     pub(super) device: String,
@@ -71,6 +72,7 @@ impl InMemoryVfs {
             clock,
             capacity: None,
             page_size: None,
+            tells_sizes: true,
             identities: Identities::Shared,
             creation_times: CreationTimes::Certain,
             device: root.root_key().as_str().to_owned(),
@@ -121,6 +123,13 @@ impl InMemoryVfs {
     #[must_use]
     pub fn with_page_size(mut self, entries: usize) -> Self {
         self.page_size = Some(entries);
+        self
+    }
+
+    /// Entries have no size, as those of a mount whose plugin does not know it.
+    #[must_use]
+    pub fn without_sizes(mut self) -> Self {
+        self.tells_sizes = false;
         self
     }
 

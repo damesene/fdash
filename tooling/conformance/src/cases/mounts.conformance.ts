@@ -5,6 +5,7 @@ import {
   formatPathText,
   PlanSchema,
   RootSchema,
+  routes,
   type VfsPathDto,
 } from "@fdash-app/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -185,7 +186,10 @@ describe("a file opened as a folder", { timeout: 60_000 }, () => {
       const { id } = PlanSchema.parse(await (await planOf("copy", name)).json());
       const failed = await stopped(core(), (await submit(core(), id)).id);
       expect(failed.status).toBe("failed");
-      expect(failed.error).toMatchObject({ code: "PLUGIN_ERROR", details: { reason: "wrongSize" } });
+      expect(failed.error).toMatchObject({
+        code: "PLUGIN_ERROR",
+        details: { pluginId: "archive", reason: "wrongSize" },
+      });
       expect(await readdir(file("wrong"))).toEqual([]);
 
       const inside = encodeURIComponent(formatPathText({ ...root.path, segments: [name] }));
@@ -204,6 +208,18 @@ describe("a file opened as a folder", { timeout: 60_000 }, () => {
     expect(await readFile(file("wrong", "unsized-a.txt"), "utf8")).toBe("content");
     // Nothing is moved out of an archive, so no source is removed after a copy.
     expect((await planOf("move", "less-a.txt")).ok).toBe(false);
+  });
+
+  it("knows a small file by its content, also when its provider tells no size", async () => {
+    await archive("untyped.arc", { "unsized-note": "a note", note: "a note" });
+    const { path } = await rootOf("untyped.arc");
+    const items = ["unsized-note", "note"].map((name) => ({
+      path: { ...path, segments: [name] },
+      probe: true,
+    }));
+    const response = await change(core(), "POST", "/fs/hints", { items, edge: 100 });
+    const hints = routes.fileHints.response.parse(await response.json()).items;
+    expect(hints.map((hint) => hint.contentType)).toEqual(["note", "note"]);
   });
 
   it.each([
