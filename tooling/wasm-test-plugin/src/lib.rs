@@ -379,6 +379,16 @@ async fn reread(call: &CallInfo, path: &VfsPath) -> Result<TaskResult, PluginErr
     Ok(answers([told(read_to_end(stream).await, |_| "read".into())]))
 }
 
+/// How many bytes reads that reach or begin past the end of a file of 5 bytes give.
+async fn ends(call: &CallInfo, path: &VfsPath) -> Result<TaskResult, PluginError> {
+    let mut rows = vec![];
+    for offset in [0, 3, 5, 50] {
+        let stream = files::read(call.id, path.clone(), Some(offset), Some(99)).await?;
+        rows.push(told(read_to_end(stream).await, |size| size.to_string()));
+    }
+    Ok(answers(rows))
+}
+
 async fn ask(call: &CallInfo) -> Result<TaskResult, PluginError> {
     let question = Question {
         title: "Pick".into(),
@@ -540,6 +550,10 @@ impl tasks::Guest for Plugin {
             }
             "functions" => functions(&call, &selection, input["url"].as_str().unwrap_or_default()).await,
             "codes" => Ok(codes(&call, &selection).await),
+            "ends" => {
+                let path = selection.first().ok_or_else(|| error(ErrorCode::InvalidInput, "nothing selected"))?;
+                ends(&call, path).await
+            }
             "reread" => {
                 let path = selection.first().ok_or_else(|| error(ErrorCode::InvalidInput, "nothing selected"))?;
                 reread(&call, path).await

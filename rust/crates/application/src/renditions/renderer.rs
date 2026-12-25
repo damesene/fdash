@@ -251,6 +251,7 @@ impl Renderer {
         let source = SourceFile {
             provider,
             path: path.clone(),
+            size: *size,
         };
         let source = Arc::new(WatchedSource::new(Arc::new(source)));
         let render = Render {

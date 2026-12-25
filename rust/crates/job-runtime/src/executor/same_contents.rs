@@ -94,5 +94,6 @@ fn checksum_of(
 /// The whole file, read right after it is opened.
 pub(super) const READ_ALL: ReadOptions = ReadOptions {
     range: None,
+    at_most: false,
     now: true,
 };

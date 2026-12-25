@@ -37,6 +37,9 @@ pub struct OpenedContent<Data> {
 pub struct ReadOptions {
     /// Only these bytes. A range past the end fails when it is read there: the file shrank.
     pub range: Option<ByteRange>,
+    /// The range may reach past the end and is then shorter: only a file that ends before the size it had
+    /// when it was opened shrank. Never for a length that was announced to somebody (M1-01).
+    pub at_most: bool,
     /// The caller reads all of it now, so a provider may already read a small file while it opens it
     /// instead of opening it again.
     pub now: bool,
@@ -48,7 +51,7 @@ impl ReadOptions {
         let end = Some(end);
         Self {
             range: Some(ByteRange { start, end }),
-            now: false,
+            ..Self::default()
         }
     }
 }

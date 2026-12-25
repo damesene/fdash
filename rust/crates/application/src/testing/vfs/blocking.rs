@@ -247,7 +247,9 @@ impl InMemoryVfs {
             mtime_ms: *mtime_ms,
             mode: *mode,
         };
-        Ok((bytes, wanted > content.len(), opened))
+        // Nothing is read for an empty range, wherever it lies.
+        let shrank = wanted > place(range.start).max(content.len()) && !options.at_most;
+        Ok((bytes, shrank, opened))
     }
 
     /// Refuses a write that cannot succeed, before anything is read for it.

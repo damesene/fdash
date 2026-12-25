@@ -10,6 +10,7 @@ use crate::folder::{TestFolder, code, collect, read};
 
 const NOW: ReadOptions = ReadOptions {
     range: None,
+    at_most: false,
     now: true,
 };
 
@@ -27,7 +28,7 @@ fn reads_a_whole_file_and_byte_ranges() {
     let part = |start, end| {
         let options = ReadOptions {
             range: Some(ByteRange { start, end }),
-            now: false,
+            ..ReadOptions::default()
         };
         let content = vfs.read(&path, options)?;
         collect(content.data)
@@ -53,6 +54,32 @@ fn fails_a_read_whose_file_shrank_instead_of_giving_fewer_bytes_than_announced()
     assert_eq!(error.code, Code::IoError);
     let reason = error.details.unwrap().get("reason").cloned();
     assert_eq!(reason, Some("changed".into()));
+}
+
+#[test]
+fn a_read_of_at_most_so_many_bytes_ends_with_the_file_and_fails_only_when_it_shrank() {
+    let folder = setup();
+    let vfs = folder.root();
+    let open = |start, end| {
+        let options = ReadOptions {
+            at_most: true,
+            ..ReadOptions::between(start, end)
+        };
+        vfs.read(&test_path("/media/a"), options).unwrap().data
+    };
+    assert_eq!(collect(open(2, 5)).unwrap(), b"234");
+    assert_eq!(collect(open(8, 99)).unwrap(), b"89");
+    assert_eq!(collect(open(10, 99)).unwrap(), b"");
+    assert_eq!(collect(open(50, 99)).unwrap(), b"");
+    let opened = [open(0, 99), open(0, 3), open(20, 99)];
+    let file = fs::File::options().write(true).open(folder.path("root/a"));
+    file.unwrap().set_len(4).unwrap();
+    let [past, before, behind] = opened.map(collect);
+    let details = past.unwrap_err().details.unwrap();
+    assert_eq!(details.get("reason"), Some(&"changed".into()));
+    // What was asked for is still there, or never was.
+    assert_eq!(before.unwrap(), b"012");
+    assert_eq!(behind.unwrap(), b"");
 }
 
 /// Node opens a file only when its data is wanted and refuses one that was replaced since; here it stays

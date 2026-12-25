@@ -36,7 +36,7 @@ fn is_the_same_however_it_is_asked() {
         let listed = list(&vfs, "/media/docs").first().unwrap().mtime_ms;
         let now = ReadOptions {
             now: true,
-            range: None,
+            ..ReadOptions::default()
         };
         let opened = vfs.read(&path, now).unwrap().opened.unwrap().mtime_ms;
         let found = vfs.stat(&path).unwrap().mtime_ms;

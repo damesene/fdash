@@ -54,7 +54,10 @@ fn rename(vfs: &dyn VfsProvider, from: &str, to: &str) -> Option<DomainErrorCode
 }
 
 fn read(vfs: &dyn VfsProvider, range: Option<ByteRange>) -> Result<String, DomainError> {
-    let options = ReadOptions { range, now: false };
+    let options = ReadOptions {
+        range,
+        ..ReadOptions::default()
+    };
     let content = run(vfs.read(&media("/Movies/a.mkv"), options)).unwrap();
     let parts: Vec<_> = run(content.data.try_collect())?;
     Ok(String::from_utf8(parts.concat()).unwrap())

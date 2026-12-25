@@ -8,7 +8,7 @@ The Rust twin of the JavaScript plugin `tasks` of the conformance suite
 `echo`, `log`, `plan`, `crash` (a panic, so a trap), `hang`, `hog` (memory until there is none left),
 `make` (a plan with the operation of the plugin) and
 `task-<name>` (also as `start-<name>`); tasks `hash` (file streams and progress, also as `sizes`),
-`folders`, `codes` (the error each file ends with), `reread` (a file that changes meanwhile), `plan`, `ask`, `kv`, `log`, `functions` (every function fdash offers), `crash`, `hang`, `hog`, `escape` and `foreign` (paths outside of the roots).
+`folders`, `codes` (the error each file ends with), `reread` (a file that changes meanwhile), `ends` (reads past the end of a file), `plan`, `ask`, `kv`, `log`, `functions` (every function fdash offers), `crash`, `hang`, `hog`, `escape` and `foreign` (paths outside of the roots).
 
 `plugin.wasm` is committed because CI has neither the wasm target nor `wasm-tools`. Rebuild it after
 changing `src/lib.rs` or the WIT (a test of `tooling/api-guard` fails until then: `plugin.wasm.json` has the hashes of what it was built from). `pnpm api:update --release` keeps a copy for each released version (docs/testing.md "Fingerprints of the APIs"):

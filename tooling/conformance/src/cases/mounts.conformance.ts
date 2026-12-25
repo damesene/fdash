@@ -134,6 +134,32 @@ describe("a file opened as a folder", { timeout: 60_000 }, () => {
     expect(await readFile(file("tree", "full", "z.txt"), "utf8")).toBe("deep");
   });
 
+  it("ends a read of its source with the file, also inside another one", async () => {
+    const inner = JSON.stringify({ __ends: "" });
+    await archive("ends.arc", { __ends: "", "inner.arc": inner });
+    const outer = await rootOf("ends.arc");
+    const source = { ...outer.path, segments: ["inner.arc"] };
+    const opened = await change(core(), "POST", "/mounts", { source });
+    expect(opened.status).toBe(200);
+    const { path } = RootSchema.parse(((await opened.json()) as { root: unknown }).root);
+    const contentOf = async (root: VfsPathDto) => {
+      const file = encodeURIComponent(formatPathText({ ...root, segments: ["ends.txt"] }));
+      return (await core().request(`/fs/content?path=${file}`)).text();
+    };
+    const size = JSON.stringify({ __ends: "", "inner.arc": inner }).length;
+    expect(await contentOf(outer.path)).toBe(`${size} 1 0 0`);
+    expect(await contentOf(path)).toBe(`${inner.length} 1 0 0`);
+
+    // An operation reads an input inside a mount, and asks for more than there is.
+    await archive("holds.arc", { "small.arc": JSON.stringify({ "s.txt": "small" }) });
+    const holds = await rootOf("holds.arc");
+    await mkdir(file("small"));
+    const input = { ...holds.path, segments: ["small.arc"] };
+    const { plan } = await runCommand(core(), "plan", "archive.unpack", [input], inMedia("small"));
+    await carryOut(core(), plan.id);
+    expect(await readFile(file("small", "s.txt"), "utf8")).toBe("small");
+  });
+
   it.each([
     ["crash", "crashed"],
     ["hang", "timeout"],

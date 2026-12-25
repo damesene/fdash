@@ -101,6 +101,19 @@ export default {
         const columns = [{ id: "answer", title: "Answer", kind: "text" }];
         return { report: { columns, rows: [{ answer }] } };
       },
+      /** How many bytes reads that reach or begin past the end of a file of 5 bytes give. */
+      async ends(call, { selection }) {
+        const rows = [];
+        for (const offset of [0, 3, 5, 50]) {
+          const stream = await host.files.read(call.id, selection[0], offset, 99);
+          const answer = await readAll(stream).then(
+            (bytes) => String(bytes.length),
+            (error) => error.code,
+          );
+          rows.push({ answer });
+        }
+        return { report: { columns: [{ id: "answer", title: "Answer", kind: "text" }], rows } };
+      },
       plan(_call, { selection }) {
         const path = { ...selection[0], segments: [text("from-task")] };
         const operations = [{ tag: "mkdir", val: { path } }];
