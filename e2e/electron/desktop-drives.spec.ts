@@ -42,8 +42,15 @@ test("shows the drives beside the configured roots, and a root again that comes 
     await focus.lose();
     // Windows refuses to rename a folder while the core still reads something in it.
     await expect(() => renameSync(work, `${work}-away`)).toPass();
-    await focus.regain();
-    await expect(app.left.listError).toContainText("This drive or folder is not connected.");
+    // The app's window has a focus of its own here: when it got it a moment ago, fdash has just loaded the
+    // list and leaves out this return (`RETURN_RELOAD_INTERVAL_MS`). The next one counts.
+    await expect(async () => {
+      await focus.lose();
+      await focus.regain();
+      await expect(app.left.listError).toContainText("This drive or folder is not connected.", {
+        timeout: 1000,
+      });
+    }).toPass({ timeout: 15_000 });
     renameSync(`${work}-away`, work);
     await app.reload();
     await expect(app.left.row("readme.txt")).toBeVisible();
