@@ -131,10 +131,10 @@ with its manifest.
 `packages/contracts/api/` holds what others depend on in readable files, and `fingerprints.test.ts` of
 `tooling/api-guard` (unit suite) compares them with the sources (ADR-0048):
 
-| Folder                 | What its files say                                                                                                                                                                                                                       |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `api/plugin/<line>/`   | The plugin API (`PLUGIN_API_VERSION`): the WIT and its JavaScript form, the manifest, the messages and calls of pages with their limits, capabilities, the keys of when clauses, the theme names a page gets                               |
-| `api/http/<line>/`     | The HTTP and WebSocket API (`API_VERSION`): routes with their requests and answers, the error body with its codes, the messages of a client, the events with their versions, the values of the user data (`/me/data/:key`)                 |
+| Folder               | What its files say                                                                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api/plugin/<line>/` | The plugin API (`PLUGIN_API_VERSION`): the WIT and its JavaScript form, the manifest, the messages and calls of pages with their limits, capabilities, the keys of when clauses, the theme names a page gets               |
+| `api/http/<line>/`   | The HTTP and WebSocket API (`API_VERSION`): routes with their requests and answers, the error body with its codes, the messages of a client, the events with their versions, the values of the user data (`/me/data/:key`) |
 
 A line is the versions compatible with each other (`0.6`, `6`) and has one file per version. A change of shape fails
 the test with what changed, whether it is breaking or an addition, the version it needs and the command. Texts
@@ -188,19 +188,19 @@ proposes it, because the routes of the core make only one kind of plan each.
 
 What the cases prove about real plugin processes:
 
-| Cases                 | What they prove                                                                                                                                                                                          |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `intruder`            | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
-| `plugin-tasks`        | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds); one a page started                                                                    |
-| `plugin-isolation`    | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
-| `builtin-archive-zip` | The zip plugin as it ships: an archive in an archive, read whole, in part and copied out by a job; unpacked; a wrong CRC leaves no file                                                                  |
-| `builtin-renditions`  | The renditions plugin as it ships; worker threads for no plugin, whatever it is called                                                                                                                   |
-| `plugin-package`      | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
-| `bundled-host`        | A JavaScript plugin in the shipped bundle of the plugin host, and a WebAssembly one beside it                                                                                                            |
-| `plugin-host-functions` | The store by prefix, the log, a file read only in part |
-| `plugin-changes`      | A small package installed, replaced and removed, each at the restart, and each cancelled |
-| `movie-organizer`     | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
-| `plugin-pages`        | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
+| Cases                   | What they prove                                                                                                                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `intruder`              | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
+| `plugin-tasks`          | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds); one a page started                                                                    |
+| `plugin-isolation`      | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
+| `builtin-archive-zip`   | The zip plugin as it ships: an archive in an archive, read whole, in part and copied out by a job; unpacked; a wrong CRC leaves no file                                                                  |
+| `builtin-renditions`    | The renditions plugin as it ships; worker threads for no plugin, whatever it is called                                                                                                                   |
+| `plugin-package`        | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
+| `bundled-host`          | A JavaScript plugin in the shipped bundle of the plugin host, and a WebAssembly one beside it                                                                                                            |
+| `plugin-host-functions` | The store by prefix, the log, a file read only in part                                                                                                                                                   |
+| `plugin-changes`        | A small package installed, replaced and removed, each at the restart, and each cancelled                                                                                                                 |
+| `movie-organizer`       | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
+| `plugin-pages`          | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
 
 A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe
 without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.
