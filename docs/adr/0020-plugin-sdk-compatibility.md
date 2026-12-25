@@ -57,8 +57,8 @@ storage must be ready for several users.
 Owner's decision. The API is the only guarantee for plugins. An SDK helps to develop against one version of it and has a
 version of its own. The version of fdash plays no part: every change that affects plugins raises the version of the API.
 
-- **Names.** The manifest field `sdk` is now `api`. A manifest with `sdk` is refused with a message that names `api`; there
-  is no alias, as nothing is released. The handshake carries `apiVersions` and `apiVersion`. `PLUGIN_API_VERSION` is the
+- **Names.** The manifest field `sdk` is now `api`. There is no alias, as nothing is
+  released. The handshake carries `apiVersions` and `apiVersion`. `PLUGIN_API_VERSION` is the
   one constant (it replaces `PLUGIN_RUNTIME_VERSION`), `PLUGIN_API_VERSIONS` the list a host implements.
 - **SDKs.** `@fdash-app/plugin-sdk` and the crate `fdash-plugin-sdk` name the API version they are made for in their
   own `PLUGIN_API_VERSION` (tested against the WIT). Nothing ties the versions of the packages to it.

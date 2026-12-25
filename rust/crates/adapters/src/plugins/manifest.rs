@@ -12,7 +12,7 @@ use fdash_application::plugins::{
 };
 use fdash_contracts::{
     self as dto, PLUGIN_MANIFEST_VERSION, PluginManifest, Wire as _, WireText, check_when,
-    format_when_error, newer_manifest_version, parse_plugin_manifest, renamed_manifest_field,
+    format_when_error, newer_manifest_version, parse_plugin_manifest,
 };
 use fdash_domain::{DomainError, DomainErrorCode, OutputKind, PluginId, hex_bytes};
 use fdash_json::{Json, number_text};
@@ -32,9 +32,6 @@ pub(super) fn manifest_from_json(raw: Json) -> Result<PluginManifestInfo, Domain
             "manifest.json has manifestVersion {newer}; this fdash reads version {PLUGIN_MANIFEST_VERSION}"
         );
         return Err(DomainError::new(DomainErrorCode::ValidationError, message));
-    }
-    if let Some(renamed) = renamed_manifest_field(&raw) {
-        return Err(invalid(&[renamed.to_owned()]));
     }
     let manifest = parse_plugin_manifest(raw).map_err(|issues| {
         let issues = issues.into_iter().map(|issue| {

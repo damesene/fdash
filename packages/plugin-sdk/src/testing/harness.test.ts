@@ -149,13 +149,6 @@ describe("plugin test harness", () => {
       );
   });
 
-  it("names the field a manifest for an earlier fdash must rename", () => {
-    const { api, ...rest } = manifest;
-    expect(() => createPluginHarness(plugin, { manifest: { ...rest, sdk: api } })).toThrow(
-      "sdk: this field is now 'api'",
-    );
-  });
-
   it("invokes only commands the manifest declares, with fdash's defaults", async () => {
     const harness = createPluginHarness(plugin, { manifest });
     expect(

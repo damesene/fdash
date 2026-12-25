@@ -100,7 +100,7 @@ export const PluginManifestSchema = z
 
 /**
  * Validates a manifest as read from `manifest.json`; unknown fields need the `x-` prefix. Readers
- * check {@link newerManifestVersion} and {@link renamedManifestField} first, so a manifest of another format gets a
+ * check {@link newerManifestVersion} first, so a manifest of another format gets a
  * clear message.
  */
 export function parsePluginManifest(raw: unknown): z.ZodSafeParseResult<PluginManifest> {
@@ -118,12 +118,6 @@ export function newerManifestVersion(raw: unknown): number | undefined {
   if (typeof raw !== "object" || raw === null || !("manifestVersion" in raw)) return undefined;
   const version = raw.manifestVersion;
   return typeof version === "number" && version > PLUGIN_MANIFEST_VERSION ? version : undefined;
-}
-
-/** What to say about a manifest with the former name of a field, or `undefined`. */
-export function renamedManifestField(raw: unknown): string | undefined {
-  if (typeof raw !== "object" || raw === null || !Object.hasOwn(raw, "sdk")) return undefined;
-  return "sdk: this field is now 'api', the range of plugin API versions the plugin works with";
 }
 
 export type PluginManifest = z.output<typeof PluginManifestSchema>;

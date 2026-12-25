@@ -1,12 +1,10 @@
-import { type PluginManifest, parsePluginManifest, renamedManifestField } from "@fdash-app/contracts";
+import { type PluginManifest, parsePluginManifest } from "@fdash-app/contracts";
 import { apiRangeProblem } from "./api-range.ts";
 
 type Checked = { readonly manifest: PluginManifest } | { readonly problem: string };
 
 /** The manifest as fdash reads it, or what is wrong with it for fdash or for a plugin built with this SDK. */
 export function checkedManifest(raw: unknown): Checked {
-  const renamed = renamedManifestField(raw);
-  if (renamed !== undefined) return { problem: `The manifest is not valid:\n${renamed}` };
   const result = parsePluginManifest(raw);
   if (!result.success) {
     const issues = result.error.issues.map(

@@ -340,18 +340,6 @@ fn a_package_is_judged_by_its_content_and_not_by_its_name() {
     assert_eq!(code(refused), DomainErrorCode::ValidationError);
 }
 
-/// The former name of `api`.
-#[test]
-fn says_that_a_manifest_uses_the_former_name_of_a_field() {
-    let manifest = manifest_with("movies", "1.0.0", r#""sdk":"^0.1.0""#);
-    let upload = package(&[entry("manifest.json", &manifest)]);
-    let error = run(setup().manager.stage_install(upload)).unwrap_err();
-    assert_eq!(
-        error.message,
-        "manifest.json is invalid: sdk: this field is now 'api', the range of plugin API versions the plugin works with"
-    );
-}
-
 /// The component as if it had been built for another version of the same length.
 fn component_for(api_version: &str) -> Vec<u8> {
     let (built, other) = ("@0.6.0", format!("@{api_version}"));

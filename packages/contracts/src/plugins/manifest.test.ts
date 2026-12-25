@@ -6,7 +6,6 @@ import {
   PluginApiRangeSchema,
   PluginManifestSchema,
   parsePluginManifest,
-  renamedManifestField,
 } from "./manifest.ts";
 
 /** The movie organizer of brief 8.2, plus the OQ-7 file type and viewer contributions. */
@@ -186,14 +185,6 @@ describe("plugin manifest", () => {
     expect(newerManifestVersion(movieOrganizer)).toBeUndefined();
     expect(newerManifestVersion("manifest")).toBeUndefined();
     expect(accepts({ ...movieOrganizer, manifestVersion: 2 })).toBe(false);
-  });
-
-  it("names the new name of a field that was renamed", () => {
-    const { api, ...rest } = movieOrganizer;
-    expect(renamedManifestField({ ...rest, sdk: api })).toContain("this field is now 'api'");
-    expect(accepts({ ...rest, sdk: api })).toBe(false);
-    expect(renamedManifestField(movieOrganizer)).toBeUndefined();
-    expect(renamedManifestField("sdk")).toBeUndefined();
   });
 
   it("lists commands in shared categories, declared with a title and an optional icon", () => {

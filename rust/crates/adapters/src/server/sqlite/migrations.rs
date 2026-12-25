@@ -146,8 +146,6 @@ pub(super) const MIGRATIONS: &[&str] = &[
     // 10 -> 11: the tasks of pages (ADR-0045) are listed and removed on their own, so whether a job is one
     // is a column: reading it from `task_json` would parse the task's input. Few rows are in the index.
     "ALTER TABLE jobs ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0;
-     UPDATE jobs SET quiet = 1 WHERE CASE WHEN json_valid(task_json)
-       THEN json_extract(task_json, '$.quiet') = 1 ELSE 0 END;
      CREATE INDEX jobs_quiet ON jobs (finished_at) WHERE quiet = 1;",
 ];
 
@@ -280,29 +278,6 @@ mod tests {
             jobs.save(&job).await.unwrap();
             assert_eq!(jobs.get(&j1()).await.unwrap(), job);
         });
-    }
-
-    #[test]
-    fn the_tasks_of_pages_in_a_version_10_database_are_marked() {
-        let task = r#"{"schemaVersion":2,"pluginId":"shelf","taskName":"scan","input":{"quiet":true},"pluginVersion":"1.0.0""#;
-        let columns =
-            "id, kind, status, owner_id, label, progress_json, attempt, created_at, finished_at,
-            step_ref_format, task_json";
-        let row = |id: &str, task: &str| {
-            format!(
-                "('{id}', 'pluginTask', 'succeeded', 'alice', '', '{{}}', 1, 1, 1, 1, '{task}')"
-            )
-        };
-        let rows = [
-            row("of-a-page", &format!(r#"{task},"quiet":true}}"#)),
-            row("of-a-command", &format!("{task}}}")),
-            row("damaged", "{ broken"),
-        ];
-        let insert = format!("INSERT INTO jobs ({columns}) VALUES {};", rows.join(", "));
-        let (_folder, jobs) = old_database(10, &insert);
-        let ended = run(jobs.ended_page_tasks(2)).unwrap();
-        let ended: Vec<_> = ended.iter().map(|task| task.id.as_str()).collect();
-        assert_eq!(ended, ["of-a-page"]);
     }
 
     #[test]

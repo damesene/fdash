@@ -9,7 +9,7 @@ mod runtime_method;
 mod runtime_paths;
 
 pub use command_categories::{CategorySource, CategoryWarning, command_category_warnings};
-pub use manifest::{newer_manifest_version, parse_plugin_manifest, renamed_manifest_field};
+pub use manifest::{newer_manifest_version, parse_plugin_manifest};
 pub use network_allowlist::{RefusedUrl, allowed_url, network_allows};
 pub use plugin_process::{PluginHostArgs, parse_plugin_host_args, plugin_host_args};
 pub use runtime_method::RuntimeMethod;

@@ -7,7 +7,7 @@ use crate::generated::{MANIFEST_EXTENSION_PREFIX, PLUGIN_MANIFEST_VERSION, Plugi
 use crate::schema::Issue;
 
 /// Checks a manifest as read from `manifest.json`; unknown fields need the prefix `x-`. Readers look
-/// at [`newer_manifest_version`] and [`renamed_manifest_field`] first, so a manifest of another format gets a clear
+/// at [`newer_manifest_version`] first, so a manifest of another format gets a clear
 /// message.
 pub fn parse_plugin_manifest(raw: Json) -> Result<PluginManifest, Vec<Issue>> {
     let is_extension =
@@ -29,10 +29,4 @@ pub fn newer_manifest_version(raw: &Json) -> Option<f64> {
     #[expect(clippy::cast_precision_loss, reason = "a small constant")]
     let known = PLUGIN_MANIFEST_VERSION as f64;
     (version > known).then_some(version)
-}
-
-/// What to say about a manifest with the former name of a field.
-pub fn renamed_manifest_field(raw: &Json) -> Option<&'static str> {
-    raw.as_object()?.get("sdk")?;
-    Some("sdk: this field is now 'api', the range of plugin API versions the plugin works with")
 }
