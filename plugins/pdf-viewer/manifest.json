@@ -4,7 +4,7 @@
   "version": "1.4.0",
   "sdk": "^0.6.0",
   "description": "Views PDF documents (F3) with pdf.js: pages are read and drawn as they scroll into view, fitted to the width or zoomed.",
-  "capabilities": { "requires": ["frame.v2"], "uses": [] },
+  "capabilities": { "requires": ["frame.v2"], "uses": ["frame.state"] },
   "permissions": { "fs": "read", "network": [] },
   "contributes": {
     "viewers": [

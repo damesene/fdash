@@ -26,6 +26,7 @@ pub const PLUGIN_CAPABILITIES: &[&str] = &[
     "renditions",
     "frame.renditions",
     "frame.settings",
+    "frame.state",
 ];
 
 pub const WITHDRAWN_PLUGIN_CAPABILITIES: &[(&str, &str)] = &[
@@ -57,6 +58,7 @@ PluginCapability = PLUGIN_CAPABILITY_SCHEMA {
     Renditions = "renditions",
     FrameRenditions = "frame.renditions",
     FrameSettings = "frame.settings",
+    FrameState = "frame.state",
 });
 
-pub static PLUGIN_CAPABILITY_SCHEMA: Schema = Schema::Values(&[Literal::Text("commands"), Literal::Text("columns"), Literal::Text("tasks"), Literal::Text("kv.global"), Literal::Text("kv.user"), Literal::Text("vfs.provider"), Literal::Text("operation.streams"), Literal::Text("frame.v1"), Literal::Text("log"), Literal::Text("settings.read"), Literal::Text("files.read"), Literal::Text("job.progress"), Literal::Text("job.ask"), Literal::Text("jobs.drafts"), Literal::Text("operation.download"), Literal::Text("http.fetch"), Literal::Text("frame.viewer.showing"), Literal::Text("forms"), Literal::Text("frame.v2"), Literal::Text("renditions"), Literal::Text("frame.renditions"), Literal::Text("frame.settings")]);
+pub static PLUGIN_CAPABILITY_SCHEMA: Schema = Schema::Values(&[Literal::Text("commands"), Literal::Text("columns"), Literal::Text("tasks"), Literal::Text("kv.global"), Literal::Text("kv.user"), Literal::Text("vfs.provider"), Literal::Text("operation.streams"), Literal::Text("frame.v1"), Literal::Text("log"), Literal::Text("settings.read"), Literal::Text("files.read"), Literal::Text("job.progress"), Literal::Text("job.ask"), Literal::Text("jobs.drafts"), Literal::Text("operation.download"), Literal::Text("http.fetch"), Literal::Text("frame.viewer.showing"), Literal::Text("forms"), Literal::Text("frame.v2"), Literal::Text("renditions"), Literal::Text("frame.renditions"), Literal::Text("frame.settings"), Literal::Text("frame.state")]);

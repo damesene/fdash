@@ -18,6 +18,7 @@ const SAMPLES: Readonly<Record<string, unknown>> = {
     viewerId: "text-viewer.text",
     path: { rootId: "media", segments: ["Docs", "a.txt"] },
     opener: "tab-7",
+    state: { page: 3 },
   },
 };
 

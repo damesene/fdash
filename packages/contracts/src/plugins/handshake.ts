@@ -46,6 +46,8 @@ export const PLUGIN_CAPABILITIES = [
   "frame.renditions",
   // A page reads its plugin's settings (frame call `settings.get`, m6 item 18 follow-up).
   "frame.settings",
+  // SDK 0.6 (ADR-0038): a viewer page saves where the user is (frame call `state.save`, `init.state`).
+  "frame.state",
 ] as const;
 
 /**

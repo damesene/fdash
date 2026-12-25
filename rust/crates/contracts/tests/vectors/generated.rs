@@ -159,6 +159,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("UserSettingsSchema", &USER_SETTINGS_SCHEMA, rewrite::<UserSettingsDto>),
     ("VfsPathSchema", &VFS_PATH_SCHEMA, rewrite::<VfsPathDto>),
     ("VfsPathTextSchema", &VFS_PATH_TEXT_SCHEMA, rewrite::<VfsPathText>),
+    ("ViewStateSchema", &VIEW_STATE_SCHEMA, rewrite::<ViewState>),
     ("WorkerIntendedStepSchema", &WORKER_INTENDED_STEP_SCHEMA, rewrite::<WorkerIntendedStep>),
     ("WorkerJobSchema", &WORKER_JOB_SCHEMA, rewrite::<WorkerJob>),
     ("WorkerPluginCodeSchema", &WORKER_PLUGIN_CODE_SCHEMA, rewrite::<WorkerPluginCode>),

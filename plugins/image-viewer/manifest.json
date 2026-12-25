@@ -6,7 +6,7 @@
   "description": "Views images the browser can show (F3): fitted to the window or zoomed, with the folder's next and previous image a key or a swipe away. Shows a screen-sized rendition first and loads the original only when zoom needs it.",
   "capabilities": {
     "requires": ["frame.v2"],
-    "uses": ["frame.viewer.showing", "frame.renditions", "frame.settings"]
+    "uses": ["frame.viewer.showing", "frame.renditions", "frame.settings", "frame.state"]
   },
   "permissions": {
     "fs": "read",

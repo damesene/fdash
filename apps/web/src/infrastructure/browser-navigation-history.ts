@@ -49,7 +49,7 @@ export class BrowserNavigationHistory implements NavigationHistory {
     return `${this.#window.location.pathname}${this.#window.location.search}`;
   }
 
-  go(delta: -1 | 1): void {
+  go(delta: number): void {
     this.#window.history.go(delta);
   }
 

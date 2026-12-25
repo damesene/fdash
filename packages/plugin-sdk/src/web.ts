@@ -6,7 +6,13 @@
  * kept and renewed by `fileAccess`. `viewerChrome` and `openViewer` are the shell every built-in
  * viewer page shares (its header, its start), styled by `page/fdash-page.css`.
  */
-export type { FrameRpcMethod, FrameToHost, HostToFrame, PluginManifest } from "@fdash-app/contracts";
+export type {
+  FrameRpcMethod,
+  FrameToHost,
+  HostToFrame,
+  PluginManifest,
+  ViewState,
+} from "@fdash-app/contracts";
 export {
   defaultFittedEdge,
   type FitSize,
@@ -17,6 +23,7 @@ export {
   renditionPixelRatio,
   SMALL_STAGE_CSS_EDGE,
   SMALL_STAGE_EDGE,
+  VIEW_STATE_MAX_BYTES,
 } from "@fdash-app/contracts";
 export {
   contentRangeTotal,

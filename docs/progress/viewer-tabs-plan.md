@@ -415,13 +415,28 @@ window form from step 4.
 
 **Goal.** A viewer that is loaded again is where it was: after a reload, or after its frame was dropped.
 
-- Contracts: `FRAME_RPC["state.save"]` with `{ state: JSON }`, at most 16 KiB; `init.state`; capability `frame.state`.
+- Contracts: `FRAME_RPC["state.save"]` with `{ path, state: JSON }`, at most 16 KiB; `init.state`; capability `frame.state`.
   SDK: `page.saveState(state)` (sends at most every 300 ms, and at once when the page is hidden), `page.state`.
 - `ViewerData` gets `state: { file, value } | null`. A state counts only for the file it was saved for.
 - Built-in viewers: text saves its position, pdf the page and zoom, image the zoom.
 
 **Tests.** Too large or invalid state is refused; a page that ignores it works as before; e2e: a reload keeps the
 position in each viewer. The SDK gets a minor version.
+
+**As built** (where it differs from the above):
+
+- **`ViewerData.state` is the bare state**, not `{ file, value }`: a change of the file or of the viewer drops it in the
+  one place that makes the change, so a state of another file cannot exist.
+- **A state that is too large or not JSON** throws in the page (`FrameCallError`), and fdash's side of the frame refuses it
+  as well. A stored one that cannot be used is dropped, and the tab opens at the start.
+- **Text** saves the number of characters above the first line in view, which holds in a panel of another width. Going
+  there reads the file up to that place; further on than 16 MiB it starts at the top. Who scrolls, or presses a key or
+  the pointer in the text meanwhile, stays where they are.
+- **pdf** comes back to the top of the page in view, **image** to its zoom, not to the part of the picture. A document
+  whose pages differ in height comes back right in Chromium (e2e): the pages above grow when they are drawn, and the
+  browser's scroll anchoring keeps the view. A browser without scroll anchoring could end on another page and save that
+  one **(not tried)**.
+- At most the last 300 ms before a reload are lost, as a page that goes can no longer reach fdash.
 
 ### Step 7: the warm page (M)
 
@@ -712,6 +727,13 @@ between staying at (b), (c) and (a). My expectation is that (c) gives the most f
 | Two places for a kind (web-core and apps/web) drift apart                    | Step 3: the check that both lists hold the same ids                                                                                                         |
 | Contract changes reach the Rust core                                         | Steps 3, 6, 8 and 9: `pnpm gen:rust-contracts` in the same commit (`when_keys.rs`, `frame_protocol.rs`, `manifest.rs`); only step 8 needs written Rust code |
 | Branch `dev` moves on (removal of the Node core, 0.9.0)                      | Merge `dev` into this branch before each step; the removal does not touch `web-core` and `apps/web` but for a few texts                                     |
+
+### 5.3 When this branch meets `dev`
+
+- The Rust SDK there (`packages/fdash-plugin-sdk`: `Cargo.toml`, `src/bindings.rs`) and its plugins name version 0.5.0 of
+  the interface, and both hosts accept only their own version; git reports no conflict. Raise them to 0.6.0 in that
+  rebase, and add a test that no source names an `fdash:plugin@` version other than `PLUGIN_RUNTIME_VERSION` (history
+  excepted).
 
 ## 6. Wording for the brief
 

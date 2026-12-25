@@ -4,6 +4,7 @@ import {
   fileTypeTable,
   hasContentRules,
   type InputMode,
+  needsTouchLayout,
   openViewer,
   switchViewer,
   type TabMoveNote,
@@ -15,7 +16,7 @@ import {
   viewersFor,
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useContentTypes } from "../plugins/use-content-types.ts";
 import { useSettings } from "../settings/use-settings.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
@@ -148,6 +149,12 @@ export function useViewers(deps: ViewerDeps) {
     download(question.path);
   }, [question, download]);
 
+  // A viewer for a mouse alone stays open when the input turns to touch (a tablet taken off its keyboard):
+  // which viewers fit is for choosing one, and for a workspace restored on a phone.
+  const mouse = useRef<InputMode | null>(null);
+  if (!needsTouchLayout(input)) mouse.current = input;
+  const openInput = mouse.current ?? input;
+
   return {
     controls,
     question,
@@ -155,7 +162,7 @@ export function useViewers(deps: ViewerDeps) {
     download: downloadAsked,
     dismissQuestion: useCallback(() => setQuestion(null), []),
     /** The viewer with an id, when it can be shown here (web-core `viewerById`). */
-    viewerOf: useCallback((id: string) => viewerById(plugins, id, input), [plugins, input]),
+    viewerOf: useCallback((id: string) => viewerById(plugins, id, openInput), [plugins, openInput]),
     /** The theme the pages follow; a change is sent to the open pages. */
     themeKey: settings?.theme ?? "system",
   };

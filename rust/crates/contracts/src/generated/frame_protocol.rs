@@ -3,12 +3,13 @@
 
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema, TaggedOption, TextCheck};
 use fdash_json::{Json, Record, WireText};
-use super::{common, manifest_contributions, plugin_settings_dto, rendition_routes};
+use super::{common, manifest_contributions, plugin_settings_dto, rendition_routes, view_state};
 
 pub const FRAME_CALL_CAPABILITIES: &[(&str, &str)] = &[
     ("viewer.showing", "frame.viewer.showing"),
     ("rendition.url", "frame.renditions"),
     ("settings.get", "frame.settings"),
+    ("state.save", "frame.state"),
 ];
 
 pub const FRAME_PROTOCOL_VERSION: u64 = 2;
@@ -23,6 +24,7 @@ pub const FRAME_RPC_METHODS: &[&str] = &[
     "viewer.showing",
     "rendition.url",
     "settings.get",
+    "state.save",
 ];
 
 /// `FrameFileSchema`.
@@ -124,7 +126,7 @@ pub static FRAME_TO_HOST_RPC_CALL_SCHEMA: Schema = Schema::Object { others: Othe
     Field { name: "token", required: true, schema: &FRAME_TOKEN_SCHEMA },
     Field { name: "id", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "method", required: true, schema: &FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA },
-    Field { name: "params", required: true, schema: &Schema::Json },
+    Field { name: "params", required: true, schema: &Schema::Unknown },
 ] };
 
 wire_values!(
@@ -138,9 +140,10 @@ FrameToHostRpcCallMethod = FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA {
     ViewerShowing = "viewer.showing",
     RenditionUrl = "rendition.url",
     SettingsGet = "settings.get",
+    StateSave = "state.save",
 });
 
-pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get")]);
+pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get"), Literal::Text("state.save")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameToHostKey {
@@ -225,6 +228,7 @@ pub struct HostToFrameInit {
     pub locale: WireText,
     pub app_keys: Vec<manifest_contributions::KeyChord>,
     pub file: Option<FrameFile>,
+    pub state: Option<view_state::ViewState>,
     pub file_url: Option<HostToFrameInitFileUrl>,
     pub rendition: Option<FrameRendition>,
     pub capabilities: Option<Vec<WireText>>,
@@ -238,6 +242,7 @@ wire_object!(HostToFrameInit = HOST_TO_FRAME_INIT_SCHEMA, ["type" = Literal::Tex
     required locale "locale",
     required app_keys "appKeys",
     optional file "file",
+    optional state "state",
     optional file_url "fileUrl",
     optional rendition "rendition",
     optional capabilities "capabilities",
@@ -253,6 +258,7 @@ pub static HOST_TO_FRAME_INIT_SCHEMA: Schema = Schema::Object { others: OtherFie
     Field { name: "locale", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 2, message: None })] } },
     Field { name: "appKeys", required: true, schema: &Schema::List { item: &manifest_contributions::KEY_CHORD_SCHEMA, checks: &[] } },
     Field { name: "file", required: false, schema: &FRAME_FILE_SCHEMA },
+    Field { name: "state", required: false, schema: &view_state::VIEW_STATE_SCHEMA },
     Field { name: "fileUrl", required: false, schema: &HOST_TO_FRAME_INIT_FILE_URL_SCHEMA },
     Field { name: "rendition", required: false, schema: &FRAME_RENDITION_SCHEMA },
     Field { name: "capabilities", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] }, checks: &[] } },

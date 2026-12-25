@@ -3,7 +3,7 @@ import { keyOf, Picture, type Shown, stageSize } from "./picture.ts";
 import type { RenditionStore } from "./rendition-store.ts";
 import { imageSiblings, stepIndex } from "./siblings.ts";
 import { firstSource, fittedSize, type SizeSettings } from "./sources.ts";
-import { FIT, percent, scaleOf, stepZoom, type Zoom } from "./zoom.ts";
+import { FIT, percent, savedZoom, scaleOf, stepZoom, type Zoom } from "./zoom.ts";
 
 /** How long the check whether the image can be read at all may take (m6-plan item 16). */
 const PROBE_TIMEOUT_MS = 15_000;
@@ -39,6 +39,8 @@ export class ImageViewer {
   #images: Shown[];
   #index = 0;
   #zoom: Zoom = FIT;
+  /** The zoom the opened image was left at, until its own size is known: a scale is of that size. */
+  #left: Zoom | undefined;
   #picture: Picture;
   /** Keys of the images whose renditions are wanted now (shown, next, previous). */
   #wanted = new Set<string>();
@@ -56,6 +58,7 @@ export class ImageViewer {
     this.#settings = settings;
     this.#store = store;
     this.#images = [file];
+    this.#left = savedZoom(page.state);
     this.#picture = this.#pictureOf(file);
   }
 
@@ -100,6 +103,7 @@ export class ImageViewer {
     const index = stepIndex(this.#index, this.#images.length, step);
     if (index < 0 || index === this.#index) return;
     this.#index = index;
+    this.#left = undefined;
     const shown = this.#current;
     // fdash names the viewer after the image and puts the panel's cursor on it (SDK 0.4, OQ-12);
     // an older fdash does not offer it, and a refusal only leaves the title as it was.
@@ -153,6 +157,7 @@ export class ImageViewer {
       y: (stage.scrollTop + stage.clientHeight / 2) / Math.max(1, stage.scrollHeight),
     };
     this.#zoom = zoom;
+    this.#left = undefined;
     this.layout();
     // Keep the point in the middle where it was.
     stage.scrollLeft = centre.x * stage.scrollWidth - stage.clientWidth / 2;
@@ -186,6 +191,10 @@ export class ImageViewer {
     if (rebase !== undefined && this.#zoom.kind === "scale" && this.#zoom.scale !== 1) {
       this.#zoom = { kind: "scale", scale: this.#zoom.scale * rebase };
     }
+    if (this.#left !== undefined && this.#picture.sourceKnown) {
+      this.#zoom = this.#left;
+      this.#left = undefined;
+    }
     const { scale } = this;
     const { natural } = this.#picture;
     const { picture } = this.#el;
@@ -197,6 +206,13 @@ export class ImageViewer {
     // Actual size (100 %) shows the original's own pixels.
     const actual = this.#zoom.kind === "scale" && this.#zoom.scale === 1;
     this.#picture.upgradeIfNeeded(scale, this.fitted, actual);
+    this.#keepZoom();
+  }
+
+  /** Saves the zoom, a scale only of the image's own size (`null`: fitted, as every image starts). */
+  #keepZoom(): void {
+    if (this.#left !== undefined || !this.#picture.sourceKnown) return;
+    this.#page.saveState(this.#zoom.kind === "scale" ? { zoom: this.#zoom.scale } : null);
   }
 
   /** The size settings changed: the shown picture gets sharper if they ask for more, and the next ones follow them. */

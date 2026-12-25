@@ -26,6 +26,14 @@ export function scaleOf(zoom: Zoom, image: Size, stage: Size): number {
   return zoom.kind === "fit" ? fitScale(image, stage) : zoom.scale;
 }
 
+/** The zoom a page saved (`{ zoom: 1.5 }`), read back with care: else fitted. */
+export function savedZoom(state: unknown): Zoom {
+  const { zoom } = (state ?? {}) as { readonly zoom?: unknown };
+  return typeof zoom === "number" && zoom >= MIN_SCALE && zoom <= MAX_SCALE
+    ? { kind: "scale", scale: zoom }
+    : FIT;
+}
+
 /** The next zoom level above (`in`) or below (`out`) the scale shown now. */
 export function stepZoom(current: number, direction: "in" | "out"): Zoom {
   const epsilon = 1e-6;

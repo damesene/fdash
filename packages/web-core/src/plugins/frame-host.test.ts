@@ -51,6 +51,7 @@ function setup(
     showMessage: answer("showMessage", null),
     showing: answer("showing", null),
     settings: answer("settings", { smallScreenSize: "auto" }),
+    saveState: answer("saveState", null),
     rendition: async (_path, edge, withFacts) => {
       called.push("rendition");
       edges.push(edge);
@@ -93,7 +94,7 @@ function setup(
     host.receive({ type: "ready", protocolVersion: 2 });
     posted.length = 0;
   };
-  return { host, posted, keys, called, edges, facts, prefetched, settle, ready, left: () => left };
+  return { host, calls, posted, keys, called, edges, facts, prefetched, settle, ready, left: () => left };
 }
 
 describe("FrameHost", () => {
@@ -113,7 +114,7 @@ describe("FrameHost", () => {
         locale: "en",
         appKeys: ["Escape", "F3"],
         file: { path: PATH, displayName: "a.txt", size: 5 },
-        capabilities: ["frame.viewer.showing", "frame.renditions", "frame.settings"],
+        capabilities: ["frame.viewer.showing", "frame.renditions", "frame.settings", "frame.state"],
       },
     ]);
     host.theme({ "--fd-bg": "#000" });
@@ -564,5 +565,54 @@ describe("FrameHost", () => {
     focus.host.receive({ type: "focus.leave" });
     expect(focus.host.closed).toBe(true);
     expect(focus.left()).toBe(0);
+  });
+
+  it("answers a call that fails in an unforeseen way, so the page does not wait for it", async () => {
+    const { host, calls, posted, ready, settle } = setup();
+    calls.stat = () => Promise.reject(new Error("broken"));
+    ready();
+    host.receive({ type: "rpc.call", token: TOKEN, id: 4, method: "stat", params: { path: PATH } });
+    await settle();
+    expect(posted).toEqual([
+      { type: "rpc.error", id: 4, error: { code: "IO_ERROR", message: "stat failed" } },
+    ]);
+  });
+
+  it("refuses params of any shape without failing on them", async () => {
+    const { host, posted, ready, settle } = setup();
+    ready();
+    let nested: unknown = 1;
+    for (let level = 0; level < 5000; level += 1) nested = [nested];
+    host.receive({ type: "rpc.call", token: TOKEN, id: 5, method: "stat", params: nested });
+    await settle();
+    expect(posted).toMatchObject([{ type: "rpc.error", id: 5, error: { code: "VALIDATION_ERROR" } }]);
+  });
+
+  it("keeps a viewer's state of at most 16 KiB, and refuses any other", async () => {
+    const save = async (state: unknown, slot: "viewer" | "sidePanel" = "viewer") => {
+      const { host, posted, called, ready, settle } = setup(true, slot);
+      ready();
+      called.length = 0;
+      host.receive({
+        type: "rpc.call",
+        token: TOKEN,
+        id: 1,
+        method: "state.save",
+        params: { path: PATH, state },
+      });
+      await settle();
+      const [answer] = posted;
+      return { called, code: answer?.type === "rpc.error" ? answer.error.code : answer?.type };
+    };
+    expect(await save({ page: 3 })).toEqual({ called: ["saveState"], code: "rpc.result" });
+    expect(await save("x".repeat(16 * 1024))).toEqual({ called: [], code: "VALIDATION_ERROR" });
+    let nested: unknown = 1;
+    for (let level = 0; level < 5000; level += 1) nested = [nested];
+    const cycle: Record<string, unknown> = {};
+    cycle.self = cycle;
+    for (const state of [nested, cycle]) {
+      expect(await save(state)).toEqual({ called: [], code: "VALIDATION_ERROR" });
+    }
+    expect(await save({ page: 3 }, "sidePanel")).toEqual({ called: [], code: "PERMISSION_DENIED" });
   });
 });

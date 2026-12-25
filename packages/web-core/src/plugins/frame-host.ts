@@ -1,4 +1,5 @@
 import {
+  checkViewState,
   type ErrorBody,
   FormValuesSchema,
   FRAME_CALL_CAPABILITIES,
@@ -10,6 +11,7 @@ import {
   type HostToFrame,
   preloadedRenditionFits,
   type VfsPathDto,
+  type ViewState,
 } from "@fdash-app/contracts";
 import { chordOf } from "../keymap/chord.ts";
 import { fittedRendition } from "./fitted-rendition.ts";
@@ -25,6 +27,8 @@ export interface FrameStart {
   /** Shortcuts the app owns; the page forwards them (`key`). Canonical chords. */
   readonly appKeys: readonly string[];
   readonly file?: Extract<HostToFrame, { type: "init" }>["file"];
+  /** What the viewer saved for `file` before (`state.save`). */
+  readonly state?: ViewState;
 }
 
 /** What may change while the page is open: the language, the app's keys, the plugin's settings. */
@@ -169,6 +173,7 @@ export class FrameHost {
           locale: this.#context.locale,
           appKeys: [...this.#context.appKeys],
           ...(start.file === undefined ? {} : { file: start.file }),
+          ...(start.state === undefined ? {} : { state: start.state }),
           ...(fileUrl === undefined ? {} : { fileUrl }),
           ...(rendition === undefined ? {} : { rendition }),
           capabilities: Object.values(FRAME_CALL_CAPABILITIES),
@@ -270,23 +275,20 @@ export class FrameHost {
     if (this.#started && !this.#closed) this.#deps.post({ type: "focus.enter" });
   }
 
+  /** Answers a call, whatever happens: a page waits for every one. */
   async #call(id: number, method: FrameRpcMethod, params: unknown): Promise<void> {
-    const answer = await this.#answer(method, params);
+    let answer: FrameCallResult;
+    try {
+      answer = checkedAnswer(method, await this.#answer(method, params));
+    } catch {
+      answer = failure("IO_ERROR", `${method} failed`);
+    }
     if (this.#closed) return;
-    if (!answer.ok) {
-      this.#deps.post({ type: "rpc.error", id, error: answer.error });
-      return;
-    }
-    const checked = FRAME_RPC[method].result.safeParse(answer.value);
-    if (!checked.success) {
-      this.#deps.post({
-        type: "rpc.error",
-        id,
-        error: { code: "PROTOCOL_ERROR", message: `fdash answered ${method} with an invalid result` },
-      });
-      return;
-    }
-    this.#deps.post({ type: "rpc.result", id, result: checked.data as never });
+    this.#deps.post(
+      answer.ok
+        ? { type: "rpc.result", id, result: answer.value as never }
+        : { type: "rpc.error", id, error: answer.error },
+    );
   }
 
   async #answer(method: FrameRpcMethod, raw: unknown): Promise<FrameCallResult> {
@@ -331,8 +333,26 @@ export class FrameHost {
         this.#settings = undefined;
         return read;
       }
+      case "state.save": {
+        if (this.#deps.start.slot !== "viewer") {
+          return failure("PERMISSION_DENIED", "Only a viewer has a view state");
+        }
+        const checked = checkViewState(params.state);
+        return checked.ok
+          ? calls.saveState(params.path as VfsPathDto, checked.state)
+          : failure("VALIDATION_ERROR", checked.problem);
+      }
     }
   }
+}
+
+/** An answer of the app as the page gets it: a result only of the call's shape. */
+function checkedAnswer(method: FrameRpcMethod, answer: FrameCallResult): FrameCallResult {
+  if (!answer.ok) return answer;
+  const checked = FRAME_RPC[method].result.safeParse(answer.value);
+  return checked.success
+    ? { ok: true, value: checked.data }
+    : failure("PROTOCOL_ERROR", `fdash answered ${method} with an invalid result`);
 }
 
 /** A parsed value, or `undefined` when it did not parse (nothing was there, or it was invalid). */

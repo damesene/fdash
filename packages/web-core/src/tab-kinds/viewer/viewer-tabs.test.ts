@@ -18,7 +18,14 @@ import {
   type WorkspaceState,
 } from "../../workspace/workspace-state.ts";
 import { VIEWER_TAB_COMMANDS } from "./commands.ts";
-import { followShownFile, leaveViewer, openViewer, switchViewer, viewerData } from "./index.ts";
+import {
+  followShownFile,
+  leaveViewer,
+  openViewer,
+  saveViewState,
+  switchViewer,
+  viewerData,
+} from "./index.ts";
 
 const docs: VfsPathDto = { rootId: "media", segments: ["Docs"] };
 const file = (name: string): VfsPathDto => ({ rootId: "media", segments: ["Docs", name] });
@@ -200,6 +207,47 @@ describe("a viewer whose page shows another file", () => {
   });
 });
 
+describe("the view state of a page", () => {
+  const stateOf = (it: ReturnType<typeof app>) => viewerData(activeTab(it.state))?.state;
+  const saved = () => {
+    const it = app();
+    it.open("a.txt");
+    expect(stateOf(it)).toBeNull();
+    saveViewState(it.context(), "v1", { viewerId: "text.text", path: file("a.txt"), state: { offset: 7 } });
+    return it;
+  };
+
+  it("is kept with the tab, also when the file is opened again or the page names it again", () => {
+    const it = saved();
+    it.dispatch({ type: "activateTab", tabId: "c" });
+    it.open("a.txt");
+    followShownFile({ ...it.context(), rowsOfTab: () => undefined }, "v1", file("a.txt"));
+    expect(viewerData(activeTab(it.state))).toMatchObject({ opener: "c", state: { offset: 7 } });
+  });
+
+  it("is dropped with its file or its viewer, and a late word of the old one is not taken", () => {
+    const stepped = saved();
+    followShownFile({ ...stepped.context(), rowsOfTab: () => undefined }, "v1", file("b.txt"));
+    expect(stateOf(stepped)).toBeNull();
+    // What the page said of the file it left comes late.
+    saveViewState(stepped.context(), "v1", {
+      viewerId: "text.text",
+      path: file("a.txt"),
+      state: { offset: 9 },
+    });
+    expect(stateOf(stepped)).toBeNull();
+    const switched = saved();
+    switchViewer(switched.context(), "v1", "log.log");
+    expect(stateOf(switched)).toBeNull();
+    saveViewState(switched.context(), "v1", {
+      viewerId: "text.text",
+      path: file("a.txt"),
+      state: { offset: 9 },
+    });
+    expect(stateOf(switched)).toBeNull();
+  });
+});
+
 describe("the stored workspace", () => {
   it("brings viewers back with the tab they came from, under new ids", () => {
     const it = app();
@@ -212,8 +260,30 @@ describe("the stored workspace", () => {
     const back = restoreWorkspace(stored, { panels: ["l", "r"], newTabId: () => `n${++id}` })?.workspace;
     if (back === undefined) throw new Error("Nothing was restored");
     const viewer = activeTab(back);
-    expect(viewerData(viewer)).toEqual({ viewerId: "text.text", path: file("a.txt"), opener: "n1" });
+    expect(viewerData(viewer)).toEqual({
+      viewerId: "text.text",
+      path: file("a.txt"),
+      opener: "n1",
+      state: null,
+    });
     expect(back.panels[0].tabs[0]?.id).toBe("n1");
+  });
+
+  it("brings the view state back, and drops one that cannot be used", () => {
+    const it = app();
+    it.open("a.txt");
+    saveViewState(it.context(), "v1", { viewerId: "text.text", path: file("a.txt"), state: { offset: 7 } });
+    const stored = JSON.stringify(encodeWorkspaceLayout(it.state, DEFAULT_TAB_DEFAULTS));
+    const stateIn = (text: string) => {
+      let id = 0;
+      const ids = { panels: ["l", "r"] as const, newTabId: () => `n${++id}` };
+      const back = restoreWorkspace(JSON.parse(text) as unknown, ids)?.workspace;
+      return back === undefined ? undefined : viewerData(activeTab(back))?.state;
+    };
+    expect(stateIn(stored)).toEqual({ offset: 7 });
+    expect(stateIn(stored.replace('{"offset":7}', `"${"x".repeat(16 * 1024)}"`))).toBeNull();
+    // Only the state is lost, not the tab.
+    expect(stateIn(stored.replace('{"offset":7}', `${"[".repeat(5000)}${"]".repeat(5000)}`))).toBeNull();
   });
 });
 
@@ -282,5 +352,11 @@ describe("the commands and keys of a viewer", () => {
     expect(keys.get("Alt+W")).toBe("tab.close");
     // Not for the page, but not for the browser either: it would load the app again.
     expect(keys.get("F5")).toBe("entry.copy");
+    // Copying text in a page is the page's, whatever Copy is bound to.
+    const copy = pageKeys(
+      activeTab(it.state),
+      buildKeymap(DEFAULT_DESKTOP_KEYMAP, { "entry.copy": ["Ctrl+C"] }),
+    );
+    expect([copy.has("Ctrl+C"), copy.has("F5")]).toEqual([false, false]);
   });
 });

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { PluginDto } from "@fdash-app/contracts";
-import { activeTab, type CoreClient, viewerData } from "@fdash-app/web-core";
+import { activeTab, type CoreClient, type InputMode, viewerData } from "@fdash-app/web-core";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
@@ -47,12 +47,13 @@ function setup(
     ok: true as const,
     value: { revision: 1, settings: { ...DEFAULT_SETTINGS, defaultViewers }, syncedAt: 0 },
   });
+  let input: InputMode = "fine";
   const hook = renderHookWithApp(
     () =>
       useViewers({
         t: ((key: string) => key) as never,
         plugins,
-        input: "fine",
+        input,
         saveDefaultViewers,
         download,
         store,
@@ -67,7 +68,11 @@ function setup(
   );
   /** The viewer's tab that is active. */
   const shown = () => viewerData(activeTab(store.getState()));
-  return { hook, store, opened, shown, saveDefaultViewers, download };
+  const turnTo = (next: InputMode) => {
+    input = next;
+    hook.rerender();
+  };
+  return { hook, store, opened, shown, saveDefaultViewers, download, turnTo };
 }
 
 describe("useViewers", () => {
@@ -77,8 +82,17 @@ describe("useViewers", () => {
     expect(hook.result.current.controls.count(FILE)).toBe(2);
     expect(hook.result.current.controls.hasOther(FILE, "logs.text")).toBe(true);
     await act(async () => hook.result.current.controls.view(FILE));
-    expect(shown()).toEqual({ viewerId: "logs.text", path: PATH, opener: from });
+    expect(shown()).toEqual({ viewerId: "logs.text", path: PATH, opener: from, state: null });
     expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a viewer for the mouse open when the input turns to touch, and offers it no more", () => {
+    const logs = viewer("logs", "installed");
+    const plugins = [{ ...logs, viewers: logs.viewers?.map((each) => ({ ...each, mobile: false })) }];
+    const atDesk = setup({}, plugins);
+    atDesk.turnTo("coarse");
+    expect(atDesk.hook.result.current.viewerOf("logs.text")?.id).toBe("logs.text");
+    expect(atDesk.hook.result.current.controls.count(FILE)).toBe(0);
   });
 
   it("asks which viewer, opens the choice and remembers it for the extension", async () => {

@@ -196,6 +196,17 @@ describe("the frame layer", () => {
     expect(active()).toBe(screen.getByLabelText("Elsewhere"));
   });
 
+  it("leaves the focus in the page the user went into while another one was loading", () => {
+    const { desk, receive, view } = setup();
+    render(view([pageOf("slow"), pageOf("b")], ["slow", "b"]));
+    act(() => receive[1]?.(READY));
+    act(() => desk.focusPage("slow", null));
+    const [, b] = frames();
+    act(() => b?.focus());
+    act(() => receive[0]?.(READY));
+    expect(b?.ownerDocument.activeElement).toBe(b);
+  });
+
   it("follows the name of the page without loading it again", () => {
     const { view } = setup();
     const { rerender } = render(view([pageOf("a")], ["a"]));

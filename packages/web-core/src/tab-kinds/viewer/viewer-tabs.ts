@@ -23,31 +23,36 @@ export interface ShownFileContext extends ViewerTabContext {
 /**
  * Shows a file in a viewer: the tab that has it already, wherever it is (plan 3.4), else a new tab
  * right behind the one it was opened from (3.1), or behind the active one when that is gone. A panel
- * that is full says so and opens nothing (3.17).
+ * that is full says so and opens nothing (3.17). A file that is open already keeps its place.
  */
 export function openViewer(
   context: Omit<TabPlaceContext, "tabDefaults" | "homeFolder">,
-  data: ViewerData,
+  file: Omit<ViewerData, "state">,
 ): void {
   const { workspace, dispatch } = context;
-  const text = formatPathText(data.path);
+  const text = formatPathText(file.path);
   const open = allTabs(workspace).find((tab) => {
     const shown = viewerData(tab);
-    return shown?.viewerId === data.viewerId && formatPathText(shown.path) === text;
+    return shown?.viewerId === file.viewerId && formatPathText(shown.path) === text;
   });
   if (open !== undefined) {
-    if (data.opener !== open.id) dispatch({ type: "setTabKind", tabId: open.id, kind: withViewer(data) });
+    const data = viewerData(open);
+    if (data !== undefined && file.opener !== open.id) {
+      const kind = withViewer({ ...data, opener: file.opener });
+      dispatch({ type: "setTabKind", tabId: open.id, kind });
+    }
     dispatch({ type: "activateTab", tabId: open.id });
     return;
   }
-  const from = (data.opener === null ? undefined : findTab(workspace, data.opener)) ?? activeTab(workspace);
+  const from = (file.opener === null ? undefined : findTab(workspace, file.opener)) ?? activeTab(workspace);
   const panel = panelOf(workspace, from.id) ?? workspace.activePanel;
   if (!canOpenTab(workspace, panel)) {
     context.noteTabMove?.({ kind: "full", panel });
     return;
   }
   const index = workspace.panels[panel].tabs.findIndex((tab) => tab.id === from.id) + 1;
-  dispatch({ type: "addTab", id: context.newTabId(), kind: withViewer(data), slot: { panel, index } });
+  const kind = withViewer({ ...file, state: null });
+  dispatch({ type: "addTab", id: context.newTabId(), kind, slot: { panel, index } });
 }
 
 /**
@@ -103,7 +108,8 @@ export function followShownFile(
   const tab = findTab(workspace, tabId);
   const data = tab === undefined ? undefined : viewerData(tab);
   if (data === undefined) return;
-  dispatch({ type: "setTabKind", tabId, kind: withViewer({ ...data, path }) });
+  const state = formatPathText(data.path) === formatPathText(path) ? data.state : null;
+  dispatch({ type: "setTabKind", tabId, kind: withViewer({ ...data, path, state }) });
   const { opener } = data;
   if (opener === null) return;
   const text = formatPathText(path);
@@ -119,5 +125,22 @@ export function switchViewer(
 ): void {
   const tab = findTab(workspace, tabId);
   const data = tab === undefined ? undefined : viewerData(tab);
-  if (data !== undefined) dispatch({ type: "setTabKind", tabId, kind: withViewer({ ...data, viewerId }) });
+  if (data === undefined || data.viewerId === viewerId) return;
+  dispatch({ type: "setTabKind", tabId, kind: withViewer({ ...data, viewerId, state: null }) });
+}
+
+/**
+ * The page of `viewerId` says where the user is in `path` (frame call `state.save`): kept with the tab,
+ * unless the tab shows another viewer or file by now, whose state this is not.
+ */
+export function saveViewState(
+  { workspace, dispatch }: ViewerTabContext,
+  tabId: string,
+  { viewerId, path, state }: Pick<ViewerData, "viewerId" | "path" | "state">,
+): void {
+  const tab = findTab(workspace, tabId);
+  const data = tab === undefined ? undefined : viewerData(tab);
+  if (data === undefined || data.viewerId !== viewerId) return;
+  if (formatPathText(data.path) !== formatPathText(path)) return;
+  dispatch({ type: "setTabKind", tabId, kind: withViewer({ ...data, state }) });
 }

@@ -17,6 +17,7 @@ function calls(fileHints: CoreClient["fileHints"]) {
     openFolder: () => undefined,
     showMessage: () => undefined,
     showing: () => undefined,
+    saveState: () => undefined,
   });
 }
 

@@ -948,3 +948,10 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: Back that closed a viewer and lands on another one can close that too. Reason: it ends, as each press closes a tab; between locked viewers it would not, so there it stays as it was.
 - 2026-12-25: The SDK refuses files dropped on a page that does not take them. Reason: fdash's cover comes too late when the pointer enters the window over the page.
 - 2026-12-25: A viewer's page gets the focus once it said `ready`, not while it loads. Reason: a loading page swallowed the keys; Escape pressed right after opening was lost about once in 15 tries.
+- 2026-12-25: F5 inside a viewer's page goes to fdash whatever command it is bound to, and Copy on another key is left to the page. Reason: only F5 would load the whole app again, and Ctrl+C copies text there.
+- 2026-12-25: A viewer for the mouse alone stays open when the input turns to touch. Reason: which viewers fit is for choosing one, and a tablet taken off its keyboard must not lose the page.
+- 2026-12-25: A folder drawn beside the shown tab on the phone asks for no listing that is loaded and watched already. Reason: each viewer opened there listed the whole folder again.
+- 2026-12-25: When Back lands below the folder change under an entry that Back itself added, only the viewer closes. Reason: browsers pass over such entries, and one press must be one step.
+- 2026-12-25: The view state is dropped with its file or viewer instead of being stored with the file's path. Reason: one place decides, and a state of another file cannot exist. (`state.save` names its file, so a word that comes late is not taken for the next one.)
+- 2026-12-25: The text viewer saves its place as a number of characters. Reason: pixels and lines change with the width of the panel. (Worked out once per saved state, so `page.saveState` also takes a function.)
+- 2026-12-25: The view state has a check of its own (depth 32, stops at the size) instead of the schema of any JSON. Reason: the schema calls itself at every level, so a page could make fdash fail with 6 KB.

@@ -8,7 +8,12 @@ const folders = createWorkspace({ panels: ["l", "r"], tabs: ["a", "b"] });
 const viewer = workspaceReducer(folders, {
   type: "setTabKind",
   tabId: "a",
-  kind: withViewer({ viewerId: "text.text", path: { rootId: "media", segments: ["a.txt"] }, opener: null }),
+  kind: withViewer({
+    viewerId: "text.text",
+    path: { rootId: "media", segments: ["a.txt"] },
+    opener: null,
+    state: null,
+  }),
 });
 
 describe("where a viewer is shown", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIT_WIDTH, pageInView, percent, scaleOf, stepZoom } from "./layout.ts";
+import { FIT_WIDTH, pageInView, percent, savedView, scaleOf, stepZoom } from "./layout.ts";
 
 describe("layout", () => {
   it("fits the page width, up to twice the page's size", () => {
@@ -24,5 +24,14 @@ describe("layout", () => {
     expect(pageInView(tops, 1500, 600)).toBe(2);
     expect(pageInView([], 0, 600)).toBe(0);
     expect(percent(1.25)).toBe("125 %");
+  });
+
+  it("reads a saved view back, and starts fitted on page one for anything else", () => {
+    const zoom = { kind: "scale", scale: 1.5 } as const;
+    expect(savedView({ page: 4, zoom })).toEqual({ page: 4, zoom });
+    expect(savedView({ page: 4, zoom: FIT_WIDTH })).toEqual({ page: 4, zoom: FIT_WIDTH });
+    for (const state of [undefined, null, "x", [], { page: -1, zoom: { kind: "scale", scale: 900 } }]) {
+      expect(savedView(state)).toEqual({ page: 0, zoom: FIT_WIDTH });
+    }
   });
 });

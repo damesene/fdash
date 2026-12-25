@@ -1,4 +1,4 @@
-import { type ErrorBody, formatPathText, type VfsPathDto } from "@fdash-app/contracts";
+import { type ErrorBody, formatPathText, type VfsPathDto, type ViewState } from "@fdash-app/contracts";
 import {
   type ClientResult,
   type CoreClient,
@@ -21,6 +21,8 @@ export interface FrameCallDeps {
   readonly showMessage: (level: "info" | "warning" | "error", text: string) => void;
   /** A viewer shows another file of its folder now (checked by `FrameHost`, OQ-12). */
   readonly showing: (path: VfsPathDto) => void;
+  /** Keeps where the user is in `path`, the file the viewer shows. */
+  readonly saveState: (path: VfsPathDto, state: ViewState) => void;
 }
 
 /** A failure as the frame protocol says it: the core's code, or `IO_ERROR` when it was not reached. */
@@ -64,6 +66,10 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
     },
     showing: async (path) => {
       deps.showing(path);
+      return { ok: true, value: null };
+    },
+    saveState: async (path, state) => {
+      deps.saveState(path, state);
       return { ok: true, value: null };
     },
     // The rendition's state, placeholder and source size from the batch hints route (ADR-0034); the

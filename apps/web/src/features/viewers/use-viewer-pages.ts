@@ -6,6 +6,7 @@ import {
   type Keymap,
   pageKeys,
   type Row,
+  saveViewState,
   type TabState,
   viewedName,
   viewerData,
@@ -82,6 +83,7 @@ export function useViewerPages(deps: ViewerPagesDeps): readonly FramePage[] {
           pluginId: viewer.pluginId,
           slot: "viewer",
           file: { path: data.path, displayName: viewedName(data) },
+          ...(data.state === null ? {} : { state: data.state }),
         },
         context: {
           locale: i18n.language,
@@ -114,6 +116,12 @@ export function useViewerPages(deps: ViewerPagesDeps): readonly FramePage[] {
               tabId,
               path,
             ),
+          saveState: (path, state) =>
+            saveViewState({ workspace: store.getState(), dispatch: store.dispatch }, tabId, {
+              viewerId: data.viewerId,
+              path,
+              state,
+            }),
         }),
         onKey: (chord) => {
           const commandId = keys.get(chord);

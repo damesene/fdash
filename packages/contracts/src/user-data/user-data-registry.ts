@@ -1,3 +1,4 @@
+import { utf8Length } from "../utf8-length.ts";
 import type { UserDataDefinition } from "./define-user-data.ts";
 
 /** Finds a key's declaration in a list of them (the registry's `USER_DATA_DEFINITIONS`). */
@@ -28,14 +29,4 @@ export function checkUserDataValue(
   return bytes > maxBytes
     ? { ok: false, problem: `the value is ${bytes} bytes, more than ${maxBytes}` }
     : { ok: true, value: parsed.data };
-}
-
-/** Bytes of `text` in UTF-8 (a lone surrogate counts as the 3 bytes of its replacement). */
-function utf8Length(text: string): number {
-  let bytes = 0;
-  for (const character of text) {
-    const code = character.codePointAt(0) ?? 0;
-    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-  }
-  return bytes;
 }

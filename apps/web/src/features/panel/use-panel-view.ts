@@ -118,11 +118,15 @@ export async function fetchListing(
  * A narrowed tab (type to filter) filters the listing here while the client holds all of it; until
  * then the core filters (`GET /fs/list?filter=`), so a folder still loading shows its matches. Live
  * events refresh both under the `listing` key.
+ *
+ * `beside`: drawn next to the shown tab, for the phone's paging. It asks for nothing when the panel keeps
+ * the same listing already (that of a viewer's opener), else each viewer opened there would list it again.
  */
 export function usePanelView(
   shown: FolderData | undefined,
   collator: Intl.Collator,
   narrowing: ListingNarrowing | null = null,
+  { beside = false }: { readonly beside?: boolean } = {},
 ): PanelView {
   const client = useCoreClient();
   const roots = useRoots();
@@ -132,6 +136,8 @@ export function usePanelView(
     queryKey: listingQueryKey(text ?? ""),
     enabled: text !== null,
     queryFn: () => (text === null ? Promise.resolve([]) : fetchListing(client, text)),
+    // Its own observer counts too by then.
+    refetchOnMount: (query) => !beside || query.getObserversCount() <= 1,
   });
   const serverFilter = narrowing?.serverFilter ?? "";
   const filtered = useQuery({
