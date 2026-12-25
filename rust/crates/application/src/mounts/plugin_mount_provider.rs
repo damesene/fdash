@@ -30,15 +30,22 @@ const CAPABILITIES: RootCapabilities = RootCapabilities {
 #[derive(Debug, Clone)]
 pub struct PluginMountProvider {
     root: VfsPath,
+    plugin_id: String,
     calls: Arc<dyn MountCalls>,
     /// The source file's modification time, shown for the mount's root folder.
     root_mtime_ms: i64,
 }
 
 impl PluginMountProvider {
-    pub fn new(root: VfsPath, calls: Arc<dyn MountCalls>, root_mtime_ms: i64) -> Self {
+    pub fn new(
+        root: VfsPath,
+        plugin_id: String,
+        calls: Arc<dyn MountCalls>,
+        root_mtime_ms: i64,
+    ) -> Self {
         Self {
             root,
+            plugin_id,
             calls,
             root_mtime_ms,
         }
@@ -156,7 +163,7 @@ impl VfsProvider for PluginMountProvider {
         };
         let data = self.calls.read(path.segments(), options.range).await?;
         Ok(OpenedContent {
-            data: ToldLength::of(options, size).hold(data, path),
+            data: ToldLength::of(options, size).hold(data, path, &self.plugin_id),
             opened: None,
         })
     }

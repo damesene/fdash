@@ -34,14 +34,15 @@ impl ToldLength {
     }
 
     /// `bytes`, which fail when they are fewer or more. The last piece waits for the end: whoever counts
-    /// the bytes stops there and would not hear that more came.
-    pub(super) fn hold(self, bytes: ByteSource, path: &VfsPath) -> ByteSource {
+    /// the bytes stops there and would not hear that more came. `path` and `plugin_id` are for the error.
+    pub(super) fn hold(self, bytes: ByteSource, path: &VfsPath, plugin_id: &str) -> ByteSource {
         let state = Held {
             bytes: Some(bytes),
             given: 0,
             last: None,
             told: self,
             path: path.clone(),
+            plugin_id: plugin_id.to_owned(),
         };
         stream::unfold(state, |mut state| async {
             let next = state.next().await?;
@@ -58,6 +59,7 @@ struct Held {
     last: Option<Bytes>,
     told: ToldLength,
     path: VfsPath,
+    plugin_id: String,
 }
 
 impl Held {
@@ -94,6 +96,7 @@ impl Held {
     fn wrong(&self, how: &str) -> DomainError {
         let message = format!("The plugin gave {how} bytes of the file than it told");
         DomainError::new(DomainErrorCode::PluginError, message).with_details([
+            ("pluginId", self.plugin_id.as_str().into()),
             ("path", self.path.to_string().into()),
             ("reason", "wrongSize".into()),
         ])
@@ -121,7 +124,7 @@ mod tests {
     ) -> Result<String, String> {
         let pieces: Vec<_> = pieces.iter().map(|piece| Ok((*piece).into())).collect();
         let bytes = stream::iter(pieces).boxed();
-        let held = ToldLength::of(options, size).hold(bytes, &test_path("/media/a"));
+        let held = ToldLength::of(options, size).hold(bytes, &test_path("/media/a"), "acme");
         let parts: Result<Vec<Bytes>, _> = run(held.try_collect());
         let parts = parts.map_err(|error| error.message)?;
         Ok(String::from_utf8(parts.concat()).unwrap())
@@ -166,11 +169,13 @@ mod tests {
     fn no_byte_past_the_told_length_and_no_last_one_before_the_end_is_passed_on() {
         let pieces = ["ab", "cd", "e"].map(|piece| Ok(piece.into()));
         let bytes = stream::iter(pieces).boxed();
-        let held = ToldLength::of(ALL, Some(4)).hold(bytes, &test_path("/media/a"));
+        let held = ToldLength::of(ALL, Some(4)).hold(bytes, &test_path("/media/a"), "acme");
         let parts: Vec<Result<Bytes, DomainError>> = run(held.collect());
         assert_eq!(parts.len(), 2);
         assert_eq!(parts[0], Ok("ab".into()));
         let error = parts[1].clone().unwrap_err();
         assert_eq!(error.code, DomainErrorCode::PluginError);
+        let details = error.details.unwrap();
+        assert_eq!(details.get("pluginId"), Some(&"acme".into()));
     }
 }

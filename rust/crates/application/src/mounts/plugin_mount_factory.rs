@@ -98,7 +98,7 @@ impl PluginVfsProviderFactory for PluginMountFactory {
         let name = spec.source.name().cloned();
         let calls = HostMountCalls {
             deps: Arc::clone(&self.deps),
-            plugin_id: declaration.plugin_id,
+            plugin_id: declaration.plugin_id.clone(),
             open: OpenMount {
                 mount: MountHandle {
                     id: self.next_mount(),
@@ -120,7 +120,8 @@ impl PluginVfsProviderFactory for PluginMountFactory {
         };
         let opened = calls.call(calls.open.clone()).await;
         opened.map_err(|error| open_failure(error, &calls.open.source_name))?;
-        let provider = PluginMountProvider::new(root, Arc::new(calls), file.mtime_ms);
+        let provider =
+            PluginMountProvider::new(root, declaration.plugin_id, Arc::new(calls), file.mtime_ms);
         Ok(Arc::new(provider))
     }
 }
