@@ -330,6 +330,11 @@ export class Viewers {
     await control.press(key);
   }
 
+  /** The last control of the viewer's header has the focus. */
+  async expectHeaderEndFocused(fileName: string): Promise<void> {
+    await expect(await this.#headerEnd(fileName)).toBeFocused();
+  }
+
   /** Tab past the page's last control goes to the viewer's header, not behind it. */
   async leavePageWithTab(fileName: string): Promise<void> {
     await expect(async () => {

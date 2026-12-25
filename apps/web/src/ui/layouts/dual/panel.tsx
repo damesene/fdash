@@ -1,4 +1,4 @@
-import { cn, MENU_BOUNDARY_MARK } from "@fdash-app/ui-kit";
+import { buttonArea, cn, MENU_BOUNDARY_MARK } from "@fdash-app/ui-kit";
 import type { PanelState } from "@fdash-app/web-core";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,6 +32,7 @@ export function Panel({ panel, footer, ...props }: PanelProps) {
   return (
     <section
       {...MENU_BOUNDARY_MARK}
+      {...buttonArea(props.index)}
       id={panelElementId(props.index)}
       ref={(element) => zones.panel(props.index, element)}
       className={cn(

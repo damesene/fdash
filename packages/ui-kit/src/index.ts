@@ -20,6 +20,7 @@ export {
   type ButtonVariant,
   buttonVariants,
 } from "./button.tsx";
+export { buttonArea, buttonsOfPanel } from "./button-rows.ts";
 export { type Choice, type ChoiceAction, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
 export { clicksAfterDrag } from "./clicks-after-drag.ts";
 export { cn } from "./cn.ts";

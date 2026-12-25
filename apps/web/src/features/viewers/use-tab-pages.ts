@@ -31,6 +31,7 @@ export interface TabPagesDeps {
   readonly shown: readonly TabState[];
   readonly keymap: Keymap;
   readonly viewers: Pick<ViewersView, "viewerOf" | "pageOf">;
+  readonly commandOn: ViewersView["commandOn"];
   readonly runOnTab: ViewersView["run"];
   /** The folders, dialogs and jobs around the pages; `null` in a window of its own, which has none. */
   readonly shell: {
@@ -99,7 +100,7 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
 
   return open.map(({ tab, page, name, start, calls, onFiles, makeWay }): FramePage => {
     const tabId = tab.id;
-    const keys = pageKeys(tab, keymap);
+    const keys = pageKeys(tab, keymap, (id) => deps.commandOn(tab.id, id) !== undefined);
     const settings = page.settings ? settingsOf(page.pluginId) : undefined;
     return {
       key: { tabId, page: `${page.id}@${page.pluginVersion}` },

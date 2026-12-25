@@ -10,7 +10,7 @@ import { ViewerPlace } from "./pages/viewer-place.ts";
 /**
  * Viewers as tabs of the dual layout (ADR-0038): a viewer opens in the panel opposite the list it came from,
  * Escape and Back close it, F3 goes back and leaves it open. Its page is loaded once, whatever is shown
- * meanwhile. "Full window" lays it over the whole window, which the device remembers.
+ * meanwhile. Tab and Shift+Tab switch panels in a viewer as in a list.
  */
 const HELLO = "hello.txt";
 const LOG = "app.log";
@@ -281,10 +281,54 @@ test("the keys of file operations do nothing while a viewer is the active tab", 
   await app.viewers.expectOpen(HELLO, TEXT_VIEWER);
 });
 
-test("Tab goes from the header into the page and out of it to the header again", async ({ page }) => {
+for (const key of ["Tab", "Shift+Tab"]) {
+  // Owner decision 2026-12-25: before, Tab went to the controls of the viewer.
+  test(`${key} goes from a viewer to the list and back, from its page and from its header`, async ({
+    page,
+  }) => {
+    const app = new FdashApp(page);
+    await openTexts(app);
+    await view(app, HELLO, TEXT_VIEWER);
+    await app.viewers.pressInPage(HELLO, TEXT_VIEWER, key);
+    await app.left.expectFocused();
+    await app.left.expectCursor(HELLO);
+    await app.left.cursorTo(LOG);
+    await app.press(key);
+    await app.viewers.expectPageFocused(HELLO, TEXT_VIEWER);
+    await app.viewers.pressInHeader(HELLO, key);
+    await app.left.expectFocused();
+    await app.left.expectCursor(LOG);
+    // The page is there to be used: its own keys and the viewer's work at once.
+    await app.press(key);
+    await app.viewers.pressInPage(HELLO, TEXT_VIEWER, "Escape");
+    await app.viewers.expectClosed(HELLO);
+  });
+}
+
+test("Alt+F10 goes to the buttons of a viewer's panel, which the arrows walk", async ({ page }) => {
   const app = new FdashApp(page);
   await openTexts(app);
   await view(app, HELLO, TEXT_VIEWER);
+  await app.viewers.pressInPage(HELLO, TEXT_VIEWER, "Alt+F10");
+  await app.right.expectTabFocused("Roots");
+  await app.press("ArrowLeft");
+  await app.viewers.expectHeaderEndFocused(HELLO);
+  await app.press("Escape");
+  await app.viewers.expectPageFocused(HELLO, TEXT_VIEWER);
+  await app.viewers.pressInPage(HELLO, TEXT_VIEWER, "Alt+F10");
+  await app.right.expectTabFocused("Roots");
+  await app.press("Tab");
+  await app.left.expectFocused();
+});
+
+test("with one panel Tab goes from the header into the page and out of it to the header again", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await view(app, HELLO, TEXT_VIEWER);
+  await page.setViewportSize({ width: 420, height: 800 });
+  await app.viewers.expectPageFills();
   await app.viewers.pressInHeader(HELLO, "Tab");
   await app.viewers.expectPageFocused(HELLO, TEXT_VIEWER);
   await app.viewers.leavePageWithTab(HELLO);

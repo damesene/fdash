@@ -58,6 +58,7 @@ export const COMMAND_ICONS = [
   "copyPath",
   // Panels and tabs
   "focusOther",
+  "focusButtons",
   "swapPanels",
   "newTab",
   "closeTab",

@@ -32,11 +32,11 @@ export class KeyboardAccess {
     this.#page = page;
   }
 
-  /** Presses Tab until `target` has the focus (at most `limit` presses). */
-  async tabTo(target: Locator, limit = 6): Promise<void> {
+  /** Presses Tab, or another key that moves the focus, until `target` has it (at most `limit` presses). */
+  async tabTo(target: Locator, limit = 6, key = "Tab"): Promise<void> {
     for (let press = 0; press < limit; press += 1) {
       if (await target.evaluate(hasFocus)) return;
-      await this.#page.keyboard.press("Tab");
+      await this.#page.keyboard.press(key);
     }
     await expect(target).toBeFocused();
   }

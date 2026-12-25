@@ -60,6 +60,7 @@ export function AppShell({
     shown: tabsOnScreen(layout ?? "dual", workspace),
     keymap,
     viewers: shell.viewers,
+    commandOn: onTab.commandOn,
     runOnTab: onTab.run,
     shell: {
       ...shell,

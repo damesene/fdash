@@ -42,11 +42,19 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "panel.focusOther",
     titleKey: "commands.panel.focusOther",
     icon: "focusOther",
-    // The single layout shows one panel: Tab there leaves the list in the page's order instead
+    // The single layout shows one panel: Tab there moves the focus in the page's order instead
     // (m6-accessibility item 9, `PASS_WHEN_DISABLED`).
     isEnabled: (context) => (context.layout ?? "dual") === "dual",
     run: ({ workspace, dispatch }) =>
       dispatch({ type: "focusPanel", panel: otherPanel(workspace.activePanel) }),
+  },
+  {
+    // Tab and Shift+Tab switch panels, so this is the way by keyboard to the tabs and the row under them.
+    id: "panel.focusButtons",
+    titleKey: "commands.panel.focusButtons",
+    icon: "focusButtons",
+    isEnabled: ({ layout, focusButtons }) => (layout ?? "dual") === "dual" && focusButtons !== undefined,
+    run: ({ workspace, focusButtons }) => focusButtons?.(workspace.activePanel),
   },
   {
     id: "panel.swap",

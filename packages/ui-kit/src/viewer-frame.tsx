@@ -1,5 +1,6 @@
 import { type FocusEvent, type ReactNode, type Ref, useId } from "react";
 import { Banner } from "./banner.tsx";
+import { BUTTON_ROW_MARK } from "./button-rows.ts";
 import { cn } from "./cn.ts";
 import { FOCUS_RING_INSET } from "./focus-ring.ts";
 import { IconButton } from "./icon-button.tsx";
@@ -70,6 +71,7 @@ export function ViewerFrame(props: ViewerFrameProps) {
       )}
     >
       <header
+        {...BUTTON_ROW_MARK}
         {...(headerRef === undefined ? {} : { ref: headerRef })}
         className={form === "window" ? WINDOW_HEADER : barClass(active)}
       >

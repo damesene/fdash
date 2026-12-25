@@ -460,6 +460,21 @@ describe("the commands and keys of a viewer", () => {
     expect(it.notes).toEqual([["a.txt", "v1"]]);
   });
 
+  it("switch panels with Tab and Shift+Tab, but only where there is another panel and the user kept the keys", () => {
+    const it = app();
+    it.open("a.txt");
+    const tab = activeTab(it.state);
+    const other = (overrides: Record<string, string[]>, canRun = true) => {
+      const keys = pageKeys(tab, buildKeymap(DEFAULT_DESKTOP_KEYMAP, overrides), () => canRun);
+      return [...keys].filter(([, id]) => id === "panel.focusOther").map(([chord]) => chord);
+    };
+    expect(other({})).toEqual(["Tab", "Shift+Tab"]);
+    expect(other({}, false)).toEqual([]);
+    expect(other({ "panel.focusOther": ["Ctrl+Period"] })).toEqual(["Ctrl+Period"]);
+    // Text in the page stays text.
+    expect(other({ "panel.focusOther": ["Q", "Tab"] })).toEqual(["Tab"]);
+  });
+
   it("follow the user's key for View, and Escape closes", () => {
     const it = app();
     it.open("a.txt");
@@ -473,12 +488,13 @@ describe("the commands and keys of a viewer", () => {
     expect(keys.get("Alt+Period")).toBe("tab.next");
   });
 
-  it("leave the page what it needs: text, Tab and the keys of file commands", () => {
+  // Tab is no longer the page's: the owner wants it to switch panels as in a list (2026-12-25).
+  it("leave the page what it needs: text and the keys of file commands", () => {
     const it = app();
     it.open("a.txt");
     const keymap = buildKeymap(DEFAULT_DESKTOP_KEYMAP, { "tab.close": ["W", "Alt+W"] });
     const keys = pageKeys(activeTab(it.state), keymap);
-    for (const chord of ["Tab", "W", "F8", "Enter", "Ctrl+A", "Ctrl+C"]) expect(keys.has(chord)).toBe(false);
+    for (const chord of ["W", "F8", "Enter", "Ctrl+A", "Ctrl+C"]) expect(keys.has(chord)).toBe(false);
     expect(keys.get("Alt+W")).toBe("tab.close");
     // Not for the page, but not for the browser either: it would load the app again.
     expect(keys.get("F5")).toBe("entry.copy");

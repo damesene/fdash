@@ -117,6 +117,7 @@ export function useShell(inputs: ShellInputs) {
       openSettings: dialogs.openSettings,
       openAbout: dialogs.openAbout,
       editPath: signals.editPath,
+      focusButtons: (panel) => platform.walkButtons(panel, () => signals.focusList(panel)),
       showInfo: menus.showInfo,
       openContextMenu: menus.openContextMenu,
       openSortMenu: () => menus.setMenu({ kind: "sort" }),

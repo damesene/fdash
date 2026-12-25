@@ -107,6 +107,7 @@ export function DetachedShell({ owner, store, notice, platform, deviceSettings }
     shown: [tab],
     keymap,
     viewers: view,
+    commandOn: view.commandOn,
     runOnTab: view.run,
     shell: null,
     onNotice: post,

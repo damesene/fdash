@@ -128,10 +128,16 @@ describe("a plugin's page in a tab", () => {
     expect([activeTab(shell.state).id, shell.names()[1]]).toEqual(["a", ["b"]]);
   });
 
-  it("keeps Escape and F3, which a viewer hands back", () => {
+  it("keeps Tab, Escape and F3, which a viewer hands back", () => {
     const shell = app();
     shell.open();
     const keys = pageKeys(activeTab(shell.state), buildKeymap(DEFAULT_DESKTOP_KEYMAP));
+    // Forms move on with Tab (owner decision 2026-12-25); Alt+F10 still leads out of the page.
+    expect([keys.has("Tab"), keys.has("Shift+Tab"), keys.get("Alt+F10")]).toEqual([
+      false,
+      false,
+      "panel.focusButtons",
+    ]);
     expect([keys.has("Escape"), keys.has("F3"), keys.get("F5") !== undefined]).toEqual([false, false, true]);
   });
 

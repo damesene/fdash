@@ -20,8 +20,14 @@ Target WCAG 2.2 AA (brief 11.10, `docs/progress/m6-accessibility.md`).
   list is a roving list (`useRovingRows`); the focused row's id flows back as `focusedJobId` into
   the command context, and the platform's focus kind `panel` lets the `jobs.` and `job.` commands
   run there while F-keys stay blocked (`key-press.ts`).
-- **Keys**: Tab switches panels while `panel.focusOther` can run and otherwise keeps its browser
-  meaning (`PASS_WHEN_DISABLED`).
+- **Keys**: Tab and Shift+Tab switch panels in a file list and in a viewer while `panel.focusOther` can run, and
+  otherwise (one panel, a window of its own) keep their browser meaning (`PASS_WHEN_DISABLED`). In a viewer they do so
+  wherever the focus is, as its kind asks for them (`tabKeys`); in a plugin's page of its own they are the page's.
+- **Buttons of a panel**: `panel.focusButtons` (Alt+F10, two panels only) puts the focus on the first button of the active
+  panel, its first tab. The arrow keys, Home and End walk through its tabs, then its path row or viewer header; Enter
+  or Space presses, Escape goes back to the list or page, Tab and Shift+Tab switch panels. The rows are marked in ui-kit
+  (`button-rows.ts`), `button-walk.ts` listens only while the focus is on them, and the platform's focus kind is `buttons`.
+  A page's own toolbar is not part of the walk: the page has keys for it.
 - **Sortable lists**: a click or tap on a handle opens `SortableMoveMenu`; dragging and keys stay.
 - **Viewers**: the frame host learns that focus entered the iframe (`focusEntered`), and a page's
   `giveBackFocus` moves focus to the last button of the viewer's header, or to its heading where it has none (`focusFrameHeader`). The frame is elsewhere in the document than its header, so
@@ -31,6 +37,10 @@ Target WCAG 2.2 AA (brief 11.10, `docs/progress/m6-accessibility.md`).
   of the tab's kind come first (`tabKeys`), and commands on files are off, as a viewer lists none. A view that appears takes the focus only when nothing else has it
   (`focusIsFree`), so a viewer that opens late never takes it from a dialog. Its page gets the focus once it has
   started: a page that is loading would swallow the keys, Escape among them (`FrameDesk.focusPage`).
+- **Keys of the built-in viewers**: with two panels Tab does not reach a page's toolbar, so its buttons have keys, which
+  their tooltips name. Images: Page Up and Page Down (Left and Right while fitted), Home, End, `+`, `-`, `0` (fit), `1`
+  (actual size). PDF: Left and Right, Home, End, `+`, `-`, `0`. Retry, shown when a file could not be read, has no
+  key: Escape and F3 open the file again. The text viewers have no toolbar.
 - **Motion and zoom**: every transition or animation has a `motion-reduce:` partner
   (`styling.test.ts`); touch areas that pan add `touch-pinch-zoom`.
 - **Targets**: coarse input gives the status line's `line` buttons at least 24 × 24 px inside the

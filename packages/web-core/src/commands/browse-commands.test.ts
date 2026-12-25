@@ -321,6 +321,17 @@ describe("browse commands", () => {
     expect(opened).toBe(1);
   });
 
+  it("goes to the buttons of the active panel, where two are shown", async () => {
+    const { context } = setup();
+    const asked: number[] = [];
+    const command = BROWSE_COMMANDS.find(({ id }) => id === "panel.focusButtons");
+    const at = { ...context(), focusButtons: (panel: number) => void asked.push(panel) };
+    await command?.run(at);
+    expect(asked).toEqual([0]);
+    expect(command?.isEnabled?.(at)).toBe(true);
+    expect(command?.isEnabled?.({ ...at, layout: "single" })).toBe(false);
+  });
+
   it("switches and swaps panels and chooses a root for a panel", async () => {
     const { run, state, context } = setup();
     context().dispatch({ type: "navigate", location: movies });

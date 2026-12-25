@@ -52,6 +52,30 @@ test("an image whose read fails offers Retry and is shown once the server answer
   await expect(viewer.button("Retry")).toBeHidden();
 });
 
+// Owner decision 2026-12-25: with two panels Tab switches them, so there the page's keys do what its buttons do.
+test("the page's keys work after Tab came back to it, and with one panel Shift+Tab reaches its buttons", async ({
+  page,
+}) => {
+  writeMediaFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/media");
+  await app.left.cursorTo("a-red.png");
+  await app.left.list.press("F3");
+  const viewer = new ImageViewerPage(page);
+  await viewer.expectImage("a-red.png", 320, 200);
+  await app.viewers.pressInPage("a-red.png", IMAGE_VIEWER, "Tab");
+  await app.left.expectFocused();
+  await app.press("Tab");
+  await app.viewers.pressInPage("a-red.png", IMAGE_VIEWER, "1");
+  await expect(viewer.zoom).toHaveText("100 %");
+
+  await page.setViewportSize({ width: 420, height: 800 });
+  await app.viewers.expectPageFills();
+  await app.viewers.pressInPage("a-red.png", IMAGE_VIEWER, "Shift+Tab");
+  await expect(viewer.button("Zoom in")).toBeFocused();
+});
+
 test("F3 shows an image fitted, steps through the folder's images and zooms", async ({ page }) => {
   writeMediaFiles();
   await page.setViewportSize(WIDE);

@@ -66,6 +66,8 @@ export interface BrowseContext {
   readonly noteTabMove: (note: TabMoveNote) => void;
   /** Moves a tab to a window of its own; absent where the environment opens no windows. */
   readonly detachTab?: (tabId: string) => void;
+  /** Puts the focus on the first button of a panel, where the arrow keys walk through them all. */
+  readonly focusButtons?: (panel: PanelIndex) => void;
   /** Turns a panel's path bar into a text field (the user types a path). */
   readonly editPath: (panel: PanelIndex) => void;
   /**

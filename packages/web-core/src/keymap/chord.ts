@@ -49,6 +49,9 @@ export function chordOf(input: KeyInput): string | null {
   return parts.join("+");
 }
 
+/** The keys a browser moves the focus with: a command has them only where it can run. */
+export const FOCUS_CHORDS: ReadonlySet<string> = new Set(["Tab", "Shift+Tab"]);
+
 const ORDER = ["Ctrl", "Alt", "Shift", "Meta"] as const;
 
 /** Key names a chord may end with: `keyName` of the `KeyboardEvent.code` values of a keyboard. */

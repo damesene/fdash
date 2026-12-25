@@ -104,7 +104,7 @@ Web side:
   page made just before navigating can still reach the next document until the second `load`.
   The SDK validates a call's params before posting it (M5-26). `init` carries the theme
   (`FRAME_THEME_TOKENS`), the locale, the file and the keys the app keeps (web-core `pageKeys`: those of the
-  tab's kind, Escape and F3, and those for tabs, the other panel and the jobs). The page lives as long as its tab, so
+  tab's kind (Escape, F3 and, with two panels, Tab), and those for tabs, the other panel, the buttons and the jobs). The page lives as long as its tab, so
   `context.changed` tells it a changed language, keys or settings; file content comes from `file.url`
   (`CoreClient.pluginFileUrl`, an absolute capability URL). A viewer's `FrameHost` asks for the
   opened file's URL when it is made, while the frame loads: `init.fileUrl` carries it when it came

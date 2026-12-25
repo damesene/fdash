@@ -333,10 +333,10 @@ export function leaveViewer(context: BrowseContext, how: "close" | "keep"): void
 - Closing a tab with an opener that still exists activates the opener, not the right neighbour. Other tabs behave as
   today. The opener is stored by its place in the layout, as ids are new after a reload.
 - Keys of a kind: `keys(keymap)` answers the chords that mean something else while its tab is active. For a viewer:
-  Escape is `viewer.close`, and whatever chord `entry.view` has is `viewer.back`. `keyPressAction` asks the kind first.
+  Tab and Shift+Tab are `panel.focusOther` where that can run (owner, 2026-12-25), Escape is `viewer.close`, and whatever chord `entry.view` has is `viewer.back`. `keyPressAction` asks the kind first.
   So Escape does not fight with `filter.close`, and a user's own key for View works both ways.
 - `frameAppKeys(keymap)` lists the chords a page hands back: those of the kind and of the tab commands (`tab.*`,
-  `panel.focusOther` without its plain Tab, `jobs.toggle`). The page gets them when it loads.
+  `panel.focusOther`, whose Tab and Shift+Tab only a viewer hands back, `panel.focusButtons`, `jobs.toggle`). The page gets them when it loads.
 - **Live pages follow settings.** A page gets `appKeys`, settings and language only in `init`, and now lives for hours. A
   new message `context.changed` (contracts and SDK, `page.onContext`) brings them when they change; the keys take effect in
   the SDK by themselves. A reload of the frame would lose the page's place, so it is not used. The Rust core gets the
@@ -719,6 +719,8 @@ largest for pdf **(unverified)**.
 
 - Opening a viewer puts the focus in its page, as today. Switching to a viewer with the keyboard too; with the mouse on
   the tab, the focus stays on the tab.
+- With two panels Tab and Shift+Tab in a viewer switch panels, and Alt+F10 goes to the buttons (owner, 2026-12-25). What
+  follows is for one panel and for a window of its own.
 - The iframe is not next to its header in the document. So Tab order is made by hand: a focusable stop in the slot
   hands the focus to the page, and `focus.leave` returns it to the header: to its last button, or to its heading where it has none.
 - The slot names the frame with `aria-owns`. Whether screen readers follow it into an iframe is **(unverified)**; if

@@ -72,6 +72,7 @@ import {
   LockOpen,
   type LucideIcon,
   MessageCircleQuestion,
+  PanelTop,
   Pencil,
   Pin,
   Play,
@@ -159,6 +160,7 @@ const ICONS = {
   copyPath: ClipboardCopy,
   // Panels and tabs
   focusOther: Columns2,
+  focusButtons: PanelTop,
   swapPanels: ArrowRightLeft,
   newTab: Plus,
   closeTab: X,

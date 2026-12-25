@@ -2,6 +2,7 @@ import * as RovingFocus from "@radix-ui/react-roving-focus";
 import { type FocusEvent, useEffect, useRef, useState } from "react";
 import { AllTabsButton } from "./all-tabs-button.tsx";
 import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
+import { BUTTON_ROW_MARK } from "./button-rows.ts";
 import { cn } from "./cn.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Icon } from "./icons.tsx";
@@ -100,7 +101,7 @@ export function TabStrip(props: TabStripProps) {
   // Clipped sideways: the All tabs button's finger-sized target must not reach past the strip
   // (at a phone's edge it would widen the page).
   return (
-    <div className={cn("flex min-w-0 self-stretch overflow-x-clip", NO_DRAG_REGION)}>
+    <div {...BUTTON_ROW_MARK} className={cn("flex min-w-0 self-stretch overflow-x-clip", NO_DRAG_REGION)}>
       <div className="relative flex min-w-0">
         <StripList {...props} listRef={setList} />
         {hidden.start ? (

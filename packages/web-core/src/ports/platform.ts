@@ -1,3 +1,4 @@
+import type { PanelIndex } from "../workspace/workspace-state.ts";
 import type { UploadFile } from "./core-client.ts";
 import type { NavigationHistory } from "./navigation-history.ts";
 import type { SharedFilesSource } from "./shared-files.ts";
@@ -30,6 +31,11 @@ export interface Platform {
    * a mouse docked); returns a function that stops it.
    */
   onCoarsePointerChange(listener: (coarse: boolean) => void): () => void;
+  /**
+   * Puts the focus on the first button of a panel (its tabs, then the row under them). Until it goes elsewhere the arrow
+   * keys, Home and End walk through them all and Escape calls `leave`.
+   */
+  walkButtons(panel: PanelIndex, leave: () => void): void;
   /**
    * Reports the window losing and getting the focus, being hidden and shown ({@link WindowSignal});
    * a page that starts without the focus or hidden reports it at once. Returns a function that
@@ -120,8 +126,8 @@ export interface KeyEventLike {
   readonly defaultPrevented: boolean;
   /**
    * Where focus is: plain keys are only taken in a file list or on the page itself; `panel` is a
-   * non-modal panel whose own commands' keys work in it (the jobs panel).
+   * non-modal panel whose own commands' keys work in it (the jobs panel); `buttons` are those `walkButtons` walks.
    */
-  readonly focus: "list" | "text" | "dialog" | "panel" | "control" | "page";
+  readonly focus: "list" | "text" | "dialog" | "panel" | "buttons" | "control" | "page";
   preventDefault(): void;
 }
