@@ -91,7 +91,7 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
   if (message.type.startsWith("job.") && queryClient.isFetching({ queryKey: jobsQueryKey }) > 0) {
     void queryClient.invalidateQueries({ queryKey: jobsQueryKey });
   }
-  if (message.type === "job.updated" && isFinished(message.payload.job)) {
+  if (message.type === "job.updated" && isFinished(message.payload.job) && !message.payload.job.task?.quiet) {
     void queryClient.invalidateQueries({ queryKey: listingsQueryKey });
   }
 }

@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { ErrorBodySchema, VfsPathSchema } from "../common.ts";
+import { ErrorBodySchema, IdSchema, VfsPathSchema } from "../common.ts";
 import { DirectoryListingSchema, EntrySchema } from "../entries.ts";
 import { PixelSizeSchema, PlaceholderSchema } from "../http/rendition-routes.ts";
+import { JobProgressSchema, JobStatusSchema } from "../jobs.ts";
 import { KeyChordSchema } from "./manifest.ts";
 import { FormValuesSchema } from "./plugin-settings-dto.ts";
 import { ViewStateSchema } from "./view-state.ts";
@@ -87,6 +88,21 @@ export const FrameRenditionSchema = z.strictObject({
   placeholder: PlaceholderSchema.optional(),
 });
 
+/**
+ * A job as the page of its plugin sees it: a `task`, or the `plan` a task or command of the plugin proposed and
+ * the user confirmed. Both carry the same `planId`, a task from its success on.
+ */
+export const FrameJobSchema = z.object({
+  jobId: IdSchema,
+  kind: z.enum(["task", "plan"]),
+  /** The task's id, of a `task`. */
+  taskId: z.string().min(1).optional(),
+  planId: IdSchema.optional(),
+  status: JobStatusSchema,
+  progress: JobProgressSchema,
+  error: ErrorBodySchema.optional(),
+});
+
 /** Core calls a plugin page may make: params and result of each, validated on both sides. */
 export const FRAME_RPC = {
   listDirectory: {
@@ -151,6 +167,21 @@ export const FRAME_RPC = {
     params: z.strictObject({ path: VfsPathSchema.optional(), state: z.unknown() }),
     result: z.null(),
   },
+  /**
+   * Starts a task of the page's own plugin as a job (capability `frame.tasks`, ADR-0045). `input` is any JSON of
+   * at most `TASK_INPUT_MAX_BYTES` (`checkTaskInput`), `title` what the job is called while it runs. The job's
+   * states come as `job.changed`, the first one right after this answer.
+   */
+  "task.start": {
+    params: z.strictObject({
+      taskId: z.string().min(1).max(130),
+      input: z.unknown(),
+      title: z.string().min(1).max(200).optional(),
+    }),
+    result: z.strictObject({ jobId: IdSchema }),
+  },
+  /** Asks a task of the page's own plugin to stop (`NOT_FOUND` for any other job); `job.changed` says when it did. */
+  "task.cancel": { params: z.strictObject({ jobId: IdSchema }), result: z.null() },
 } as const;
 
 export type FrameRpcMethod = keyof typeof FRAME_RPC;
@@ -166,6 +197,8 @@ export const FRAME_CALL_CAPABILITIES = {
   "rendition.url": "frame.renditions",
   "settings.get": "frame.settings",
   "state.save": "frame.state",
+  "task.start": "frame.tasks",
+  "task.cancel": "frame.tasks",
 } as const satisfies Partial<Record<FrameRpcMethod, string>>;
 
 export const HostToFrameSchema = z.discriminatedUnion("type", [
@@ -234,6 +267,11 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     appKeys: z.array(KeyChordSchema),
     settings: FormValuesSchema.optional(),
   }),
+  /**
+   * A job of the page's own plugin is new to the page or changed (capability `frame.tasks`). Right after `init`
+   * the page gets those fdash still has, so a page that was loaded again finds the task it left.
+   */
+  z.object({ type: z.literal("job.changed"), job: FrameJobSchema }),
   z.object({ type: z.literal("file.show"), file: FrameFileSchema }),
   /** Files and folders were dragged from a list and dropped on the page (slot `tab`, capability `frame.drop`). */
   z.object({ type: z.literal("files.dropped"), files: z.array(HandedFileSchema).min(1) }),
@@ -273,6 +311,7 @@ export const FrameToHostSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("focus.leave"), token: FrameTokenSchema }),
 ]);
 
+export type FrameJob = z.infer<typeof FrameJobSchema>;
 export type HostToFrame = z.infer<typeof HostToFrameSchema>;
 export type FrameToHost = z.infer<typeof FrameToHostSchema>;
 

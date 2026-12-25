@@ -1,10 +1,17 @@
-import { type ErrorBody, formatPathText, type VfsPathDto, type ViewState } from "@fdash-app/contracts";
+import {
+  type ErrorBody,
+  formatPathText,
+  type JobDto,
+  type VfsPathDto,
+  type ViewState,
+} from "@fdash-app/contracts";
 import {
   type ClientResult,
   type CoreClient,
   type CoreClientError,
   type FrameCallResult,
   type FrameCalls,
+  type FrameTask,
   frameRendition,
 } from "@fdash-app/web-core";
 
@@ -18,6 +25,7 @@ type RunOnFile = (pluginId: string, commandId: string, file: VfsPathDto | undefi
 export interface FrameShellCalls {
   readonly runOnFile: RunOnFile;
   readonly openFolder: (path: VfsPathDto) => ErrorBody | null;
+  readonly startTask: (task: FrameTask) => Promise<ClientResult<JobDto>>;
 }
 
 export interface FrameCallDeps {
@@ -33,6 +41,9 @@ export interface FrameCallDeps {
   /** Keeps where the user is in `path`, the file the viewer shows; `undefined`: in a page with its own tab. */
   readonly saveState: (path: VfsPathDto | undefined, state: ViewState) => void;
 }
+
+/** What a call without an answer of its own answers. */
+const DONE: FrameCallResult = { ok: true, value: null };
 
 /** A failure as the frame protocol says it: the core's code, or `IO_ERROR` when it was not reached. */
 function errorBody(error: CoreClientError): ErrorBody {
@@ -52,11 +63,18 @@ function answer<T>(result: ClientResult<T>): FrameCallResult {
  */
 export function frameCalls(deps: FrameCallDeps): FrameCalls {
   const { client, pluginId, shell } = deps;
-  const inShell = (act: (shell: FrameShellCalls) => ErrorBody | null): FrameCallResult => {
+  const inShell = async (
+    act: (shell: FrameShellCalls) => Promise<FrameCallResult>,
+  ): Promise<FrameCallResult> => {
     if ("refusal" in shell) return { ok: false, error: { code: "UNSUPPORTED", message: shell.refusal } };
-    const refused = act(shell);
-    return refused === null ? { ok: true, value: null } : { ok: false, error: refused };
+    return act(shell);
   };
+  /** What the shell does at once, or why it did not. */
+  const atOnce = (act: (shell: FrameShellCalls) => ErrorBody | null) =>
+    inShell(async (shown) => {
+      const refused = act(shown);
+      return refused === null ? DONE : { ok: false, error: refused };
+    });
   return {
     listDirectory: async (path, cursor) =>
       answer(
@@ -67,20 +85,31 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
     stat: async (path) => answer(await client.stat({ query: { path: formatPathText(path) } })),
     fileUrl: async (path) => answer(await client.pluginFileUrl(pluginId, formatPathText(path))),
     invokeCommand: async (commandId) =>
-      inShell(({ runOnFile }) => runOnFile(pluginId, commandId, deps.file())),
-    openPath: async (path) => inShell(({ openFolder }) => openFolder(path)),
+      atOnce(({ runOnFile }) => runOnFile(pluginId, commandId, deps.file())),
+    openPath: async (path) => atOnce(({ openFolder }) => openFolder(path)),
     showMessage: async (level, text) => {
       deps.showMessage(level, text);
-      return { ok: true, value: null };
+      return DONE;
     },
     showing: async (path) => {
       deps.showing(path);
-      return { ok: true, value: null };
+      return DONE;
     },
     saveState: async (path, state) => {
       deps.saveState(path, state);
-      return { ok: true, value: null };
+      return DONE;
     },
+    // The preview of a task's plan and its job are the shell's, so is the start.
+    startTask: (task) =>
+      inShell(async ({ startTask }) => {
+        const started = await startTask(task);
+        return started.ok ? { ok: true, value: { jobId: started.value.id } } : answer(started);
+      }),
+    cancelTask: (jobId) =>
+      inShell(async () => {
+        const asked = await client.cancelJob({ params: { id: jobId } });
+        return asked.ok ? DONE : answer(asked);
+      }),
     // The rendition's state, placeholder and source size from the batch hints route (ADR-0034); the
     // core checks the read access and signs the URL for the user.
     // The plugins page's values: secrets never leave the core, so a page cannot get one.

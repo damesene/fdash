@@ -66,6 +66,7 @@ probes! {
     remove_plugin,
     cancel_plugin_change,
     invoke_plugin_command,
+    start_plugin_task,
     compute_plugin_column,
     get_file_hints,
     read_rendition,

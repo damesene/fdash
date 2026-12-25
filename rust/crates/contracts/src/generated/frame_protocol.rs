@@ -3,13 +3,15 @@
 
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema, TaggedOption, TextCheck};
 use fdash_json::{Json, Record, WireText};
-use super::{common, manifest_contributions, plugin_settings_dto, rendition_routes, view_state};
+use super::{common, jobs, manifest_contributions, plugin_settings_dto, rendition_routes, view_state};
 
 pub const FRAME_CALL_CAPABILITIES: &[(&str, &str)] = &[
     ("viewer.showing", "frame.viewer.showing"),
     ("rendition.url", "frame.renditions"),
     ("settings.get", "frame.settings"),
     ("state.save", "frame.state"),
+    ("task.start", "frame.tasks"),
+    ("task.cancel", "frame.tasks"),
 ];
 
 pub const FRAME_PROTOCOL_VERSION: u64 = 2;
@@ -25,6 +27,8 @@ pub const FRAME_RPC_METHODS: &[&str] = &[
     "rendition.url",
     "settings.get",
     "state.save",
+    "task.start",
+    "task.cancel",
 ];
 
 /// `FrameFileSchema`.
@@ -49,6 +53,46 @@ pub static FRAME_FILE_SCHEMA: Schema = Schema::Object { others: OtherFields::Dro
     Field { name: "size", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "mimeType", required: false, schema: &Schema::Text { format: None, checks: &[] } },
 ] };
+
+/// `FrameJobSchema`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FrameJob {
+    pub job_id: common::Id,
+    pub kind: FrameJobKind,
+    pub task_id: Option<WireText>,
+    pub plan_id: Option<common::Id>,
+    pub status: jobs::JobStatusDto,
+    pub progress: jobs::JobProgressDto,
+    pub error: Option<common::ErrorBody>,
+}
+
+wire_object!(FrameJob = FRAME_JOB_SCHEMA, [], {
+    required job_id "jobId",
+    required kind "kind",
+    optional task_id "taskId",
+    optional plan_id "planId",
+    required status "status",
+    required progress "progress",
+    optional error "error",
+});
+
+pub static FRAME_JOB_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "jobId", required: true, schema: &common::ID_SCHEMA },
+    Field { name: "kind", required: true, schema: &FRAME_JOB_KIND_SCHEMA },
+    Field { name: "taskId", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "planId", required: false, schema: &common::ID_SCHEMA },
+    Field { name: "status", required: true, schema: &jobs::JOB_STATUS_SCHEMA },
+    Field { name: "progress", required: true, schema: &jobs::JOB_PROGRESS_SCHEMA },
+    Field { name: "error", required: false, schema: &common::ERROR_BODY_SCHEMA },
+] };
+
+wire_values!(
+FrameJobKind = FRAME_JOB_KIND_SCHEMA {
+    Task = "task",
+    Plan = "plan",
+});
+
+pub static FRAME_JOB_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("task"), Literal::Text("plan")]);
 
 /// `FrameRenditionSchema`.
 #[derive(Debug, Clone, PartialEq)]
@@ -141,9 +185,11 @@ FrameToHostRpcCallMethod = FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA {
     RenditionUrl = "rendition.url",
     SettingsGet = "settings.get",
     StateSave = "state.save",
+    TaskStart = "task.start",
+    TaskCancel = "task.cancel",
 });
 
-pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get"), Literal::Text("state.save")]);
+pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get"), Literal::Text("state.save"), Literal::Text("task.start"), Literal::Text("task.cancel")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameToHostKey {
@@ -199,6 +245,7 @@ pub enum HostToFrame {
     Init(HostToFrameInit),
     Theme(HostToFrameTheme),
     ContextChanged(HostToFrameContextChanged),
+    JobChanged(HostToFrameJobChanged),
     FileShow(HostToFrameFileShow),
     FilesDropped(HostToFrameFilesDropped),
     Event(HostToFrameEvent),
@@ -207,12 +254,13 @@ pub enum HostToFrame {
     FocusEnter,
 }
 
-wire_tagged!(HostToFrame = HOST_TO_FRAME_SCHEMA, "type", [FocusEnter: HostToFrameFocusEnter], [Init: [Literal::Text("init")], Theme: [Literal::Text("theme")], ContextChanged: [Literal::Text("context.changed")], FileShow: [Literal::Text("file.show")], FilesDropped: [Literal::Text("files.dropped")], Event: [Literal::Text("event")], RpcResult: [Literal::Text("rpc.result")], RpcError: [Literal::Text("rpc.error")]]);
+wire_tagged!(HostToFrame = HOST_TO_FRAME_SCHEMA, "type", [FocusEnter: HostToFrameFocusEnter], [Init: [Literal::Text("init")], Theme: [Literal::Text("theme")], ContextChanged: [Literal::Text("context.changed")], JobChanged: [Literal::Text("job.changed")], FileShow: [Literal::Text("file.show")], FilesDropped: [Literal::Text("files.dropped")], Event: [Literal::Text("event")], RpcResult: [Literal::Text("rpc.result")], RpcError: [Literal::Text("rpc.error")]]);
 
 pub static HOST_TO_FRAME_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("init")], schema: &HOST_TO_FRAME_INIT_SCHEMA },
     TaggedOption { values: &[Literal::Text("theme")], schema: &HOST_TO_FRAME_THEME_SCHEMA },
     TaggedOption { values: &[Literal::Text("context.changed")], schema: &HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA },
+    TaggedOption { values: &[Literal::Text("job.changed")], schema: &HOST_TO_FRAME_JOB_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("file.show")], schema: &HOST_TO_FRAME_FILE_SHOW_SCHEMA },
     TaggedOption { values: &[Literal::Text("files.dropped")], schema: &HOST_TO_FRAME_FILES_DROPPED_SCHEMA },
     TaggedOption { values: &[Literal::Text("event")], schema: &HOST_TO_FRAME_EVENT_SCHEMA },
@@ -363,6 +411,20 @@ pub static HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA: Schema = Schema::Object { other
     Field { name: "locale", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 2, message: None })] } },
     Field { name: "appKeys", required: true, schema: &Schema::List { item: &manifest_contributions::KEY_CHORD_SCHEMA, checks: &[] } },
     Field { name: "settings", required: false, schema: &plugin_settings_dto::FORM_VALUES_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostToFrameJobChanged {
+    pub job: FrameJob,
+}
+
+wire_object!(HostToFrameJobChanged = HOST_TO_FRAME_JOB_CHANGED_SCHEMA, ["type" = Literal::Text("job.changed")], {
+    required job "job",
+});
+
+pub static HOST_TO_FRAME_JOB_CHANGED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("job.changed")]) },
+    Field { name: "job", required: true, schema: &FRAME_JOB_SCHEMA },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

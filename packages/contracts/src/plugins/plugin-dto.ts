@@ -284,6 +284,19 @@ export const PluginCommandParams = z.object({
   commandId: z.string().min(1).max(130),
 });
 
+/** `:id` and `:taskId` of `POST /plugins/:id/tasks/:taskId`. */
+export const PluginTaskParams = z.object({
+  id: z.string().regex(PLUGIN_ID_PATTERN),
+  taskId: z.string().min(1).max(130),
+});
+
+/** What a page's task gets, checked by the plugin alone, and what its job is called. */
+export const StartPluginTaskRequestSchema = z.object({
+  input: z.json(),
+  /** Absent: the job is named after the plugin. */
+  title: z.string().min(1).max(200).optional(),
+});
+
 export const PluginColumnParams = z.object({
   id: z.string().regex(PLUGIN_ID_PATTERN),
   columnId: z.string().min(1).max(130),

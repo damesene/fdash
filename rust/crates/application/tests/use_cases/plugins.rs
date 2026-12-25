@@ -85,6 +85,7 @@ fn cancels_the_active_tasks_of_a_disabled_plugin_only() {
             task_name: "hash".to_owned(),
             input: Json::Null,
             plugin_version: "1.0.0".to_owned(),
+            is_quiet: false,
         };
         let label = JobLabel::Text { text: id.into() };
         test.has(create_plugin_task_job(new_job(id), task, label), status);

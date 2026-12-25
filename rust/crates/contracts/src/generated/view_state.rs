@@ -6,8 +6,6 @@ use fdash_json::Json;
 
 pub const VIEW_STATE_MAX_BYTES: u64 = 16_384;
 
-pub const VIEW_STATE_MAX_DEPTH: u64 = 32;
-
 /// `ViewStateSchema`.
 pub type ViewState = Json;
 

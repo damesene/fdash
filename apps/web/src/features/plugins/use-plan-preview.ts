@@ -15,6 +15,8 @@ export interface ShownPlan {
   readonly sending: boolean;
   /** Why the core refused the last Run. */
   readonly refusal: string | null;
+  /** The job of the page's task that proposed it (ADR-0045): answering the preview is the end of it. */
+  readonly pageTaskId?: string | undefined;
 }
 
 /** Why the core refused a plan, with the path it is about when it names one. */
@@ -45,24 +47,28 @@ export function usePlanPreview(t: TFunction, setNotice: PostMessage) {
   const decide = useCallback(
     (run: boolean, excluded: readonly number[] = []) => {
       if (preview === null) return;
-      const { plan } = preview;
+      const { plan, pageTaskId } = preview;
+      const answered = () => {
+        if (pageTaskId !== undefined) void client.discardJob({ params: { id: pageTaskId } });
+      };
       if (!run) {
         cancelled.current.add(plan.id);
         setPreview(null);
         void client.discardPlan({ params: { id: plan.id } });
+        answered();
         return;
       }
       if (preview.sending) return;
       /** Another plan may be shown by the time the core answers, or none. */
       const settle = (next: ShownPlan | null) =>
         setPreview((current) => (current?.plan.id === plan.id ? next : current));
-      settle({ plan, sending: true, refusal: null });
+      settle({ ...preview, sending: true, refusal: null });
       const request =
         excluded.length === 0 ? { planId: plan.id } : { planId: plan.id, excludedOperations: [...excluded] };
       void client.submitJob({ body: request }).then((result) => {
         if (!result.ok && result.error.kind === "api") {
           const refusal = refusalText(t, result.error);
-          if (latest.current?.plan.id === plan.id) settle({ plan, sending: false, refusal });
+          if (latest.current?.plan.id === plan.id) settle({ ...preview, sending: false, refusal });
           else if (!cancelled.current.has(plan.id))
             setNotice(t("plugins.planRefused", { title: plan.title, reason: refusal }), "error");
           return;
@@ -72,6 +78,7 @@ export function usePlanPreview(t: TFunction, setNotice: PostMessage) {
           const reason = errorText(t, result.error);
           return setNotice(t("plugins.planUnknown", { title: plan.title, reason }), "error");
         }
+        answered();
         rememberStarted(queryClient, result.value, () =>
           setNotice(t("plugins.planSubmitted", { title: plan.title })),
         );
@@ -82,7 +89,10 @@ export function usePlanPreview(t: TFunction, setNotice: PostMessage) {
 
   return {
     preview,
-    showPlan: useCallback((plan: PlanDto) => setPreview({ plan, sending: false, refusal: null }), []),
+    showPlan: useCallback(
+      (plan: PlanDto, pageTaskId?: string) => setPreview({ plan, sending: false, refusal: null, pageTaskId }),
+      [],
+    ),
     decide,
   };
 }

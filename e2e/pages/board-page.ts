@@ -56,6 +56,18 @@ export class BoardPage {
     await expect(this.#content.getByRole("note")).toHaveText(code);
   }
 
+  /** Starts a task of its plugin: one that proposes a folder beside its first file, or one that fails. */
+  async startTask(task: "Propose" | "Fail"): Promise<void> {
+    await this.#content.getByRole("button", { name: task }).click();
+  }
+
+  /** The jobs of its plugin it heard of, in the order they came, each with its last state. */
+  async expectJobs(jobs: readonly string[]): Promise<void> {
+    await expect(this.#content.getByRole("list", { name: "Jobs" }).getByRole("listitem")).toHaveText([
+      ...jobs,
+    ]);
+  }
+
   async expectFocused(): Promise<void> {
     await expect(this.page).toBeFocused();
   }

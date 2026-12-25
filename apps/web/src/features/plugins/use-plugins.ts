@@ -124,11 +124,12 @@ export function usePlugins(deps: PluginDeps) {
     [client, failed],
   );
 
+  /** Shows a waiting plan; `pageTaskId`: the job of the page's task that proposed it (ADR-0045). */
   const reviewPlan = useCallback(
-    (planId: string) =>
-      void client
+    (planId: string, pageTaskId?: string): Promise<void> =>
+      client
         .getPlan({ params: { id: planId } })
-        .then((result) => (result.ok ? showPlan(result.value) : failed(result.error))),
+        .then((result) => (result.ok ? showPlan(result.value, pageTaskId) : failed(result.error))),
     [client, failed, showPlan],
   );
 

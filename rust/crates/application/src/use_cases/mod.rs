@@ -41,6 +41,7 @@ mod plugin_forms;
 mod plugin_packages;
 mod plugin_pages;
 mod plugin_settings;
+mod plugin_tasks;
 mod plugins;
 mod prepare_plan;
 mod read_access;
@@ -89,6 +90,7 @@ pub use plugin_pages::{
 pub use plugin_settings::{
     GetPluginSettings, PluginSettingsPatch, PluginSettingsView, UpdatePluginSettings,
 };
+pub use plugin_tasks::StartPluginTask;
 pub use plugins::{DisablePlugin, EnablePlugin, ListPlugins, PluginList};
 pub use prepare_plan::{PlanRequest, PreparePlan};
 pub use read_content::{ChooseRange, ContentRange, FileContent, ReadContent};

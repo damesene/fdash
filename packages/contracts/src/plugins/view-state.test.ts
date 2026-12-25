@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { utf8Length } from "../utf8-length.ts";
-import { checkViewState, VIEW_STATE_MAX_BYTES, VIEW_STATE_MAX_DEPTH } from "./view-state.ts";
+import { CHECKED_JSON_MAX_DEPTH } from "./checked-json.ts";
+import { checkViewState, VIEW_STATE_MAX_BYTES } from "./view-state.ts";
 
 describe("checkViewState", () => {
   it("takes any JSON", () => {
@@ -38,8 +39,8 @@ describe("checkViewState", () => {
       for (let level = 0; level < depth; level += 1) state = level % 2 === 0 ? [state] : { in: state };
       return state;
     };
-    expect(checkViewState(nested(VIEW_STATE_MAX_DEPTH)).ok).toBe(true);
-    expect(checkViewState(nested(VIEW_STATE_MAX_DEPTH + 1)).ok).toBe(false);
+    expect(checkViewState(nested(CHECKED_JSON_MAX_DEPTH)).ok).toBe(true);
+    expect(checkViewState(nested(CHECKED_JSON_MAX_DEPTH + 1)).ok).toBe(false);
     expect(checkViewState(nested(100_000)).ok).toBe(false);
     const cycle: Record<string, unknown> = {};
     cycle.all = [cycle, cycle];

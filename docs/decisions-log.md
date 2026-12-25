@@ -969,3 +969,6 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: `openPath` and `invokeCommand` of a page answer `CONFLICT` when they need a new tab and the panel is full, and the user gets the usual message. Reason: a page must not go on as if the folder were shown; no new error code for it.
 - 2026-12-25: Viewers and plugin pages as tabs (ADR-0038) go into 0.9.0, and the brief describes them. Reason: the owner decided so after the reviews.
 - 2026-12-25: The brief describes the drives of the desktop app (ADR-0044) and the key and header changes of 2026-12-24, and its lines left from the Node core are corrected. Reason: the owner approved these changes to the brief.
+- 2026-12-25: A task that a plugin's page started leaves the jobs list when it ended well and left no plan and no report; failed ones stay (ADR-0045, Proposed). Reason: a page may start dozens, and a task cannot change files, so nothing that did is hidden.
+- 2026-12-25: The plan of a page's task opens its preview at once only while that page is on screen in the window that started it; else it waits on the job's card. Reason: a dialog must not cover what the user went on to.
+- 2026-12-25: Input of a page's task is at most 4 MiB. Reason: it may name thousands of files, and it is stored with the job.

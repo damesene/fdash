@@ -1,6 +1,7 @@
-import type { PluginSettingsResponseDto, VfsPathDto } from "@fdash-app/contracts";
+import type { JobDto, PluginSettingsResponseDto, VfsPathDto } from "@fdash-app/contracts";
 import {
   allTabs,
+  frameJobs,
   type Keymap,
   PANEL_FULL,
   pageKeys,
@@ -13,6 +14,7 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../core-client-context.tsx";
 import type { FramePage } from "../frames/frame-layer.tsx";
+import type { StartPageTask } from "../plugins/use-page-tasks.ts";
 import { pluginSettingsKey } from "../plugins/use-plugin-settings.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
@@ -36,6 +38,9 @@ export interface TabPagesDeps {
         /** Answers whether the folder is shown; a full panel is told to the user. */
         readonly openFolder: (path: VfsPathDto) => boolean;
         readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
+        readonly startTask: StartPageTask;
+        /** Every job the core has told of. */
+        readonly jobs: readonly JobDto[];
       })
     | null;
   readonly onNotice: PostMessage;
@@ -51,7 +56,7 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
   const client = useCoreClient();
   const latest = useRef(deps);
   latest.current = deps;
-  const { store, workspace, viewers, keymap } = deps;
+  const { store, workspace, viewers, keymap, shell } = deps;
 
   const open = allTabs(workspace).flatMap((tab) => {
     const page = tabPage(tab, {
@@ -90,7 +95,7 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
         start: {
           ...start,
           pluginId: page.pluginId,
-          ...(deps.shell === null ? { detached: true as const } : {}),
+          ...(shell === null ? { detached: true as const } : {}),
         },
         context: {
           locale: i18n.language,
@@ -100,12 +105,13 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
         readsFiles: page.readsFiles,
         renditions: page.renditions,
         settings: page.settings,
+        ...(page.tasks ? { jobs: frameJobs(shell?.jobs ?? [], page.pluginId) } : {}),
         calls: frameCalls({
           ...calls,
           client,
           pluginId: page.pluginId,
           shell:
-            deps.shell === null
+            shell === null
               ? { refusal: t("viewers.needsMainWindow") }
               : {
                   runOnFile: (...call) => latest.current.shell?.runOnFile(...call) ?? null,
@@ -114,6 +120,7 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
                     else store.dispatch({ type: "activateTab", tabId });
                     return latest.current.shell?.openFolder(path) === false ? PANEL_FULL : null;
                   },
+                  startTask: (task) => shell.startTask(tabId, page.pluginId, task),
                 },
           showMessage: (level, text) => latest.current.onNotice(text, level === "error" ? "error" : "info"),
         }),

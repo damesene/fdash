@@ -168,9 +168,17 @@ export const JobSchema = z.object({
   label: JobLabelSchema,
   plan: PlanSchema.optional(),
   draft: JobDraftSchema.optional(),
-  /** The plugin task a `pluginTask` job runs (F-21); its input stays on the server. */
+  /**
+   * The plugin task a `pluginTask` job runs (F-21); its input stays on the server. `quiet` (API 6.1, ADR-0045):
+   * a plugin's page started it, so it is no part of the history once it ended well with nothing to look at.
+   */
   task: z
-    .object({ pluginId: z.string().min(1), taskName: z.string().min(1), pluginVersion: z.string() })
+    .object({
+      pluginId: z.string().min(1),
+      taskName: z.string().min(1),
+      pluginVersion: z.string(),
+      quiet: z.literal(true).optional(),
+    })
     .optional(),
   progress: JobProgressSchema,
   result: JobResultSchema.optional(),

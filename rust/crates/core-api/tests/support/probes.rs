@@ -252,6 +252,9 @@ fn plugin_probe(name: RouteName) -> Probe {
         RouteName::InvokePluginCommand => probe
             .params(&format!(r#"{{"id":"{PLUGIN}","commandId":"{COMMAND}"}}"#))
             .body(r#"{"selection":[{file}],"layout":"dual","pointer":"fine"}"#),
+        RouteName::StartPluginTask => probe
+            .params(&format!(r#"{{"id":"{PLUGIN}","taskId":"scan"}}"#))
+            .body(r#"{"input":{"folder":"a"}}"#),
         RouteName::SubmitPluginForm => probe
             .params(&format!(r#"{{"id":"{PLUGIN}","formId":"form-1"}}"#))
             .body(r#"{"values":{}}"#),

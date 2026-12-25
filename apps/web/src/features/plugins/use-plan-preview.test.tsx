@@ -30,13 +30,14 @@ function setup() {
   const submitJob = vi.fn(() => new Promise((resolve) => void answers.push(resolve)));
   const discardPlan = vi.fn(async () => ({ ok: true, value: null }));
   const notice = vi.fn();
-  const client = { submitJob, discardPlan } as unknown as Partial<CoreClient>;
+  const discardJob = vi.fn(async () => ({ ok: true, value: null }));
+  const client = { submitJob, discardPlan, discardJob } as unknown as Partial<CoreClient>;
   const { result } = renderHookWithApp(() => usePlanPreview(t, notice), client);
   act(() => result.current.showPlan(plan));
   const decide = (run: boolean, excluded?: readonly number[]) =>
     act(() => result.current.decide(run, excluded));
   const answer = (value: object) => act(async () => answers.shift()?.(value));
-  return { result, submitJob, discardPlan, notice, decide, answer };
+  return { result, submitJob, discardPlan, discardJob, notice, decide, answer };
 }
 
 describe("usePlanPreview", () => {
@@ -56,6 +57,20 @@ describe("usePlanPreview", () => {
     await answer(started);
     expect(result.current.preview).toBeNull();
     expect(notice).toHaveBeenCalledExactlyOnceWith("Started: Organize");
+  });
+
+  it("ends the page's task once its plan runs or is discarded, not while it is refused", async () => {
+    const { result, discardJob, decide, answer } = setup();
+    act(() => result.current.showPlan(plan, "task-1"));
+    decide(true);
+    await answer(refused);
+    expect(discardJob).not.toHaveBeenCalled();
+    decide(true);
+    await answer(started);
+    expect(discardJob.mock.calls).toEqual([[{ params: { id: "task-1" } }]]);
+    act(() => result.current.showPlan({ ...plan, id: "plan-2" }, "task-2"));
+    decide(false);
+    expect(discardJob).toHaveBeenLastCalledWith({ params: { id: "task-2" } });
   });
 
   it("closes when the answer was lost, as the core may run the plan", async () => {

@@ -68,3 +68,28 @@ test("files dragged from the list are handed to the page and stay where they are
   await board.expectStarted(2, 0);
   await expect(app.left.row("latin1.txt")).toBeVisible();
 });
+
+test("the plan of a page's task opens at once, and only its own job stays in the list", async ({ page }) => {
+  const app = new FdashApp(page);
+  const board = new BoardPage(page);
+  await openBoard(app, board);
+  await board.startTask("Propose");
+  await expect(app.plugins.plan("Create from-board")).toBeVisible();
+  await board.expectJobs(["task succeeded"]);
+  await app.plugins.runPlan("Create from-board");
+  await board.expectJobs(["task succeeded", "plan succeeded"]);
+  await expect(app.left.row("from-board")).toBeVisible();
+  await app.jobs.open();
+  await app.jobs.expectStatus("Create from-board", "Done");
+  await app.jobs.expectGone("Looking for a shelf");
+});
+
+test("a page's task that fails stays in the list and the page hears why", async ({ page }) => {
+  const app = new FdashApp(page);
+  const board = new BoardPage(page);
+  await openBoard(app, board);
+  await board.startTask("Fail");
+  await board.expectJobs(["task failed"]);
+  await app.jobs.open();
+  await app.jobs.expectStatus("Failing on purpose", "Failed");
+});
