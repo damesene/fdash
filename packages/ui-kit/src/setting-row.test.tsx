@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Select } from "./form.tsx";
 import { SegmentedChoice } from "./segmented-choice.tsx";
@@ -24,7 +25,7 @@ describe("SettingRow", () => {
 
   it("shows the other value in place of the explanation, the mark and the reset button", () => {
     const onReset = vi.fn<() => void>();
-    render(
+    const { container } = render(
       <SettingRow
         label="Touch sizes"
         found={{ start: 6, end: 11 }}
@@ -39,9 +40,8 @@ describe("SettingRow", () => {
     expect(
       screen.getByRole("switch", { name: "Touch sizes", description: "Everywhere: Compact" }),
     ).toBeTruthy();
-    expect(screen.queryByText("Height of the rows")).toBeNull();
-    expect(screen.getByText("Phone")).toBeTruthy();
-    expect(screen.getByText("sizes").tagName).toBe("MARK");
+    expect(container.textContent).toBe("Touch sizesPhoneEverywhere: Compact");
+    expect(container.innerHTML).toMatch(/Touch <mark[^>]*>sizes<\/mark>/);
     fireEvent.click(screen.getByRole("button", { name: "Use the value of Everywhere" }));
     expect(onReset).toHaveBeenCalledTimes(1);
   });
@@ -101,14 +101,10 @@ describe("SegmentedChoice", () => {
 
 describe("Tag", () => {
   it("draws the two tones in different shapes: one filled, one outlined", () => {
-    render(
-      <>
-        <Tag text="Phone" tone="accent" />
-        <Tag text="Built in" tone="neutral" />
-      </>,
-    );
-    expect(screen.getByText("Phone").className).toContain("border-transparent");
-    expect(screen.getByText("Built in").className).toContain("border-control-border");
-    expect(screen.getByText("Built in").className).not.toContain("bg-");
+    const drawn = (tag: ReactNode) => render(tag).container.innerHTML;
+    expect(drawn(<Tag text="Phone" tone="accent" />)).toMatch(/border-transparent bg-selected-bg.*Phone/);
+    const plain = drawn(<Tag text="Built in" tone="neutral" />);
+    expect(plain).toMatch(/border-control-border.*Built in/);
+    expect(plain).not.toContain("bg-");
   });
 });

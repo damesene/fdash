@@ -104,7 +104,12 @@ shadcn/ui style, all in `ui-kit`.
   `Menu`
   (sheet on coarse, a popup at the pointer or its anchor on fine), `Splitter`, `Toolbar` with `ToolbarButton`, `ToolbarItem` and
   `ToolbarSeparator` (roving focus), form controls `Input`, `Select`, `Checkbox`, `Field`,
-  `FieldGroup`, `FormError`, `ChoiceList` (choices with optional icon buttons acting on each, e.g. a bookmark's Remove from web-core's `BOOKMARK_ROW_ITEMS`; with `sort` the choices are reordered by dragging), `SortableList` (rows with a drag handle on the left, dnd-kit sortable: mouse, pen or finger on the handle only, keyboard Space or Enter, arrows, Space or Enter, Escape, with screen reader announcements; `onMove(id, toIndex)`), and `PullIndicator`. The app's components
+  `FieldGroup`, `FormError`, `ChoiceList` (choices with optional icon buttons acting on each, e.g. a bookmark's Remove from web-core's `BOOKMARK_ROW_ITEMS`; with `sort` the choices are reordered by dragging), `SortableList` (rows with a drag handle on the left, dnd-kit sortable: mouse, pen or finger on the handle only, keyboard Space or Enter, arrows, Space or Enter, Escape, with screen reader announcements; `onMove(id, toIndex)`), and `PullIndicator`. The settings have
+  their own: `SettingsFrame` (the window: categories and search beside a page, or one after the other when its own width
+  is under 600 px; its size comes from the screen, never from its content; it has no `actions`, as everything is saved at
+  once), `SettingRow` with `SettingSection` (text, place of the reset button, control in columns of the same width in every
+  row), `Switch` (applies at once, where a `Checkbox` is confirmed later), `SegmentedChoice` (radio buttons side by side)
+  and `Tag` (a word after a name, filled in the accent tone, only outlined in the neutral one). The app's components
   (`FileList` with `FileRow`, `ActionBar`, `FunctionKeyBar`, `TabStrip`, `PathBar`, ...) are built
   from them. Apps build their UI from these, so a change is made once.
 - **Enforced** by `tooling/architecture/src/styling.test.ts` (one style file, no class selectors
