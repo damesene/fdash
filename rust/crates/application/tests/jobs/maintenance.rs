@@ -2,16 +2,17 @@
 
 use std::sync::Arc;
 
-use fdash_application::jobs::{Maintenance, MaintenanceReport, UPLOAD_IDLE_MS};
+use fdash_application::jobs::{Maintenance, MaintenanceReport, SPENT_TASK_MS, UPLOAD_IDLE_MS};
 use fdash_application::ports::{
-    Clock as _, DownloadScheduler, JobListFilter, JobOwner, JobRepository, PlanStore,
+    Clock as _, DownloadScheduler, JobListFilter, JobOwner, JobRepository, LogLevel, PlanStore,
     UploadScheduler,
 };
 use fdash_application::testing::{InMemoryPlanStore, test_path};
 use fdash_domain::{
     ClipboardMode, ConflictPolicy, DomainErrorCode, DownloadRun, EntryName, Job, JobDraft, JobId,
-    JobStatus, Plan, PlanId, PlanOrigin, TransferDraft, UploadConflictPolicy, UploadFileSpec,
-    UploadRun, UserIdentity, create_download_job, create_upload_job,
+    JobResult, JobStatus, JobTask, Plan, PlanId, PlanOrigin, TransferDraft, UploadConflictPolicy,
+    UploadFileSpec, UploadRun, UserIdentity, create_download_job, create_plugin_task_job,
+    create_upload_job,
 };
 
 use fdash_json::Json;
@@ -99,6 +100,122 @@ fn failure(test: &TestJobs, id: &str) -> (DomainErrorCode, Json) {
     (error.code, details.get("reason").unwrap().clone())
 }
 
+fn maintenance(test: &TestJobs, plans: Arc<InMemoryPlanStore>) -> Maintenance {
+    Maintenance {
+        plans,
+        jobs: test.store.clone(),
+        scheduler: test.coordinator.clone(),
+        uploads: test.coordinator.clone(),
+        downloads: test.coordinator.clone(),
+        clock: test.clock.clone(),
+        logger: test.logger.clone(),
+        job_retention_ms: 30 * DAY,
+        draft_expiry_ms: DAY,
+    }
+}
+
+fn page_task(id: &str, status: JobStatus, is_quiet: bool, finished_at: i64) -> Job {
+    let task = JobTask {
+        plugin_id: "shelf".to_owned(),
+        task_name: "scan".to_owned(),
+        input: Json::Null,
+        plugin_version: "1.0.0".to_owned(),
+        is_quiet,
+    };
+    let label = job("any", Vec::new()).label;
+    Job {
+        status,
+        finished_at: Some(finished_at),
+        ..create_plugin_task_job(new_job(id, finished_at), task, label)
+    }
+}
+
+/// The task of a page that proposed the plan `plan_id`.
+fn proposed(id: &str, plan_id: &str, finished_at: i64) -> Job {
+    let result = JobResult {
+        plan_id: Some(PlanId::parse(plan_id).unwrap()),
+        ..JobResult::default()
+    };
+    Job {
+        result: Some(result),
+        ..page_task(id, JobStatus::Succeeded, true, finished_at)
+    }
+}
+
+fn removed(test: &TestJobs) -> Vec<String> {
+    let mut removed: Vec<_> = test.removed().iter().map(ToString::to_string).collect();
+    removed.sort_unstable();
+    removed
+}
+
+#[test]
+fn removes_the_ended_tasks_of_pages_and_tells_the_clients() {
+    let test = TestJobs::new(LIMITS);
+    test.clock.set(100 * DAY);
+    let now = test.clock.now();
+    let long_ago = now - SPENT_TASK_MS - 1;
+    let jobs = [
+        page_task("done", JobStatus::Succeeded, true, long_ago),
+        page_task("cancelled", JobStatus::Cancelled, true, long_ago),
+        page_task("just-done", JobStatus::Succeeded, true, now),
+        page_task("failed", JobStatus::Failed, true, long_ago),
+        page_task("of-a-command", JobStatus::Succeeded, false, long_ago),
+    ];
+    test.seed(&jobs.iter().collect::<Vec<_>>());
+    let plans = Arc::new(InMemoryPlanStore::new(test.clock.clone()));
+    let report = test.run(maintenance(&test, plans).run());
+    assert_eq!(report.spent_tasks, 2);
+    assert_eq!(removed(&test), ["cancelled", "done"]);
+}
+
+#[test]
+fn a_task_of_a_page_that_cannot_be_removed_holds_up_no_other() {
+    let test = TestJobs::new(LIMITS);
+    test.clock.set(100 * DAY);
+    let jobs = ["a", "stuck", "z"].map(|id| page_task(id, JobStatus::Succeeded, true, DAY));
+    test.seed(&jobs.iter().collect::<Vec<_>>());
+    test.store
+        .refuse_deletes_of(|job| job.id.as_str() == "stuck");
+    let plans = Arc::new(InMemoryPlanStore::new(test.clock.clone()));
+    let maintenance = Maintenance {
+        // The tasks are older than any finished job may be.
+        job_retention_ms: 200 * DAY,
+        ..maintenance(&test, plans)
+    };
+    assert_eq!(test.run(maintenance.run()).spent_tasks, 2);
+    assert_eq!(removed(&test), ["a", "z"]);
+    let logged = test.logger.records.all();
+    let failure = logged.iter().find(|record| record.level == LogLevel::Error);
+    let failure = failure.unwrap();
+    assert_eq!(failure.message, "Cannot remove an ended task of a page");
+    assert_eq!(failure.fields.get("jobId"), Some(&"stuck".into()));
+}
+
+#[test]
+fn a_task_of_a_page_goes_once_nobody_can_open_its_plan() {
+    let test = TestJobs::new(LIMITS);
+    test.clock.set(100 * DAY);
+    let plans = Arc::new(InMemoryPlanStore::new(test.clock.clone()));
+    let owner = UserIdentity::owner().id;
+    test.run(plans.put(plan("open"), &owner));
+    let long_ago = test.clock.now() - SPENT_TASK_MS - 1;
+    let jobs = [
+        proposed("waits", "open", long_ago),
+        proposed("expired", "gone", long_ago),
+    ];
+    test.seed(&jobs.iter().collect::<Vec<_>>());
+    let maintenance = maintenance(&test, plans);
+    // Being asked for by the maintenance keeps no plan alive.
+    for _ in 0..3 {
+        test.run(maintenance.run());
+        assert_eq!(removed(&test), ["expired"]);
+        test.clock.advance(SPENT_TASK_MS);
+    }
+    test.clock.advance(1);
+    test.run(maintenance.run());
+    assert_eq!(removed(&test), ["expired", "waits"]);
+}
+
 #[test]
 fn removes_what_is_old_fails_what_stalled_and_never_an_unfinished_job() {
     let test = TestJobs::new(LIMITS);
@@ -138,20 +255,11 @@ fn removes_what_is_old_fails_what_stalled_and_never_an_unfinished_job() {
     download(&test, "fresh-download");
     test.clock.advance(2000);
     test.run(plans.put(plan("fresh-plan"), &owner));
-    let maintenance = Maintenance {
-        plans: plans.clone(),
-        jobs: test.store.clone(),
-        scheduler: test.coordinator.clone(),
-        uploads: test.coordinator.clone(),
-        downloads: test.coordinator.clone(),
-        clock: test.clock.clone(),
-        logger: test.logger.clone(),
-        job_retention_ms: 30 * DAY,
-        draft_expiry_ms: DAY,
-    };
+    let maintenance = maintenance(&test, plans.clone());
     let report = MaintenanceReport {
         expired_plans: 1,
         pruned_jobs: 3,
+        spent_tasks: 0,
         expired_drafts: 1,
         stalled_uploads: 1,
         unclaimed_downloads: 1,

@@ -23,7 +23,7 @@ import { CompiledPluginSchema } from "../plugins/runtime-envelope.ts";
  * Messages between the server (supervisor side) and a job worker process over their link.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 15;
+export const WORKER_PROTOCOL_VERSION = 16;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -273,6 +273,8 @@ export const WorkerJobSchema = z.discriminatedUnion("kind", [
     /** Who the task acts for (ADR-0020); `user`-scoped storage belongs to this user. */
     caller: RuntimeCallerSchema,
     roots: z.array(WorkerRootSchema),
+    /** Those of `roots` that a plan could change. The task is told; the worker itself writes to none. */
+    writableRoots: z.array(IdSchema),
     /**
      * Hosts the task may reach over `http.fetch` (manifest `permissions.network`, protocol 7): the
      * worker makes the request, the sandbox itself has no network.

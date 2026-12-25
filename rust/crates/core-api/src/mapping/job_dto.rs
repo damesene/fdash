@@ -66,6 +66,7 @@ fn task_to_dto(task: &JobTask) -> JobTaskDto {
         plugin_id: task.plugin_id.as_str().into(),
         task_name: task.task_name.as_str().into(),
         plugin_version: task.plugin_version.as_str().into(),
+        quiet: task.is_quiet,
     }
 }
 
@@ -143,6 +144,7 @@ mod tests {
             task_name: "verify".to_owned(),
             input: Json::parse(r#"{"secret":"x"}"#).unwrap(),
             plugin_version: "2.0.0".to_owned(),
+            is_quiet: false,
         };
         let label = JobLabel::Plugin {
             plugin_id: "checksums".to_owned(),

@@ -28,6 +28,9 @@ pub trait PlanStore: fmt::Debug + Send + Sync {
 
     async fn get(&self, id: &PlanId, owner_id: &UserId) -> Result<StoredPlan, DomainError>;
 
+    /// Whether `get` would return the plan. It is no access: the plan expires when it would have.
+    async fn holds(&self, id: &PlanId, owner_id: &UserId) -> bool;
+
     /// Removes a plan; unknown ids are ignored.
     async fn delete(&self, id: &PlanId, owner_id: &UserId);
 

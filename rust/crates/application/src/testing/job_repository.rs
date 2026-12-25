@@ -2,21 +2,23 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use fdash_domain::{
-    DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobStep, JobStepStatus,
-    RecordedOutcome, RecordedStep, StepIntent, StepRef, ended_outcome,
+    DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobStep, JobStepStatus, RecordedStep,
+    StepRef,
 };
 use futures_util::future::BoxFuture;
 
+use super::finished_jobs::{ended_page_tasks, list_finished};
+use super::recorded_steps::{Step, page_of};
 use super::recording::lock;
 use crate::plugins::ReportTable;
 use crate::ports::{
-    JobListFilter, JobLogEntry, JobOwner, JobRepository, LeftFiles, RecordedStepPage,
-    RecordedStepPageRequest, RecordedStepSource,
+    EndedPageTask, FinishedJobFilter, JobListFilter, JobLogEntry, JobOwner, JobRepository,
+    LeftFiles, RecordedStepPage, RecordedStepPageRequest,
 };
 
 type JobTest = fn(&Job) -> bool;
@@ -38,6 +40,8 @@ pub struct InMemoryJobRepository {
     left: Mutex<Vec<LeftFiles>>,
     /// Whether saving this job fails (a full disk, a locked database); none by default.
     refuses: Mutex<Option<JobTest>>,
+    /// [`Self::refuses`] for deleting.
+    refuses_deletes: Mutex<Option<JobTest>>,
     before_reading_steps: Hook,
     before_storing_logs: Hook,
     /// Whether copying the steps of a job to another one fails.
@@ -53,25 +57,6 @@ struct Stored {
     logs: Vec<JobLogEntry>,
     report: Option<ReportTable>,
     is_unsearched: bool,
-}
-
-#[derive(Debug, Clone)]
-enum Step {
-    /// With what it was about to do, where that is kept.
-    Ended(JobStep, Option<StepIntent>),
-    Begun(IntendedStep),
-}
-
-impl Step {
-    fn outcome(&self) -> Option<RecordedOutcome> {
-        match self {
-            Self::Begun(step) => Some(RecordedOutcome::Started {
-                target: step.target.clone(),
-                intent: step.intent.clone(),
-            }),
-            Self::Ended(step, begun) => ended_outcome(step, begun.as_ref()),
-        }
-    }
 }
 
 fn no_job(id: &JobId, message: &str) -> DomainError {
@@ -115,6 +100,17 @@ impl InMemoryJobRepository {
         self.look(id, |stored| stored.logs.clone())
     }
 
+    /// From now on deleting fails for the jobs `refuses` names.
+    pub fn refuse_deletes_of(&self, refuses: JobTest) {
+        *lock(&self.refuses_deletes) = Some(refuses);
+    }
+
+    fn jobs_that(&self, is_wanted: impl Fn(&Job) -> bool) -> Vec<Job> {
+        let jobs = lock(&self.jobs);
+        let stored = jobs.values().filter_map(|stored| stored.job.as_ref());
+        stored.filter(|job| is_wanted(job)).cloned().collect()
+    }
+
     fn look<T>(&self, id: &JobId, look: impl FnOnce(&mut Stored) -> T) -> T {
         look(lock(&self.jobs).entry(id.clone()).or_default())
     }
@@ -141,7 +137,7 @@ impl JobRepository for InMemoryJobRepository {
             let message = "The database is closed";
             return Err(DomainError::new(DomainErrorCode::IoError, message));
         }
-        let is_wanted = |job: &&Job| {
+        let is_wanted = |job: &Job| {
             let owned = match &filter.owner {
                 JobOwner::All => true,
                 JobOwner::User(id) => job.owner_id == *id,
@@ -149,15 +145,24 @@ impl JobRepository for InMemoryJobRepository {
             let statuses = filter.statuses.as_ref();
             owned && statuses.is_none_or(|statuses| statuses.contains(&job.status))
         };
-        let jobs = lock(&self.jobs);
-        let stored = jobs.values().filter_map(|stored| stored.job.as_ref());
-        let mut found: Vec<Job> = stored.filter(is_wanted).cloned().collect();
+        let mut found = self.jobs_that(is_wanted);
         found.sort_by(|a, b| {
             let newest = b.created_at.cmp(&a.created_at);
             newest.then_with(|| b.id.as_str().cmp(a.id.as_str()))
         });
         found.truncate(filter.limit.unwrap_or(usize::MAX));
         Ok(found)
+    }
+
+    async fn list_finished(&self, filter: FinishedJobFilter) -> Result<Vec<Job>, DomainError> {
+        Ok(list_finished(self.jobs_that(|_| true), &filter))
+    }
+
+    async fn ended_page_tasks(
+        &self,
+        finished_before: i64,
+    ) -> Result<Vec<EndedPageTask>, DomainError> {
+        Ok(ended_page_tasks(self.jobs_that(|_| true), finished_before))
     }
 
     async fn save_steps(&self, job_id: &JobId, steps: &[JobStep]) -> Result<(), DomainError> {
@@ -292,6 +297,12 @@ impl JobRepository for InMemoryJobRepository {
     }
 
     async fn delete(&self, id: &JobId) -> Result<(), DomainError> {
+        let refuses = *lock(&self.refuses_deletes);
+        let stored = self.look(id, |stored| stored.job.clone());
+        if stored.is_some_and(|job| refuses.is_some_and(|refuses| refuses(&job))) {
+            let message = "Simulated delete failure";
+            return Err(DomainError::new(DomainErrorCode::IoError, message));
+        }
         let removed = lock(&self.jobs).remove(id);
         let had_job = removed.is_some_and(|stored| stored.job.is_some());
         had_job
@@ -310,43 +321,5 @@ impl JobRepository for InMemoryJobRepository {
             })
         });
         Ok(before - jobs.len())
-    }
-}
-
-/// The page of `steps`, which are in the order of their refs.
-fn page_of(steps: Vec<RecordedStep>, page: &RecordedStepPageRequest) -> RecordedStepPage {
-    let after = page.after.as_ref();
-    let is_asked = |step: &RecordedStep| {
-        after.is_none_or(|after| step.step_ref > *after)
-            && (!page.whole_operations || step.step_ref.is_whole_operation())
-    };
-    let mut steps: Vec<_> = steps.into_iter().filter(is_asked).collect();
-    let more = steps.len() > page.limit;
-    steps.truncate(page.limit);
-    RecordedStepPage { steps, more }
-}
-
-/// Recorded steps for a worker in tests: pages of done steps with these refs, in keyset order.
-pub fn recorded_steps_of(refs: impl IntoIterator<Item = StepRef>) -> Arc<dyn RecordedStepSource> {
-    let mut refs: Vec<_> = refs.into_iter().collect();
-    refs.sort();
-    refs.dedup();
-    let done = refs.into_iter().map(|step_ref| RecordedStep {
-        step_ref,
-        outcome: RecordedOutcome::DONE,
-    });
-    Arc::new(DoneSteps(done.collect()))
-}
-
-#[derive(Debug)]
-struct DoneSteps(Vec<RecordedStep>);
-
-#[async_trait]
-impl RecordedStepSource for DoneSteps {
-    async fn page(
-        &self,
-        request: RecordedStepPageRequest,
-    ) -> Result<RecordedStepPage, DomainError> {
-        Ok(page_of(self.0.clone(), &request))
     }
 }

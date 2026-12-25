@@ -121,6 +121,7 @@ describe("viewersFor", () => {
       renditions: false,
       settings: false,
       takesFiles: false,
+      tasks: false,
     });
   });
 });

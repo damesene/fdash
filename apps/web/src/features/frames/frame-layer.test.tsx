@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import type { HostToFrame } from "@fdash-app/contracts";
+import { createWorkspace } from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isAttended } from "./attended.ts";
 import { FrameDesk } from "./frame-desk.ts";
 import { FrameDeskProvider, useFrameStatus } from "./frame-desk-context.ts";
 import { FrameLayer, type FramePage } from "./frame-layer.tsx";
@@ -102,6 +104,66 @@ describe("the frame layer", () => {
     expect(active()).not.toBe(frame);
     act(() => desk.focusPage("a", null));
     expect(active()).toBe(frame);
+  });
+
+  it("knows whether the user is in a page: it has the focus, and no dialog, menu or drawer is open", () => {
+    const { desk, receive, view } = setup();
+    const { container } = render(view([pageOf("a"), pageOf("b")], ["a", "b"]));
+    act(() => receive[0]?.(READY));
+    act(() => desk.focusPage("a", null));
+    expect(["a", "b", "gone"].map((tabId) => desk.hasUser(tabId))).toEqual([true, false, false]);
+    // The user is in another window: the page keeps the focus of this one.
+    const inWindow = vi.spyOn(container.ownerDocument, "hasFocus").mockReturnValue(false);
+    expect(desk.hasUser("a")).toBe(false);
+    inWindow.mockReturnValue(true);
+    expect(desk.hasUser("a")).toBe(true);
+    const drawer = {};
+    act(() => desk.cover(drawer, "all"));
+    expect(desk.hasUser("a")).toBe(false);
+    act(() => desk.cover(drawer, null));
+    // What a modal view does to all that is outside it.
+    container.setAttribute("aria-hidden", "true");
+    expect(desk.hasUser("a")).toBe(false);
+  });
+
+  it("takes a focus that nothing has for the user's place in the page of the active panel", () => {
+    const { desk, view } = setup();
+    const { container, rerender } = render(
+      <>
+        <input aria-label="Filter" />
+        {view([pageOf("a"), pageOf("b"), pageOf("c", false)], ["a", "b"])}
+      </>,
+    );
+    const page = container.ownerDocument;
+    let workspace = createWorkspace({ panels: ["left", "right"], tabs: ["a", "b"] });
+    const attended = () => ["a", "b", "c"].filter((tabId) => isAttended(workspace, desk, tabId));
+    // As a browser may leave it after a tap in a page.
+    expect(page.activeElement).toBe(page.body);
+    expect(attended()).toEqual(["a"]);
+    workspace = { ...workspace, activePanel: 1 };
+    expect(attended()).toEqual(["b"]);
+    const inWindow = vi.spyOn(page, "hasFocus").mockReturnValue(true);
+    const nowhere = vi.spyOn(page, "activeElement", "get").mockReturnValue(null);
+    expect(attended()).toEqual(["b"]);
+    nowhere.mockRestore();
+    screen.getByRole("textbox", { name: "Filter" }).focus();
+    expect(attended()).toEqual([]);
+    screen.getByRole("textbox", { name: "Filter" }).blur();
+    expect(attended()).toEqual(["b"]);
+    inWindow.mockReturnValue(false);
+    expect(attended()).toEqual([]);
+    inWindow.mockRestore();
+    container.setAttribute("aria-hidden", "true");
+    expect(attended()).toEqual([]);
+    container.removeAttribute("aria-hidden");
+    // The active tab's page is out of sight.
+    rerender(
+      <>
+        <input aria-label="Filter" />
+        {view([pageOf("a"), pageOf("b", false), pageOf("c", false)], ["a", "b"])}
+      </>,
+    );
+    expect(attended()).toEqual([]);
   });
 
   it("hands files dropped on a page to that page alone, and knows the page they are over", () => {

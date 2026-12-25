@@ -305,6 +305,8 @@ never reused.
 | `frame.state`          | `page.saveState(state)` in a page           |
 | `frame.tab`            | `contributes.pages`: pages in tabs          |
 | `frame.drop`           | `page.onFilesDropped` in a page in a tab    |
+| `frame.tasks`          | `page.startTask()`, `page.onJob()`          |
+| `frame.kv`             | `page.kv` in a page                         |
 
 ### Renditions
 
@@ -361,7 +363,8 @@ Every handler gets a context: `ctx.call` (`{ id, caller: { userId, displayName }
 fdash 1.x), `ctx.signal` (`aborted`, `onAbort(listener)`: the call is no longer needed),
 `ctx.log.write(level, message, fields?)` (structured, never file content or secrets),
 `ctx.kv.get/set/delete/list(scope, ...)` with the scopes `global` (the whole instance) and `user`
-(the caller; a key has 1 to 256 UTF-16 units, a value at most 64 KiB as JSON), and `ctx.settings()`. Many parallel calls of the host count into the memory fdash
+(the caller; a key has 1 to 256 UTF-16 units, a value at most 64 KiB as JSON, all data of the plugin together at most 64 MiB, or `set` fails with
+`invalidInput`), and `ctx.settings()`. Many parallel calls of the host count into the memory fdash
 keeps for the plugin until they are answered (at most 256 MiB, then the plugin is ended), so work
 through long lists in portions. Server code must not import Node I/O modules (`node:fs`,
 `node:net`, `node:child_process`, ...), read environment variables or use native addons: they fail
@@ -445,6 +448,12 @@ async function count(input: JsonValue, t: TaskContext) {
   return { report: { title: "Word count", columns: [{ id: "name", title: "Name", kind: "text" }], rows } };
 }
 ```
+
+`t.files.stat` of a folder says in `writable` whether fdash may change what is in it: `false` in a
+root that is read-only, where every plan would fail. Ask it before long work whose plan writes there.
+It is about fdash's configuration, not about the rights of the operating system, which may still
+refuse a step. Files, listings and the files of an operation do not have it. The harness option
+`readOnlyRoot` makes the fake root read-only.
 
 `t.files` (`stat`, `list`, `read`) reads only what `permissions.fs: "read"` allows, read-only.
 `t.progress` moves the job's bar and numbers; its text `current` is accepted but not shown yet.
@@ -561,7 +570,8 @@ await page.call("listDirectory", { path }); // also: stat, invokeCommand, openPa
 
 `invokeCommand { commandId }` runs one of the plugin's own commands on the file the page shows,
 as a menu would, and answers `null` as soon as fdash took it: the command's outcome (a message, a
-plan to confirm, a job) shows in fdash, not in the page. The SDK checks every call's params before
+plan to confirm, a job) shows in fdash, not in the page. Call it when the user presses something in the page: while
+they are elsewhere it rejects with the code `CONFLICT`, and a form or a plan that comes after they left is discarded. The SDK checks every call's params before
 sending (a `FrameCallError` with `VALIDATION_ERROR` otherwise), and fdash checks them again.
 
 The user may move a viewer to a window of its own. fdash's dialogs, jobs and folders are not there, so
@@ -766,8 +776,7 @@ What a page in a tab cannot do:
 
 - **Read files.** `listDirectory`, `stat`, `fileUrl` and `rendition` reject with a `FrameCallError` with the
   code `UNSUPPORTED`, whatever `permissions.fs` says. Reading belongs to a [task](#tasks) of the plugin, where it can
-  be watched and cancelled, but a page cannot hand its files to a task yet: for now it only knows their paths, names
-  and kinds.
+  be watched and cancelled: the page [starts one](#tasks-of-a-page) with the paths of its files.
 - **Move to a window of its own.** fdash does not offer it for these tabs, so `page.detached` is always `false`.
 
 Escape is the page's own: use it for the page's details and dialogs. fdash's other keys (tabs, the other panel, the
@@ -775,6 +784,61 @@ jobs) are forwarded as in a viewer. `openPath` shows the folder and leaves the p
 command of the plugin without files (an empty `selection`). Both reject with the code `CONFLICT` when they need a new
 tab and the panel has as many as it may; fdash has told the user then. A page that is in the background for long may be loaded
 again, as a viewer is, so nothing that matters may live only in its memory.
+
+### Tasks of a page
+
+A page starts the plugin's [tasks](#tasks) itself and hears how they go (SDK 0.6). List `frame.tasks` in
+`capabilities.uses`, or in `requires` when the page is of no use without them:
+
+```ts
+page.onJob((job) => show(job)); // { jobId, kind, taskId, planId, status, progress, error }
+const jobId = await page.startTask(
+  "sorter.scan",
+  { folder: taskPath(page.files[0].path) },
+  "Looking through Films",
+);
+await page.cancelTask(jobId);
+```
+
+- The input is any JSON of at most 4 MiB (`TASK_INPUT_MAX_BYTES`), nested at most 32 levels deep. The task gets it
+  as it is, so check it there: it comes from a page. The title (at most 200 characters) names the job; without one
+  it has the plugin's name.
+- The paths of a page have another form than those of your server code. `taskPath(path)` of `@fdash-app/plugin-sdk/web`
+  turns one into the form that `t.files` and the operations of a plan take.
+- The listener hears of all jobs of your plugin, also those another page or a command started, first as they are
+  when the page connects and then at every change. Compare `jobId`. `kind` is `"task"`, or `"plan"` for the job that
+  carries a plan of your plugin out; both have the same `planId`. Progress comes as often as the task reports it.
+- A job that ended while fdash had no connection (the computer slept) may be forgotten before the page could hear
+  of it. Then it comes as `failed` with the error code `NOT_FOUND`: it may have done its work, so look at what it
+  stored before you start it again.
+- When the task answers a plan, its preview opens at once if the user is still in the page (its tab is active and
+  nothing else in fdash has the focus) and no other preview is open; else the plan waits on the job's card. Run takes
+  nothing in the first second. Closing the preview sends the page nothing, so do not wait for a job of kind `"plan"`.
+- Such a job shows on the jobs bar while it runs. It leaves the list when it ended well and has no plan or report
+  left to look at, and stays when it failed (ADR-0045). fdash forgets it some minutes later, so keep results in
+  `ctx.kv`, not in the job.
+- `startTask` rejects with a `FrameCallError`: `PERMISSION_DENIED` when the manifest does not list `frame.tasks`,
+  `UNSUPPORTED` in a viewer moved to a window of its own, `VALIDATION_ERROR` for an input over the limits.
+
+### Data of a page
+
+`page.kv` (SDK 0.6, capability `frame.kv`) is the scope `user` of `t.kv`: how a page gets what a task found, and keeps
+what is too large for its state. It works in viewers as well.
+
+```ts
+await page.kv.set(`choices/${id}`, { keep: true });
+const found = await page.kv.get(`found/${id}`); // undefined when there is nothing
+const keys = await page.kv.list("found/"); // sorted
+await page.kv.delete(`found/${id}`);
+```
+
+- Keys have at most 256 characters and values 64 KiB as JSON (`PAGE_DATA_MAX_BYTES`), nested at most 32 levels deep in a
+  value from a page. All data of a plugin together have at most 64 MiB, whoever wrote them; `set` rejects with
+  `VALIDATION_ERROR` beyond that, so delete what you no longer need.
+- fdash does not tell the page of a change. Let a task write, and read when `onJob` says that it ended. When a page and a
+  task write the same key the last one wins, so give each its own keys.
+- A page never reaches the scope `global` nor secret settings. It does reach everything in the scope `user`, so do not
+  keep a token there: declare a secret setting.
 
 ## WebAssembly plugins
 

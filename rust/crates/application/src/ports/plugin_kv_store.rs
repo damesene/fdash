@@ -26,13 +26,16 @@ pub trait PluginKvStore: fmt::Debug + Send + Sync {
         key: &WireText,
     ) -> Result<Option<Json>, DomainError>;
 
+    /// Whether it was written: not when all entries of the plugin, in every scope and with their keys, would
+    /// have more than `max_total_bytes` and this one grows. So a plugin over the limit can still shrink.
     async fn set(
         &self,
         plugin_id: &str,
         scope: &PluginKvScope,
         key: &WireText,
         value: Json,
-    ) -> Result<(), DomainError>;
+        max_total_bytes: u64,
+    ) -> Result<bool, DomainError>;
 
     /// Removing an absent key is not an error.
     async fn delete(

@@ -269,10 +269,15 @@ export class FilePanel extends FileRows {
     await this.row(name).dblclick();
   }
 
-  /** Shows `path` (text form, e.g. `/work/src`) by typing it into the path bar. */
-  async goTo(path: string): Promise<void> {
+  /** Types `path` into the path bar and leaves the focus there. */
+  async editPath(path: string): Promise<void> {
     await this.region.getByRole("button", { name: "Edit path" }).click();
     await this.pathField.fill(path);
+  }
+
+  /** Shows `path` (text form, e.g. `/work/src`) by typing it into the path bar. */
+  async goTo(path: string): Promise<void> {
+    await this.editPath(path);
     await this.pathField.press("Enter");
   }
 

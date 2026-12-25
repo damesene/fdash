@@ -39,7 +39,7 @@ pub(crate) fn media() -> Arc<InMemoryVfs> {
 
 fn task(capabilities: &str) -> String {
     start_job(&format!(
-        r#"{{"id":"j1","kind":"pluginTask","attempt":1,"task":{{"pluginId":"checksum","taskName":"hash","input":{{"n":1}}}},"plugin":{{"id":"checksum","version":"1.0.0","directory":"/plugins/checksum","serverEntry":"dist/server.js"}},"caller":{{"userId":"owner","displayName":"Owner"}},"network":["movies.example","*.cdn.example:8443"],"roots":{ROOTS},"sandbox":{{"entry":"/app/plugin-host.js","runtimeArgs":[],"readPaths":["/app"]}},"hello":{{"hostVersion":"test","sdkVersions":["0.1.0"],"capabilities":{capabilities}}}}}"#
+        r#"{{"id":"j1","kind":"pluginTask","attempt":1,"task":{{"pluginId":"checksum","taskName":"hash","input":{{"n":1}}}},"plugin":{{"id":"checksum","version":"1.0.0","directory":"/plugins/checksum","serverEntry":"dist/server.js"}},"caller":{{"userId":"owner","displayName":"Owner"}},"network":["movies.example","*.cdn.example:8443"],"roots":{ROOTS},"writableRoots":["media"],"sandbox":{{"entry":"/app/plugin-host.js","runtimeArgs":[],"readPaths":["/app"]}},"hello":{{"hostVersion":"test","sdkVersions":["0.1.0"],"capabilities":{capabilities}}}}}"#
     ))
 }
 

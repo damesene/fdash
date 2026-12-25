@@ -7,13 +7,14 @@ use fdash_domain::RenditionLimits;
 use super::{
     FakeArchiveFactory, FakeClock, FakeJobScheduler, FakePluginAdmin, FakePluginHosts,
     FakeRestartControl, FakeUrlSigner, FakeWorkerPool, FixedAccessPolicy, InMemoryJobRepository,
-    InMemoryPlanStore, InMemoryPluginAssetReader, InMemoryPluginPackageManager,
-    InMemoryPluginSettingsRepository, InMemoryRenditionCache, InMemoryRootRegistry,
-    InMemoryUserDataStore, InMemoryUserSettingsRepository, InMemoryVfs, RecordingEventPublisher,
-    RecordingLogger, SequentialIds, TestTasks, test_path,
+    InMemoryPlanStore, InMemoryPluginAssetReader, InMemoryPluginKvStore,
+    InMemoryPluginPackageManager, InMemoryPluginSettingsRepository, InMemoryRenditionCache,
+    InMemoryRootRegistry, InMemoryUserDataStore, InMemoryUserSettingsRepository, InMemoryVfs,
+    RecordingEventPublisher, RecordingLogger, SequentialIds, TestTasks, test_path,
 };
 use crate::jobs::{JobCoordinator, JobCoordinatorDeps, JobCoordinatorLimits};
 use crate::mounts::{RootResolver, RootResolverOptions};
+use crate::plugins::PluginStore;
 use crate::ports::{UserDataKey, UserDataShape};
 use crate::use_cases::{UseCaseDeps, UseCaseLimits, UseCases};
 
@@ -46,6 +47,7 @@ pub struct TestCore {
     pub plugin_hosts: Arc<FakePluginHosts>,
     pub packages: Arc<InMemoryPluginPackageManager>,
     pub plugin_settings: Arc<InMemoryPluginSettingsRepository>,
+    pub plugin_kv: Arc<InMemoryPluginKvStore>,
     pub plugin_assets: Arc<InMemoryPluginAssetReader>,
     pub rendition_cache: Arc<InMemoryRenditionCache>,
 }
@@ -107,6 +109,7 @@ impl TestCore {
             plugin_hosts: Arc::default(),
             packages: Arc::default(),
             plugin_settings: Arc::default(),
+            plugin_kv: Arc::default(),
             plugin_assets: Arc::default(),
             rendition_cache: Arc::default(),
             jobs,
@@ -151,6 +154,10 @@ impl TestCore {
             plugin_hosts: self.plugin_hosts.clone(),
             packages: Some(self.packages.clone()),
             plugin_settings: self.plugin_settings.clone(),
+            plugin_store: Arc::new(PluginStore::new(
+                self.plugin_kv.clone(),
+                self.plugin_settings.clone(),
+            )),
             plugin_assets: self.plugin_assets.clone(),
             url_signer: Arc::new(FakeUrlSigner::default()),
             rendition_cache: self.rendition_cache.clone(),

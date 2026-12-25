@@ -15,6 +15,10 @@ export interface ShownPlan {
   readonly sending: boolean;
   /** Why the core refused the last Run. */
   readonly refusal: string | null;
+  /** The job of the page's task that proposed it (ADR-0045): answering the preview is the end of it. */
+  readonly pageTaskId?: string | undefined;
+  /** It opened by itself or for a page, not by a press of the user: nothing they do now may be meant for it. */
+  readonly unasked?: boolean | undefined;
 }
 
 /** Why the core refused a plan, with the path it is about when it names one. */
@@ -28,15 +32,18 @@ function refusalText(t: TFunction, error: CoreClientError): string {
  * The plan a plugin proposed, until the user runs or discards it (brief 8.5). It stays only when the core
  * refused it. When the answer was lost, the core may have the job already, made without a look at ticks
  * changed since: submitting the plan again answers that job (ADR-0017). So the preview closes and the user is
- * told to look at the jobs.
+ * told to look at the jobs. A preview that is open is never replaced: what is under the pointer stays.
  */
 export function usePlanPreview(t: TFunction, setNotice: PostMessage) {
   const client = useCoreClient();
   const queryClient = useQueryClient();
   const [preview, setPreview] = useState<ShownPlan | null>(null);
-  const latest = useRef(preview);
-  latest.current = preview;
-  const cancelled = useRef(new Set<string>());
+  /** What is shown now, also between two renders. */
+  const latest = useRef<ShownPlan | null>(null);
+  const put = useCallback((next: ShownPlan | null) => {
+    latest.current = next;
+    setPreview(next);
+  }, []);
 
   /**
    * Runs the previewed plan as a job without the operations the user unticked (`true`), or discards it
@@ -45,26 +52,27 @@ export function usePlanPreview(t: TFunction, setNotice: PostMessage) {
   const decide = useCallback(
     (run: boolean, excluded: readonly number[] = []) => {
       if (preview === null) return;
-      const { plan } = preview;
+      const { plan, pageTaskId } = preview;
+      const answered = () => {
+        if (pageTaskId !== undefined) void client.discardJob({ params: { id: pageTaskId } });
+      };
       if (!run) {
-        cancelled.current.add(plan.id);
-        setPreview(null);
+        put(null);
         void client.discardPlan({ params: { id: plan.id } });
+        answered();
         return;
       }
       if (preview.sending) return;
-      /** Another plan may be shown by the time the core answers, or none. */
-      const settle = (next: ShownPlan | null) =>
-        setPreview((current) => (current?.plan.id === plan.id ? next : current));
-      settle({ plan, sending: true, refusal: null });
+      /** The user may have closed it by the time the core answers, and another plan may be shown. */
+      const settle = (next: ShownPlan | null) => {
+        if (latest.current?.plan.id === plan.id) put(next);
+      };
+      settle({ ...preview, sending: true, refusal: null });
       const request =
         excluded.length === 0 ? { planId: plan.id } : { planId: plan.id, excludedOperations: [...excluded] };
       void client.submitJob({ body: request }).then((result) => {
         if (!result.ok && result.error.kind === "api") {
-          const refusal = refusalText(t, result.error);
-          if (latest.current?.plan.id === plan.id) settle({ plan, sending: false, refusal });
-          else if (!cancelled.current.has(plan.id))
-            setNotice(t("plugins.planRefused", { title: plan.title, reason: refusal }), "error");
+          settle({ ...preview, sending: false, refusal: refusalText(t, result.error) });
           return;
         }
         settle(null);
@@ -72,17 +80,26 @@ export function usePlanPreview(t: TFunction, setNotice: PostMessage) {
           const reason = errorText(t, result.error);
           return setNotice(t("plugins.planUnknown", { title: plan.title, reason }), "error");
         }
+        answered();
         rememberStarted(queryClient, result.value, () =>
           setNotice(t("plugins.planSubmitted", { title: plan.title })),
         );
       });
     },
-    [client, preview, queryClient, setNotice, t],
+    [client, preview, put, queryClient, setNotice, t],
   );
 
   return {
     preview,
-    showPlan: useCallback((plan: PlanDto) => setPreview({ plan, sending: false, refusal: null }), []),
+    /** Shows a plan and answers whether it did: not while another one is shown. */
+    showPlan: useCallback(
+      (plan: PlanDto, how: Pick<ShownPlan, "pageTaskId" | "unasked"> = {}): boolean => {
+        if (latest.current !== null) return false;
+        put({ plan, sending: false, refusal: null, ...how });
+        return true;
+      },
+      [put],
+    ),
     decide,
   };
 }

@@ -37,6 +37,16 @@ export interface PluginDeps {
   readonly pointer: string;
 }
 
+/** How the user came to what a command leads to. */
+interface AskedBy {
+  /** A page ran the command, not a press in fdash. */
+  readonly unasked: boolean;
+  /** Whether a dialog may open for it now; without it, always. */
+  readonly mayOpen?: () => boolean;
+}
+
+const BY_USER: AskedBy = { unasked: false };
+
 /**
  * The plugins' commands and what they lead to (M5, brief 8.5 and 8.6): the enabled plugins' commands
  * in the registry and the menus, running one in the core, and the form, the plan preview and the
@@ -72,7 +82,14 @@ export function usePlugins(deps: PluginDeps) {
   );
 
   const outcome = useCallback(
-    (pluginId: string, result: PluginCommandResultDto) => {
+    (pluginId: string, result: PluginCommandResultDto, { unasked, mayOpen }: AskedBy) => {
+      if ((result.type === "plan" || result.type === "form") && mayOpen?.() === false) {
+        const { id, title } = result.type === "plan" ? result.plan : result.form;
+        if (result.type === "plan") void client.discardPlan({ params: { id } });
+        else void client.cancelPluginForm({ params: { id: pluginId, formId: id } });
+        setNotice(t("plugins.pageLeft", { title }), "error");
+        return;
+      }
       switch (result.type) {
         case "none":
           return;
@@ -85,7 +102,10 @@ export function usePlugins(deps: PluginDeps) {
           );
           return;
         case "plan":
-          showPlan(result.plan);
+          if (showPlan(result.plan, { unasked })) return;
+          // No job's card keeps it, so it ends here.
+          void client.discardPlan({ params: { id: result.plan.id } });
+          setNotice(t("plugins.planDiscarded", { title: result.plan.title }), "error");
           return;
         case "draft":
           // A job waiting for Start (ADR-0027): its chip shows on the jobs bar.
@@ -96,23 +116,28 @@ export function usePlugins(deps: PluginDeps) {
           openFolder(result.path);
           return;
         case "form":
-          setForm({ pluginId, form: result.form });
+          setForm({ pluginId, form: result.form, unasked });
           return;
       }
     },
-    [t, setNotice, openFolder, queryClient, showPlan],
+    [client, t, setNotice, openFolder, queryClient, showPlan],
   );
 
-  const invoke = useCallback(
-    (call: PluginCall) => {
+  const runCommand = useCallback(
+    (call: PluginCall, by: AskedBy) => {
       void client
         .invokePluginCommand({
           params: { id: call.pluginId, commandId: call.commandId },
           body: { ...call.request, pointer },
         })
-        .then((result) => (result.ok ? outcome(call.pluginId, result.value) : failed(result.error)));
+        .then((result) => (result.ok ? outcome(call.pluginId, result.value, by) : failed(result.error)));
     },
     [client, pointer, outcome, failed],
+  );
+  const invoke = useCallback((call: PluginCall) => runCommand(call, BY_USER), [runCommand]);
+  const invokeForPage = useCallback(
+    (call: PluginCall, mayOpen: () => boolean) => runCommand(call, { unasked: true, mayOpen }),
+    [runCommand],
   );
 
   const showReport = useCallback(
@@ -124,11 +149,20 @@ export function usePlugins(deps: PluginDeps) {
     [client, failed],
   );
 
+  /**
+   * Shows a waiting plan and answers whether it did; `pageTaskId`: the job of the page's task that proposed it
+   * (ADR-0045). With `mayOpen` it opens by itself, if that still holds when the plan is here.
+   */
   const reviewPlan = useCallback(
-    (planId: string) =>
-      void client
-        .getPlan({ params: { id: planId } })
-        .then((result) => (result.ok ? showPlan(result.value) : failed(result.error))),
+    async (planId: string, pageTaskId?: string, mayOpen?: () => boolean): Promise<boolean> => {
+      const result = await client.getPlan({ params: { id: planId } });
+      if (!result.ok) {
+        failed(result.error);
+        return false;
+      }
+      if (mayOpen !== undefined && !mayOpen()) return false;
+      return showPlan(result.value, { pageTaskId, unasked: mayOpen !== undefined });
+    },
     [client, failed, showPlan],
   );
 
@@ -138,6 +172,11 @@ export function usePlugins(deps: PluginDeps) {
     loaded: query.data !== undefined,
     menuCommandIds: useMemo(() => pluginMenuCommandIds(commands), [commands]),
     invoke,
+    /**
+     * Runs a command a plugin's page asked for: no dialog it leads to was asked for by a press in fdash. Its
+     * plan or form is discarded with a notice unless `mayOpen` holds when it comes.
+     */
+    invokeForPage,
     preview,
     decide,
     report,
@@ -149,9 +188,9 @@ export function usePlugins(deps: PluginDeps) {
     formAnswered: useCallback(
       (pluginId: string, result: PluginCommandResultDto) => {
         setForm(null);
-        outcome(pluginId, result);
+        outcome(pluginId, result, { unasked: form?.unasked === true });
       },
-      [outcome],
+      [outcome, form],
     ),
     formFailed: failed,
     closeForm: useCallback(() => setForm(null), []),

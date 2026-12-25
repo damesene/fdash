@@ -25,6 +25,8 @@ export const jobsQueryKey = ["jobs"] as const;
 export function useJobs(): {
   readonly jobs: readonly JobDto[];
   readonly loaded: boolean;
+  /** When the list last came or changed. */
+  readonly updatedAt: number;
   readonly error: Error | null;
 } {
   const client = useCoreClient();
@@ -33,7 +35,12 @@ export function useJobs(): {
     queryFn: async () => (await callValue(client.listJobs())).jobs as readonly JobDto[],
     select: sortJobs,
   });
-  return { jobs: query.data ?? [], loaded: query.isSuccess, error: query.error };
+  return {
+    jobs: query.data ?? [],
+    loaded: query.isSuccess,
+    updatedAt: query.dataUpdatedAt,
+    error: query.error,
+  };
 }
 
 /**
@@ -91,7 +98,7 @@ export function applySignal(queryClient: QueryClient, signal: CoreSignal): void 
   if (message.type.startsWith("job.") && queryClient.isFetching({ queryKey: jobsQueryKey }) > 0) {
     void queryClient.invalidateQueries({ queryKey: jobsQueryKey });
   }
-  if (message.type === "job.updated" && isFinished(message.payload.job)) {
+  if (message.type === "job.updated" && isFinished(message.payload.job) && !message.payload.job.task?.quiet) {
     void queryClient.invalidateQueries({ queryKey: listingsQueryKey });
   }
 }

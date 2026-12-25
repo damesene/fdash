@@ -128,12 +128,28 @@ Web side:
   call `state.save` (`page.saveState`, throttled by the SDK's `StateSaver`, which names the file), any JSON of at most
   `VIEW_STATE_MAX_BYTES`. `checkViewState` (contracts) is the one check, used once by each of the SDK,
   `FrameHost` and the codec of the stored tab; it does not call itself and stops at a depth
-  (`VIEW_STATE_MAX_DEPTH`) and at the size, so nothing a page sends can make it fail. A stored tab whose state
+  (`CHECKED_JSON_MAX_DEPTH`) and at the size, so nothing a page sends can make it fail. A stored tab whose state
   is refused keeps the tab. `ViewerData.state` holds it, `saveViewState` sets it, and a change of the file or of
   the viewer drops it (`viewer-tabs.ts`). A frame made for the tab hands it over as `init.state`; a page that
   lives on is told nothing. The built-in viewers save: text the number of characters above the first line
   (`text-place.ts`, which reads on up to that place, at most 16 MiB), pdf the page and the zoom, image a chosen
   scale of the image's own size.
+- **Tasks of a page** (ADR-0045, capability `frame.tasks`): the frame call `task.start` reaches the shell
+  (`usePageTasks`), which posts `startPluginTask` and remembers the tab that asked. The core's use case
+  `start_plugin_task` marks the job as quiet; `listedJobs` (web-core `jobs/page-tasks.ts`) is the one place that
+  leaves out quiet jobs that ended well, and the core's maintenance removes them ten minutes after their end
+  (`JobRepository::ended_page_tasks`), those whose plan is gone too. `ListJobs` limits quiet jobs apart from the
+  user's (`FinishedJobs`: 500 own, 100 with something to look at, 100 spent).
+  `pageTaskStep` decides when the preview of the plan opens by itself: only while the user is in the page
+  (`FrameDesk.hasUser`). The rule that an open preview is not replaced is in `usePlanPreview`; `unasked` marks a
+  form or a preview the user did not ask for (ui-kit `Modal`). A page's `invokeCommand` has the same condition. `FrameJobs` (`plugins/frame-jobs.ts`)
+  makes the message `job.changed` from all jobs, only those of the page's plugin, only when one changed.
+  A job it told as unfinished that a list lacks is asked for by id (`FrameCalls.findJob`); one the core does not have
+  ends as `failed`.
+- **Data of a page** (ADR-0046, capability `frame.kv`): the frame calls `kv.*` go to the routes under `/plugins/:id/kv`
+  and the use case `UsePluginData`, which hands them to the `PluginStore` that serves plugin code, always in the scope
+  `user`. `SqlitePluginKvStore` keeps the bytes of each plugin in memory (it is the one writer) for the limit of all
+  data of a plugin.
 - The page shell is the SDK's (m6 item 18, A1): every page links `page/fdash-page.css` after the
   theme script and builds with `pageViteConfig` (`@fdash-app/plugin-sdk/vite`); the viewers use
   `viewerChrome` (status, note, Retry), `openViewer` (connect, locale, the reading region's name

@@ -4,12 +4,30 @@ use fdash_domain::{DomainError, DomainErrorCode, Job, JobId, JobStatus, UserIden
 
 use super::UseCaseDeps;
 use crate::JobView;
-use crate::ports::{AccessAction, AccessResource, JobListFilter, JobOwner};
+use crate::ports::{
+    AccessAction, AccessResource, FinishedJobFilter, FinishedJobs, JobListFilter, JobOwner,
+};
 
-/// At most this many finished jobs per list (newest first); older ones are pruned by retention.
-/// Unfinished jobs (queued, active, interrupted, drafts) are always listed, so an old interrupted
+/// At most this many finished jobs the user started per list (newest first); older ones are pruned by
+/// retention. Unfinished jobs (queued, active, interrupted, drafts) are always listed, so an old interrupted
 /// job can still be resumed or removed.
 const FINISHED_LIST_LIMIT: usize = 500;
+
+/// At most this many ended tasks of pages with something to look at (ADR-0045), so a plugin whose tasks
+/// all fail takes no place of the user's jobs.
+const PAGE_TASK_LIST_LIMIT: usize = 100;
+
+/// At most this many ended tasks of pages that left nothing. No client shows them, but a page whose window
+/// lost its connection learns from the list how the tasks it waits for ended.
+const SPENT_TASK_LIST_LIMIT: usize = 100;
+
+fn list_limit(part: FinishedJobs) -> usize {
+    match part {
+        FinishedJobs::Own => FINISHED_LIST_LIMIT,
+        FinishedJobs::PageTasks => PAGE_TASK_LIST_LIMIT,
+        FinishedJobs::SpentPageTasks => SPENT_TASK_LIST_LIMIT,
+    }
+}
 
 impl UseCaseDeps {
     /// A job of the user with the access policy's consent; someone else's job looks missing. The view
@@ -61,18 +79,23 @@ impl ListJobs {
         statuses: Option<&[JobStatus]>,
     ) -> Result<Vec<JobView>, DomainError> {
         let wanted = statuses.unwrap_or(JobStatus::ALL).iter().copied();
-        let (finished, unfinished) = wanted.partition(|status| status.is_terminal());
-        let list = |statuses: Vec<JobStatus>, limit| {
-            let owner = JobOwner::User(identity.id.clone());
-            let statuses = Some(statuses);
-            self.deps.jobs.list(JobListFilter {
-                owner,
-                statuses,
-                limit,
-            })
+        let (finished, unfinished): (Vec<_>, _) = wanted.partition(|status| status.is_terminal());
+        let jobs = &self.deps.jobs;
+        let unfinished = JobListFilter {
+            owner: JobOwner::User(identity.id.clone()),
+            statuses: Some(unfinished),
+            limit: None,
         };
-        let mut listed = list(unfinished, None).await?;
-        listed.extend(list(finished, Some(FINISHED_LIST_LIMIT)).await?);
+        let mut listed = jobs.list(unfinished).await?;
+        for part in FinishedJobs::ALL {
+            let filter = FinishedJobFilter {
+                owner: identity.id.clone(),
+                part,
+                statuses: finished.clone(),
+                limit: list_limit(part),
+            };
+            listed.extend(jobs.list_finished(filter).await?);
+        }
         listed.sort_by(|a, b| {
             let newest = b.created_at.cmp(&a.created_at);
             newest.then_with(|| b.id.as_str().cmp(a.id.as_str()))

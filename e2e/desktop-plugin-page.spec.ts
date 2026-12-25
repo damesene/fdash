@@ -68,3 +68,91 @@ test("files dragged from the list are handed to the page and stay where they are
   await board.expectStarted(2, 0);
   await expect(app.left.row("latin1.txt")).toBeVisible();
 });
+
+test("the plan of a page's task opens at once, and only its own job stays in the list", async ({ page }) => {
+  const app = new FdashApp(page);
+  const board = new BoardPage(page);
+  await openBoard(app, board);
+  await board.startTask("Propose");
+  await expect(app.plugins.plan("Create from-board")).toBeVisible();
+  await board.expectJobs(["task succeeded"]);
+  await app.plugins.runOpenedPlan("Create from-board");
+  await board.expectJobs(["task succeeded", "plan succeeded"]);
+  await expect(app.left.row("from-board")).toBeVisible();
+  await app.jobs.open();
+  await app.jobs.expectStatus("Create from-board", "Done");
+  await app.jobs.expectGone("Looking for a shelf");
+});
+
+test("a plan that comes while the user types in the other panel waits on the job's card", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  const board = new BoardPage(page);
+  await openBoard(app, board);
+  const start = await app.traffic.holdRequests("/plugins/e2e-board/tasks/propose");
+  await board.startTask("Propose");
+  await start.expectHeld();
+  await app.left.editPath("/work/src");
+  await start.release();
+  await board.expectJobs(["task succeeded"]);
+  await expect(app.jobs.card("Looking for a shelf")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await app.left.expectFolder("src");
+  await expect(app.plugins.plan("Create from-board")).toBeHidden();
+  await board.expectJobs(["task succeeded"]);
+  await app.jobs.reviewCard("Looking for a shelf");
+  await app.plugins.runPlan("Create from-board");
+  await board.expectJobs(["task succeeded", "plan succeeded"]);
+});
+
+test("a second plan of a page does not open in the place of the first", async ({ page }) => {
+  const app = new FdashApp(page);
+  const board = new BoardPage(page);
+  await openBoard(app, board);
+  const start = await app.traffic.holdRequests("/plugins/e2e-board/tasks/propose");
+  await board.startTask("Propose");
+  await board.startTask("Propose");
+  await start.release();
+  await board.expectJobs(["task succeeded", "task succeeded"]);
+  await app.plugins.runOpenedPlanHoldingEnter("Create from-board");
+  await board.expectJobs(["task succeeded", "task succeeded", "plan succeeded"]);
+  await expect(app.jobs.card("Looking for a shelf")).toBeVisible();
+  await expect(app.plugins.plan("Create from-board")).toBeHidden();
+});
+
+test("a form a page's command opens leads to a plan that starts on no button", async ({ page }) => {
+  const app = new FdashApp(page);
+  const board = new BoardPage(page);
+  await openBoard(app, board);
+  await board.ask();
+  await app.plugins.expectFormUnfocused("Name the shelf");
+  await page.keyboard.press("Enter");
+  await app.plugins.expectField("Name the shelf", "Shelf name", "from-form");
+  await app.plugins.confirmForm("Name the shelf");
+  await app.plugins.runOpenedPlan("Create from-form");
+  await expect(app.left.row("from-form")).toBeVisible();
+});
+
+test("a page the user is not in opens no dialog", async ({ page }) => {
+  const app = new FdashApp(page);
+  const board = new BoardPage(page);
+  await openBoard(app, board);
+  const start = await app.traffic.holdRequests("/plugins/e2e-board/tasks/propose");
+  await board.ask("Ask later");
+  await start.expectHeld();
+  await app.left.editPath("/work/src");
+  await start.release();
+  await board.expectCallRefused("CONFLICT");
+  await expect(app.plugins.form("Name the shelf")).toBeHidden();
+});
+
+test("a page's task that fails stays in the list and the page hears why", async ({ page }) => {
+  const app = new FdashApp(page);
+  const board = new BoardPage(page);
+  await openBoard(app, board);
+  await board.startTask("Fail");
+  await board.expectJobs(["task failed"]);
+  await app.jobs.open();
+  await app.jobs.expectStatus("Failing on purpose", "Failed");
+});

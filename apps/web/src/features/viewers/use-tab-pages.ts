@@ -1,7 +1,9 @@
-import type { PluginSettingsResponseDto, VfsPathDto } from "@fdash-app/contracts";
+import type { FrameJob, JobDto, PluginSettingsResponseDto, VfsPathDto } from "@fdash-app/contracts";
 import {
   allTabs,
+  frameJobs,
   type Keymap,
+  NOT_IN_PAGE,
   PANEL_FULL,
   pageKeys,
   type Row,
@@ -9,10 +11,11 @@ import {
   type WorkspaceState,
 } from "@fdash-app/web-core";
 import { useQueries } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../core-client-context.tsx";
 import type { FramePage } from "../frames/frame-layer.tsx";
+import type { StartPageTask } from "../plugins/use-page-tasks.ts";
 import { pluginSettingsKey } from "../plugins/use-plugin-settings.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
@@ -31,13 +34,20 @@ export interface TabPagesDeps {
   readonly fullWindow: boolean;
   readonly runOnTab: ViewersView["run"];
   /** The folders, dialogs and jobs around the pages; `null` in a window of its own, which has none. */
-  readonly shell:
-    | (Pick<FrameShellCalls, "runOnFile"> & {
-        /** Answers whether the folder is shown; a full panel is told to the user. */
-        readonly openFolder: (path: VfsPathDto) => boolean;
-        readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
-      })
-    | null;
+  readonly shell: {
+    /** `mayOpen`: whether a dialog the command leads to may open when it comes. */
+    readonly runOnFile: (
+      ...call: [...Parameters<FrameShellCalls["runOnFile"]>, mayOpen: () => boolean]
+    ) => ReturnType<FrameShellCalls["runOnFile"]>;
+    /** Whether the user is in the page of a tab now (ADR-0045). */
+    readonly isAttended: (tabId: string) => boolean;
+    /** Answers whether the folder is shown; a full panel is told to the user. */
+    readonly openFolder: (path: VfsPathDto) => boolean;
+    readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
+    readonly startTask: StartPageTask;
+    /** Every job the core has told of; a new array for every list that came. */
+    readonly jobs: readonly JobDto[];
+  } | null;
   readonly onNotice: PostMessage;
 }
 
@@ -51,7 +61,18 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
   const client = useCoreClient();
   const latest = useRef(deps);
   latest.current = deps;
-  const { store, workspace, viewers, keymap } = deps;
+  const { store, workspace, viewers, keymap, shell } = deps;
+
+  const jobs = shell?.jobs;
+  /** Of each plugin, the same array until the next list: the page's host takes every new one for a list that came. */
+  const jobsOf = useMemo(() => {
+    const byPlugin = new Map<string, readonly FrameJob[]>();
+    return (pluginId: string): readonly FrameJob[] => {
+      const known = byPlugin.get(pluginId) ?? frameJobs(jobs ?? [], pluginId);
+      byPlugin.set(pluginId, known);
+      return known;
+    };
+  }, [jobs]);
 
   const open = allTabs(workspace).flatMap((tab) => {
     const page = tabPage(tab, {
@@ -90,7 +111,7 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
         start: {
           ...start,
           pluginId: page.pluginId,
-          ...(deps.shell === null ? { detached: true as const } : {}),
+          ...(shell === null ? { detached: true as const } : {}),
         },
         context: {
           locale: i18n.language,
@@ -100,20 +121,26 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
         readsFiles: page.readsFiles,
         renditions: page.renditions,
         settings: page.settings,
+        ...(page.tasks ? { jobs: jobsOf(page.pluginId) } : {}),
         calls: frameCalls({
           ...calls,
           client,
           pluginId: page.pluginId,
           shell:
-            deps.shell === null
+            shell === null
               ? { refusal: t("viewers.needsMainWindow") }
               : {
-                  runOnFile: (...call) => latest.current.shell?.runOnFile(...call) ?? null,
+                  runOnFile: (...call) => {
+                    const inPage = () => latest.current.shell?.isAttended(tabId) === true;
+                    if (!inPage()) return NOT_IN_PAGE;
+                    return latest.current.shell?.runOnFile(...call, inPage) ?? null;
+                  },
                   openFolder: (path) => {
                     if (makeWay !== undefined) latest.current.runOnTab(tabId, makeWay);
                     else store.dispatch({ type: "activateTab", tabId });
                     return latest.current.shell?.openFolder(path) === false ? PANEL_FULL : null;
                   },
+                  startTask: (task) => shell.startTask(tabId, page.pluginId, task),
                 },
           showMessage: (level, text) => latest.current.onNotice(text, level === "error" ? "error" : "info"),
         }),

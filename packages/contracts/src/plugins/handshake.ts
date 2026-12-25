@@ -52,6 +52,10 @@ export const PLUGIN_CAPABILITIES = [
   "frame.tab",
   // SDK 0.6 (ADR-0038): files dragged from a list and dropped on a page in a tab (message `files.dropped`).
   "frame.drop",
+  // SDK 0.6 (ADR-0045): a page runs tasks of its plugin and hears of its jobs (`task.start`, `job.changed`).
+  "frame.tasks",
+  // SDK 0.6 (ADR-0046): a page reads and writes what its plugin stored for the user (`kv.get`, `kv.set`, ...).
+  "frame.kv",
 ] as const;
 
 /**

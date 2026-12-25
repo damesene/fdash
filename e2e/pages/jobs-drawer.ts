@@ -274,6 +274,13 @@ export class JobsDrawer {
     expect(width - ((card?.x ?? 0) + (card?.width ?? 0))).toBeLessThan(24);
   }
 
+  /** Opens the preview of the plan a finished task left. */
+  async reviewCard(label: string): Promise<void> {
+    await this.card(label)
+      .getByRole("button", { name: `Review ${label}`, exact: true })
+      .click();
+  }
+
   async dismissCard(label: string): Promise<void> {
     await this.card(label)
       .getByRole("button", { name: `Dismiss ${label}`, exact: true })

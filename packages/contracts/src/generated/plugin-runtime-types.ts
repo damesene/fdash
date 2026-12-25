@@ -89,6 +89,12 @@ export interface Entry {
   mtimeMs?: TimeMs | undefined;
   /** Number of direct children of a directory, when known. */
   childCount?: number | undefined;
+  /**
+   * Whether fdash may change what is in the folder: `false` in a root that is read-only. Only
+   * `files.stat` of a task says it, and only of a folder. It is about fdash's configuration, not
+   * about the rights of the operating system.
+   */
+  writable?: boolean | undefined;
 }
 
 /** One page of a folder. More entries follow while `cursor` is present. */

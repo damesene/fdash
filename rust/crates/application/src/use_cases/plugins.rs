@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use fdash_domain::{DomainError, UserIdentity};
+use fdash_domain::{DomainError, DomainErrorCode, UserIdentity};
 
 use super::UseCaseDeps;
 use crate::plugins::{PluginShutdownDeps, PluginView, stop_plugin_work};
@@ -25,6 +25,36 @@ impl UseCaseDeps {
     ) -> Result<(), DomainError> {
         let resource = AccessResource::Plugin(plugin_id.to_owned());
         self.access.check(identity, action, resource).await
+    }
+
+    /// The plugin, when it may run now.
+    pub(super) async fn active_plugin(
+        &self,
+        plugin_id: &str,
+    ) -> Result<Arc<PluginView>, DomainError> {
+        let plugin = self.plugins.get(plugin_id).await?;
+        if plugin.plugin.is_active() {
+            return Ok(plugin);
+        }
+        let message = format!("Plugin '{plugin_id}' is not enabled");
+        let status = plugin.plugin.status.as_str().into();
+        let details = [("pluginId", plugin_id.into()), ("status", status)];
+        Err(DomainError::new(DomainErrorCode::PluginError, message).with_details(details))
+    }
+
+    /// The plugin whose page asks, when it may run now and declares `capability` (ADR-0020).
+    pub(super) async fn plugin_of_page(
+        &self,
+        plugin_id: &str,
+        capability: &str,
+    ) -> Result<Arc<PluginView>, DomainError> {
+        let plugin = self.active_plugin(plugin_id).await?;
+        if plugin.capabilities.iter().any(|name| name == capability) {
+            return Ok(plugin);
+        }
+        let message = format!("Plugin '{plugin_id}' does not list '{capability}' in its manifest");
+        let error = DomainError::new(DomainErrorCode::PermissionDenied, message);
+        Err(error.with_details([("pluginId", plugin_id.into())]))
     }
 
     /// Stops everything a plugin that may no longer run is doing.

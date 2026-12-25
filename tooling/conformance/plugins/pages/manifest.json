@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "sdk": "^0.5.0",
   "entry": { "server": "server.js" },
-  "capabilities": { "uses": ["columns", "frame.tab"] },
+  "capabilities": { "uses": ["columns", "frame.tab", "frame.kv"] },
   "permissions": { "fs": "read", "network": [] },
   "contributes": {
     "commands": [

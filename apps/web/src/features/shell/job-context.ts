@@ -74,6 +74,7 @@ export function jobContext(deps: JobContextDeps): JobContext {
       const job = find(jobId);
       if (job !== undefined) deps.plugins.showReport(jobId, jobName(t, job.label));
     },
-    reviewJobPlan: (_jobId, planId) => deps.plugins.reviewPlan(planId),
+    reviewJobPlan: (jobId, planId) =>
+      void deps.plugins.reviewPlan(planId, find(jobId)?.task?.quiet === true ? jobId : undefined),
   };
 }

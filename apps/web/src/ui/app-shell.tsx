@@ -1,10 +1,10 @@
 import { Banner, CoveredArea, UiRoot } from "@fdash-app/ui-kit";
 import { activeTab, HIDDEN_FRAMES } from "@fdash-app/web-core";
-import { useState } from "react";
 import { FrameCovers } from "../features/frames/frame-covers.tsx";
-import { FrameDesk } from "../features/frames/frame-desk.ts";
 import { FrameDeskProvider } from "../features/frames/frame-desk-context.ts";
 import { FrameLayer } from "../features/frames/frame-layer.tsx";
+import { useFrameDesk } from "../features/frames/use-frame-desk.ts";
+import { usePageTasks } from "../features/plugins/use-page-tasks.ts";
 import type { ShellInputs } from "../features/shell/shell-inputs.ts";
 import { useShell } from "../features/shell/use-shell.ts";
 import { useTabPages } from "../features/viewers/use-tab-pages.ts";
@@ -47,11 +47,17 @@ export function AppShell({
   const { setQuestions, hasDraft, formatters, actionBar, picker, notices, clipboard, dialogs } = shellState;
   const { files, inlineEditor, shell, registry, run, keymap, longPress, listEvents, hold, drag } = shellState;
   const { panels, commandContext, shownSelection, viewerWindow, rowsOfTab } = shellState;
-  const [desk] = useState(() => new FrameDesk());
+  const { desk, isAttended } = useFrameDesk(store);
   const { covered } = viewerWindow;
   const shownTab = activeTab(workspace);
   const { Window: Covering } = contentOf(shownTab);
   const onTab = commandsOnTab({ store, registry, context: shell.context, run });
+  const pageTasks = usePageTasks({
+    jobs: data.knownJobs,
+    isAttended,
+    plugins: shell.plugins,
+    dismissCard: corner.dismiss,
+  });
   const framePages = useTabPages({
     store,
     workspace,
@@ -60,7 +66,13 @@ export function AppShell({
     viewers: shell.viewers,
     fullWindow: covered,
     runOnTab: onTab.run,
-    shell: { runOnFile: shell.runOnFile, openFolder: shell.openFolder, rowsOfTab },
+    shell: {
+      ...shell,
+      isAttended,
+      rowsOfTab,
+      startTask: pageTasks.start,
+      jobs: data.knownJobs,
+    },
     onNotice: notices.setNotice,
   });
   const viewersView: ViewersView = {

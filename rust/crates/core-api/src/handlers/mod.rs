@@ -5,6 +5,7 @@ mod core;
 mod files;
 mod jobs;
 mod plans;
+mod plugin_data;
 mod plugin_settings;
 mod plugins;
 mod renditions;
@@ -75,6 +76,11 @@ pub(crate) fn handle(api: &Context, name: RouteName, input: Input) -> BoxFuture<
         RouteName::EnablePlugin => plugins::enable(api, input).boxed(),
         RouteName::DisablePlugin => plugins::disable(api, input).boxed(),
         RouteName::InvokePluginCommand => plugins::invoke_command(api, input).boxed(),
+        RouteName::StartPluginTask => plugins::start_task(api, input).boxed(),
+        RouteName::GetPluginData => plugin_data::get(api, input).boxed(),
+        RouteName::SetPluginData => plugin_data::set(api, input).boxed(),
+        RouteName::DeletePluginData => plugin_data::delete(api, input).boxed(),
+        RouteName::ListPluginData => plugin_data::list(api, input).boxed(),
         RouteName::ConfirmPluginInstall => plugins::confirm_install(api, input).boxed(),
         RouteName::RemovePlugin => plugins::remove(api, input).boxed(),
         RouteName::CancelPluginChange => plugins::cancel_change(api, input).boxed(),

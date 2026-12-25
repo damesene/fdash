@@ -1,4 +1,4 @@
-import type { ErrorBody, VfsPathDto, ViewState } from "@fdash-app/contracts";
+import type { ErrorBody, FrameJob, JsonValue, VfsPathDto, ViewState } from "@fdash-app/contracts";
 
 /** A frame call's answer: its result (validated against `FRAME_RPC` before it is sent) or an error. */
 export type FrameCallResult =
@@ -9,6 +9,22 @@ export const PANEL_FULL: ErrorBody = {
   code: "CONFLICT",
   message: "The panel holds the most tabs it may: close one first",
 };
+
+/** Why a page's command did not run: a page the user is not in must not open dialogs (ADR-0045). */
+export const NOT_IN_PAGE: ErrorBody = {
+  code: "CONFLICT",
+  message: "The user is not in this page now: run the command when they press something in it",
+};
+
+/** A task a page starts, and what its job is called. */
+export interface FrameTask {
+  readonly taskId: string;
+  readonly input: JsonValue;
+  readonly title?: string;
+}
+
+/** What the core says of one job: its state, that it has no such job, or nothing (it was not reached). */
+export type FoundJob = FrameJob | "gone" | "unknown";
 
 /** What the frame's calls do (brief 8.7); each is reached only after its params were validated. */
 export interface FrameCalls {
@@ -33,4 +49,18 @@ export interface FrameCalls {
    * (the state was checked before this is reached).
    */
   saveState(path: VfsPathDto | undefined, state: ViewState): Promise<FrameCallResult>;
+  /** Starts a task of the page's plugin (`task.start`; the input was checked before this is reached). */
+  startTask(task: FrameTask): Promise<FrameCallResult>;
+  /** Asks a job to stop that the host knows as a task of the page's plugin. */
+  cancelTask(jobId: string): Promise<FrameCallResult>;
+  /** Asks the core for a job of the page's plugin; for the host itself, no page can call it. */
+  findJob(jobId: string): Promise<FoundJob>;
+  /** What the page's plugin stored for the user (`frame.kv`); the core knows whether the plugin may. */
+  readonly data: {
+    get(key: string): Promise<FrameCallResult>;
+    /** The value was checked before this is reached. */
+    set(key: string, value: JsonValue): Promise<FrameCallResult>;
+    delete(key: string): Promise<FrameCallResult>;
+    list(prefix: string | undefined): Promise<FrameCallResult>;
+  };
 }

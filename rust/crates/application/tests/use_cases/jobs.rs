@@ -6,9 +6,11 @@ use fdash_application::ports::JobRepository as _;
 use fdash_application::testing::{InMemoryVfs, TestCore, test_path};
 use fdash_application::{Answer, ConflictQuestion, JobAnswer, JobQuestion, JobView, Question};
 use fdash_domain::{
-    ConflictPolicy, ConflictResolution, DomainErrorCode, Job, JobPhase, JobProgress, JobStatus,
-    NewJob, Operation, Plan, PlanId, PlanOrigin, UserId, UserIdentity, create_plan_job,
+    ConflictPolicy, ConflictResolution, DomainErrorCode, Job, JobLabel, JobPhase, JobProgress,
+    JobStatus, JobTask, NewJob, Operation, Plan, PlanId, PlanOrigin, UserId, UserIdentity,
+    create_plan_job, create_plugin_task_job,
 };
+use fdash_json::Json;
 use futures_util::future::join;
 
 use super::support::{Setup, code, guest, job_id, root};
@@ -208,4 +210,62 @@ fn lists_every_unfinished_job_however_many_finished_jobs_are_newer() {
     assert_eq!(listed.first(), Some(&job_id("done-500")));
     assert_eq!(listed.last(), Some(&old.id));
     assert_eq!(list(Some(&[JobStatus::Interrupted])), [old.id]);
+}
+
+/// The task of a plugin's page (ADR-0045), ended at `at`.
+fn page_task(id: &str, status: JobStatus, owner_id: UserId, at: i64) -> Job {
+    let id = job_id(id);
+    let task = JobTask {
+        plugin_id: "shelf".to_owned(),
+        task_name: "scan".to_owned(),
+        input: Json::Null,
+        plugin_version: "1.0.0".to_owned(),
+        is_quiet: true,
+    };
+    let label = JobLabel::Text {
+        text: "Scan".into(),
+    };
+    let new = NewJob {
+        id,
+        owner_id,
+        now: at,
+    };
+    Job {
+        status,
+        finished_at: Some(at),
+        ..create_plugin_task_job(new, task, label)
+    }
+}
+
+#[test]
+fn tasks_of_pages_push_no_job_of_the_user_out_of_the_list() {
+    let test = Setup::new(roots);
+    let owner = || test.owner.id.clone();
+    let save = |job: &Job| test.run(test.core.jobs.save(job)).unwrap();
+    save(&Job {
+        finished_at: Some(1),
+        ..copy_job("own", JobStatus::Failed, owner(), 1)
+    });
+    for index in 0..600 {
+        let at = 10 + index;
+        let (spent, failed) = (format!("spent-{index}"), format!("failed-{index}"));
+        save(&page_task(&spent, JobStatus::Succeeded, owner(), at));
+        save(&page_task(&failed, JobStatus::Failed, owner(), at));
+    }
+    let list = |statuses| {
+        let listed = test.use_cases.list_jobs.execute(&test.owner, statuses);
+        let listed = test.run(listed).unwrap().into_iter();
+        listed.map(|view| view.job.id).collect::<Vec<_>>()
+    };
+    // The last 100 that ended of each kind, and the user's own job.
+    let listed = list(None);
+    assert_eq!(listed.len(), 201);
+    for index in [500, 599] {
+        for kind in ["spent", "failed"] {
+            assert!(listed.contains(&job_id(&format!("{kind}-{index}"))));
+        }
+    }
+    assert_eq!(listed.last(), Some(&job_id("own")));
+    let failed = list(Some(&[JobStatus::Failed]));
+    assert_eq!((failed.len(), failed.last()), (101, Some(&job_id("own"))));
 }

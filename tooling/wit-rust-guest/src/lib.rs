@@ -42,6 +42,7 @@ fn greeting_entry() -> Entry {
         size: Some(GREETING.len() as u64),
         mtime_ms: None,
         child_count: None,
+        writable: None,
     }
 }
 

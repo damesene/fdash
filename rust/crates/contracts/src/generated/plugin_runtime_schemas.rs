@@ -320,6 +320,7 @@ pub struct Entry {
     pub size: Option<u64>,
     pub mtime_ms: Option<TimeMs>,
     pub child_count: Option<u64>,
+    pub writable: Option<bool>,
 }
 
 wire_object!(Entry = ENTRY_SCHEMA, [], {
@@ -328,6 +329,7 @@ wire_object!(Entry = ENTRY_SCHEMA, [], {
     optional size "size",
     optional mtime_ms "mtimeMs",
     optional child_count "childCount",
+    optional writable "writable",
 });
 
 pub static ENTRY_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -336,6 +338,7 @@ pub static ENTRY_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped,
     Field { name: "size", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "mtimeMs", required: false, schema: &TIME_MS_SCHEMA },
     Field { name: "childCount", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }, NumberCheck { bound: Bound::Max, limit: 4_294_967_295.0, inclusive: true }] } },
+    Field { name: "writable", required: false, schema: &Schema::Bool },
 ] };
 
 wire_values!(

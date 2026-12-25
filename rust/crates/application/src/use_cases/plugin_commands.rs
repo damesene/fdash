@@ -3,13 +3,13 @@
 use std::sync::Arc;
 
 use fdash_domain::{
-    DomainError, DomainErrorCode, JobId, JobLabel, JobTask, NewJob, PlanId, UserIdentity, VfsPath,
-    create_plugin_task_job, label_items,
+    DomainError, DomainErrorCode, JobId, JobLabel, PlanId, UserIdentity, VfsPath, label_items,
 };
 use fdash_json::{Json, WireText};
 
 use super::plan_checks::checked_plan;
 use super::plugin_forms::open_plugin_form;
+use super::plugin_tasks::{NewPluginTask, start_plugin_task};
 use super::template_drafts::{TemplateOrigin, create_template_draft};
 use super::{PluginFormView, UseCaseDeps};
 use crate::JobView;
@@ -82,14 +82,7 @@ impl InvokePluginCommand {
         for path in &context.selection {
             deps.check_path(identity, AccessAction::Read, path).await?;
         }
-        let plugin = deps.plugins.get(plugin_id).await?;
-        if !plugin.plugin.is_active() {
-            let message = format!("Plugin '{plugin_id}' is not enabled");
-            let status = plugin.plugin.status.as_str().into();
-            let details = [("pluginId", plugin_id.into()), ("status", status)];
-            let error = DomainError::new(DomainErrorCode::PluginError, message);
-            return Err(error.with_details(details));
-        }
+        let plugin = deps.active_plugin(plugin_id).await?;
         let mut commands = plugin.commands.iter();
         let command = commands.find(|command| command.id == command_id);
         let command = command.ok_or_else(|| {
@@ -196,20 +189,19 @@ impl InvokePluginCommand {
         input: Json,
         title: Option<WireText>,
     ) -> Result<JobView, DomainError> {
-        let deps = &self.deps;
-        let new = NewJob {
-            id: JobId::parse(&deps.ids.next())?,
-            owner_id: invoked.identity.id.clone(),
-            now: deps.clock.now(),
-        };
-        let task = JobTask {
-            plugin_id: invoked.plugin_id().to_owned(),
+        let task = NewPluginTask {
+            plugin: invoked.plugin,
             task_name,
             input,
-            plugin_version: invoked.plugin.plugin.version.clone(),
+            is_quiet: false,
         };
-        let job = create_plugin_task_job(new, task, invoked.task_label(title));
-        Ok(deps.scheduler.submit(job).await?.into())
+        start_plugin_task(
+            &self.deps,
+            invoked.identity,
+            task,
+            invoked.task_label(title),
+        )
+        .await
     }
 }
 

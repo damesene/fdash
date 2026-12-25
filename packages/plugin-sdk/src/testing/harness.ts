@@ -37,6 +37,8 @@ export interface PluginHarnessOptions {
   readonly files?: FakeFileTree;
   /** Modification time of every fake file (default 0). */
   readonly mtimeMs?: number;
+  /** The root is read-only in fdash: `files.stat` says `writable: false` of its folders. */
+  readonly readOnlyRoot?: boolean;
   /** What `settings.get` answers (default `{}`). */
   readonly settings?: JsonValue;
   /** Answers a task's `http.fetch`; without it every request fails with `unsupported`. */
@@ -129,7 +131,12 @@ const OWNER: pluginRuntime.Caller = { userId: "owner", displayName: "Owner" };
 export function createPluginHarness(plugin: PluginModule, options: PluginHarnessOptions = {}): PluginHarness {
   const manifest = options.manifest === undefined ? undefined : parsed(options.manifest);
   const pluginId = manifest?.id ?? options.pluginId ?? "test-plugin";
-  const files = new FakeFiles(options.rootId ?? "test", options.files ?? {}, options.mtimeMs ?? 0);
+  const files = new FakeFiles(
+    options.rootId ?? "test",
+    options.files ?? {},
+    options.mtimeMs ?? 0,
+    options.readOnlyRoot !== true,
+  );
   const streams = new FakeStreams(options.chunkSize ?? 64 * 1024);
   const record: FakeHostRecord = {
     messages: [],

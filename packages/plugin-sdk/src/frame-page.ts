@@ -1,12 +1,11 @@
 import {
+  checkTaskInput,
   checkViewState,
-  type ErrorBody,
   FRAME_CALL_CAPABILITIES,
   FRAME_PROTOCOL_VERSION,
   FRAME_RPC,
   type FrameRpcMethod,
   type FrameToHost,
-  type HostToFrame,
   HostToFrameSchema,
   parseFrameRpcParams,
   physicalCode,
@@ -14,21 +13,19 @@ import {
   type ViewState,
 } from "@fdash-app/contracts";
 import type { FrameDragEvent, FrameKeyEvent, FrameWindow } from "./frame-window.ts";
+import {
+  FrameCallError,
+  type FrameContext,
+  type FrameFile,
+  type FramePage,
+  type HandedFile,
+  type Init,
+  type Params,
+  type Result,
+} from "./page-api.ts";
+import { PageJobs } from "./page-jobs.ts";
+import { pageStore } from "./page-store.ts";
 import { StateSaver } from "./state-saver.ts";
-
-type Init = Extract<HostToFrame, { type: "init" }>;
-/** The file a viewer shows: its path, display name and, when known, size and MIME type. */
-export type FrameFile = NonNullable<Init["file"]>;
-/** A file or folder handed to a page in a tab of its own; `kind` tells a folder from a file. */
-export type HandedFile = NonNullable<Init["files"]>[number];
-/**
- * A rendition of a file (capability `frame.renditions`): its URL and size bucket, the source
- * image's pixel size and a placeholder, each when fdash has it; no `url` means "show the original".
- */
-export type FrameRendition = NonNullable<Init["rendition"]>;
-// The schemas have no transforms: what a call sends is what fdash parses.
-type Params<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["params"]["parse"]>;
-type Result<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["result"]["parse"]>;
 
 /**
  * How long a call waits for fdash's answer: fdash answers within seconds or not at all (the
@@ -36,120 +33,6 @@ type Result<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["result
  * waiting forever (m6-plan item 16).
  */
 export const FRAME_CALL_TIMEOUT_MS = 20_000;
-
-/** A refused call: fdash's error code and message. */
-export class FrameCallError extends Error {
-  readonly code: ErrorBody["code"];
-
-  constructor(error: ErrorBody) {
-    super(error.message);
-    this.name = "FrameCallError";
-    this.code = error.code;
-  }
-}
-
-/** What is around a page now, all of it, whichever part changed ({@link FramePage.onContext}). */
-export interface FrameContext {
-  readonly locale: string;
-  /**
-   * The plugin's settings, as {@link FramePage.settings} answers them; absent for a plugin that does not
-   * use `frame.settings`, and when fdash could not read them.
-   */
-  readonly settings?: Result<"settings.get">;
-}
-
-/** A plugin page connected to fdash (brief 8.7). */
-export interface FramePage {
-  readonly pluginId: string;
-  /** `viewer`: it shows {@link file}. `tab`: a page of `contributes.pages` in a tab of its own (SDK 0.6). */
-  readonly slot: Init["slot"];
-  readonly locale: string;
-  /** The file a viewer was opened on. */
-  readonly file: FrameFile | undefined;
-  /**
-   * A page in a tab of its own: the files and folders marked when it was opened, else the one under the
-   * cursor; empty when there were none. `undefined` when fdash does not have them any more: the page saved
-   * a {@link state}, which it gets instead, or fdash was started again before it saved one. Always
-   * `undefined` in a viewer.
-   */
-  readonly files: readonly HandedFile[] | undefined;
-  /**
-   * The page is in a window of its own (SDK 0.6), where fdash refuses `invokeCommand` and `openPath` with
-   * `UNSUPPORTED` and a message for the user: hide what needs them. It never changes while the page lives.
-   */
-  readonly detached: boolean;
-  /**
-   * Capabilities of the frame calls fdash answers beyond protocol 1's first set
-   * (`frame.viewer.showing`); empty on an fdash before SDK 0.4.
-   */
-  readonly capabilities: readonly string[];
-  /** Calls fdash; rejects with {@link FrameCallError} when fdash refuses. */
-  call<M extends FrameRpcMethod>(method: M, params: Params<M>): Promise<Result<M>>;
-  /**
-   * A URL for reading a file's content (`fetch` with `Range`, `<img src>`, `<video src>`),
-   * valid for `expiresInSeconds`. Needs `permissions.fs: "read"` in the manifest. The first call
-   * for the file a viewer opened on answers at once with the URL fdash sent in `init`; any later
-   * call (after the URL expired or a read failed) asks fdash for a new one.
-   */
-  fileUrl(path: FrameFile["path"]): Promise<Result<"file.url">>;
-  /**
-   * Tells fdash the viewer shows another file of its folder now (SDK 0.4, OQ-12): fdash names the
-   * viewer after it and puts the panel's cursor on it. Resolves to `false` without asking when
-   * fdash does not offer it (capability `frame.viewer.showing`); rejects with
-   * {@link FrameCallError} for a file outside the folder the viewer was opened in.
-   */
-  showing(path: FrameFile["path"]): Promise<boolean>;
-  /**
-   * A rendition of an image file for showing it `edge` device pixels long (CSS pixels times
-   * `devicePixelRatio`); fdash picks the nearest size it makes (`edge` of the answer). Resolves to
-   * `undefined` without asking when fdash does not offer it (capability `frame.renditions`, also
-   * to be listed in the manifest's `capabilities.uses`). The first call for the file a viewer
-   * opened on answers at once with the rendition fdash sent in `init` when its size covers `edge`.
-   * Needs `permissions.fs: "read"`.
-   */
-  rendition(path: FrameFile["path"], edge: number): Promise<FrameRendition | undefined>;
-  /**
-   * The plugin's settings for the user (capability `frame.settings`, listed in the manifest's
-   * `capabilities.uses`): the values of the fields that are not secret, a field never saved with
-   * its default. Resolves to `undefined` without asking on an fdash that does not offer it. Read
-   * them at start; a change made while the page is open comes to {@link onContext}.
-   */
-  settings(): Promise<Result<"settings.get"> | undefined>;
-  /**
-   * What a page of this viewer saved for {@link file}, or a page in a tab for its tab, before it was
-   * loaded again (after a reload of fdash, say): `undefined` when there is nothing. An older version of the plugin may have saved it, so
-   * check its shape.
-   */
-  readonly state: ViewState | undefined;
-  /**
-   * Saves where the user is in the file shown now (its page, its zoom), or in a page with a tab of its own,
-   * where it takes the place of {@link files}: any JSON of at most
-   * `VIEW_STATE_MAX_BYTES` (16 KiB); `null` forgets it. Call it at every change: the SDK sends at most one
-   * every 300 ms and the last one always. Pass a function for a state that takes time to work out: the
-   * SDK asks it only for a state it sends, also when the page is hidden by then. Does nothing on an fdash that does not offer it (capability
-   * `frame.state`). Throws a {@link FrameCallError} for a state that is too large or not JSON.
-   */
-  saveState(state: ViewState | (() => ViewState)): void;
-  /** Called when fdash shows another file in this page. */
-  onFile(listener: (file: FrameFile) => void): void;
-  /**
-   * A page in a tab of its own (capability `frame.drop`, listed in the manifest's `capabilities.uses`): called
-   * with the files and folders the user dragged from a list and dropped on the page. They come on top of
-   * {@link files}, and one may come twice. What is dropped before the page listens waits for the first
-   * listener. An fdash that does not offer it never calls it.
-   */
-  onFilesDropped(listener: (files: readonly HandedFile[]) => void): void;
-  /**
-   * Called with the whole context when a part of it changes while the page is open: the language, the
-   * plugin's settings or the keys fdash owns, which the SDK follows by itself. So it may be called
-   * with values the page has already. An fdash before SDK 0.6 never calls it.
-   */
-  onContext(listener: (context: FrameContext) => void): void;
-  /** Called when fdash hands the focus to the page. */
-  onFocus(listener: () => void): void;
-  /** Gives the focus back to fdash (Tab past the page's last control, say). */
-  giveBackFocus(): void;
-}
 
 interface Pending {
   readonly method: FrameRpcMethod;
@@ -176,6 +59,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
   let dropped: readonly HandedFile[] = [];
   const contextListeners: ((context: FrameContext) => void)[] = [];
   const focusListeners: (() => void)[] = [];
+  const jobs = new PageJobs();
   let saver: StateSaver | undefined;
   /** The page shows another file from now on. */
   let shows: ((path: FrameFile["path"]) => void) | undefined;
@@ -214,6 +98,9 @@ export function connect(view: FrameWindow): Promise<FramePage> {
           }
           return;
         }
+        case "job.changed":
+          jobs.changed(message.job);
+          return;
         case "file.show":
           shows?.(message.file.path);
           for (const listener of fileListeners) listener(message.file);
@@ -295,6 +182,10 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         post({ type: "rpc.call", token: pageToken, id, method, params });
       });
     const capabilities = init.capabilities ?? [];
+    const offered = (method: keyof typeof FRAME_CALL_CAPABILITIES) => {
+      if (capabilities.includes(FRAME_CALL_CAPABILITIES[method])) return;
+      throw new FrameCallError({ code: "UNSUPPORTED", message: `This fdash does not offer ${method}` });
+    };
     /** The file the page shows now: a state is of that one. */
     let shownPath = init.file?.path;
     const states = new StateSaver(
@@ -371,6 +262,20 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         if (!capabilities.includes(FRAME_CALL_CAPABILITIES["state.save"])) return;
         states.save(typeof checked === "function" ? checked : () => checked);
       },
+      startTask: async (taskId, input, title) => {
+        offered("task.start");
+        const checked = checkTaskInput(input);
+        if (!checked.ok) throw new FrameCallError({ code: "VALIDATION_ERROR", message: checked.problem });
+        const named = title === undefined ? {} : { title };
+        const { jobId } = await call("task.start", { taskId, input: checked.value, ...named });
+        return jobId;
+      },
+      cancelTask: async (jobId) => {
+        offered("task.cancel");
+        await call("task.cancel", { jobId });
+      },
+      kv: pageStore(call, offered),
+      onJob: (listener) => jobs.listen(listener),
       onFile: (listener) => fileListeners.push(listener),
       onFilesDropped: (listener) => {
         dropListeners.push(listener);

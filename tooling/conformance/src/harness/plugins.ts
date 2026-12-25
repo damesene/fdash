@@ -27,6 +27,8 @@ const TWIN_COMMANDS = [
 interface AddedPlugin {
   readonly commands?: readonly string[];
   readonly fs?: "none" | "read";
+  /** Capabilities beyond the first ones. */
+  readonly uses?: readonly string[];
 }
 
 /**
@@ -37,7 +39,7 @@ export async function addPlugin(
   plugins: string,
   id: string,
   runtime: (typeof PLUGIN_RUNTIMES)[number],
-  { commands = TWIN_COMMANDS, fs = "read" }: AddedPlugin = {},
+  { commands = TWIN_COMMANDS, fs = "read", uses = [] }: AddedPlugin = {},
 ): Promise<void> {
   const folder = join(plugins, id);
   await mkdir(folder, { recursive: true });
@@ -49,6 +51,7 @@ export async function addPlugin(
   const command = (name: string) => ({ id: `${id}.${name}`, title: name, placements: ["palette"] });
   const manifest = {
     ...{ id, name: id, version: "1.0.0", sdk: "^0.1.0", entry },
+    capabilities: { requires: [], uses },
     permissions: { fs, network: [] },
     contributes: { commands: commands.map(command) },
   };

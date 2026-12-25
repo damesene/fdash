@@ -1,0 +1,74 @@
+import type { JobDto } from "@fdash-app/contracts";
+import { type ClientResult, type FrameTask, pageTaskStep } from "@fdash-app/web-core";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useCoreClient } from "../core-client-context.tsx";
+import { rememberJob } from "../jobs/use-jobs.ts";
+import type { usePlugins } from "./use-plugins.ts";
+
+/** Starts a task for the page in a tab. */
+export type StartPageTask = (
+  tabId: string,
+  pluginId: string,
+  task: FrameTask,
+) => Promise<ClientResult<JobDto>>;
+
+/**
+ * The tasks the pages of this window started (ADR-0045): what becomes of each one's plan is web-core's
+ * `pageTaskStep`. A window that was loaded again knows none; their plans wait on the jobs' cards.
+ */
+export function usePageTasks(options: {
+  readonly jobs: readonly JobDto[];
+  /** Whether the user is in the page of a tab now: a preview that opens by itself reaches nobody else. */
+  readonly isAttended: (tabId: string) => boolean;
+  readonly plugins: Pick<ReturnType<typeof usePlugins>, "preview" | "reviewPlan">;
+  /** The job's card has nothing more to say: its preview is open. */
+  readonly dismissCard: (jobId: string) => void;
+}): { readonly start: StartPageTask } {
+  const { jobs, plugins } = options;
+  const client = useCoreClient();
+  const queryClient = useQueryClient();
+  /** Job id to the tab of its page. */
+  const [started, setStarted] = useState<ReadonlyMap<string, string>>(new Map());
+  /** A plan is on its way to its preview. */
+  const opening = useRef(false);
+  const latest = useRef(options);
+  latest.current = options;
+  const { preview, reviewPlan } = plugins;
+
+  useEffect(() => {
+    const busy = preview !== null || opening.current;
+    const step = pageTaskStep(jobs, started, (tabId) => !busy && latest.current.isAttended(tabId));
+    if (step.settled.length === 0) return;
+    setStarted((known) => new Map([...known].filter(([jobId]) => !step.settled.includes(jobId))));
+    if (step.preview === undefined) return;
+    const { jobId, planId } = step.preview;
+    const tabId = started.get(jobId);
+    opening.current = true;
+    // The user may have gone on while the plan was fetched.
+    const mayOpen = () => tabId !== undefined && latest.current.isAttended(tabId);
+    void reviewPlan(planId, jobId, mayOpen)
+      .then((shown) => {
+        if (shown) latest.current.dismissCard(jobId);
+      })
+      .finally(() => {
+        opening.current = false;
+      });
+  }, [jobs, started, preview, reviewPlan]);
+
+  const start = useCallback<StartPageTask>(
+    async (tabId, pluginId, { taskId, input, title }) => {
+      const result = await client.startPluginTask({
+        params: { id: pluginId, taskId },
+        body: { input, ...(title === undefined ? {} : { title }) },
+      });
+      if (result.ok) {
+        rememberJob(queryClient, result.value);
+        setStarted((known) => new Map(known).set(result.value.id, tabId));
+      }
+      return result;
+    },
+    [client, queryClient],
+  );
+  return { start };
+}

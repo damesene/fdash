@@ -1,3 +1,4 @@
+import type { FrameJob } from "@fdash-app/contracts";
 import {
   FRAME_THEME_TOKENS,
   type FrameCalls,
@@ -23,6 +24,8 @@ export interface FrameHostOptions {
   readonly renditions?: boolean;
   /** The plugin uses `frame.settings`: the host reads its settings while the page loads. */
   readonly settings?: boolean;
+  /** Its plugin's jobs, for a page of a plugin that uses `frame.tasks`; absent for any other. */
+  readonly jobs?: readonly FrameJob[];
   readonly calls: FrameCalls;
   /** A forwarded app key (`Escape`, `F3`). */
   readonly onKey: (chord: string) => void;
@@ -79,6 +82,7 @@ export function useFrameHost(options: FrameHostOptions) {
       readsFiles,
       ...(known ? { renditionFrame: size } : {}),
       usesSettings: settings,
+      runsTasks: latest.current.jobs !== undefined,
       calls,
       post: (message) => {
         connection.post(message);
@@ -91,10 +95,12 @@ export function useFrameHost(options: FrameHostOptions) {
       onKey: (chord) => latest.current.onKey(chord),
       onFocusLeave: () => latest.current.onFocusLeave(),
     });
+    created.jobsChanged(latest.current.jobs ?? []);
     host.current = { host: created, theme };
     told.current = JSON.stringify(context);
     return () => {
       clearTimeout(silent);
+      created?.close();
       connection.close();
       host.current = null;
     };
@@ -111,6 +117,8 @@ export function useFrameHost(options: FrameHostOptions) {
     told.current = contextKey;
     host.current?.host.contextChanged(latest.current.context);
   }, [contextKey]);
+
+  useEffect(() => host.current?.host.jobsChanged(options.jobs ?? []), [options.jobs]);
 
   /** Tells the page it has the focus now (the frame element got it, m6-accessibility item 14). */
   const focusEntered = useCallback(() => host.current?.host.focusEntered(), []);

@@ -92,6 +92,22 @@ fn a_plan_is_shown_only_to_its_owner_and_expires_after_the_last_access() {
 }
 
 #[test]
+fn asking_whether_a_plan_is_held_is_no_access() {
+    let test = Setup::new(10, 1_000_000);
+    let (alice, bob) = (&test.alice, &test.bob);
+    let id = PlanId::parse("p1").unwrap();
+    let holds = |owner: &UserId| run(test.store.holds(&id, owner));
+    assert!(!holds(alice));
+    test.put("p1", 0, alice);
+    assert!(!holds(bob));
+    test.clock.advance(100);
+    assert!(holds(alice));
+    test.clock.advance(1);
+    assert!(!holds(alice));
+    assert!(!test.has("p1", alice));
+}
+
+#[test]
 fn beyond_the_cap_of_a_user_that_users_least_recently_used_plan_goes() {
     let test = Setup::new(2, 1_000_000);
     let (alice, bob) = (&test.alice, &test.bob);

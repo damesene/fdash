@@ -4,6 +4,7 @@
 mod archive_factory;
 mod clock;
 mod core;
+mod finished_jobs;
 mod identity;
 mod job_repository;
 mod job_scheduler;
@@ -13,6 +14,7 @@ mod plan_store;
 mod plugin_admin;
 mod plugin_fakes;
 mod plugin_host_pool;
+mod recorded_steps;
 mod recording;
 mod rendition_cache;
 mod restart;
@@ -31,7 +33,7 @@ pub use self::core::TestCore;
 pub use archive_factory::FakeArchiveFactory;
 pub use clock::{FakeClock, SequentialIds};
 pub use identity::{FakeIdentityProvider, FixedAccessPolicy, HeldIdentityProvider};
-pub use job_repository::{InMemoryJobRepository, recorded_steps_of};
+pub use job_repository::InMemoryJobRepository;
 pub use job_scheduler::FakeJobScheduler;
 pub use package_manager::InMemoryPluginPackageManager;
 pub use page_fakes::{FakeUrlSigner, InMemoryPluginAssetReader};
@@ -42,6 +44,7 @@ pub use plugin_fakes::{
     InMemoryPluginStateRepository, discovered, test_manifest,
 };
 pub use plugin_host_pool::{FakePluginHostPool, default_answer, timed_out};
+pub use recorded_steps::recorded_steps_of;
 pub use recording::{LogRecord, Recording, RecordingEventPublisher, RecordingLogger};
 pub use rendition_cache::InMemoryRenditionCache;
 pub use restart::FakeRestartControl;

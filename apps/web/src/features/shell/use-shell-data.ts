@@ -1,5 +1,6 @@
 import type { UserSettingsDto } from "@fdash-app/contracts";
-import type { Platform } from "@fdash-app/web-core";
+import { listedJobs, type Platform } from "@fdash-app/web-core";
+import { useMemo } from "react";
 import { useCoreEvents, useJobActions, useJobs } from "../jobs/use-jobs.ts";
 import { useRoots } from "../panel/use-panel-view.ts";
 import { useReloadOnReturn } from "../panel/use-reload-on-return.ts";
@@ -19,7 +20,7 @@ export function useShellData(platform: Platform) {
   useReloadOnReturn(platform);
   const settingsQuery = useSettings();
   const settings: UserSettingsDto = settingsQuery.data?.settings ?? DEFAULT_SETTINGS;
-  const { jobs, loaded: jobsLoaded } = useJobs();
+  const { jobs, loaded: jobsLoaded, updatedAt } = useJobs();
   return {
     settingsQuery,
     settings,
@@ -27,7 +28,14 @@ export function useShellData(platform: Platform) {
     saving: useSavingSettings(),
     roots: useRoots().data ?? [],
     connected: useCoreEvents(),
-    jobs,
+    /** The jobs the user sees. */
+    jobs: useMemo(() => listedJobs(jobs), [jobs]),
+    /**
+     * With the tasks of plugins' pages that ended: their pages hear of them (ADR-0045). A new array for every list
+     * that came, also one that says the same: a page's job missing from it is asked for (`FrameJobs`).
+     */
+    // biome-ignore lint/correctness/useExhaustiveDependencies: `updatedAt` says that a list came
+    knownJobs: useMemo(() => [...jobs], [jobs, updatedAt]),
     jobsLoaded,
     jobActions: useJobActions(),
   };

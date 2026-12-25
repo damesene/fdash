@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from "react";
+import { useIsHeldEnter } from "./held-enter.ts";
 
 /**
  * Enter and the primary action of a modal view (owner decision 2026-12-21): the main button of the
@@ -47,18 +48,32 @@ export function startOnPrimary(view: Element): HTMLButtonElement | null {
   return primary === null || primary.disabled ? null : primary;
 }
 
+/** The key handler of a modal view: what Enter does in it. */
+export function useEnterRunsPrimary(unasked = false): (event: KeyboardEvent<HTMLElement>) => void {
+  const isHeld = useIsHeldEnter();
+  return (event) => {
+    if (event.key === "Enter") enterRunsPrimary(event, isHeld(event), unasked);
+  };
+}
+
 /**
  * Enter anywhere in the view runs its primary action, as a click (a submit button submits the
  * form); a disabled one does nothing. Enter keeps its own meaning in a text area, on a button (Tab
- * moved focus to Cancel: Enter cancels), a link or another widget, and with a modifier key.
+ * moved focus to Cancel: Enter cancels), a link or another widget, and with a modifier key. A held Enter
+ * that repeats presses no action, not even the focused one: it was meant for what was there before. In a
+ * view that opened `unasked` only the button itself takes Enter.
  */
-export function enterRunsPrimary(event: KeyboardEvent<HTMLElement>): void {
-  if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing) return;
-  if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+function enterRunsPrimary(event: KeyboardEvent<HTMLElement>, held: boolean, unasked: boolean): void {
+  if (event.defaultPrevented || event.nativeEvent.isComposing) return;
   const target = event.target;
-  if (!(target instanceof Element) || target.closest(OWN_ENTER) !== null) return;
   // React passes events up through portals: a view opened over this one answers its own Enter.
-  if (!event.currentTarget.contains(target)) return;
+  if (!(target instanceof Element) || !event.currentTarget.contains(target)) return;
+  const own = target.closest(OWN_ENTER) !== null;
+  if (held && (!own || target.closest(`[${ACTIONS_ATTRIBUTE}]`) !== null)) {
+    event.preventDefault();
+    return;
+  }
+  if (own || unasked || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
   const primary = primaryAction(event.currentTarget);
   if (primary === null) return;
   event.preventDefault();

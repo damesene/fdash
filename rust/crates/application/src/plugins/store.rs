@@ -14,6 +14,8 @@ use crate::ports::{PluginKvScope, PluginKvStore, PluginSettingsRepository};
 /// the BMP holds fewer characters.
 pub const MAX_PLUGIN_KEY_UNITS: usize = 256;
 pub const MAX_PLUGIN_VALUE_BYTES: usize = 64 * 1024;
+/// All values of a plugin with their keys, of every user and the global ones.
+pub const MAX_PLUGIN_STORE_BYTES: u64 = 64 * 1024 * 1024;
 
 /// Plugin key-value data and settings for plugin code (brief 8.5 `t.kv`, `t.settings`): `User` scope
 /// is the caller's, `Global` the instance's. The plugin id comes from the process the request arrived
@@ -58,8 +60,16 @@ impl PluginStoreAccess for PluginStore {
             } => {
                 check_key(&key)?;
                 check_value(&value)?;
-                self.kv.set(plugin_id, &scope(of), &key, value).await?;
-                Ok(None)
+                let scope = scope(of);
+                let kv = &self.kv;
+                let set = kv.set(plugin_id, &scope, &key, value, MAX_PLUGIN_STORE_BYTES);
+                if set.await? {
+                    return Ok(None);
+                }
+                let message =
+                    format!("A plugin may store at most {MAX_PLUGIN_STORE_BYTES} bytes in all");
+                let code = DomainErrorCode::ValidationError;
+                Err(DomainError::new(code, message))
             }
             PluginStoreRequest::KvDelete { scope: of, key } => {
                 check_key(&key)?;

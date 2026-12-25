@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useBackEntry } from "./back-entry.tsx";
 import { cn } from "./cn.ts";
 import { DialogFrame, type DialogSlots } from "./dialog-frame.tsx";
-import { enterRunsPrimary } from "./dialog-primary.ts";
+import { useEnterRunsPrimary } from "./dialog-primary.ts";
 import { useFocusReturn } from "./focus-return.ts";
 import { usePortalContainer } from "./ui-root.tsx";
 
@@ -28,7 +28,8 @@ export interface DialogProps extends DialogSlots {
  */
 export function Dialog({ title, onClose, children, role = "dialog", className, ...slots }: DialogProps) {
   const container = usePortalContainer();
-  const focus = useFocusReturn();
+  const focus = useFocusReturn(slots.unasked);
+  const onKeyDown = useEnterRunsPrimary(slots.unasked);
   useBackEntry(onClose);
   return (
     <RadixDialog.Root
@@ -43,7 +44,7 @@ export function Dialog({ title, onClose, children, role = "dialog", className, .
           role={role}
           aria-describedby={undefined}
           {...focus}
-          onKeyDown={enterRunsPrimary}
+          onKeyDown={onKeyDown}
           className={cn(
             "fixed top-1/2 left-1/2 z-50 flex -translate-x-1/2 -translate-y-1/2 flex-col",
             "w-(--fd-dialog-width) max-h-(--fd-dialog-max-height) overflow-hidden",

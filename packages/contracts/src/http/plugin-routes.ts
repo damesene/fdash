@@ -1,3 +1,4 @@
+import { JobSchema } from "../jobs.ts";
 import {
   CapabilityQuery,
   InstallPluginQuery,
@@ -10,15 +11,22 @@ import {
   PluginColumnResponseSchema,
   PluginCommandParams,
   PluginCommandResultSchema,
+  PluginDataEntrySchema,
+  PluginDataKeyQuery,
+  PluginDataKeysQuery,
+  PluginDataKeysSchema,
   PluginFileUrlQuery,
   PluginFileUrlResponseSchema,
   PluginFormAnswerSchema,
   PluginFormParams,
   PluginIdParams,
   PluginSchema,
+  PluginTaskParams,
   RemovePluginQuery,
+  SetPluginDataRequestSchema,
   StagedPluginParams,
   StagedPluginSchema,
+  StartPluginTaskRequestSchema,
 } from "../plugins/plugin-dto.ts";
 import { PluginSettingsPatchSchema, PluginSettingsResponseSchema } from "../plugins/plugin-settings-dto.ts";
 import { LARGE_BODY_LIMIT_BYTES, type RouteContract } from "./route.ts";
@@ -125,6 +133,59 @@ export const pluginRoutes = {
     response: PluginCommandResultSchema,
     mutating: true,
     bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /**
+   * Starts a task of a plugin for one of its pages (API 6.1, ADR-0045): a job that is `quiet`. Only for an enabled
+   * plugin that lists the capability `frame.tasks` (`PERMISSION_DENIED` otherwise), with an input within the
+   * limits of `checkTaskInput` (`VALIDATION_ERROR`). A repeat with the same `Idempotency-Key` answers the job of
+   * the first one.
+   */
+  startPluginTask: {
+    method: "POST",
+    path: "/plugins/:id/tasks/:taskId",
+    params: PluginTaskParams,
+    body: StartPluginTaskRequestSchema,
+    response: JobSchema,
+    mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /**
+   * What a plugin stored for the user (`t.kv` with the scope `user`), for its pages (API 6.1, ADR-0046): never what
+   * it stored for all users, nor its settings. These four are only for an enabled plugin that lists the capability
+   * `frame.kv` (`PERMISSION_DENIED` otherwise), with the limits of `t.kv` (`VALIDATION_ERROR`).
+   */
+  getPluginData: {
+    method: "GET",
+    path: "/plugins/:id/kv",
+    params: PluginIdParams,
+    query: PluginDataKeyQuery,
+    response: PluginDataEntrySchema,
+    mutating: false,
+  },
+  setPluginData: {
+    method: "PUT",
+    path: "/plugins/:id/kv",
+    params: PluginIdParams,
+    body: SetPluginDataRequestSchema,
+    response: null,
+    mutating: true,
+  },
+  /** Removing an entry that is not there is no error. */
+  deletePluginData: {
+    method: "DELETE",
+    path: "/plugins/:id/kv",
+    params: PluginIdParams,
+    query: PluginDataKeyQuery,
+    response: null,
+    mutating: true,
+  },
+  listPluginData: {
+    method: "GET",
+    path: "/plugins/:id/kv/keys",
+    params: PluginIdParams,
+    query: PluginDataKeysQuery,
+    response: PluginDataKeysSchema,
+    mutating: false,
   },
   /**
    * Answers a form a plugin command opened (API 5.1.0, brief 8.6): `VALIDATION_ERROR` with

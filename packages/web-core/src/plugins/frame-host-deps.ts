@@ -42,6 +42,8 @@ export interface FrameHostDeps {
    * call, and are part of what the page hears when its context changes.
    */
   readonly usesSettings?: boolean;
+  /** The plugin uses `frame.tasks`: its page may start and cancel its tasks. */
+  readonly runsTasks?: boolean;
   /**
    * The frame's CSS size and the device pixel ratio, given when the plugin uses
    * `frame.renditions`: a viewer's host asks for the shown file's rendition fitted to it while the

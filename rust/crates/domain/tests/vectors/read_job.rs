@@ -133,6 +133,7 @@ pub(crate) fn task(json: &Json) -> JobTask {
         task_name: text_of(json, "taskName"),
         input: field(json, "input").clone(),
         plugin_version: text_of(json, "pluginVersion"),
+        is_quiet: false,
     }
 }
 

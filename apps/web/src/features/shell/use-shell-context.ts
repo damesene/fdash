@@ -8,6 +8,7 @@ import {
   type Layout,
   navigateIn,
   type Platform,
+  type PluginCall,
   type Row,
   restartAttention,
   runPluginCommand,
@@ -207,14 +208,21 @@ export function useShellContext(deps: ShellContextDeps) {
     [registry],
   );
 
-  // A plugin page's command runs on the file it shows, like one from the file menu.
-  const runOnFile = useCallback((pluginId: string, commandId: string, file: VfsPathDto | undefined) => {
-    const items =
-      file === undefined
-        ? []
-        : [{ path: file, displayName: viewedName({ path: file }), kind: "file" as const }];
-    return runPluginCommand(contextRef.current(), pluginList.current, { pluginId, commandId }, items, null);
-  }, []);
+  // A plugin page's command runs on the file it shows, like one from the file menu. `mayOpen`: whether the user is
+  // still in the page when it leads to a dialog.
+  const { invokeForPage } = plugins;
+  const runOnFile = useCallback(
+    (pluginId: string, commandId: string, file: VfsPathDto | undefined, mayOpen: () => boolean) => {
+      const items =
+        file === undefined
+          ? []
+          : [{ path: file, displayName: viewedName({ path: file }), kind: "file" as const }];
+      const invokePluginCommand = (call: PluginCall) => invokeForPage(call, mayOpen);
+      const forPage = { ...contextRef.current(), invokePluginCommand };
+      return runPluginCommand(forPage, pluginList.current, { pluginId, commandId }, items, null);
+    },
+    [invokeForPage],
+  );
 
   return {
     registry,

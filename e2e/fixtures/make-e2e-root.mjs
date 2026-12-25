@@ -259,7 +259,7 @@ post({ type: "ready", protocolVersion: 2 });
 
 // An installed plugin with a page for a tab of its own (`<config>/plugins/e2e-board/1.0.0`, ADR-0038),
 // speaking the frame protocol by hand: it lists what it was opened with, says what a file call answers,
-// counts the Escapes it hears and saves a number as its state.
+// counts the Escapes it hears, saves a number as its state and runs the plugin's tasks (ADR-0045).
 const board = join(config, "plugins", "e2e-board", "1.0.0");
 mkdirSync(join(board, "ui"), { recursive: true });
 writeFileSync(
@@ -269,7 +269,8 @@ writeFileSync(
     name: "E2E board",
     version: "1.0.0",
     sdk: "^0.6.0",
-    capabilities: { requires: ["frame.v2", "frame.tab"], uses: ["frame.state", "frame.drop"] },
+    entry: { server: "server.js" },
+    capabilities: { requires: ["frame.v2", "frame.tab"], uses: ["frame.state", "frame.drop", "frame.tasks"] },
     permissions: { fs: "read", network: [] },
     contributes: {
       commands: [
@@ -279,10 +280,48 @@ writeFileSync(
           placements: ["contextMenu"],
           page: "e2e-board.board",
         },
+        { id: "e2e-board.ask", title: "Name a shelf", placements: ["contextMenu"], when: "false" },
       ],
       pages: [{ id: "e2e-board.board", title: "Board", page: "ui/index.html", mobile: true }],
     },
   }),
+);
+writeFileSync(
+  join(board, "server.js"),
+  `export default {
+  create() {
+    return {
+      lifecycle: {
+        hello: () => ({ sdkVersion: "0.6.0", requires: ["tasks", "commands"], uses: ["forms"] }),
+        activate() {},
+        deactivate() {},
+      },
+      commands: {
+        invoke(call, { formValues }) {
+          if (formValues === undefined) {
+            const properties = { name: { type: "string", title: "Shelf name" } };
+            const schema = { type: "object", properties, required: ["name"] };
+            const form = { title: "Name the shelf", schema, initialValues: { name: "from-form" }, submitCommand: "e2e-board.ask" };
+            return { tag: "openForm", val: form };
+          }
+          const segments = ["texts", formValues.name].map((val) => ({ tag: "text", val }));
+          const operations = [{ tag: "mkdir", val: { path: { rootId: "work", mounts: [], segments } } }];
+          return { tag: "submitPlan", val: { title: "Create from-form", operations, conflictPolicy: "skip" } };
+        },
+      },
+      tasks: {
+        run(call, { taskId, input }) {
+          if (taskId === "fail") throw new Error("The board has no such shelf");
+          const names = [...input.file.segments.slice(0, -1), "from-board"];
+          const segments = names.map((val) => ({ tag: "text", val }));
+          const path = { rootId: input.file.rootId, mounts: [], segments };
+          return { plan: { title: "Create from-board", operations: [{ tag: "mkdir", val: { path } }], conflictPolicy: "skip" } };
+        },
+      },
+    };
+  },
+};
+`,
 );
 writeFileSync(
   join(board, "ui", "index.html"),
@@ -290,6 +329,8 @@ writeFileSync(
 <script src="page.js" defer></script></head><body><main tabindex="0" aria-label="Board">
 <h1>Board</h1><ul id="files" aria-label="Files"></ul><p id="start" role="status" aria-label="Start"></p>
 <p id="call" role="note"></p><button id="save">Save</button> <button id="read">Read</button>
+<button id="propose">Propose</button> <button id="fail">Fail</button>
+<button id="ask">Ask</button> <button id="later">Ask later</button><ul id="jobs" aria-label="Jobs"></ul>
 <output id="keys" aria-label="Escapes">0</output></main></body></html>
 `,
 );
@@ -300,6 +341,7 @@ const at = (id) => document.getElementById(id);
 let token;
 let saved = 0;
 let first;
+let askLater = false;
 const list = (files) => at("files").append(...files.map((file) => {
   const item = document.createElement("li");
   item.textContent = file.displayName;
@@ -316,6 +358,14 @@ window.addEventListener("message", (event) => {
     at("start").textContent = message.slot + ", files " + (message.files === undefined ? "unknown" : message.files.length) + ", saved " + saved;
   }
   if (message.type === "files.dropped") list(message.files);
+  if (message.type === "job.changed") {
+    const { jobId, kind, status } = message.job;
+    const item = document.getElementById(jobId) ?? document.createElement("li");
+    item.id = jobId;
+    item.textContent = kind + " " + status;
+    at("jobs").append(item);
+    if (askLater && status === "succeeded") ask();
+  }
   if (message.type === "rpc.error") at("call").textContent = message.error.code;
   if (message.type === "rpc.result") at("call").textContent = "answered";
 });
@@ -328,6 +378,18 @@ at("save").addEventListener("click", () => {
 });
 at("read").addEventListener("click", () =>
   post({ type: "rpc.call", token, id: 2, method: "file.url", params: { path: first.path } }));
+const start = (taskId, title) =>
+  post({ type: "rpc.call", token, id: 3, method: "task.start", params: { taskId, input: { file: first.path }, title } });
+at("propose").addEventListener("click", () => start("propose", "Looking for a shelf"));
+at("fail").addEventListener("click", () => start("fail", "Failing on purpose"));
+const ask = () =>
+  post({ type: "rpc.call", token, id: 4, method: "invokeCommand", params: { commandId: "e2e-board.ask" } });
+at("ask").addEventListener("click", ask);
+// By itself, once a task has ended.
+at("later").addEventListener("click", () => {
+  askLater = true;
+  start("propose", "Looking for a shelf");
+});
 post({ type: "ready", protocolVersion: 2 });
 `,
 );

@@ -18,6 +18,7 @@ const TEXT = {
   renditions: false,
   settings: false,
   takesFiles: false,
+  tasks: false,
 };
 const HEX = { ...TEXT, id: "hex.view", title: "Hex", pluginId: "hex" };
 

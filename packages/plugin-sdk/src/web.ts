@@ -7,6 +7,7 @@
  * viewer page shares (its header, its start), styled by `page/fdash-page.css`.
  */
 export type {
+  FrameJob,
   FrameRpcMethod,
   FrameToHost,
   HostToFrame,
@@ -20,9 +21,11 @@ export {
   fittedEdge,
   isSmallStage,
   MAX_RENDITION_PIXEL_RATIO,
+  PAGE_DATA_MAX_BYTES,
   renditionPixelRatio,
   SMALL_STAGE_CSS_EDGE,
   SMALL_STAGE_EDGE,
+  TASK_INPUT_MAX_BYTES,
   VIEW_STATE_MAX_BYTES,
 } from "@fdash-app/contracts";
 export {
@@ -32,17 +35,18 @@ export {
   fileAccess,
   type StatusAnswer,
 } from "./file-access.ts";
+export { connect, FRAME_CALL_TIMEOUT_MS } from "./frame-page.ts";
+export type { FrameDragEvent, FrameKeyEvent, FrameMessageEvent, FrameWindow } from "./frame-window.ts";
 export {
-  connect,
-  FRAME_CALL_TIMEOUT_MS,
   FrameCallError,
   type FrameContext,
   type FrameFile,
   type FramePage,
   type FrameRendition,
   type HandedFile,
-} from "./frame-page.ts";
-export type { FrameDragEvent, FrameKeyEvent, FrameMessageEvent, FrameWindow } from "./frame-window.ts";
+  type PageStore,
+} from "./page-api.ts";
+export { taskPath } from "./task-path.ts";
 export { PLUGIN_API_VERSION } from "./version.ts";
 export {
   type ChromeButton,

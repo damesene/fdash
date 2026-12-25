@@ -69,7 +69,13 @@ fn a_plan_is_its_owners_and_expires_after_the_last_access() {
         clock.advance(20 * 60_000);
         assert_eq!(get("alice"), None);
     }
-    clock.advance(30 * 60_000 + 1);
+    let holds = |owner: &str| run(store.holds(&plan.id, &user(owner)));
+    assert!(!holds("bob"));
+    clock.advance(30 * 60_000);
+    assert!(holds("alice"));
+    // Asking was no access.
+    clock.advance(1);
+    assert!(!holds("alice"));
     assert_eq!(get("alice"), Some(DomainErrorCode::PlanExpired));
 }
 

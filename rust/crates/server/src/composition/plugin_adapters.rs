@@ -72,6 +72,8 @@ pub(super) struct PluginAdapters {
     pub(super) packages: Arc<dyn PluginPackageManager>,
     /// Plugin key-value data, deleted with a removal that asks for it.
     pub(super) kv: Arc<dyn PluginKvStore>,
+    /// Reads and changes that data under its limits, for plugin code and plugin pages.
+    pub(super) store: Arc<dyn PluginStoreAccess>,
     /// Plugin settings the owner edits (brief 8.8).
     pub(super) settings: Arc<dyn PluginSettingsRepository>,
 }
@@ -144,7 +146,7 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         host_read_paths,
         hello,
         logger: Arc::clone(&logger),
-        store,
+        store: Arc::clone(&store),
         handshake_timeout: call_timeout.max(SHORTEST_HANDSHAKE),
         stop_grace: STOP_GRACE,
         owner,
@@ -187,6 +189,7 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         url_signer: Arc::new(RotatingUrlSigner::new(clock)),
         packages: Arc::new(packages),
         kv,
+        store,
         settings,
         offer,
     };
