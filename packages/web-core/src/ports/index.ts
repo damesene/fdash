@@ -18,3 +18,4 @@ export type { FrameConnection, KeyEventLike, Platform, ThemeSetting, WindowSigna
 export type { SharedFilesSource } from "./shared-files.ts";
 export type { OpenedWindow, WindowHost, WindowOwnerLink } from "./window-host.ts";
 export type { WorkspaceLayoutStore } from "./workspace-layout-store.ts";
+export type { SettingsCopyStore } from "./settings-copy-store.ts";

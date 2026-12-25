@@ -15,8 +15,8 @@ import type {
   DrawerSwipe,
   JobActionContribution,
   MenuContribution,
-  ModuleDeviceSetting,
   ModuleEntry,
+  ModuleSetting,
   PluginCommandGroups,
   WebManifestMembers,
 } from "./core-module.ts";
@@ -57,8 +57,8 @@ export interface ComposedModules {
   readonly jobActions: readonly JobActionContribution[];
   readonly pluginCommandGroups: readonly PluginCommandGroups[];
   readonly drawerSwipes: readonly DrawerSwipe[];
-  /** The device settings the modules declare, with the module's id, in module order. */
-  readonly deviceSettings: readonly (ModuleDeviceSetting & { readonly moduleId: string })[];
+  /** The modules' settings, with the module's id, in module order. */
+  readonly settings: readonly (ModuleSetting & { readonly moduleId: string })[];
   /** The members the modules add to the web app manifest, merged in module order. */
   readonly webManifest: WebManifestMembers;
 }
@@ -77,8 +77,8 @@ export function composeModules(registry: Readonly<Record<string, ModuleEntry>>):
       module.pluginCommandGroups === undefined ? [] : [module.pluginCommandGroups],
     ),
     drawerSwipes: enabled.flatMap((module) => (module.drawerSwipe === undefined ? [] : [module.drawerSwipe])),
-    deviceSettings: enabled.flatMap((module) =>
-      (module.deviceSettings ?? []).map((setting) => ({ ...setting, moduleId: module.id })),
+    settings: enabled.flatMap((module) =>
+      (module.settings ?? []).map((setting) => ({ ...setting, moduleId: module.id })),
     ),
     webManifest: mergedManifest(enabled),
   };

@@ -58,7 +58,7 @@ export function SettingsDialog({
   const current: SettingsDraft = { shown, user, device };
   const deviceChanged =
     Object.keys(changedSettings(DEVICE_SETTING_FIELDS, deviceSettings, device)).length > 0 ||
-    ENABLED_MODULES.deviceSettings.some(
+    ENABLED_MODULES.settings.some(
       ({ moduleId, key }) =>
         moduleSetting(device, moduleId, key) !== moduleSetting(deviceSettings, moduleId, key),
     );
@@ -108,7 +108,7 @@ export function SettingsDialog({
       </div>
       <FieldGroup label={t("settings.device")} boxed>
         {/* The feature modules' settings of this device (ADR-0031), in module order. */}
-        {ENABLED_MODULES.deviceSettings.map(({ moduleId, key, labelKey }) => (
+        {ENABLED_MODULES.settings.map(({ moduleId, key, labelKey }) => (
           <Checkbox
             key={`${moduleId}.${key}`}
             label={t(labelKey)}
