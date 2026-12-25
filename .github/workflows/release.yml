@@ -26,6 +26,8 @@ on:
       - Dockerfile
       - .dockerignore
       - rust/**
+      - .github/actions/rust/**
+      - .github/actions/rust-save/**
       - plugins/**
       - packages/fdash-plugin-sdk/**
       - packages/contracts/wit/**
@@ -223,7 +225,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Only a release goes on without an experimental system; a dry run says that it failed.
     continue-on-error: ${{ matrix.experimental && github.ref_type == 'tag' }}
-    # A release build of the core and of cargo-about, without a cache.
+    # A release build of the core and of cargo-about, for a tag without a cache.
     timeout-minutes: 60
     permissions:
       contents: read
@@ -249,8 +251,17 @@ jobs:
       # reports, so the app does not offer a reload on every start (M6-1); the staging step checks it.
       - name: Install
         run: pnpm install --frozen-lockfile
-      - name: Install Rust
-        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+      # Only the dry run on Windows, which takes longest, uses caches; what a tag builds is built from nothing.
+      - id: rust
+        uses: ./.github/actions/rust
+        with:
+          cache: ${{ matrix.os == 'windows' && github.ref_type == 'branch' && 'release' || '' }}
+          folder: rust/target/ship/release
+      - if: matrix.os == 'windows' && github.ref_type == 'branch'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .test-tmp/cargo-about
+          key: cargo-about-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('tooling/rust/cargo-about.mjs') }}
       - name: Build the plugins in Rust, with a pinned clang where the runner has none
         run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
       # One script for CI and local builds (docs/releasing.md "Desktop line"): `pnpm build` with
@@ -276,6 +287,13 @@ jobs:
             apps/desktop/release/fdash-desktop-*.exe
           if-no-files-found: error
           retention-days: 7
+      - if: matrix.os == 'windows' && github.ref_type == 'branch'
+        uses: ./.github/actions/rust-save
+        with:
+          cache: release
+          folder: rust/target/ship/release
+          profile: release
+          hit: ${{ steps.rust.outputs.hit }}
 
   desktop-draft:
     name: Create the desktop draft release

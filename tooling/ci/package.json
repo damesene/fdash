@@ -1,0 +1,8 @@
+{
+  "name": "@fdash-app/ci",
+  "license": "AGPL-3.0-or-later",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Decides what a run of the CI workflow has to run and whether it passed (docs/testing.md \"CI\").",
+  "type": "module"
+}

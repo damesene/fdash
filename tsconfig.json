@@ -15,6 +15,7 @@
     { "path": "tooling/architecture" },
     { "path": "tooling/api-guard" },
     { "path": "tooling/wit-codegen" },
+    { "path": "tooling/ci" },
     { "path": "tooling/release" },
     { "path": "tooling/bench" },
     { "path": "tooling/conformance" },

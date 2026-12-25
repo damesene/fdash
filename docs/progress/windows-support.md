@@ -30,16 +30,13 @@ workstation 2026-12-24).
 
 ## Windows CI
 
-The `windows` job of `.github/workflows/ci.yml` (windows-latest, Node 26, every push to dev and
-main and every pull request) runs `tsc -b`, the `unit`, `web`, `node` and `process` suites, each
-in its own step that also runs after an earlier one failed, then builds the app and starts the
-desktop app as a smoke test (`pnpm test:e2e:desktop`: the core starts in its utility process, a
-folder is listed, a copy job runs in a forked worker). On a failure it prints the desktop log and
-keeps it with the Playwright traces as the `windows-desktop` artifact. Vitest reports with the
-`default` reporter (every failure repeated at the end) and `github-actions` (annotations and a job
-summary).
+On windows-latest `.github/workflows/ci.yml` runs the `unit`, `web` and `node` suites in every run (the job `windows`, each
+in its own step that also runs after an earlier one failed). Unless they passed before with the same content
+(docs/testing.md "CI") it also runs the lints and tests of the core, the `process` and conformance suites, the cases with killed jobs and
+bad disks, and the job `desktop`, which builds the app and starts it (`pnpm test:e2e:desktop`: a folder is listed, a copy
+job runs in a worker). On a failure that one prints the desktop log and keeps it with the Playwright traces as the `windows-desktop` artifact.
 
-The job is required: it is in the `ci` job's needs like every Linux job (since 2026-12-23).
+All of them are required, as every Linux job (since 2026-12-23).
 
 ## Findings
 

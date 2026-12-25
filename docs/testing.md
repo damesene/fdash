@@ -32,9 +32,8 @@ framework, as long as the UI stays a web UI. Owner decision of 2026-12-19 (brief
 ## Test suites
 
 Vitest tests are split by what they need, defined once in `tooling/architecture/src/test-suites.ts`
-and run as Vitest projects (`pnpm test:<suite>`). CI runs each suite in its own parallel job on
-Linux, and the `unit`, `web`, `node` and `process` suites once more on Windows (the
-`windows` job, docs/progress/windows-support.md). A test that cannot run on Windows because the
+and run as Vitest projects (`pnpm test:<suite>`). CI runs them on Linux and once more on Windows
+(see "CI" and docs/progress/windows-support.md). A test that cannot run on Windows because the
 behaviour it checks is POSIX-only by design is skipped there with `skipIf(process.platform ===
 "win32")`, its reason in a comment and its row in windows-support.md "Tests skipped on
 Windows"; never to hide a failure.
@@ -74,12 +73,68 @@ The number of Vitest workers follows the machine (`tooling/architecture/src/test
 quarters of its hardware threads, at least 3 and at most 8. Set `FDASH_TEST_WORKERS` to run fewer
 while another heavy run shares the machine. Timing tests always run one file at a time.
 
+## CI
+
+`.github/workflows/ci.yml` runs on every push to `dev`, `main` and `ci/<name>`, for pull requests, and by hand. Its last job, `CI`,
+is the single required check. What a run does is decided in `tooling/ci`, with tests, not in the workflow.
+
+**What runs.** The job `Plan` compares the content of the commit with what passed before:
+
+| Jobs                                                                                                                        | They run                                                                |
+| --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Format, lint, architecture, unused code, types, the suites `unit`, `web` and `node` on both systems, audits of all packages | always: they are quick, or an advisory appears without a change here    |
+| Rust, plugins in Rust, conformance and the `process` suite, killed jobs, timing, startup, end-to-end, desktop app, image    | unless the same part passed before with the same content (`GATED_JOBS`) |
+| Build the core (Linux, Windows)                                                                                             | when a job that uses the core runs on that system                       |
+
+"The same content" is a hash over **every file of the commit** except the areas that the job is known not to depend on
+(`areas.ts`: documents, the web app, the browser tests, the desktop app, the conformance suite). So the toolchain, the lock files,
+the workflows, the tooling and also a new folder that nobody thought of count for every job, and lead to a full run. The
+image of the runner with its version counts too. A path goes into an area only when nothing that ignores the area reads it.
+
+**Records.** The last step of a job writes a record, an entry of GitHub's cache named `passed-<part>-<hash>-<image>`; it runs
+only when every step before it passed. A record of any branch of the repository counts on every other, because the name holds the content. One
+of a pull request never does: its workflow could have been changed. When GitHub does not answer, everything runs. GitHub
+deletes entries that nobody restored for seven days, and records are only listed, so each part runs again at least once a week.
+
+**Full runs.** On `main` and when started by hand (`gh workflow run ci.yml --ref dev`) no record counts and the core, the
+plugins and the image are built from nothing. Only tools and packages with a fixed version come from caches there (pnpm's store,
+Chromium, cargo-deny).
+
+**The verdict.** `verdict.ts` fails the run when a needed job failed, was cancelled or skipped, when a part was left out without a
+record, and for a job that `gated-jobs.ts` does not know. `workflow.test.ts` compares the workflow with these tables.
+
+**The core is built once** for each system (`tooling/conformance/src/build-core.ts`): the debug build, the worker with bad
+disks and the plugins in Rust. The others take the files (`.github/actions/core`), and with `FDASH_BUILT=1` the scripts that
+otherwise build them only check that they are there. The same content on the same image is not built again.
+
+To add a job: a row in `gated-jobs.ts`, the job in `ci.yml` with `record-pass` as its last step, and its name in the list of the job `ci`.
+
+### Caches of CI
+
+GitHub keeps 10 GB for the repository and deletes what was not used for the longest time. A branch reads its own entries and those of
+`main`; a pull request also those of its base, and what it writes nobody else can read.
+
+| Entry                                           | Size                                                     | New one                                               |
+| ----------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------- |
+| `crates-core`, `-lints`, `-tests` (each system) | 0.29, 0.15 and 0.34 GB (measured on Windows, 2026-12-25) | with `rust/Cargo.lock`, `Cargo.toml` or the toolchain |
+| `crates-timing` (Linux), `-release` (Windows)   | 0.33 GB (as above), not measured yet                     | the same                                              |
+| `core-<system>`, `release-core-Linux`           | about 0.03 GB each                                       | with every content of the core, and each image        |
+| BuildKit's layers of the image                  | about 1.2 GB, written by `dev` only                      | parts of it with every change of the image            |
+| pnpm's store, Chromium                          | 0.15 GB for each system, 0.12 GB                         | with their lock file or version                       |
+| `passed-*`                                      | under 1 kB                                               | with every pass                                       |
+
+Of cargo's folder only the crates of others are kept (`.github/actions/rust-save`). Ours would compile again anyway, because cargo goes by the times of
+files and a checkout makes all of them new, and with their test programs they made the former cache 3.2 GB, which took up to two minutes to
+unpack in every job. A lost entry costs time and never a wrong answer. `dev` and `main` together need about 5 GB for the crates at most, so the rest
+stays for the image and what is built from each content; of those the oldest go first.
+
 ## Rust workspace
 
 `pnpm check:rust` (`tooling/rust/check.mjs`, the step `rust` of `pnpm check`) runs `cargo fmt --check`,
 clippy with every warning as an error, `cargo test`, and `fdash-application` alone (without tokio's
 runtime). After a pass it stores a hash of its inputs and answers at once until one changes. Without
-cargo it fails and says how to get it. CI runs it on Linux and Windows with `--always`. The rules
+cargo it fails and says how to get it. CI runs it on Linux and Windows with `--always`,
+the lints (`--part lints`) beside the tests (`--part tests`), which compile nothing in common. The rules
 that need no compiler are in `tooling/architecture/src/rust-workspace.ts` and run in the unit suite.
 
 Unit tests stand in the file they test, in `#[cfg(test)] mod tests`. What the
@@ -242,7 +297,7 @@ its sandboxed frame to the server and back. Its tables (`e2e/page-api/`) name ev
 
 `pnpm test:conformance --faults` runs the cases of `src/fault-cases/` instead: job workers whose disk
 hangs, sleeps, is slow in one call or refuses with an error (full, read-only, held), and servers and workers that are really killed in the middle of a file job, which then is
-resumed or retried. They take longer, so CI runs them in a job of their own, on Linux and Windows, as it does the suite itself.
+resumed or retried. They need a second executable, so CI runs them in a job of their own, on Linux and Windows, as it does the suite itself.
 
 - `useTestedCore({ workerDisk: true })` runs the workers from a folder of the test, where each reads at its start
   what its disk does (`core().disk`, `harness/worker-disk.ts`). The server is the usual one and knows nothing of
@@ -271,9 +326,8 @@ The server of a run knows one plugin repository, `PLUGIN_REPOSITORY` of `run-fol
 through `FDASH_TEST_PLUGIN_REPOSITORY`. The specs of plugin repositories serve it themselves (`RepositoryServer`); nobody else does, so
 no test asks a server on the internet.
 
-Both commands build the core with cargo first. On Linux run the suite as a normal user: root may
-write to the folders the specs make read-only, so the jobs that should fail succeed. CI takes what the job "Rust"
-built from its cache.
+Both commands build the core with cargo first (CI: see "CI"). On Linux run the suite as a normal user: root may
+write to the folders the specs make read-only, so the jobs that should fail succeed.
 
 ## Type-aware lint
 
@@ -468,8 +522,8 @@ executable in `FDASH_DESKTOP_EXECUTABLE`, with a fresh data folder under `.test-
 must come from `fdash://` and show the file). The other lists the large folder, copies a file as a job, checks that the app does not suggest a
 reload (the web build matches the core; meaningful against a packaged app), and finds the main
 process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
-`xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the
-Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
+`xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only on
+Windows (the job `desktop`, docs/progress/windows-support.md), so run it
 locally after changing apps/desktop, `server/src/desktop/` or the desktop adapters. `desktop-plugins.spec.ts` runs a plugin's
 command, uploads files and installs a plugin with a restart of the core; `desktop-thumbnails.spec.ts` and
 `desktop-folder-download.spec.ts` do the same for those modules and go with them.

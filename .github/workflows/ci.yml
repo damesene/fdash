@@ -1,27 +1,84 @@
 name: CI
 
-# Independent jobs run in parallel; each test suite has its own job (docs/testing.md "Test
-# suites"), end-to-end tests are sharded, and the `ci` job at the end is the single required check.
+# What a run does is decided by the job `plan` (docs/testing.md "CI"): a part that passed before with the same content is
+# left out. The jobs `core-linux` and `core-windows` build the core once for all others. The job `ci` at the end is the
+# single required check. A job, or an entry of a matrix, is added in tooling/ci/src/gated-jobs.ts too.
+#
+# On `main`, and when started by hand, everything runs and is built from nothing.
 
 on:
   push:
-    branches: [dev, main, rust-core]
+    branches: [dev, main, "ci/**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  RUSTUP_TOOLCHAIN: 1.100.1
+  CARGO_INCREMENTAL: 0
+  # Panics keep their lines; the rest of the debug information only makes building, linking and caches slower.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_DENY_VERSION: 0.22.3
+
 jobs:
+  # What passed on an older image of the runner does not count, and only a Windows runner knows its image.
+  windows-image:
+    name: Image of the Windows runner
+    runs-on: windows-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      id: ${{ steps.image.outputs.id }}
+    steps:
+      # As in ./.github/actions/image, which would need a checkout.
+      - id: image
+        shell: bash
+        run: echo "id=${ImageOS:?}-${ImageVersion:?}" >> "$GITHUB_OUTPUT"
+
+  plan:
+    name: Plan
+    needs: windows-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # Reads which records exist and which branch wrote them.
+      actions: read
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: image
+        uses: ./.github/actions/image
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINUX_IMAGE: ${{ steps.image.outputs.id }}
+          WINDOWS_IMAGE: ${{ needs.windows-image.outputs.id }}
+        run: node tooling/ci/src/cli.ts plan
+
+  # ---- In every run: quick, or with an answer that changes without a change of the content ----
+
   static:
     name: Format, lint, architecture, unused code, audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm run lint:biome
       - run: pnpm run arch
@@ -29,83 +86,242 @@ jobs:
       - run: pnpm audit --audit-level=high
 
   types:
-    name: Typecheck and type-aware lint
+    name: Typecheck, type-aware lint, timing tests in TypeScript
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
       - run: pnpm run lint:eslint
+      # Serial, so nothing runs beside them.
+      - run: pnpm exec vitest run --config vitest.perf.config.ts
 
   test:
-    name: Tests (${{ matrix.suite }})
+    name: Tests (unit, web, node)
     runs-on: ubuntu-latest
-    # Without a cache the Rust core is built from nothing.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # Each suite in its own step, and every step runs even after an earlier one failed.
+      - run: pnpm run test:unit
+      - if: ${{ !cancelled() }}
+        run: pnpm run test:web
+      - if: ${{ !cancelled() }}
+        run: pnpm run test:node
+
+  windows:
+    name: Windows (unit, web, node)
+    # docs/progress/windows-support.md. What needs the core runs in the jobs `conformance` and `desktop`.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      # As in the job `test`.
+      - run: pnpm run test:unit
+      - if: ${{ !cancelled() }}
+        run: pnpm run test:web
+      # Not Git Bash: run by an administrator, as here, it hands its programs the backup
+      # privilege, which reads folders whose access list forbids it (child-counts.test.ts).
+      - if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pnpm run test:node
+
+  crates:
+    name: Licences, advisories and sources of the crates
+    # An advisory appears without a change here. The answer is the same on every system, because deny.toml names the targets.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .test-tmp/cargo-deny
+          key: cargo-deny-${{ runner.os }}-${{ env.CARGO_DENY_VERSION }}
+      - run: cargo install --locked --root .test-tmp/cargo-deny "cargo-deny@$CARGO_DENY_VERSION"
+      - run: .test-tmp/cargo-deny/bin/cargo-deny --manifest-path rust/Cargo.toml check
+      - if: ${{ !cancelled() }}
+        run: .test-tmp/cargo-deny/bin/cargo-deny --manifest-path plugins/Cargo.toml check
+
+  # ---- The core, built once for the jobs that need it ----
+
+  core-linux:
+    name: Build the core (Linux)
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).core.Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-core
+        with:
+          content: ${{ fromJSON(needs.plan.outputs.plan).coreContent }}
+          fresh: ${{ fromJSON(needs.plan.outputs.plan).full }}
+
+  core-windows:
+    name: Build the core (Windows)
+    needs: plan
+    if: fromJSON(needs.plan.outputs.plan).core.Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build-core
+        with:
+          content: ${{ fromJSON(needs.plan.outputs.plan).coreContent }}
+          fresh: ${{ fromJSON(needs.plan.outputs.plan).full }}
+
+  # ---- Left out when they passed before with the same content ----
+
+  rust:
+    name: Rust (${{ matrix.name }})
+    # The crates of the core. Lints and tests compile nothing in common, so they run side by side.
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.plan).jobs['rust'][0].id }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.plan).jobs['rust'] }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The tests start the built plugin host and the main process of the desktop app.
+      - if: matrix.part == 'tests'
+        uses: ./.github/actions/setup
+      - if: matrix.part == 'tests'
+        run: pnpm run typecheck
+      - if: matrix.part == 'lints'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: rust
+        uses: ./.github/actions/rust
+        with:
+          cache: ${{ matrix.part }}
+          fresh: ${{ fromJSON(needs.plan.outputs.plan).full }}
+          components: clippy,rustfmt
+      - name: Format and lints, or tests
+        # Not Git Bash: see the job `windows`. With the backup privilege Windows also lets a file be read
+        # that a program shares with nobody (held_files.rs).
+        shell: pwsh
+        run: node tooling/rust/check.mjs --always --part ${{ matrix.part }}
+      - uses: ./.github/actions/rust-save
+        with:
+          cache: ${{ matrix.part }}
+          hit: ${{ steps.rust.outputs.hit }}
+      - uses: ./.github/actions/record-pass
+        with:
+          pass: ${{ matrix.pass }}
+
+  rust-timing:
+    name: Timing tests of the core (${{ matrix.name }})
+    # Alone on its machine, and compiled with optimisations.
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.plan).jobs['rust-timing'][0].id }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.plan).jobs['rust-timing'] }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm run typecheck
+      - id: rust
+        uses: ./.github/actions/rust
+        with:
+          cache: timing
+          folder: rust/target/timing
+          fresh: ${{ fromJSON(needs.plan.outputs.plan).full }}
+      - run: node tooling/rust/perf.mjs --always
+      - uses: ./.github/actions/rust-save
+        with:
+          cache: timing
+          folder: rust/target/timing
+          profile: timing
+          hit: ${{ steps.rust.outputs.hit }}
+      - uses: ./.github/actions/record-pass
+        with:
+          pass: ${{ matrix.pass }}
+
+  rust-plugins:
+    name: Plugins in Rust (${{ matrix.name }})
+    # Built and run in the core's executable (docs/testing.md "Plugins in Rust"). A component is the same on every
+    # system, and the Rust core's own tests run one on Windows.
+    needs: [plan, core-linux]
+    if: ${{ fromJSON(needs.plan.outputs.plan).jobs['rust-plugins'][0].id }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        suite: [unit, web, node, process]
-    env:
-      RUSTUP_TOOLCHAIN: 1.100.1
-      CARGO_INCREMENTAL: 0
-      CARGO_DENY_VERSION: 0.22.3
+        include: ${{ fromJSON(needs.plan.outputs.plan).jobs['rust-plugins'] }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: Build (the process suite starts the built plugin host)
-        if: matrix.suite == 'process'
-        run: pnpm run typecheck
+      - uses: ./.github/actions/core
       - uses: ./.github/actions/rust
-        if: matrix.suite == 'process'
-      # In a step of its own, so a build without a cache does not count as time of a test.
-      - name: Build the core (the benchmark's smoke run starts it)
-        if: matrix.suite == 'process'
-        run: node tooling/rust/cargo.mjs
-      - run: pnpm run test:${{ matrix.suite }}
-
-  perf:
-    name: Timing tests (serial)
-    runs-on: ubuntu-latest
-    # The Rust core is built with optimisations, which no other job leaves in the cache.
-    timeout-minutes: 30
-    env:
-      RUSTUP_TOOLCHAIN: 1.100.1
-      CARGO_INCREMENTAL: 0
-      CARGO_DENY_VERSION: 0.22.3
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: ./.github/actions/setup
-      - run: pnpm run typecheck
-      - uses: ./.github/actions/rust
-      # The argument reaches the last command, the timing tests of the Rust core.
-      - run: pnpm run test:perf --always
+        with:
+          components: clippy,rustfmt
+      - run: pnpm run test:rust-plugins
+      - uses: ./.github/actions/record-pass
+        with:
+          pass: ${{ matrix.pass }}
 
   conformance:
-    name: Conformance${{ matrix.oldest && ' (oldest Node)' || '' }}
-    # Cases over HTTP and WebSocket against the running core (docs/testing.md "Conformance suite").
-    runs-on: ubuntu-latest
-    # Without a cache the Rust core is built from nothing.
+    name: Conformance (${{ matrix.name }})
+    # Cases over HTTP and WebSocket against the running core (docs/testing.md "Conformance suite"), and the tests that
+    # start processes. On Windows the only tests in which a whole core starts plugins: their processes, links, files and
+    # limits differ most between the systems.
+    needs: [plan, core-linux, core-windows]
+    if: ${{ !failure() && !cancelled() && fromJSON(needs.plan.outputs.plan).jobs['conformance'][0].id }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # `true`: plugins on the oldest Node that may run them (`engines.node`).
-        oldest: [false, true]
-    env:
-      RUSTUP_TOOLCHAIN: 1.100.1
-      CARGO_INCREMENTAL: 0
-      CARGO_DENY_VERSION: 0.22.3
+        include: ${{ fromJSON(needs.plan.outputs.plan).jobs['conformance'] }}
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
-      - uses: ./.github/actions/rust
-      - name: Build the plugins in Rust, with a pinned clang where the runner has none
-        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
-      - name: Get the oldest Node for plugins
-        if: matrix.oldest
+      - uses: ./.github/actions/core
+      - if: matrix.suite == 'process'
+        run: pnpm run test:process
+      - name: Get the oldest Node for plugins (`engines.node`)
+        if: matrix.node == 'oldest'
         run: |
           version="v$(node -p 'require("./package.json").engines.node.slice(2)')"
           archive="node-$version-linux-x64.tar.xz"
@@ -115,98 +331,176 @@ jobs:
           tar xf "$archive" --strip-components=1
           echo "OTHER_NODE=--node .test-tmp/oldest-node/bin/node" >> "$GITHUB_ENV"
       - run: pnpm run test:conformance $OTHER_NODE
+      - uses: ./.github/actions/record-pass
+        with:
+          pass: ${{ matrix.pass }}
 
-  conformance-faults:
-    name: Killed jobs and bad disks (${{ matrix.os }})
+  faults:
+    name: Killed jobs and bad disks (${{ matrix.name }})
     # The cases of `--faults` (docs/testing.md "Killed jobs and bad disks"), too slow for `pnpm check`.
-    runs-on: ${{ matrix.os }}
-    # The worker with faults is built from nothing, on top of the Rust core.
-    timeout-minutes: 25
+    needs: [plan, core-linux, core-windows]
+    if: ${{ !failure() && !cancelled() && fromJSON(needs.plan.outputs.plan).jobs['faults'][0].id }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include: ${{ fromJSON(needs.plan.outputs.plan).jobs['faults'] }}
     defaults:
       run:
         shell: bash
-    env:
-      RUSTUP_TOOLCHAIN: 1.100.1
-      CARGO_INCREMENTAL: 0
-      CARGO_DENY_VERSION: 0.22.3
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/core
       - run: pnpm run test:conformance --faults
+      - uses: ./.github/actions/record-pass
+        with:
+          pass: ${{ matrix.pass }}
 
-  startup:
-    name: Startup time
-    runs-on: ubuntu-latest
-    # The Rust core is measured as it ships, and nothing caches its release build.
-    timeout-minutes: 30
-    env:
-      RUSTUP_TOOLCHAIN: 1.100.1
-      CARGO_INCREMENTAL: 0
-      CARGO_DENY_VERSION: 0.22.3
+  e2e:
+    name: End-to-end (${{ matrix.name }})
+    # docs/testing.md "End-to-end tests in parallel".
+    needs: [plan, core-linux]
+    if: ${{ fromJSON(needs.plan.outputs.plan).jobs['e2e'][0].id }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.plan).jobs['e2e'] }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/chromium
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/core
+      # The web server command of playwright.config.ts builds the web bundle and the plugins.
+      - run: pnpm exec playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
+      # Also when the job was cancelled (a timeout): that is when traces matter most.
+      - name: Keep traces of failed tests
+        if: ${{ !success() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-${{ matrix.id }}
+          path: .test-tmp/playwright
+          retention-days: 7
+          overwrite: true
+      - uses: ./.github/actions/record-pass
+        with:
+          pass: ${{ matrix.pass }}
+
+  desktop:
+    name: Desktop app from source (${{ matrix.name }})
+    # Electron starts the core in a process of its own, the page lists a folder and a copy job runs in a worker
+    # (e2e/electron, docs/testing.md "Desktop app"). Windows runners have a desktop session, so no display server is needed.
+    needs: [plan, core-windows]
+    if: ${{ fromJSON(needs.plan.outputs.plan).jobs['desktop'][0].id }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.plan).jobs['desktop'] }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/core
+      - run: pnpm build
+      - run: pnpm test:e2e:desktop
+      - name: Desktop app log
+        if: ${{ failure() }}
+        run: cat .test-tmp/e2e-desktop/data/logs/fdash.log || echo "No desktop log was written"
+      - name: Keep the desktop log and traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-desktop
+          path: |
+            .test-tmp/e2e-desktop/data/logs
+            .test-tmp/playwright-electron
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+      - uses: ./.github/actions/record-pass
+        with:
+          pass: ${{ matrix.pass }}
+
+  startup:
+    name: Startup time (${{ matrix.name }})
+    # The core is measured as it ships.
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.plan).jobs['startup'][0].id }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.plan).jobs['startup'] }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/chromium
+      - id: image
+        uses: ./.github/actions/image
+      # Not for a pull request, as in ./.github/actions/build-core.
+      - id: release
+        if: ${{ !fromJSON(needs.plan.outputs.plan).full && github.event_name != 'pull_request' }}
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: rust/target/ship/release/fdash-server
+          key: release-core-${{ runner.os }}-${{ fromJSON(needs.plan.outputs.plan).coreContent }}-${{ steps.image.outputs.id }}
+      - if: steps.release.outputs.cache-hit != 'true'
+        uses: ./.github/actions/rust
+      - if: steps.release.outputs.cache-hit != 'true'
+        run: node tooling/rust/build-release.mjs
+      - if: steps.release.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: rust/target/ship/release/fdash-server
+          key: release-core-${{ runner.os }}-${{ fromJSON(needs.plan.outputs.plan).coreContent }}-${{ steps.image.outputs.id }}
       - run: pnpm run typecheck
       - run: pnpm --filter @fdash-app/web build
       # Median of 5 cold starts to health, to the first 10,000-entry listing and to its first file
       # drawn in the web app, against budgets (docs/testing.md "Startup measurement"); the numbers
       # go to the job summary.
       - run: pnpm run measure:startup
+        env:
+          FDASH_BUILT: 1
+      - uses: ./.github/actions/record-pass
+        with:
+          pass: ${{ matrix.pass }}
 
-  e2e:
-    name: End-to-end (${{ matrix.project }} ${{ matrix.shard }})
-    # docs/testing.md "End-to-end tests in parallel".
-    runs-on: ubuntu-latest
-    # Without a cache the Rust core is built from nothing.
-    timeout-minutes: 20
+  docker:
+    name: Docker image (${{ matrix.name }})
+    needs: plan
+    if: ${{ fromJSON(needs.plan.outputs.plan).jobs['docker'][0].id }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        project: [desktop-chromium, android-chromium]
-        shard: [1/2, 2/2]
-    env:
-      RUSTUP_TOOLCHAIN: 1.100.1
-      CARGO_INCREMENTAL: 0
-      CARGO_DENY_VERSION: 0.22.3
+        include: ${{ fromJSON(needs.plan.outputs.plan).jobs['docker'] }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/chromium
-      - uses: ./.github/actions/rust
-      - name: Build the plugins in Rust, with a pinned clang where the runner has none
-        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
-      # In a step of its own, so a build without a cache does not count as the start of the server.
-      - name: Build the Rust core
-        run: node tooling/rust/cargo.mjs
-      # The web server command of playwright.config.ts builds the web bundle and the plugins.
-      - run: pnpm exec playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
-      # Also when the job was cancelled (a timeout): that is when traces matter most.
-      - name: Keep traces of failed tests
-        if: ${{ !success() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: playwright-${{ matrix.project }}-${{ strategy.job-index }}
-          path: .test-tmp/playwright
-          retention-days: 7
-
-  docker:
-    name: Docker image
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+          persist-credentials: false
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
+          package-manager-cache: false
       - name: Build image
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
@@ -214,8 +508,10 @@ jobs:
           load: true
           tags: fdash:ci
           build-args: FDASH_VERSION=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          no-cache: ${{ fromJSON(needs.plan.outputs.plan).full }}
+          cache-from: ${{ !fromJSON(needs.plan.outputs.plan).full && 'type=gha' || '' }}
+          # More than 1 GB, so only for the branch that is built often.
+          cache-to: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'type=gha,mode=max' || '' }}
       - name: Start without a config volume; server and web bundle report this build
         run: |
           mkdir -p "$RUNNER_TEMP/media"
@@ -232,188 +528,46 @@ jobs:
       # Size budget, healthy start with a read-only root and PUID/PGID, --user, clean docker stop.
       - name: Image size, hardening and stop
         run: tooling/docker/check-image.sh fdash:ci "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/record-pass
+        with:
+          pass: ${{ matrix.pass }}
 
-  windows:
-    name: Windows
-    # The suites and a start of the desktop app on Windows (docs/progress/windows-support.md).
-    runs-on: windows-latest
-    # Without a cache the Rust core is built from nothing.
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    defaults:
-      run:
-        shell: bash
-    env:
-      # Vitest prints every failure again at the end; the github-actions reporter also annotates
-      # the failing lines and writes a summary of the run to the job page.
-      VITEST_REPORTERS: --reporter=default --reporter=github-actions
-      RUSTUP_TOOLCHAIN: 1.100.1
-      CARGO_INCREMENTAL: 0
-      CARGO_DENY_VERSION: 0.22.3
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # Also builds the plugin host the process suite starts.
-      - name: Typecheck
-        run: pnpm run typecheck
-      # Each suite in its own step, and every step runs even after an earlier one failed, so one
-      # run shows all Windows failures.
-      - name: Tests (unit)
-        if: ${{ !cancelled() }}
-        run: pnpm exec vitest run --project unit $VITEST_REPORTERS
-      - name: Tests (web)
-        if: ${{ !cancelled() }}
-        run: pnpm exec vitest run --project web $VITEST_REPORTERS
-      - name: Tests (node)
-        if: ${{ !cancelled() }}
-        # Not Git Bash: run by an administrator, as here, it hands its programs the backup
-        # privilege, which reads folders whose access list forbids it (child-counts.test.ts).
-        shell: pwsh
-        run: pnpm exec vitest run --project node ($env:VITEST_REPORTERS -split " ")
-      - uses: ./.github/actions/rust
-        if: ${{ !cancelled() }}
-      # In a step of its own, so the time of a build without a cache is seen as such.
-      - name: Build the Rust core
-        if: ${{ !cancelled() }}
-        run: node tooling/rust/cargo.mjs
-      - name: Tests (process)
-        if: ${{ !cancelled() }}
-        run: pnpm exec vitest run --project process $VITEST_REPORTERS
-      - name: Build the plugins in Rust, with a pinned clang where the runner has none
-        if: ${{ !cancelled() }}
-        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
-      # The only tests here in which a whole core starts plugins: their processes, links, files and limits differ
-      # most between the systems.
-      - name: Conformance suite
-        if: ${{ !cancelled() }}
-        run: pnpm run test:conformance
-      # Smoke start of the desktop app built from the repository: Electron starts
-      # the core in a process of its own, the page lists a folder and a copy job runs in a worker
-      # (e2e/electron, docs/testing.md "Desktop app"). Windows runners have a desktop session, so
-      # no display server is needed.
-      - name: Build the desktop app
-        if: ${{ !cancelled() }}
-        run: pnpm build
-      - name: Desktop app smoke start
-        if: ${{ !cancelled() }}
-        run: pnpm test:e2e:desktop
-      - name: Desktop app log
-        if: ${{ failure() }}
-        run: cat .test-tmp/e2e-desktop/data/logs/fdash.log || echo "No desktop log was written"
-      - name: Keep the desktop log and traces
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: windows-desktop
-          path: |
-            .test-tmp/e2e-desktop/data/logs
-            .test-tmp/playwright-electron
-          if-no-files-found: ignore
-          retention-days: 7
-
-  rust:
-    name: Rust (${{ matrix.os }})
-    # The Rust core (docs/progress/rust-plan.md). Its tests of the process link start today's plugin host.
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    defaults:
-      run:
-        shell: bash
-    env:
-      RUSTUP_TOOLCHAIN: 1.100.1
-      CARGO_INCREMENTAL: 0
-      CARGO_DENY_VERSION: 0.22.3
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - name: Build the plugin host and the launcher
-        run: pnpm run typecheck
-      - name: Install Rust
-        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy --component rustfmt
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: |
-            ~/.cargo/registry/cache
-            ~/.cargo/registry/index
-            .test-tmp/cargo-deny
-            rust/target
-          key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock', 'plugins/Cargo.lock', 'tooling/rust-plugins/component/Cargo.lock') }}
-          restore-keys: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-
-      - name: Format, lints and tests
-        # Not Git Bash: see the step "Tests (node)". With the backup privilege Windows also lets a file be read
-        # that a program shares with nobody (held_files.rs).
-        shell: pwsh
-        run: node tooling/rust/check.mjs --always
-      - name: Fetch the crates of the plugins too, for the cache that other jobs read
-        run: |
-          for workspace in plugins tooling/rust-plugins/component; do
-            cargo fetch --locked --manifest-path "$workspace/Cargo.toml"
-          done
-      # The answer is the same on every system, because deny.toml names the targets.
-      - name: Licences, advisories and sources of the crates
-        if: runner.os == 'Linux'
-        run: |
-          cargo install --locked --root .test-tmp/cargo-deny "cargo-deny@$CARGO_DENY_VERSION"
-          .test-tmp/cargo-deny/bin/cargo-deny --manifest-path rust/Cargo.toml check
-
-  rust-plugins:
-    name: Plugins in Rust
-    # Built and run in the core's executable (docs/testing.md "Plugins in Rust"). A component is the same on every
-    # system, and the Rust core's own tests run one on Windows.
-    runs-on: ubuntu-latest
-    # Without a cache the Rust core is built from nothing.
-    timeout-minutes: 20
-    env:
-      RUSTUP_TOOLCHAIN: 1.100.1
-      CARGO_INCREMENTAL: 0
-      CARGO_DENY_VERSION: 0.22.3
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/rust
-      - run: rustup component add clippy rustfmt
-      - name: Build the plugins in Rust, with a pinned clang where the runner has none
-        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
-      - run: pnpm run test:rust-plugins
-      - name: Licences, advisories and sources of the crates
-        run: |
-          cargo install --locked --root .test-tmp/cargo-deny "cargo-deny@$CARGO_DENY_VERSION"
-          .test-tmp/cargo-deny/bin/cargo-deny --manifest-path plugins/Cargo.toml check
+  # ---- The single required check ----
 
   ci:
     name: CI
     if: always()
     needs:
-      [
-        static,
-        types,
-        test,
-        perf,
-        conformance,
-        conformance-faults,
-        startup,
-        e2e,
-        docker,
-        windows,
-        rust,
-        rust-plugins,
-      ]
+      - windows-image
+      - plan
+      - static
+      - types
+      - test
+      - windows
+      - crates
+      - core-linux
+      - core-windows
+      - rust
+      - rust-timing
+      - rust-plugins
+      - conformance
+      - faults
+      - e2e
+      - desktop
+      - startup
+      - docker
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Every job passed
-        run: |
-          echo '${{ toJSON(needs) }}' | grep -q '"result": "\(failure\|cancelled\|skipped\)"' && exit 1 || exit 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Every job passed, or passed before with the same content
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: node tooling/ci/src/cli.ts verdict

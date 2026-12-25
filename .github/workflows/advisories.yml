@@ -1,5 +1,5 @@
 # Security of the crates between pushes (ADR-0042 "Which release"): an advisory appears, and the support of a
-# wasmtime release ends, without a push, so the job "Rust" of ci.yml does not notice. A red run mails whoever
+# wasmtime release ends, without a push, so nobody notices while nothing is pushed. A red run mails whoever
 # last changed the schedule. GitHub runs a schedule only from the file on the default branch (`main`); it checks
 # the crates of `dev`, where the work is.
 name: Advisories
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # As in the job "Rust" of ci.yml.
+      # As in ci.yml.
       RUSTUP_TOOLCHAIN: 1.100.1
       CARGO_DENY_VERSION: 0.22.3
       WORKSPACES: >-
