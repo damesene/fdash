@@ -1,8 +1,46 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { startOnPrimary } from "./dialog-primary.ts";
+import { usePortalContainer } from "./ui-root.tsx";
 
 /** The return target of an overlay that closed in this task (see `useFocusReturn`). */
 let handedOver: Element | null = null;
+
+/** Leaves a closing overlay's return target to one that opens in the same task. */
+function handOver(target: Element | null): void {
+  handedOver = target;
+  setTimeout(() => {
+    handedOver = null;
+  });
+}
+
+/** Gives the focus back unless something else, outside what is closing, took it meanwhile. */
+function giveBack(target: Element | null, closing: EventTarget | null): void {
+  if (!(target instanceof HTMLElement) || !target.isConnected) return;
+  const now = target.ownerDocument.activeElement;
+  const inClosing = closing instanceof Node && now !== null && closing.contains(now);
+  const taken = now !== null && now !== target.ownerDocument.body && now.isConnected && !inClosing;
+  if (!taken) target.focus({ preventScroll: true });
+}
+
+/**
+ * The same return for a view that is no dialog (a region over the window): when the calling
+ * component goes away, focus goes back to the element that had it before, a task later, so what
+ * the closing action focuses wins. The owner moves the focus in; this only remembers.
+ */
+export function useFocusBack(): void {
+  const container = usePortalContainer();
+  // Read while rendering: once the view is in the page, what it covers may be inert and has lost
+  // the focus.
+  const [before] = useState(() => container?.ownerDocument.activeElement ?? null);
+  useEffect(() => {
+    const lost = before === null || !before.isConnected || before === before.ownerDocument.body;
+    const target = lost ? (handedOver ?? before) : before;
+    return () => {
+      handOver(target);
+      setTimeout(() => giveBack(target, null));
+    };
+  }, [before]);
+}
 
 interface AutoFocusHandlers {
   readonly onOpenAutoFocus: (event: Event) => void;
@@ -24,15 +62,7 @@ export function useFocusReturn(): AutoFocusHandlers {
   // An overlay that goes away hands its return target to one that opens in the same render (a
   // menu item that opens a dialog): React runs the unmount cleanups before the new overlay's
   // effects, and Radix gives focus back only a task later, when the dialog already holds it.
-  useEffect(
-    () => () => {
-      handedOver = previous.current;
-      setTimeout(() => {
-        handedOver = null;
-      });
-    },
-    [],
-  );
+  useEffect(() => () => handOver(previous.current), []);
   return {
     onOpenAutoFocus: (event) => {
       const content = event.currentTarget;
@@ -50,13 +80,7 @@ export function useFocusReturn(): AutoFocusHandlers {
     },
     onCloseAutoFocus: (event) => {
       event.preventDefault();
-      const element = previous.current;
-      if (!(element instanceof HTMLElement) || !element.isConnected) return;
-      const now = element.ownerDocument.activeElement;
-      const content = event.currentTarget;
-      const inOverlay = content instanceof Node && now !== null && content.contains(now);
-      const taken = now !== null && now !== element.ownerDocument.body && now.isConnected && !inOverlay;
-      if (!taken) element.focus({ preventScroll: true });
+      giveBack(previous.current, event.currentTarget);
     },
   };
 }

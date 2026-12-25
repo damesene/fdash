@@ -134,7 +134,14 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
   const { registry, run } = shell;
   const keymap = useKeymap(settings.keymap, registry);
   useModuleShell(modules, { ...shell, ...signals, rowsRef, notify: notices.setNotice, picker, files });
-  useKeyboard({ platform, keymap, run, isEnabled: shell.isEnabled, onType: modules.type });
+  useKeyboard({
+    platform,
+    keymap,
+    run,
+    isEnabled: shell.isEnabled,
+    fullWindow: shell.viewers.open !== null,
+    onType: modules.type,
+  });
   const backEnds = layout !== undefined && backEndsSelection(layout, activeFolder(workspace));
   useNavigation(navigation, { t, run, store, setMessage: signals.setMessage, backEndsSelection: backEnds });
   const { pressed, longPress, listEvents, hold } = useListEvents({

@@ -1,6 +1,6 @@
 # Viewers as tabs: plan
 
-Plan, 2026-12-25, for ADR-0038 (tab kinds, a frame layer, detachable windows). Steps 1 to 3 are built. The work
+Plan, 2026-12-25, for ADR-0038 (tab kinds, a frame layer, detachable windows). Steps 1 to 4 are built. The work
 is on branch `feat/viewer-tabs` and is not part of release 0.9.0. File names are those of commit `2b3a9293`. The code
 was read, nothing was run. What could not be known from reading is marked **(unverified)**.
 
@@ -282,16 +282,20 @@ export function keepFrames(
 ```
 
 - `apps/web/src/features/frames/`: `frame-layer.tsx` (the only place with frames), `use-frame-host.ts` (moved here),
-  `frame-slot.tsx` (an empty box a content draws where its page belongs), `slot-rects.ts`.
+  `frame-slot.tsx` (an empty box a content draws where its page belongs), `frame-desk.ts` (rectangles, failures, Retry).
+- As built, the keeper has no clock: only the warm page of step 7 needs one, and `wakeAt`, `tick` and `key: null` come
+  with it. The limit of hidden frames is 0 until step 5.
 - ui-kit: `PluginFrame`, the bare iframe with the sandbox and test id, replaces the iframe in `ViewerFrame`.
 - Frames are drawn in the order they were made and never sorted, as sorting moves elements.
 - **The rectangle.** A `ResizeObserver` does not see a box that moves without changing its size. The slot reports again
   on a resize of the slot, on a resize of the window, and after a change of the layout (split, footer, jobs row).
 - **The shield.** Frames take no pointer events while tabs, files or the splitter are dragged or a menu is open. One
-  flag of the layer, set at one place.
+  flag of the layer, set at one place. **Moved to step 5**: a frame over the whole window has nothing beside it to drag,
+  and dialogs block the pointer by themselves.
 - **Not a modal dialog any more.** A modal dialog makes everything outside it unreachable, the layer included. The full
   window viewer becomes a region named after the file; the shell under it is `inert`. It is used again in step 5.
 - The layer lies under menus and dialogs.
+- Files dropped on the region are refused: the drop zones ask for the element under the pointer, which is no panel (e2e).
 - **The layer is a sibling of the layout**, not inside it. A change from the dual to the single layout replaces the whole
   composition; the iframe must stay the same object. A component test proves it.
 - **A hidden frame keeps its last rectangle** and is only hidden. A size of zero would make pages lay out again, lose their
@@ -302,7 +306,7 @@ export function keepFrames(
 
 **Removed.** `ViewerFrame`'s Radix dialog.
 
-**Checks.** ESLint: `<iframe>` only in ui-kit `PluginFrame`; `PluginFrame` only in `features/frames/`.
+**Checks.** `plugin-frames.test.ts`: `<iframe>` only in ui-kit `PluginFrame`; `PluginFrame` only in `features/frames/`.
 
 **Tests.** Keeper: unit and property tests (never above the limit, a shown frame is never dropped, no frame twice).
 Component test: the iframe element is the same object after tabs, order and slot change. E2e: `viewers.ts` finds a
@@ -349,6 +353,8 @@ export function leaveViewer(context: BrowseContext, how: "close" | "keep"): void
   only the full window form takes the insets of the window buttons (`TITLE_BAR_INSETS`).
 - Phone: the viewer is a page of the pager. The frame is visible only when the pager is at rest; while it glides, the
   slot shows the icon and the name.
+- The shield of step 4: frames take no pointer events during a drag or while a menu is open.
+- A frame takes the focus when it is made. After a reload it must not: the start sets the focus.
 - Only the shown viewers load after a start. The others load when they are first shown.
 
 **Removed.** `open` in `use-viewers.ts` (the "Open with" question stays), `viewer-overlay.tsx` but for `OpenWithDialog`.
@@ -478,6 +484,16 @@ The owner's words in the ADR: F3 or Escape back to the tab it came from. They le
 **Choice: (c).** On a locked viewer Escape only goes back. If the opener is gone, the usual neighbour is shown,
 and with no other tab the usual new home tab. Alt+W and the X close, as for every tab. Back of the browser or the
 phone does what Escape does.
+
+**Rules for Back** (review of 2026-12-25, built in step 5):
+
+- After a reload the viewer takes over the back entry the browser still holds. It never adds a second one.
+- An entry is never added as the result of a Back press or at the start, only when the user does something: opens or
+  activates a viewer. Chrome may skip entries that a page added without a user action **(unverified)**, and Playwright's
+  `goBack()` may not show it. **Check by hand** in Chrome on Android and on the desktop, after step 5.
+- Back on a locked viewer uses its entry up. It is set again when the user activates a viewer. Tests: two locked viewers
+  (A, B, then out), and a locked viewer that is the only tab of its panel.
+- Opening a viewer adds an entry, so it cuts off the browser's Forward entries, as a folder change does.
 
 ### 3.4 The same file twice
 

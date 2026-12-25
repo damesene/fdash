@@ -1,10 +1,8 @@
 import type { EntryDto, JobDto, PluginDto, VfsPathDto } from "@fdash-app/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CLIPBOARD_COMMANDS, type ClipboardContext } from "../clipboard/clipboard-commands.ts";
 import { entryRows, nameCollator, viewEntries } from "../listing/listing-view.ts";
-import { replayActions } from "../navigation/replay.ts";
+import { folderChanges, replayActions } from "../navigation/replay.ts";
 import { type PluginCommandContext, pluginCommands } from "../plugins/plugin-commands.ts";
-import { VIEWER_COMMANDS } from "../plugins/viewer-commands.ts";
 import { dropVerdict, uploadDropVerdict } from "../targets/drop-verdict.ts";
 import { resolveTransferTarget } from "../targets/target-resolver.ts";
 import { addKindWithoutListing, fakeBrowseContext, tabWithoutListing } from "../testing/index.ts";
@@ -17,12 +15,9 @@ import {
   type WorkspaceAction,
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
-import { BROWSE_COMMANDS } from "./browse-commands.ts";
-import type { BrowseContext } from "./browse-context.ts";
 import type { Command } from "./command-registry.ts";
-import { FILE_COMMANDS } from "./file-commands.ts";
+import { CORE_COMMANDS, type CoreCommandContext } from "./core-commands.ts";
 import { navigateIn } from "./navigation.ts";
-import { TAB_MENU_COMMANDS, type TabMenuContext } from "./tab-commands.ts";
 import { whenContext } from "./when-context.ts";
 
 /**
@@ -75,7 +70,7 @@ function workspace(active: 0 | 1): WorkspaceState {
   };
 }
 
-type Everything = ClipboardContext & PluginCommandContext & TabMenuContext & BrowseContext;
+type Everything = CoreCommandContext & PluginCommandContext;
 
 function context(active: 0 | 1, dispatched: WorkspaceAction[] = []): Everything {
   // Rows for both panels: a command must not act on them even if a shell handed them out.
@@ -109,17 +104,24 @@ function context(active: 0 | 1, dispatched: WorkspaceAction[] = []): Everything 
     homeFolder: null,
     setHome: ignore,
     copyPath: ignore,
+    toggleJobs: ignore,
+    toggleJobsPin: ignore,
+    showJob: ignore,
+    dismissJobCard: ignore,
+    answerJob: ignore,
+    runJobAction: ignore,
+    showPlaces: ignore,
+    showSurface: ignore,
+    settingsAvailable: true,
+    openSettings: ignore,
+    openAbout: ignore,
+    statusMessage: null,
+    openStatusMessage: ignore,
+    dismissStatusMessage: ignore,
   };
 }
 
-const COMMANDS: readonly Command<Everything>[] = [
-  ...BROWSE_COMMANDS,
-  ...FILE_COMMANDS,
-  ...CLIPBOARD_COMMANDS,
-  ...TAB_MENU_COMMANDS,
-  ...VIEWER_COMMANDS,
-  ...pluginCommands([plugin]),
-];
+const COMMANDS: readonly Command<Everything>[] = [...CORE_COMMANDS, ...pluginCommands([plugin])];
 
 const enabled = (at: Everything) =>
   COMMANDS.filter((command) => command.isEnabled?.(at) !== false).map((command) => command.id);
@@ -128,13 +130,18 @@ describe("a tab that lists nothing", () => {
   it("leaves only commands for tabs, panels and places enabled", () => {
     // A new command shows up here: it belongs on this list only if it does not touch the tab's folder.
     expect(enabled(context(0)).sort()).toEqual([
+      "app.about",
       "clipboard.clear",
+      "jobs.toggle",
+      "jobs.togglePin",
       "navigate.home",
       "panel.focusOther",
       "panel.swap",
       "path.copy",
+      "places.show",
       "root.chooseLeft",
       "root.chooseRight",
+      "settings.open",
       "tab.close",
       "tab.copyToOther",
       "tab.duplicate",
@@ -201,6 +208,27 @@ describe("a tab that lists nothing", () => {
       { type: "activateTab", tabId: "page" },
       { type: "openTab", panel: 0, id: "t", location: out, defaults, cursor: null },
     ]);
+  });
+
+  it("stays when Back shows the folder it belongs to: that folder gets a tab of its own", () => {
+    const at = { loadId: "later", newTabId: () => "t", tabDefaults: DEFAULT_TAB_DEFAULTS };
+    const actions = replayActions(
+      workspace(0),
+      { loadId: "load", tabId: "x", from: docs, to: out },
+      "undo",
+      at,
+    );
+    expect(actions).toMatchObject([{ type: "openTab", panel: 0, location: docs }]);
+  });
+
+  it("makes no folder change itself", () => {
+    const moved = tabWithoutListing("page", out);
+    const [, right] = workspace(0).panels;
+    const after = {
+      ...workspace(0),
+      panels: [{ id: "left", tabs: [moved], activeTabId: "page" }, right] as const,
+    };
+    expect(folderChanges(workspace(0), after, "load")).toEqual([]);
   });
 
   it("still belongs to its folder, for the address and a new tab", () => {

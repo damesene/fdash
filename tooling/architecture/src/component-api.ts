@@ -19,7 +19,7 @@ export const ALLOWED_FIELDS: Readonly<Record<string, string>> = {
   "DialogProps.title": "the dialog's visible heading, which names it",
   "ModalProps.title": "the visible heading of the dialog or sheet it becomes",
   "SheetProps.title": "the sheet's visible heading, which names it",
-  "ViewerFrameProps.title": "the viewer's visible heading (the file name), which names its dialog",
+  "ViewerFrameProps.title": "the viewer's visible heading (the file name), which names its region",
   "JobsDrawerProps.title": "the jobs list's visible heading, which names its region",
   "JobsSection.title": "a group's visible heading, which names its list",
   "DataTableColumn.title": "the column's visible header",

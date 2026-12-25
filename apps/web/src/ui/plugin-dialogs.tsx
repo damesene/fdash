@@ -180,14 +180,14 @@ export function ReportDialog({ shown, copyText, onNotice, onClose }: ReportDialo
 export interface PluginDialogsProps {
   readonly shell: Pick<
     ReturnType<typeof useShellContext>,
-    "plugins" | "viewers" | "registry" | "context" | "run" | "openFolder" | "runOnFile"
+    "plugins" | "viewers" | "registry" | "context" | "run"
   >;
-  readonly platform: Pick<Platform, "copyText" | "connectFrame" | "themeTokens">;
+  readonly platform: Pick<Platform, "copyText">;
   readonly onNotice: PostMessage;
 }
 
 /**
- * What plugins show: an open viewer and the "Open with…" question, and above them the plan preview
+ * What plugins show: the header of an open viewer (its page is in the `FrameLayer`) and the "Open with…" question, and above them the plan preview
  * or the report dialog of plugin commands and tasks (at most one of those is open).
  */
 export function PluginDialogs({ shell, platform, onNotice }: PluginDialogsProps) {
@@ -197,12 +197,8 @@ export function PluginDialogs({ shell, platform, onNotice }: PluginDialogsProps)
     <>
       <ViewerOverlay
         viewers={shell.viewers}
-        platform={platform}
         run={shell.run}
         isEnabled={(commandId) => shell.registry.isEnabled(commandId, context)}
-        runOnFile={shell.runOnFile}
-        openFolder={shell.openFolder}
-        onNotice={onNotice}
       />
       {plugins.form !== null ? (
         <PluginFormDialog

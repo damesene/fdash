@@ -7,6 +7,8 @@ export interface KeyboardOptions {
   readonly run: (commandId: string) => void;
   /** Whether a command can run now (a disabled panel switch leaves Tab to the browser). */
   readonly isEnabled: (commandId: string) => boolean;
+  /** A view covers the window (a viewer): only its own keys run. */
+  readonly fullWindow: boolean;
   /** A printable character typed in a file list that no key binds (type to filter, a module). */
   readonly onType: (text: string) => void;
 }
@@ -24,7 +26,12 @@ export function useKeyboard(options: KeyboardOptions): void {
   useEffect(
     () =>
       platform.onKeyDown((event) => {
-        const action = keyPressAction(event, latest.current.keymap, latest.current.isEnabled);
+        const action = keyPressAction(
+          event,
+          latest.current.keymap,
+          latest.current.isEnabled,
+          latest.current.fullWindow,
+        );
         if (action.kind === "ignore") return;
         event.preventDefault();
         if (action.kind === "command") latest.current.run(action.commandId);

@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FrameDesk } from "../features/frames/frame-desk.ts";
+import { FrameDeskProvider } from "../features/frames/frame-desk-context.ts";
+import { FULL_WINDOW_VIEWER } from "../features/viewers/use-viewer-pages.ts";
 import type { useViewers } from "../features/viewers/use-viewers.ts";
 import { renderWithApp } from "../test-support/render.tsx";
 import { ViewerOverlay } from "./viewer-overlay.tsx";
@@ -34,85 +37,38 @@ function viewers(overrides: Partial<ReturnType<typeof useViewers>>): ReturnType<
   };
 }
 
-const posted: unknown[] = [];
-let receive: (data: unknown) => void = () => undefined;
+const OPEN = {
+  path: PATH,
+  name: "notes.txt",
+  viewer: TEXT,
+  count: 2,
+  showing: { path: PATH, name: "notes.txt" },
+};
 
 function overlay(state: ReturnType<typeof useViewers>, run = vi.fn(), switchable = true) {
-  posted.length = 0;
-  const connectFrame = vi.fn((_frame: HTMLIFrameElement, onMessage: (data: unknown) => void) => {
-    receive = onMessage;
-    return {
-      token: "fake-frame-token-0123456789",
-      post: (message: unknown) => void posted.push(message),
-      theme: () => ({}),
-      frameSize: () => ({ width: 1000, height: 500, devicePixelRatio: 1 }),
-      close: () => undefined,
-    };
-  });
+  const desk = new FrameDesk({ hidden: 0 });
   renderWithApp(
-    <ViewerOverlay
-      viewers={state}
-      platform={{ connectFrame, themeTokens: () => ({ "--fd-fg": "#111", "--fd-list-bg": "#fff" }) }}
-      run={run}
-      isEnabled={() => switchable}
-      runOnFile={() => undefined}
-      openFolder={() => undefined}
-      onNotice={() => undefined}
-    />,
-    {
-      pluginAssetUrl: (id, version, file) => `/assets/${id}/${version}/${file}`,
-      pluginFileUrl: async () => ({ ok: true, value: { url: "/cap?token=a", expiresInSeconds: 60 } }),
-    },
+    <FrameDeskProvider value={desk}>
+      <ViewerOverlay viewers={state} run={run} isEnabled={() => switchable} />
+    </FrameDeskProvider>,
   );
-  return { run, connectFrame };
+  return { run, desk };
 }
 
 describe("ViewerOverlay", () => {
-  it("shows the viewer's page from the plugin's assets and closes and switches by command", () => {
-    const { run, connectFrame } = overlay(
-      viewers({
-        open: {
-          path: PATH,
-          name: "notes.txt",
-          viewer: TEXT,
-          count: 2,
-          showing: { path: PATH, name: "notes.txt" },
-        },
-      }),
-    );
-    const dialog = screen.getByRole("dialog", { name: "notes.txt" });
-    const frame = within(dialog).getByTestId("viewer-page");
-    expect(frame.getAttribute("title")).toBe("Text");
-    // The theme rides in the fragment, so the page is styled from its first paint (m6-plan item 17).
-    expect(frame.getAttribute("src")).toBe(
-      "/assets/text-viewer/1.0.0/dist/ui/index.html#--fd-fg=%23111&--fd-list-bg=%23fff",
-    );
-    expect(connectFrame).toHaveBeenCalledWith(frame, expect.any(Function));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Open with another viewer" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close viewer" }));
+  it("names the viewer after its file and closes and switches by command", () => {
+    const { run } = overlay(viewers({ open: OPEN }));
+    const region = screen.getByRole("region", { name: "notes.txt" });
+    fireEvent.click(within(region).getByRole("button", { name: "Open with another viewer" }));
+    fireEvent.click(within(region).getByRole("button", { name: "Close viewer" }));
     expect(run.mock.calls).toEqual([["viewer.switch"], ["viewer.close"]]);
   });
 
-  it("tells the page when focus enters it and moves focus to Close when the page hands it back (item 14)", () => {
-    overlay(
-      viewers({
-        open: {
-          path: PATH,
-          name: "notes.txt",
-          viewer: TEXT,
-          count: 1,
-          showing: { path: PATH, name: "notes.txt" },
-        },
-      }),
-    );
-    const dialog = screen.getByRole("dialog", { name: "notes.txt" });
-    act(() => receive({ type: "ready", protocolVersion: 2 }));
-    fireEvent.focus(within(dialog).getByTestId("viewer-page"));
-    expect(posted.map((message) => (message as { type: string }).type)).toEqual(["init", "focus.enter"]);
-    act(() => receive({ type: "focus.leave", token: "fake-frame-token-0123456789" }));
-    expect(dialog.ownerDocument.activeElement).toBe(
-      within(dialog).getByRole("button", { name: "Close viewer" }),
-    );
+  it("moves the focus to Close when the page hands it back (item 14)", () => {
+    const { desk } = overlay(viewers({ open: OPEN }));
+    act(() => desk.leaveFocus(FULL_WINDOW_VIEWER));
+    const close = screen.getByRole("button", { name: "Close viewer" });
+    expect(close.ownerDocument.activeElement).toBe(close);
   });
 
   it("asks which viewer opens the file and passes on Always use", () => {
@@ -159,17 +115,8 @@ describe("ViewerOverlay", () => {
   });
 
   it("is named after the file the page shows now", () => {
-    overlay(
-      viewers({
-        open: {
-          path: PATH,
-          name: "notes.txt",
-          viewer: TEXT,
-          count: 1,
-          showing: { path: { rootId: "media", segments: ["later.txt"] }, name: "later.txt" },
-        },
-      }),
-    );
-    expect(screen.getByRole("dialog", { name: "later.txt" })).toBeTruthy();
+    const later = { path: { rootId: "media", segments: ["later.txt"] }, name: "later.txt" };
+    overlay(viewers({ open: { ...OPEN, showing: later } }));
+    expect(screen.getByRole("region", { name: "later.txt" })).toBeTruthy();
   });
 });

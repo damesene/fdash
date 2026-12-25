@@ -49,7 +49,13 @@ Web side:
   app's `mountFile` asks `GET /mounts/providers` only for a name one of an enabled plugin's
   providers matches (web-core `mayOpenAsFolder`, from the plugin list the query cache keeps and
   `plugins.changed` refreshes); every other file opens without that request (m6-plan item 17).
-- A viewer is the ui-kit `ViewerFrame`: a full-window dialog with the page in
+- Frames live in one layer (ADR-0038): an iframe that is moved in the document loads again, so
+  `FrameLayer` (`apps/web/src/features/frames/`), a sibling of the layouts in `AppShell`, draws every page
+  with the ui-kit `PluginFrame` and nothing else does (`plugin-frames.test.ts`). Which frames exist is
+  web-core `keepFrames` (shown ones, and hidden ones up to a limit, 0 until viewers are tabs). A view draws a `FrameSlot`,
+  an empty box that tells the `FrameDesk` its rectangle; a hidden frame keeps its last one.
+- A viewer is the ui-kit `ViewerFrame`: a region over the window with a header and the slot of its page (`useViewerPages`
+  says what the page loads and what its calls do), the layout behind it `inert`, only `FULL_WINDOW_KEYS` running. The page is in
   `<iframe sandbox="allow-scripts">`, its URL from `CoreClient.pluginAssetUrl` plus the theme in
   the fragment (contracts `frameThemeFragment`, the `FRAME_THEME_TOKENS` read on the UI root
   through `Platform.themeTokens` when the viewer opens; the URL stays the same afterwards). The
@@ -78,7 +84,7 @@ Web side:
   by `ready`, else it answers the page's first `file.url` for that file; either way it is used
   once and later calls reach the core (m6-plan item 17).
 - A viewer never waits forever (m6-plan item 16): `useFrameHost` reports a page that has not said
-  `ready` within 15 s (`PAGE_START_LIMIT_MS`: its files did not load) and `ViewerFrame` shows a
+  `ready` within 15 s (`PAGE_START_LIMIT_MS`: its files did not load) and the desk tells `ViewerFrame`, which shows a
   banner with Retry, which loads the page again in a new frame element; the SDK fails a frame
   call fdash has not answered within 20 s (`FRAME_CALL_TIMEOUT_MS`, `IO_ERROR`); and the built-in
   viewers show a failed content read with Retry (a new URL, the read again).
@@ -109,7 +115,7 @@ Web side:
   file it shows with the frame call `viewer.showing` (OQ-12): `init.capabilities` tells the page
   whether the host answers it (`FRAME_CALL_CAPABILITIES`; the SDK's `showing` resolves `false`
   without a call on an older fdash), `FrameHost` takes it only from a viewer and only for a file of
-  the folder the viewer was opened in, `useViewers` renames the viewer dialog after that file while
+  the folder the viewer was opened in, `useViewers` renames the viewer after that file while
   its page stays loaded (`OpenViewer.showing`), and web-core `followShownFile` puts the active
   tab's cursor on it when the tab lists it, so closing the viewer leaves the cursor there.
 - `plugins/text-viewer` is the first built-in viewer, a page only (no server entry): see

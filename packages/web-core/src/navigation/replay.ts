@@ -7,7 +7,6 @@ import { folderData, viewOptions } from "../tab-kinds/folder/index.ts";
 import {
   activeTab,
   findTab,
-  folderOf,
   type PanelIndex,
   panelOf,
   sameLocation,
@@ -19,8 +18,14 @@ import {
 } from "../workspace/workspace-state.ts";
 import type { FolderNavigation } from "./history-entry.ts";
 
+/** The folder a tab lists (`null`: the roots overview); `undefined` for a tab that lists none. */
+function shownFolder(tab: TabState | undefined): TabLocation | undefined {
+  return tab === undefined ? undefined : folderData(tab)?.location;
+}
+
 /**
- * The folder changes from `before` to `after`: every tab present in both whose folder differs.
+ * The folder changes from `before` to `after`: every tab present in both that lists
+ * another folder; a tab that lists none makes no change.
  * Opening, closing, switching and moving tabs change no tab's folder, so they make none.
  */
 export function folderChanges(
@@ -32,9 +37,10 @@ export function folderChanges(
   const changes: FolderNavigation[] = [];
   for (const panel of after.panels) {
     for (const tab of panel.tabs) {
-      const previousTab = findTab(before, tab.id);
-      if (previousTab !== undefined && !sameLocation(folderOf(previousTab), folderOf(tab))) {
-        changes.push({ loadId, tabId: tab.id, from: folderOf(previousTab), to: folderOf(tab) });
+      const from = shownFolder(findTab(before, tab.id));
+      const to = shownFolder(tab);
+      if (from !== undefined && to !== undefined && !sameLocation(from, to)) {
+        changes.push({ loadId, tabId: tab.id, from, to });
       }
     }
   }
@@ -76,9 +82,9 @@ function moveTab(
   leaving: TabLocation,
   { newTabId, tabDefaults }: { readonly newTabId: () => string; readonly tabDefaults: TabDefaults },
 ): readonly WorkspaceAction[] {
-  if (sameLocation(folderOf(tab), target)) return [];
-  const cursor = cursorFor(leaving, target);
   const folder = folderData(tab);
+  if (folder !== undefined && sameLocation(folder.location, target)) return [];
+  const cursor = cursorFor(leaving, target);
   if (tab.locked || folder === undefined) {
     const defaults = folder === undefined ? tabDefaults : viewOptions(folder);
     return [{ type: "openTab", panel, id: newTabId(), location: target, defaults, cursor }];
