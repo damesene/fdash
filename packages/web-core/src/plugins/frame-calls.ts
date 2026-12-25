@@ -4,6 +4,12 @@ import type { ErrorBody, VfsPathDto, ViewState } from "@fdash-app/contracts";
 export type FrameCallResult =
   { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: ErrorBody };
 
+/** Why a page's call opened no tab; the user was told as well. */
+export const PANEL_FULL: ErrorBody = {
+  code: "CONFLICT",
+  message: "The panel holds the most tabs it may: close one first",
+};
+
 /** What the frame's calls do (brief 8.7); each is reached only after its params were validated. */
 export interface FrameCalls {
   listDirectory(path: VfsPathDto, cursor: string | undefined): Promise<FrameCallResult>;

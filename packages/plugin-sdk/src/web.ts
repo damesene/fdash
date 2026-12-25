@@ -40,6 +40,7 @@ export {
   type FrameFile,
   type FramePage,
   type FrameRendition,
+  type HandedFile,
 } from "./frame-page.ts";
 export type { FrameDragEvent, FrameKeyEvent, FrameMessageEvent, FrameWindow } from "./frame-window.ts";
 export { PLUGIN_API_VERSION } from "./version.ts";

@@ -8,13 +8,16 @@ import {
   frameRendition,
 } from "@fdash-app/web-core";
 
-/** Runs a plugin command on a file or on nothing, like the file menu does (the shell adds what it knows). */
-type RunOnFile = (pluginId: string, commandId: string, file: VfsPathDto | undefined) => void;
+/**
+ * Runs a plugin command on a file or on nothing, like the file menu does (the shell adds what it knows). As
+ * `openFolder`, it answers why it could not, `null` when it did.
+ */
+type RunOnFile = (pluginId: string, commandId: string, file: VfsPathDto | undefined) => ErrorBody | null;
 
 /** What a page asks of the shell around it; it needs folders, dialogs and jobs. */
 export interface FrameShellCalls {
   readonly runOnFile: RunOnFile;
-  readonly openFolder: (path: VfsPathDto) => void;
+  readonly openFolder: (path: VfsPathDto) => ErrorBody | null;
 }
 
 export interface FrameCallDeps {
@@ -49,10 +52,10 @@ function answer<T>(result: ClientResult<T>): FrameCallResult {
  */
 export function frameCalls(deps: FrameCallDeps): FrameCalls {
   const { client, pluginId, shell } = deps;
-  const inShell = (act: (shell: FrameShellCalls) => void): FrameCallResult => {
+  const inShell = (act: (shell: FrameShellCalls) => ErrorBody | null): FrameCallResult => {
     if ("refusal" in shell) return { ok: false, error: { code: "UNSUPPORTED", message: shell.refusal } };
-    act(shell);
-    return { ok: true, value: null };
+    const refused = act(shell);
+    return refused === null ? { ok: true, value: null } : { ok: false, error: refused };
   };
   return {
     listDirectory: async (path, cursor) =>

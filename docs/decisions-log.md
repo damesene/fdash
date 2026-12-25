@@ -966,3 +966,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: A copy of a page's tab starts without the page's state. Reason: the state may name work that only one page may write to.
 - 2026-12-25: `sidePanels` is removed from the manifest. Reason: nothing ever showed one, and the SDK is not public yet.
 - 2026-12-25: Files dropped on a plugin's page are only named to it, whatever the pointer and Shift, and files from the computer are refused there. Reason: the page works on files of fdash through tasks, and a file from the computer has no path yet.
+- 2026-12-25: `openPath` and `invokeCommand` of a page answer `CONFLICT` when they need a new tab and the panel is full, and the user gets the usual message. Reason: a page must not go on as if the folder were shown; no new error code for it.

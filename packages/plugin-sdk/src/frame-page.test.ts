@@ -273,7 +273,7 @@ describe("connect", () => {
     page.fromParent({ ...INIT, slot: "tab", file: undefined, files: [] });
     const connected = await connecting;
     const drop = (displayName: string) =>
-      page.fromParent({ type: "files.dropped", files: [{ path: PATH, displayName }] });
+      page.fromParent({ type: "files.dropped", files: [{ path: PATH, displayName, kind: "file" }] });
     drop("a.txt");
     drop("b.txt");
     const seen: string[][] = [];
@@ -422,12 +422,20 @@ describe("connect", () => {
     });
 
     it("gives a page in a tab its files and saves its state without a file", async () => {
-      const files = [{ path: PATH, displayName: "a.txt" }];
+      const files = [{ path: PATH, displayName: "a", kind: "directory" }];
       const { page, frame } = await connected({ slot: "tab", file: undefined, files });
       expect([frame.slot, frame.file, frame.files]).toEqual(["tab", undefined, files]);
       frame.saveState({ session: 1 });
       expect(saved(page)).toEqual([{ state: { session: 1 } }]);
       expect((await connected()).frame.files).toBeUndefined();
+    });
+
+    it("saves the state of a page in a tab without a file whatever file it says it shows", async () => {
+      const { page, frame } = await connected({ slot: "tab", file: undefined, files: [] });
+      void frame.showing(PATH);
+      frame.saveState({ session: 1 });
+      page.gone("pagehide");
+      expect(saved(page)).toEqual([{ state: { session: 1 } }]);
     });
 
     it("gives the page what it saved, and saves nothing fdash has already", async () => {

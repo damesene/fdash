@@ -4,7 +4,7 @@
  */
 import type { VfsPathDto } from "@fdash-app/contracts";
 import type { ActionItem } from "../commands/file-commands.ts";
-import { isEntryRow, type Row } from "../listing/listing-view.ts";
+import { type EntryRow, isEntryRow, type Row } from "../listing/listing-view.ts";
 import { markedRows } from "../listing/target-rows.ts";
 import { inSelectionMode } from "../listing/touch-interaction.ts";
 import type { FolderData } from "../tab-kinds/folder/index.ts";
@@ -41,7 +41,7 @@ export interface DragPayload {
   readonly single: EntryNameDto | null;
 }
 
-function pressedRow(folder: FolderData, rows: readonly Row[], index: number | null): Row | null {
+function pressedRow(folder: FolderData, rows: readonly Row[], index: number | null): EntryRow | null {
   if (index === null || folder.location === null) return null;
   const row = rows[index];
   // Roots and the parent row are not dragged.
@@ -77,10 +77,10 @@ export function dragPayload(
   const from = folder.location;
   if (row === null || from === null) return null;
   const inSelection = isSelected(folder, row.name);
-  const chosen = inSelection ? markedRows(folder, rows) : [row];
+  const chosen = inSelection ? markedRows(folder, rows).filter(isEntryRow) : [row];
   return {
     from,
-    items: chosen.map((item) => ({ path: item.path, displayName: item.displayName })),
+    items: chosen.map((item) => ({ path: item.path, displayName: item.displayName, kind: item.kind })),
     single: inSelection ? null : row.name,
   };
 }

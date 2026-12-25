@@ -2,6 +2,7 @@ import { folderData, viewOptions } from "../tab-kinds/folder/index.ts";
 import {
   activeTab,
   archiveHolder,
+  canOpenTab,
   type EntryNameDto,
   listedFolder,
   type PanelIndex,
@@ -14,19 +15,23 @@ import type { BrowseContext } from "./browse-context.ts";
  * locked or lists no folder (a tab of another kind stays what it is); the panel becomes the active one. Every navigation (keys, breadcrumbs, a typed path) goes
  * through here, so locks behave the same everywhere. `freshTrail` drops the deeper folders of the
  * breadcrumb trail when the folder changes (a typed path or a loaded address, owner decision
- * 2026-12-21).
+ * 2026-12-21). A new tab a full panel cannot take is said to the user, and the answer is false.
  */
 export function navigateIn(
-  context: Pick<BrowseContext, "workspace" | "dispatch" | "newTabId" | "tabDefaults">,
+  context: Pick<BrowseContext, "workspace" | "dispatch" | "newTabId" | "tabDefaults" | "noteTabMove">,
   panel: PanelIndex,
   location: TabLocation,
   cursor: EntryNameDto | null = null,
   options: { readonly freshTrail?: boolean } = {},
-): void {
+): boolean {
   const tab = activeTab(context.workspace, panel);
   context.dispatch({ type: "focusPanel", panel });
   const folder = folderData(tab);
   if (tab.locked || folder === undefined) {
+    if (!canOpenTab(context.workspace, panel)) {
+      context.noteTabMove?.({ kind: "full", panel });
+      return false;
+    }
     context.dispatch({
       type: "openTab",
       panel,
@@ -35,7 +40,7 @@ export function navigateIn(
       defaults: folder === undefined ? context.tabDefaults : viewOptions(folder),
       cursor,
     });
-    return;
+    return true;
   }
   context.dispatch({
     type: "navigate",
@@ -43,6 +48,7 @@ export function navigateIn(
     cursor,
     ...(options.freshTrail === true ? { freshTrail: true } : {}),
   });
+  return true;
 }
 
 /** Shows `location` in the active panel ({@link navigateIn}). */

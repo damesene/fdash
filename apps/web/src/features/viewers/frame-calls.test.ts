@@ -13,7 +13,7 @@ function calls(fileHints: CoreClient["fileHints"]) {
     client,
     pluginId: "image-viewer",
     file: () => PATH,
-    shell: { runOnFile: () => undefined, openFolder: () => undefined },
+    shell: { runOnFile: () => null, openFolder: () => null },
     showMessage: () => undefined,
     showing: () => undefined,
     saveState: () => undefined,
@@ -35,6 +35,23 @@ describe("frameCalls in a window of its own", () => {
     expect(await refused.invokeCommand("text-viewer.count")).toEqual(refusal);
     expect(await refused.openPath(PATH)).toEqual(refusal);
     expect(await refused.showMessage("info", "Still here")).toEqual({ ok: true, value: null });
+  });
+});
+
+describe("frameCalls the shell could not do", () => {
+  it("are refused with the shell's reason", async () => {
+    const error = { code: "CONFLICT", message: "Full" } as const;
+    const full = frameCalls({
+      client: {} as CoreClient,
+      pluginId: "organizer",
+      file: () => undefined,
+      shell: { runOnFile: () => error, openFolder: () => error },
+      showMessage: () => undefined,
+      showing: () => undefined,
+      saveState: () => undefined,
+    });
+    expect(await full.openPath(PATH)).toEqual({ ok: false, error });
+    expect(await full.invokeCommand("organizer.open")).toEqual({ ok: false, error });
   });
 });
 

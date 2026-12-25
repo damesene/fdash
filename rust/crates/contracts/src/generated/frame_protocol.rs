@@ -230,7 +230,7 @@ pub struct HostToFrameInit {
     pub locale: WireText,
     pub app_keys: Vec<manifest_contributions::KeyChord>,
     pub file: Option<FrameFile>,
-    pub files: Option<Vec<FrameFile>>,
+    pub files: Option<Vec<HostToFrameInitFilesItem>>,
     pub state: Option<view_state::ViewState>,
     pub detached: bool,
     pub file_url: Option<HostToFrameInitFileUrl>,
@@ -264,7 +264,7 @@ pub static HOST_TO_FRAME_INIT_SCHEMA: Schema = Schema::Object { others: OtherFie
     Field { name: "locale", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 2, message: None })] } },
     Field { name: "appKeys", required: true, schema: &Schema::List { item: &manifest_contributions::KEY_CHORD_SCHEMA, checks: &[] } },
     Field { name: "file", required: false, schema: &FRAME_FILE_SCHEMA },
-    Field { name: "files", required: false, schema: &Schema::List { item: &FRAME_FILE_SCHEMA, checks: &[] } },
+    Field { name: "files", required: false, schema: &Schema::List { item: &HOST_TO_FRAME_INIT_FILES_ITEM_SCHEMA, checks: &[] } },
     Field { name: "state", required: false, schema: &view_state::VIEW_STATE_SCHEMA },
     Field { name: "detached", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "fileUrl", required: false, schema: &HOST_TO_FRAME_INIT_FILE_URL_SCHEMA },
@@ -279,6 +279,41 @@ HostToFrameInitSlot = HOST_TO_FRAME_INIT_SLOT_SCHEMA {
 });
 
 pub static HOST_TO_FRAME_INIT_SLOT_SCHEMA: Schema = Schema::Values(&[Literal::Text("viewer"), Literal::Text("tab")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostToFrameInitFilesItem {
+    pub path: common::VfsPathDto,
+    pub display_name: WireText,
+    pub size: Option<u64>,
+    pub mime_type: Option<WireText>,
+    pub kind: HostToFrameInitFilesItemKind,
+}
+
+wire_object!(HostToFrameInitFilesItem = HOST_TO_FRAME_INIT_FILES_ITEM_SCHEMA, [], {
+    required path "path",
+    required display_name "displayName",
+    optional size "size",
+    optional mime_type "mimeType",
+    required kind "kind",
+});
+
+pub static HOST_TO_FRAME_INIT_FILES_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "path", required: true, schema: &common::VFS_PATH_SCHEMA },
+    Field { name: "displayName", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "size", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "mimeType", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "kind", required: true, schema: &HOST_TO_FRAME_INIT_FILES_ITEM_KIND_SCHEMA },
+] };
+
+wire_values!(
+HostToFrameInitFilesItemKind = HOST_TO_FRAME_INIT_FILES_ITEM_KIND_SCHEMA {
+    File = "file",
+    Directory = "directory",
+    Symlink = "symlink",
+    Other = "other",
+});
+
+pub static HOST_TO_FRAME_INIT_FILES_ITEM_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostToFrameInitFileUrl {
@@ -346,7 +381,7 @@ pub static HOST_TO_FRAME_FILE_SHOW_SCHEMA: Schema = Schema::Object { others: Oth
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostToFrameFilesDropped {
-    pub files: Vec<FrameFile>,
+    pub files: Vec<HostToFrameFilesDroppedFilesItem>,
 }
 
 wire_object!(HostToFrameFilesDropped = HOST_TO_FRAME_FILES_DROPPED_SCHEMA, ["type" = Literal::Text("files.dropped")], {
@@ -355,8 +390,43 @@ wire_object!(HostToFrameFilesDropped = HOST_TO_FRAME_FILES_DROPPED_SCHEMA, ["typ
 
 pub static HOST_TO_FRAME_FILES_DROPPED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("files.dropped")]) },
-    Field { name: "files", required: true, schema: &Schema::List { item: &FRAME_FILE_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
+    Field { name: "files", required: true, schema: &Schema::List { item: &HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
 ] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostToFrameFilesDroppedFilesItem {
+    pub path: common::VfsPathDto,
+    pub display_name: WireText,
+    pub size: Option<u64>,
+    pub mime_type: Option<WireText>,
+    pub kind: HostToFrameFilesDroppedFilesItemKind,
+}
+
+wire_object!(HostToFrameFilesDroppedFilesItem = HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_SCHEMA, [], {
+    required path "path",
+    required display_name "displayName",
+    optional size "size",
+    optional mime_type "mimeType",
+    required kind "kind",
+});
+
+pub static HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "path", required: true, schema: &common::VFS_PATH_SCHEMA },
+    Field { name: "displayName", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "size", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "mimeType", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "kind", required: true, schema: &HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_KIND_SCHEMA },
+] };
+
+wire_values!(
+HostToFrameFilesDroppedFilesItemKind = HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_KIND_SCHEMA {
+    File = "file",
+    Directory = "directory",
+    Symlink = "symlink",
+    Other = "other",
+});
+
+pub static HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostToFrameEvent {

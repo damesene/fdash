@@ -13,9 +13,9 @@ export interface OpenPageContext
 /**
  * Opens a page in a new tab, always a new one, as each has its own files: at the end of the inactive
  * panel, so the list it was opened from stays in view, and in the single layout, which shows one tab,
- * right behind the active one. A panel that is full says so and opens nothing.
+ * right behind the active one. A panel that is full says so, opens nothing and the answer is false.
  */
-export function openPage(context: OpenPageContext, page: Omit<PageData, "opener" | "state">): void {
+export function openPage(context: OpenPageContext, page: Omit<PageData, "opener" | "state">): boolean {
   const { workspace, dispatch } = context;
   const { activePanel, panels } = workspace;
   const opener = activeTab(workspace);
@@ -23,12 +23,13 @@ export function openPage(context: OpenPageContext, page: Omit<PageData, "opener"
   const panel = single ? activePanel : activePanel === 0 ? 1 : 0;
   if (!canOpenTab(workspace, panel)) {
     context.noteTabMove?.({ kind: "full", panel });
-    return;
+    return false;
   }
   const { tabs } = panels[panel];
   const index = single ? tabs.indexOf(opener) + 1 : tabs.length;
   const kind = withPage({ ...page, opener: opener.id, state: null });
   dispatch({ type: "addTab", id: context.newTabId(), kind, slot: { panel, index } });
+  return true;
 }
 
 /** Keeps what the page `pageId` saved with its tab. From its first state on, the files are the page's matter. */

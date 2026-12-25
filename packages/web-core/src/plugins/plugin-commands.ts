@@ -1,22 +1,25 @@
 import {
+  type ErrorBody,
   evaluateWhen,
   type InvokePluginCommandRequestDto,
   type PluginDto,
   parseWhen,
+  type VfsPathDto,
   type WhenExpression,
   type WhenResult,
 } from "@fdash-app/contracts";
 import type { CommandGroup } from "../commands/command-group.ts";
 import type { CommandVariant } from "../commands/command-look.ts";
 import type { Command } from "../commands/command-registry.ts";
-import { actionItems } from "../commands/file-commands.ts";
+import { type ActionItem, actionItems } from "../commands/file-commands.ts";
 import { isPluginCommandId, pluginCommandId } from "../commands/plugin-command-id.ts";
 import { type WhenContextSource, whenLookup } from "../commands/when-context.ts";
 import { DEFAULT_INPUT } from "../layout/layout-policy.ts";
 import type { PluginCommandGroups } from "../modules/core-module.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";
-import { openPage } from "../tab-kinds/index.ts";
-import { activeTab, listedFolder } from "../workspace/workspace-state.ts";
+import { type OpenPageContext, openPage } from "../tab-kinds/index.ts";
+import { activeTab, folderOf, listedFolder } from "../workspace/workspace-state.ts";
+import { PANEL_FULL } from "./frame-calls.ts";
 import { fitsInput } from "./viewers.ts";
 
 /**
@@ -91,25 +94,51 @@ export function pluginCommands(
           holds(when, context),
         run: (context) => {
           const cwd = listedFolder(activeTab(context.workspace));
-          const items = actionItems(context);
-          if (page !== undefined) {
-            if (cwd !== null)
-              openPage(context, { pageId: page.id, title: page.title, folder: cwd, files: items });
-            return;
-          }
-          context.invokePluginCommand?.({
-            pluginId: plugin.id,
-            commandId: command.id,
-            request: {
-              selection: items.map((item) => item.path),
-              ...(cwd === null ? {} : { cwd }),
-              layout: context.layout ?? "dual",
-            },
-          });
+          runPluginCommand(
+            context,
+            plugins,
+            { pluginId: plugin.id, commandId: command.id },
+            actionItems(context),
+            cwd,
+          );
         },
       };
     }),
   );
+}
+
+/**
+ * Runs a plugin's command on `items`, from a menu or from a page of the plugin: opens the page the command
+ * names, else asks the core. Answers why it did not run, `null` when it did; a full panel was then told to the
+ * user. `cwd` is the folder listed, `null` when the active tab lists none.
+ */
+export function runPluginCommand(
+  context: PluginCommandContext & OpenPageContext,
+  plugins: readonly PluginDto[],
+  { pluginId, commandId }: Pick<PluginCall, "pluginId" | "commandId">,
+  items: readonly ActionItem[],
+  cwd: VfsPathDto | null,
+): ErrorBody | null {
+  const plugin = plugins.find((each) => each.id === pluginId);
+  const command = plugin?.commands.find((each) => each.id === commandId);
+  const page = plugin?.pages?.find((each) => each.id === command?.page);
+  if (page === undefined) {
+    context.invokePluginCommand?.({
+      pluginId,
+      commandId,
+      request: {
+        selection: items.map((item) => item.path),
+        ...(cwd === null ? {} : { cwd }),
+        layout: context.layout ?? "dual",
+      },
+    });
+    return null;
+  }
+  const folder = cwd ?? folderOf(activeTab(context.workspace));
+  if (folder === null || !fitsInput(page, context.input ?? DEFAULT_INPUT))
+    return { code: "UNSUPPORTED", message: `The page '${page.title}' cannot be shown here` };
+  const opened = openPage(context, { pageId: page.id, title: page.title, folder, files: items });
+  return opened ? null : PANEL_FULL;
 }
 
 /** Whether a plugin's clause holds; no clause always does. */

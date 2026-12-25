@@ -110,7 +110,9 @@ describe("the frame layer", () => {
     render(view([{ ...pageOf("a"), onFiles }, pageOf("b")], ["a", "b"]));
     act(() => receive[0]?.(READY));
     act(() => receive[1]?.(READY));
-    const files = [{ path: { rootId: "work", segments: ["a.txt"] }, displayName: "a.txt" }];
+    const files = [
+      { path: { rootId: "work", segments: ["a.txt"] }, displayName: "a.txt", kind: "file" as const },
+    ];
     act(() => desk.setDropOver("a", true));
     act(() => desk.setDropOver("b", false));
     expect(desk.getState().dropOver).toBe("a");

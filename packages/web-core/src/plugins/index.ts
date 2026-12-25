@@ -28,13 +28,9 @@ export {
   type FileTypeViewer,
   fileTypesOverview,
 } from "./file-types-overview.ts";
-export type { FrameCallResult, FrameCalls } from "./frame-calls.ts";
-export {
-  type FrameContext,
-  FrameHost,
-  type FrameHostDeps,
-  type FrameStart,
-} from "./frame-host.ts";
+export { type FrameCallResult, type FrameCalls, PANEL_FULL } from "./frame-calls.ts";
+export { FrameHost } from "./frame-host.ts";
+export type { FrameContext, FrameHostDeps, FrameStart } from "./frame-host-deps.ts";
 export { type FrameRenditionAnswer, frameRendition } from "./frame-rendition.ts";
 export { FRAME_THEME_TOKENS } from "./frame-theme-tokens.ts";
 export { mayOpenAsFolder } from "./mount-match.ts";
@@ -64,6 +60,7 @@ export {
   pluginBarCommandIds,
   pluginCommands,
   pluginMenuCommandIds,
+  runPluginCommand,
 } from "./plugin-commands.ts";
 export {
   clearedSecretOf,

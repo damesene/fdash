@@ -1,4 +1,4 @@
-import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
+import { type EntryDto, MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import {
   entryRows,
@@ -391,6 +391,26 @@ describe("browse commands", () => {
     await run("tab.goto1", "root.chooseLeft");
     expect(folderIn(state().panels[0].tabs[0]).location).toEqual(movies);
     expect(activeTab(state())).toMatchObject({ kindData: { location: null, cursor: "media" } });
+  });
+
+  it("says that a full panel takes no new tab for a folder, and answers so", async () => {
+    const { run, state, context } = setup();
+    context().dispatch({ type: "navigate", location: movies });
+    await run("tab.toggleLock");
+    const notes: unknown[] = [];
+    const go = () =>
+      navigateIn({ ...context(), noteTabMove: (note) => void notes.push(note) }, 0, {
+        rootId: "media",
+        segments: [],
+      });
+    while (state().panels[0].tabs.length < MAX_TABS_PER_PANEL) {
+      expect(go()).toBe(true);
+      await run("tab.toggleLock");
+    }
+    expect(notes).toEqual([]);
+    expect(go()).toBe(false);
+    expect(notes).toEqual([{ kind: "full", panel: 0 }]);
+    expect(state().panels[0].tabs).toHaveLength(MAX_TABS_PER_PANEL);
   });
 });
 
