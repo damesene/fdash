@@ -724,7 +724,6 @@ export const EN = {
       attach: "Attach back",
     },
     page: {
-      close: "Close page",
       back: "Back to the list",
     },
     clipboard: {

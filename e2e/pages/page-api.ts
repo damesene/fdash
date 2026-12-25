@@ -119,10 +119,8 @@ export class PageApi {
     await this.#main.click();
   }
 
-  /** The last button of the page's header has the focus, where the page hands it. */
+  /** The last button of the viewer's header has the focus, where the page hands it. */
   async expectFocusLeft(): Promise<void> {
-    await expect(
-      this.#page.getByRole("button", { name: /^(?:Move to a new window|Close page)$/ }),
-    ).toBeFocused();
+    await expect(this.#page.getByRole("button", { name: "Move to a new window", exact: true })).toBeFocused();
   }
 }

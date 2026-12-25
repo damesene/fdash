@@ -95,7 +95,29 @@ export class BoardPage {
     await expect(this.#content.getByLabel("Escapes")).toHaveText(String(count));
   }
 
+  /** The page's name in its header, outside the page; the header has nothing else. */
+  get heading(): Locator {
+    return this.region.getByRole("heading", { name: "Board", exact: true });
+  }
+
+  /** The header has no button: the page is closed with the X of its tab. */
+  async expectNoHeaderButtons(): Promise<void> {
+    await expect(this.heading).toBeVisible();
+    await expect(this.region.getByRole("button")).toHaveCount(0);
+  }
+
+  /** Closes the page with the X of its tab, which only the strip has. */
   async close(): Promise<void> {
-    await this.region.getByRole("button", { name: "Close page", exact: true }).click();
+    await this.#page
+      // Hidden from assistive technology (a tab list holds only tabs, m6-accessibility item 18).
+      .getByRole("button", { name: "Close Board", exact: true, includeHidden: true })
+      .filter({ visible: true })
+      .click();
+  }
+
+  /** In place of the page stands why it cannot be shown. */
+  async expectMissing(): Promise<void> {
+    await expect(this.region).toContainText("This page cannot be shown");
+    await expect(this.page).toHaveCount(0);
   }
 }

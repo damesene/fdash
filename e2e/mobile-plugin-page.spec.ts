@@ -28,4 +28,8 @@ test("the page opens behind the list with the marked file; Back shows the list a
   await app.single.tapTab("Board");
   await board.expectOpen();
   await board.expectStarted(1, 0);
+  await board.expectNoHeaderButtons();
+  await board.close();
+  await board.expectHidden();
+  await app.single.expectFolder("texts");
 });

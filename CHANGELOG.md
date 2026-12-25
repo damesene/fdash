@@ -7,6 +7,10 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ## Unreleased
 
+### Fixed
+
+- The page of a plugin no longer has a second X in its header. Close the page with the X of its tab or with Alt+W.
+
 ## 0.9.0 - 2026-12-25
 
 The first release of fdash, a file manager for your own server that you use from a browser on a computer or a phone.

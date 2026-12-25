@@ -22,8 +22,7 @@ function Harness() {
           form="window"
           active
           title="notes.txt"
-          close={{ label: "Close page", onClose: () => setOpen(false) }}
-          tools={<Button>Open with</Button>}
+          tools={<Button onClick={() => setOpen(false)}>Open with</Button>}
         >
           <p>The page</p>
         </ViewerFrame>
@@ -33,14 +32,15 @@ function Harness() {
 }
 
 describe("ViewerFrame", () => {
-  it("is a region named by its heading, not a dialog, with its tools and Close", () => {
+  it("is a region named by its heading, not a dialog, with its tools and no Close", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: "View" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     const region = screen.getByRole("region", { name: "notes.txt" });
     expect(region.textContent).toContain("The page");
-    expect(within(region).getByRole("button", { name: "Open with" })).toBeTruthy();
-    expect(within(region).getByRole("button", { name: "Close page" })).toBeTruthy();
+    expect(within(region).getAllByRole("button")).toEqual([
+      screen.getByRole("button", { name: "Open with" }),
+    ]);
   });
 
   it("has the title bar's height, insets and drag region in its header, but not on its controls", () => {
@@ -49,10 +49,9 @@ describe("ViewerFrame", () => {
     const classes = (element: Element) => element.getAttribute("class")?.split(/\s+/) ?? [];
     const wanted = `${HEADER_HEIGHT} ${TITLE_BAR_INSETS} ${DRAG_REGION}`.split(" ");
     expect(classes(screen.getByRole("banner"))).toEqual(expect.arrayContaining(wanted));
-    for (const name of ["Open with", "Close page"])
-      expect(classes(screen.getByRole("button", { name }))).toEqual(
-        expect.arrayContaining(NO_DRAG_REGION.split(" ")),
-      );
+    expect(classes(screen.getByRole("button", { name: "Open with" }))).toEqual(
+      expect.arrayContaining(NO_DRAG_REGION.split(" ")),
+    );
   });
 
   it("is an ordinary row in a panel, tinted while the panel is the active one", () => {
@@ -79,9 +78,8 @@ describe("ViewerFrame", () => {
           form="panel"
           active
           title="a"
-          close={{ label: "Close", onClose: () => undefined }}
           onBlur={onBlur}
-          tools={<Button>Tool</Button>}
+          tools={[<Button key="a">First</Button>, <Button key="b">Last</Button>]}
         >
           {null}
         </ViewerFrame>
@@ -89,8 +87,8 @@ describe("ViewerFrame", () => {
       </>,
     );
     const focus = (name: string) => act(() => screen.getByRole("button", { name }).focus());
-    focus("Tool");
-    focus("Close");
+    focus("First");
+    focus("Last");
     expect(onBlur).not.toHaveBeenCalled();
     focus("Elsewhere");
     expect(onBlur).toHaveBeenCalledTimes(1);

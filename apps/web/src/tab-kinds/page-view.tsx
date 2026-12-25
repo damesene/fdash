@@ -31,8 +31,6 @@ export interface PageViewProps extends PageViewPlace {
   readonly name: string;
   /** Commands with a button in the header; those that cannot run are left out. */
   readonly buttons?: readonly string[];
-  /** The header's Close: its command, and its name's key. Without it the X of the tab closes it. */
-  readonly close?: { readonly id: string; readonly label: string };
   /** Why there is no page to show, as its plugin is gone; `undefined` when there is one. */
   readonly missing: string | undefined;
   readonly icon: IconName;
@@ -42,10 +40,10 @@ export interface PageViewProps extends PageViewPlace {
 
 /**
  * A tab with a plugin's page, a viewer's or one of its own: the header and the place of the page, which the
- * frame layer draws there. When the plugin is gone it says so and can still be closed.
+ * frame layer draws there. When the plugin is gone it says so. The header has no Close: the X of the tab closes it.
  */
 export function PageView(props: PageViewProps) {
-  const { tab, form, active, focusToken, onFocus, name, close, icon, takesFiles = false } = props;
+  const { tab, form, active, focusToken, onFocus, name, icon, takesFiles = false } = props;
   const { buttons = [] } = props;
   const { t } = useTranslation();
   const { run, commandOn } = useViewersView();
@@ -97,9 +95,6 @@ export function PageView(props: PageViewProps) {
       form={form}
       active={active}
       title={name}
-      {...(close === undefined
-        ? {}
-        : { close: { label: t(close.label), onClose: () => run(tab.id, close.id) } })}
       headerRef={header}
       {...(onFocus === undefined ? {} : { onFocus })}
       onBlur={() => setLeftPage(false)}

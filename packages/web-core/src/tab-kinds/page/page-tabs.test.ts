@@ -92,7 +92,7 @@ describe("a plugin's page in a tab", () => {
     shell.dispatch({ type: "openTab", panel: 1, id: "d", location: null, defaults, background: true });
     shell.open();
     expect(shell.names()[1]).toEqual(["b", "d", "p1"]);
-    void shell.run("page.close");
+    shell.dispatch({ type: "closeTab", tabId: "p1" });
     expect(shell.state.panels.map((panel) => panel.activeTabId)).toEqual(["a", "b"]);
   });
 
@@ -128,18 +128,13 @@ describe("a plugin's page in a tab", () => {
     expect(shell.notes).toEqual([{ kind: "full", panel: 1 }]);
   });
 
-  it("goes back to the tab it came from and stays; Close closes it unless it is locked", () => {
+  it("goes back to the tab it came from and stays; closing its tab goes there too", () => {
     const shell = app();
     shell.open();
     void shell.run("page.back");
     expect([activeTab(shell.state).id, shell.names()[1]]).toEqual(["a", ["b", "p1"]]);
     shell.dispatch({ type: "activateTab", tabId: "p1" });
-    shell.dispatch({ type: "setLocked", tabId: "p1", locked: true });
-    void shell.run("page.close");
-    expect([activeTab(shell.state).id, shell.names()[1]]).toEqual(["a", ["b", "p1"]]);
-    shell.dispatch({ type: "setLocked", tabId: "p1", locked: false });
-    shell.dispatch({ type: "activateTab", tabId: "p1" });
-    void shell.run("page.close");
+    shell.dispatch({ type: "closeTab", tabId: "p1" });
     expect([activeTab(shell.state).id, shell.names()[1]]).toEqual(["a", ["b"]]);
   });
 

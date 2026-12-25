@@ -7,6 +7,10 @@ features and may break things, which "Breaking changes" then names first; a new 
 
 ## Unreleased
 
+### Fixed
+
+- The page of a plugin no longer has a second X in its header. Close the page with the X of its tab or with Alt+W.
+
 ## 0.1.0 - 2026-12-25
 
 The first release of the desktop app, a preview: fdash on your own computer, without Docker, a server or a login.

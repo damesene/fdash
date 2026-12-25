@@ -44,7 +44,7 @@ Web side:
   the key of View; a locked viewer is only left), `switchViewer` and `followShownFile`. Which tabs are on screen
   says `tabsOnScreen` (web-core `layout/`).
 - The header of a viewer has the buttons of `VIEWER_HEADER_COMMANDS` that can run (`ViewersView.commandOn`): another viewer,
-  a window of its own, back from it. No X: its tab has one (owner decision 2026-12-25). A plugin's own page has one (`page.close`).
+  a window of its own, back from it. No X: its tab has one (owner decision 2026-12-25). The header of a plugin's own page has only its name.
 - Where a viewer or a plugin's page opens is one function, `openBeside` (`tab-kinds/open-beside.ts`; owner decision
   2026-12-25): at the end of the panel opposite the tab it came from, so that stays in view, or right behind it in the
   single layout. A full panel is said and nothing opens. When such a tab goes, its panel shows the tab it covered

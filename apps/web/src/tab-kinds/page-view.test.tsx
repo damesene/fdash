@@ -37,7 +37,6 @@ describe("a page that takes files", () => {
               active
               focusToken={0}
               name="Organizer"
-              close={{ id: "page.close", label: "viewers.close" }}
               missing={undefined}
               icon="plugin"
               takesFiles

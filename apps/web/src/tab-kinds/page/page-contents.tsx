@@ -4,8 +4,6 @@ import { useViewersView } from "../../features/viewers/viewers-context.ts";
 import { PagePlaceholder, PageView, type PageViewPlace } from "../page-view.tsx";
 import { type NeighbourProps, PAGE, type PageProps, type PanelContentProps } from "../tab-content.ts";
 
-const CLOSE = { id: "page.close", label: "commands.page.close" } as const;
-
 function OwnPage(place: Omit<PageViewPlace, "form">) {
   const { t } = useTranslation();
   const { loaded, pageOf } = useViewersView();
@@ -18,7 +16,6 @@ function OwnPage(place: Omit<PageViewPlace, "form">) {
       {...place}
       form="panel"
       name={data.title}
-      close={CLOSE}
       missing={missing}
       icon="plugin"
       takesFiles={page?.takesFiles === true}
