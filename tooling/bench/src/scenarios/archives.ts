@@ -43,14 +43,23 @@ const common = {
  */
 const packedZip = (index: number) => `${index}-${FIXTURES.packedZip}`;
 
-/** What a folder in an archive holds, as the plugin lists it. */
-function listInside(context: BenchContext, archive: string, folder: string) {
+/** All that a folder in an archive holds, as the plugin lists it: page by page, as the web client loads it. */
+async function listInside(context: BenchContext, archive: string, folder: string) {
   const inside: VfsPathDto = {
     rootId: context.roots.a.id,
     mount: { source: vfsPath(context.roots.a, archive), providerId: `${PLUGIN}.zip` },
     segments: [folder],
   };
-  return context.api.timedCall("listDirectory", { query: { path: formatPathText(inside) } });
+  const query = { path: formatPathText(inside) };
+  let all = await context.api.timedCall("listDirectory", { query });
+  while (!all.value.complete && all.value.cursor !== undefined) {
+    const { cursor } = all.value;
+    const page = await context.api.timedCall("listDirectory", { query: { ...query, cursor } });
+    const entries = [...all.value.entries, ...page.value.entries];
+    const [ms, bytes] = [all.ms + page.ms, all.bytes + page.bytes];
+    all = { ...all, value: { ...page.value, entries }, ms, bytes };
+  }
+  return all;
 }
 
 export const archiveScenarios: readonly Scenario[] = [

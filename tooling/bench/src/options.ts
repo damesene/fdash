@@ -70,7 +70,8 @@ const SMOKE_SIZES: Sizes = {
   uploadBytes: 2 * MIB,
   manyJobs: 5,
   photos: 1,
-  zipEntries: 300,
+  // More than one page of a plugin.
+  zipEntries: 1200,
   packFiles: 20,
   packFileBytes: 4096,
 };
