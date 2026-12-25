@@ -8,9 +8,9 @@
  */
 import { MODULE_SETTINGS, USER_SETTINGS_DEFAULTS } from "@fdash-app/contracts";
 import {
-  sameSetting,
   type SettingsTarget,
   type StoredUserSettings,
+  sameSetting,
   type UserSettingsPatch,
 } from "../settings/settings-sets.ts";
 import { DEFAULT_DEVICE_SETTINGS, DEVICE_SETTING_FIELDS, type DeviceSettings } from "./device-settings.ts";

@@ -32,6 +32,7 @@ export {
   needsTouchLayout,
   SINGLE_LAYOUT_BELOW_PX,
 } from "./layout-policy.ts";
+export { settingsToTakeOver } from "./old-device-settings.ts";
 export {
   clampSplit,
   SPLIT_DEFAULT,
@@ -42,4 +43,3 @@ export {
   splitLabel,
 } from "./split.ts";
 export { tabsOnScreen } from "./tabs-on-screen.ts";
-export { settingsToTakeOver } from "./old-device-settings.ts";

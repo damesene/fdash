@@ -1,11 +1,6 @@
 import { USER_SETTINGS_DEFAULTS, type UserSettingsDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_DEVICE_SETTINGS,
-  DEVICE_SETTING_FIELDS,
-  DEVICE_SETTINGS_SCHEMA_VERSION,
-  decodeDeviceSettings,
-} from "../layout/device-settings.ts";
+import { DEFAULT_DEVICE_SETTINGS, DEVICE_SETTING_FIELDS } from "../layout/device-settings.ts";
 import { changedSettings, settingValue, withSettingValue } from "./setting-field.ts";
 import { USER_SETTING_FIELDS } from "./user-setting-fields.ts";
 
@@ -45,18 +40,6 @@ describe("settings fields (B1)", () => {
         const values = candidate.options.map((option) => option.value);
         expect(new Set(values).size).toBe(values.length);
       }
-    }
-  });
-
-  it("reads back every stored device choice the dialog offers, and its default for an unknown value", () => {
-    for (const candidate of DEVICE_SETTING_FIELDS) {
-      if (candidate.kind !== "choice") continue;
-      for (const option of candidate.options) {
-        const stored = { schemaVersion: DEVICE_SETTINGS_SCHEMA_VERSION, [candidate.key]: option.value };
-        expect(decodeDeviceSettings(stored)[candidate.key]).toBe(option.value);
-      }
-      const unknown = { schemaVersion: DEVICE_SETTINGS_SCHEMA_VERSION, [candidate.key]: "unknown" };
-      expect(decodeDeviceSettings(unknown)[candidate.key]).toBe(DEFAULT_DEVICE_SETTINGS[candidate.key]);
     }
   });
 

@@ -22,7 +22,14 @@ export type DensitySetting = UserSettingsDto["density"];
 type LayoutSettings = Readonly<
   Pick<
     UserSettingsDto,
-    "layout" | "input" | "newTabStart" | "density" | "mouseSelection" | "rightButton" | "touchDrop" | "modules"
+    | "layout"
+    | "input"
+    | "newTabStart"
+    | "density"
+    | "mouseSelection"
+    | "rightButton"
+    | "touchDrop"
+    | "modules"
   >
 >;
 

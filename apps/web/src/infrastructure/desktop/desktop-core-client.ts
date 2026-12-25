@@ -15,10 +15,7 @@ import { PortRouteTransport } from "./port-route-transport.ts";
  * the page's own origin, served by the core through the scheme; JSON routes and events go over
  * the channel the preload hands over (`DesktopChannel`), never over localhost HTTP.
  */
-export function desktopCoreClient(
-  bridge: DesktopBridge,
-  device: () => SettingsSet | undefined,
-): CoreClient {
+export function desktopCoreClient(bridge: DesktopBridge, device: () => SettingsSet | undefined): CoreClient {
   const channel = new DesktopChannel();
   window.addEventListener("message", (event) => {
     // Only the preload's own message (posted on this window, from this origin) carries the port.
@@ -36,5 +33,9 @@ export function desktopCoreClient(
       return portEventSocket(channel, `${randomUuid()}-${connections}`);
     },
   });
-  return createHttpCoreClient({ baseUrl: "", transport: new PortRouteTransport(channel, bytes, device), events });
+  return createHttpCoreClient({
+    baseUrl: "",
+    transport: new PortRouteTransport(channel, bytes, device),
+    events,
+  });
 }

@@ -32,7 +32,14 @@ interface Shown {
 }
 
 /** The app in a window with one tab (ADR-0038): empty until the app's window sent the tab, or says that none comes. */
-export function DetachedApp({ client, platform, deviceSettings, settingsCopy, link, i18n }: DetachedAppProps) {
+export function DetachedApp({
+  client,
+  platform,
+  deviceSettings,
+  settingsCopy,
+  link,
+  i18n,
+}: DetachedAppProps) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [notice, setNotice] = useState<{ readonly notice: DetachedNotice } | null>(
     link === undefined ? { notice: "empty" } : null,
