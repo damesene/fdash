@@ -8,11 +8,11 @@ use libwebp_sys::{
     WebPEncodeRGBA, WebPFormatFeature, WebPFree, WebPIterator,
 };
 
-use crate::render::{Fallible, Pixels, QUALITY};
+use crate::render::{Fallible, Pixels, QUALITY, checked};
 use crate::resize::{fit, resized};
 
 /// The first picture, no larger than the resizer needs. An animation's first frame can cover a part of the canvas.
-pub fn decode(input: Vec<u8>, edge: u32) -> Fallible<Pixels> {
+pub fn decode(input: Vec<u8>, size: (u32, u32), edge: u32) -> Fallible<Pixels> {
     let data = WebPData {
         bytes: input.as_ptr(),
         size: input.len(),
@@ -25,6 +25,10 @@ pub fn decode(input: Vec<u8>, edge: u32) -> Fallible<Pixels> {
         }
         let width = WebPDemuxGetI(demux, WebPFormatFeature::WEBP_FF_CANVAS_WIDTH);
         let height = WebPDemuxGetI(demux, WebPFormatFeature::WEBP_FF_CANVAS_HEIGHT);
+        if let Err(error) = checked(size, (width, height)) {
+            WebPDemuxDelete(demux);
+            return Err(error);
+        }
         let mut frame: WebPIterator = std::mem::zeroed();
         let decoded = if WebPDemuxGetFrame(demux, 1, &mut frame) == 0 {
             Err("no picture".into())

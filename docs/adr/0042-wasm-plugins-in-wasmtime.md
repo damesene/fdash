@@ -230,8 +230,15 @@ Besides the decisions above:
 
 - **Pictures.** `zune-jpeg`, `png`, `image-webp` and `fast_image_resize` build for Wasm. No format is lost: JPEG
   (progressive, grey, all orientations), PNG (palette, 1 and 16 bit, alpha, interlaced) and WebP (lossy, lossless,
-  alpha, the first picture of an animation) all came out. **One thing gets worse:** CMYK photos come out with wrong
-  colours, because these crates convert without a colour profile; `moxcms` could fix it (not tried).
+  alpha, the first picture of an animation) all came out. **One thing gets worse:** CMYK photos are
+  converted plainly, without their colour profile: the hues are right, but the colours are more saturated than in print.
+  That stays for 0.9 (2026-12-25); a conversion with the profile, for example with `moxcms` (not tried), is a later option.
+  One without Adobe's marker is refused, because its inks would be read inverted and give a negative.
+- **Pictures made to do harm.** Running out of memory traps, so it is a crash of the plugin for the core, and the third in
+  ten minutes switches off all thumbnails. So every decoder must find the size that the header said and that was checked
+  (`FF 00` before a marker made our reader and `zune-jpeg` see two different pictures), and an edge over 65,535 is refused.
+- **Kept from the JavaScript form:** the EXIF orientation of PNG and WebP counts too. **Better than it:** the size of the
+  original is then the upright one, a cut interlaced PNG is drawn coarsely instead of being refused.
 - **The WebP encoder: Google's libwebp 1.6.0 (owner 2026-12-24).** It is C, compiled into the component
   through the crate `libwebp-sys`. Where nothing had to be resized its files have the size and the dB of today's (one PNG
   with alpha came out 2 % larger); where something had, the resizer makes the difference, not the encoder. The component is 1.22 MB, against 1.56 MB with `zenwebp`; the SIMD

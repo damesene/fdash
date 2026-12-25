@@ -84,6 +84,35 @@ pub fn read(head: &[u8]) -> Option<Header> {
     (header.width > 0 && header.height > 0).then_some(header)
 }
 
+/// The EXIF orientation of a whole PNG or WebP file, whose EXIF data can lie behind the picture.
+pub fn late_orientation(file: &[u8], format: Format) -> Option<u16> {
+    // Where the first chunk begins, where the length and the data are in it, and what is behind the data.
+    let (mut at, name, around) = match format {
+        Format::Jpeg => return None,
+        Format::Png => (8, b"eXIf", 12),
+        Format::Webp => (12, b"EXIF", 8),
+    };
+    loop {
+        let png = format == Format::Png;
+        let (length_at, name_at) = if png { (at, at + 4) } else { (at + 4, at) };
+        let length = if png {
+            be32(file, length_at)
+        } else {
+            le32(file, length_at)
+        }?;
+        let length = usize::try_from(length).ok()?;
+        if part(file, name_at)? == *name {
+            let data = file.get(at + 8..(at + 8).checked_add(length)?)?;
+            // Some programs write the name of JPEG's segment before it.
+            let tiff = data.strip_prefix(b"Exif\0\0").unwrap_or(data);
+            return Some(read_exif(tiff, 0, tiff.len())?.0);
+        }
+        // Chunks of WebP have an even length.
+        let padding = if png { 0 } else { length % 2 };
+        at = at.checked_add(length)?.checked_add(around + padding)?;
+    }
+}
+
 fn jpeg(head: &[u8]) -> Option<Header> {
     let mut at = 2;
     let mut exif = (1, None);

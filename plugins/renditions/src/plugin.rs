@@ -49,13 +49,7 @@ impl Codec for Codecs {
     type Made = Rendered;
 
     async fn render(&self, decode: Decode) -> Result<Rendered, String> {
-        render(
-            decode.input,
-            decode.format,
-            decode.max_edge,
-            decode.orientation,
-        )
-        .map_err(|error| error.to_string())
+        render(decode).map_err(|error| error.to_string())
     }
 }
 

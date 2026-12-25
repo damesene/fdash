@@ -11,6 +11,8 @@ const HEAD_BYTES = 64 * 1024;
 const MAX_INPUT_BYTES = 64 * 1024 * 1024;
 /** Images with more pixels are not decoded: a decoder would need about 1 GB (spike). */
 const MAX_PIXELS = 24_000_000;
+/** The core refuses the size of a larger picture, and asks again each time when it is rendered all the same. */
+const MAX_EDGE = 65_535;
 /** Bytes per `source.read` call. */
 const READ_CHUNK = 4 * 1024 * 1024;
 /** How far an EXIF thumbnail's aspect ratio may differ from the image's (letterboxed ones do). */
@@ -44,7 +46,8 @@ export function renderImage(codecFor: (ctx: CallContext) => Promise<ImageCodec>)
         header,
       );
     }
-    if (overPixelCap(header)) throw pluginError("unsupported", "The image has more than 24 megapixels");
+    if (overPixelCap(header))
+      throw pluginError("unsupported", "The image has more than 24 megapixels or an edge over 65,535");
     const input = await readAll(source, head);
     return finish(
       await codec.render(input, { maxEdge: ask.maxEdge, orientation: header.orientation, embedded: false }),
@@ -55,7 +58,7 @@ export function renderImage(codecFor: (ctx: CallContext) => Promise<ImageCodec>)
 
 /** Whether decoding an image of this size could need more memory than allowed. */
 function overPixelCap(size: { readonly width: number; readonly height: number }): boolean {
-  return size.width * size.height > MAX_PIXELS;
+  return Math.max(size.width, size.height) > MAX_EDGE || size.width * size.height > MAX_PIXELS;
 }
 
 /** EXIF orientations 5 to 8 turn the image a quarter: its upright width is its stored height. */
