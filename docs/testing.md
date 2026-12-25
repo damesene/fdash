@@ -367,7 +367,9 @@ compressed size on some Docker versions), that the licence texts are in the imag
 a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
 worker creates; a zip opened by the built-in archive plugin in its host process), a healthy start with `--user` and no capabilities, the refusal of `PUID=0`, and a
-clean `docker stop` (exit code 0 within 5 s). `deploy/verify.sh` checks the README's deployment
+clean `docker stop` (exit code 0 within 5 s). Before it, the job asks the started image whether its web app is of
+this build (`tooling/release/src/check-served-build.ts`: one of the scripts the page loads carries the commit).
+`deploy/verify.sh` checks the README's deployment
 example end to end (README "Verifying the example"); it needs network access for the Caddy and
 Authelia images and is run by hand, not in CI.
 
