@@ -5,6 +5,7 @@
 *.ico binary
 *.woff2 binary
 *.zip binary
+*.wasm binary
 rust/crates/contracts/src/generated/** linguist-generated
 rust/vectors/** linguist-generated
 rust/crates/adapters/tests/server/node_state.snap linguist-generated

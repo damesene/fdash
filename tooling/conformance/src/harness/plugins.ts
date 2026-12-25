@@ -8,12 +8,15 @@ import {
   type PluginCommandResultDto,
   PluginCommandResultSchema,
   type PluginDto,
+  pluginRuntime,
   type VfsPathDto,
 } from "@fdash-app/contracts";
 import { expect } from "vitest";
 import type { TestedCore } from "./core.ts";
 import { change, inMedia, jobIn, makePlan, submit, succeeded } from "./requests.ts";
 import { REPOSITORY } from "./target.ts";
+
+const { PLUGIN_API_VERSION } = pluginRuntime;
 
 /** The formats of a plugin's server code. */
 export const PLUGIN_RUNTIMES = ["js", "wasm"] as const;
@@ -30,6 +33,10 @@ interface AddedPlugin {
   readonly network?: readonly string[];
   /** Capabilities beyond the first ones. */
   readonly uses?: readonly string[];
+  /** Other code than the current one, relative to the repository. */
+  readonly code?: string;
+  /** The version of the plugin API it was made for; the current one by default. */
+  readonly api?: string;
 }
 
 /**
@@ -40,18 +47,18 @@ export async function addPlugin(
   plugins: string,
   id: string,
   runtime: (typeof PLUGIN_RUNTIMES)[number],
-  { commands = TWIN_COMMANDS, fs = "read", network = [], uses = [] }: AddedPlugin = {},
+  { commands = TWIN_COMMANDS, fs = "read", network = [], uses = [], ...made }: AddedPlugin = {},
 ): Promise<void> {
   const folder = join(plugins, id);
   await mkdir(folder, { recursive: true });
-  const [entry, code] =
+  const [entry, current] =
     runtime === "wasm"
       ? [{ server: "plugin.wasm", runtime }, "tooling/wasm-test-plugin/plugin.wasm"]
       : [{ server: "server.js" }, "tooling/conformance/plugins/tasks/server.js"];
-  await copyFile(join(REPOSITORY, code), join(folder, entry.server));
+  await copyFile(join(REPOSITORY, made.code ?? current), join(folder, entry.server));
   const command = (name: string) => ({ id: `${id}.${name}`, title: name, placements: ["palette"] });
   const manifest = {
-    ...{ id, name: id, version: "1.0.0", api: "^0.6.0", entry },
+    ...{ id, name: id, version: "1.0.0", api: `^${made.api ?? PLUGIN_API_VERSION}`, entry },
     capabilities: { requires: [], uses },
     permissions: { fs, network },
     contributes: { commands: commands.map(command) },

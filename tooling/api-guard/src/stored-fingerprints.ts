@@ -32,15 +32,16 @@ export async function readFingerprints(name: string): Promise<readonly StoredFin
   );
 }
 
-const fingerprintFile = (name: string, version: string) =>
-  `${API_FOLDER}/${name}/${lineOf(version)}/${version}.json`;
+/** The file of a version of an API, relative to the repository. */
+export const versionFile = (name: string, version: string, extension: "json" | "wasm") =>
+  `${API_FOLDER}/${name}/${lineOf(version)}/${version}.${extension}`;
 
 export async function writeFingerprint(name: string, fingerprint: Fingerprint): Promise<string> {
-  const file = fingerprintFile(name, fingerprint.version);
+  const file = versionFile(name, fingerprint.version, "json");
   await mkdir(dirname(join(REPOSITORY_ROOT, file)), { recursive: true });
   await writeFile(join(REPOSITORY_ROOT, file), `${JSON.stringify(fingerprint, null, 2)}\n`);
   return file;
 }
 
 export const deleteFingerprint = (name: string, version: string) =>
-  rm(join(REPOSITORY_ROOT, fingerprintFile(name, version)));
+  rm(join(REPOSITORY_ROOT, versionFile(name, version, "json")));

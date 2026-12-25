@@ -10,8 +10,8 @@ The Rust twin of the JavaScript plugin `tasks` of the conformance suite
 `folders`, `plan`, `ask`, `kv`, `log`, `functions` (every function fdash offers), `crash`, `hang`, `hog`, `escape` and `foreign` (paths outside of the roots).
 
 `plugin.wasm` is committed because CI has neither the wasm target nor `wasm-tools`. Rebuild it after
-changing `src/lib.rs` or the WIT (the loader refuses a component of another package version, so the
-tests fail until then):
+changing `src/lib.rs` or the WIT (a test of `tooling/api-guard` fails while it is built for another version of the
+API). `pnpm api:update --release` keeps a copy for each released version (docs/testing.md "Fingerprints of the APIs"):
 
 ```sh
 rustup target add wasm32-unknown-unknown   # once
