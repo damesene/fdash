@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { lastReleases, lostFingerprintProblems } from "./lost-fingerprints.ts";
 import { renderReleaseNotes } from "./release-notes.ts";
 import {
   parseReleaseTag,
@@ -11,8 +12,10 @@ import {
 } from "./release-tag.ts";
 import {
   listCommits,
+  listEarlierTags,
   listTags,
   readApiVersion,
+  readFingerprintMarks,
   readFingerprintRelease,
   readPackageVersion,
   readPluginApiVersion,
@@ -20,12 +23,23 @@ import {
 import { entryProblems, executableProblems, megabytes, shapeProblems, stagedShape } from "./staged-shape.ts";
 import { stagedTreeProblems } from "./staged-tree.ts";
 
+/** What the last releases marked as released and is not there any more. */
+async function lostFingerprints(tag: string): Promise<string | undefined> {
+  const releases = lastReleases((await listEarlierTags()).filter((earlier) => earlier !== tag));
+  const now = await readFingerprintMarks("HEAD");
+  const problems: string[] = [];
+  for (const release of releases)
+    problems.push(...lostFingerprintProblems(release, await readFingerprintMarks(release), now));
+  return problems.length === 0 ? undefined : problems.join("\n");
+}
+
 /**
  * Release tooling for `.github/workflows/release.yml` (docs/releasing.md). Plain Node with no
  * dependencies, so the workflow runs it without installing the workspace:
  *
  * - `check-tag <tag>`: fails unless `<tag>` is `v<version>` of the root `package.json` or
- *   `desktop-v<version>` of `apps/desktop/package.json`, and the versions of both APIs are marked as released;
+ *   `desktop-v<version>` of `apps/desktop/package.json`, the versions of both APIs are marked as released, and the
+ *   fingerprints that the last releases marked are still there (as far as the clone has their tags);
  * - `notes <tag> --image <name> ... [--to <revision>]`: prints the draft release notes for `<tag>`
  *   to stdout; `--to HEAD` previews them before the tag exists;
  * - `check-stage <folder> --core-version <version>`: fails unless a staged runtime tree holds the
@@ -80,7 +94,8 @@ if (command === "check-stage") {
     unmarkedApiProblem(tag, {
       "plugin API": await readFingerprintRelease("plugin", await readPluginApiVersion()),
       "HTTP API": await readFingerprintRelease("http", await readApiVersion()),
-    });
+    }) ??
+    (await lostFingerprints(tag));
   if (problem !== undefined) {
     console.error(problem);
     process.exit(1);

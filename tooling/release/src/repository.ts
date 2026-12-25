@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import type { FingerprintMarks } from "./lost-fingerprints.ts";
 import type { Commit } from "./release-notes.ts";
 
 /** The repository root, from this file's location (`tooling/release/src`). */
@@ -46,6 +47,27 @@ export async function readPluginApiVersion(root = REPOSITORY_ROOT): Promise<stri
   return version;
 }
 
+/** Holds the fingerprints of the APIs (ADR-0048): `<api>/<line>/<version>.json`. */
+const FINGERPRINTS = "packages/contracts/api";
+
+function releasedIn(file: string, text: string): string | null {
+  const parsed: unknown = JSON.parse(text);
+  if (typeof parsed !== "object" || parsed === null || !("released" in parsed))
+    throw new Error(`${file} does not say whether it is released`);
+  return typeof parsed.released === "string" ? parsed.released : null;
+}
+
+/** The fingerprints as they are at a tag or commit; none at one from before them. */
+export async function readFingerprintMarks(at: string, root = REPOSITORY_ROOT): Promise<FingerprintMarks> {
+  const listed = await git(["ls-tree", "-r", "--name-only", at, "--", FINGERPRINTS], root);
+  const files = listed.split("\n").filter((file) => /\/\d+\.\d+\.\d+\.json$/.test(file));
+  const marks = files.map(async (file) => [
+    file,
+    releasedIn(file, await git(["show", `${at}:${file}`], root)),
+  ]);
+  return Object.fromEntries(await Promise.all(marks)) as FingerprintMarks;
+}
+
 /** The release that the committed fingerprint of an API's version names (ADR-0048); `null` while none has it. */
 export async function readFingerprintRelease(
   api: "plugin" | "http",
@@ -54,16 +76,18 @@ export async function readFingerprintRelease(
 ): Promise<string | null> {
   const [major, minor] = version.split(".");
   const line = major === "0" ? `0.${minor ?? ""}` : (major ?? "");
-  const file = `packages/contracts/api/${api}/${line}/${version}.json`;
-  const parsed: unknown = JSON.parse(await readFile(join(root, file), "utf8"));
-  if (typeof parsed !== "object" || parsed === null || !("released" in parsed))
-    throw new Error(`${file} does not say whether it is released`);
-  return typeof parsed.released === "string" ? parsed.released : null;
+  const file = `${FINGERPRINTS}/${api}/${line}/${version}.json`;
+  return releasedIn(file, await readFile(join(root, file), "utf8"));
 }
 
 async function git(args: readonly string[], root: string): Promise<string> {
   const { stdout } = await run("git", [...args], { cwd: root, maxBuffer: 64 * 1024 * 1024 });
   return stdout;
+}
+
+/** The tags of the commits that the current one is made on, its own among them. */
+export async function listEarlierTags(root = REPOSITORY_ROOT): Promise<string[]> {
+  return (await git(["tag", "--merged", "HEAD"], root)).split("\n").filter((tag) => tag !== "");
 }
 
 export async function listTags(root = REPOSITORY_ROOT): Promise<string[]> {
