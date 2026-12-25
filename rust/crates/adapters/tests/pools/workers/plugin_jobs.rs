@@ -153,6 +153,7 @@ async fn a_task_gets_its_readable_roots_and_its_sandbox() {
         r#""task":{"pluginId":"acme","taskName":"scan","input":{"deep":true}}"#,
         r#""plugin":{"id":"acme","version":"1.0.0","directory":"/plugins/acme","serverEntry":"server.js"}"#,
         r#""roots":[{"id":"media","capabilities":{"writable":false"#,
+        r#""writableRoots":["media"]"#,
         r#""network":["example.com"]"#,
     ];
     assert_parts(&start, own.into_iter().chain(SANDBOX));

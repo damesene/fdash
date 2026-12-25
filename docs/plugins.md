@@ -449,6 +449,12 @@ async function count(input: JsonValue, t: TaskContext) {
 }
 ```
 
+`t.files.stat` of a folder says in `writable` whether fdash may change what is in it: `false` in a
+root that is read-only, where every plan would fail. Ask it before long work whose plan writes there.
+It is about fdash's configuration, not about the rights of the operating system, which may still
+refuse a step. Files, listings and the files of an operation do not have it. The harness option
+`readOnlyRoot` makes the fake root read-only.
+
 `t.files` (`stat`, `list`, `read`) reads only what `permissions.fs: "read"` allows, read-only.
 `t.progress` moves the job's bar and numbers; its text `current` is accepted but not shown yet.
 A report is a table: `columns` (`id`, `title`, `kind`: `text`, `number`, `date`, `badge`) and

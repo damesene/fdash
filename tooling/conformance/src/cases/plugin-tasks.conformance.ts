@@ -9,6 +9,7 @@ import { change, inMedia, jobIn, refusal } from "../harness/requests.ts";
 describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (runtime) => {
   const core = useTestedCore({
     plugins: true,
+    roots: [{ id: "media" }, { id: "films", readOnly: true }],
     prepare: ({ plugins }) => addPlugin(plugins, "twin", runtime, { uses: ["frame.tasks"] }),
   });
   const startByCommand = async (task: string, ...files: string[]) =>
@@ -83,6 +84,21 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
     expect((await reportOf(core(), id)).rows).toEqual([{ name: "a.txt", size: 5 }]);
     // One that a command started is not.
     expect((await startByCommand("sizes", "a.txt")).task).not.toHaveProperty("quiet");
+  });
+
+  it("learns which folders can be changed", async () => {
+    const at = (rootId: string, ...names: string[]) => ({
+      rootId,
+      mounts: [],
+      segments: names.map((val) => ({ tag: "text", val })),
+    });
+    const start = { input: { selection: [at("media"), at("films"), at("media", "a.txt")] } };
+    const key = { "idempotency-key": `folders-${runtime}` };
+    const started = await change(core(), "POST", "/plugins/twin/tasks/folders", start, key);
+    const { id } = JobSchema.parse(await started.json());
+    expect((await jobIn(core(), id, "succeeded", "failed")).status).toBe("succeeded");
+    const { rows } = await reportOf(core(), id);
+    expect(rows).toEqual([{ writable: true }, { writable: false }, { writable: null }]);
   });
 
   it("that crashes fails alone", async () => {

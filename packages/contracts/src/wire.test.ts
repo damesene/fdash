@@ -294,6 +294,7 @@ describe("worker IPC protocol", () => {
         task: { pluginId: "p", taskName: "t", input: {} },
         plugin: { id: "p", version: "1.0.0", directory: "/plugins/p", serverEntry: "dist/server.js" },
         caller: { userId: "owner", displayName: "Owner" },
+        writableRoots: ["media"],
         roots: [
           {
             id: "media",
