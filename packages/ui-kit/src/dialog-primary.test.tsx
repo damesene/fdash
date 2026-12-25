@@ -133,6 +133,17 @@ describe.each([
       expect(onPrimary).toHaveBeenCalledTimes(2);
     });
 
+    it("takes an Enter that follows another key at once, however short the time since the last Enter", () => {
+      const onPrimary = vi.fn();
+      const { rerender } = render(app(null));
+      const list = screen.getByRole("textbox", { name: "List" });
+      press(list, 5000, true);
+      press(list, 50, false, "F8");
+      rerender(app(<Confirm onPrimary={onPrimary} />));
+      press(screen.getByRole("dialog", { name: "Delete" }), 50, true);
+      expect(onPrimary).toHaveBeenCalledTimes(1);
+    });
+
     it("stops listening when the app goes away", () => {
       const { container, unmount } = render(app(null));
       const removed = vi.spyOn(container.ownerDocument, "removeEventListener");

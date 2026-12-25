@@ -25,7 +25,12 @@ export function useHeldEnterWatch(document: Document | undefined): IsHeldEnter {
     if (document === undefined) return undefined;
     let last = Number.NEGATIVE_INFINITY;
     const watch = (event: KeyboardEvent) => {
-      if (event.key !== "Enter") return;
+      if (event.key !== "Enter") {
+        // Another key ends the repeats of a held one, so the next Enter is a new press.
+        held.current = false;
+        last = Number.NEGATIVE_INFINITY;
+        return;
+      }
       held.current = event.repeat && event.timeStamp - last <= HELD_KEY_GAP_MS;
       last = event.timeStamp;
     };
