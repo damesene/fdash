@@ -96,8 +96,15 @@ export default {
             return;
           }
           const archive = JSON.parse(await readText(await host.files.read(call.id, inputs[0])));
-          for (const [name, content] of Object.entries(archive))
-            await writeFile(call, { ...output, segments: [...output.segments, text(name)] }, content);
+          const within = (name) => ({
+            ...output,
+            segments: [...output.segments, ...name.split("/").map(text)],
+          });
+          for (const [name, content] of Object.entries(archive)) {
+            // A name that ends so is a folder.
+            if (name.endsWith("/")) await host.outputs.mkdir(call.id, within(name.slice(0, -1)));
+            else await writeFile(call, within(name), content);
+          }
         },
       },
     };

@@ -8,6 +8,7 @@
   "dependencies": {
     "@fdash-app/bench": "workspace:*",
     "@fdash-app/contracts": "workspace:*",
-    "@fdash-app/dev": "workspace:*"
+    "@fdash-app/dev": "workspace:*",
+    "@fdash-app/wit-codegen": "workspace:*"
   }
 }

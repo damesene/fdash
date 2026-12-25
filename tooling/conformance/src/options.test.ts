@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOptions } from "./options.ts";
+import { isComplete, parseOptions } from "./options.ts";
 
 describe("conformance options", () => {
   it("runs the build of the repository unless told otherwise", () => {
@@ -28,6 +28,20 @@ describe("conformance options", () => {
   it("passes the rest to Vitest", () => {
     expect(parseOptions(["--faults", "health"]).vitestArgs).toEqual(["health"]);
     expect(parseOptions(["--", "-t", "version"]).vitestArgs).toEqual(["-t", "version"]);
+  });
+
+  it("asks for every part of the API only of a run of every case", () => {
+    const complete = (...argv: string[]) => isComplete(parseOptions(argv));
+    expect([complete(), complete("--without-template"), complete("--node", "node")]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect([complete("health"), complete("--", "-t", "version"), complete("--faults")]).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   it("refuses an option it does not know", () => {

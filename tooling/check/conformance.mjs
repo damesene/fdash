@@ -9,16 +9,21 @@ const INPUTS = [
   ...["rust", "apps/plugin-host", "packages/contracts", "packages/fdash-plugin-sdk", "packages/plugin-sdk"],
   ...["plugins", "pnpm-lock.yaml", "vitest.config.ts", "vitest.conformance.config.ts"],
   ...["tooling/bench/src", "tooling/check", "tooling/conformance", "tooling/dev", "tooling/docker"],
-  ...["tooling/release/src", "tooling/rust", "tooling/rust-plugins", "tooling/wasm-test-plugin"],
+  ...[
+    "tooling/release/src",
+    "tooling/rust",
+    "tooling/rust-plugins",
+    "tooling/wasm-test-plugin",
+    "tooling/wit-codegen",
+  ],
 ];
 const CLI = "tooling/conformance/src/cli.ts";
-const WITHOUT_TEMPLATE = ["--", "--exclude", "**/plugin-package.conformance.ts"];
 
 process.exitCode = await unlessPassed({
   name: "conformance",
   paths: INPUTS,
   run: () => {
-    const args = ["--conditions=@fdash-app/source", CLI, ...WITHOUT_TEMPLATE];
+    const args = ["--conditions=@fdash-app/source", CLI, "--without-template"];
     return spawnSync(process.execPath, args, { stdio: "inherit" }).status ?? 1;
   },
 });

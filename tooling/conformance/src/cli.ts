@@ -1,11 +1,17 @@
 import { spawnSync } from "node:child_process";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { buildDebug } from "../../rust/cargo.mjs";
+import { apiParts } from "./api-coverage/api-parts.ts";
+import { recording } from "./api-coverage/record.ts";
+import { coverageProblems, EXCEPTIONS } from "./api-coverage/uncovered.ts";
 import { BUILT_VARIABLE, builtinPlugins } from "./harness/builtin-plugin.ts";
 import { REPOSITORY, TARGET_VARIABLE } from "./harness/target.ts";
-import { type ConformanceOptions, parseOptions, USAGE } from "./options.ts";
+import { type ConformanceOptions, isComplete, parseOptions, USAGE } from "./options.ts";
 import { FAULT_BUILD } from "./rust-executables.ts";
 
+/** Makes and installs a plugin from the template, which takes long. */
+const TEMPLATE_CASE = "**/plugin-package.conformance.ts";
 /** Says what it builds, and what to install where something is missing. Built plugins take it a moment. */
 const BUILD_PLUGINS = "tooling/rust-plugins/build-plugins.mjs";
 
@@ -22,7 +28,7 @@ async function main(argv: readonly string[]): Promise<number> {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n${USAGE}\n`);
     return 64;
   }
-  const { target, faults, vitestArgs } = options;
+  const { target, faults, vitestArgs, withoutTemplate } = options;
   if (target.executable === undefined) {
     if (!(await buildDebug(REPOSITORY))) return 1;
     // The executable with faults is only ever a worker.
@@ -33,6 +39,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   const vitest = join(REPOSITORY, "node_modules", "vitest", "vitest.mjs");
   const args = ["--config", join(REPOSITORY, "vitest.conformance.config.ts"), ...vitestArgs];
+  if (withoutTemplate) args.push("--exclude", TEMPLATE_CASE);
   const env = {
     ...process.env,
     [TARGET_VARIABLE]: JSON.stringify(target),
@@ -45,7 +52,30 @@ async function main(argv: readonly string[]): Promise<number> {
     const built = run(process.execPath, [BUILD_PLUGINS, ...plugins], process.env);
     if (built !== 0) return built;
   }
-  return run(process.execPath, [vitest, "run", ...args], { ...env, [BUILT_VARIABLE]: plugins.join(" ") });
+  const runCases = (more: NodeJS.ProcessEnv = {}) =>
+    run(process.execPath, [vitest, "run", ...args], { ...env, [BUILT_VARIABLE]: plugins.join(" "), ...more });
+  return isComplete(options) ? runComplete(runCases) : runCases();
+}
+
+/** Every case together must have used every part of the API (docs/testing.md "Every part of the API has a case"). */
+async function runComplete(runCases: (env: NodeJS.ProcessEnv) => number): Promise<number> {
+  const parent = join(REPOSITORY, ".test-tmp");
+  await mkdir(parent, { recursive: true });
+  const { code, used } = await recording(parent, runCases);
+  // A case that failed may be the only one of its part.
+  if (code !== 0) return code;
+  const parts = await apiParts();
+  const problems = coverageProblems(parts, used);
+  if (problems.length === 0) {
+    const excepted = Object.keys(EXCEPTIONS).length;
+    process.stdout.write(
+      `The cases use ${parts.length - excepted} parts of the API, ${excepted} are exceptions\n`,
+    );
+    return 0;
+  }
+  process.stderr.write(`Parts of the API without a case (tooling/conformance/src/api-coverage):\n`);
+  for (const problem of problems) process.stderr.write(`  ${problem}\n`);
+  return 1;
 }
 
 /** What Vitest lists. Where it lists nothing or fails, the run after it says why. */

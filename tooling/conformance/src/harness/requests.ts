@@ -10,6 +10,7 @@ import {
   type VfsPathDto,
 } from "@fdash-app/contracts";
 import { expect } from "vitest";
+import { answered } from "../api-coverage/record.ts";
 import type { TestedCore } from "./core.ts";
 import { until } from "./until.ts";
 
@@ -102,6 +103,7 @@ export function rawRequest(
       answer.on("error", reject);
       answer.on("end", () => {
         const text = Buffer.concat(chunks).toString("utf8");
+        answered(method, target, answer.statusCode ?? 0);
         resolve({ status: answer.statusCode ?? 0, headers: answer.headers, body: text });
       });
     });

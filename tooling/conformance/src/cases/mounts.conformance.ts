@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { DirectoryListingSchema, formatPathText, RootSchema, type VfsPathDto } from "@fdash-app/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
+import { EventClient } from "../harness/events.ts";
 import { carryOut, copyInto, runCommand } from "../harness/plugins.ts";
 import { change, inMedia, refusal } from "../harness/requests.ts";
 
@@ -71,7 +72,14 @@ describe("a file opened as a folder", { timeout: 60_000 }, () => {
 
   it("closes with its plugin and opens again with it", async () => {
     const root = await rootOf("a.arc");
+    const client = await EventClient.welcomed(core());
+    client.send({ type: "mounts.inUse", paths: [root.path] });
     expect((await change(core(), "POST", "/plugins/archive/disable")).status).toBe(200);
+    // The tabs that show it leave it, and the list of plugins is another one.
+    const { payload } = await client.next("mounts.closed");
+    expect(payload).toEqual({ roots: [root.path], reason: "pluginUnavailable" });
+    await client.next("plugins.changed");
+    client.close();
     await refusal(await list(root.path), 404, "NOT_FOUND");
     expect((await change(core(), "POST", "/plugins/archive/enable")).status).toBe(200);
     expect(await namesIn(root.path)).toEqual(["x.txt", "y.txt"]);
@@ -92,6 +100,22 @@ describe("a file opened as a folder", { timeout: 60_000 }, () => {
     await carryOut(core(), pack.plan.id);
     const packed = JSON.parse(await readFile(file("work", "packed.arc"), "utf8")) as unknown;
     expect(packed).toEqual({ "x.txt": "inside x", "y.txt": "why" });
+  });
+
+  it("is unpacked with its folders", async () => {
+    await mkdir(file("tree"));
+    await archive("tree.arc", { "empty/": "", "full/": "", "full/z.txt": "deep" });
+    const { plan } = await runCommand(
+      core(),
+      "plan",
+      "archive.unpack",
+      [inMedia("tree.arc")],
+      inMedia("tree"),
+    );
+    await carryOut(core(), plan.id);
+    expect((await readdir(file("tree"))).sort()).toEqual(["empty", "full"]);
+    expect(await readdir(file("tree", "empty"))).toEqual([]);
+    expect(await readFile(file("tree", "full", "z.txt"), "utf8")).toBe("deep");
   });
 
   it.each([

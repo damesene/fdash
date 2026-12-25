@@ -2,7 +2,8 @@ import { API_PREFIX, API_VERSION, revisionTag } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { TEST_VERSION, useTestedCore } from "../harness/core.ts";
 import { EventClient } from "../harness/events.ts";
-import { change, inMedia, makePlan, rawRequest, refusal, submit } from "../harness/requests.ts";
+import { runCommand } from "../harness/plugins.ts";
+import { change, inMedia, jobIn, makePlan, rawRequest, refusal, submit } from "../harness/requests.ts";
 
 const HELLO = { type: "hello", apiVersion: API_VERSION };
 
@@ -89,5 +90,20 @@ describe("the event stream", () => {
     };
     const answer = await rawRequest(core(), "GET", `${API_PREFIX}/events`, upgrade);
     expect(answer.status).toBe(403);
+  });
+});
+
+describe("the event stream of a job that takes long", () => {
+  const core = useTestedCore({ plugins: true });
+
+  it("tells how far it is", async () => {
+    const client = await EventClient.welcomed(core());
+    const { job } = await runCommand(core(), "task", "tasks.start-tell-and-hang");
+    // The task says it once and then hangs, with the numbers of its processes as the totals.
+    const { payload } = await client.next("job.progress", ({ payload: { id } }) => id === job.id);
+    expect(payload.progress).toMatchObject({ itemsDone: 0, itemsTotal: expect.any(Number) as number });
+    expect((await change(core(), "POST", `/jobs/${job.id}/cancel`)).status).toBe(200);
+    await jobIn(core(), job.id, "cancelled");
+    client.close();
   });
 });

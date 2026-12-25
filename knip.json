@@ -17,6 +17,7 @@
     "tooling/conformance": {
       "entry": [
         "src/{cases,fault-cases}/**/*.conformance.ts",
+        "src/harness/recorded-plugin.js",
         "plugins/*/server.js",
         "plugins/*/ui/*.js",
         "plugins/intruder/unrestricted.js"

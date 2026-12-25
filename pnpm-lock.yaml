@@ -493,6 +493,9 @@ importers:
       '@fdash-app/dev':
         specifier: workspace:*
         version: link:../dev
+      '@fdash-app/wit-codegen':
+        specifier: workspace:*
+        version: link:../wit-codegen
 
   tooling/dev:
     dependencies:

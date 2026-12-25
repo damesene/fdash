@@ -4,7 +4,9 @@ import { type CoreInstance, launch } from "@fdash-app/bench/core-target";
 import { freePort } from "@fdash-app/bench/free-port";
 import { API_PREFIX } from "@fdash-app/contracts";
 import { afterAll, beforeAll, expect } from "vitest";
+import { answered, pluginCalls } from "../api-coverage/record.ts";
 import { isRunning } from "./processes.ts";
+import { recordPlugins } from "./record-plugins.ts";
 import { currentTarget, REPOSITORY, serverCommand, stageApp } from "./target.ts";
 import { makeWorkerDisk, type WorkerDisk } from "./worker-disk.ts";
 
@@ -20,6 +22,8 @@ export interface TestedCore {
   readonly config: string;
   /** The folder of a root, as the system names it without links. */
   root(id: string): string;
+  /** Its log so far, a JSON object per line. */
+  log(): string;
   /** The disk its workers see; only with `workerDisk`. */
   readonly disk: WorkerDisk;
   /** A request to a path of the API (`/health`), as any client would send it. */
@@ -51,7 +55,7 @@ export interface CoreSetup {
   readonly settings?: Readonly<Record<string, unknown>>;
   /** Runs it from an application folder as it ships, not from the repository, which plugins may then not read. */
   readonly shipped?: boolean;
-  /** Runs before the first start; the plugins of the suite are a copy then. */
+  /** Runs before the first start, on a copy of the plugins of the suite. */
   readonly prepare?: (folders: CoreFolders) => Promise<void>;
   /** The roots instead of `media` alone, which must be among them. */
   readonly roots?: readonly TestRoot[];
@@ -119,8 +123,8 @@ export async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
   const webFolder = join(folder, "web");
   // The folder the core gets for its configuration is emptied at its start, so a given file has its own.
   const settingsFolder = join(folder, "settings");
-  const ownPlugins = setup.network !== undefined || setup.prepare !== undefined;
-  const pluginsFolder = ownPlugins ? join(folder, "plugins") : PLUGINS;
+  const ownPlugins = setup.plugins === true || setup.prepare !== undefined;
+  const pluginsFolder = join(folder, "plugins");
   const extraEnv = {
     ...env,
     FDASH_VERSION: TEST_VERSION,
@@ -136,8 +140,22 @@ export async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
     ...(setup.settings === undefined ? {} : { FDASH_CONFIG: join(settingsFolder, "fdash.yaml") }),
     ...setup.env,
   };
+  let log = "";
+  const onStdout = (text: string) => {
+    log += text;
+  };
   const start = async (port: number, keepState: boolean): Promise<CoreInstance> => {
-    const spec = { kind: "start", command, cwd: REPOSITORY, port, extraEnv, keepState } as const;
+    const onStderr = pluginCalls();
+    const spec = {
+      kind: "start",
+      command,
+      cwd: REPOSITORY,
+      port,
+      extraEnv,
+      keepState,
+      onStdout,
+      onStderr,
+    } as const;
     return (await launch(spec, config, roots)).instance;
   };
   const port = await freePort();
@@ -150,6 +168,7 @@ export async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
     if (ownPlugins) await copyPlugins(pluginsFolder, setup.network ?? []);
     if (setup.shipped === true) await stageApp(app);
     await setup.prepare?.({ app, media: rootFolder("media"), plugins: pluginsFolder, config });
+    if (ownPlugins) await recordPlugins(pluginsFolder);
     instance = await start(port, false);
   } catch (error) {
     await removeFolder(folder);
@@ -173,11 +192,16 @@ export async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
     media: rootFolder("media"),
     root: rootFolder,
     config,
+    log: () => log,
     get disk() {
       if (worker === undefined) throw new Error("The case did not ask for a disk of the workers");
       return worker.disk;
     },
-    request: (path, init) => fetch(`${instance.origin}${API_PREFIX}${path}`, init),
+    request: async (path, init) => {
+      const response = await fetch(`${instance.origin}${API_PREFIX}${path}`, init);
+      answered(init?.method ?? "GET", path, response.status);
+      return response;
+    },
     stop,
     kill: async () => {
       if (instance.pid !== undefined) process.kill(instance.pid, "SIGKILL");

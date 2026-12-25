@@ -9,6 +9,7 @@ import {
 } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
+import { EventClient } from "../harness/events.ts";
 import { change, inMedia, refusal } from "../harness/requests.ts";
 
 const basedOn = (revision: number) => ({ "if-match": revisionTag(revision) });
@@ -27,11 +28,14 @@ describe("the user's settings", () => {
     expect(missing.details).toMatchObject({ reason: "ifMatchRequired" });
     await refusal(await patch({ theme: "dark" }, { "if-match": "*" }), 400, "VALIDATION_ERROR");
 
+    const client = await EventClient.welcomed(core());
     const changed = await patch({ theme: "dark" }, basedOn(before.revision));
     expect(changed.status).toBe(200);
     const after = UserSettingsResponseSchema.parse(await changed.json());
     expect(after.settings).toEqual({ ...before.settings, theme: "dark" });
     expect(after.revision).toBeGreaterThan(before.revision);
+    expect((await client.next("settings.changed")).payload).toEqual({ revision: after.revision });
+    client.close();
     expect(changed.headers.get("etag")).toBe(revisionTag(after.revision));
 
     await refusal(await patch({ theme: "light" }, basedOn(before.revision)), 409, "CONFLICT");

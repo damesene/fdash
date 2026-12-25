@@ -16,6 +16,36 @@ describe("a restart", () => {
     expect(asked.status).toBe(200);
   };
 
+  it("waits for the jobs that run when it is asked to, and can be cancelled until then", async () => {
+    for (const [folder, content] of [
+      ["new", "new"],
+      ["old", "old"],
+    ] as const) {
+      await mkdir(join(core().media, folder));
+      await writeFile(join(core().media, folder, "a.txt"), content);
+    }
+    const sources = [inMedia("new", "a.txt")];
+    const copy = { kind: "copy", sources, targetDir: inMedia("old"), conflictPolicy: "ask" };
+    const { id } = await submit(core(), (await makePlan(core(), "transfer", copy)).id);
+    await jobIn(core(), id, "waitingInput");
+    const client = await EventClient.welcomed(core());
+    const ask = async (method: string, body?: unknown) => {
+      const response = await change(core(), method, "/system/restart", body);
+      expect(response.status).toBe(200);
+      return RestartStateSchema.parse(await response.json());
+    };
+    expect(await ask("POST", { mode: "afterJobs" })).toMatchObject({ status: "scheduled", runningJobs: 1 });
+    await client.next("system.restart", ({ payload }) => payload.state.status === "scheduled");
+    expect(await ask("DELETE")).toMatchObject({ status: "idle" });
+    await client.next("system.restart", ({ payload }) => payload.state.status === "idle");
+    client.close();
+    expect((await change(core(), "POST", `/jobs/${id}/cancel`)).status).toBe(200);
+    await jobIn(core(), id, "cancelled");
+    // The last job is gone, and the core still runs.
+    const state = RestartStateSchema.parse(await (await core().request("/system/restart")).json());
+    expect(state).toMatchObject({ status: "idle", runningJobs: 0 });
+  });
+
   it("is announced to the clients and ends the core with the code for its supervisor", async () => {
     const idle = RestartStateSchema.parse(await (await core().request("/system/restart")).json());
     expect(idle).toMatchObject({ status: "idle", runningJobs: 0 });
