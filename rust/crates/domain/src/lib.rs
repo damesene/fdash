@@ -106,4 +106,3 @@ pub use upload_job::{
 };
 pub use vfs_path::{MAX_MOUNT_DEPTH, MountSpec, RootKey, VfsPath};
 // Trial of the CI: a small change of the core.
-compile_error!("Trial of the CI: this must make it red.");
