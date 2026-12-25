@@ -59,6 +59,7 @@ export function whenContext(source: WhenContextSource): WhenContext {
     allFolders: targets.length > 0 && targets.every((row) => row.kind === "directory"),
     targetExtensions: extensions,
     fileExtensions: extensions,
+    hasListing: folder !== undefined,
     inFolder: location !== null,
     inMount: location?.mount !== undefined,
     rootWritable: location !== null && source.isWritable(rootOf(location)),

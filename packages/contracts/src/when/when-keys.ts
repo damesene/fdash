@@ -27,7 +27,9 @@ export const WHEN_CONTEXT_KEYS = {
   targetExtensions: "list",
   /** The brief's name for `targetExtensions`. */
   fileExtensions: "list",
-  /** The active tab shows a folder (not the roots overview). */
+  /** The active tab lists entries (a folder or the roots overview), not a file or a page. */
+  hasListing: "boolean",
+  /** The active tab lists a folder (not the roots overview). */
   inFolder: "boolean",
   /** The folder shown is inside a mounted archive (read-only in v1). */
   inMount: "boolean",

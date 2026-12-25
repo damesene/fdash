@@ -10,6 +10,7 @@ pub const WHEN_CONTEXT_KEYS: &[(&str, &str)] = &[
     ("allFolders", "boolean"),
     ("targetExtensions", "list"),
     ("fileExtensions", "list"),
+    ("hasListing", "boolean"),
     ("inFolder", "boolean"),
     ("inMount", "boolean"),
     ("rootWritable", "boolean"),

@@ -44,6 +44,7 @@ export function usePanelHandlers(options: {
     workspace: store.getState(),
     dispatch: store.dispatch,
     newTabId: store.newTabId,
+    tabDefaults: store.tabDefaults,
   });
 
   const handlers = (panel: PanelIndex): PanelHandlers => ({

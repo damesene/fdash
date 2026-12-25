@@ -37,7 +37,7 @@ import `web-core`. The parser therefore cannot live in `web-core` alone.
    - Key names and types: `WHEN_CONTEXT_KEYS` (append only): `selectionCount`, `targetCount`,
      `targetKinds` (`selectionKinds`, the brief's name), `allFiles`, `allFolders`,
      `targetExtensions` (`fileExtensions`, the brief's name; lower case with the dot, last part
-     only, `""` for a target without one, folders included), `inFolder`, `inMount`,
+     only, `""` for a target without one, folders included), `hasListing` (ADR-0038), `inFolder`, `inMount`,
      `rootWritable`, `folderWritable`, `showHidden`, `sortKey`, `sortDescending`, `viewMode`,
      `tabLocked`, `selectionMode`, `layout`, `input` (`pointer`, the brief's name), `host`,
      `canOpenWithSystem`, `canRevealInOs`, `canDragOut`, `canUseSystemTrash`. Targets follow the

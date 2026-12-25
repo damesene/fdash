@@ -14,7 +14,7 @@ import { isPluginCommandId, pluginCommandId } from "../commands/plugin-command-i
 import { type WhenContextSource, whenLookup } from "../commands/when-context.ts";
 import type { PluginCommandGroups } from "../modules/core-module.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";
-import { activeTab, folderOf } from "../workspace/workspace-state.ts";
+import { activeTab, listedFolder } from "../workspace/workspace-state.ts";
 
 /**
  * A plugin command to run: which plugin, which of its commands, and what it applies to (the request
@@ -79,10 +79,10 @@ export function pluginCommands(
         ...(group === undefined ? {} : { group }),
         isEnabled: (context) =>
           context.invokePluginCommand !== undefined &&
-          folderOf(activeTab(context.workspace)) !== null &&
+          listedFolder(activeTab(context.workspace)) !== null &&
           holds(when, context),
         run: (context) => {
-          const cwd = folderOf(activeTab(context.workspace));
+          const cwd = listedFolder(activeTab(context.workspace));
           context.invokePluginCommand?.({
             pluginId: plugin.id,
             commandId: command.id,

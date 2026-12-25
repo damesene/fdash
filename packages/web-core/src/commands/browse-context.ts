@@ -4,7 +4,9 @@ import { cursorRow as cursorRowOf, type Row } from "../listing/listing-view.ts";
 import type { MenuScope } from "../listing/pointer-policy.ts";
 import {
   activeFolder,
+  activeTab,
   type EntryNameDto,
+  listedFolder,
   type PanelIndex,
   type TabDefaults,
   type WorkspaceAction,
@@ -95,6 +97,16 @@ export type BrowseCommand = Command<BrowseContext>;
 /** Rows of the active panel's tab in view order (none while loading). */
 export function rows(context: BrowseContext): readonly Row[] {
   return context.rowsOf(context.workspace.activePanel) ?? [];
+}
+
+/** Whether the active tab lists entries (a folder or the roots overview): it has rows and a cursor. */
+export function listsEntries({ workspace }: Pick<BrowseContext, "workspace">): boolean {
+  return activeFolder(workspace) !== undefined;
+}
+
+/** Whether the active tab lists a folder, not the roots overview: there is something to select. */
+export function listsFolder({ workspace }: Pick<BrowseContext, "workspace">): boolean {
+  return listedFolder(activeTab(workspace)) !== null;
 }
 
 /** The row under the active tab's cursor. */

@@ -1,8 +1,16 @@
 /** Cursor and selection commands of the active panel (keys, the function-key bar and menus). */
 import { moveCursor, nameKey, rangeNames } from "../listing/listing-view.ts";
 import { selectionInfo } from "../listing/selection-info.ts";
-import { activeFolder, activeTab, folderOf } from "../workspace/workspace-state.ts";
-import { type BrowseCommand, type BrowseContext, cursorRow, moveTo, rows } from "./browse-context.ts";
+import { activeFolder } from "../workspace/workspace-state.ts";
+import {
+  type BrowseCommand,
+  type BrowseContext,
+  cursorRow,
+  listsEntries,
+  listsFolder,
+  moveTo,
+  rows,
+} from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
 
 function cursorMove(
@@ -15,6 +23,7 @@ function cursorMove(
     id,
     titleKey,
     icon,
+    isEnabled: listsEntries,
     run: (context) => {
       const folder = activeFolder(context.workspace);
       if (folder !== undefined) moveTo(context, moveCursor(rows(context), folder.cursor, move(context)));
@@ -28,7 +37,7 @@ function extend(id: string, titleKey: string, icon: CommandIcon, by: 1 | -1): Br
     titleKey,
     icon,
     // The roots overview has nothing to select.
-    isEnabled: (context) => folderOf(activeTab(context.workspace)) !== null,
+    isEnabled: listsFolder,
     run: (context) => {
       const view = rows(context);
       const from = cursorRow(context)?.name;
@@ -60,8 +69,7 @@ export const SELECTION_COMMANDS: readonly BrowseCommand[] = [
     titleKey: "commands.selection.toggleAndDown",
     icon: "toggleSelect",
     // The roots overview has nothing to select.
-    isEnabled: (context) =>
-      folderOf(activeTab(context.workspace)) !== null && cursorRow(context) !== undefined,
+    isEnabled: (context) => listsFolder(context) && cursorRow(context) !== undefined,
     run: (context) => {
       const row = cursorRow(context);
       if (row === undefined) return;
@@ -75,7 +83,7 @@ export const SELECTION_COMMANDS: readonly BrowseCommand[] = [
     id: "selection.all",
     titleKey: "commands.selection.all",
     icon: "selectAll",
-    isEnabled: ({ workspace }) => folderOf(activeTab(workspace)) !== null,
+    isEnabled: listsFolder,
     run: (context) =>
       context.dispatch({ type: "select", names: rows(context).map((row) => row.name), mode: "replace" }),
   },
@@ -83,7 +91,7 @@ export const SELECTION_COMMANDS: readonly BrowseCommand[] = [
     id: "selection.invert",
     titleKey: "commands.selection.invert",
     icon: "invert",
-    isEnabled: ({ workspace }) => folderOf(activeTab(workspace)) !== null,
+    isEnabled: listsFolder,
     run: (context) => {
       const selected = new Set(activeFolder(context.workspace)?.selection.map(nameKey));
       context.dispatch({
@@ -111,6 +119,7 @@ export const SELECTION_COMMANDS: readonly BrowseCommand[] = [
     id: "selection.clear",
     titleKey: "commands.selection.clear",
     icon: "clearSelection",
+    isEnabled: listsEntries,
     run: ({ dispatch }) => dispatch({ type: "select", names: [], mode: "replace" }),
   },
 ];

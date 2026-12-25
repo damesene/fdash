@@ -1,6 +1,6 @@
 # Viewers as tabs: plan
 
-Plan, 2026-12-25, for ADR-0038 (tab kinds, a frame layer, detachable windows). Steps 1 and 2 are built. The work
+Plan, 2026-12-25, for ADR-0038 (tab kinds, a frame layer, detachable windows). Steps 1 to 3 are built. The work
 is on branch `feat/viewer-tabs` and is not part of release 0.9.0. File names are those of commit `2b3a9293`. The code
 was read, nothing was run. What could not be known from reading is marked **(unverified)**.
 
@@ -174,7 +174,7 @@ stored form in step 2.
 
 **As built.** `TabState` keeps its name and flat callers ask `folderData(tab)`, `activeFolder(...)` or `listedFolder(tab)`;
 the questions to any kind are in `tab-kinds/tab-questions.ts`. `openTab`, `NewTab` and `ReplacementTab` still take a
-folder; kind, slot and `opener` come with step 5. Version 1 of the stored layout is migrated, not moved aside. The sketch
+folder; kind, slot and `opener` come with step 5. A stored layout of version 1 is discarded. The sketch
 below is the first idea.
 
 ```ts
@@ -197,7 +197,7 @@ export function folderOf(tab: Tab): TabLocation; // asks the kind
 - `openTab` takes `{ kind, data }`, a slot and `opener` (used from step 5). `openFolderTab(...)` builds the action for
   the callers of today.
 - An action for a folder does nothing on another kind.
-- Stored layout version 2: `{ kind, dataVersion, data, locked }`. Version 1 is moved aside with a warning
+- Stored layout version 2: `{ kind, dataVersion, data, locked }`. Version 1 is discarded
   (AGENTS.md, until v1).
 
 **Order inside the step.** First `folderTab()` and a test helper `aFolderTab({...})` in `web-core/testing`, with the
@@ -216,16 +216,19 @@ shape unchanged. Then the shape. So the large commit only touches the model.
 ```ts
 // apps/web/src/tab-kinds/tab-content.ts
 export interface TabContent {
-  readonly Panel: ComponentType<TabContentProps>;     // the dual layout
-  readonly Page: ComponentType<TabContentProps>;      // the shown page of the phone
-  readonly Neighbour: ComponentType<TabContentProps>; // a page beside it: never live
+  readonly Panel: ComponentType<PanelContentProps>;      // the dual layout
+  readonly PathRow: ComponentType<PathRowProps> | null;  // the phone, above the pages
+  readonly Page: ComponentType<PageProps>;               // the shown page of the phone
+  readonly Neighbour: ComponentType<NeighbourProps>;     // a page beside it: never live
 }
 export const TAB_CONTENTS: Readonly<Record<string, TabContent>>; // the one list in apps/web
 ```
 
 - `Panel`, `SingleWorkspace` and `SinglePages` lose the path bar and the list; they become the folder's content under
   `apps/web/src/tab-kinds/folder/`. The layouts keep the frame around them.
-- Rows exist only for a tab with `parts.listing`: `usePanelViews` lists nothing for others and `rowsOf` answers none.
+- As built, a tab lists entries when it has a folder's data (`activeFolder`, `listsEntries`). There is no `parts.listing`
+  beside it that could disagree; `parts` comes in step 5 with the first part a viewer switches off.
+- Rows exist only for a tab that lists: `usePanelViews` lists nothing for others and `rowsOf` answers none.
   The danger of 1.1 is closed here, before a second kind exists.
 - New when key `hasListing` (`packages/contracts/src/when/when-keys.ts`, then `pnpm gen:rust-contracts`, as the Rust core checks
   the names). For a tab without a listing `inFolder`, `folderWritable` and `rootWritable` are false, so plugin commands
@@ -238,7 +241,7 @@ export const TAB_CONTENTS: Readonly<Record<string, TabContent>>; // the one list
 - `navigateIn` treats a tab that is not a folder like a locked one: the folder opens in a new tab. Bookmarks, typed
   paths, Go home and Back all pass there already.
 - `resolveTransferTarget`: a tab without a listing opposite answers "ask", as the roots overview does.
-- The filter takes typed characters only with `parts.listing`.
+- The filter takes typed characters only in a tab that lists.
 
 **Check.** `layout-selection.test.ts` is extended: no component compares a kind; `TAB_KINDS` and `TAB_CONTENTS` hold the
 same ids.
