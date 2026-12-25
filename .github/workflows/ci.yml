@@ -139,10 +139,6 @@ jobs:
       - run: pnpm run typecheck
       - uses: ./.github/actions/rust
       - run: pnpm run test:conformance --faults
-      # Files, links and processes differ most between the systems; the job "Conformance" runs on Linux.
-      - name: Job cases on Windows
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
-        run: pnpm run test:conformance job-isolation overlapping-roots
 
   startup:
     name: Startup time
@@ -290,11 +286,14 @@ jobs:
       - name: Tests (process)
         if: ${{ !cancelled() }}
         run: pnpm exec vitest run --project process $VITEST_REPORTERS
-      - uses: ./.github/actions/rust
-        if: ${{ !cancelled() }}
       - name: Build the plugins in Rust, with a pinned clang where the runner has none
         if: ${{ !cancelled() }}
         run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
+      # The only tests here in which a whole core starts plugins: their processes, links, files and limits differ
+      # most between the systems.
+      - name: Conformance suite
+        if: ${{ !cancelled() }}
+        run: pnpm run test:conformance
       # Smoke start of the desktop app built from the repository: Electron starts
       # the core in a process of its own, the page lists a folder and a copy job runs in a worker
       # (e2e/electron, docs/testing.md "Desktop app"). Windows runners have a desktop session, so
