@@ -45,7 +45,7 @@ enables it.
 
 - Installing, upgrading and removing a plugin take effect only after a controlled restart of the
   application; nothing is installed, swapped or unregistered while the server runs. A package
-  uploaded at runtime is only staged (unpacked, manifest and SDK range validated, permissions
+  uploaded at runtime is only staged (unpacked, manifest and API range validated, permissions
   confirmed) in a pending area and becomes active at the next start; removal and upgrade are applied
   at startup the same way.
 - Enabling and disabling stay immediate: disabling stops the plugin's host process and hides its

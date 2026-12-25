@@ -1,13 +1,15 @@
 // Packs the built plugin into `<id>-<version>.fdash-plugin`, the zip archive fdash installs
 // ("Plugins…", "Install plugin…"): one folder `<id>/` with `manifest.json`, the build output in
 // `dist/` and the optional `icons/`, `assets/`, `README.md` and `LICENSE`. Sources, tests and
-// build configuration stay out. Checks first that every file the manifest names is in the package.
+// build configuration stay out. Checks first that every file the manifest names is in the package and that its
+// `api` range begins at the plugin API version of the SDK.
 //
 // Usage: node scripts/package-plugin.mjs [output folder]   (run `npm run build` before)
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { crc32, deflateRaw } from "node:zlib";
+import { apiRangeProblem } from "@fdash-app/plugin-sdk/testing";
 
 const deflate = promisify(deflateRaw);
 const root = resolve(import.meta.dirname, "..");
@@ -35,6 +37,12 @@ if (missing.length > 0) {
   process.stderr.write(
     `The package would miss files the manifest names (build first?): ${missing.join(", ")}\n`,
   );
+  process.exit(1);
+}
+
+const rangeProblem = apiRangeProblem(manifest.api);
+if (rangeProblem !== undefined) {
+  process.stderr.write(`manifest.json: ${rangeProblem}\n`);
   process.exit(1);
 }
 

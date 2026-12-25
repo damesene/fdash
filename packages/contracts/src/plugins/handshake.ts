@@ -7,8 +7,9 @@ import { z } from "zod";
  * of the plugin runtime interface (its fdash version, the versions of the plugin API it implements, its
  * capabilities, the run context) and the plugin answers with the version of the plugin API it was built against
  * and the capabilities it needs or can use. A missing required capability stops the plugin with a
- * clear message instead of failing later. New features are added as new capabilities; existing calls never change shape within a
- * line of API versions (docs/plugins.md "Versions"). The API stays `experimental` until fdash v1.
+ * clear message instead of failing later. A capability is for what a host lacks or
+ * switches off; what the API has is said by its version, and existing calls never change shape within a line of
+ * versions (docs/plugins.md "Versioning and compatibility"). The API stays `experimental` until fdash v1.
  */
 
 /** Capabilities a host can offer. Append only; never rename or reuse a name. */

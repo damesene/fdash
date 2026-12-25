@@ -142,6 +142,13 @@ describe("plugin test harness", () => {
     );
   });
 
+  it("refuses an API range that does not begin at the version of the SDK", () => {
+    for (const api of ["^0.5.0", "^0.6.1"])
+      expect(() => createPluginHarness(plugin, { manifest: { ...manifest, api } })).toThrow(
+        "The manifest does not fit this SDK",
+      );
+  });
+
   it("names the field a manifest for an earlier fdash must rename", () => {
     const { api, ...rest } = manifest;
     expect(() => createPluginHarness(plugin, { manifest: { ...rest, sdk: api } })).toThrow(

@@ -9,6 +9,7 @@ import {
 } from "@fdash-app/contracts";
 import { utf8Text } from "../utf8.ts";
 import { PLUGIN_API_VERSION } from "../version.ts";
+import { apiRangeProblem } from "./api-range.ts";
 import { FakeFiles, type FakeFileTree } from "./fake-files.ts";
 import {
   type FakeHostRecord,
@@ -27,7 +28,7 @@ type VfsPath = pluginRuntime.VfsPath;
 export interface PluginHarnessOptions {
   /**
    * The plugin's `manifest.json` content. When given it is validated as fdash validates it (the
-   * harness throws on an invalid one), and the harness behaves like fdash for it: its id, only
+   * harness throws on an invalid one, and on an `api` range that does not begin at the API version of this SDK), and the harness behaves like fdash for it: its id, only
    * declared commands are invoked, `permissions.fs` and `permissions.network` are enforced.
    */
   readonly manifest?: unknown;
@@ -299,7 +300,11 @@ function parsed(raw: unknown): PluginManifest {
   const renamed = renamedManifestField(raw);
   if (renamed !== undefined) throw new Error(`The manifest is not valid:\n${renamed}`);
   const result = parsePluginManifest(raw);
-  if (result.success) return result.data;
+  if (result.success) {
+    const problem = apiRangeProblem(result.data.api);
+    if (problem !== undefined) throw new Error(`The manifest does not fit this SDK:\n${problem}`);
+    return result.data;
+  }
   const problems = result.error.issues.map(
     (issue) => `${issue.path.join(".") || "(manifest)"}: ${issue.message}`,
   );

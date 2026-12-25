@@ -152,7 +152,7 @@ fn unfit_component(
         package: PLUGIN_API_PACKAGE,
         version,
     };
-    Ok(component_problem(&fs::read(root.join(server))?, api))
+    component_problem(File::open(root.join(server))?, api)
 }
 
 /// Where `manifest.json` lies: at the top (`None`) or in the only sub-folder.

@@ -4,6 +4,7 @@
  * authors test their plugin in their own test runner without fdash. Like the other entries it
  * uses no Node or DOM types.
  */
+export { apiRangeProblem } from "./testing/api-range.ts";
 export type { FakeFileTree } from "./testing/fake-files.ts";
 export type {
   HarnessHttpRequest,

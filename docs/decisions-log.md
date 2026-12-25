@@ -987,3 +987,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: fdash implements the plugin API 0.6.0 only, not 0.1.0 to 0.5.0. Reason: the manifest field `api` and the handshake have new names, so nothing made for an older version could start.
 - 2026-12-25: A plugin built for a newer patch of the API than the host has is refused, in JavaScript too. Reason: it may use an addition the host lacks, and would fail in the middle of a call.
 - 2026-12-25: The install reads the imports and exports of a component with `wasmparser` (the version in wasmtime). Reason: a wide range in the manifest passed the check and the plugin failed at its start.
+- 2026-12-25: The test harness and the package script refuse a manifest whose `api` range does not begin at the API version of the SDK. Reason: fdash refuses the plugin on an older patch anyway, only later and at the user's side.
+- 2026-12-25: The install reads a component in pieces, passes over its modules, and stops at 1,000 imports and exports, 100 levels, a name of 1,000 bytes or a section of 16 MB. Reason: it runs in the server before the owner has confirmed, and a crafted file took gigabytes.

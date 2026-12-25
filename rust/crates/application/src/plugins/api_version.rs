@@ -8,6 +8,10 @@ pub(super) fn runs_on(built: &str, host: &str) -> bool {
     SemanticVersion::parse(built).is_some() && satisfies_range(host, &format!("^{built}"))
 }
 
+/// Most interfaces named in a problem, and how much of each.
+const MAX_NAMED: usize = 10;
+const MAX_NAMED_CHARS: usize = 100;
+
 /// The names of what a component imports and exports: `fdash:plugin/kv@0.6.0`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ComponentInterfaces {
@@ -47,7 +51,7 @@ impl ComponentApi<'_> {
         if !foreign.is_empty() {
             return Some(format!(
                 "The component imports interfaces fdash does not offer: {} (build for wasm32-unknown-unknown, without WASI)",
-                list(foreign)
+                list(&foreign)
             ));
         }
         let own = imports.iter().chain(exports).filter(is_own);
@@ -56,7 +60,7 @@ impl ComponentApi<'_> {
             return Some(format!(
                 "The component was built for another version of the plugin API; this fdash runs components for {} and older versions of the same line: {}",
                 self.version,
-                list(other)
+                list(&other)
             ));
         }
         let is_lifecycle = |name: &String| self.interface(name) == Some("lifecycle");
@@ -71,15 +75,26 @@ impl ComponentApi<'_> {
             if own.is_empty() {
                 "none of them".to_owned()
             } else {
-                list(own)
+                list(&own)
             }
         ))
     }
 }
 
-fn list(names: Vec<&String>) -> String {
-    let names: Vec<_> = names.into_iter().map(String::as_str).collect();
-    names.join(", ")
+/// The first names, each shortened: whoever made the file chose them and how many there are.
+fn list(names: &[&String]) -> String {
+    let shown = names.iter().take(MAX_NAMED).map(|name| {
+        let mut short: String = name.chars().take(MAX_NAMED_CHARS).collect();
+        if short.len() < name.len() {
+            short.push_str("...");
+        }
+        short
+    });
+    let shown = shown.collect::<Vec<_>>().join(", ");
+    match names.len().saturating_sub(MAX_NAMED) {
+        0 => shown,
+        more => format!("{shown} and {more} more"),
+    }
 }
 
 #[cfg(test)]
@@ -148,6 +163,32 @@ mod tests {
         ] {
             let problem = problem(imports, exports).unwrap();
             assert!(problem.contains(reason), "{problem}");
+        }
+    }
+
+    #[test]
+    fn a_problem_names_few_interfaces_and_not_all_of_a_long_name() {
+        let api = ComponentApi {
+            package: "acme:api",
+            version: "0.6.0",
+        };
+        let problem = |imports: Vec<String>, exports| {
+            let component = ComponentInterfaces { imports, exports };
+            api.problem(&component).unwrap()
+        };
+        let long = "é".repeat(500);
+        let named = |start: &str, end: &str| {
+            let names = (0..12).map(|at| format!("{start}{at}{long}{end}"));
+            names.collect::<Vec<_>>()
+        };
+        for problem in [
+            problem(named("wasi:x/", ""), vec![]),
+            problem(named("acme:api/", ""), vec![]),
+            problem(vec![], named("acme:api/", "@0.6.0")),
+        ] {
+            assert!(problem.contains("é..., "), "{problem}");
+            assert!(problem.contains(" and 2 more"), "{problem}");
+            assert!(problem.chars().count() < 1_500, "{problem}");
         }
     }
 }
