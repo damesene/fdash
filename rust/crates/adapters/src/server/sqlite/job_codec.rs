@@ -107,6 +107,8 @@ stored_object! {
         required input "input": Json = &Schema::Json,
         // Version 2 (OQ-5); empty for tasks stored before, so they restart with the installed version.
         required plugin_version "pluginVersion": String = &TEXT,
+        // Added within version 2: absent is no.
+        optional quiet "quiet": bool = &Schema::Bool,
     }
 }
 
@@ -127,6 +129,7 @@ pub(super) fn task_to_column(task: &JobTask) -> String {
         task_name: task.task_name.clone(),
         input: task.input.clone(),
         plugin_version: task.plugin_version.clone(),
+        quiet: task.is_quiet.then_some(true),
     })
 }
 
@@ -137,6 +140,7 @@ pub(super) fn task_from_column(text: &str) -> Result<JobTask, String> {
         task_name: stored.task_name,
         input: stored.input,
         plugin_version: stored.plugin_version,
+        is_quiet: stored.quiet.unwrap_or(false),
     })
 }
 

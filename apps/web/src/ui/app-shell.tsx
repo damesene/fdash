@@ -5,6 +5,7 @@ import { FrameCovers } from "../features/frames/frame-covers.tsx";
 import { FrameDesk } from "../features/frames/frame-desk.ts";
 import { FrameDeskProvider } from "../features/frames/frame-desk-context.ts";
 import { FrameLayer } from "../features/frames/frame-layer.tsx";
+import { usePageTasks } from "../features/plugins/use-page-tasks.ts";
 import type { ShellInputs } from "../features/shell/shell-inputs.ts";
 import { useShell } from "../features/shell/use-shell.ts";
 import { useTabPages } from "../features/viewers/use-tab-pages.ts";
@@ -52,6 +53,12 @@ export function AppShell({
   const shownTab = activeTab(workspace);
   const { Window: Covering } = contentOf(shownTab);
   const onTab = commandsOnTab({ store, registry, context: shell.context, run });
+  const pageTasks = usePageTasks({
+    jobs: data.knownJobs,
+    shown: viewerWindow.onScreen,
+    plugins: shell.plugins,
+    dismissCard: corner.dismiss,
+  });
   const framePages = useTabPages({
     store,
     workspace,
@@ -60,7 +67,13 @@ export function AppShell({
     viewers: shell.viewers,
     fullWindow: covered,
     runOnTab: onTab.run,
-    shell: { runOnFile: shell.runOnFile, openFolder: shell.openFolder, rowsOfTab },
+    shell: {
+      runOnFile: shell.runOnFile,
+      openFolder: shell.openFolder,
+      rowsOfTab,
+      startTask: pageTasks.start,
+      jobs: data.knownJobs,
+    },
     onNotice: notices.setNotice,
   });
   const viewersView: ViewersView = {

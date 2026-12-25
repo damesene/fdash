@@ -595,18 +595,21 @@ pub struct JobTask {
     pub plugin_id: WireText,
     pub task_name: WireText,
     pub plugin_version: WireText,
+    pub quiet: bool,
 }
 
 wire_object!(JobTask = JOB_TASK_SCHEMA, [], {
     required plugin_id "pluginId",
     required task_name "taskName",
     required plugin_version "pluginVersion",
+    flag quiet "quiet" (Literal::Bool(true)),
 });
 
 pub static JOB_TASK_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "pluginId", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "taskName", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "pluginVersion", required: true, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "quiet", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

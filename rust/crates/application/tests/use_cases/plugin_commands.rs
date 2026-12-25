@@ -149,6 +149,7 @@ fn starts_a_task_as_a_job_with_the_version_of_the_plugin() {
         task_name: "hash".to_owned(),
         input: 1.into(),
         plugin_version: "3.1.0".to_owned(),
+        is_quiet: false,
     };
     assert_eq!(job.task.as_deref(), Some(&task));
 }
@@ -275,6 +276,7 @@ fn gives_the_report_of_a_job_to_its_owner_only() {
         task_name: "hash".to_owned(),
         input: Json::Null,
         plugin_version: "1.0.0".to_owned(),
+        is_quiet: false,
     };
     let job = create_plugin_task_job(new, task, label("Hash", None));
     let report = ReportTable {

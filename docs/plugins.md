@@ -305,6 +305,7 @@ never reused.
 | `frame.state`          | `page.saveState(state)` in a page           |
 | `frame.tab`            | `contributes.pages`: pages in tabs          |
 | `frame.drop`           | `page.onFilesDropped` in a page in a tab    |
+| `frame.tasks`          | `page.startTask()`, `page.onJob()`          |
 
 ### Renditions
 
@@ -766,8 +767,7 @@ What a page in a tab cannot do:
 
 - **Read files.** `listDirectory`, `stat`, `fileUrl` and `rendition` reject with a `FrameCallError` with the
   code `UNSUPPORTED`, whatever `permissions.fs` says. Reading belongs to a [task](#tasks) of the plugin, where it can
-  be watched and cancelled, but a page cannot hand its files to a task yet: for now it only knows their paths, names
-  and kinds.
+  be watched and cancelled: the page [starts one](#tasks-of-a-page) with the paths of its files.
 - **Move to a window of its own.** fdash does not offer it for these tabs, so `page.detached` is always `false`.
 
 Escape is the page's own: use it for the page's details and dialogs. fdash's other keys (tabs, the other panel, the
@@ -775,6 +775,37 @@ jobs) are forwarded as in a viewer. `openPath` shows the folder and leaves the p
 command of the plugin without files (an empty `selection`). Both reject with the code `CONFLICT` when they need a new
 tab and the panel has as many as it may; fdash has told the user then. A page that is in the background for long may be loaded
 again, as a viewer is, so nothing that matters may live only in its memory.
+
+### Tasks of a page
+
+A page starts the plugin's [tasks](#tasks) itself and hears how they go (SDK 0.6). List `frame.tasks` in
+`capabilities.uses`, or in `requires` when the page is of no use without them:
+
+```ts
+page.onJob((job) => show(job)); // { jobId, kind, taskId, planId, status, progress, error }
+const jobId = await page.startTask(
+  "sorter.scan",
+  { folder: taskPath(page.files[0].path) },
+  "Looking through Films",
+);
+await page.cancelTask(jobId);
+```
+
+- The input is any JSON of at most 4 MiB (`TASK_INPUT_MAX_BYTES`), nested at most 32 levels deep. The task gets it
+  as it is, so check it there: it comes from a page. The title (at most 200 characters) names the job; without one
+  it has the plugin's name.
+- The paths of a page have another form than those of your server code. `taskPath(path)` of `@fdash-app/plugin-sdk/web`
+  turns one into the form that `t.files` and the operations of a plan take.
+- The listener hears of all jobs of your plugin, also those another page or a command started, first as they are
+  when the page connects and then at every change. Compare `jobId`. `kind` is `"task"`, or `"plan"` for the job that
+  carries a plan of your plugin out; both have the same `planId`. Progress comes as often as the task reports it.
+- When the task answers a plan, its preview opens at once if the page is still on screen; else the plan waits on
+  the job's card. Closing the preview sends the page nothing, so do not wait for a job of kind `"plan"`.
+- Such a job shows on the jobs bar while it runs. It leaves the list when it ended well and has no plan or report
+  left to look at, and stays when it failed (ADR-0045). fdash forgets it some minutes later, so keep results in
+  `ctx.kv`, not in the job.
+- `startTask` rejects with a `FrameCallError`: `PERMISSION_DENIED` when the manifest does not list `frame.tasks`,
+  `UNSUPPORTED` in a viewer moved to a window of its own, `VALIDATION_ERROR` for an input over the limits.
 
 ## WebAssembly plugins
 

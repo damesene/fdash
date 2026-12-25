@@ -1,7 +1,8 @@
 import type { FrameToHost } from "@fdash-app/contracts";
 import { describe, expect, it, vi } from "vitest";
-import { connect, FRAME_CALL_TIMEOUT_MS, FrameCallError } from "./frame-page.ts";
+import { connect, FRAME_CALL_TIMEOUT_MS } from "./frame-page.ts";
 import type { FrameDragEvent, FrameKeyEvent, FrameMessageEvent, FrameWindow } from "./frame-window.ts";
+import { FrameCallError } from "./page-api.ts";
 
 const PATH = { rootId: "media", segments: ["a.txt"] };
 const TOKEN = "page-token-0123456789abcdef";
@@ -481,5 +482,57 @@ describe("connect", () => {
       frame.saveState(1);
       expect([frame.state, saved(page)]).toEqual([undefined, []]);
     });
+  });
+});
+
+describe("tasks of a page (ADR-0045)", () => {
+  const JOB = {
+    jobId: "job-1",
+    kind: "task",
+    taskId: "scan",
+    status: "running",
+    progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
+  };
+  const open = async (capabilities: readonly string[] = ["frame.tasks"]) => {
+    const frame = fakeWindow();
+    const connected = connect(frame.view);
+    frame.fromParent({ ...INIT, capabilities });
+    return { frame, page: await connected };
+  };
+
+  it("starts a task and cancels it by the id of its job", async () => {
+    const { frame, page } = await open();
+    const started = page.startTask("scan", { folder: "a" }, "Reading a");
+    await Promise.resolve();
+    expect(frame.sent.at(-1)).toMatchObject({
+      method: "task.start",
+      params: { taskId: "scan", input: { folder: "a" }, title: "Reading a" },
+    });
+    frame.fromParent({ type: "rpc.result", id: 0, result: { jobId: "job-1" } });
+    expect(await started).toBe("job-1");
+    const cancelled = page.cancelTask("job-1");
+    await Promise.resolve();
+    expect(frame.sent.at(-1)).toMatchObject({ method: "task.cancel", params: { jobId: "job-1" } });
+    frame.fromParent({ type: "rpc.result", id: 1, result: null });
+    await expect(cancelled).resolves.toBeUndefined();
+  });
+
+  it("keeps the jobs it hears of until the page listens, each in its last state", async () => {
+    const { frame, page } = await open();
+    frame.fromParent({ type: "job.changed", job: JOB });
+    frame.fromParent({ type: "job.changed", job: { ...JOB, status: "succeeded" } });
+    const heard: string[] = [];
+    page.onJob(({ jobId, status }) => heard.push(`${jobId} ${status}`));
+    frame.fromParent({ type: "job.changed", job: { ...JOB, jobId: "job-2" } });
+    expect(heard).toEqual(["job-1 succeeded", "job-2 running"]);
+  });
+
+  it("sends nothing that fdash would not take", async () => {
+    const old = await open([]);
+    await expect(old.page.startTask("scan", 1)).rejects.toMatchObject({ code: "UNSUPPORTED" });
+    await expect(old.page.cancelTask("job-1")).rejects.toMatchObject({ code: "UNSUPPORTED" });
+    const { frame, page } = await open();
+    await expect(page.startTask("scan", new Map())).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(frame.sent.filter((message) => message.type === "rpc.call")).toEqual([]);
   });
 });

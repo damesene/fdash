@@ -1,3 +1,4 @@
+import { JobSchema } from "../jobs.ts";
 import {
   CapabilityQuery,
   InstallPluginQuery,
@@ -16,9 +17,11 @@ import {
   PluginFormParams,
   PluginIdParams,
   PluginSchema,
+  PluginTaskParams,
   RemovePluginQuery,
   StagedPluginParams,
   StagedPluginSchema,
+  StartPluginTaskRequestSchema,
 } from "../plugins/plugin-dto.ts";
 import { PluginSettingsPatchSchema, PluginSettingsResponseSchema } from "../plugins/plugin-settings-dto.ts";
 import { LARGE_BODY_LIMIT_BYTES, type RouteContract } from "./route.ts";
@@ -123,6 +126,20 @@ export const pluginRoutes = {
     params: PluginCommandParams,
     body: InvokePluginCommandRequestSchema,
     response: PluginCommandResultSchema,
+    mutating: true,
+    bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
+  },
+  /**
+   * Starts a task of a plugin for one of its pages (API 6.1, ADR-0045): a job that is `quiet`. Only for an enabled
+   * plugin that lists the capability `frame.tasks` (`PLUGIN_ERROR` otherwise). A repeat with the same
+   * `Idempotency-Key` answers the job of the first one.
+   */
+  startPluginTask: {
+    method: "POST",
+    path: "/plugins/:id/tasks/:taskId",
+    params: PluginTaskParams,
+    body: StartPluginTaskRequestSchema,
+    response: JobSchema,
     mutating: true,
     bodyLimitBytes: LARGE_BODY_LIMIT_BYTES,
   },

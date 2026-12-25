@@ -22,6 +22,7 @@ mod use_cases {
     pub(crate) mod plugin_packages;
     pub(crate) mod plugin_pages;
     pub(crate) mod plugin_settings;
+    pub(crate) mod plugin_tasks;
     pub(crate) mod plugins;
     pub(crate) mod read;
     pub(crate) mod renditions;

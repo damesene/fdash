@@ -31,6 +31,7 @@ function setup(
   renditionFrame?: { width: number; height: number; devicePixelRatio: number },
   rendition: unknown = RENDITION,
   usesSettings = false,
+  runsTasks = false,
 ) {
   const posted: HostToFrame[] = [];
   const keys: string[] = [];
@@ -52,6 +53,8 @@ function setup(
     showing: answer("showing", null),
     settings: answer("settings", { smallScreenSize: "auto" }),
     saveState: answer("saveState", null),
+    startTask: answer("startTask", { jobId: "job-1" }),
+    cancelTask: answer("cancelTask", null),
     rendition: async (_path, edge, withFacts) => {
       called.push("rendition");
       edges.push(edge);
@@ -76,6 +79,7 @@ function setup(
     readsFiles,
     ...(renditionFrame === undefined ? {} : { renditionFrame }),
     usesSettings,
+    runsTasks,
     calls,
     post: (message) => posted.push(message),
     onKey: (chord) => keys.push(chord),
@@ -114,7 +118,13 @@ describe("FrameHost", () => {
         locale: "en",
         appKeys: ["Escape", "F3"],
         file: { path: PATH, displayName: "a.txt", size: 5 },
-        capabilities: ["frame.viewer.showing", "frame.renditions", "frame.settings", "frame.state"],
+        capabilities: [
+          "frame.viewer.showing",
+          "frame.renditions",
+          "frame.settings",
+          "frame.state",
+          "frame.tasks",
+        ],
       },
     ]);
     host.theme({ "--fd-bg": "#000" });
@@ -670,5 +680,72 @@ describe("FrameHost", () => {
     host.receive({ type: "ready", protocolVersion: 2 });
     host.filesDropped([a]);
     expect(posted).toHaveLength(3);
+  });
+});
+
+describe("FrameHost, tasks of the page's plugin (ADR-0045)", () => {
+  const JOB = {
+    jobId: "job-1",
+    kind: "task",
+    taskId: "scan",
+    status: "running",
+    progress: { phase: "working", bytesDone: 0, itemsDone: 0 },
+  } as const;
+  const tasksPage = (runsTasks = true) => {
+    const page = setup(true, "tab", undefined, RENDITION, false, runsTasks);
+    page.ready();
+    let id = 0;
+    const call = async (method: string, params: unknown) => {
+      id += 1;
+      page.host.receive({ type: "rpc.call", token: TOKEN, id, method, params });
+      await page.settle();
+      return page.posted.splice(0);
+    };
+    return { ...page, call };
+  };
+
+  it("starts a task, then says how its job is", async () => {
+    const { host, call, posted, called } = tasksPage();
+    host.jobsChanged([JOB]);
+    expect(posted.splice(0)).toEqual([{ type: "job.changed", job: JOB }]);
+    expect(await call("task.start", { taskId: "scan", input: { folder: "a" } })).toEqual([
+      { type: "rpc.result", id: 1, result: { jobId: "job-1" } },
+      { type: "job.changed", job: JOB },
+    ]);
+    expect(called).toEqual(["startTask"]);
+  });
+
+  it("refuses an input that is not JSON or too deep, before the core is asked", async () => {
+    const { call, called } = tasksPage();
+    let deep: unknown = 1;
+    for (let level = 0; level < 5000; level += 1) deep = [deep];
+    for (const input of [undefined, new Map(), deep]) {
+      expect(await call("task.start", { taskId: "scan", input })).toMatchObject([
+        { type: "rpc.error", error: { code: "VALIDATION_ERROR" } },
+      ]);
+    }
+    expect(called).toEqual([]);
+  });
+
+  it("cancels only a task of its plugin", async () => {
+    const { host, call, posted, called } = tasksPage();
+    host.jobsChanged([JOB, { ...JOB, jobId: "job-2", kind: "plan" }]);
+    posted.length = 0;
+    for (const jobId of ["job-2", "job-of-another"]) {
+      expect(await call("task.cancel", { jobId })).toMatchObject([{ error: { code: "NOT_FOUND" } }]);
+    }
+    expect(called).toEqual([]);
+    expect(await call("task.cancel", { jobId: "job-1" })).toMatchObject([
+      { type: "rpc.result", result: null },
+    ]);
+    expect(called).toEqual(["cancelTask"]);
+  });
+
+  it("refuses a plugin that does not list the capability", async () => {
+    const { call, called } = tasksPage(false);
+    expect(await call("task.start", { taskId: "scan", input: 1 })).toMatchObject([
+      { error: { code: "PERMISSION_DENIED" } },
+    ]);
+    expect(called).toEqual([]);
   });
 });

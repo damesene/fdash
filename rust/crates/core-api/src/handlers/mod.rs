@@ -75,6 +75,7 @@ pub(crate) fn handle(api: &Context, name: RouteName, input: Input) -> BoxFuture<
         RouteName::EnablePlugin => plugins::enable(api, input).boxed(),
         RouteName::DisablePlugin => plugins::disable(api, input).boxed(),
         RouteName::InvokePluginCommand => plugins::invoke_command(api, input).boxed(),
+        RouteName::StartPluginTask => plugins::start_task(api, input).boxed(),
         RouteName::ConfirmPluginInstall => plugins::confirm_install(api, input).boxed(),
         RouteName::RemovePlugin => plugins::remove(api, input).boxed(),
         RouteName::CancelPluginChange => plugins::cancel_change(api, input).boxed(),

@@ -131,6 +131,8 @@ pub struct JobTask {
     /// The plugin version the task was started with (OQ-5). After a restart a task of a removed
     /// plugin cannot be resumed; one whose plugin changed version starts again from the beginning.
     pub plugin_version: String,
+    /// A plugin's page started it (ADR-0045).
+    pub is_quiet: bool,
 }
 
 /// What a finished job produced.
@@ -180,6 +182,18 @@ pub struct Job {
     /// Set on a failed job the user retried: the id of the new job that runs its plan again
     /// (`job_retry.rs`). The failed job stays in the history; the jobs bar shows only the retry.
     pub retried_as: Option<JobId>,
+}
+
+impl Job {
+    /// A task of a page that ended well and left nothing to look at: it is no part of the history
+    /// (ADR-0045). Only a plugin's task can be one, and a task changes no files; the job of a plan never is.
+    pub fn is_spent(&self) -> bool {
+        let is_quiet = self.task.as_ref().is_some_and(|task| task.is_quiet);
+        let ended_well = matches!(self.status, JobStatus::Succeeded | JobStatus::Cancelled);
+        let left = self.result.as_ref();
+        let left = left.is_some_and(|left| left.plan_id.is_some() || left.report.is_some());
+        is_quiet && ended_well && !left
+    }
 }
 
 /// What every new job is made of; the rest is given by what it does.

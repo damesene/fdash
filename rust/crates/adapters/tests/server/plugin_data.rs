@@ -107,6 +107,7 @@ fn the_report_of_a_task_is_stored_and_removed_with_its_job() {
         task_name: "hash".to_owned(),
         input: json(r#"{"files":2}"#),
         plugin_version: "1.2.0".to_owned(),
+        is_quiet: true,
     };
     let label = JobLabel::Plugin {
         plugin_id: "checksum".to_owned(),

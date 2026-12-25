@@ -259,7 +259,7 @@ post({ type: "ready", protocolVersion: 2 });
 
 // An installed plugin with a page for a tab of its own (`<config>/plugins/e2e-board/1.0.0`, ADR-0038),
 // speaking the frame protocol by hand: it lists what it was opened with, says what a file call answers,
-// counts the Escapes it hears and saves a number as its state.
+// counts the Escapes it hears, saves a number as its state and runs the plugin's tasks (ADR-0045).
 const board = join(config, "plugins", "e2e-board", "1.0.0");
 mkdirSync(join(board, "ui"), { recursive: true });
 writeFileSync(
@@ -269,7 +269,8 @@ writeFileSync(
     name: "E2E board",
     version: "1.0.0",
     sdk: "^0.6.0",
-    capabilities: { requires: ["frame.v2", "frame.tab"], uses: ["frame.state", "frame.drop"] },
+    entry: { server: "server.js" },
+    capabilities: { requires: ["frame.v2", "frame.tab"], uses: ["frame.state", "frame.drop", "frame.tasks"] },
     permissions: { fs: "read", network: [] },
     contributes: {
       commands: [
@@ -285,11 +286,36 @@ writeFileSync(
   }),
 );
 writeFileSync(
+  join(board, "server.js"),
+  `export default {
+  create() {
+    return {
+      lifecycle: {
+        hello: () => ({ sdkVersion: "0.6.0", requires: ["tasks"], uses: [] }),
+        activate() {},
+        deactivate() {},
+      },
+      tasks: {
+        run(call, { taskId, input }) {
+          if (taskId === "fail") throw new Error("The board has no such shelf");
+          const names = [...input.file.segments.slice(0, -1), "from-board"];
+          const segments = names.map((val) => ({ tag: "text", val }));
+          const path = { rootId: input.file.rootId, mounts: [], segments };
+          return { plan: { title: "Create from-board", operations: [{ tag: "mkdir", val: { path } }], conflictPolicy: "skip" } };
+        },
+      },
+    };
+  },
+};
+`,
+);
+writeFileSync(
   join(board, "ui", "index.html"),
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Board</title>
 <script src="page.js" defer></script></head><body><main tabindex="0" aria-label="Board">
 <h1>Board</h1><ul id="files" aria-label="Files"></ul><p id="start" role="status" aria-label="Start"></p>
 <p id="call" role="note"></p><button id="save">Save</button> <button id="read">Read</button>
+<button id="propose">Propose</button> <button id="fail">Fail</button><ul id="jobs" aria-label="Jobs"></ul>
 <output id="keys" aria-label="Escapes">0</output></main></body></html>
 `,
 );
@@ -316,6 +342,13 @@ window.addEventListener("message", (event) => {
     at("start").textContent = message.slot + ", files " + (message.files === undefined ? "unknown" : message.files.length) + ", saved " + saved;
   }
   if (message.type === "files.dropped") list(message.files);
+  if (message.type === "job.changed") {
+    const { jobId, kind, status } = message.job;
+    const item = document.getElementById(jobId) ?? document.createElement("li");
+    item.id = jobId;
+    item.textContent = kind + " " + status;
+    at("jobs").append(item);
+  }
   if (message.type === "rpc.error") at("call").textContent = message.error.code;
   if (message.type === "rpc.result") at("call").textContent = "answered";
 });
@@ -328,6 +361,10 @@ at("save").addEventListener("click", () => {
 });
 at("read").addEventListener("click", () =>
   post({ type: "rpc.call", token, id: 2, method: "file.url", params: { path: first.path } }));
+const start = (taskId, title) =>
+  post({ type: "rpc.call", token, id: 3, method: "task.start", params: { taskId, input: { file: first.path }, title } });
+at("propose").addEventListener("click", () => start("propose", "Looking for a shelf"));
+at("fail").addEventListener("click", () => start("fail", "Failing on purpose"));
 post({ type: "ready", protocolVersion: 2 });
 `,
 );

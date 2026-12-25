@@ -4,13 +4,15 @@
 use fdash_application::plugins::PluginCommandContext;
 use fdash_contracts::{
     InvokePluginCommandRequestDto, ListPluginsResponse, PluginCommandParams, PluginFileUrlQuery,
-    PluginFileUrlResponse, PluginIdParams, RemovePluginQuery, RemovePluginQueryDeleteData,
-    StagedPluginParams,
+    PluginFileUrlResponse, PluginIdParams, PluginTaskParams, RemovePluginQuery,
+    RemovePluginQueryDeleteData, StagedPluginParams, StartPluginTaskRequest,
 };
 
 use super::{Handled, name};
 use crate::dispatch::{Context, Input, Reply};
-use crate::mapping::{change_to_dto, command_result_to_dto, path_from_query, plugin_to_dto};
+use crate::mapping::{
+    change_to_dto, command_result_to_dto, path_from_query, plugin_to_dto, view_to_job_dto,
+};
 use crate::wire::{from_path_dto, paths_from_dto};
 
 pub(super) async fn list(api: &Context, input: Input) -> Handled {
@@ -51,6 +53,18 @@ pub(super) async fn invoke_command(api: &Context, mut input: Input) -> Handled {
     let command_id = name(&command_id);
     let outcome = commands.execute(input.caller()?, &id, &command_id, context);
     Ok(Reply::new(command_result_to_dto(outcome.await?)))
+}
+
+pub(super) async fn start_task(api: &Context, mut input: Input) -> Handled {
+    let StartPluginTaskRequest {
+        input: given,
+        title,
+    } = input.body()?;
+    let PluginTaskParams { id, task_id } = input.params()?;
+    let tasks = &api.use_cases.start_plugin_task;
+    let task_id = name(&task_id).into_owned();
+    let started = tasks.execute(input.caller()?, &id, task_id, given, title);
+    Ok(Reply::new(view_to_job_dto(&started.await?)))
 }
 
 pub(super) async fn confirm_install(api: &Context, mut input: Input) -> Handled {

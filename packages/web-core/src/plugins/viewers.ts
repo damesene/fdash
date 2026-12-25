@@ -23,6 +23,8 @@ export interface ViewerOption {
   readonly settings: boolean;
   /** Its plugin uses `frame.drop`: files dragged from a list can be dropped on its page in a tab. */
   readonly takesFiles: boolean;
+  /** Its plugin uses `frame.tasks`: the page starts its tasks and hears of its jobs. */
+  readonly tasks: boolean;
 }
 
 /** The viewers that open a file, the default first, and the extension "Always use" applies to. */
@@ -64,6 +66,7 @@ function viewerOption(plugin: PluginDto, viewer: PluginPageDto): ViewerOption {
     renditions: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["rendition.url"]),
     settings: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["settings.get"]),
     takesFiles: (plugin.capabilities ?? []).includes("frame.drop"),
+    tasks: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["task.start"]),
   };
 }
 

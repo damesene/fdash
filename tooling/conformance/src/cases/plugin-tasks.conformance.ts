@@ -1,6 +1,6 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { PlanSchema } from "@fdash-app/contracts";
+import { JobSchema, PlanSchema } from "@fdash-app/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
 import { addPlugin, carryOut, copyInto, PLUGIN_RUNTIMES, reportOf, runCommand } from "../harness/plugins.ts";
@@ -9,9 +9,9 @@ import { change, inMedia, jobIn, refusal } from "../harness/requests.ts";
 describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (runtime) => {
   const core = useTestedCore({
     plugins: true,
-    prepare: ({ plugins }) => addPlugin(plugins, "twin", runtime),
+    prepare: ({ plugins }) => addPlugin(plugins, "twin", runtime, { uses: ["frame.tasks"] }),
   });
-  const start = async (task: string, ...files: string[]) =>
+  const startByCommand = async (task: string, ...files: string[]) =>
     (
       await runCommand(
         core(),
@@ -27,7 +27,7 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
   });
 
   it("reads files in a job and leaves a report", async () => {
-    const job = await start("sizes", "a.txt", "b.txt");
+    const job = await startByCommand("sizes", "a.txt", "b.txt");
     const done = await jobIn(core(), job.id, "succeeded", "failed");
     expect(done).toMatchObject({ status: "succeeded", progress: { itemsDone: 2, itemsTotal: 2 } });
     expect(await reportOf(core(), job.id)).toEqual({
@@ -44,7 +44,7 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
   });
 
   it("changes nothing itself: its plan waits for the user", async () => {
-    const job = await start("plan", "a.txt");
+    const job = await startByCommand("plan", "a.txt");
     const { result } = await jobIn(core(), job.id, "succeeded", "failed");
     await refusal(await core().request(`/jobs/${job.id}/report`), 404, "NOT_FOUND");
     const planned = await core().request(`/plans/${result?.planId}`);
@@ -56,7 +56,7 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
   });
 
   it("goes on with the answer to its question", async () => {
-    const { id } = await start("ask");
+    const { id } = await startByCommand("ask");
     const { question } = await jobIn(core(), id, "waitingInput", "failed");
     expect(question).toMatchObject({ kind: "choice", title: "Pick", message: "Which one?" });
     const answer = { questionId: question?.questionId, choice: "b" };
@@ -65,8 +65,28 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
     expect((await reportOf(core(), id)).rows).toEqual([{ choice: "b" }]);
   });
 
+  it("is started by a page of the plugin as a quiet job", async () => {
+    // As `taskPath` of the SDK gives it to a task.
+    const file = { rootId: "media", mounts: [], segments: [{ tag: "text", val: "a.txt" }] };
+    const start = { input: { selection: [file] }, title: "Measuring" };
+    const key = { "idempotency-key": `page-task-${runtime}` };
+    const answer = async () => {
+      const response = await change(core(), "POST", "/plugins/twin/tasks/sizes", start, key);
+      expect(response.status).toBe(200);
+      return JobSchema.parse(await response.json());
+    };
+    const { id, label, task } = await answer();
+    expect(label).toEqual({ kind: "plugin", pluginId: "twin", title: "Measuring" });
+    expect(task).toMatchObject({ pluginId: "twin", taskName: "sizes", quiet: true });
+    expect((await answer()).id).toBe(id);
+    expect((await jobIn(core(), id, "succeeded", "failed")).status).toBe("succeeded");
+    expect((await reportOf(core(), id)).rows).toEqual([{ name: "a.txt", size: 5 }]);
+    // One that a command started is not.
+    expect((await startByCommand("sizes", "a.txt")).task).not.toHaveProperty("quiet");
+  });
+
   it("that crashes fails alone", async () => {
-    const { id } = await start("crash");
+    const { id } = await startByCommand("crash");
     await mkdir(join(core().media, "beside"));
     await copyInto(core(), inMedia("b.txt"), "beside");
     const failed = await jobIn(core(), id, "succeeded", "failed");
@@ -75,9 +95,9 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
   });
 
   it("that hangs is ended by cancelling it, while others run", async () => {
-    const hanging = await start("hang");
+    const hanging = await startByCommand("hang");
     await jobIn(core(), hanging.id, "running");
-    const other = await start("sizes", "a.txt");
+    const other = await startByCommand("sizes", "a.txt");
     expect((await jobIn(core(), other.id, "succeeded", "failed")).status).toBe("succeeded");
     expect((await change(core(), "POST", `/jobs/${hanging.id}/cancel`)).status).toBe(200);
     expect((await jobIn(core(), hanging.id, "cancelled", "failed")).status).toBe("cancelled");

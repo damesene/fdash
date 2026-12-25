@@ -1,4 +1,4 @@
-import type { FrameFile, FramePage } from "./frame-page.ts";
+import type { FrameFile, FramePage } from "./page-api.ts";
 
 /**
  * How long before its stated end a content URL counts as expired: the page's clock and fdash's

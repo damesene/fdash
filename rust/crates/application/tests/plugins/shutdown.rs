@@ -81,6 +81,7 @@ fn setup() -> Setup {
         task_name: "hash".to_owned(),
         input: Json::Null,
         plugin_version: "1.0.0".to_owned(),
+        is_quiet: false,
     };
     let label = JobLabel::Plugin {
         plugin_id: "echo".to_owned(),
