@@ -80,13 +80,16 @@ function rowTexts(t: TFunction, row: SettingRowModel, examples: Readonly<Record<
   );
 }
 
+const withRows = new Set<SettingsCategoryId>(SETTINGS_SECTIONS.map((section) => section.category));
+
 function appEntries(
   t: TFunction,
   { commands, chordsOf, examples }: SettingsSearchSources,
 ): SettingsSearchEntry[] {
   const titleOf = new Map<string, string>(SETTINGS_CATEGORIES.map(({ id, titleKey }) => [id, t(titleKey)]));
   return [
-    ...SETTINGS_CATEGORIES.map(({ id, titleKey, hintKey }) => ({
+    // A category with settings is found through them.
+    ...SETTINGS_CATEGORIES.filter(({ id }) => !withRows.has(id)).map(({ id, titleKey, hintKey }) => ({
       id: `${PAGE}${id}`,
       category: id,
       label: t(titleKey),

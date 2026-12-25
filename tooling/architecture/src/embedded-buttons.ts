@@ -23,7 +23,7 @@ export const OTHER_X_BUTTONS: Readonly<Record<string, string>> = {
     "a keycap is shorter than a finger: clipped to it, the X's target would be too small on touch",
   "packages/ui-kit/src/settings-frame.tsx":
     "the X that closes the settings, a button of its own in the header beside the title",
-  "apps/web/src/ui/action-bar-dialog.tsx":
+  "apps/web/src/ui/settings/action-bar-page.tsx":
     "a plugin command's Remove at the end of its row in the action bar settings, a button of its own beside the name",
 };
 

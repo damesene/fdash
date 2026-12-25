@@ -12,6 +12,9 @@ import ts from "typescript";
 export const SETTINGS_EDITOR_FILES = [
   "apps/web/src/ui/settings-dialog.tsx",
   "apps/web/src/ui/setting-field.tsx",
+  "apps/web/src/ui/settings/app-setting-rows.tsx",
+  "apps/web/src/ui/settings/search-results.tsx",
+  "apps/web/src/ui/settings/use-app-settings.ts",
   "apps/web/src/features/settings/settings-draft.ts",
   "apps/web/src/features/shell/use-shell-dialog-actions.ts",
 ] as const;

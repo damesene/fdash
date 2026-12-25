@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
-import type { PluginDto, RestartStateDto, StagedPluginDto } from "@fdash-app/contracts";
+import type {
+  PluginDto,
+  PluginSettingsResponseDto,
+  RestartStateDto,
+  StagedPluginDto,
+} from "@fdash-app/contracts";
 import type { CoreClient, UploadFile } from "@fdash-app/web-core";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { createFormatters } from "../features/panel/format.ts";
-import { DEFAULT_SETTINGS } from "../features/settings/use-settings.ts";
-import { renderWithApp } from "../test-support/render.tsx";
-import { PluginsDialog, type PluginsPageModules } from "./plugins-dialog.tsx";
+import { showSettings } from "../../test-support/settings-window.tsx";
 
 afterEach(cleanup);
 
@@ -74,89 +76,114 @@ function core(plugins: PluginDto[], restart: RestartStateDto = idle) {
   return { calls, client };
 }
 
-const NO_MODULES: PluginsPageModules = {
-  pluginsTabs: () => [],
-  pluginsHeadings: () => null,
-  installedPlugin: () => null,
-};
-
-function show(client: Partial<CoreClient>, files: readonly UploadFile[] = [], modules = NO_MODULES) {
+function show(client: Partial<CoreClient>, files: readonly UploadFile[] = []) {
   const notices: string[] = [];
-  renderWithApp(
-    <PluginsDialog
-      onClose={() => undefined}
-      pickFiles={async () => files}
-      notify={(text) => notices.push(text)}
-      modules={modules}
-      formats={createFormatters(DEFAULT_SETTINGS)}
-    />,
-    client,
-  );
-  return { notices, dialog: () => screen.getByRole("dialog", { name: "Plugins" }) };
+  const settings = showSettings(client, {
+    pickFiles: async () => files,
+    notify: (text) => notices.push(text),
+  });
+  settings.go("Plugins");
+  return { notices, ...settings };
 }
 
-describe("PluginsDialog (brief 8.8, 11.11)", () => {
-  it("opens a plugin's settings: a secret is only set or not, Save sends what changed", async () => {
+/** The entry of a plugin in the list. */
+const entry = (name: string) => screen.findByRole("region", { name });
+/** Opens the page of a plugin. */
+const openPlugin = async (name: string) =>
+  fireEvent.click(within(await entry(name)).getByRole("button", { name }));
+/** What a screen reader says after the name of an element. */
+const describedBy = (element: HTMLElement) =>
+  (element.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => element.ownerDocument.getElementById(id)?.textContent)
+    .join(", ");
+
+describe("the plugins page (brief 8.8, 11.11)", () => {
+  it("opens a plugin's page: a key is only set or not, each setting is saved on its own", async () => {
     const { calls, client } = core([{ ...crashed, hasSettings: true }]);
     const patches: unknown[] = [];
+    const schema: PluginSettingsResponseDto["schema"] = {
+      type: "object",
+      properties: {
+        apiKey: { type: "string", title: "API key", secret: true },
+        folderTemplate: { type: "string", title: "Folder name", default: "{title}" },
+      },
+    };
     client.getPluginSettings = async () => ({
       ok: true,
-      value: {
-        revision: 4,
-        schema: {
-          type: "object",
-          properties: {
-            apiKey: { type: "string", title: "API key", secret: true },
-            folderTemplate: { type: "string", title: "Folder name", default: "{title}" },
-          },
-        },
-        values: {},
-        secrets: { apiKey: false },
-      },
+      value: { revision: 4, schema, values: {}, secrets: { apiKey: false } },
     });
     client.updatePluginSettings = async ({ params: { id }, body: patch, revision }) => {
       patches.push([id, patch, revision]);
       return {
         ok: true,
-        value: {
-          revision: 5,
-          schema: { type: "object", properties: {} },
-          values: {},
-          secrets: { apiKey: true },
-        },
+        value: { revision: revision + 1, schema, values: {}, secrets: { apiKey: true } },
       };
     };
-    const { dialog, notices } = show(client);
-    const movies = await within(dialog()).findByRole("region", { name: "Movies" });
-    fireEvent.click(within(movies).getByRole("button", { name: "Settings…" }));
-    const page = await screen.findByRole("dialog", { name: "Settings: Movies" });
-    const key = await within(page).findByLabelText("API key");
-    expect(key).toHaveProperty("value", "");
-    expect(page.textContent).toContain("Not set");
-    expect(within(page).getByRole("textbox", { name: "Folder name" })).toHaveProperty("value", "{title}");
-    fireEvent.change(key, { target: { value: "k-123" } });
-    fireEvent.click(within(page).getByRole("button", { name: "Save" }));
+    show(client);
+    await openPlugin("Movies");
+    const row = await screen.findByRole("group", { name: "API key" });
+    const key = within(row);
+    expect(row.textContent).toContain("Not set");
+    fireEvent.click(key.getByRole("button", { name: "Set…" }));
+    const typed = key.getByLabelText("New value of API key");
+    expect(typed).toHaveProperty("type", "password");
+    fireEvent.change(typed, { target: { value: "k-123" } });
+    fireEvent.click(key.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(patches).toEqual([["movies", { values: { apiKey: "k-123" } }, 4]]));
-    await waitFor(() => expect(notices).toEqual(["Settings of Movies saved."]));
+    // The field is gone with what was typed, and the key can be replaced or removed.
+    await key.findByRole("button", { name: "Remove" });
+    expect(key.queryByLabelText("New value of API key")).toBeNull();
+
+    const folder = screen.getByRole("textbox", { name: "Folder name" });
+    expect(folder).toHaveProperty("value", "{title}");
+    fireEvent.change(folder, { target: { value: "{title} ({year})" } });
+    expect(patches).toHaveLength(1);
+    fireEvent.keyDown(folder, { key: "Enter" });
+    await waitFor(() =>
+      expect(patches[1]).toEqual(["movies", { values: { folderTemplate: "{title} ({year})" } }, 5]),
+    );
     expect(calls).toEqual([]);
   });
 
-  it("lists each plugin with its status, reason, permissions and the actions that apply", async () => {
+  it("lists each plugin with why it does not run and a switch; its page has the facts and the actions", async () => {
     const { calls, client } = core([enabled, crashed]);
-    const { dialog } = show(client);
-    const movies = await within(dialog()).findByRole("region", { name: "Movies" });
+    show(client);
+    const movies = await entry("Movies");
     expect(movies.textContent).toContain("Disabled after repeated crashes: Crashed 3 times in 10 minutes");
-    expect(movies.textContent).toContain("Connect to api.example.org from the server");
-    const checksums = within(dialog()).getByRole("region", { name: "Checksums" });
-    expect(within(checksums).queryByRole("button", { name: "Remove…" })).toBeNull();
-    fireEvent.click(within(movies).getByRole("button", { name: "Enable" }));
+    const on = within(movies).getByRole("switch", { name: "Movies" });
+    expect(on.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(on);
     await waitFor(() => expect(calls).toEqual(["enable movies"]));
+    await openPlugin("Movies");
+    expect(screen.getAllByRole("definition").map((fact) => fact.textContent)).toEqual([
+      "1.0.0",
+      "Installed from a file",
+      "Connect to api.example.org from the server",
+      "Disabled after repeated crashes: Crashed 3 times in 10 minutes",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Back to the plugins" }));
+    await openPlugin("Checksums");
+    expect(screen.queryByRole("button", { name: "Remove…" })).toBeNull();
+  });
+
+  it("marks the built-in plugins, for the eye, for a screen reader and for the search", async () => {
+    const { client } = core([enabled, crashed]);
+    const { search } = show(client);
+    const checksums = await entry("Checksums");
+    expect(checksums.textContent).toContain("Built in");
+    expect(describedBy(checksums)).toBe("1.0.0, Built in");
+    expect(describedBy(within(checksums).getByRole("button", { name: "Checksums" }))).toContain("Built in");
+    expect((await entry("Movies")).textContent).not.toContain("Built in");
+    search("built in");
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Movies" })).toBeNull());
+    expect(await entry("Checksums")).toBeTruthy();
   });
 
   it("shows a package's permissions and the trust statement before it installs anything", async () => {
     const { calls, client } = core([enabled]);
     const { dialog, notices } = show(client, [{ name: "posters.fdplug", size: 10 }]);
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Install from file…" }));
+    fireEvent.click(await within(dialog()).findByRole("button", { name: "Install from file…" }));
     const confirm = await screen.findByRole("dialog", { name: "Install Posters 2.0.0?" });
     expect(confirm.textContent).toContain("Read your files");
     expect(confirm.textContent).toContain("Connect to img.example.org from the server");
@@ -170,16 +197,16 @@ describe("PluginsDialog (brief 8.8, 11.11)", () => {
   it("uploads the chosen file whatever its name, as fdash goes by the content", async () => {
     const { calls, client } = core([enabled]);
     const { dialog } = show(client, [{ name: "posters.zip", size: 10 }]);
-    fireEvent.click(within(dialog()).getByRole("button", { name: "Install from file…" }));
+    fireEvent.click(await within(dialog()).findByRole("button", { name: "Install from file…" }));
     await screen.findByRole("dialog", { name: "Install Posters 2.0.0?" });
     expect(calls).toEqual(["upload posters.zip"]);
   });
 
   it("asks whether to delete a removed plugin's data", async () => {
     const { calls, client } = core([crashed]);
-    const { dialog } = show(client);
-    const movies = await within(dialog()).findByRole("region", { name: "Movies" });
-    fireEvent.click(within(movies).getByRole("button", { name: "Remove…" }));
+    show(client);
+    await openPlugin("Movies");
+    fireEvent.click(screen.getByRole("button", { name: "Remove…" }));
     const ask = screen.getByRole("dialog", { name: "Remove Movies?" });
     fireEvent.click(within(ask).getByRole("checkbox", { name: "Also delete its settings and stored data" }));
     fireEvent.click(within(ask).getByRole("button", { name: "Remove" }));

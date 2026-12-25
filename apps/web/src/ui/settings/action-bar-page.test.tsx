@@ -2,8 +2,8 @@
 import { DEFAULT_ACTION_BAR_ORDER, ENABLED_MODULES, reorderActionBar } from "@fdash-app/web-core";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderWithApp } from "../test-support/render.tsx";
-import { ActionBarDialog } from "./action-bar-dialog.tsx";
+import { renderWithApp } from "../../test-support/render.tsx";
+import { ActionBarPage } from "./action-bar-page.tsx";
 
 afterEach(cleanup);
 
@@ -83,27 +83,27 @@ function open(
 ) {
   const onSave = vi.fn();
   renderWithApp(
-    <ActionBarDialog
-      order={order}
-      slots={{ browsing: 6, selection: 4 }}
-      hasDraft={hasDraft}
-      titleOf={(id) => TITLES[id] ?? id}
-      iconOf={() => "command"}
-      pluginCommandIds={plugins.offered}
-      registered={(id) => !id.startsWith("plugin.") || plugins.registered.includes(id)}
-      saving={false}
-      onSave={onSave}
-      onClose={() => undefined}
-    />,
+    <main>
+      <ActionBarPage
+        order={order}
+        slots={{ browsing: 6, selection: 4 }}
+        hasDraft={hasDraft}
+        titleOf={(id) => TITLES[id] ?? id}
+        iconOf={() => "command"}
+        pluginCommandIds={plugins.offered}
+        registered={(id) => !id.startsWith("plugin.") || plugins.registered.includes(id)}
+        onSave={onSave}
+      />
+    </main>,
   );
-  const dialog = screen.getByRole("dialog", { name: "Action bar" });
-  const list = (name: string) => within(dialog).getByRole("list", { name });
+  const page = screen.getByRole("main");
+  const list = (name: string) => within(page).getByRole("list", { name });
   /** The list's rows and its marker line, in order. */
   const parts = (name: string) => withMarker(list(name));
-  return { dialog, list, parts, onSave };
+  return { page, list, parts, onSave };
 }
 
-describe("ActionBarDialog", () => {
+describe("ActionBarPage", () => {
   it("lists both modes with the marker after the icons this screen shows; Paste takes no slot without a draft", () => {
     const { parts } = open();
     // Feature modules' entries (each module tests its own place) are left out.
@@ -130,38 +130,31 @@ describe("ActionBarDialog", () => {
   });
 
   it("moves Refresh to the end with the keyboard, saves the whole list, and resets to the defaults", async () => {
-    const { dialog, list, parts, onSave } = open();
-    const save = within(dialog).getByRole("button", { name: "Save" });
-    expect(save).toHaveProperty("disabled", true);
+    const { page, list, parts, onSave } = open();
     const refresh = DEFAULT_ACTION_BAR_ORDER.browsing.indexOf("view.refresh");
     const steps = DEFAULT_ACTION_BAR_ORDER.browsing.length - 1 - refresh;
     await moveWithKeys(list("While browsing"), "Refresh", "ArrowDown", steps);
     expect(parts("While browsing").at(-1)).toBe("Refresh");
-    fireEvent.click(save);
     expect(onSave).toHaveBeenCalledWith({
       browsing: reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "browsing", refresh, 99).browsing,
       selection: [],
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Reset to defaults" }));
+    fireEvent.click(within(page).getByRole("button", { name: "Reset to defaults" }));
     expect(parts("While browsing")[refresh]).toBe("Refresh");
-    expect(within(dialog).getByRole("button", { name: "Reset to defaults" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    expect(within(page).getByRole("button", { name: "Reset to defaults" })).toHaveProperty("disabled", true);
   });
 
   it("stores a list put back in the default order as empty", () => {
     const moved = reorderActionBar(DEFAULT_ACTION_BAR_ORDER, "selection", 0, 1);
-    const { dialog, onSave } = open(moved);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Reset to defaults" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    const { page, onSave } = open(moved);
+    fireEvent.click(within(page).getByRole("button", { name: "Reset to defaults" }));
     expect(onSave).toHaveBeenCalledWith({ browsing: [], selection: [] });
   });
 
   it("adds a plugin command under a list, moves it onto the bar, removes it and saves it with the list", async () => {
     const plugins = { offered: [UNPACK, SHA], registered: [UNPACK, SHA] };
-    const { dialog, list, parts, onSave } = open(DEFAULT_ACTION_BAR_ORDER, false, plugins);
-    const offers = () => within(dialog).getAllByRole("list", { name: "Plugin commands you can add" });
+    const { page, list, parts, onSave } = open(DEFAULT_ACTION_BAR_ORDER, false, plugins);
+    const offers = () => within(page).getAllByRole("list", { name: "Plugin commands you can add" });
     // Each mode offers both commands; built-in commands have no Remove button.
     expect(offers()).toHaveLength(2);
     expect(within(list("While browsing")).queryByRole("button", { name: "Remove Refresh" })).toBeNull();
@@ -175,8 +168,7 @@ describe("ActionBarDialog", () => {
       DEFAULT_ACTION_BAR_ORDER.browsing.length,
     );
     expect(parts("While browsing")[0]).toBe("Unpack here");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(onSave).toHaveBeenCalledWith({
+    expect(onSave).toHaveBeenLastCalledWith({
       browsing: [UNPACK, ...DEFAULT_ACTION_BAR_ORDER.browsing],
       selection: [],
     });
@@ -186,10 +178,9 @@ describe("ActionBarDialog", () => {
 
   it("hides the command of a disabled plugin but keeps it in the saved list at its place", async () => {
     const order = { ...DEFAULT_ACTION_BAR_ORDER, browsing: [UNPACK, ...DEFAULT_ACTION_BAR_ORDER.browsing] };
-    const { dialog, list, parts, onSave } = open(order, false, { offered: [SHA], registered: [SHA] });
+    const { list, parts, onSave } = open(order, false, { offered: [SHA], registered: [SHA] });
     expect(parts("While browsing")).not.toContain("Unpack here");
     await moveWithKeys(list("While browsing"), "New folder", "ArrowUp", 1);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     const browsing = [...order.browsing];
     // New folder and Paste traded places among the shown items; Unpack kept the first place.
     browsing.splice(1, 2, "folder.create", "clipboard.paste");

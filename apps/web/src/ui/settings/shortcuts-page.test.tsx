@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderWithApp } from "../test-support/render.tsx";
-import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
+import { renderWithApp } from "../../test-support/render.tsx";
+import { ShortcutsPage } from "./shortcuts-page.tsx";
 
 afterEach(cleanup);
 
@@ -15,31 +15,26 @@ const commands = [
 function open(keymap: Record<string, string[]> = {}) {
   const onSave = vi.fn();
   renderWithApp(
-    <ShortcutsDialog
-      commands={commands}
-      keymap={keymap}
-      saving={false}
-      onSave={onSave}
-      onClose={() => undefined}
-    />,
+    <main>
+      <ShortcutsPage commands={commands} keymap={keymap} onSave={onSave} />
+    </main>,
   );
-  const dialog = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
-  const row = (title: string) => within(dialog).getByRole("group", { name: title });
+  const page = screen.getByRole("main");
+  const row = (title: string) => within(page).getByRole("group", { name: title });
   const press = (code: string, mods: { ctrlKey?: boolean; shiftKey?: boolean } = {}) =>
-    fireEvent.keyDown(dialog.ownerDocument.activeElement ?? dialog, { code, key: "", ...mods });
+    fireEvent.keyDown(page.ownerDocument.activeElement ?? page, { code, key: "", ...mods });
   /** The chords a command's row shows. */
   const chords = (title: string) =>
     within(within(row(title)).getByRole("list", { name: "Keys" }))
       .queryAllByRole("listitem")
       .map((item) => item.textContent);
-  return { dialog, row, press, onSave, chords };
+  return { page, row, press, onSave, chords };
 }
 
-describe("ShortcutsDialog", () => {
-  it("records a chord, asks on a conflict, replaces it and saves the overrides", () => {
-    const { dialog, row, press, onSave, chords } = open();
-    const save = within(dialog).getByRole("button", { name: "Save" });
-    expect(save).toHaveProperty("disabled", true);
+describe("ShortcutsPage", () => {
+  it("records a chord, asks on a conflict, and saves the overrides at once when it is replaced", () => {
+    const { row, press, onSave, chords } = open();
+    expect(onSave).not.toHaveBeenCalled();
     expect(chords("Copy")).toEqual(["F5"]);
 
     fireEvent.click(within(row("Copy")).getByRole("button", { name: "Add shortcut" }));
@@ -52,12 +47,12 @@ describe("ShortcutsDialog", () => {
     expect(chords("Copy to clipboard")).toEqual([]);
     expect(chords("Copy")).toEqual(["F5", "Ctrl+C"]);
 
-    fireEvent.click(save);
+    expect(onSave).toHaveBeenCalledOnce();
     expect(onSave).toHaveBeenCalledWith({ "clipboard.copy": [], "entry.copy": ["F5", "Ctrl+C"] });
   });
 
-  it("refuses a chord the browser keeps, removes and resets chords, and searches", () => {
-    const { dialog, row, press, chords } = open({ "entry.copy": ["Ctrl+Shift+C"] });
+  it("refuses a chord the browser keeps, removes and resets chords, and shows only what a search found", () => {
+    const { page, row, press, chords } = open({ "entry.copy": ["Ctrl+Shift+C"] });
     fireEvent.click(within(row("Rename")).getByRole("button", { name: "Add shortcut" }));
     press("KeyW", { ctrlKey: true });
     expect(within(row("Rename")).getByRole("alert").textContent).toContain("Ctrl+W is kept by the browser");
@@ -66,20 +61,26 @@ describe("ShortcutsDialog", () => {
 
     fireEvent.click(within(row("Copy")).getByRole("button", { name: "Reset" }));
     expect(chords("Copy")).toEqual(["F5"]);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Reset all" }));
+    fireEvent.click(within(page).getByRole("button", { name: "Reset all" }));
     expect(chords("Rename")).toEqual(["F2", "Shift+F6"]);
 
-    fireEvent.change(within(dialog).getByRole("searchbox", { name: "Search commands or keys" }), {
-      target: { value: "shift+f6" },
-    });
-    expect(row("Rename")).toBeTruthy();
-    expect(within(dialog).getByRole("group", { name: "Files" })).toBeTruthy();
-    expect(within(dialog).queryByRole("group", { name: "Copy" })).toBeNull();
-    expect(within(dialog).queryByRole("group", { name: "Clipboard" })).toBeNull();
+    cleanup();
+    renderWithApp(
+      <ShortcutsPage
+        commands={commands}
+        keymap={{}}
+        onSave={() => undefined}
+        only={new Map([["entry.rename", { start: 0, end: 6 }]])}
+      />,
+    );
+    expect(within(screen.getByRole("region", { name: "Files" })).getAllByRole("group")).toHaveLength(1);
+    expect(screen.getByRole("group", { name: "Rename" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Clipboard" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reset all" })).toBeNull();
   });
 
   it("ignores and drops stored chords of commands that no longer exist (M4-3)", () => {
-    const { dialog, row, press, onSave, chords } = open({
+    const { row, press, onSave, chords } = open({
       "file.copyTo": ["F9"],
       "entry.copy": ["Ctrl+Shift+C"],
     });
@@ -87,10 +88,24 @@ describe("ShortcutsDialog", () => {
     press("F9");
     expect(within(row("Rename")).queryByRole("alert")).toBeNull();
     expect(chords("Rename")).toEqual(["F2", "Shift+F6", "F9"]);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({
       "entry.copy": ["Ctrl+Shift+C"],
       "entry.rename": ["F2", "Shift+F6", "F9"],
     });
+  });
+
+  it("follows keys that were changed elsewhere, and not what it saved itself", () => {
+    const page = (keymap: Record<string, string[]>) => (
+      <ShortcutsPage commands={commands} keymap={keymap} onSave={() => undefined} />
+    );
+    const { rerender } = renderWithApp(page({}));
+    const copy = () => within(screen.getByRole("group", { name: "Copy" }));
+    fireEvent.click(copy().getByRole("button", { name: "Remove F5" }));
+    fireEvent.click(copy().getByRole("button", { name: "Add shortcut" }));
+    rerender(page({ "entry.copy": [] }));
+    // The recording goes on: the page did not start again.
+    expect(copy().getByRole("button", { name: "Press keys…" })).toBeTruthy();
+    rerender(page({ "entry.copy": ["F9"] }));
+    expect(copy().getByRole("button", { name: "Remove F9" })).toBeTruthy();
   });
 });

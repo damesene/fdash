@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import type { PluginDto } from "@fdash-app/contracts";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS } from "../features/settings/use-settings.ts";
-import { renderWithApp } from "../test-support/render.tsx";
-import { FileTypesDialog } from "./file-types-dialog.tsx";
+import { cleanup, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS } from "../../features/settings/use-settings.ts";
+import { renderWithApp } from "../../test-support/render.tsx";
+import { FileTypesPage } from "./file-types-page.tsx";
 
 afterEach(cleanup);
 
@@ -53,29 +53,23 @@ const PLUGINS: readonly PluginDto[] = [
 ];
 
 function show(defaultViewers: Record<string, string> = {}) {
-  const onClose = vi.fn();
-  renderWithApp(
-    <FileTypesDialog input="fine" sections={<section aria-label="Module section" />} onClose={onClose} />,
-    {
-      listPlugins: async () => ({ ok: true, value: { plugins: [...PLUGINS], restartRequired: false } }),
-      getSettings: async () => ({
-        ok: true,
-        value: { revision: 1, settings: { ...DEFAULT_SETTINGS, defaultViewers }, syncedAt: 0 },
-      }),
-    },
-  );
-  return onClose;
+  renderWithApp(<FileTypesPage input="fine" sections={<section aria-label="Module section" />} />, {
+    listPlugins: async () => ({ ok: true, value: { plugins: [...PLUGINS], restartRequired: false } }),
+    getSettings: async () => ({
+      ok: true,
+      value: { revision: 1, settings: { ...DEFAULT_SETTINGS, defaultViewers }, syncedAt: 0 },
+    }),
+  });
 }
 
-describe("FileTypesDialog", () => {
+describe("FileTypesPage", () => {
   it("shows each file type with its extensions, plugin and viewers, the default marked", async () => {
     show();
-    const dialog = screen.getByRole("dialog", { name: "File types" });
-    const text = await within(dialog).findByRole("region", { name: "Text" });
+    const text = await screen.findByRole("region", { name: "Text" });
     expect(text.textContent).toContain(".txt, .log");
     expect(text.textContent).toContain("File types (built in)");
     expect(text.textContent).toContain("Text (default for .txt); Hex (default for .log)");
-    expect(within(dialog).getByRole("region", { name: "Module section" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Module section" })).toBeTruthy();
   });
 
   it("follows the user's Always use choice", async () => {

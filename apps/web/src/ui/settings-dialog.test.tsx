@@ -40,10 +40,12 @@ describe("SettingsDialog, this device (M4)", () => {
     const save = screen.getByRole("button", { name: "Save" });
     expect(save).toHaveProperty("disabled", true);
     const device = screen.getByRole("group", { name: "This device" });
-    fireEvent.change(within(device).getByRole("combobox", { name: "Layout" }), {
+    fireEvent.change(within(device).getByRole("combobox", { name: "Panels" }), {
       target: { value: "single" },
     });
-    fireEvent.change(within(device).getByRole("combobox", { name: "Input" }), { target: { value: "touch" } });
+    fireEvent.change(within(device).getByRole("combobox", { name: "Controls for" }), {
+      target: { value: "touch" },
+    });
     expect(save).toHaveProperty("disabled", false);
     fireEvent.click(save);
     expect(onSave).toHaveBeenCalledWith({}, { ...DEFAULT_DEVICE_SETTINGS, layout: "single", input: "touch" });
@@ -65,11 +67,11 @@ describe("SettingsDialog, this device (M4)", () => {
     const rightButton = within(device).getByRole("combobox", { name: "Right button" });
     expect(rightButton).toHaveProperty("value", "marks");
     expect(rightButton).toHaveProperty("disabled", false);
-    fireEvent.change(within(device).getByRole("combobox", { name: "Mouse selection" }), {
+    fireEvent.change(within(device).getByRole("combobox", { name: "A click" }), {
       target: { value: "standard" },
     });
     expect(rightButton).toHaveProperty("disabled", true);
-    fireEvent.change(within(device).getByRole("combobox", { name: "Mouse selection" }), {
+    fireEvent.change(within(device).getByRole("combobox", { name: "A click" }), {
       target: { value: "totalCommander" },
     });
     fireEvent.change(rightButton, { target: { value: "menu" } });

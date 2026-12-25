@@ -71,7 +71,8 @@ export function SettingsWindow(props: SettingsWindowProps) {
   const { commands, keymap, formats, modules, notify } = props;
   const [category, setCategory] = useState<SettingsCategoryId>("appearance");
   const [pluginId, setPluginId] = useState<string | null>(null);
-  const [pageOpen, setPageOpen] = useState(false);
+  // Where the window is one column wide: whether it shows the page or the list.
+  const [onPage, setOnPage] = useState(false);
   const [query, setQuery] = useState("");
   const [opened] = useState(() => Date.now());
   const saver = useSettingsSaver(notify);
@@ -87,7 +88,7 @@ export function SettingsWindow(props: SettingsWindowProps) {
   const open = (to: SettingsCategoryId, plugin: string | null = null) => {
     setCategory(to);
     setPluginId(plugin);
-    setPageOpen(true);
+    setOnPage(true);
     setQuery("");
   };
   const plugin = category === "plugins" ? plugins.plugins.find((one) => one.id === pluginId) : undefined;
@@ -158,7 +159,9 @@ export function SettingsWindow(props: SettingsWindowProps) {
             <PluginsPage {...{ modules, formats }} page={plugins} onOpen={(id) => open("plugins", id)} />
           ),
         };
-      default:
+      case "appearance":
+      case "files":
+      case "input":
         return { ...page, content: <AppSettingRows {...rows} category={category} /> };
     }
   };
@@ -213,8 +216,8 @@ export function SettingsWindow(props: SettingsWindowProps) {
           const chosen = SETTINGS_CATEGORIES.find((one) => one.id === id);
           if (chosen !== undefined) open(chosen.id);
         }}
-        pageOpen={pageOpen}
-        list={{ label: t("settings.back"), onShow: () => setPageOpen(false) }}
+        pageOpen={onPage}
+        list={{ label: t("settings.back"), onShow: () => setOnPage(false) }}
         page={pageOf()}
         status={<SaveStatus status={saver.status} />}
         notice={
