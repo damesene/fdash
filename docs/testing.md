@@ -446,8 +446,9 @@ reload (the web build matches the core; meaningful against a packaged app), and 
 process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
 `xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the
 Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
-locally after changing apps/desktop, `server/src/desktop/` or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
-command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
+locally after changing apps/desktop, `server/src/desktop/` or the desktop adapters. `desktop-plugins.spec.ts` runs a plugin's
+command, uploads files and installs a plugin with a restart of the core; `desktop-thumbnails.spec.ts` and
+`desktop-folder-download.spec.ts` do the same for those modules and go with them.
 `desktop-detached-viewer.spec.ts` moves a viewer to a window of its own and back.
 `desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
 the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: a plugin in JavaScript

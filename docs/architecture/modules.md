@@ -65,8 +65,9 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   `index.ts` (`module-entry-only`), and modules reach each other only through their entries
   (`modules-isolated`). `pnpm check:module-removal <name>` (`tooling/check/module-removal.mjs`)
   copies the tree to `.test-tmp/`, deletes the module's folders, its registry lines and its e2e
-  specs (`e2e/*-<name>.spec.ts`) and page objects (`e2e/pages/<name>-*.ts`), and runs the type
-  build, the dependency rules and the unit and web suites on the rest.
+  specs (`e2e/*-<name>.spec.ts`, also in `e2e/electron/`) and page objects (`e2e/pages/<name>-*.ts`), generates what
+  Rust has from the contracts (`pnpm gen:rust-contracts`, needed when the module declares user data), and runs the type
+  build, the dependency rules and the unit and web suites on the rest. It does not build the Rust workspace.
 - No file outside a module names its commands: `tooling/architecture/src/module-leaks.test.ts`
   takes the module folders from both registries and the command ids from the web-core modules,
   and fails on a string literal in any other source, test or e2e file that is such an id or starts

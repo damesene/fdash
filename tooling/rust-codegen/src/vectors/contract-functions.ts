@@ -40,7 +40,7 @@ export function contractFunctionVectors(
     manifests(valuesOf("PluginManifestSchema", 0.02)),
     ...runtimePaths(valuesOf("VfsPathSchema", 0)),
     ...workerProtocolCalls(),
-    userData(valuesOf),
+    userData(registry, valuesOf),
     ...frameCalls(many("frames", frameChunks)),
   ]);
 }
@@ -229,14 +229,11 @@ function runtimePaths(values: readonly unknown[]): Calls[] {
   ];
 }
 
-function userData(valuesOf: (key: string, noise: number) => unknown[]): Calls {
-  const values = {
-    bookmarks: "data.BookmarksDataValue",
-    "folder-download": "data.FolderDownloadDataValue",
-    "tab-sets": "TabSetSchema",
-  };
-  const inputs = Object.entries(values).flatMap(([key, schema]) =>
-    valuesOf(schema, 0.03).map((value) => [key, value] as const),
+/** Of every module that declares some; by key, so the order of the declarations changes nothing. */
+function userData(registry: Registry, valuesOf: (key: string, noise: number) => unknown[]): Calls {
+  const definitions = contracts.USER_DATA_DEFINITIONS.toSorted((a, b) => (a.key < b.key ? -1 : 1));
+  const inputs = definitions.flatMap(({ key, schema }) =>
+    valuesOf(registry.find(schema).key, 0.03).map((value) => [key, value] as const),
   );
   return callsOf("checkUserDataValue", inputs, ([key, value]) => {
     const definition = contracts.findUserData(contracts.USER_DATA_DEFINITIONS, key);
