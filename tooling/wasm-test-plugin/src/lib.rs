@@ -217,7 +217,7 @@ fn report(title: Option<&str>, columns: &[(&str, &str, ColumnKind)], rows: Value
 
 impl lifecycle::Guest for Plugin {
     async fn hello(_hello: HostHello) -> Result<HelloReply, PluginError> {
-        Ok(HelloReply { sdk_version: "0.1.0".into(), requires: vec![], uses: vec![] })
+        Ok(HelloReply { api_version: "0.6.0".into(), requires: vec![], uses: vec![] })
     }
 
     async fn activate(_activation: Activation) -> Result<(), PluginError> {

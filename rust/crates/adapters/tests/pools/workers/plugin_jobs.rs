@@ -54,7 +54,7 @@ fn with_compiler(compiler: &FakeCompiler) -> (Setup, Store) {
         read_paths: vec!["/app".to_owned()],
         hello: SandboxHello {
             host_version: "0.9.0".to_owned(),
-            sdk_versions: vec!["0.1.0".to_owned()],
+            api_versions: vec!["0.1.0".to_owned()],
             capabilities: vec!["tasks".to_owned()],
         },
         store: Arc::new(store.clone()),
@@ -64,7 +64,7 @@ fn with_compiler(compiler: &FakeCompiler) -> (Setup, Store) {
 
 const SANDBOX: [&str; 3] = [
     r#""sandbox":{"entry":"/app/host.js","runtimeArgs":["--flag"],"readPaths":["/app"],"wasm":{"executable":"/app/fdash","maxMegabytes":64}}"#,
-    r#""hello":{"hostVersion":"0.9.0","sdkVersions":["0.1.0"],"capabilities":["tasks"]}"#,
+    r#""hello":{"hostVersion":"0.9.0","apiVersions":["0.1.0"],"capabilities":["tasks"]}"#,
     r#""caller":{"userId":"owner","displayName":"Owner"}"#,
 ];
 

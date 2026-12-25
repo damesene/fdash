@@ -2,7 +2,7 @@
   "id": "movies",
   "name": "Movie organizer",
   "version": "1.0.0",
-  "sdk": "^0.1.0",
+  "api": "^0.6.0",
   "entry": { "server": "server.js" },
   "permissions": { "fs": "read", "network": [] },
   "contributes": {

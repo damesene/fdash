@@ -2,14 +2,13 @@
 
 use std::sync::Arc;
 
+use fdash_application::plugins::{ComponentApi, ComponentInterfaces};
 use fdash_application::ports::MessageTransport;
 use fdash_contracts::RuntimeMethod;
-use fdash_contracts::plugin_runtime::{
-    ErrorCode, GUEST_METHODS, PLUGIN_RUNTIME_PACKAGE, PLUGIN_RUNTIME_VERSION,
-};
-use wasmtime::component::types::{ComponentInstance, ComponentItem};
+use fdash_contracts::plugin_runtime::{ErrorCode, GUEST_METHODS};
+use wasmtime::component::types::ComponentItem;
 use wasmtime::component::{Accessor, Component, Func, Instance, Val};
-use wasmtime::{Engine, Result, Store, ensure, format_err};
+use wasmtime::{Engine, Result, Store, bail, format_err};
 
 use crate::calls::{guest_params, guest_result, method};
 use crate::engine::MemoryLimit;
@@ -17,23 +16,6 @@ use crate::imports;
 use crate::peer::{Answer, GuestCall, Peer, failure};
 use crate::pending::{MAX_CALL_BYTES, PendingCalls};
 use crate::streams::Streams;
-
-/// `fdash:plugin/kv@0.6.0` for `kv`.
-pub(crate) fn instance_name(interface: &str) -> String {
-    format!("{PLUGIN_RUNTIME_PACKAGE}/{interface}@{PLUGIN_RUNTIME_VERSION}")
-}
-
-/// `kv` for `fdash:plugin/kv@0.6.0`; `None` for another package or version.
-pub(crate) fn interface_name(instance: &str) -> Option<&str> {
-    let (interface, version) = in_package(instance)?.split_once('@')?;
-    (version == PLUGIN_RUNTIME_VERSION).then_some(interface)
-}
-
-fn in_package(instance: &str) -> Option<&str> {
-    instance
-        .strip_prefix(PLUGIN_RUNTIME_PACKAGE)?
-        .strip_prefix('/')
-}
 
 /// How many calls of a plugin may wait at one time, with everything else wasmtime keeps for them. One more is a trap.
 const MAX_CALLS: usize = 10_000;
@@ -78,10 +60,13 @@ impl Plugin {
         engine: &Engine,
         component: &Component,
         core: Arc<Core>,
+        api: ComponentApi<'_>,
         memory_bytes: usize,
     ) -> Result<Self> {
-        let linker = imports::link(engine, component)?;
-        let interfaces = exported_interfaces(engine, component)?;
+        if let Some(problem) = api.problem(&interfaces(engine, component)) {
+            bail!(problem);
+        }
+        let linker = imports::link(engine, component, api)?;
         let memory = MemoryLimit::new(memory_bytes);
         let mut store = Store::new(engine, Data { core, memory });
         store.limiter(|data| &mut data.memory);
@@ -92,8 +77,12 @@ impl Plugin {
         }
         let instance = linker.instantiate_async(&mut store, component).await?;
         let mut exports = Vec::new();
-        for (name, functions) in &interfaces {
-            let interface = interface_name(name).unwrap_or_default();
+        for (name, export) in component.component_type().exports(engine) {
+            let (Some(interface), ComponentItem::ComponentInstance(functions)) =
+                (api.interface(name), export.ty)
+            else {
+                continue;
+            };
             for (function, _) in functions.exports(engine) {
                 if let Some(method) = method(GUEST_METHODS, interface, function) {
                     exports.push((method, find(&mut store, &instance, name, function)?));
@@ -105,32 +94,18 @@ impl Plugin {
     }
 }
 
-/// What the component exports of the runtime interface, which must be this version of it.
-fn exported_interfaces(
-    engine: &Engine,
-    component: &Component,
-) -> Result<Vec<(String, ComponentInstance)>> {
+fn interfaces(engine: &Engine, component: &Component) -> ComponentInterfaces {
     let kind = component.component_type();
-    let ours = kind.exports(engine).filter_map(|(name, export)| {
-        let ComponentItem::ComponentInstance(functions) = export.ty else {
-            return None;
-        };
-        in_package(name).map(|_| (name.to_owned(), functions))
-    });
-    let ours: Vec<_> = ours.collect();
-    let names: Vec<&str> = ours.iter().map(|(name, _)| name.as_str()).collect();
-    let lifecycle = instance_name("lifecycle");
-    ensure!(
-        names.contains(&lifecycle.as_str())
-            && names.iter().all(|name| interface_name(name).is_some()),
-        "The component must export {lifecycle} and only interfaces of {PLUGIN_RUNTIME_PACKAGE}@{PLUGIN_RUNTIME_VERSION}; it exports {}",
-        if names.is_empty() {
-            "none of them".to_owned()
-        } else {
-            names.join(", ")
-        }
-    );
-    Ok(ours)
+    ComponentInterfaces {
+        imports: kind
+            .imports(engine)
+            .map(|(name, _)| name.to_owned())
+            .collect(),
+        exports: kind
+            .exports(engine)
+            .map(|(name, _)| name.to_owned())
+            .collect(),
+    }
 }
 
 fn find(

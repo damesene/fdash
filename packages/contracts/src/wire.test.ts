@@ -309,7 +309,7 @@ describe("worker IPC protocol", () => {
         ],
         network: ["api.themoviedb.org"],
         sandbox: { entry: "/app/plugin-host.js", runtimeArgs: [], readPaths: ["/plugins/p"] },
-        hello: { hostVersion: "1.0.0", sdkVersions: ["0.1.0"], capabilities: ["tasks"] },
+        hello: { hostVersion: "1.0.0", apiVersions: ["0.1.0"], capabilities: ["tasks"] },
       },
       heartbeatIntervalMs: 2000,
       synchronousFileCalls: true,
@@ -375,7 +375,7 @@ describe("plugin manifest (M5 draft)", () => {
     id: "movie-organizer",
     name: "Movie Organizer",
     version: "1.0.0",
-    sdk: "^1.0.0",
+    api: "^1.0.0",
     entry: { server: "server.js" },
   };
 

@@ -29,7 +29,7 @@ export type CommandHandler = (
 ) => pluginRuntime.Action | Promise<pluginRuntime.Action>;
 
 /**
- * Values of a column for entries of the details list (SDK 0.5, capability `columns`): one JSON
+ * Values of a column for entries of the details list (plugin API 0.5, capability `columns`): one JSON
  * value per entry, in order, `null` for none; a number for `number` and `date` (epoch ms) columns,
  * a string for `text` and `badge`. fdash asks only for the rows it shows and caches the values by
  * path, size and modification time, so keep it quick: it runs within the call budget.
@@ -81,13 +81,13 @@ export const actions = {
   submitPlan: (plan: pluginRuntime.Plan): pluginRuntime.Action => ({ tag: "submitPlan", val: plan }),
   openPath: (path: VfsPath): pluginRuntime.Action => ({ tag: "openPath", val: path }),
   /**
-   * Shows a form (SDK 0.5, capability `forms`): fdash draws it from `schema` (the form schema
+   * Shows a form (plugin API 0.5, capability `forms`): fdash draws it from `schema` (the form schema
    * subset), checks the answer against it and then runs this plugin's `submitCommand` where the
    * form was opened, with the answer in `request.formValues` and `context` in `request.formContext`.
    */
   openForm: (form: pluginRuntime.FormRequest): pluginRuntime.Action => ({ tag: "openForm", val: form }),
   /**
-   * A job that waits on the jobs bar until the user starts it (SDK 0.2, ADR-0027): Start runs the
+   * A job that waits on the jobs bar until the user starts it (plugin API 0.2, ADR-0027): Start runs the
    * template as a plan into the folder shown then, outputs below it. The plugin's manifest must
    * require or use the capability `jobs.drafts`.
    */
@@ -124,7 +124,7 @@ export function definePlugin(definition: PluginDefinition): PluginModule {
           hello: (hello) => {
             offered = new Set(hello.capabilities);
             return {
-              sdkVersion: PLUGIN_API_VERSION,
+              apiVersion: PLUGIN_API_VERSION,
               requires: [...(definition.requires ?? [])],
               uses: [...(definition.uses ?? [])],
             };

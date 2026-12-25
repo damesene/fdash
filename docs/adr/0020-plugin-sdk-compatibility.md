@@ -51,3 +51,31 @@ storage must be ready for several users.
   (M5); today it still has the M0 shape `(pluginId, key)`.
 - Plugins built for a newer SDK minor version run on an older host as long as their `requires` are
   satisfied.
+
+## Amendment 2026-12-25: plugins depend on the version of the API
+
+Owner's decision. The API is the only guarantee for plugins. An SDK helps to develop against one version of it and has a
+version of its own. The version of fdash plays no part: every change that affects plugins raises the version of the API.
+
+- **Names.** The manifest field `sdk` is now `api`. A manifest with `sdk` is refused with a message that names `api`; there
+  is no alias, as nothing is released. The handshake carries `apiVersions` and `apiVersion`. `PLUGIN_API_VERSION` is the
+  one constant (it replaces `PLUGIN_RUNTIME_VERSION`), `PLUGIN_API_VERSIONS` the list a host implements.
+- **SDKs.** `@fdash-app/plugin-sdk` and the crate `fdash-plugin-sdk` name the API version they are made for in their
+  own `PLUGIN_API_VERSION` (tested against the WIT). Nothing ties the versions of the packages to it.
+- **When it rises.** Before 1.0 a breaking change raises the minor, an addition and a fix a plugin can notice raise the
+  patch. From 1.0 on: major, minor, patch. In the WIT a changed record, variant or enum is breaking, a new function
+  or interface is an addition.
+- **What runs.** A plugin runs when the host has the version it was built for or a newer one of the same line (`^`). A
+  newer patch is refused as well, because it may use an addition the host lacks. One rule (`runs_on`,
+  `api_version.rs`) serves the handshake, the start of a component and its install.
+- **Components.** wasmtime would also match an import with any patch of its line, newer ones too, so the host checks the
+  versions first and links its functions under the names the component carries. The install reads those names from the file (`wasmparser`), because a range is only what the author promises.
+- **Older lines.** `PLUGIN_API_VERSIONS` is 0.6.0 alone: the renamed fields break what was made for 0.1 to 0.5. An older
+  line may join the list later while JavaScript plugins made for it run unchanged; for a component only the newest counts.
+- **Capabilities** stay for what a host may lack or switch off.
+
+This replaces "SDK major version" above, and the last consequence: a plugin built for a newer version does not run on an
+older host.
+
+Considered: an addition raises the minor before 1.0. Then each addition starts a new line, every `^0.6.0` ends and every
+component must be built again although nothing it uses has changed.

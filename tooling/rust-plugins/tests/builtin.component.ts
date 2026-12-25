@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename } from "node:path";
 import {
+  PLUGIN_API_VERSIONS,
   PLUGIN_CAPABILITIES,
-  PLUGIN_SDK_VERSIONS,
   type PluginModule,
   parsePluginManifest,
 } from "@fdash-app/contracts";
@@ -59,7 +59,7 @@ describe.each(inRust)("$id", ({ id, activation, capabilities }) => {
       const [imported, runtime] = [host, {}] as unknown as Parameters<PluginModule["create"]>;
       const exports = plugin.create(imported, runtime);
       const reply = await exports.lifecycle.hello({} as never);
-      expect(PLUGIN_SDK_VERSIONS).toContain(reply.sdkVersion);
+      expect(PLUGIN_API_VERSIONS).toContain(reply.apiVersion);
       expect([...reply.requires].sort()).toEqual([...capabilities.requires].sort());
       expect([...reply.uses].sort()).toEqual([...capabilities.uses].sort());
       expect(PLUGIN_CAPABILITIES).toEqual(expect.arrayContaining([...reply.requires, ...reply.uses]));

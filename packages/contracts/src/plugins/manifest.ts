@@ -6,7 +6,7 @@ import { ContributionsSchema, PLUGIN_ID_PATTERN, pluginFile } from "./manifest-c
  * prefixed with `x-`. `manifestVersion` names the format: a later fdash reads older versions, and a
  * manifest of a newer version than this build knows is refused with a clear message.
  *
- * What a schema cannot say (contribution id prefixes, duplicates, a supported SDK range, the entry
+ * What a schema cannot say (contribution id prefixes, duplicates, a supported API range, the entry
  * matching the runtime) is checked by the core after parsing (`checkManifest` in the application).
  */
 
@@ -21,10 +21,10 @@ const COMPARATOR = String.raw`(?:\^|~|>=|<=|>|<|=)?${VERSION}`;
 const RANGE_SET = String.raw`(?:\*|${COMPARATOR}(?: +${COMPARATOR})*)`;
 
 /**
- * The supported subset of npm ranges for `sdk` (`^0.1.0`, `>=0.1.0 <0.3.0`, `^0.1.0 || ^1.0.0`).
+ * The supported subset of npm ranges for `api` (`^0.1.0`, `>=0.1.0 <0.3.0`, `^0.1.0 || ^1.0.0`).
  * Same grammar as `satisfiesRange` in the domain.
  */
-export const SdkRangeSchema = z
+export const PluginApiRangeSchema = z
   .string()
   .regex(
     new RegExp(`^${RANGE_SET}(?: *\\|\\| *${RANGE_SET})*$`),
@@ -63,8 +63,8 @@ export const PluginManifestSchema = z
     id: z.string().regex(PLUGIN_ID_PATTERN),
     name: z.string().min(1),
     version: PluginVersionSchema,
-    /** The SDK versions the plugin works with, as a range (brief 8.9). */
-    sdk: SdkRangeSchema,
+    /** The versions of the plugin API the plugin works with, as a range (ADR-0020). An SDK has a version of its own. */
+    api: PluginApiRangeSchema,
     description: z.string().optional(),
     /**
      * Server code (commands, columns, tasks, VFS providers, operations): an ES module (`js`) or a
@@ -100,7 +100,8 @@ export const PluginManifestSchema = z
 
 /**
  * Validates a manifest as read from `manifest.json`; unknown fields need the `x-` prefix. Readers
- * check {@link newerManifestVersion} first, so a manifest of a newer format gets a clear message.
+ * check {@link newerManifestVersion} and {@link renamedManifestField} first, so a manifest of another format gets a
+ * clear message.
  */
 export function parsePluginManifest(raw: unknown): z.ZodSafeParseResult<PluginManifest> {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
@@ -117,6 +118,12 @@ export function newerManifestVersion(raw: unknown): number | undefined {
   if (typeof raw !== "object" || raw === null || !("manifestVersion" in raw)) return undefined;
   const version = raw.manifestVersion;
   return typeof version === "number" && version > PLUGIN_MANIFEST_VERSION ? version : undefined;
+}
+
+/** What to say about a manifest with the former name of a field, or `undefined`. */
+export function renamedManifestField(raw: unknown): string | undefined {
+  if (typeof raw !== "object" || raw === null || !Object.hasOwn(raw, "sdk")) return undefined;
+  return "sdk: this field is now 'api', the range of plugin API versions the plugin works with";
 }
 
 export type PluginManifest = z.output<typeof PluginManifestSchema>;

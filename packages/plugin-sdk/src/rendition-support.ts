@@ -28,7 +28,7 @@ export interface RenditionImage {
   readonly width: number;
   readonly height: number;
   /**
-   * The source image's own size in pixels, when the plugin read it (SDK 0.5, ADR-0034 viewer use):
+   * The source image's own size in pixels, when the plugin read it (plugin API 0.5, ADR-0034 viewer use):
    * fdash hands it to viewers, which zoom by it and load the original only when it is larger.
    */
   readonly sourceSize?: pluginRuntime.PixelSize;
@@ -38,7 +38,7 @@ export interface RenditionImage {
 }
 
 /**
- * Makes a smaller image of a file (SDK 0.5, capability `renditions`, manifest
+ * Makes a smaller image of a file (plugin API 0.5, capability `renditions`, manifest
  * `contributes.renditions`). Runs one at a time per plugin in the plugin's host process within
  * the render timeout; fdash caches the result and an expected failure (throw `pluginError` with
  * `unsupported`, `invalidInput` or `notFound`), so a file is not tried again until it changes.

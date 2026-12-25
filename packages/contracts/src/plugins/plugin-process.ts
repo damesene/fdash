@@ -6,8 +6,14 @@
  * plugin runs in (host, task, sandbox) travels in the handshake, not in these arguments.
  */
 
-/** The SDK versions this fdash implements, newest first (`hello.sdkVersions`). */
-export const PLUGIN_SDK_VERSIONS = ["0.6.0", "0.5.0", "0.4.0", "0.3.0", "0.2.0", "0.1.0"] as const;
+import { PLUGIN_API_VERSION } from "../generated/plugin-runtime-methods.ts";
+
+/**
+ * The versions of the plugin API this fdash implements, newest first (`hello.apiVersions`). An older line
+ * (`0.5.0` beside `0.6.0`) may stand here only while JavaScript plugins made for it run unchanged; a
+ * WebAssembly plugin always needs the newest line, because its calls are bound to the types of its version.
+ */
+export const PLUGIN_API_VERSIONS = [PLUGIN_API_VERSION] as const;
 
 const ARG_PREFIXES = {
   pluginId: "--fdash-plugin=",

@@ -137,7 +137,7 @@ describe("archive plugin manifest", () => {
     id: "acme-zip",
     name: "Zip archives",
     version: "1.0.0",
-    sdk: "^1.0.0",
+    api: "^1.0.0",
     entry: { server: "server.js" },
     contributes: {
       vfsProviders: [

@@ -5,6 +5,7 @@ import {
   type PluginModule,
   parsePluginManifest,
   type pluginRuntime,
+  renamedManifestField,
 } from "@fdash-app/contracts";
 import { utf8Text } from "../utf8.ts";
 import { PLUGIN_API_VERSION } from "../version.ts";
@@ -207,7 +208,7 @@ export function createPluginHarness(plugin: PluginModule, options: PluginHarness
       const reply = await invoke("lifecycle.hello", [context], () =>
         guest.lifecycle.hello({
           hostVersion: "harness",
-          sdkVersions: [PLUGIN_API_VERSION],
+          apiVersions: [PLUGIN_API_VERSION],
           capabilities: offered,
           context,
           pluginId,
@@ -295,6 +296,8 @@ export function createPluginHarness(plugin: PluginModule, options: PluginHarness
 }
 
 function parsed(raw: unknown): PluginManifest {
+  const renamed = renamedManifestField(raw);
+  if (renamed !== undefined) throw new Error(`The manifest is not valid:\n${renamed}`);
   const result = parsePluginManifest(raw);
   if (result.success) return result.data;
   const problems = result.error.issues.map(

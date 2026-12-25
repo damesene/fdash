@@ -37,6 +37,7 @@ export function contractFunctionVectors(
       ([pluginId, location, entry]) => contracts.pluginHostArgs({ pluginId, location, entry }),
     ),
     callsOf("newerManifestVersion", MANIFEST_VERSIONS, contracts.newerManifestVersion),
+    callsOf("renamedManifestField", MANIFEST_FIELDS, contracts.renamedManifestField),
     manifests(valuesOf("PluginManifestSchema", 0.02)),
     ...runtimePaths(valuesOf("VfsPathSchema", 0)),
     ...workerProtocolCalls(),
@@ -206,6 +207,8 @@ const MANIFEST_VERSIONS = [
   {},
   ...[1, 2, 1.5, 0, "2", null, 99].map((manifestVersion) => ({ manifestVersion })),
 ];
+
+const MANIFEST_FIELDS = [null, "sdk", [], {}, { sdk: "^0.6.0" }, { sdk: null, api: "*" }, { api: "^0.6.0" }];
 
 function manifests(values: readonly unknown[]): Calls {
   const inputs = values.map((value, index) =>

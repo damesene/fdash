@@ -14,6 +14,8 @@ use crate::session::serve;
 pub struct HostOptions {
     /// The plugin this process was started for.
     pub plugin_id: String,
+    /// The version of the plugin API that this process has.
+    pub api_version: String,
     /// What the memories and tables of the plugin may take together.
     pub memory_bytes: usize,
 }

@@ -30,7 +30,7 @@ Server side (brief 8.7, 14.1 item 6):
   the path and may be longer than a path parameter.
 - `GET /plugins` lists each plugin's `viewers` and `fileTypes` (icons sanitised by the discovery
   with the command icon sanitiser, ADR-0026). The host offers capabilities `frame.v2` and
-  `frame.viewer.showing` (SDK 0.4, OQ-12); `frame.v1` (frame protocol 1) is withdrawn (M5-7).
+  `frame.viewer.showing` (plugin API 0.4, OQ-12); `frame.v1` (frame protocol 1) is withdrawn (M5-7).
 
 Web side:
 

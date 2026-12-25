@@ -126,7 +126,7 @@ impl Setup {
 
     fn refuse_handshake(&self) {
         let hello = Ok(PluginHelloAnswer {
-            sdk_version: "0.2.0".to_owned(),
+            api_version: "0.2.0".to_owned(),
             ..FakePluginHostPool::accepted()
         });
         let answers = &self.hosts.pool.hello;

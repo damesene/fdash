@@ -66,7 +66,7 @@ fn setup_at(limits: PluginPackageLimits, clock: Arc<dyn Clock>) -> Setup {
         builtin_dir: folder.file("builtin"),
         data_dir: folder.file("plugin-data"),
         offer: PluginHostOffer {
-            sdk_versions: vec!["0.1.0".to_owned()],
+            api_versions: vec!["0.1.0".to_owned()],
             capabilities: Vec::new(),
         },
         clock,
@@ -86,7 +86,7 @@ fn setup_at(limits: PluginPackageLimits, clock: Arc<dyn Clock>) -> Setup {
 }
 
 fn manifest(id: &str, version: &str) -> String {
-    manifest_with(id, version, r#""sdk":"^0.1.0""#)
+    manifest_with(id, version, r#""api":"^0.1.0""#)
 }
 
 fn manifest_with(id: &str, version: &str, fields: &str) -> String {
@@ -294,11 +294,11 @@ fn refuses_invalid_packages_and_leaves_nothing_staged() {
         vec![entry("README.md", "no manifest")],
         vec![top("{ not json")],
         vec![top(&manifest("Bad Id", "1.0.0"))],
-        vec![top(&manifest_with("movies", "1.0.0", r#""sdk":"^9.0.0""#))],
+        vec![top(&manifest_with("movies", "1.0.0", r#""api":"^9.0.0""#))],
         vec![top(&manifest_with(
             "movies",
             "1.0.0",
-            r#""sdk":"^0.1.0","entry":{"server":"server.js"}"#,
+            r#""api":"^0.1.0","entry":{"server":"server.js"}"#,
         ))],
         vec![entry("../manifest.json", &manifest("movies", "1.0.0"))],
     ];

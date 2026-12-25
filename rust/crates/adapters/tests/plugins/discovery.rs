@@ -36,7 +36,7 @@ const ZIP_PROVIDER: &str = r#"{"vfsProviders":[{"id":"zip","label":"Zip","extens
 
 fn manifest(id: &str, version: &str, contributes: &str) -> String {
     format!(
-        r#"{{"id":"{id}","name":"{id}","version":"{version}","sdk":"^0.1.0","entry":{{"server":"server.js"}},"contributes":{contributes}}}"#
+        r#"{{"id":"{id}","name":"{id}","version":"{version}","api":"^0.1.0","entry":{{"server":"server.js"}},"contributes":{contributes}}}"#
     )
 }
 

@@ -25,7 +25,7 @@ pub(crate) const IDLE_MS: i64 = 5 * 60_000;
 
 pub(crate) fn offer(capabilities: &[&str]) -> PluginHostOffer {
     PluginHostOffer {
-        sdk_versions: vec!["0.1.0".to_owned()],
+        api_versions: vec!["0.1.0".to_owned()],
         capabilities: capabilities.iter().map(|name| (*name).to_owned()).collect(),
     }
 }

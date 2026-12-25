@@ -46,7 +46,7 @@ fn packages() -> Vec<DiscoveredPlugin> {
     let mut viewer = test_manifest("viewer");
     viewer.entry.server = None;
     let mut future = test_manifest("future");
-    "^1.0.0".clone_into(&mut future.sdk);
+    "^1.0.0".clone_into(&mut future.api);
     vec![
         discovered(zip, PluginSource::Builtin),
         discovered(viewer, PluginSource::Installed),

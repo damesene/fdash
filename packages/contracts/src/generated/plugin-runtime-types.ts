@@ -280,7 +280,7 @@ export interface HostHello {
   /** fdash build, for messages and diagnostics only. */
   hostVersion: string;
   /** Versions of this interface (`fdash:plugin`) the host implements, newest first. */
-  sdkVersions: string[];
+  apiVersions: string[];
   /** Capabilities the host offers in this context; unknown names are ignored. */
   capabilities: string[];
   context: RunContext;
@@ -289,7 +289,7 @@ export interface HostHello {
 
 export interface HelloReply {
   /** Version of this interface the plugin was built against. */
-  sdkVersion: string;
+  apiVersion: string;
   /** Without these the plugin cannot work; the host stops it with a clear message. */
   requires: string[];
   /** Used when present; the plugin degrades without them. */

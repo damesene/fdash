@@ -16,7 +16,7 @@ export default {
     };
     return {
       lifecycle: {
-        hello: () => ({ sdkVersion: "0.1.0", requires: ["vfs.provider"], uses: [] }),
+        hello: () => ({ apiVersion: "0.1.0", requires: ["vfs.provider"], uses: [] }),
         activate: () => undefined,
         deactivate: () => undefined,
       },

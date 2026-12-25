@@ -8,7 +8,8 @@ use fdash_contracts::{
     UserDataDefinition, VfsPathDto, Wire, announced_worker_protocol_version, check_when,
     command_category_warnings, decode_query, format_when_error,
     incompatible_worker_protocol_details, network_allows, newer_manifest_version, next_stream_id,
-    parse_plugin_manifest, parse_revision_tag, plugin_host_args, plugin_runtime, revision_tag,
+    parse_plugin_manifest, parse_revision_tag, plugin_host_args, plugin_runtime,
+    renamed_manifest_field, revision_tag,
 };
 
 use crate::calls::replay;
@@ -53,6 +54,7 @@ fn answer(name: &str, input: &Json) -> Json {
                 .map(|arg| arg.into_string().expect("Unicode"));
             args.collect::<Vec<_>>().to_json()
         }
+        "renamedManifestField" => renamed_manifest_field(input).map_or(Json::Null, Json::from),
         "newerManifestVersion" => newer_manifest_version(input).map_or(Json::Null, Json::Number),
         "parsePluginManifest" => match parse_plugin_manifest(input.clone()) {
             Ok(manifest) => manifest.to_json(),

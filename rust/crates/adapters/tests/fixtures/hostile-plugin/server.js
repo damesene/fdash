@@ -86,7 +86,7 @@ const attacks = {
 export default {
   create: () => ({
     lifecycle: {
-      hello: () => ({ sdkVersion: "0.1.0", requires: [], uses: [] }),
+      hello: () => ({ apiVersion: "0.1.0", requires: [], uses: [] }),
       activate: () => undefined,
       deactivate: () => undefined,
     },

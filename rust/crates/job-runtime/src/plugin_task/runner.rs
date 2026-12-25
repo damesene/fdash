@@ -110,7 +110,7 @@ fn run_in(
     let hello = &job.hello;
     let hello = sandbox_hello(
         &hello.host_version,
-        &hello.sdk_versions,
+        &hello.api_versions,
         &hello.capabilities,
     );
     let answer = plugin.handshake(&hello, RunContext::Task, SANDBOX_HELLO_TIMEOUT);

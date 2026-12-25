@@ -17,7 +17,7 @@ export default {
   create(host) {
     return {
       lifecycle: {
-        hello: () => ({ sdkVersion: "0.5.0", requires: ["renditions"], uses: [] }),
+        hello: () => ({ apiVersion: "0.6.0", requires: ["renditions"], uses: [] }),
         activate: () => undefined,
         deactivate: () => undefined,
       },

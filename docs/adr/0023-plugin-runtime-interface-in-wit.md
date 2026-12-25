@@ -133,6 +133,12 @@ version (tested). No function of the WIT changed. fdash still implements 0.5.0 (
 so a plugin with `"sdk": "^0.5.0"` still loads. A component must be built again, because the names of
 its interfaces carry the version; none exists outside this repository.
 
+## Amendment 2026-12-25: the version of the plugin API
+
+The version of this package is the version of the plugin API and no longer that of an SDK (ADR-0020, amendment of the
+same day). The constant is `PLUGIN_API_VERSION` everywhere. A host serves its own line only: a component of an older
+patch version is linked under the names it carries, one of another line is refused.
+
 ## Alternatives considered
 
 - zod as the source with WIT generated (the spike prototype): works today and keeps "zod at

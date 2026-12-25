@@ -57,7 +57,7 @@ export interface PageStore {
 /** A plugin page connected to fdash (brief 8.7). */
 export interface FramePage {
   readonly pluginId: string;
-  /** `viewer`: it shows {@link file}. `tab`: a page of `contributes.pages` in a tab of its own (SDK 0.6). */
+  /** `viewer`: it shows {@link file}. `tab`: a page of `contributes.pages` in a tab of its own (plugin API 0.6). */
   readonly slot: Init["slot"];
   readonly locale: string;
   /** The file a viewer was opened on. */
@@ -70,13 +70,13 @@ export interface FramePage {
    */
   readonly files: readonly HandedFile[] | undefined;
   /**
-   * The page is in a window of its own (SDK 0.6), where fdash refuses `invokeCommand` and `openPath` with
+   * The page is in a window of its own (plugin API 0.6), where fdash refuses `invokeCommand` and `openPath` with
    * `UNSUPPORTED` and a message for the user: hide what needs them. It never changes while the page lives.
    */
   readonly detached: boolean;
   /**
    * Capabilities of the frame calls fdash answers beyond protocol 1's first set
-   * (`frame.viewer.showing`); empty on an fdash before SDK 0.4.
+   * (`frame.viewer.showing`); empty on an fdash before plugin API 0.4.
    */
   readonly capabilities: readonly string[];
   /** Calls fdash; rejects with {@link FrameCallError} when fdash refuses. */
@@ -89,7 +89,7 @@ export interface FramePage {
    */
   fileUrl(path: FrameFile["path"]): Promise<Result<"file.url">>;
   /**
-   * Tells fdash the viewer shows another file of its folder now (SDK 0.4, OQ-12): fdash names the
+   * Tells fdash the viewer shows another file of its folder now (plugin API 0.4, OQ-12): fdash names the
    * viewer after it and puts the panel's cursor on it. Resolves to `false` without asking when
    * fdash does not offer it (capability `frame.viewer.showing`); rejects with
    * {@link FrameCallError} for a file outside the folder the viewer was opened in.
@@ -127,7 +127,7 @@ export interface FramePage {
    */
   saveState(state: ViewState | (() => ViewState)): void;
   /**
-   * Starts a task of this plugin (`tasks` of its server code) as a job and answers the job's id (SDK 0.6,
+   * Starts a task of this plugin (`tasks` of its server code) as a job and answers the job's id (plugin API 0.6,
    * capability `frame.tasks`, listed in the manifest's `capabilities.uses`). `input` is any JSON of at most
    * `TASK_INPUT_MAX_BYTES` (4 MiB); a path in it goes through `taskPath`. `title` is what the job is called on fdash's jobs bar (the plugin's name
    * without one). What becomes of it comes to {@link onJob}. A plan the task answers opens its preview at
@@ -148,7 +148,7 @@ export interface FramePage {
    */
   onJob(listener: (job: FrameJob) => void): void;
   /**
-   * What the plugin stored for the user, the scope `user` of `t.kv` (SDK 0.6, capability `frame.kv`, listed in the
+   * What the plugin stored for the user, the scope `user` of `t.kv` (plugin API 0.6, capability `frame.kv`, listed in the
    * manifest's `capabilities.uses`): how a page gets the results of a task, and keeps what is more than its
    * {@link state}. The keys and limits are those of `t.kv`. Two writers of one key do not hear of each other: the
    * last one wins. Rejects with {@link FrameCallError}: `UNSUPPORTED` on an fdash that does not offer it.
@@ -166,7 +166,7 @@ export interface FramePage {
   /**
    * Called with the whole context when a part of it changes while the page is open: the language, the
    * plugin's settings or the keys fdash owns, which the SDK follows by itself. So it may be called
-   * with values the page has already. An fdash before SDK 0.6 never calls it.
+   * with values the page has already. An fdash before plugin API 0.6 never calls it.
    */
   onContext(listener: (context: FrameContext) => void): void;
   /** Called when fdash hands the focus to the page. */

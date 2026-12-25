@@ -42,7 +42,7 @@ impl PluginCore {
             events: core.events.clone(),
             logger: core.logger.clone(),
             offer: PluginHostOffer {
-                sdk_versions: vec!["0.1.0".to_owned()],
+                api_versions: vec!["0.1.0".to_owned()],
                 capabilities: vec!["jobs.drafts".to_owned()],
             },
             packages: deps.packages.clone(),

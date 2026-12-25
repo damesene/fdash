@@ -266,7 +266,7 @@ export const RunContextSchema = z.enum(["host", "task", "sandbox"]);
 /** JSON form of {@link HostHello}. */
 export const HostHelloSchema = z.object({
   hostVersion: z.string(),
-  sdkVersions: z.array(z.string()),
+  apiVersions: z.array(z.string()),
   capabilities: z.array(z.string()),
   context: RunContextSchema,
   pluginId: z.string(),
@@ -274,7 +274,7 @@ export const HostHelloSchema = z.object({
 
 /** JSON form of {@link HelloReply}. */
 export const HelloReplySchema = z.object({
-  sdkVersion: z.string(),
+  apiVersion: z.string(),
   requires: z.array(z.string()),
   uses: z.array(z.string()),
 });

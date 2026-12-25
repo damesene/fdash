@@ -10,7 +10,7 @@ export const POSTERS_PACKAGE = {
     id: "e2e-posters",
     name: "E2E posters",
     version: "1.0.0",
-    sdk: "^0.2.0",
+    api: "^0.6.0",
     description: "Installed and removed by the plugin administration spec.",
     permissions: { fs: "read", network: ["posters.example.org"] },
   },

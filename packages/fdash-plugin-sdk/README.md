@@ -3,8 +3,8 @@
 What a plugin of [fdash](https://github.com/fdash-app/fdash) in Rust is written with. Apache-2.0, so a plugin may
 use any licence. fdash's own plugins `checksum`, `renditions` and `archive-zip` use it.
 
-It is not on crates.io yet, and its API may still change. Its version is that of the plugin interface it speaks
-(`fdash:plugin@0.6.0` in `packages/contracts/wit`), not a count of its own changes.
+It is not on crates.io yet, and its API may still change. Its version counts its own changes. The version of the
+plugin API it is made for is `PLUGIN_API_VERSION`; the `api` range in a plugin's manifest starts there (`^0.6.0`).
 
 A type implements `Plugin` and the trait of each interface it offers, and `export!` makes a component of it:
 

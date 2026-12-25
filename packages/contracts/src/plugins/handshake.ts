@@ -4,11 +4,11 @@ import { z } from "zod";
  * Forward compatibility between fdash and plugins (D3, ADR-0020).
  *
  * At the start of every plugin process (host, task or sandbox) the core calls `lifecycle.hello`
- * of the plugin runtime interface (its fdash version, the SDK versions it implements, its
- * capabilities, the run context) and the plugin answers with the SDK version it was built against
+ * of the plugin runtime interface (its fdash version, the versions of the plugin API it implements, its
+ * capabilities, the run context) and the plugin answers with the version of the plugin API it was built against
  * and the capabilities it needs or can use. A missing required capability stops the plugin with a
- * clear message instead of failing later. New features are added as new capabilities; existing calls never change shape within an
- * SDK major version. The SDK stays `experimental` until fdash v1.
+ * clear message instead of failing later. New features are added as new capabilities; existing calls never change shape within a
+ * line of API versions (docs/plugins.md "Versions"). The API stays `experimental` until fdash v1.
  */
 
 /** Capabilities a host can offer. Append only; never rename or reuse a name. */
@@ -33,9 +33,9 @@ export const PLUGIN_CAPABILITIES = [
   "operation.download",
   // Tasks reach the hosts of the manifest's `permissions.network` over `http.fetch` (brief 8.8).
   "http.fetch",
-  // SDK 0.4 (OQ-12): a viewer page reports the file it shows (frame call `viewer.showing`).
+  // plugin API 0.4 (OQ-12): a viewer page reports the file it shows (frame call `viewer.showing`).
   "frame.viewer.showing",
-  // SDK 0.5 (API 5.1.0): a command may answer `open-form`; the answer runs its `submit-command`.
+  // plugin API 0.5 (API 5.1.0): a command may answer `open-form`; the answer runs its `submit-command`.
   "forms",
   // Frame protocol 2 (M5-7): pages bound to their first document by a per-page token.
   "frame.v2",
@@ -46,15 +46,15 @@ export const PLUGIN_CAPABILITIES = [
   "frame.renditions",
   // A page reads its plugin's settings (frame call `settings.get`, m6 item 18 follow-up).
   "frame.settings",
-  // SDK 0.6 (ADR-0038): a viewer page saves where the user is (frame call `state.save`, `init.state`).
+  // plugin API 0.6 (ADR-0038): a viewer page saves where the user is (frame call `state.save`, `init.state`).
   "frame.state",
-  // SDK 0.6 (ADR-0038): `contributes.pages`, pages in tabs of their own (slot `tab`, `init.files`).
+  // plugin API 0.6 (ADR-0038): `contributes.pages`, pages in tabs of their own (slot `tab`, `init.files`).
   "frame.tab",
-  // SDK 0.6 (ADR-0038): files dragged from a list and dropped on a page in a tab (message `files.dropped`).
+  // plugin API 0.6 (ADR-0038): files dragged from a list and dropped on a page in a tab (message `files.dropped`).
   "frame.drop",
-  // SDK 0.6 (ADR-0045): a page runs tasks of its plugin and hears of its jobs (`task.start`, `job.changed`).
+  // plugin API 0.6 (ADR-0045): a page runs tasks of its plugin and hears of its jobs (`task.start`, `job.changed`).
   "frame.tasks",
-  // SDK 0.6 (ADR-0046): a page reads and writes what its plugin stored for the user (`kv.get`, `kv.set`, ...).
+  // plugin API 0.6 (ADR-0046): a page reads and writes what its plugin stored for the user (`kv.get`, `kv.set`, ...).
   "frame.kv",
 ] as const;
 

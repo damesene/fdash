@@ -7,8 +7,8 @@ use fdash_domain::{CONTENT_PROBE_BYTES, OutputKind, VersionRange, satisfies_rang
 use super::{ManifestContentRule, PluginHostOffer, PluginManifestInfo, PluginRuntime};
 
 /// Rules of a manifest a schema cannot state, checked after parsing (brief 8.2, 8.9, ADR-0020):
-/// qualified contribution ids carry the plugin id as prefix and are unique per kind; the SDK range
-/// accepts a version this fdash implements; the required capabilities are offered; the server entry
+/// qualified contribution ids carry the plugin id as prefix and are unique per kind; the range of
+/// plugin API versions accepts one this fdash implements for the runtime; the required capabilities are offered; the server entry
 /// fits its runtime; a file type names an extension or a MIME type; a page lies in a folder of its own
 /// (only page folders and `assets/` are served, brief 8.7); an operation with the download role writes
 /// one file and its plugin names `operation.download` (ADR-0033); a content rule is magic or text
@@ -21,7 +21,7 @@ pub fn check_manifest(manifest: &PluginManifestInfo, offer: &PluginHostOffer) ->
     check_file_types(manifest, &mut problems);
     check_renditions(manifest, &mut problems);
     check_pages(manifest, &mut problems);
-    check_sdk(manifest, offer, &mut problems);
+    check_api(manifest, offer, &mut problems);
     check_downloads(manifest, &mut problems);
     let requires = &manifest.capabilities.requires;
     problems.extend(
@@ -174,21 +174,21 @@ fn check_pages(manifest: &PluginManifestInfo, problems: &mut Vec<String>) {
     }
 }
 
-fn check_sdk(manifest: &PluginManifestInfo, offer: &PluginHostOffer, problems: &mut Vec<String>) {
-    let range = &manifest.sdk;
-    let versions = &offer.sdk_versions;
+fn check_api(manifest: &PluginManifestInfo, offer: &PluginHostOffer, problems: &mut Vec<String>) {
+    let range = &manifest.api;
+    let versions = offer.api_versions_for(manifest.entry.runtime);
     if VersionRange::parse(range).is_none() {
-        problems.push(format!("SDK range '{range}' is not supported"));
+        problems.push(format!("plugin API range '{range}' is not supported"));
     } else if !versions
         .iter()
         .any(|version| satisfies_range(version, range))
     {
         let versions = match versions.join(", ") {
-            none if none.is_empty() => "no SDK version".to_owned(),
+            none if none.is_empty() => "no version".to_owned(),
             versions => versions,
         };
         problems.push(format!(
-            "requires SDK {range}; this fdash implements {versions}"
+            "requires plugin API {range}; this fdash implements {versions}"
         ));
     }
 }

@@ -2,7 +2,7 @@
   "id": "archive",
   "name": "JSON archives",
   "version": "1.0.0",
-  "sdk": "^0.1.0",
+  "api": "^0.6.0",
   "entry": { "server": "server.js" },
   "capabilities": { "requires": ["commands", "vfs.provider", "operation.streams"], "uses": [] },
   "activation": ["onVfsProvider:arc", "onCommand:archive.unpack", "onCommand:archive.pack"],

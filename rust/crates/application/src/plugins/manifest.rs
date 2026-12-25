@@ -12,8 +12,8 @@ pub struct PluginManifestInfo {
     pub id: PluginId,
     pub name: WireText,
     pub version: String,
-    /// SDK range the plugin works with (`^0.1.0`).
-    pub sdk: String,
+    /// The versions of the plugin API the plugin works with, as a range (`^0.1.0`).
+    pub api: String,
     pub description: Option<WireText>,
     pub entry: PluginEntry,
     pub capabilities: PluginCapabilities,
@@ -244,10 +244,21 @@ pub struct ManifestPage {
     pub mobile: bool,
 }
 
-/// What this fdash offers plugins: SDK versions it implements and host capabilities (ADR-0020).
+/// What this fdash offers plugins: the versions of the plugin API it implements and host capabilities
+/// (ADR-0020).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PluginHostOffer {
-    /// Semver of every SDK version the host implements, newest first.
-    pub sdk_versions: Vec<String>,
+    /// The newest version of every line of the plugin API the host implements, newest first.
+    pub api_versions: Vec<String>,
     pub capabilities: Vec<String>,
+}
+
+impl PluginHostOffer {
+    /// The versions a plugin of `runtime` can run with: a component is linked with the newest one only.
+    pub fn api_versions_for(&self, runtime: PluginRuntime) -> &[String] {
+        match runtime {
+            PluginRuntime::Js => &self.api_versions,
+            PluginRuntime::Wasm => self.api_versions.get(..1).unwrap_or_default(),
+        }
+    }
 }

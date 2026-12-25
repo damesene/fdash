@@ -44,7 +44,7 @@ fn enables_a_disabled_or_auto_disabled_plugin_and_forgets_the_reason() {
 
 #[test]
 fn refuses_to_enable_a_failed_plugin_and_names_its_reason() {
-    let reason = "requires SDK ^0.2.0";
+    let reason = "requires plugin API ^0.2.0";
     let refused = plugin(PluginStatus::Failed, Some(reason)).enable();
     let error = refused.expect_err("a failed plugin stays failed");
     assert_eq!(error.code, DomainErrorCode::Conflict);

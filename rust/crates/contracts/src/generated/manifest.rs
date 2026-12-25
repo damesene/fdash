@@ -9,13 +9,18 @@ pub const MANIFEST_EXTENSION_PREFIX: &str = "x-";
 
 pub const PLUGIN_MANIFEST_VERSION: u64 = 1;
 
+/// `PluginApiRangeSchema`.
+pub type PluginApiRange = WireText;
+
+pub static PLUGIN_API_RANGE_SCHEMA: Schema = Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: Some("Expected a version range such as '^0.1.0'") }] };
+
 /// `PluginManifestSchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PluginManifest {
     pub id: String,
     pub name: WireText,
     pub version: PluginVersion,
-    pub sdk: SdkRange,
+    pub api: PluginApiRange,
     pub description: Option<WireText>,
     pub entry: PluginManifestEntry,
     pub capabilities: PluginManifestCapabilities,
@@ -28,7 +33,7 @@ wire_object!(PluginManifest = PLUGIN_MANIFEST_SCHEMA, ["manifestVersion" = Liter
     required id "id",
     required name "name",
     required version "version",
-    required sdk "sdk",
+    required api "api",
     optional description "description",
     or_default entry "entry" (r#"{"runtime":"js"}"#),
     or_default capabilities "capabilities" (r#"{"requires":[],"uses":[]}"#),
@@ -39,14 +44,14 @@ wire_object!(PluginManifest = PLUGIN_MANIFEST_SCHEMA, ["manifestVersion" = Liter
 
 pub static PLUGIN_MANIFEST_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
     Field { name: "manifestVersion", required: false, schema: &Schema::Values(&[Literal::Number(1.0)]) },
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] } },
     Field { name: "name", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "version", required: true, schema: &PLUGIN_VERSION_SCHEMA },
-    Field { name: "sdk", required: true, schema: &SDK_RANGE_SCHEMA },
+    Field { name: "api", required: true, schema: &PLUGIN_API_RANGE_SCHEMA },
     Field { name: "description", required: false, schema: &Schema::Text { format: None, checks: &[] } },
     Field { name: "entry", required: false, schema: &PLUGIN_MANIFEST_ENTRY_SCHEMA },
     Field { name: "capabilities", required: false, schema: &PLUGIN_MANIFEST_CAPABILITIES_SCHEMA },
-    Field { name: "activation", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_4, message: Some("Expected an event such as 'onCommand:<id>'") }] }, checks: &[] } },
+    Field { name: "activation", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_5, message: Some("Expected an event such as 'onCommand:<id>'") }] }, checks: &[] } },
     Field { name: "permissions", required: false, schema: &PLUGIN_MANIFEST_PERMISSIONS_SCHEMA },
     Field { name: "contributes", required: false, schema: &PLUGIN_MANIFEST_CONTRIBUTES_SCHEMA },
 ] };
@@ -63,7 +68,7 @@ wire_object!(PluginManifestEntry = PLUGIN_MANIFEST_ENTRY_SCHEMA, [], {
 });
 
 pub static PLUGIN_MANIFEST_ENTRY_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "server", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: Some("Relative server entry path expected") }] } },
+    Field { name: "server", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_3, message: Some("Relative server entry path expected") }] } },
     Field { name: "runtime", required: false, schema: &PLUGIN_MANIFEST_ENTRY_RUNTIME_SCHEMA },
 ] };
 
@@ -87,8 +92,8 @@ wire_object!(PluginManifestCapabilities = PLUGIN_MANIFEST_CAPABILITIES_SCHEMA, [
 });
 
 pub static PLUGIN_MANIFEST_CAPABILITIES_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "requires", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_3, message: None }] }, checks: &[] } },
-    Field { name: "uses", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_3, message: None }] }, checks: &[] } },
+    Field { name: "requires", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_4, message: None }] }, checks: &[] } },
+    Field { name: "uses", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_4, message: None }] }, checks: &[] } },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -104,7 +109,7 @@ wire_object!(PluginManifestPermissions = PLUGIN_MANIFEST_PERMISSIONS_SCHEMA, [],
 
 pub static PLUGIN_MANIFEST_PERMISSIONS_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
     Field { name: "fs", required: false, schema: &PLUGIN_MANIFEST_PERMISSIONS_FS_SCHEMA },
-    Field { name: "network", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_5, message: None }] }, checks: &[] } },
+    Field { name: "network", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_6, message: None }] }, checks: &[] } },
 ] };
 
 wire_values!(
@@ -187,15 +192,15 @@ wire_object!(PluginManifestContributesCommandsItem = PLUGIN_MANIFEST_CONTRIBUTES
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_COMMANDS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_6, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: None }] } },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "placements", required: true, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_COMMANDS_ITEM_PLACEMENTS_ITEM_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
     Field { name: "when", required: false, schema: &Schema::Text { format: None, checks: &[] } },
-    Field { name: "icon", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: Some("Relative SVG icon path expected") }] } },
+    Field { name: "icon", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_8, message: Some("Relative SVG icon path expected") }] } },
     Field { name: "variants", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_COMMANDS_ITEM_VARIANTS_ITEM_SCHEMA, checks: &[LengthCheck { bound: Bound::Max, limit: 8, message: None }] } },
     Field { name: "keys", required: false, schema: &Schema::List { item: &manifest_contributions::KEY_CHORD_SCHEMA, checks: &[] } },
-    Field { name: "category", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] } },
-    Field { name: "page", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_6, message: None }] } },
+    Field { name: "category", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] } },
+    Field { name: "page", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: None }] } },
 ] };
 
 wire_values!(
@@ -224,7 +229,7 @@ wire_object!(PluginManifestContributesCommandsItemVariantsItem = PLUGIN_MANIFEST
 pub static PLUGIN_MANIFEST_CONTRIBUTES_COMMANDS_ITEM_VARIANTS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
     Field { name: "when", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "title", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
-    Field { name: "icon", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: Some("Relative SVG icon path expected") }] } },
+    Field { name: "icon", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_8, message: Some("Relative SVG icon path expected") }] } },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -241,9 +246,9 @@ wire_object!(PluginManifestContributesCategoriesItem = PLUGIN_MANIFEST_CONTRIBUT
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_CATEGORIES_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] } },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
-    Field { name: "icon", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: Some("Relative SVG icon path expected") }] } },
+    Field { name: "icon", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_8, message: Some("Relative SVG icon path expected") }] } },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -260,7 +265,7 @@ wire_object!(PluginManifestContributesColumnsItem = PLUGIN_MANIFEST_CONTRIBUTES_
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_COLUMNS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_6, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: None }] } },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "type", required: true, schema: &PLUGIN_MANIFEST_CONTRIBUTES_COLUMNS_ITEM_TYPE_SCHEMA },
 ] };
@@ -289,7 +294,7 @@ wire_object!(PluginManifestContributesFormsItem = PLUGIN_MANIFEST_CONTRIBUTES_FO
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_FORMS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_6, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: None }] } },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "schema", required: true, schema: &manifest_forms::FORM_SCHEMA_SCHEMA },
 ] };
@@ -308,7 +313,7 @@ wire_object!(PluginManifestContributesReportsItem = PLUGIN_MANIFEST_CONTRIBUTES_
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_REPORTS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_6, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: None }] } },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "columns", required: true, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_REPORTS_ITEM_COLUMNS_ITEM_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
 ] };
@@ -327,7 +332,7 @@ wire_object!(PluginManifestContributesReportsItemColumnsItem = PLUGIN_MANIFEST_C
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_REPORTS_ITEM_COLUMNS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_8, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_9, message: None }] } },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "type", required: true, schema: &PLUGIN_MANIFEST_CONTRIBUTES_REPORTS_ITEM_COLUMNS_ITEM_TYPE_SCHEMA },
 ] };
@@ -365,11 +370,11 @@ wire_object!(PluginManifestContributesFileTypesItem = PLUGIN_MANIFEST_CONTRIBUTE
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_FILE_TYPES_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] } },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
-    Field { name: "extensions", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_9, message: Some("Lower-case extension with dot expected") }] }, checks: &[] } },
-    Field { name: "mimeTypes", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_10, message: None }] }, checks: &[] } },
-    Field { name: "icon", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: Some("Relative SVG icon path expected") }] } },
+    Field { name: "extensions", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_10, message: Some("Lower-case extension with dot expected") }] }, checks: &[] } },
+    Field { name: "mimeTypes", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_11, message: None }] }, checks: &[] } },
+    Field { name: "icon", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_8, message: Some("Relative SVG icon path expected") }] } },
     Field { name: "badge", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 4, message: None })] } },
     Field { name: "content", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_FILE_TYPES_ITEM_CONTENT_ITEM_SCHEMA, checks: &[LengthCheck { bound: Bound::Max, limit: 16, message: None }] } },
 ] };
@@ -406,7 +411,7 @@ wire_object!(PluginManifestContributesFileTypesItemContentItemMagicItem = PLUGIN
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_FILE_TYPES_ITEM_CONTENT_ITEM_MAGIC_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
     Field { name: "offset", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }, NumberCheck { bound: Bound::Max, limit: 65_536.0, inclusive: true }] } },
-    Field { name: "hex", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_11, message: Some("Lower-case hex bytes expected") }] } },
+    Field { name: "hex", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_12, message: Some("Lower-case hex bytes expected") }] } },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -425,9 +430,9 @@ wire_object!(PluginManifestContributesVfsProvidersItem = PLUGIN_MANIFEST_CONTRIB
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_VFS_PROVIDERS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] } },
     Field { name: "label", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
-    Field { name: "extensions", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_9, message: Some("Lower-case extension with dot expected") }] }, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
+    Field { name: "extensions", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_10, message: Some("Lower-case extension with dot expected") }] }, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
     Field { name: "signatures", required: false, schema: &Schema::List { item: &PLUGIN_MANIFEST_CONTRIBUTES_VFS_PROVIDERS_ITEM_SIGNATURES_ITEM_SCHEMA, checks: &[] } },
 ] };
 
@@ -444,7 +449,7 @@ wire_object!(PluginManifestContributesVfsProvidersItemSignaturesItem = PLUGIN_MA
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_VFS_PROVIDERS_ITEM_SIGNATURES_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
     Field { name: "offset", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }, NumberCheck { bound: Bound::Max, limit: 65_536.0, inclusive: true }] } },
-    Field { name: "hex", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_11, message: Some("Lower-case hex bytes expected") }] } },
+    Field { name: "hex", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_12, message: Some("Lower-case hex bytes expected") }] } },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -465,7 +470,7 @@ wire_object!(PluginManifestContributesOperationsItem = PLUGIN_MANIFEST_CONTRIBUT
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_OPERATIONS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] } },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
     Field { name: "output", required: true, schema: &PLUGIN_MANIFEST_CONTRIBUTES_OPERATIONS_ITEM_OUTPUT_SCHEMA },
     Field { name: "form", required: false, schema: &manifest_forms::FORM_SCHEMA_SCHEMA },
@@ -495,8 +500,8 @@ wire_object!(PluginManifestContributesOperationsItemDownload = PLUGIN_MANIFEST_C
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_OPERATIONS_ITEM_DOWNLOAD_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
     Field { name: "label", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None }), TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 64, message: None })] } },
-    Field { name: "extension", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_9, message: Some("Lower-case extension with dot expected") }] } },
-    Field { name: "mime", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_10, message: None }] } },
+    Field { name: "extension", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_10, message: Some("Lower-case extension with dot expected") }] } },
+    Field { name: "mime", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_11, message: None }] } },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -521,12 +526,12 @@ wire_object!(PluginManifestContributesViewersItem = PLUGIN_MANIFEST_CONTRIBUTES_
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_VIEWERS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_6, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: None }] } },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
-    Field { name: "page", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_12, message: Some("Relative .html path expected") }] } },
-    Field { name: "fileTypes", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] }, checks: &[] } },
-    Field { name: "extensions", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_9, message: Some("Lower-case extension with dot expected") }] }, checks: &[] } },
-    Field { name: "mimeTypes", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_10, message: None }] }, checks: &[] } },
+    Field { name: "page", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_13, message: Some("Relative .html path expected") }] } },
+    Field { name: "fileTypes", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] }, checks: &[] } },
+    Field { name: "extensions", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_10, message: Some("Lower-case extension with dot expected") }] }, checks: &[] } },
+    Field { name: "mimeTypes", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_11, message: None }] }, checks: &[] } },
     Field { name: "mobile", required: true, schema: &Schema::Bool },
 ] };
 
@@ -546,9 +551,9 @@ wire_object!(PluginManifestContributesPagesItem = PLUGIN_MANIFEST_CONTRIBUTES_PA
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_PAGES_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_6, message: None }] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_7, message: None }] } },
     Field { name: "title", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
-    Field { name: "page", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_12, message: Some("Relative .html path expected") }] } },
+    Field { name: "page", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_13, message: Some("Relative .html path expected") }] } },
     Field { name: "mobile", required: true, schema: &Schema::Bool },
 ] };
 
@@ -566,32 +571,27 @@ wire_object!(PluginManifestContributesRenditionsItem = PLUGIN_MANIFEST_CONTRIBUT
 });
 
 pub static PLUGIN_MANIFEST_CONTRIBUTES_RENDITIONS_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Refused, fields: &[
-    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] } },
-    Field { name: "fileTypes", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_1, message: None }] }, checks: &[] } },
-    Field { name: "extensions", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_9, message: Some("Lower-case extension with dot expected") }] }, checks: &[] } },
+    Field { name: "id", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] } },
+    Field { name: "fileTypes", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_2, message: None }] }, checks: &[] } },
+    Field { name: "extensions", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_10, message: Some("Lower-case extension with dot expected") }] }, checks: &[] } },
 ] };
 
 /// `PluginVersionSchema`.
 pub type PluginVersion = String;
 
-pub static PLUGIN_VERSION_SCHEMA: Schema = Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_13, message: Some("Semantic version expected") }] };
+pub static PLUGIN_VERSION_SCHEMA: Schema = Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_14, message: Some("Semantic version expected") }] };
 
-/// `SdkRangeSchema`.
-pub type SdkRange = WireText;
-
-pub static SDK_RANGE_SCHEMA: Schema = Schema::Text { format: None, checks: &[TextCheck::Pattern { pattern: &PATTERN_14, message: Some("Expected a version range such as '^0.1.0'") }] };
-
-static PATTERN_1: Pattern = Pattern::new("^[a-z0-9][a-z0-9-]{0,63}$");
-static PATTERN_2: Pattern = Pattern::new(r"^(?!\/)(?!.*\.\.)[A-Za-z0-9._/-]+\.(?:js|mjs|wasm)$");
-static PATTERN_3: Pattern = Pattern::new(r"^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)*$");
-static PATTERN_4: Pattern = Pattern::new("^on(?:Command|Column|VfsProvider|Rendition):[a-z0-9][a-z0-9.-]{0,127}$");
-static PATTERN_5: Pattern = Pattern::new(r"^(?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*(?::\d{1,5})?$");
-static PATTERN_6: Pattern = Pattern::new(r"^[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9.-]{0,63}$");
-static PATTERN_7: Pattern = Pattern::new(r"^(?!\/)(?!.*\.\.)[A-Za-z0-9._/-]+\.(?:svg)$");
-static PATTERN_8: Pattern = Pattern::new("^[A-Za-z_][A-Za-z0-9_]{0,63}$");
-static PATTERN_9: Pattern = Pattern::new(r"^(?:\.[a-z0-9]+)+$");
-static PATTERN_10: Pattern = Pattern::new(r"^[a-z0-9][a-z0-9!#$&^_.+-]*\/(?:\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$");
-static PATTERN_11: Pattern = Pattern::new("^(?:[0-9a-f]{2}){1,64}$");
-static PATTERN_12: Pattern = Pattern::new(r"^(?!\/)(?!.*\.\.)[A-Za-z0-9._/-]+\.(?:html)$");
-static PATTERN_13: Pattern = Pattern::new(r"^(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$");
-static PATTERN_14: Pattern = Pattern::new(r"^(?:\*|(?:\^|~|>=|<=|>|<|=)?(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-[0-9A-Za-z.-]+)?(?: +(?:\^|~|>=|<=|>|<|=)?(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-[0-9A-Za-z.-]+)?)*)(?: *\|\| *(?:\*|(?:\^|~|>=|<=|>|<|=)?(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-[0-9A-Za-z.-]+)?(?: +(?:\^|~|>=|<=|>|<|=)?(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-[0-9A-Za-z.-]+)?)*))*$");
+static PATTERN_1: Pattern = Pattern::new(r"^(?:\*|(?:\^|~|>=|<=|>|<|=)?(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-[0-9A-Za-z.-]+)?(?: +(?:\^|~|>=|<=|>|<|=)?(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-[0-9A-Za-z.-]+)?)*)(?: *\|\| *(?:\*|(?:\^|~|>=|<=|>|<|=)?(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-[0-9A-Za-z.-]+)?(?: +(?:\^|~|>=|<=|>|<|=)?(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-[0-9A-Za-z.-]+)?)*))*$");
+static PATTERN_2: Pattern = Pattern::new("^[a-z0-9][a-z0-9-]{0,63}$");
+static PATTERN_3: Pattern = Pattern::new(r"^(?!\/)(?!.*\.\.)[A-Za-z0-9._/-]+\.(?:js|mjs|wasm)$");
+static PATTERN_4: Pattern = Pattern::new(r"^[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*)*$");
+static PATTERN_5: Pattern = Pattern::new("^on(?:Command|Column|VfsProvider|Rendition):[a-z0-9][a-z0-9.-]{0,127}$");
+static PATTERN_6: Pattern = Pattern::new(r"^(?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*(?::\d{1,5})?$");
+static PATTERN_7: Pattern = Pattern::new(r"^[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9.-]{0,63}$");
+static PATTERN_8: Pattern = Pattern::new(r"^(?!\/)(?!.*\.\.)[A-Za-z0-9._/-]+\.(?:svg)$");
+static PATTERN_9: Pattern = Pattern::new("^[A-Za-z_][A-Za-z0-9_]{0,63}$");
+static PATTERN_10: Pattern = Pattern::new(r"^(?:\.[a-z0-9]+)+$");
+static PATTERN_11: Pattern = Pattern::new(r"^[a-z0-9][a-z0-9!#$&^_.+-]*\/(?:\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$");
+static PATTERN_12: Pattern = Pattern::new("^(?:[0-9a-f]{2}){1,64}$");
+static PATTERN_13: Pattern = Pattern::new(r"^(?!\/)(?!.*\.\.)[A-Za-z0-9._/-]+\.(?:html)$");
+static PATTERN_14: Pattern = Pattern::new(r"^(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$");

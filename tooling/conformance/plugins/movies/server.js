@@ -89,7 +89,7 @@ export default {
     const requires = ["commands", "tasks", "files.read", "http.fetch", "kv.global", "settings.read"];
     return {
       lifecycle: {
-        hello: () => ({ sdkVersion: "0.1.0", requires, uses: ["job.progress"] }),
+        hello: () => ({ apiVersion: "0.6.0", requires, uses: ["job.progress"] }),
         activate: () => undefined,
         deactivate: () => undefined,
       },

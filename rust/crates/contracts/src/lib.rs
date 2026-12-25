@@ -40,7 +40,7 @@ pub use ipc::{
 pub use plugins::{
     CategorySource, CategoryWarning, PluginHostArgs, RefusedUrl, RuntimeMethod, allowed_url,
     command_category_warnings, network_allows, newer_manifest_version, parse_plugin_host_args,
-    parse_plugin_manifest, plugin_host_args, rpc_codes,
+    parse_plugin_manifest, plugin_host_args, renamed_manifest_field, rpc_codes,
 };
 pub use schema::{
     Bound, Field, Issue, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema,

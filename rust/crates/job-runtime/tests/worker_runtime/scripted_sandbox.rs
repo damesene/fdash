@@ -21,7 +21,7 @@ use crate::supervisor::{field, text, text_of};
 pub(crate) type Answer = Result<String, String>;
 type Script = dyn Fn(&Plugin, &str, &Json) -> Answer + Send + Sync;
 
-pub(crate) const ACCEPTED: &str = r#"{"sdkVersion":"0.1.0","requires":[],"uses":[]}"#;
+pub(crate) const ACCEPTED: &str = r#"{"apiVersion":"0.1.0","requires":[],"uses":[]}"#;
 
 /// Starts "processes" in which the script answers every guest call but `lifecycle.hello`, each on a
 /// thread of its own.

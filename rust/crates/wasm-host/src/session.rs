@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
+use fdash_application::plugins::ComponentApi;
 use fdash_application::ports::{LinkEvent, LinkEvents, MessageTransport};
 use fdash_contracts::CompiledPlugin;
-use fdash_contracts::plugin_runtime::{ErrorCode, PluginError};
+use fdash_contracts::plugin_runtime::{ErrorCode, PLUGIN_API_PACKAGE, PluginError};
 use fdash_json::{Json, WireText};
 use fdash_os::compiled_plugin::{FileKey, load_component};
 use futures_util::StreamExt as _;
@@ -110,7 +111,18 @@ impl Session {
         // Loading has made a copy.
         drop(file);
         let core = Arc::clone(&self.core);
-        Plugin::start(&self.engine, &component, core, self.options.memory_bytes).await
+        let api = ComponentApi {
+            package: PLUGIN_API_PACKAGE,
+            version: &self.options.api_version,
+        };
+        Plugin::start(
+            &self.engine,
+            &component,
+            core,
+            api,
+            self.options.memory_bytes,
+        )
+        .await
     }
 
     /// Answers calls side by side. All of them enter wasmtime's event loop from here, also those the plugin

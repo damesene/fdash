@@ -6,14 +6,14 @@ Part of the [architecture overview](../architecture.md).
   the selection, that the plugin is enabled and declares the command, and calls `commands.invoke`
   in the plugin host. The action decides the answer: a message, a started task (a `pluginTask` job
   with the plugin's version), a plan (checked like a core plan and stored as a pending plan the user
-  must confirm), a folder to open, or a form (SDK 0.5, capability `forms`). The form waits in
+  must confirm), a folder to open, or a form (plugin API 0.5, capability `forms`). The form waits in
   the application's `PendingForms` (in memory, 30 minutes, at most 20 per user) with the plugin's
   `submit-command` and `context`, which never reach the browser; `SubmitPluginForm` checks the
   answer with the domain's `plugin_form.rs` and runs that command where the form was opened,
   with `formValues` and `formContext`. The web app shows it in `PluginFormDialog` (ui-kit `Modal`
   and `FormFields`). Routes `POST /plugins/:id/commands/:commandId`,
   `POST`/`DELETE /plugins/:id/forms/:formId`.
-- **Plugin columns.** `ComputePluginColumn` (SDK 0.5, capability `columns`) checks access, that
+- **Plugin columns.** `ComputePluginColumn` (plugin API 0.5, capability `columns`) checks access, that
   the plugin is enabled and declares the column, stats the paths (at most 200) and calls
   `columns.compute` in the plugin host once for the entries it has no value for; values are kept
   in a 10,000-entry cache keyed by plugin, version, column, path, size and modification time.

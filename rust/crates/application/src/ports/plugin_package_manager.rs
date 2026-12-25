@@ -83,7 +83,7 @@ pub struct AppliedPluginChange {
 /// `AfterRestart`, the new state for `Now`.
 ///
 /// Promises:
-/// - `stage_install` unpacks to a temporary location, validates the manifest and the SDK range,
+/// - `stage_install` unpacks to a temporary location, validates the manifest and the range of plugin API versions,
 ///   rejects ids of built-in plugins (`CONFLICT`), the version already installed (`CONFLICT`) and
 ///   packages over the size limits (`VALIDATION_ERROR`), and never activates anything. The
 ///   permissions the package requests are returned so the use case can ask the owner to confirm

@@ -35,6 +35,10 @@ pub trait Plugin {
     }
 }
 
+/// The version of the plugin API (`fdash:plugin`) this SDK is made for, not the version of the SDK. fdash runs the
+/// plugin from this version on, within its line (`^0.6.0`).
+pub const PLUGIN_API_VERSION: &str = "0.6.0";
+
 fn owned(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
@@ -43,7 +47,7 @@ impl<P: Plugin> Lifecycle for P {
     async fn hello(hello: HostHello) -> Result<HelloReply, PluginError> {
         OFFERED.replace(hello.capabilities);
         Ok(HelloReply {
-            sdk_version: env!("CARGO_PKG_VERSION").to_owned(),
+            api_version: PLUGIN_API_VERSION.to_owned(),
             requires: owned(P::REQUIRES),
             uses: owned(P::USES),
         })
@@ -77,7 +81,7 @@ mod tests {
         assert!(!offered("forms"));
         let hello = <Hello as Lifecycle>::hello(HostHello {
             host_version: "test".to_owned(),
-            sdk_versions: Vec::new(),
+            api_versions: Vec::new(),
             capabilities: vec!["commands".to_owned(), "forms".to_owned()],
             context: RunContext::Host,
             plugin_id: "hello".to_owned(),

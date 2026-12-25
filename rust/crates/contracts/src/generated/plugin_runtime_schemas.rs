@@ -429,19 +429,19 @@ pub static FORM_REQUEST_SCHEMA: Schema = Schema::Object { others: OtherFields::D
 /// `HelloReplySchema`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HelloReply {
-    pub sdk_version: WireText,
+    pub api_version: WireText,
     pub requires: Vec<WireText>,
     pub uses: Vec<WireText>,
 }
 
 wire_object!(HelloReply = HELLO_REPLY_SCHEMA, [], {
-    required sdk_version "sdkVersion",
+    required api_version "apiVersion",
     required requires "requires",
     required uses "uses",
 });
 
 pub static HELLO_REPLY_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
-    Field { name: "sdkVersion", required: true, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "apiVersion", required: true, schema: &Schema::Text { format: None, checks: &[] } },
     Field { name: "requires", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } },
     Field { name: "uses", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } },
 ] };
@@ -467,7 +467,7 @@ pub static HOST_EVENT_SCHEMA: Schema = Schema::Object { others: OtherFields::Dro
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostHello {
     pub host_version: WireText,
-    pub sdk_versions: Vec<WireText>,
+    pub api_versions: Vec<WireText>,
     pub capabilities: Vec<WireText>,
     pub context: RunContext,
     pub plugin_id: WireText,
@@ -475,7 +475,7 @@ pub struct HostHello {
 
 wire_object!(HostHello = HOST_HELLO_SCHEMA, [], {
     required host_version "hostVersion",
-    required sdk_versions "sdkVersions",
+    required api_versions "apiVersions",
     required capabilities "capabilities",
     required context "context",
     required plugin_id "pluginId",
@@ -483,7 +483,7 @@ wire_object!(HostHello = HOST_HELLO_SCHEMA, [], {
 
 pub static HOST_HELLO_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
     Field { name: "hostVersion", required: true, schema: &Schema::Text { format: None, checks: &[] } },
-    Field { name: "sdkVersions", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } },
+    Field { name: "apiVersions", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } },
     Field { name: "capabilities", required: true, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[] }, checks: &[] } },
     Field { name: "context", required: true, schema: &RUN_CONTEXT_SCHEMA },
     Field { name: "pluginId", required: true, schema: &Schema::Text { format: None, checks: &[] } },

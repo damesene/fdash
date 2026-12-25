@@ -3,6 +3,7 @@
 use std::pin::Pin;
 use std::sync::Arc;
 
+use fdash_application::plugins::ComponentApi;
 use fdash_contracts::plugin_runtime::{ErrorCode, HOST_METHODS, PluginError};
 use fdash_contracts::{PLUGIN_RPC_STREAM, RuntimeMethod};
 use fdash_json::Json;
@@ -13,7 +14,7 @@ use wasmtime::component::{
 use wasmtime::{Engine, Result, StoreContextMut, bail, ensure};
 
 use crate::calls::{host_params, host_result, method};
-use crate::component::{Core, Data, instance_name, interface_name};
+use crate::component::{Core, Data};
 use crate::peer::failure;
 use crate::pending::weight;
 use crate::wit_error::WitError;
@@ -148,29 +149,23 @@ fn link_method(
     })
 }
 
-/// Links what the component imports; anything but fdash's interfaces fails.
-pub(crate) fn link(engine: &Engine, component: &Component) -> Result<Linker<Data>> {
-    let kind = component.component_type();
-    let names = kind.imports(engine).map(|(name, _)| name);
-    let foreign: Vec<&str> = names
-        .filter(|name| interface_name(name).is_none())
-        .collect();
-    ensure!(
-        foreign.is_empty(),
-        "The component imports interfaces fdash does not offer: {} (build for wasm32-unknown-unknown, without WASI)",
-        foreign.join(", ")
-    );
+/// Links what the component imports, by the names it gives: they hold the version it was built for.
+pub(crate) fn link(
+    engine: &Engine,
+    component: &Component,
+    api: ComponentApi<'_>,
+) -> Result<Linker<Data>> {
     let mut linker = Linker::new(engine);
-    link_bytes(linker.instance(&instance_name("bytes"))?)?;
-    for (name, import) in kind.imports(engine) {
-        let interface = interface_name(name).unwrap_or_default();
+    for (name, import) in component.component_type().imports(engine) {
+        let interface = api.interface(name).unwrap_or_default();
         let ComponentItem::ComponentInstance(functions) = import.ty else {
             bail!("The component imports {name}, which is not an interface");
         };
+        let mut offered = linker.instance(name)?;
         if interface == "bytes" {
+            link_bytes(offered)?;
             continue;
         }
-        let mut offered = linker.instance(name)?;
         for (function, item) in functions.exports(engine) {
             let ComponentItem::ComponentFunc(kind) = item.ty else {
                 continue;

@@ -18,7 +18,7 @@ pub mod source;
 pub use bindings::host::fdash::plugin::{http, job, kv, log, settings, types};
 pub use errors::failure;
 pub use paging::page;
-pub use plugin::{Plugin, offered};
+pub use plugin::{PLUGIN_API_VERSION, Plugin, offered};
 pub use streams::{Incoming, Outgoing};
 pub use wit_bindgen::spawn_local;
 

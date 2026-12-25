@@ -183,7 +183,7 @@ test("the image size setting chooses the rendition the viewer shows", async ({ p
   await viewer.expectDrawn("p1.png", 1024, 394);
 });
 
-// The page hears of the setting while it is open (`page.onContext`, SDK 0.6).
+// The page hears of the setting while it is open (`page.onContext`, plugin API 0.6).
 test("an image shown already follows a change of the size setting", async ({ page }) => {
   writePhotoFiles();
   const app = new FdashApp(page);

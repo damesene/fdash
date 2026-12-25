@@ -1,6 +1,6 @@
 [package]
 name = "fdash-plugin-sdk"
-# The version of the plugin interface it speaks (packages/contracts/wit).
+# Its own version. The version of the plugin API it is made for is `PLUGIN_API_VERSION` (src/plugin.rs).
 version = "0.6.0"
 edition = "2024"
 license = "Apache-2.0"

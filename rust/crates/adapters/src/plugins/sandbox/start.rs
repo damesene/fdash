@@ -68,12 +68,12 @@ pub fn start_sandbox(
 /// What the job says to its plugins, from the message that started it.
 pub fn sandbox_hello(
     host_version: &WireText,
-    sdk_versions: &[WireText],
+    api_versions: &[WireText],
     capabilities: &[WireText],
 ) -> SandboxHello {
     SandboxHello {
         host_version: text(host_version),
-        sdk_versions: texts(sdk_versions),
+        api_versions: texts(api_versions),
         capabilities: texts(capabilities),
     }
 }
@@ -86,7 +86,7 @@ pub fn handshake_refusal(
     hello: &SandboxHello,
 ) -> Option<DomainError> {
     let offer = PluginHostOffer {
-        sdk_versions: hello.sdk_versions.clone(),
+        api_versions: hello.api_versions.clone(),
         capabilities: hello.capabilities.clone(),
     };
     let reason = incompatibility(answer, &offer)?;

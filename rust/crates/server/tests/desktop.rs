@@ -150,7 +150,7 @@ async fn whole(mut stream: Box<dyn IncomingStream>) -> Vec<u8> {
 
 /// A plugin with a page that may read files.
 const VIEWER: &str = r#"{
-    "id": "viewer", "name": "Viewer", "version": "1.0.0", "sdk": "^0.6.0", "description": "Views",
+    "id": "viewer", "name": "Viewer", "version": "1.0.0", "api": "^0.6.0", "description": "Views",
     "capabilities": { "requires": ["frame.v2"], "uses": [] },
     "permissions": { "fs": "read", "network": [] },
     "contributes": { "viewers": [
