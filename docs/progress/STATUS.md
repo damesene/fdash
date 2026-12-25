@@ -30,6 +30,9 @@ the squash, kept on the branch `backup/dev-before-squash` and in a git bundle ou
 The hashes in the M0 to M3 reviews ([architecture-review.md](architecture-review.md) to
 [m3-review.md](m3-review.md)) are older still: they were already missing from that history.
 
+On 2026-12-25 the commits of the rewrite in Rust, all after `78a0c95e`, were joined to a few (ADR-0043); the single ones are
+on the branch `backup/dev-before-final-squash`.
+
 ## Next work (2026-12-24)
 
 The repository was transferred to `fdash-app/fdash` on 2026-12-24 and its addresses are updated. Other

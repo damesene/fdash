@@ -1,6 +1,6 @@
 # Removing the Node core
 
-Plan, 2026-12-24. Steps 0 to 10a are done and on `dev` (`4122e82b`, 2026-12-25);
+Plan, 2026-12-24. Steps 0 to 10a are done and on `dev` (`86a3d77a`, 2026-12-25);
 open is 10b. The text below is the plan as it was written, with marks where a step is done. The owner decided that fdash goes with the Rust core and that the Node core leaves
 the repository before the first release; it stays in the git history (ADR-0021, last amendment). Paths, lines and counts are
 those of commit `2257e918`. What was not checked is marked **(unverified)**.
@@ -167,8 +167,8 @@ Every step passes `pnpm check` and is a commit of its own or a few. Steps with t
     `tooling/rust/check.mjs` the entry of `adapters-node`.
 - **The mark in the history.** "Stays in the git history" holds only if the commit is reachable. The Rust commits are squashed, so the
   removal is separate commits on top of `dev`, which is not rewritten. No tag: the hash of the last commit with both cores is
-  recorded in ADR-0043 by the first commit that deletes a part of the Node core (step 6). `24d138d2`, the squashed Rust
-  core, has both. That commit is also the only place that can generate the domain vectors.
+  recorded in ADR-0043 by the first commit that deletes a part of the Node core (step 6). `85ccad80`, the squashed Rust
+  core, has both. Only `f62fd08c` on `backup/dev-before-final-squash` can generate the domain vectors.
 - **Order inside 6 to 9** follows the imports: `desktop` uses `server`; `worker` uses `job-runtime`; that uses `adapters-node`; that uses
   `core-api/wire`; that uses `application` and `domain`.
 - **Going back** is a revert of single commits until step 7. After it, both cores no longer change together, so the way back is the recorded commit.
@@ -274,7 +274,8 @@ ADRs in which only names are old are not edited one by one. Proposed instead, on
 "ADRs from before ADR-0043 name packages, files and tests of the Node core; `domain`, `application`, `core-api`, `adapters-node` and
 `job-runtime` are today the crates `fdash-domain`, `fdash-application`, `fdash-core-api`, `fdash-adapters` and `fdash-job-runtime`."
 
-**The brief** is not changed here. Proposed wording, for the owner's approval; lines of `docs/brief.md` as in `a0f6e3c3`:
+**The brief** is not changed here. Proposed wording, for the owner's approval; lines of `docs/brief.md` as in `a0f6e3c3`
+(on the branch `backup/dev-before-final-squash`):
 
 | Line               | Today                                                                        | Proposed                                                                                                                                                                                                  |
 | ------------------ | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
