@@ -57,6 +57,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0045](0045-a-plugins-page-starts-its-tasks.md)                | A plugin's page starts its tasks, as quiet jobs                               | Accepted (2026-12-25)                                                       |
 | [0046](0046-a-plugins-page-uses-its-store.md)                  | A plugin's page uses the store of its plugin                                  | Accepted (2026-12-25)                                                       |
 | [0048](0048-the-apis-are-guarded-by-fingerprints-and-cases.md) | The APIs are guarded by fingerprints and by a case for every part             | Proposed (2026-12-25)                                                       |
+| [0050](0050-described-screens-for-plugins.md)                  | Described screens for plugins, beside web pages                               | Proposed (2026-12-25)                                                       |
 
 ADRs required in milestone M0 (brief section 15.5):
 
