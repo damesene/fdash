@@ -60,6 +60,20 @@ describe("tabs in windows of their own", () => {
     expect(back).toEqual(start);
   });
 
+  it("come back to the panel they left, not that of their list, which meanwhile shows what they covered", () => {
+    const beside = apply(
+      createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] }),
+      { ...folder("r2"), panel: 1 } as WorkspaceAction,
+      { type: "addTab", id: "v", kind: viewer, slot: { panel: 1, index: 2 } },
+    );
+    const away = apply(beside, detach);
+    expect([ids(away), away.activePanel]).toEqual([[["l1"], ["r1", "r2"]], 0]);
+    expect(away.panels[1].activeTabId).toBe("r1");
+    const back = apply(away, { type: "attachTab", windowId: "w" });
+    expect(back).toEqual(beside);
+    expect(apply(back, { type: "closeTab", tabId: "v" }).panels[1].activeTabId).toBe("r1");
+  });
+
   it("come back to the end of a panel that has fewer tabs by now, and to the other side after a swap", () => {
     const fewer = apply(detached, { type: "swapPanels" }, { type: "attachTab", windowId: "w" });
     expect(ids(fewer)).toEqual([["r1"], ["l1", "v", "l2"]]);

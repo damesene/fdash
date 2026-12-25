@@ -63,8 +63,8 @@ function workspace(active: 0 | 1): WorkspaceState {
   const right = createTab("r1", out, DEFAULT_TAB_DEFAULTS, "a.txt");
   return {
     panels: [
-      { id: "left", tabs: [tabWithoutListing("page", docs)], activeTabId: "page" },
-      { id: "right", tabs: [right], activeTabId: "r1" },
+      { id: "left", tabs: [tabWithoutListing("page", docs)], activeTabId: "page", shownBefore: [] },
+      { id: "right", tabs: [right], activeTabId: "r1", shownBefore: [] },
     ],
     activePanel: active,
     detached: [],
@@ -227,7 +227,7 @@ describe("a tab that lists nothing", () => {
     const [, right] = workspace(0).panels;
     const after = {
       ...workspace(0),
-      panels: [{ id: "left", tabs: [moved], activeTabId: "page" }, right] as const,
+      panels: [{ id: "left", tabs: [moved], activeTabId: "page", shownBefore: [] }, right] as const,
     };
     expect(folderChanges(workspace(0), after, "load")).toEqual([]);
   });

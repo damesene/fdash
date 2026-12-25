@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { ViewedFile } from "../../commands/viewer-controls.ts";
 import { buildKeymap, DEFAULT_DESKTOP_KEYMAP } from "../../keymap/keymap.ts";
 import { pageKeys } from "../../keymap/page-keys.ts";
+import type { Layout } from "../../layout/layout-policy.ts";
 import type { Row } from "../../listing/listing-view.ts";
 import { tabName } from "../../navigation/tab-titles.ts";
+import { resolveTransferTarget } from "../../targets/target-resolver.ts";
 import { fakeBrowseContext, folderIn } from "../../testing/index.ts";
 import { workspaceReducer } from "../../workspace/workspace.ts";
 import { encodeWorkspaceLayout, restoreWorkspace } from "../../workspace/workspace-layout.ts";
@@ -31,7 +33,7 @@ const docs: VfsPathDto = { rootId: "media", segments: ["Docs"] };
 const file = (name: string): VfsPathDto => ({ rootId: "media", segments: ["Docs", name] });
 
 /** Left panel: tabs "a" (Docs, active) and "c"; right panel: "b". */
-function app() {
+function app(layout: Layout = "dual") {
   let state: WorkspaceState = createWorkspace({ panels: ["l", "r"], tabs: ["a", "b"] });
   let next = 0;
   const notes: unknown[] = [];
@@ -45,6 +47,7 @@ function app() {
     tabDefaults: DEFAULT_TAB_DEFAULTS,
     homeFolder: null,
     noteTabMove: (note: unknown) => void notes.push(note),
+    layout,
   });
   dispatch({ type: "navigate", location: docs });
   dispatch({ type: "openTab", panel: 0, id: "c", location: null, defaults: DEFAULT_TAB_DEFAULTS });
@@ -65,26 +68,82 @@ function app() {
   };
 }
 
+/** The tab each panel shows. */
+const shownIn = (it: ReturnType<typeof app>) => it.state.panels.map((panel) => panel.activeTabId);
+
+const fill = (it: ReturnType<typeof app>, panel: 0 | 1) => {
+  for (let index = 0; index < 60; index += 1) {
+    it.dispatch({
+      type: "openTab",
+      panel,
+      id: `x${index}`,
+      location: null,
+      defaults: DEFAULT_TAB_DEFAULTS,
+      background: true,
+    });
+  }
+};
+
+/** Another tab of the right panel, behind "b", which stays shown. */
+const addToRight = (it: ReturnType<typeof app>, id: string) =>
+  it.dispatch({
+    type: "openTab",
+    panel: 1,
+    id,
+    location: null,
+    defaults: DEFAULT_TAB_DEFAULTS,
+    background: true,
+  });
+
 describe("opening a file in a viewer", () => {
-  it("opens a tab right behind the one it came from, named after the file, in the file's folder", () => {
+  it("opens a tab at the end of the other panel, active and named after the file, in the file's folder", () => {
     const it = app();
+    addToRight(it, "d");
     it.open("a.txt");
-    expect(it.left()).toEqual(["a", "v1", "c"]);
-    expect(it.active()).toBe("v1");
+    expect([it.left(), it.right()]).toEqual([
+      ["a", "c"],
+      ["b", "d", "v1"],
+    ]);
+    expect([it.active(), shownIn(it)]).toEqual(["v1", ["a", "v1"]]);
     const tab = activeTab(it.state);
     expect(tabName(tab, { roots: [], rootsLabel: "Roots" })).toBe("a.txt");
     expect(folderOf(tab)).toEqual(docs);
   });
 
+  it("opens right behind the tab it came from where one tab is shown", () => {
+    const it = app("single");
+    it.open("a.txt");
+    expect([it.left(), it.right(), it.active()]).toEqual([["a", "v1", "c"], ["b"], "v1"]);
+  });
+
+  it("takes the panel opposite the tab it came from, whichever panel is active by then", () => {
+    const it = app();
+    it.dispatch({ type: "activateTab", tabId: "b" });
+    it.open("a.txt", "text.text", "a");
+    expect([it.left(), it.right()]).toEqual([
+      ["a", "c"],
+      ["b", "v1"],
+    ]);
+    it.open("b.txt", "text.text", "b");
+    expect(it.left()).toEqual(["a", "c", "v2"]);
+  });
+
+  it("takes the panel opposite the active tab when the one it came from is gone", () => {
+    const it = app();
+    it.dispatch({ type: "activateTab", tabId: "b" });
+    it.open("a.txt", "text.text", "gone");
+    expect([it.left(), it.right()]).toEqual([["a", "c", "v1"], ["b"]]);
+  });
+
   it("shows the tab that has the file already, in either panel, and goes back to where it was asked", () => {
     const it = app();
     it.open("a.txt");
-    it.dispatch({ type: "moveTab", tabId: "v1", slot: { panel: 1, index: 1 } });
+    it.dispatch({ type: "moveTab", tabId: "v1", slot: { panel: 0, index: 0 } });
     it.dispatch({ type: "activateTab", tabId: "c" });
     it.open("a.txt");
-    expect([it.left(), it.right(), it.active()]).toEqual([["a", "c"], ["b", "v1"], "v1"]);
+    expect([it.left(), it.right(), it.active()]).toEqual([["v1", "a", "c"], ["b"], "v1"]);
     it.leave("close");
-    expect([it.active(), it.right()]).toEqual(["c", ["b"]]);
+    expect([it.active(), it.left()]).toEqual(["c", ["a", "c"]]);
   });
 
   it("opens another tab for another file or another viewer", () => {
@@ -92,41 +151,81 @@ describe("opening a file in a viewer", () => {
     it.open("a.txt");
     it.open("b.txt", "text.text", "a");
     it.open("a.txt", "log.log", "a");
-    expect(it.left()).toEqual(["a", "v3", "v2", "v1", "c"]);
+    expect(it.right()).toEqual(["b", "v1", "v2", "v3"]);
   });
 
-  it("opens nothing in a full panel and says so", () => {
+  it("opens nothing when the other panel is full and says so", () => {
     const it = app();
-    for (let index = 0; index < 60; index += 1) {
-      it.dispatch({
-        type: "openTab",
-        panel: 0,
-        id: `x${index}`,
-        location: null,
-        defaults: DEFAULT_TAB_DEFAULTS,
-        background: true,
-      });
-    }
+    fill(it, 1);
     const before = it.state;
     it.open("a.txt");
     expect(it.state).toBe(before);
-    expect(it.notes).toEqual([{ kind: "full", panel: 0 }]);
+    expect(it.notes).toEqual([{ kind: "full", panel: 1 }]);
+  });
+
+  it("opens in the other panel when only its own is full", () => {
+    const it = app();
+    fill(it, 0);
+    it.open("a.txt");
+    expect([it.right(), it.notes]).toEqual([["b", "v1"], []]);
+  });
+
+  it("leaves copy and move without a folder opposite, so they ask for the target", () => {
+    const it = app();
+    it.open("a.txt");
+    it.leave("keep");
+    expect(resolveTransferTarget(it.state, "dual")).toEqual({ kind: "ask", reason: "noFolderOpposite" });
   });
 });
 
 describe("leaving a viewer", () => {
-  it("closes it and shows the tab it came from, not its neighbour", () => {
+  it("closes it, goes back to its list, and the other panel shows what the viewer covered", () => {
     const it = app();
+    addToRight(it, "d");
     it.open("a.txt");
     it.leave("close");
-    expect([it.left(), it.active()]).toEqual([["a", "c"], "a"]);
+    expect([it.right(), it.active(), shownIn(it)]).toEqual([["b", "d"], "a", ["a", "b"]]);
   });
 
-  it("leaves it open when only going back", () => {
+  it("closes several one by one, each showing what it covered", () => {
+    const it = app();
+    addToRight(it, "d");
+    it.open("a.txt");
+    it.leave("keep");
+    it.open("b.txt");
+    it.leave("close");
+    expect([it.active(), shownIn(it)]).toEqual(["a", ["a", "v1"]]);
+    it.dispatch({ type: "activateTab", tabId: "v1" });
+    it.leave("close");
+    expect([it.active(), shownIn(it)]).toEqual(["a", ["a", "b"]]);
+  });
+
+  it("passes over a covered tab that was closed meanwhile", () => {
+    const it = app();
+    addToRight(it, "d");
+    it.open("a.txt");
+    it.open("b.txt", "text.text", "a");
+    it.dispatch({ type: "closeTab", tabId: "v1" });
+    it.leave("close");
+    expect(shownIn(it)).toEqual(["a", "b"]);
+  });
+
+  it("shows what it covered last when its file was asked for again", () => {
+    const it = app();
+    addToRight(it, "d");
+    it.open("a.txt");
+    it.dispatch({ type: "activateTab", tabId: "d" });
+    it.dispatch({ type: "activateTab", tabId: "a" });
+    it.open("a.txt");
+    it.leave("close");
+    expect(shownIn(it)).toEqual(["a", "d"]);
+  });
+
+  it("stays where it is, on screen, when only going back", () => {
     const it = app();
     it.open("a.txt");
     it.leave("keep");
-    expect([it.left(), it.active()]).toEqual([["a", "v1", "c"], "a"]);
+    expect([it.right(), it.active(), shownIn(it)]).toEqual([["b", "v1"], "a", ["a", "v1"]]);
   });
 
   it("never closes a locked one", () => {
@@ -134,38 +233,78 @@ describe("leaving a viewer", () => {
     it.open("a.txt");
     it.dispatch({ type: "setLocked", tabId: "v1", locked: true });
     it.leave("close");
-    expect([it.left(), it.active()]).toEqual([["a", "v1", "c"], "a"]);
+    expect([it.right(), it.active()]).toEqual([["b", "v1"], "a"]);
   });
 
-  it("goes to the neighbour when the tab it came from is gone, and home when none is left", () => {
+  it("stays in its panel when the tab it came from is gone, and goes home when no other is left", () => {
     const it = app();
+    addToRight(it, "d");
     it.open("a.txt");
     it.dispatch({ type: "closeTab", tabId: "a" });
     it.dispatch({ type: "setLocked", tabId: "v1", locked: true });
     it.leave("keep");
-    expect(it.active()).toBe("c");
-    it.dispatch({ type: "closeTab", tabId: "c" });
-    expect([it.left(), it.active()]).toEqual([["v1"], "v1"]);
+    expect(it.active()).toBe("b");
+    it.dispatch({ type: "closeTab", tabId: "b" });
+    it.dispatch({ type: "closeTab", tabId: "d" });
+    expect([it.right(), it.active()]).toEqual([["v1"], "v1"]);
     it.leave("close");
-    expect([it.left(), it.active()]).toEqual([["v1", "v2"], "v2"]);
+    expect([it.right(), it.active()]).toEqual([["v1", "v2"], "v2"]);
     expect(folderIn(activeTab(it.state)).location).toBeNull();
+  });
+
+  it("goes back to the tab it came from wherever that was moved", () => {
+    const it = app();
+    it.open("a.txt");
+    it.dispatch({ type: "moveTab", tabId: "a", slot: { panel: 1, index: 0 } });
+    it.dispatch({ type: "activateTab", tabId: "v1" });
+    it.leave("close");
+    expect([it.right(), it.active()]).toEqual([["a", "b"], "a"]);
   });
 
   it("closed from elsewhere changes neither the active tab nor the panel", () => {
     const it = app();
+    addToRight(it, "d");
     it.open("a.txt");
-    it.dispatch({ type: "activateTab", tabId: "b" });
+    it.dispatch({ type: "activateTab", tabId: "a" });
     it.dispatch({ type: "closeTab", tabId: "v1" });
-    expect(it.active()).toBe("b");
-    expect(it.state.panels[0].activeTabId).toBe("a");
+    expect([it.active(), shownIn(it)]).toEqual(["a", ["a", "b"]]);
   });
 
-  it("moved to the other panel shows the list it came from again", () => {
+  it("moved into the panel it came from uncovers the other one", () => {
     const it = app();
+    addToRight(it, "d");
     it.open("a.txt");
-    it.dispatch({ type: "moveTab", tabId: "v1", slot: { panel: 1, index: 0 } });
-    expect(it.state.panels[0].activeTabId).toBe("a");
-    expect(it.active()).toBe("v1");
+    it.dispatch({ type: "moveTab", tabId: "v1", slot: { panel: 0, index: 0 } });
+    expect([it.active(), shownIn(it)]).toEqual(["v1", ["v1", "b"]]);
+    it.leave("close");
+    expect(shownIn(it)).toEqual(["a", "b"]);
+  });
+
+  it("uncovers the same tab after the panels were swapped, after a reload and from its own window", () => {
+    const open = () => {
+      const it = app();
+      addToRight(it, "d");
+      it.open("a.txt");
+      return it;
+    };
+    const swapped = open();
+    swapped.dispatch({ type: "swapPanels" });
+    swapped.dispatch({ type: "closeTab", tabId: "v1" });
+    expect(shownIn(swapped)).toEqual(["b", "a"]);
+
+    const moved = open();
+    moved.dispatch({ type: "detachTab", tabId: "v1", windowId: "w" });
+    expect([moved.active(), shownIn(moved)]).toEqual(["a", ["a", "b"]]);
+
+    const stored: unknown = JSON.parse(
+      JSON.stringify(encodeWorkspaceLayout(open().state, DEFAULT_TAB_DEFAULTS)),
+    );
+    let id = 0;
+    const back = restoreWorkspace(stored, { panels: ["l", "r"], newTabId: () => `n${++id}` })?.workspace;
+    if (back === undefined) throw new Error("Nothing was restored");
+    const [, right] = back.panels;
+    const closed = workspaceReducer(back, { type: "closeTab", tabId: right.activeTabId });
+    expect(closed.panels[1].activeTabId).toBe(right.tabs[0]?.id);
   });
 });
 
@@ -202,7 +341,7 @@ describe("a viewer whose page shows another file", () => {
     const it = app();
     it.open("a.log");
     switchViewer(it.context(), "v1", "log.log");
-    expect(it.left()).toEqual(["a", "v1", "c"]);
+    expect(it.right()).toEqual(["b", "v1"]);
     expect(viewerData(activeTab(it.state))).toMatchObject({ viewerId: "log.log", path: file("a.log") });
   });
 });

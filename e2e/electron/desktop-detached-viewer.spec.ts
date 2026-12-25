@@ -26,7 +26,8 @@ async function expectTabBack(dataDir: string): Promise<void> {
   const again = await launchDesktopApp(dataDir, desktopExecutable(test.info().config.metadata));
   try {
     const app = new FdashApp(again.page);
-    await app.tabMoves.expectNames(app.left.tabs, ["docs", FILE]);
+    await expect(app.right.tab(FILE)).toBeVisible();
+    await app.tabMoves.expectNames(app.left.tabs, ["docs"]);
   } finally {
     await again.app.close();
   }

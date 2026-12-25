@@ -5,6 +5,7 @@
  */
 import { type FolderAction, reduceFolder, withFolder } from "../tab-kinds/folder/index.ts";
 import { openerOf } from "../tab-kinds/tab-questions.ts";
+import { withShownBefore } from "./shown-before.ts";
 import { attachAll, attachTab, closeDetached, findDetached, updateDetached } from "./tab-detach.ts";
 import { copyTab, moveTab } from "./tab-move.ts";
 import { replaceTabs, restoreTabs } from "./tab-replace.ts";
@@ -32,6 +33,10 @@ import {
  * state unchanged, and a no-op returns the same object.
  */
 export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
+  return withShownBefore(state, applyAction(state, action));
+}
+
+function applyAction(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
   switch (action.type) {
     case "focusPanel":
       return state.activePanel === action.panel ? state : { ...state, activePanel: action.panel };
@@ -160,8 +165,8 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
 }
 
 /**
- * Takes a tab out of its panel. When it was the one shown, the tab it was opened from takes over, also one in the
- * other panel if the user was here; else a neighbour does.
+ * Takes a tab out of its panel. When it was the one shown, the panel shows its successor (`successorIn`), and
+ * the tab it was opened from is shown and active again, also in the other panel, if the user was here.
  */
 function takeTab(
   state: WorkspaceState,
@@ -170,19 +175,18 @@ function takeTab(
   const panelIndex = panelOf(state, action.tabId);
   if (panelIndex === undefined) return state;
   const before = state.panels[panelIndex];
-  const index = before.tabs.findIndex((tab) => tab.id === action.tabId);
-  const gone = before.tabs[index];
+  const gone = before.tabs.find((tab) => tab.id === action.tabId);
   if (gone === undefined) return state;
   const closed = updatePanel(state, panelIndex, (panel) => {
     if (panel.tabs.length <= 1) return replacedPanel(state, panel, action.replacement) ?? panel;
     const tabs = panel.tabs.filter((tab) => tab !== gone);
     if (panel.activeTabId !== gone.id) return { ...panel, tabs };
-    const next = successorIn(tabs, index, gone);
+    const next = successorIn(panel, gone);
     return next === undefined ? panel : { ...panel, tabs, activeTabId: next.id };
   });
   if (closed === state || state.activePanel !== panelIndex || before.activeTabId !== gone.id) return closed;
   const opener = openerOf(gone);
-  return opener === null ? closed : workspaceReducer(closed, { type: "activateTab", tabId: opener });
+  return opener === null ? closed : applyAction(closed, { type: "activateTab", tabId: opener });
 }
 
 /** A folder action on the tabs it acts on: every tab, the one it names, or the active one. */

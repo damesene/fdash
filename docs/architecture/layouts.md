@@ -230,8 +230,8 @@ on a desktop, "Jobs" on a phone, always there) runs `jobs.toggle`.
 **A list that is not on screen** keeps its place: ui-kit `useListPlace` stores the row at the top of a
 tab's list when it goes away (`ListPlacesProvider`, above the layouts, while the page lives) and brings it
 back, whichever component draws it then. A cursor that moved meanwhile comes into view. While a viewer is
-a panel's active tab, the panel keeps the listing of the tab it was opened from (`usePanelViews`), so live
-events reach that list and closing the viewer requests nothing.
+a panel's active tab, the panel keeps the listing of the tab it was opened from, or of the one it covers when the
+other panel shows that already (`usePanelViews`), so live events reach that list and closing the viewer requests nothing.
 
 **Coming back to the window** (the same in every layout, in a browser and in the desktop app): the
 core reports no changes other programs make to files, so the listings and roots shown are loaded

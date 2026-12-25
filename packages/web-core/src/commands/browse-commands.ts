@@ -6,7 +6,7 @@
  */
 import { isFolder, type Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
-import { activeFolder, activeTab, folderOf, type PanelIndex } from "../workspace/workspace-state.ts";
+import { activeFolder, activeTab, folderOf, otherPanel } from "../workspace/workspace-state.ts";
 import {
   type BrowseCommand,
   type BrowseContext,
@@ -22,8 +22,6 @@ import { openFile } from "./open-file.ts";
 import { TAB_MOVE_COMMANDS } from "./tab-move-commands.ts";
 import { openFolderTab } from "./tab-place.ts";
 import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
-
-const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
 
 /**
  * The one file Download acts on: the only marked row, else the cursor's (the menu's scope). A

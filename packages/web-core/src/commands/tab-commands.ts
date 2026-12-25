@@ -8,7 +8,7 @@
  */
 
 import type { VfsPathDto } from "@fdash-app/contracts";
-import { activeTab, canOpenTab, folderOf, type PanelIndex } from "../workspace/workspace-state.ts";
+import { activeTab, canOpenTab, folderOf, otherPanel } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
 import type { CommandIcon } from "./command-icons.ts";
 import type { Command } from "./command-registry.ts";
@@ -25,8 +25,6 @@ export interface TabMenuContext extends BrowseContext {
 }
 
 type TabCommand = Command<TabMenuContext>;
-
-const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
 
 const folder = (context: TabMenuContext): VfsPathDto | null => folderOf(activeTab(context.workspace));
 

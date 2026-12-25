@@ -5,10 +5,10 @@ import {
   hasContentRules,
   type InputMode,
   needsTouchLayout,
+  type OpenBesideContext,
   openViewer,
   pageById,
   switchViewer,
-  type TabMoveNote,
   type ViewedFile,
   type ViewerControls,
   type ViewerMatches,
@@ -41,8 +41,8 @@ export interface ViewerDeps {
   /** Downloads a file ("Download" in "Open with…"). */
   readonly download: (path: VfsPathDto) => void;
   readonly store: WorkspaceStore;
-  /** Tells the user that a panel is full. */
-  readonly noteTabMove: (note: TabMoveNote) => void;
+  /** What decides where a viewer opens, asked when it does: the window may change while the probe runs. */
+  readonly openContext: () => OpenBesideContext;
   readonly viewerWindow: Pick<ViewerWindow, "control" | "opened">;
 }
 
@@ -55,7 +55,7 @@ export interface ViewerDeps {
  * offered) uses what is known of the type already.
  */
 export function useViewers(deps: ViewerDeps) {
-  const { t, plugins, input, saveDefaultViewers, download, store, noteTabMove, viewerWindow } = deps;
+  const { t, plugins, input, saveDefaultViewers, download, store, viewerWindow } = deps;
   const settings = useSettings().data?.settings;
   const choices = settings?.defaultViewers;
   const fileTypes = useMemo(() => fileTypeTable(plugins), [plugins]);
@@ -77,6 +77,8 @@ export function useViewers(deps: ViewerDeps) {
       matchesOf(file.name, hasContentRules(fileTypes) ? await contentTypes.probe(file, "open") : undefined),
     [matchesOf, contentTypes, fileTypes],
   );
+  const openContext = useRef(deps.openContext);
+  openContext.current = deps.openContext;
   const [question, setQuestion] = useState<ViewerQuestion | null>(null);
   const { control, opened } = viewerWindow;
 
@@ -84,12 +86,9 @@ export function useViewers(deps: ViewerDeps) {
   const show = useCallback(
     (path: VfsPathDto, viewer: ViewerOption, opener: string) => {
       opened();
-      openViewer(
-        { workspace: store.getState(), dispatch: store.dispatch, newTabId: store.newTabId, noteTabMove },
-        { viewerId: viewer.id, path, opener },
-      );
+      openViewer(openContext.current(), { viewerId: viewer.id, path, opener });
     },
-    [store, noteTabMove, opened],
+    [opened],
   );
 
   const controls = useMemo(

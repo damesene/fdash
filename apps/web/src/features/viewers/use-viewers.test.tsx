@@ -57,7 +57,13 @@ function setup(
         saveDefaultViewers,
         download,
         store,
-        noteTabMove: () => undefined,
+        openContext: () => ({
+          workspace: store.getState(),
+          dispatch: store.dispatch,
+          newTabId: store.newTabId,
+          noteTabMove: () => undefined,
+          layout: "dual",
+        }),
         viewerWindow: { control: undefined, opened },
       }),
     {

@@ -29,13 +29,14 @@ describe("tab sets", () => {
     openViewer(
       {
         ...fakeBrowseContext({ workspace: state }),
+        layout: "dual",
         dispatch: (action) => {
           state = workspaceReducer(state, action);
         },
       },
       { viewerId: "image.image", path: file, opener: "l1" },
     );
-    expect(state.panels[0].tabs).toHaveLength(2);
+    expect(state.panels[1].tabs).toHaveLength(2);
     expect(tabSetOf(state)).toEqual({ panels: [[movies], []] });
   });
 

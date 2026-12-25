@@ -8,8 +8,8 @@ export type LeaveContext = Pick<
 >;
 
 /**
- * Shows the tab the active one was opened from, else its neighbour, else a new tab on the home folder;
- * the tab that was left stays open.
+ * Shows the tab the active one was opened from, else the one its panel shows without it, else a new tab on
+ * the home folder; the tab that was left stays open.
  */
 export function goBack(context: LeaveContext): void {
   const { workspace, dispatch, newTabId, tabDefaults, homeFolder } = context;
@@ -34,12 +34,10 @@ export function closeOrGoBack(context: LeaveContext): void {
   else dispatch({ type: "closeTab", tabId: tab.id, ...lastTabReplacement(context, tab.id) });
 }
 
-/** The tab shown when the active one is left: its opener in either panel, else its neighbour. */
+/** The tab shown when the active one is left: its opener in either panel, else what its panel shows without it. */
 function tabBefore(workspace: WorkspaceState): string | undefined {
   const tab = activeTab(workspace);
   const opener = openerOf(tab);
   if (opener !== null && opener !== tab.id && findTab(workspace, opener) !== undefined) return opener;
-  const { tabs } = workspace.panels[workspace.activePanel];
-  const rest = tabs.filter((each) => each !== tab);
-  return successorIn(rest, tabs.indexOf(tab), tab)?.id;
+  return successorIn(workspace.panels[workspace.activePanel], tab)?.id;
 }

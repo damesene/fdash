@@ -10,7 +10,7 @@ Sizes are guesses of changed lines with tests: S under 300, M 300 to 1,000, L 1,
 
 - Eleven steps. Each is merged alone and leaves the app working. Steps 1 to 3 change nothing the user sees, step 4
   almost nothing, step 5 is the visible change.
-- A viewer opens as a tab right behind the tab it came from, in the same panel. Escape closes it, F3 leaves it open;
+- A viewer opens as a tab in the panel opposite the tab it came from (3.1; first built in the same panel). Escape closes it, F3 leaves it open;
   both go back to the tab it came from.
 - A viewer gets half the window in the dual layout, where it has the whole window today. So its header has a
   **Full window** button, and the device remembers the choice.
@@ -602,14 +602,24 @@ each other. 8 needs 4 and 5. 10 needs 6. Shelve waits for 8 and 9.
 
 **For the owner** marks those worth asking. All others are decided here and easy to change.
 
-### 3.1 Where does a viewer open? (for the owner)
+### 3.1 Where does a viewer open? (decided by the owner, 2026-12-25)
 
 - (a) Same panel, right behind the tab it came from, and shown. The list it came from is hidden, as today.
 - (b) In the other panel, like a preview. The list stays visible, but a tab of the other panel is covered, and F5 loses
   its target folder.
 - (c) At the end of the strip, as a new tab today. With many tabs it is far from where the user was.
 
-**Choice: (a).** Dragging the tab, or Alt+Shift+M, brings it to the other panel without a reload.
+**Choice: (b)**, the owner's decision after (a) had been built. In detail:
+
+- The viewer opens at the end of the panel opposite the tab it came from, shown and active. In the single layout it
+  opens right behind that tab, as there is no other panel to see. Pages of plugins do the same: `openBeside`
+  (`tab-kinds/open-beside.ts`) is the one place that says so.
+- Escape, Close and Back go back to the list, and the other panel shows the tab again that the viewer covered. Each panel
+  knows the order in which its tabs were shown (`shownBefore`), also after a reload.
+- F3 goes back to the list and leaves the viewer open, so it stays in view beside the list.
+- While a viewer is shown opposite, F5 and F6 ask for the target. When the other panel is full, the status line says so
+  and nothing opens (3.17); the viewer never goes to the list's own panel instead.
+- Dragging the tab, or Alt+Shift+M, brings it to the list's panel without a reload.
 
 ### 3.2 Half the window instead of all of it (for the owner)
 

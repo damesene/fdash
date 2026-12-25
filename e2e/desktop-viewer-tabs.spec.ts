@@ -8,8 +8,8 @@ import { ViewerFileDrag } from "./pages/viewer-file-drag.ts";
 import { ViewerPlace } from "./pages/viewer-place.ts";
 
 /**
- * Viewers as tabs of the dual layout (ADR-0038): a viewer opens behind the tab it came from, Escape
- * and Back close it, F3 goes back and leaves it open. Its page is loaded once, whatever is shown
+ * Viewers as tabs of the dual layout (ADR-0038): a viewer opens in the panel opposite the list it came from,
+ * Escape and Back close it, F3 goes back and leaves it open. Its page is loaded once, whatever is shown
  * meanwhile. "Full window" lays it over the whole window, which the device remembers.
  */
 const HELLO = "hello.txt";
@@ -31,24 +31,78 @@ async function view(app: FdashApp, file: string, viewer: string): Promise<void> 
   await app.viewers.expectPageFocused(file, viewer);
 }
 
+/** The viewer is the last tab of the other panel; the list it came from is alone in its own. */
+async function expectBeside(app: FdashApp, file: string): Promise<void> {
+  await app.tabMoves.expectNames(app.left.tabs, ["texts"]);
+  await app.tabMoves.expectNames(app.right.tabs, ["Roots", file]);
+}
+
 test("F3 goes back to the list and leaves the viewer open; F3 on the file shows the same page", async ({
   page,
 }) => {
   const app = new FdashApp(page);
   await openTexts(app);
   await view(app, HELLO, TEXT_VIEWER);
-  await app.tabMoves.expectNames(app.left.tabs, ["texts", HELLO]);
+  await expectBeside(app, HELLO);
   await expect(app.viewers.textOf(HELLO)).toContainText("Hello from fdash");
   await app.viewers.markPage();
 
   await app.viewers.pressInPage(HELLO, TEXT_VIEWER, "F3");
-  await app.viewers.expectBehind(HELLO, TEXT_VIEWER);
-  await app.left.expectCursor(HELLO);
   await expect(app.left.list).toBeFocused();
+  await app.left.expectCursor(HELLO);
+  await app.viewers.expectOpen(HELLO, TEXT_VIEWER);
 
   await view(app, HELLO, TEXT_VIEWER);
-  await app.tabMoves.expectNames(app.left.tabs, ["texts", HELLO]);
+  await expectBeside(app, HELLO);
   await app.viewers.expectSamePage();
+});
+
+test("the panel a viewer covered shows its tab again after Escape and after Back", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await app.right.goTo("/work/src");
+  await app.right.expectFolder("src");
+  await app.tabMoves.newTabButton(app.right.tabStrip).click();
+  await app.right.goTo("/work/dst");
+  await app.right.expectFolder("dst");
+  await app.right.tab("src").click();
+  await app.right.expectFolder("src");
+  await app.left.click(HELLO);
+  const leave = [() => app.viewers.pressInPage(HELLO, TEXT_VIEWER, "Escape"), () => app.history.back()];
+  for (const close of leave) {
+    await view(app, HELLO, TEXT_VIEWER);
+    await app.tabMoves.expectNames(app.right.tabs, ["src", "dst", HELLO]);
+    await app.left.expectFolder("texts");
+    await close();
+    await app.viewers.expectClosed(HELLO);
+    await app.right.expectFolder("src");
+    await app.left.expectFocused();
+    await app.left.expectCursor(HELLO);
+  }
+});
+
+test("F5 asks for the target while the other panel shows a viewer", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await view(app, HELLO, TEXT_VIEWER);
+  await app.viewers.pressInPage(HELLO, TEXT_VIEWER, "F3");
+  await app.left.expectFocused();
+  await app.left.list.press("F5");
+  await app.picker.expectOpen("Copy to folder");
+});
+
+test("a viewer and the tab it covers outlast a visit to the single layout", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await view(app, HELLO, TEXT_VIEWER);
+  await page.setViewportSize({ width: 420, height: 800 });
+  await app.viewers.expectPageFills();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expectBeside(app, HELLO);
+  await app.left.expectFolder("texts");
+  await app.viewers.close(HELLO);
+  await app.tabMoves.expectNames(app.right.tabs, ["Roots"]);
+  await app.left.expectFocused();
 });
 
 test("the list is where it was scrolled to after a viewer and after another tab", async ({ page }) => {
@@ -107,7 +161,7 @@ test("two viewers stay loaded while their tabs take turns", async ({ page }) => 
   await view(app, LOG, LOG_VIEWER);
   await app.viewers.expectLogPage(LOG, "Log: app.log", "2026-12-21 started");
 
-  await app.left.tab(HELLO).click();
+  await app.right.tab(HELLO).click();
   await app.viewers.expectOpen(HELLO, TEXT_VIEWER);
   await app.viewers.expectBehind(LOG, LOG_VIEWER);
   await app.viewers.expectSamePage();
@@ -119,9 +173,9 @@ test("a viewer moved to the other panel keeps its page", async ({ page }) => {
   await view(app, HELLO, TEXT_VIEWER);
   await expect(app.viewers.textOf(HELLO)).toContainText("Hello from fdash");
   await app.viewers.markPage();
-  await app.tabMoves.drag(app.left.tab(HELLO), app.right.tab("Roots"), { side: "start" });
-  await app.tabMoves.expectNames(app.right.tabs, [HELLO, "Roots"]);
-  await app.tabMoves.expectNames(app.left.tabs, ["texts"]);
+  await app.tabMoves.drag(app.right.tab(HELLO), app.left.tab("texts"), { side: "start" });
+  await app.tabMoves.expectNames(app.left.tabs, [HELLO, "texts"]);
+  await app.tabMoves.expectNames(app.right.tabs, ["Roots"]);
   await app.viewers.expectOpen(HELLO, TEXT_VIEWER);
   await app.viewers.expectSamePage();
 });
@@ -185,7 +239,7 @@ test("the text viewer is where it was after a reload, and after its page was dro
     await view(app, file, TEXT_VIEWER);
     shown = file;
   }
-  await app.left.tab("large.txt").click();
+  await app.right.tab("large.txt").click();
   await app.viewers.expectOpen("large.txt", TEXT_VIEWER);
   await app.viewers.expectOtherPage();
   await place.expectAt(left);
@@ -209,10 +263,11 @@ test("Back leaves a locked viewer open", async ({ page }) => {
   const app = new FdashApp(page);
   await openTexts(app);
   await view(app, HELLO, TEXT_VIEWER);
-  await app.left.openTabMenu(HELLO);
+  await app.right.openTabMenu(HELLO);
   await app.menus.choose(`Tab ${HELLO}`, "Lock tab");
   await app.history.back();
-  await app.viewers.expectBehind(HELLO, TEXT_VIEWER);
+  await app.left.expectFocused();
+  await app.viewers.expectOpen(HELLO, TEXT_VIEWER);
   await app.left.expectFolder("texts");
 });
 
@@ -251,7 +306,7 @@ test("Full window covers the tabs, and the device opens the next viewer the same
   await view(app, LOG, LOG_VIEWER);
   await app.viewers.expectFullWindow(LOG, true);
   await app.viewers.setFullWindow(LOG, false);
-  await app.tabMoves.expectNames(app.left.tabs, ["texts", LOG]);
+  await expectBeside(app, LOG);
 });
 
 // The viewer opens when the probe of the file's content answered; meanwhile the user goes on.

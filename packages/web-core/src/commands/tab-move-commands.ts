@@ -6,11 +6,9 @@
 import { DEFAULT_INPUT, offersWindows } from "../layout/layout-policy.ts";
 import { isDetachable } from "../tab-kinds/tab-questions.ts";
 import { stripTabIds } from "../workspace/single-layout.ts";
-import { activeTab, type PanelIndex, panelOf, type TabSlot } from "../workspace/workspace-state.ts";
+import { activeTab, otherPanel, panelOf, type TabSlot } from "../workspace/workspace-state.ts";
 import type { BrowseCommand, BrowseContext } from "./browse-context.ts";
 import { placeTab } from "./tab-place.ts";
-
-const other = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
 
 /** The slot one step (`-1` left, `1` right) from the active tab, or `null` at the strip's end. */
 function stepSlot(context: BrowseContext, step: -1 | 1): TabSlot | null {
@@ -54,7 +52,7 @@ export const TAB_MOVE_COMMANDS: readonly BrowseCommand[] = [
     // A full other panel is refused with a message (`placeTab`), so the command stays enabled.
     run: (context) => {
       const { workspace } = context;
-      const panel = other(workspace.activePanel);
+      const panel = otherPanel(workspace.activePanel);
       const slot = { panel, index: workspace.panels[panel].tabs.length };
       placeTab(context, { tabId: activeTab(workspace).id, slot, copy: false });
     },

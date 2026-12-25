@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { PHOTO_SIZE, writeMediaFiles, writePhotoFiles } from "./fixtures/media-files.ts";
+import { PHOTO_SIZE, writeManyImages, writeMediaFiles, writePhotoFiles } from "./fixtures/media-files.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { ImageViewerPage } from "./pages/image-viewer.ts";
@@ -114,6 +114,30 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await app.viewers.expectClosed("b-wide.png");
   await app.left.expectCursor("b-wide.png");
   await expect(app.left.list).toBeFocused();
+});
+
+// The list the image came from is in view beside the viewer (owner decision 2026-12-25).
+test("the cursor of the list beside the viewer follows the image shown and scrolls into view", async ({
+  page,
+}) => {
+  writeManyImages();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/many");
+  await app.left.cursorTo("100.png");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("100.png", IMAGE_VIEWER);
+  const viewer = new ImageViewerPage(page);
+  // The page knows its folder's images now.
+  await expect(viewer.position).toHaveText("1 of 60 · 100.png");
+  await viewer.press("ArrowRight");
+  await app.viewers.expectShowing("101.png");
+  await app.left.expectCursor("101.png");
+  await expect(app.left.row("159.png")).not.toBeInViewport();
+  await viewer.press("End");
+  await app.viewers.expectShowing("159.png");
+  await app.left.expectCursor("159.png");
+  await expect(app.left.row("159.png")).toBeInViewport({ ratio: 0.9 });
 });
 
 // ADR-0034, viewer use: the placeholder at once, a screen-sized rendition, the original only for zoom.

@@ -42,6 +42,14 @@ export function writeProbeFiles(): void {
   writeFileSync(join(folder, "photo.txt"), png(40, 30, [40, 160, 60]));
 }
 
+/** Sixty images in `/work/many` (`100.png` to `159.png`): more rows than a panel shows. */
+export function writeManyImages(): void {
+  const folder = join(WORK_ROOT, "many");
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  for (let n = 100; n < 160; n += 1) writeFileSync(join(folder, `${n}.png`), png(40, 30, [n, 160, 60]));
+}
+
 /** Photos for the image viewer's renditions (ADR-0034, viewer use): their own size, in pixels. */
 export const PHOTO_SIZE = { width: 2600, height: 1000 } as const;
 

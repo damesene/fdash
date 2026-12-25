@@ -141,7 +141,7 @@ export function useShellContext(deps: ShellContextDeps) {
     saveDefaultViewers: (defaultViewers, done) => deps.saveSettingsPatch({ defaultViewers }, done),
     download,
     store,
-    noteTabMove,
+    openContext: () => ({ ...contextRef.current(), layout: deps.layout }),
     viewerWindow: deps.viewerWindow,
   });
 

@@ -86,6 +86,16 @@ describe("a plugin's page in a tab", () => {
     expect(shell.names()).toEqual([["a", "p1", "c"], ["b"]]);
   });
 
+  it("shows again what it covered when it is closed, not merely the tab beside it", () => {
+    const shell = app();
+    const defaults = DEFAULT_TAB_DEFAULTS;
+    shell.dispatch({ type: "openTab", panel: 1, id: "d", location: null, defaults, background: true });
+    shell.open();
+    expect(shell.names()[1]).toEqual(["b", "d", "p1"]);
+    void shell.run("page.close");
+    expect(shell.state.panels.map((panel) => panel.activeTabId)).toEqual(["a", "b"]);
+  });
+
   it("says that the panel is full, and opens nothing", () => {
     const shell = app();
     for (let index = 1; index < MAX_TABS_PER_PANEL; index += 1) {

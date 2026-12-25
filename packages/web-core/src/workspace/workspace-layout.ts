@@ -10,6 +10,7 @@ import { decodeTabDefaults } from "../tab-kinds/folder/index.ts";
 import type { DecodeContext, TabPlace } from "../tab-kinds/tab-kind.ts";
 import { decodeKind, encodeKind, type StoredKind } from "../tab-kinds/tab-questions.ts";
 import { isRecord } from "./is-record.ts";
+import { shownOf } from "./shown-before.ts";
 import { attachAll } from "./tab-detach.ts";
 import {
   createTab,
@@ -27,9 +28,9 @@ import {
  * Version of the stored form; a change adds a step to {@link MIGRATIONS} that turns the previous
  * version into the next, except until the v1 release: an older layout is not used, and the workspace
  * starts fresh. 2: tabs have a kind, which versions its own `data` (ADR-0038). 3: tabs in windows of
- * their own (`detached`).
+ * their own (`detached`). 4: the order in which a panel showed its tabs (`shownBefore`).
  */
-export const WORKSPACE_LAYOUT_SCHEMA_VERSION = 3;
+export const WORKSPACE_LAYOUT_SCHEMA_VERSION = 4;
 
 /** A tab: its kind's part and its lock. */
 export interface StoredTab extends StoredKind {
@@ -40,6 +41,8 @@ export interface StoredPanel {
   readonly tabs: readonly StoredTab[];
   /** Index of the active tab in `tabs`. */
   readonly activeTab: number;
+  /** Indexes of the tabs shown before it, the last shown first. */
+  readonly shownBefore: readonly number[];
 }
 
 /** A tab in a window of its own, with the place it goes back to. */
@@ -81,11 +84,12 @@ export function encodeWorkspaceLayout(
   };
   const panel = (index: PanelIndex): StoredPanel => {
     // Every tab: the reducer keeps a panel within `MAX_TABS_PER_PANEL` (`canOpenTab`).
-    const { tabs, activeTabId } = state.panels[index];
-    const active = tabs.findIndex((tab) => tab.id === activeTabId);
+    const { tabs, activeTabId, shownBefore } = state.panels[index];
+    const indexOf = (tabId: string) => tabs.findIndex((tab) => tab.id === tabId);
     return {
       tabs: tabs.map((tab) => ({ ...encodeKind(tab, placeOf), locked: tab.locked })),
-      activeTab: Math.max(active, 0),
+      activeTab: Math.max(indexOf(activeTabId), 0),
+      shownBefore: shownBefore.map(indexOf),
     };
   };
   return {
@@ -162,11 +166,10 @@ export function restoreWorkspace(
     const first = tabs[0] ?? createTab(ids.newTabId(), null, tabDefaults);
     // The active tab is counted among the stored tabs; when it could not be read the first is.
     const wanted = isRecord(raw) && typeof raw.activeTab === "number" ? entries[raw.activeTab] : undefined;
-    return {
-      id: ids.panels[index],
-      tabs: tabs.length === 0 ? [first] : tabs,
-      activeTabId: (wanted ?? first).id,
-    };
+    const shown = { tabs: tabs.length === 0 ? [first] : tabs, activeTabId: (wanted ?? first).id };
+    const before = isRecord(raw) && Array.isArray(raw.shownBefore) ? (raw.shownBefore as unknown[]) : [];
+    const order = before.flatMap((place) => (typeof place === "number" ? (entries[place]?.id ?? []) : []));
+    return { id: ids.panels[index], ...shown, shownBefore: shownOf(shown, order) };
   };
   const storedDetached = Array.isArray(layout.detached) ? (layout.detached as unknown[]) : [];
   const detached = storedDetached
