@@ -120,6 +120,7 @@ describe("viewersFor", () => {
       readsFiles: false,
       renditions: false,
       settings: false,
+      takesFiles: false,
     });
   });
 });

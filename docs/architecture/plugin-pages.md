@@ -63,6 +63,9 @@ Web side:
   state replaces them. `tab-page.ts` (`features/viewers`) is the one place that says what differs between a viewer's page
   and an own one. `FrameHost` refuses file calls of the slot `tab` with `UNSUPPORTED`. Escape is the page's, Back
   (`page.back`) shows the list and leaves the page open, and the kind has no window of its own (`detached: null`).
+- Files dropped on such a page (capability `frame.drop`): `PageView` registers the page's place in `DropZones`, web-core
+  `dropAt` answers `hand`, and the items go through `FrameDesk.giveFiles` to the page's `FrameHost` (message `files.dropped`)
+  and, by `handFiles`, to the tab's files.
 - A view that wants the focus for its page puts it on the page's place (`FrameSlot`), from where it goes into the page once
   that has started. So a menu that closes after the page was opened does not take the focus back to the list.
 - Frames live in one layer (ADR-0038): an iframe that is moved in the document loads again, so

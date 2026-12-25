@@ -5,6 +5,7 @@ import {
   type FrameKey,
   type KeeperLimits,
   type LiveFrame,
+  type PageFile,
   type Platform,
   sameFrameKey,
 } from "@fdash-app/web-core";
@@ -27,6 +28,8 @@ export interface FramePage {
   readonly host: Omit<FrameHostOptions, "platform" | "onFocusLeave" | "themeKey">;
   /** The page got the focus. */
   readonly onFocus: () => void;
+  /** Files were dropped on the page, which was told. */
+  readonly onFiles: (files: readonly PageFile[]) => void;
 }
 
 export interface FrameLayerProps {
@@ -65,6 +68,7 @@ export function FrameLayer({ desk, pages, limits, platform, themeKey }: FrameLay
         desk={desk}
         rects={state.rects}
         cover={state.cover}
+        dropOver={state.dropOver === frame.key.tabId}
         platform={platform}
         themeKey={themeKey}
       />
@@ -79,9 +83,10 @@ interface DrawnFrameProps extends Omit<FrameLayerProps, "pages" | "limits"> {
   readonly page: FramePage;
   readonly rects: DeskState["rects"];
   readonly cover: DeskState["cover"];
+  readonly dropOver: boolean;
 }
 
-function DrawnFrame({ frame, page, desk, rects, cover, platform, themeKey }: DrawnFrameProps) {
+function DrawnFrame({ frame, page, desk, rects, cover, dropOver, platform, themeKey }: DrawnFrameProps) {
   const { tabId } = frame.key;
   // The theme travels in the page URL's fragment, read once: the page is styled from its first
   // paint (m6-plan item 17); later changes reach it as messages, so the URL never changes.
@@ -89,7 +94,7 @@ function DrawnFrame({ frame, page, desk, rects, cover, platform, themeKey }: Dra
   const [src] = useState(
     () => `${page.url}${frameThemeFragment(platform.themeTokens(container, FRAME_THEME_TOKENS))}`,
   );
-  const { frameRef, failed, started, focusEntered } = useFrameHost({
+  const { frameRef, failed, started, focusEntered, filesDropped } = useFrameHost({
     ...page.host,
     platform,
     themeKey,
@@ -116,6 +121,16 @@ function DrawnFrame({ frame, page, desk, rects, cover, platform, themeKey }: Dra
     };
     return desk.onFocusPage(tabId, () => element.current?.focus(), mayTake);
   }, [desk, tabId, enterable]);
+  const takeFiles = useRef(page.onFiles);
+  takeFiles.current = page.onFiles;
+  useEffect(
+    () =>
+      desk.onFiles(tabId, (files) => {
+        filesDropped(files);
+        takeFiles.current(files);
+      }),
+    [desk, tabId, filesDropped],
+  );
   useEffect(() => desk.setFailed(frame, failed), [desk, frame, failed]);
   return (
     <PluginFrame
@@ -125,6 +140,7 @@ function DrawnFrame({ frame, page, desk, rects, cover, platform, themeKey }: Dra
       rect={rects.get(tabId) ?? NOWHERE}
       hidden={hidden}
       overWindow={page.overWindow}
+      dropOver={dropOver}
       id={frameElementId(tabId)}
       {...(cover === "pointer" || cover === "all" ? { shield: cover } : {})}
       onTabOut={() => desk.leaveFocus(tabId)}

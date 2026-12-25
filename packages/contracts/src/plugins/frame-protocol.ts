@@ -229,6 +229,8 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     settings: FormValuesSchema.optional(),
   }),
   z.object({ type: z.literal("file.show"), file: FrameFileSchema }),
+  /** Files and folders were dragged from a list and dropped on the page (slot `tab`, capability `frame.drop`). */
+  z.object({ type: z.literal("files.dropped"), files: z.array(FrameFileSchema).min(1) }),
   z.object({
     type: z.literal("event"),
     name: z.enum(["selection.changed"]),

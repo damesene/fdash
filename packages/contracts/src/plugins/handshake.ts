@@ -50,6 +50,8 @@ export const PLUGIN_CAPABILITIES = [
   "frame.state",
   // SDK 0.6 (ADR-0038): `contributes.pages`, pages in tabs of their own (slot `tab`, `init.files`).
   "frame.tab",
+  // SDK 0.6 (ADR-0038): files dragged from a list and dropped on a page in a tab (message `files.dropped`).
+  "frame.drop",
 ] as const;
 
 /**

@@ -20,7 +20,7 @@ import type { DragEnvironment, DragKeyListener } from "./drag-environment.ts";
 import { DragLayer, type DragLayerProps, type PressedRow } from "./drag-layer.tsx";
 import type { DropQuestion } from "./drop-menu.tsx";
 import { useListDraggable } from "./drop-targets.tsx";
-import { useDropState } from "./drop-zones.ts";
+import { type PageZone, useDropState } from "./drop-zones.ts";
 
 afterEach(cleanup);
 
@@ -56,7 +56,13 @@ function workspaceAt(left: VfsPathDto, right: VfsPathDto): WorkspaceState {
 }
 
 /** Two panels whose lists draw their rows as options, and a tab strip; the left list is where drags start. */
-function Panels({ views }: { readonly views: readonly [PanelView, PanelView] }) {
+function Panels({
+  views,
+  onHand,
+}: {
+  readonly views: readonly [PanelView, PanelView];
+  readonly onHand: PageZone["give"];
+}) {
   const { zones } = useDropState();
   const tab = (tabId: string) => (
     <span
@@ -100,6 +106,10 @@ function Panels({ views }: { readonly views: readonly [PanelView, PanelView] }) 
       </div>
       {list(0)}
       {list(1)}
+      <section
+        aria-label="Board"
+        ref={(element) => zones.page("p1", element === null ? null : { element, give: onHand })}
+      />
     </>
   );
 }
@@ -161,9 +171,10 @@ function setup(left: VfsPathDto = src, touchDrop: TouchDropPreference = { settin
     onTabDrop: vi.fn(),
     onTabDragStart: vi.fn(),
   };
+  const onHand = vi.fn();
   renderWithApp(
     <Layer {...props}>
-      <Panels views={views} />
+      <Panels views={views} onHand={onHand} />
     </Layer>,
   );
   /** Presses the mouse on row `index` of the left list and moves far enough to start a drag. */
@@ -206,7 +217,7 @@ function setup(left: VfsPathDto = src, touchDrop: TouchDropPreference = { settin
       vi.advanceTimersByTime(100);
     });
   };
-  return { props, fake, startDrag, moveOver, drop, inbox, touchStart, touchMove, touchEnd };
+  return { onHand, props, fake, startDrag, moveOver, drop, inbox, touchStart, touchMove, touchEnd };
 }
 
 describe("DragLayer", () => {
@@ -322,6 +333,17 @@ describe("DragLayer with a finger (owner decision 2026-12-21)", () => {
     touchEnd(row);
     expect(screen.queryByRole("menu")).toBeNull();
     expect(props.onTransfer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ mode: "copy" }));
+  });
+
+  it("hands items to a page that takes them, by finger too, without a question or a job", () => {
+    const { onHand, props, touchStart, touchMove, touchEnd } = setup();
+    const row = touchStart(1);
+    touchMove(row, screen.getByRole("region", { name: "Board" }));
+    expect(screen.getByRole("img", { name: "Hand 1 item to the page" })).toBeDefined();
+    touchEnd(row);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(onHand).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ displayName: "a.txt" })]);
+    expect(props.onTransfer).not.toHaveBeenCalled();
   });
 
   it("refuses a drop where the items are, with the not-allowed image and no menu", () => {

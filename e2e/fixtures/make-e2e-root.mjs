@@ -254,7 +254,7 @@ writeFileSync(
     name: "E2E board",
     version: "1.0.0",
     sdk: "^0.6.0",
-    capabilities: { requires: ["frame.v2", "frame.tab"], uses: ["frame.state"] },
+    capabilities: { requires: ["frame.v2", "frame.tab"], uses: ["frame.state", "frame.drop"] },
     permissions: { fs: "read", network: [] },
     contributes: {
       commands: [
@@ -285,6 +285,11 @@ const at = (id) => document.getElementById(id);
 let token;
 let saved = 0;
 let first;
+const list = (files) => at("files").append(...files.map((file) => {
+  const item = document.createElement("li");
+  item.textContent = file.displayName;
+  return item;
+}));
 window.addEventListener("message", (event) => {
   if (event.source !== parent || event.data?.type === undefined) return;
   const message = event.data;
@@ -292,13 +297,10 @@ window.addEventListener("message", (event) => {
     ({ token } = message);
     saved = message.state?.saved ?? 0;
     first = message.files?.[0];
-    at("files").append(...(message.files ?? []).map((file) => {
-      const item = document.createElement("li");
-      item.textContent = file.displayName;
-      return item;
-    }));
+    list(message.files ?? []);
     at("start").textContent = message.slot + ", files " + (message.files === undefined ? "unknown" : message.files.length) + ", saved " + saved;
   }
+  if (message.type === "files.dropped") list(message.files);
   if (message.type === "rpc.error") at("call").textContent = message.error.code;
   if (message.type === "rpc.result") at("call").textContent = "answered";
 });

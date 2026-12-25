@@ -6,6 +6,7 @@ import {
   keepFrames,
   type LiveFrame,
   NO_FRAMES,
+  type PageFile,
 } from "@fdash-app/web-core";
 
 export interface DeskState {
@@ -16,6 +17,8 @@ export interface DeskState {
   readonly failed: ReadonlySet<number>;
   /** What lies or moves over the pages now, the strongest of all (`FrameCover`). */
   readonly cover: FrameCover | null;
+  /** The tab whose page files dragged over it would be dropped on. */
+  readonly dropOver: string | null;
 }
 
 /**
@@ -39,10 +42,11 @@ export class FrameDesk {
   readonly #listeners = new Set<() => void>();
   readonly #focusLeave = new Map<string, () => void>();
   readonly #focusPage = new Map<string, () => void>();
+  readonly #takeFiles = new Map<string, (files: readonly PageFile[]) => void>();
   readonly #covers = new Map<object, FrameCover>();
   /** The tab whose page gets the focus once it can take it, and what had the focus when it was asked for. */
   #focusWanted: { readonly tabId: string; readonly from: Element | null } | null = null;
-  #state: DeskState = { keeper: NO_FRAMES, rects: new Map(), failed: new Set(), cover: null };
+  #state: DeskState = { keeper: NO_FRAMES, rects: new Map(), failed: new Set(), cover: null, dropOver: null };
 
   readonly getState = (): DeskState => this.#state;
 
@@ -124,6 +128,24 @@ export class FrameDesk {
   /** The page of a tab got the focus: the user is there now, so no other page takes it from them later. */
   pageFocused(tabId: string): void {
     if (this.#focusWanted?.tabId !== tabId) this.#focusWanted = null;
+  }
+
+  /** Whether the page of a tab is what a drag would drop its files on, told by the view that shows it. */
+  setDropOver(tabId: string, over: boolean): void {
+    const dropOver = over ? tabId : this.#state.dropOver === tabId ? null : this.#state.dropOver;
+    if (dropOver !== this.#state.dropOver) this.#set({ ...this.#state, dropOver });
+  }
+
+  /** What files dropped on the page of a tab do, set by its frame. */
+  onFiles(tabId: string, take: (files: readonly PageFile[]) => void): () => void {
+    this.#takeFiles.set(tabId, take);
+    return () => {
+      if (this.#takeFiles.get(tabId) === take) this.#takeFiles.delete(tabId);
+    };
+  }
+
+  giveFiles(tabId: string, files: readonly PageFile[]): void {
+    this.#takeFiles.get(tabId)?.(files);
   }
 
   /** `owner` lies over the pages in this way, or no longer (`null`). */

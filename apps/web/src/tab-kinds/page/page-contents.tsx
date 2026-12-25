@@ -11,7 +11,8 @@ function OwnPage(place: Omit<PageViewPlace, "form">) {
   const { loaded, pageOf } = useViewersView();
   const data = pageData(place.tab);
   if (data === undefined) return null;
-  const missing = loaded && pageOf(data.pageId) === undefined ? t("viewers.pageMissing") : undefined;
+  const page = pageOf(data.pageId);
+  const missing = loaded && page === undefined ? t("viewers.pageMissing") : undefined;
   return (
     <PageView
       {...place}
@@ -21,6 +22,7 @@ function OwnPage(place: Omit<PageViewPlace, "form">) {
       tools={[]}
       missing={missing}
       icon="plugin"
+      takesFiles={page?.takesFiles === true}
     />
   );
 }

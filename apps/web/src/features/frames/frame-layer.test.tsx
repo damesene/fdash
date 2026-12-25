@@ -28,6 +28,7 @@ function pageOf(tabId: string, shown = true, page = "text"): FramePage {
     label: tabId,
     overWindow: false,
     onFocus: () => undefined,
+    onFiles: () => undefined,
     host: {
       start: { pluginId: "acme", slot: "viewer" },
       context: { locale: "en", appKeys: [] },
@@ -101,6 +102,23 @@ describe("the frame layer", () => {
     expect(active()).not.toBe(frame);
     act(() => desk.focusPage("a", null));
     expect(active()).toBe(frame);
+  });
+
+  it("hands files dropped on a page to that page alone, and knows the page they are over", () => {
+    const { desk, posted, receive, view } = setup();
+    const onFiles = vi.fn();
+    render(view([{ ...pageOf("a"), onFiles }, pageOf("b")], ["a", "b"]));
+    act(() => receive[0]?.(READY));
+    act(() => receive[1]?.(READY));
+    const files = [{ path: { rootId: "work", segments: ["a.txt"] }, displayName: "a.txt" }];
+    act(() => desk.setDropOver("a", true));
+    act(() => desk.setDropOver("b", false));
+    expect(desk.getState().dropOver).toBe("a");
+    act(() => desk.setDropOver("a", false));
+    expect(desk.getState().dropOver).toBeNull();
+    act(() => desk.giveFiles("a", files));
+    expect(posted.filter((type) => type === "files.dropped")).toHaveLength(1);
+    expect(onFiles).toHaveBeenCalledExactlyOnceWith(files);
   });
 
   it("keeps the same element in the same place in the document whatever moves around it", () => {

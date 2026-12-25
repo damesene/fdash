@@ -21,6 +21,8 @@ export interface ViewerOption {
   readonly renditions: boolean;
   /** Its plugin uses `frame.settings`: fdash reads the plugin's settings for the page while it loads. */
   readonly settings: boolean;
+  /** Its plugin uses `frame.drop`: files dragged from a list can be dropped on its page in a tab. */
+  readonly takesFiles: boolean;
 }
 
 /** The viewers that open a file, the default first, and the extension "Always use" applies to. */
@@ -61,6 +63,7 @@ function viewerOption(plugin: PluginDto, viewer: PluginPageDto): ViewerOption {
     readsFiles: plugin.permissions.fs === "read",
     renditions: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["rendition.url"]),
     settings: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["settings.get"]),
+    takesFiles: (plugin.capabilities ?? []).includes("frame.drop"),
   };
 }
 

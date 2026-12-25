@@ -91,6 +91,9 @@ function resolve(
       const tab = findTab(context.workspace, target.tabId);
       return { dir: tab === undefined ? null : listedFolder(tab), highlight: target };
     }
+    case "page":
+      // It takes the files themselves (`dropAt`), so it stands for no folder: nothing is uploaded there.
+      return { dir: null, highlight: target };
     case "panel":
       return { dir: listedFolder(activeTab(context.workspace, target.panel)), highlight: target };
     case "row": {

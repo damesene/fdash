@@ -510,6 +510,17 @@ holds.
 Capability `frame.drop`, message `files.dropped`. The drop zone is the slot, the shield keeps the iframe from taking the
 pointer. Depends on step 8.
 
+**As built (2026-12-25).**
+
+- web-core `DropTarget` has the kind `page`; `dropAt` answers `hand` for it, whatever the pointer and Shift, so nothing is
+  copied or moved and a finger is not asked. The view registers the page's place as a drop zone only when its plugin uses
+  `frame.drop`; without it, a drop there is refused as before, as is one on a viewer.
+- The outline is drawn on the frame by the frame layer (`FrameDesk.setDropOver`), as the page hides what is under it.
+- Dropped files join `init.files` in memory until the page saves a state. What is dropped while the page loads is told right
+  after `init`, and the SDK keeps it until the page listens.
+- **Refused: files from the computer** and a drop on the page's tab header. The first have no path in fdash; the second can
+  come when somebody misses it.
+
 ### Step 10: detaching, with a page load (L)
 
 **Goal.** "Move to a new window" and "Attach back" in the tab menu, in the browser and in Electron.

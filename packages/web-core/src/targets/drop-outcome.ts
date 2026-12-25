@@ -6,7 +6,14 @@
  */
 import type { VfsPathDto } from "@fdash-app/contracts";
 import type { DropTarget } from "./drag-drop.ts";
-import type { DragPointer, DropVerdict } from "./drop-verdict.ts";
+import {
+  type DragGesture,
+  type DraggedItems,
+  type DragPointer,
+  type DropContext,
+  type DropVerdict,
+  dropVerdict,
+} from "./drop-verdict.ts";
 
 type TransferMode = "copy" | "move";
 
@@ -40,8 +47,22 @@ export type DropOutcome =
       readonly preferred: TransferMode;
       readonly highlight: DropTarget;
     }
+  /** The page of the tab is told which items were dropped on it; nothing is copied or moved. */
+  | { readonly kind: "hand"; readonly tabId: string; readonly highlight: DropTarget }
   /** Nothing happens. */
   | { readonly kind: "refused" };
+
+/** What dropping items of the app on `target` does. A plugin's page takes them as they are, by mouse or finger. */
+export function dropAt(
+  context: DropContext,
+  target: DropTarget,
+  dragged: DraggedItems,
+  gesture: DragGesture,
+  touch?: TouchDropPreference,
+): DropOutcome {
+  if (target.kind === "page") return { kind: "hand", tabId: target.tabId, highlight: target };
+  return dropOutcome(dropVerdict(context, target, dragged, gesture), gesture.pointer, touch);
+}
 
 /**
  * The outcome of a drop the verdict allows or refuses. A finger's drop asks unless the setting
@@ -65,14 +86,16 @@ export function dropOutcome(
 /**
  * What the drag image at the pointer shows for an outcome: copy, move, "not allowed", or a plain
  * document when the drop will ask (owner 2026-12-21: before the menu it is not known yet whether
- * the items are copied or moved, so the image must not claim either).
+ * the items are copied or moved, so the image must not claim either) or hands them to a page.
  */
-export function dragImageMode(outcome: DropOutcome): TransferMode | "ask" | "refused" {
+export function dragImageMode(outcome: DropOutcome): TransferMode | "ask" | "hand" | "refused" {
   switch (outcome.kind) {
     case "transfer":
       return outcome.mode;
     case "ask":
       return "ask";
+    case "hand":
+      return "hand";
     case "refused":
       return "refused";
   }

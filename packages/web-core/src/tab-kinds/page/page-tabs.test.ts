@@ -18,7 +18,7 @@ import {
 } from "../../workspace/workspace-state.ts";
 import { copiedKind } from "../tab-questions.ts";
 import { PAGE_TAB_COMMANDS } from "./commands.ts";
-import { openPage, pageData, savePageState } from "./index.ts";
+import { handFiles, openPage, pageData, savePageState } from "./index.ts";
 
 const docs: VfsPathDto = { rootId: "media", segments: ["Docs"] };
 const FILES = [{ path: { rootId: "media", segments: ["Docs", "a.txt"] }, displayName: "a.txt" }];
@@ -121,6 +121,21 @@ describe("a plugin's page in a tab", () => {
     shell.open();
     const keys = pageKeys(activeTab(shell.state), buildKeymap(DEFAULT_DESKTOP_KEYMAP));
     expect([keys.has("Escape"), keys.has("F3"), keys.get("F5") !== undefined]).toEqual([false, false, true]);
+  });
+
+  it("keeps dropped files with those it has, until it saves a state", () => {
+    const shell = app();
+    shell.open();
+    const names = () =>
+      pageData(findTab(shell.state, "p1") ?? activeTab(shell.state))?.files?.map((file) => file.displayName);
+    const b = [{ path: { rootId: "media", segments: ["b.txt"] }, displayName: "b.txt" }];
+    handFiles(shell.context(), "p1", b);
+    expect(names()).toEqual(["a.txt", "b.txt"]);
+    savePageState(shell.context(), "p1", "organizer.main", { session: 1 });
+    const before = shell.state;
+    handFiles(shell.context(), "p1", b);
+    handFiles(shell.context(), "a", b);
+    expect(shell.state).toBe(before);
   });
 
   it("has its files until it saves a state, and never in the stored workspace", () => {

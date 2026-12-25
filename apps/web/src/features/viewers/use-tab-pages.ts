@@ -69,7 +69,7 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
   });
   const settingsOf = (pluginId: string) => saved[pluginIds.indexOf(pluginId)]?.data?.values;
 
-  return open.map(({ tab, page, name, start, calls, makeWay }): FramePage => {
+  return open.map(({ tab, page, name, start, calls, onFiles, makeWay }): FramePage => {
     const tabId = tab.id;
     const keys = pageKeys(tab, keymap);
     const settings = page.settings ? settingsOf(page.pluginId) : undefined;
@@ -80,6 +80,7 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
       url: client.pluginAssetUrl(page.pluginId, page.pluginVersion, page.page),
       label: name,
       onFocus: () => store.dispatch({ type: "activateTab", tabId }),
+      onFiles,
       host: {
         start: {
           ...start,
