@@ -58,6 +58,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0046](0046-a-plugins-page-uses-its-store.md)                    | A plugin's page uses the store of its plugin                                  | Accepted (2026-12-25)                                                       |
 | [0047](0047-plugin-repositories.md)                              | Plugin repositories, an index file at any address                             | Accepted (2026-12-25) for its first version                                 |
 | [0048](0048-the-apis-are-guarded-by-fingerprints-and-cases.md)   | The APIs are guarded by fingerprints and by a case for every part             | Proposed (2026-12-25)                                                       |
+| [0049](0049-editing-files-in-place.md) | Editing files in place | Accepted (owner 2026-12-26), step 1 |
 | [0050](0050-described-screens-for-plugins.md)                    | Described screens for plugins, beside web pages                               | Proposed (2026-12-25)                                                       |
 | [0051](0051-the-core-searches-and-counts-lines-of-text-files.md) | The core searches and counts lines of text files for a viewer                 | Accepted (2026-12-25)                                                       |
 | [0052](0052-a-plugins-page-changes-its-settings.md)              | A plugin's page changes the settings of its plugin                            | Accepted (2026-12-25)                                                       |
