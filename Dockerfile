@@ -25,8 +25,8 @@ RUN --mount=type=cache,id=fdash-cargo-registry,target=/usr/local/cargo/registry 
 
 # ---- plugins-build: the built-in plugins in Rust, WebAssembly for every platform, and their licence texts ----
 FROM rust-tools AS plugins-build
-# This toolchain, not the one of plugins/rust-toolchain.toml, which would be fetched.
-ENV RUSTUP_TOOLCHAIN=1.100.1
+# The toolchain of the image, without the components plugins/rust-toolchain.toml adds for development.
+ENV RUSTUP_TOOLCHAIN=$RUST_VERSION
 RUN rustup target add wasm32-unknown-unknown
 COPY --from=node:26-trixie-slim /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app

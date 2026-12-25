@@ -148,7 +148,8 @@ The cold start reports the memory of the fresh core right after its first listin
 `fdash-bench/1` (`tooling/bench/src/result-schema.ts`, a zod schema; `--compare` validates both
 files with it). It holds the core (label, the build `version` of `/health`, the API version of the
 `welcome` message, what was measured (`runtime`: `bundle`, `tsc`, `command` or `attached`), the
-command, the commit of the checkout), the machine (CPU model, cores, RAM, OS, kernel, Node version,
+form of each built-in plugin with server code (`plugins`: `javascript` or `wasm`, read from the manifests the core
+was started with), the command, the commit of the checkout), the machine (CPU model, cores, RAM, OS, kernel, Node version,
 load average before and after, free disk) and per scenario its status
 (`ok`, `unsupported` with the reason, `failed` with the error), parameters, metrics with every
 sample, memory, CPU and the events received by type. A change that renames or removes a field bumps
@@ -156,7 +157,7 @@ the version.
 
 The machine is shared and noisy (the dev machine's load average is 2 to 4 with nothing running):
 compare runs made one after the other on the same machine, ideally alternating, and look at ratios.
-`--compare` says when the two results measured different runtimes.
+`--compare` says when the two results measured different runtimes, or plugins in different forms.
 
 The Node baseline lives in `docs/benchmarks/` and its numbers in `docs/progress/m6-performance.md`
 ("Core benchmark baseline"). **The baseline of 2026-12-23 measured the `tsc` output, not the shipped
@@ -235,7 +236,8 @@ compared first; `rust-unvalidated` shows what the validation costs (ADR-0040).
 - **Result.** `.test-tmp/bench/matrix-<mode>-<time>/` holds the result of every run and the table as
   `matrix.md` and `matrix.json`: medians of all samples with the lowest and highest, and the ratio to
   the first core. The start of the executable stands on lines of its own. Memory comes with and without
-  plugin processes, which are the same Node program under every core; the details list every role.
+  plugin processes; the details list every role. `matrix.md` names the form of every core's plugins, because a plugin in
+  WebAssembly under one core and in JavaScript under another are two programs.
 - **Failures.** A core that failed a scenario in one round, or answered something else than the first
   one, gets **failed** instead of a figure, the reason stands at the top, and the command exits 1.
 - **Noise.** `--cores node,node` runs one core as two: the ratio it shows is the noise of the machine.
@@ -243,7 +245,7 @@ compared first; `rust-unvalidated` shows what the validation costs (ADR-0040).
 ## Plugins as WebAssembly
 
 Two more cores compare the same plugins in three forms (ADR-0042): `rust` runs them as
-JavaScript in Node, `rust-wasm-node` as WebAssembly in Node (jco), `rust-wasm-host` as the same
+JavaScript in Node (with `--javascript-plugins`, see below), `rust-wasm-node` as WebAssembly in Node (jco), `rust-wasm-host` as the same
 WebAssembly in another program that is started in Node's place (wasmtime). The first two show what the
 rewrite gives, the last two what the runtime gives. They run only when `--cores` names them:
 

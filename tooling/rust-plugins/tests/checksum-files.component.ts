@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import type { PluginModule, pluginRuntime } from "@fdash-app/contracts";
 import { createPluginHarness } from "@fdash-app/plugin-sdk/testing";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { caller, runtime } from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
+import { CallSignal } from "../../../apps/plugin-host/src/runtime-peer.ts";
+import { caller } from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
 import manifest from "../../../plugins/checksum/manifest.json" with { type: "json" };
 import { pathJson } from "../../../plugins/checksum/src/paths.ts";
 import javascript from "../../../plugins/checksum/src/server.ts";
@@ -35,6 +36,7 @@ interface File {
 
 function start(plugin: PluginModule, files: Readonly<Record<string, File>>) {
   const bytes = boundedStreams();
+  let running = new CallSignal();
   const progress: unknown[] = [];
   const fileOf = (target: VfsPath) =>
     files[target.segments[0]?.val ?? ""] ?? fail(`unknown file ${JSON.stringify(target)}`);
@@ -47,10 +49,13 @@ function start(plugin: PluginModule, files: Readonly<Record<string, File>>) {
       },
       read: async (_call: number, target: VfsPath) => {
         const file = fileOf(target);
+        const signal = running;
         const stream = await bytes.open();
         void (async () => {
           let first = true;
           for (const piece of file.pieces()) {
+            // As the core does it: the files of a cancelled job break off.
+            if (signal.aborted) return bytes.abort(stream);
             await bytes.write(stream, piece);
             if (first) await file.until;
             first = false;
@@ -64,13 +69,18 @@ function start(plugin: PluginModule, files: Readonly<Record<string, File>>) {
     job: { progress: (_call: number, update: unknown) => progress.push(update) },
     log: { write: () => undefined },
   } as unknown as Parameters<PluginModule["create"]>[0];
-  const tasks = plugin.create(host, runtime).tasks ?? fail("the plugin has no tasks");
+  const { tasks = fail("the plugin has no tasks") } = plugin.create(host, { signal: () => running });
   const hash = async (id: number, input: unknown) => {
     const result = await tasks.run({ id, caller }, { taskId: "hash", input: input as never });
     return result.report?.rows;
   };
   return {
     progress,
+    /** Cancels what runs. */
+    cancel: () => {
+      running.abort();
+      running = new CallSignal();
+    },
     hash: (id: number, ...names: string[]) => hash(id, { paths: names.map(path) }),
     run: hash,
   };
@@ -144,6 +154,41 @@ describe.each([
       for (const input of [null, [], "x", 1, {}, { paths: null }, { paths: [] }, { paths: "a" }])
         expect(await outcome(plugged.run(1, input)), JSON.stringify(input)).toEqual({ code: "invalidInput" });
     });
+  });
+
+  it("ends the hash of a large file when it is cancelled, and hashes the next one", async () => {
+    let begun: () => void = () => undefined;
+    const reading = new Promise<void>((resolve) => {
+      begun = resolve;
+    });
+    // It has no end, so only the plugin itself can end the hash.
+    function* pieces() {
+      for (let count = 0; ; count++) {
+        if (count === 8) begun();
+        yield PIECE;
+      }
+    }
+    const { cancel, hash } = start(plugin, {
+      "endless.bin": { size: Number.MAX_SAFE_INTEGER, pieces },
+      "small.bin": { size: MIB, pieces: () => [PIECE] },
+    });
+    const cancelled = outcome(hash(1, "endless.bin", "small.bin"));
+    await reading;
+    cancel();
+    expect(await cancelled).toHaveProperty("code");
+    expect(await hash(2, "small.bin")).toMatchObject([{ sha256: sha256(PIECE) }]);
+  });
+
+  it("refuses commands and tasks it does not have", async () => {
+    const { commands, tasks } = plugin.create({} as never, { signal: () => new CallSignal() });
+    const call = { id: 1, caller };
+    const request = { selection: [], cwd: path(""), layout: "dual", pointer: "fine" } as const;
+    await expect(
+      (async () => commands?.invoke(call, { ...request, commandId: "checksum.md5" } as never))(),
+    ).rejects.toMatchObject({ code: "unsupported", message: "Unknown command 'checksum.md5'" });
+    await expect((async () => tasks?.run(call, { taskId: "toString", input: null }))()).rejects.toMatchObject(
+      { code: "unsupported", message: "Unknown task 'toString'" },
+    );
   });
 
   it("hashes one selection while the file of another waits", async () => {

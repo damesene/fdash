@@ -1,21 +1,18 @@
 import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { type CallContext, pluginError, type RenditionHandler } from "@fdash-app/plugin-sdk/server";
 import { generateBindings } from "../../../apps/plugin-host/src/wasm/bindgen.ts";
 import { type CoreModule, webAssembly } from "../../../apps/plugin-host/src/wasm/webassembly.ts";
-import type { CallContext } from "../../../packages/plugin-sdk/src/server.ts";
-import { pluginError, type RenditionHandler } from "../../../packages/plugin-sdk/src/server.ts";
 import type { ImageCodec, Rendered } from "../../../plugins/renditions/src/codec.ts";
 import type { ImageFormat, ImageHeader } from "../../../plugins/renditions/src/image-header.ts";
 import type { Pixels } from "../../../plugins/renditions/src/pixels.ts";
+import { componentFile } from "../plugins.mjs";
 
 /**
- * The parts of the renditions plugin in Rust (`../renditions`) behind the names of the JavaScript modules in
+ * The parts of the renditions plugin in Rust (its feature `testing`) behind the names of the JavaScript modules in
  * `plugins/renditions/src`, so that their tests run against it as they are. The file and the codec are the test's.
  */
 
-const COMPONENT = fileURLToPath(
-  new URL("../../../.test-tmp/plugin-zip/plugins/renditions-testing/testing.wasm", import.meta.url),
-);
+const COMPONENT = componentFile("renditions-testing");
 const HOST = "fdash:renditions-testing/host";
 const PARTS = "fdash:renditions-testing/parts";
 

@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
-import { fileURLToPath } from "node:url";
+import type { PathSegment, PluginModule, VfsPath } from "@fdash-app/plugin-sdk/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { PathSegment, PluginModule, VfsPath } from "../../../packages/contracts/src/index.ts";
 import javascript from "../../../plugins/archive-zip/src/server.ts";
 import {
   caller,
@@ -16,12 +15,11 @@ import {
   extraField,
   noise,
 } from "../../../plugins/archive-zip/src/zip/test-support/zip-fixture.ts";
-import { endProcesses, processPlugin } from "./process-plugin.ts";
+import { componentPlugin } from "./component-plugin.ts";
+import { sequence } from "./damage.ts";
+import { endProcesses } from "./server-process.ts";
 
 /** Damaged and hostile archives: the plugin in Rust shows, reads, unpacks and refuses the same as the one in JavaScript. */
-const COMPONENT = fileURLToPath(
-  new URL("../../../.test-tmp/plugin-zip/plugins/archive-zip/dist/server.wasm", import.meta.url),
-);
 const ROUNDS = 400;
 const TEXT = utf8("some text that compresses, some text that compresses. ".repeat(40));
 
@@ -46,15 +44,6 @@ const ARCHIVES: readonly Uint8Array[] = [
     { zip64End: true, comment: utf8("PK\u0005\u0006 a comment") },
   ),
 ];
-
-/** Numbers of a fixed sequence, so a failure can be repeated. */
-function sequence(seed: number): (below: number) => number {
-  let state = seed * 2654435761 + 1;
-  return (below) => {
-    state = (Math.imul(state ^ (state >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0;
-    return ((state ^ (state >>> 13)) >>> 0) % below;
-  };
-}
 
 function damaged(round: number): Uint8Array {
   const next = sequence(round);
@@ -151,10 +140,8 @@ describe("a damaged archive", { timeout: 120_000 }, () => {
   const first = javascript.create(one.host, runtime);
   let second: ReturnType<PluginModule["create"]>;
   beforeAll(() => {
-    second = processPlugin(COMPONENT).create(other.host, runtime);
+    second = componentPlugin("archive-zip").create(other.host, runtime);
   });
-  afterAll(endProcesses);
-
   it("is the same to both plugins", async () => {
     let opened = 0;
     for (let round = 0; round < ROUNDS; round++) {
@@ -168,3 +155,5 @@ describe("a damaged archive", { timeout: 120_000 }, () => {
     expect(opened).toBeLessThan(ROUNDS);
   });
 });
+
+afterAll(endProcesses);

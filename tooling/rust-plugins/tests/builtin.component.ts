@@ -1,4 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename } from "node:path";
 import {
   PLUGIN_CAPABILITIES,
   PLUGIN_SDK_VERSIONS,
@@ -6,6 +8,7 @@ import {
   parsePluginManifest,
 } from "@fdash-app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
+import { ALL, componentFile, repo } from "../plugins.mjs";
 import { componentPlugin } from "./component-plugin.ts";
 import { endProcesses } from "./server-process.ts";
 
@@ -62,4 +65,14 @@ describe.each(inRust)("$id", ({ id, activation, capabilities }) => {
       expect(imports).toEqual([]);
     },
   );
+});
+
+/** `true` where the text is, whichever way its path is written. */
+const holds = (bytes: Buffer, text: string) => bytes.toString("latin1").toLowerCase().includes(text);
+
+it.each(Object.keys(ALL))("%s names no folder of the machine it was built on", (id) => {
+  const component = readFileSync(componentFile(id));
+  const user = basename(homedir()).toLowerCase();
+  for (const place of [`/${user}/`, `\\${user}\\`, ...[repo, homedir()].map((path) => path.toLowerCase())])
+    expect(holds(component, place), place).toBe(false);
 });

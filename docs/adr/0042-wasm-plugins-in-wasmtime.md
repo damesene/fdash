@@ -110,7 +110,7 @@ put more work into every plugin and the core and do not cure nested archives wit
   fail when they are dropped too early, pages of a listing, the files and outputs of an operation, and work that goes on
   after the answer.
 - **Built, not committed.** One command builds every plugin or the named ones (`tooling/rust-plugins/build-plugins.mjs`). It needs
-  Rust, and `rust-toolchain.toml` names the WebAssembly target, so rustup adds it. `wasm-tools` is not needed: a program of
+  Rust, and `plugins/rust-toolchain.toml` pins its version and names the WebAssembly target, so rustup adds both. `wasm-tools` is not needed: a program of
   25 lines with the crate `wit-component` makes the component. A component is made again only when its sources, the WIT, the
   build, the compilers or the settings have changed, as `pnpm check:rust` does.
 - **clang** is needed by `renditions` alone; the others build without it, and its own build then says what to install. Or

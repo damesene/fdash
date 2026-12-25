@@ -1,21 +1,17 @@
-import { fileURLToPath } from "node:url";
+import type { PluginModule } from "@fdash-app/contracts";
+import { createPluginHarness, type PluginHarness } from "@fdash-app/plugin-sdk/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { PluginModule } from "../../../packages/contracts/src/index.ts";
-import { createPluginHarness, type PluginHarness } from "../../../packages/plugin-sdk/src/testing.ts";
 import { readImageHeader } from "../../../plugins/renditions/src/image-header.ts";
 import { exif, jpeg, png, webp } from "../../../plugins/renditions/src/test-images.ts";
 import { fail } from "./bounded-streams.ts";
+import { componentPlugin } from "./component-plugin.ts";
 import { damage } from "./damage.ts";
-import { endProcesses, processPlugin } from "./process-plugin.ts";
+import { javascriptPlugin } from "./javascript-plugin.ts";
 import { imageHeader } from "./renditions-parts.ts";
 import { type Pictures, pictures } from "./renditions-pictures.ts";
+import { endProcesses } from "./server-process.ts";
 
 /** Damaged and hostile pictures: both plugins read the same from a header, and none ends the process of the one in Rust. */
-const COMPONENT = fileURLToPath(
-  new URL("../../../.test-tmp/plugin-zip/plugins/renditions/dist/server.wasm", import.meta.url),
-);
-/** As built (`pnpm build`): only the build puts the codecs in. */
-const JAVASCRIPT = "../../../plugins/renditions/dist/server.js";
 const HEADERS = 20_000;
 const ROUNDS = 400;
 
@@ -58,8 +54,7 @@ describe("the renditions plugin", { timeout: 170_000 }, () => {
 
   it("refuses or draws every damaged picture and goes on", async () => {
     const start = (plugin: PluginModule) => createPluginHarness(plugin, { capabilities: ["renditions"] });
-    const { default: javascript } = (await import(JAVASCRIPT)) as { default: PluginModule };
-    const [old, wasm] = [start(javascript), start(processPlugin(COMPONENT))];
+    const [old, wasm] = [start(await javascriptPlugin("renditions")), start(componentPlugin("renditions"))];
     await old.hello();
     await wasm.hello();
     const all = Object.entries(made);

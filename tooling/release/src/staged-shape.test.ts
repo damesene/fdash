@@ -1,6 +1,7 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { stageBuiltinPlugins } from "../../docker/stage-plugins.mjs";
 import {
   entryProblems,
   executableProblems,
@@ -62,17 +63,49 @@ describe("shape of a staged runtime", () => {
     ]);
   });
 
-  it("names the server code a plugin is missing", async () => {
-    for (const [id, entry] of [
-      ["built", { server: "dist/server.wasm", runtime: "wasm" }],
-      ["not-built", { server: "dist/server.wasm", runtime: "wasm" }],
-      ["without-code", undefined],
-    ] as const) {
-      await mkdir(join(root, "plugins", id, "dist"), { recursive: true });
-      await writeFile(join(root, "plugins", id, "manifest.json"), JSON.stringify({ id, entry }));
-    }
-    await writeFile(join(root, "plugins/built/dist/server.wasm"), "");
-    expect(await entryProblems(root, "linux")).toEqual(["plugins/not-built/dist/server.wasm is missing"]);
+  const RUST = { server: "dist/server.wasm", runtime: "wasm" };
+  const plugin = async (id: string, entry: object | undefined, ...files: string[]) => {
+    await mkdir(join(root, "plugins", id, "dist/licenses"), { recursive: true });
+    await writeFile(join(root, "plugins", id, "manifest.json"), JSON.stringify({ id, entry }));
+    for (const file of files) await writeFile(join(root, "plugins", id, "dist", file), "");
+  };
+
+  it("names the server code and the licence texts a plugin is missing", async () => {
+    await plugin("built", RUST, "server.wasm", "licenses/rust-crates.md");
+    await plugin("no-code", RUST, "licenses/rust-crates.md");
+    await plugin("no-texts", RUST, "server.wasm");
+    await plugin("javascript", { server: "dist/server.js" }, "server.js");
+    await plugin("pages-only", undefined);
+    expect(await entryProblems(root, "linux")).toEqual([
+      "plugins/no-code/dist/server.wasm is missing",
+      "plugins/no-texts/dist/licenses/rust-crates.md is missing",
+    ]);
+  });
+
+  it("refuses server code that no manifest names", async () => {
+    await plugin("javascript", { server: "dist/server.js" }, "server.js", "server.wasm");
+    await plugin("rust", RUST, "server.js", "server.wasm", "licenses/rust-crates.md");
+    expect(await entryProblems(root, "linux")).toEqual([
+      "plugins/javascript/dist/server.wasm is not the server code its manifest names",
+      "plugins/rust/dist/server.js is not the server code its manifest names",
+    ]);
+  });
+
+  it("gets only the server code the manifest names from a plugin built in both forms", async () => {
+    await plugin("javascript", { server: "dist/server.js" }, "server.js", "chunk.js", "server.wasm");
+    await plugin("rust", RUST, "server.js", "server.wasm", "licenses/rust-crates.md");
+    const target = join(root, "staged");
+    stageBuiltinPlugins(root, target);
+    const files = await readdir(join(target, "plugins"), { recursive: true, withFileTypes: true });
+    const named = files.filter((file) => file.isFile()).map(({ parentPath, name }) => join(parentPath, name));
+    expect(named.map((path) => relative(target, path).replaceAll("\\", "/")).sort()).toEqual([
+      "plugins/javascript/dist/chunk.js",
+      "plugins/javascript/dist/server.js",
+      "plugins/javascript/manifest.json",
+      "plugins/rust/dist/licenses/rust-crates.md",
+      "plugins/rust/dist/server.wasm",
+      "plugins/rust/manifest.json",
+    ]);
   });
 
   it("refuses what is left of the Node core", async () => {

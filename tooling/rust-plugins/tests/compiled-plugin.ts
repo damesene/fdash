@@ -1,20 +1,19 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { CompileAnswerSchema, type CompiledPluginSchema } from "@fdash-app/contracts";
+import { componentFile } from "../plugins.mjs";
 import { claimedStreams } from "./claimed-streams.ts";
 import { startServerProcess, temporaryFolder } from "./server-process.ts";
 
 type CompileAnswer = ReturnType<typeof CompileAnswerSchema.parse>;
 type CompiledPlugin = ReturnType<typeof CompiledPluginSchema.parse>;
 
-const PLUGINS = fileURLToPath(new URL("../../../plugins/", import.meta.url));
 const made = new Map<string, Promise<CompiledPlugin>>();
 
 /** The component a plugin is built into, compiled and sealed as the core does it (ADR-0042), once per test file. */
 export function compiledPlugin(id: string): Promise<CompiledPlugin> {
-  const compiled = made.get(id) ?? compile(join(PLUGINS, id, "dist/server.wasm"));
+  const compiled = made.get(id) ?? compile(componentFile(id));
   made.set(id, compiled);
   return compiled;
 }

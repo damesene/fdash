@@ -128,15 +128,18 @@ file calls.
 
 `pnpm test:rust-plugins [plugin...]` (`tooling/rust-plugins/check.mjs`) checks the built-in plugins in Rust: format,
 clippy and tests of their crates and of `packages/fdash-plugin-sdk`, then it builds them and the core and runs
-`tooling/rust-plugins/tests/*.component.ts`. Without names it takes the plugins that ship in Rust. It needs Rust with the
-target `wasm32-unknown-unknown` (`rustup target add wasm32-unknown-unknown`). `pnpm check` does not run it: run it after
-a change of a plugin in Rust, its SDK or the WebAssembly host. CI has the job "Plugins in Rust".
+`tooling/rust-plugins/tests/*.component.ts`. Without names it lints all of them, also those that still ship in JavaScript
+(`renditions`, `archive-zip`). It needs the Rust of `plugins/rust-toolchain.toml`, which rustup installs by itself, and
+for `renditions` clang 16 or newer (`apt install clang llvm` on Debian 13 and Ubuntu 24.04, or `node tooling/rust-plugins/build-plugins.mjs --fetch-clang`).
+`pnpm check` does not run it: run it after a change of a plugin in Rust, its SDK or the WebAssembly host. CI has the job
+"Plugins in Rust".
 
 The tests run a component as it is built, in the debug executable of the core: `componentPlugin(id)` compiles it as the
 server does, starts the plugin's process and is a `PluginModule`, so whatever tests a JavaScript plugin takes it too.
-`checksum.component.ts` runs the unchanged tests of the JavaScript form, `checksum-files.component.ts` gives both forms the same
-files, `builtin.component.ts` compares the handshake of every plugin in Rust with its manifest. The JavaScript form
-stays until both are measured (ADR-0042).
+`<plugin>.component.ts` runs the unchanged tests of the JavaScript form; `archive-zip-format` and `renditions` run those of
+its parts too, through a component that only the tests use. The others give both forms the same input: files that
+change or fail, damaged ones, several calls at once, little memory. `builtin.component.ts` compares the handshake of every
+plugin that ships in Rust with its manifest. The JavaScript form stays until both are measured (ADR-0042).
 
 ## Conformance suite
 

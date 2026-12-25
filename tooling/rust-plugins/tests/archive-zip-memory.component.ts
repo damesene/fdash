@@ -1,6 +1,5 @@
-import { fileURLToPath } from "node:url";
+import type { PluginModule, VfsPath } from "@fdash-app/plugin-sdk/server";
 import { afterAll, describe, expect, it } from "vitest";
-import type { PluginModule, VfsPath } from "../../../packages/contracts/src/index.ts";
 import {
   caller,
   fakeHost,
@@ -9,12 +8,10 @@ import {
   text,
 } from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
 import { boundedStreams, fail } from "./bounded-streams.ts";
-import { endProcesses, processPlugin } from "./process-plugin.ts";
+import { componentPlugin } from "./component-plugin.ts";
+import { endProcesses } from "./server-process.ts";
 
 /** The memory of the component does not grow with a file: it packs, reads and unpacks one of 600 MiB in 6 MiB. */
-const COMPONENT = fileURLToPath(
-  new URL("../../../.test-tmp/plugin-zip/plugins/archive-zip/dist/server.wasm", import.meta.url),
-);
 const MIB = 1 << 20;
 const MEMORY_MIB = 6;
 const SIZE = 600 * MIB;
@@ -22,8 +19,6 @@ const SIZE = 600 * MIB;
 const PIECE = new Uint8Array(MIB).map((_, at) => (at * at) % 251);
 
 describe("the zip plugin", { timeout: 240_000 }, () => {
-  afterAll(endProcesses);
-
   it(`works in ${MEMORY_MIB} MiB of memory`, async () => {
     const bytes = boundedStreams();
     const outputs = new Map<string, Promise<number>>();
@@ -96,7 +91,7 @@ describe("the zip plugin", { timeout: 240_000 }, () => {
       },
     } as unknown as Parameters<PluginModule["create"]>[0];
 
-    const { operations, vfs } = processPlugin(COMPONENT, MEMORY_MIB).create(host, runtime);
+    const { operations, vfs } = componentPlugin("archive-zip", MEMORY_MIB).create(host, runtime);
     if (operations === undefined || vfs === undefined) fail("the plugin is not whole");
     const call = { id: 1, caller };
     const pack = { operationId: "pack", input: null, outputKind: "file" } as const;
@@ -116,3 +111,5 @@ describe("the zip plugin", { timeout: 240_000 }, () => {
     expect(await outputs.get("out/large.txt")).toBe(SIZE);
   });
 });
+
+afterAll(endProcesses);

@@ -9,7 +9,7 @@ import { stageCoreBundle } from "./core-bundle.ts";
 import { type ComparedCore, comparedCore, wasmPluginsFolder } from "./cores.ts";
 import { fileDigest } from "./disk-checks.ts";
 import { copyFolder, removePath } from "./fixtures.ts";
-import { type MatrixReport, renderMatrix } from "./matrix-report.ts";
+import { type MatrixReport, pluginsOf, renderMatrix } from "./matrix-report.ts";
 import { type MatrixRun, matrixTable } from "./matrix-table.ts";
 import type { MatrixOptions } from "./options.ts";
 
@@ -88,6 +88,7 @@ export async function runMatrix(
     cores,
     order: order.map((round) => round.map(({ id }) => id)),
     rustBinary: rust,
+    plugins: pluginsOf(runs),
     sample: runs.find(({ result }) => result !== undefined)?.result,
     ...table,
   };

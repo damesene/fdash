@@ -718,7 +718,10 @@ progress, questions and kv). In the manifest:
 The template's `npm run package` packs it like any file under `dist/`.
 
 fdash's own plugins in Rust are written with the crate `packages/fdash-plugin-sdk` (Apache-2.0), which hides the bindings
-and has helpers for streams, files and errors. It is not published yet; `plugins/checksum` is an example.
+and has helpers for streams, files and errors; its README has an example, and `plugins/checksum` is a whole plugin. The crate
+is not published yet and may still change. Its bindings read the WIT beside it (`packages/contracts/wit`), so a copy of
+its folder alone does not build, and as a member of the workspace `plugins/Cargo.toml` it takes versions from there. Until it is published,
+write against the WIT with `wit-bindgen` as above.
 
 **What a component sees:**
 

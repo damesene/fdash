@@ -24,6 +24,7 @@ import { startServerProcess } from "./server-process.ts";
 
 type Functions = Record<string, Record<string, (...args: unknown[]) => unknown> | undefined>;
 type Host = Parameters<PluginModule["create"]>[0];
+type Runtime = Parameters<PluginModule["create"]>[1];
 type Context = pluginRuntime.HostHello["context"];
 type Streams = ReturnType<typeof claimedStreams>;
 
@@ -40,7 +41,7 @@ export function componentPlugin(
   megabytes = DEFAULT_MEGABYTES,
   context: Context = "host",
 ): PluginModule {
-  return { create: (host) => start(id, megabytes, context, host) };
+  return { create: (host, runtime) => start(id, megabytes, context, host, runtime) };
 }
 
 function start(
@@ -48,6 +49,7 @@ function start(
   megabytes: number,
   context: Context,
   host: Host,
+  runtime: Partial<Runtime>,
 ): ReturnType<PluginModule["create"]> {
   const { link, ended } = startServerProcess([
     `--fdash-plugin=${id}`,
@@ -74,13 +76,17 @@ function start(
   void ended.then(() => peer.close(runtimeError("pluginError", "The plugin process has ended")));
 
   const call = async (name: string, method: pluginRuntime.RuntimeMethod, args: readonly unknown[]) => {
-    const outcome = await peer.request(name, (id) => {
+    const { id, done } = peer.start(name, (request) => {
       const named = method.params.map((param, at) => [param, args[at]] as const);
       // The core numbers a call by its request.
       return Object.fromEntries(
-        named.map(([param, arg]) => [param, param === "call" ? { ...Object(arg), id } : arg]),
+        named.map(([param, arg]) => [param, param === "call" ? { ...Object(arg), id: request } : arg]),
       );
     });
+    // The signal a plugin in JavaScript gets for the call; a component is told over the link.
+    const own = args[method.params.indexOf("call")] as pluginRuntime.CallInfo | undefined;
+    if (own !== undefined) runtime.signal?.(own.id).onAbort(() => peer.cancel(id));
+    const outcome = await done;
     if (!outcome.ok) throw Object.assign(new Error(outcome.error.message), outcome.error);
     if (name === "vfs.read") return receive(host, streams, outcome.value as number);
     if (name !== "renditions.render") return outcome.value;

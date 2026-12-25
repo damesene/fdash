@@ -16,6 +16,9 @@ use sha2::{Digest as _, Sha256};
 
 struct Plugin;
 
+const COMMAND: &str = "checksum.sha256";
+const TASK: &str = "hash";
+
 fn no_files() -> PluginError {
     failure(ErrorCode::InvalidInput, "No files to hash")
 }
@@ -177,6 +180,10 @@ impl fdash_plugin_sdk::Plugin for Plugin {
 
 impl Commands for Plugin {
     async fn invoke(_call: CallInfo, request: CommandRequest) -> Result<Action, PluginError> {
+        if request.command_id != COMMAND {
+            let message = format!("Unknown command '{}'", request.command_id);
+            return Err(failure(ErrorCode::Unsupported, message));
+        }
         let count = request.selection.len();
         if count == 0 {
             let text = "Select the files to hash first.".to_owned();
@@ -192,7 +199,7 @@ impl Commands for Plugin {
             format!("SHA-256 of {count} files")
         };
         Ok(Action::StartTask(TaskStart {
-            task_id: "hash".to_owned(),
+            task_id: TASK.to_owned(),
             input: json!({ "paths": paths }).to_string(),
             label: Some(label),
         }))
@@ -201,6 +208,10 @@ impl Commands for Plugin {
 
 impl Tasks for Plugin {
     async fn run(call: CallInfo, request: TaskRequest) -> Result<TaskResult, PluginError> {
+        if request.task_id != TASK {
+            let message = format!("Unknown task '{}'", request.task_id);
+            return Err(failure(ErrorCode::Unsupported, message));
+        }
         checksum(&call, &request.input).await
     }
 }

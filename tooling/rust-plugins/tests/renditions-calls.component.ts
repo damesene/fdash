@@ -1,28 +1,22 @@
-import { fileURLToPath } from "node:url";
+import type { PluginModule } from "@fdash-app/contracts";
 import { afterAll, describe, expect, it } from "vitest";
-import type { PluginModule } from "../../../packages/contracts/src/index.ts";
 import { caller, runtime } from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
 import { boundedStreams, fail } from "./bounded-streams.ts";
-import { endProcesses, processPlugin } from "./process-plugin.ts";
+import { componentPlugin } from "./component-plugin.ts";
+import { javascriptPlugin } from "./javascript-plugin.ts";
 import { type Pictures, pictures } from "./renditions-pictures.ts";
+import { endProcesses } from "./server-process.ts";
 
 /**
  * Renditions side by side: one whose file comes slowly holds up no other. fdash asks each plugin for one at a time
  * (`RenditionRenderer`), so the memory of several at once is not its concern.
  */
-const COMPONENT = fileURLToPath(
-  new URL("../../../.test-tmp/plugin-zip/plugins/renditions/dist/server.wasm", import.meta.url),
-);
-/** As built (`pnpm build`): only the build puts the codecs in. */
-const { default: javascript } = (await import("../../../plugins/renditions/dist/server.js")) as {
-  default: PluginModule;
-};
 const made: Pictures = await pictures();
 const SLOW = 99;
 
 describe.each([
-  ["JavaScript", javascript],
-  ["wasmtime", processPlugin(COMPONENT)],
+  ["JavaScript", await javascriptPlugin("renditions")],
+  ["Rust", componentPlugin("renditions")],
 ] as const)("the renditions plugin in %s", { timeout: 60_000 }, (_name, plugin: PluginModule) => {
   afterAll(endProcesses);
 

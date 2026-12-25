@@ -12,6 +12,9 @@ use crate::render::{Rendered, render};
 
 struct Plugin;
 
+/// Its id in the manifest.
+const RENDITION: &str = "image";
+
 impl From<Refusal> for PluginError {
     fn from(refusal: Refusal) -> Self {
         match refusal {
@@ -62,6 +65,10 @@ impl fdash_plugin_sdk::Plugin for Plugin {
 
 impl Renditions for Plugin {
     async fn render(call: CallInfo, request: RenditionRequest) -> Result<Rendition, PluginError> {
+        if request.rendition_id != RENDITION {
+            let message = format!("Unknown rendition '{}'", request.rendition_id);
+            return Err(failure(ErrorCode::Unsupported, message));
+        }
         let ask = Ask {
             webp: request.formats.contains(&RasterFormat::Webp),
             max_edge: request.max_edge,

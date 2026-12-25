@@ -13,35 +13,22 @@ export const TARGET = "wasm32-unknown-unknown";
 
 /** `features`: of the crate; `c`: has C in it, so it needs clang. */
 export const PLUGINS = {
-  checksum: { folder: "checksum", crate: "fdash-checksum", component: "checksum/dist/server.wasm" },
-  renditions: {
-    folder: "renditions",
-    crate: "fdash-renditions",
-    component: "renditions/dist/server.wasm",
-    c: true,
-  },
-  "archive-zip": {
-    folder: "archive-zip/plugin",
-    crate: "fdash-archive-zip",
-    component: "archive-zip/dist/server.wasm",
-  },
+  checksum: { folder: "checksum", crate: "fdash-checksum" },
+  renditions: { folder: "renditions", crate: "fdash-renditions", c: true },
+  "archive-zip": { folder: "archive-zip/plugin", crate: "fdash-archive-zip" },
 };
 /** Not plugins but the parts of one, for the tests that both forms of it share (tests/). */
 const TESTING = {
-  "renditions-testing": {
-    folder: "renditions",
-    crate: "fdash-renditions",
-    features: "testing",
-    component: "../node_modules/.cache/fdash-plugins/testing/renditions.wasm",
-    c: true,
-  },
-  "archive-zip-testing": {
-    folder: "archive-zip/testing",
-    crate: "fdash-zip-testing",
-    component: "../node_modules/.cache/fdash-plugins/testing/archive-zip.wasm",
-  },
+  "renditions-testing": { folder: "renditions", crate: "fdash-renditions", features: "testing", c: true },
+  "archive-zip-testing": { folder: "archive-zip/testing", crate: "fdash-zip-testing" },
 };
 export const ALL = { ...PLUGINS, ...TESTING };
+
+/** Where build-plugins.mjs builds a component; only one that its manifest names goes into the plugin's `dist` too. */
+export const componentFile = (id) => join(cache, "components", `${id}.wasm`);
+
+/** Where build-javascript.mjs puts the JavaScript form of a plugin in Rust. */
+export const javascriptFolder = (id) => join(cache, "javascript", id);
 
 /** Whether fdash ships this plugin in Rust; one whose manifest still names its JavaScript form is only built. */
 export const inRust = (folder) =>

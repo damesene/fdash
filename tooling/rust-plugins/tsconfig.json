@@ -3,6 +3,8 @@
   "compilerOptions": {
     "noEmit": true,
     "composite": false,
+    "declaration": false,
+    "declarationMap": false,
     "incremental": true,
     "rewriteRelativeImportExtensions": false,
     "tsBuildInfoFile": "dist/.tsbuildinfo",

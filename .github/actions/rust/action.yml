@@ -13,5 +13,5 @@ runs:
           ~/.cargo/registry/index
           .test-tmp/cargo-deny
           rust/target
-        key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock') }}
+        key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock', 'plugins/Cargo.lock', 'tooling/rust-plugins/component/Cargo.lock') }}
         restore-keys: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-

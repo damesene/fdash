@@ -1,24 +1,21 @@
-import { fileURLToPath } from "node:url";
+import type { PluginModule } from "@fdash-app/contracts";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { PluginModule } from "../../../packages/contracts/src/index.ts";
 import javascript from "../../../plugins/archive-zip/src/server.ts";
 import { caller, fakeHost, runtime, text } from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
 import { buildZip, concat, noise } from "../../../plugins/archive-zip/src/zip/test-support/zip-fixture.ts";
 import { boundedStreams, fail } from "./bounded-streams.ts";
-import { endProcesses, processPlugin } from "./process-plugin.ts";
+import { componentPlugin } from "./component-plugin.ts";
+import { endProcesses } from "./server-process.ts";
 
 /**
  * What an archive needs while one of its files is being read (ADR-0042): streams longer than every
  * buffer, an archive inside an archive (the plugin reads through itself) and other calls.
  */
-const COMPONENT = fileURLToPath(
-  new URL("../../../.test-tmp/plugin-zip/plugins/archive-zip/dist/server.wasm", import.meta.url),
-);
 const MIB = 1 << 20;
 
 describe.each([
   ["JavaScript", javascript],
-  ["wasmtime", processPlugin(COMPONENT)],
+  ["Rust", componentPlugin("archive-zip")],
 ] as const)("the zip plugin in %s", { timeout: 30_000 }, (_name, plugin: PluginModule) => {
   const large = noise(32 * MIB);
   const inner = buildZip([{ name: "large.bin", data: large }]);
@@ -60,8 +57,6 @@ describe.each([
     vfs = plugin.create(host, runtime).vfs ?? fail("the plugin has no provider");
     await open(1, "outer.zip", outer.length);
   });
-  afterAll(endProcesses);
-
   it("reads a file larger than every buffer", async () => {
     expect(same(await read(await vfs.read(call, 1, [text("inner.zip")])), inner)).toBe(true);
     const packed = await read(await vfs.read(call, 1, [text("packed.bin")]));
@@ -83,3 +78,5 @@ describe.each([
     expect((await read(waiting)).length).toBeGreaterThan(31 * MIB);
   });
 });
+
+afterAll(endProcesses);

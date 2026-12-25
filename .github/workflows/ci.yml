@@ -343,10 +343,15 @@ jobs:
             ~/.cargo/registry/index
             .test-tmp/cargo-deny
             rust/target
-          key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock') }}
+          key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock', 'plugins/Cargo.lock', 'tooling/rust-plugins/component/Cargo.lock') }}
           restore-keys: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-
       - name: Format, lints and tests
         run: node tooling/rust/check.mjs --always
+      - name: Fetch the crates of the plugins too, for the cache that other jobs read
+        run: |
+          for workspace in plugins tooling/rust-plugins/component; do
+            cargo fetch --locked --manifest-path "$workspace/Cargo.toml"
+          done
       # The answer is the same on every system, because deny.toml names the targets.
       - name: Licences, advisories and sources of the crates
         if: runner.os == 'Linux'
@@ -370,6 +375,8 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/rust
       - run: rustup component add clippy rustfmt
+      # For the C in `renditions` (docs/testing.md "Plugins in Rust").
+      - run: sudo apt-get update && sudo apt-get install --yes clang llvm
       - run: pnpm run test:rust-plugins
       - name: Licences, advisories and sources of the crates
         run: |

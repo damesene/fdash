@@ -1,4 +1,4 @@
-export function cargoVersion(): string | undefined;
+export function cargoVersion(cwd?: string): string | undefined;
 export function debugExecutable(repo: string): string;
 export function buildDebug(
   repo: string,

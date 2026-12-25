@@ -49,9 +49,12 @@ export function findClang(cache) {
     ...(clang !== undefined && ar !== undefined ? [{ clang, ar }] : []),
     named(join(cache, `wasi-sdk-${VERSION}`)),
     { clang: "clang", ar: "llvm-ar" },
+    // Debian's `clang` without `llvm`: the archiver of its version lies beside it, not in the PATH.
+    { clang: "clang", ar: output("clang", ["--print-prog-name=llvm-ar"])?.trim() ?? "llvm-ar" },
   ];
   for (const candidate of candidates) {
-    const targets = output(candidate.clang, ["--print-targets"]);
+    // Before version 16 clang ends with an error at this option, which the build of the C code uses.
+    const targets = output(candidate.clang, ["--no-default-config", "--print-targets"]);
     const version = output(candidate.clang, ["--version"]);
     if (
       targets?.includes("wasm32") &&
@@ -63,12 +66,18 @@ export function findClang(cache) {
   return undefined;
 }
 
+/** The variables that tell cargo's build scripts about it. */
+export const clangVariables = ({ clang, ar }) => ({
+  CC_wasm32_unknown_unknown: clang,
+  AR_wasm32_unknown_unknown: ar,
+});
+
 export const noClang = (
   id,
   command,
-) => `The plugin ${id} contains C (libwebp) and needs clang with the WebAssembly
-target and llvm-ar. Neither CC_wasm32_unknown_unknown and AR_wasm32_unknown_unknown nor the PATH name them. Either
-  - install them: ${WINDOWS ? "LLVM from https://releases.llvm.org, its bin folder in the PATH" : "apt install clang llvm (Debian, Ubuntu)"}
+) => `The plugin ${id} contains C (libwebp) and needs clang 16 or newer with the
+WebAssembly target and llvm-ar. Neither CC_wasm32_unknown_unknown and AR_wasm32_unknown_unknown nor the PATH name one. Either
+  - install them: ${WINDOWS ? "LLVM from https://releases.llvm.org, its bin folder in the PATH" : "apt install clang llvm (Debian 13, Ubuntu 24.04 or newer)"}
   - or fetch the pinned one into node_modules/.cache: ${command} --fetch-clang
 The other plugins build without it.`;
 

@@ -5,13 +5,15 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cache, repo, shipped, workspace } from "./plugins.mjs";
+import { javascriptFolder, repo, shipped, workspace } from "./plugins.mjs";
 
-const javascript = join(cache, "javascript");
+/** Optional capabilities that only the JavaScript form uses. */
+const USES = { renditions: ["wasm.threads", "log"] };
+
 const ids = process.argv.length > 2 ? process.argv.slice(2) : shipped();
 for (const id of ids) {
   const plugin = join(workspace, id);
-  const target = join(javascript, id);
+  const target = javascriptFolder(id);
   rmSync(target, { recursive: true, force: true });
   mkdirSync(target, { recursive: true });
   // Through Node, not pnpm, whose command on Windows is a script `execFile` cannot start.
@@ -21,7 +23,11 @@ for (const id of ids) {
     stdio: "inherit",
   });
   const manifest = JSON.parse(readFileSync(join(plugin, "manifest.json"), "utf8"));
-  const asJavaScript = { ...manifest, entry: { ...manifest.entry, server: "dist/server.js", runtime: "js" } };
+  const asJavaScript = {
+    ...manifest,
+    entry: { ...manifest.entry, server: "dist/server.js", runtime: "js" },
+    capabilities: { ...manifest.capabilities, uses: USES[id] ?? manifest.capabilities.uses },
+  };
   writeFileSync(join(target, "manifest.json"), `${JSON.stringify(asJavaScript, null, 2)}\n`);
   for (const part of ["package.json", "icons"])
     if (existsSync(join(plugin, part))) cpSync(join(plugin, part), join(target, part), { recursive: true });

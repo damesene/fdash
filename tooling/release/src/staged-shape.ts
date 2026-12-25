@@ -68,24 +68,43 @@ export function shapeProblems(shape: StagedShape): readonly string[] {
   return problems;
 }
 
-/** The server code of the plugins below `root`, as their manifests name it. */
-async function pluginEntries(root: string): Promise<readonly string[]> {
-  const entries: string[] = [];
-  for (const id of await readdir(join(root, "plugins")).catch(() => [])) {
-    const text = await readFile(join(root, "plugins", id, "manifest.json"), "utf8");
-    const { entry } = JSON.parse(text) as { readonly entry?: { readonly server?: string } };
-    if (entry?.server !== undefined) entries.push(`plugins/${id}/${entry.server}`);
-  }
-  return entries;
+/** The texts of the crates in a plugin in Rust (tooling/rust-plugins/licence-texts.mjs). */
+const RUST_LICENCES = "dist/licenses/rust-crates.md";
+
+interface PluginFiles {
+  /** What the manifests of the plugins ask for: their server code and, of those in Rust, the texts of their crates. */
+  readonly needed: readonly string[];
+  /** Server code that no manifest names: another form of a plugin, which would ship without its licence texts. */
+  readonly unnamed: readonly string[];
 }
 
-/** The entry points missing from a tree and the parts of the Node core left in it, as problems. */
+/** The files of the plugins below `root` that follow from their manifests. */
+async function pluginFiles(root: string): Promise<PluginFiles> {
+  const needed: string[] = [];
+  const unnamed: string[] = [];
+  for (const id of await readdir(join(root, "plugins")).catch(() => [])) {
+    const folder = join(root, "plugins", id);
+    const { entry = {} } = JSON.parse(await readFile(join(folder, "manifest.json"), "utf8")) as {
+      readonly entry?: { readonly server?: string; readonly runtime?: string };
+    };
+    if (entry.server !== undefined) needed.push(`plugins/${id}/${entry.server}`);
+    if (entry.runtime === "wasm") needed.push(`plugins/${id}/${RUST_LICENCES}`);
+    for (const name of await readdir(join(folder, "dist")).catch(() => []))
+      if (/^server\.\w+$/.test(name) && `dist/${name}` !== entry.server)
+        unnamed.push(`plugins/${id}/dist/${name}`);
+  }
+  return { needed, unnamed };
+}
+
+/** What is missing from a tree of its entry points and plugins, and what must not be in it, as problems. */
 export async function entryProblems(root: string, platform: NodeJS.Platform): Promise<readonly string[]> {
   const problems: string[] = [];
   const stats = (path: string) => lstat(join(root, path)).catch(() => undefined);
-  for (const entry of [...runtimeEntries(platform), ...(await pluginEntries(root))]) {
+  const plugins = await pluginFiles(root);
+  for (const entry of [...runtimeEntries(platform), ...plugins.needed]) {
     if ((await stats(entry))?.isFile() !== true) problems.push(`${entry} is missing`);
   }
+  for (const path of plugins.unnamed) problems.push(`${path} is not the server code its manifest names`);
   for (const path of NODE_CORE) {
     if ((await stats(path)) !== undefined) problems.push(`${path} belongs to the Node core`);
   }

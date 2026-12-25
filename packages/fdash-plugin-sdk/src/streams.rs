@@ -1,10 +1,14 @@
 //! Streams of bytes, in and out.
 
 use crate::bindings::host::fdash::plugin::bytes;
-use crate::types::PluginError;
+use crate::log::{self, LogLevel};
+use crate::types::{ErrorCode, PluginError};
 
 /// What one read asks for.
 const PIECE: u32 = 1 << 20;
+/// What one write sends at most. fdash holds up to 64 MB for all calls of a plugin that wait, and each stream may have
+/// a write that does.
+const WRITTEN: usize = 256 << 10;
 
 /// An incoming stream. Dropped before its end, it is cancelled.
 #[derive(Debug)]
@@ -70,12 +74,18 @@ impl Outgoing {
         self.0.unwrap_or_default()
     }
 
-    /// Waits while the reader is behind.
+    /// Waits while the reader is behind. A large piece goes in parts.
     pub async fn write(&self, piece: Vec<u8>) -> Result<(), PluginError> {
         if piece.is_empty() {
             return Ok(());
         }
-        bytes::write(self.id(), piece).await
+        if piece.len() <= WRITTEN {
+            return bytes::write(self.id(), piece).await;
+        }
+        for part in piece.chunks(WRITTEN) {
+            bytes::write(self.id(), part.to_vec()).await?;
+        }
+        Ok(())
     }
 
     /// Ends it. Everything was written.
@@ -86,7 +96,7 @@ impl Outgoing {
     }
 
     /// For an answer that names the stream before its bytes are there: `write` goes on after the answer, while other calls
-    /// are answered. A failure of it ends the stream as failed, which fdash reports. Gives the stream's number.
+    /// are answered. A failure of it ends the stream as failed for its reader and is logged. Gives the stream's number.
     pub fn write_later<F>(self, write: impl FnOnce(Self) -> F) -> u32
     where
         F: Future<Output = Result<(), PluginError>> + 'static,
@@ -94,7 +104,12 @@ impl Outgoing {
         let id = self.id();
         let writing = write(self);
         wit_bindgen::spawn_local(async move {
-            let _ = writing.await;
+            let Err(error) = writing.await else { return };
+            // Whoever cancelled the call knows.
+            if error.code != ErrorCode::Cancelled {
+                let message = format!("Stream {id} broke off: {}", error.message);
+                log::write(LogLevel::Warn, &message, None);
+            }
         });
         id
     }
