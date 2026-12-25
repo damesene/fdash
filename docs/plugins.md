@@ -560,6 +560,11 @@ vfsProviders: {
 Browsing runs in the plugin host; copying out of an archive runs the same code in a job's
 sandbox. A provider keeps nothing between mounts.
 
+**Give exactly the bytes you tell.** The `size` in an entry is a promise: a read that gives fewer or more bytes, of the
+whole file or of the range asked for, fails, so that a damaged archive never becomes a short copy. Leave `size` out when
+you do not know it; nothing is checked then, and the file can be copied but not opened in a viewer. When the source ends
+early, throw: `source.read` answers fewer bytes at the end of the archive, not an error.
+
 ## HTTP and the network allowlist
 
 Tasks reach the network only through `t.http.fetch({ method?, url, headers?, body?, timeoutMs? })`

@@ -8,6 +8,7 @@ use fdash_domain::{
     Symlink, VfsPath,
 };
 
+use super::told_bytes::ToldLength;
 use super::{MountCalls, MountEntryInfo};
 use crate::ports::{
     ByteSource, ListOptions, OpenedContent, ReadOptions, RenameOptions, VfsProvider, WriteOptions,
@@ -23,7 +24,8 @@ const CAPABILITIES: RootCapabilities = RootCapabilities {
 };
 
 /// A mounted root (an archive opened as a folder, brief 5.1) as a `VfsProvider`: every read goes to the
-/// plugin's provider code through [`MountCalls`]; every mutation fails with `ROOT_READ_ONLY`. Links
+/// plugin's provider code through [`MountCalls`], and fails when it gives another number of bytes than it
+/// told; every mutation fails with `ROOT_READ_ONLY`. Links
 /// inside archives have no target, so copies skip them with a warning (brief 7.5).
 #[derive(Debug, Clone)]
 pub struct PluginMountProvider {
@@ -145,8 +147,18 @@ impl VfsProvider for PluginMountProvider {
         if path.is_root() {
             return Err(about(DomainErrorCode::ValidationError, "Not a file", path));
         }
+        // The caller knows the size only of a part that it announced (an entry may be older).
+        let has_end = options.range.is_some_and(|range| range.end.is_some());
+        let size = if has_end && !options.at_most {
+            None
+        } else {
+            self.calls.stat(path.segments()).await?.size
+        };
         let data = self.calls.read(path.segments(), options.range).await?;
-        Ok(OpenedContent { data, opened: None })
+        Ok(OpenedContent {
+            data: ToldLength::of(options, size).hold(data, path),
+            opened: None,
+        })
     }
 
     async fn free_space(&self, _: &VfsPath) -> Result<Option<u64>, DomainError> {

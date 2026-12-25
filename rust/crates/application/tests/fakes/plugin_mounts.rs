@@ -111,6 +111,13 @@ impl PluginHosts for FakeHosts {
                     cursor: None,
                 }))
             }
+            PluginGuestCall::StatMount(call) => {
+                let archive = self.archive(call.mount.id)?;
+                let wanted = call.path.first().unwrap().as_str().unwrap();
+                let file = archive.iter().find(|(name, _)| name == wanted);
+                let size = u64::try_from(file.unwrap().1.len()).ok();
+                Ok(PluginGuestAnswer::StatMount(info(wanted, size)))
+            }
             PluginGuestCall::ReadMount(call) => {
                 let archive = self.archive(call.mount.id)?;
                 let wanted = call.path.first().unwrap().as_str().unwrap();

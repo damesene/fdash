@@ -1,11 +1,17 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { DirectoryListingSchema, formatPathText, RootSchema, type VfsPathDto } from "@fdash-app/contracts";
+import {
+  DirectoryListingSchema,
+  formatPathText,
+  PlanSchema,
+  RootSchema,
+  type VfsPathDto,
+} from "@fdash-app/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
 import { EventClient } from "../harness/events.ts";
 import { carryOut, copyInto, runCommand } from "../harness/plugins.ts";
-import { change, inMedia, refusal } from "../harness/requests.ts";
+import { change, inMedia, refusal, stopped, submit } from "../harness/requests.ts";
 
 describe("a file opened as a folder", { timeout: 60_000 }, () => {
   const core = useTestedCore({ plugins: true, settings: { plugins: { callTimeoutSeconds: 2 } } });
@@ -158,6 +164,46 @@ describe("a file opened as a folder", { timeout: 60_000 }, () => {
     const { plan } = await runCommand(core(), "plan", "archive.unpack", [input], inMedia("small"));
     await carryOut(core(), plan.id);
     expect(await readFile(file("small", "s.txt"), "utf8")).toBe("small");
+  });
+
+  it("copies and downloads no file of which its provider gives another size than it told", async () => {
+    await archive("wrong.arc", {
+      "less-a.txt": "content",
+      "more-a.txt": "content",
+      "unsized-a.txt": "content",
+    });
+    const root = await rootOf("wrong.arc");
+    await mkdir(file("wrong"));
+    const planOf = (kind: string, name: string) =>
+      change(core(), "POST", "/plans/transfer", {
+        kind,
+        sources: [{ ...root.path, segments: [name] }],
+        targetDir: inMedia("wrong"),
+        conflictPolicy: "ask",
+      });
+    for (const name of ["less-a.txt", "more-a.txt"]) {
+      const { id } = PlanSchema.parse(await (await planOf("copy", name)).json());
+      const failed = await stopped(core(), (await submit(core(), id)).id);
+      expect(failed.status).toBe("failed");
+      expect(failed.error).toMatchObject({ code: "PLUGIN_ERROR", details: { reason: "wrongSize" } });
+      expect(await readdir(file("wrong"))).toEqual([]);
+
+      const inside = encodeURIComponent(formatPathText({ ...root.path, segments: [name] }));
+      for (const headers of [{}, { range: "bytes=2-4" }]) {
+        // Refused before the first byte, or broken off: never an answer that looks whole.
+        const isWhole = async () => {
+          const response = await core().request(`/fs/content?path=${inside}`, { headers });
+          await response.text();
+          return response.ok;
+        };
+        expect(await isWhole().catch(() => false)).toBe(false);
+      }
+    }
+    // Nothing can be held against a file whose size the provider does not know.
+    await copyInto(core(), { ...root.path, segments: ["unsized-a.txt"] }, "wrong");
+    expect(await readFile(file("wrong", "unsized-a.txt"), "utf8")).toBe("content");
+    // Nothing is moved out of an archive, so no source is removed after a copy.
+    expect((await planOf("move", "less-a.txt")).ok).toBe(false);
   });
 
   it.each([
