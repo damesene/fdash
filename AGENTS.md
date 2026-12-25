@@ -71,7 +71,8 @@ brief disagree, the brief wins and this file must be fixed.
 7. **Commands, not handlers in components.** User actions are commands with ids, resolved and executed
    by frontend application logic, never implemented inside React components.
 8. **Layout is presentation, state is model.** Panels, tabs, selection and cursor live in a pure model.
-9. **Plugins depend only on the SDK.** The SDK is the only public extension API, versioned with semver.
+9. **Plugins depend only on the plugin API.** It has a version of its own (ADR-0020), raised by every change that affects
+   plugins. An SDK helps to develop against one version of it; plugin code imports nothing else of fdash.
 10. **Fail loudly at boundaries.** Invalid external input is rejected with a typed error at the
     boundary. Inside the core, expected failures are values (`Result`), not exceptions.
 11. **Testable by construction.** Every use case is testable with in-memory adapters, without
@@ -109,9 +110,9 @@ apps/
                    child process (`fdash-server desktop`)
 packages/
   contracts/       zod schemas for every wire format; the Rust types and checks are generated from them
-  plugin-sdk/      Public semver API for plugin authors (entry points `server`, `web`, `testing`,
+  plugin-sdk/      SDK of the plugin API for plugin authors (entry points `server`, `web`, `testing`,
                    `vite` for plugin page builds and `page/*` for the page theme and stylesheet)
-  fdash-plugin-sdk/ The same API for plugins written in Rust (a crate, not published yet)
+  fdash-plugin-sdk/ The SDK for plugins written in Rust (a crate, not published yet)
   web-core/        Frontend model and logic without React
   ui-kit/          Presentational React components (props in, events out)
 plugins/           Built-in plugins, same format and SDK as external plugins; those in Rust share the
@@ -238,7 +239,7 @@ Additional rules:
 - `pnpm format`: apply Biome formatting.
 - `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`
   (ADR-0023); `pnpm check` fails while they are stale, or while a source names another version of the
-  interface than `PLUGIN_RUNTIME_VERSION` (`plugin-interface-version.test.ts`).
+  interface than `PLUGIN_API_VERSION` (`plugin-interface-version.test.ts`).
 
 ## Coding conventions
 
