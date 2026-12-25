@@ -2,8 +2,14 @@
 
 use std::collections::BTreeMap;
 
+use crate::budget::Budget;
 use crate::entry::{Data, Record};
+use crate::error::FormatError;
 use crate::segment::Segment;
+
+/// What a file and a folder take of the budget besides their names, in bytes: a little more than measured (ADR-0042).
+const FILE_BYTES: usize = 200;
+const FOLDER_BYTES: usize = 400;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NodeId(usize);
@@ -55,10 +61,22 @@ pub struct Tree {
     nodes: Vec<Node>,
     skipped: u64,
     has_encrypted_files: bool,
+    budget: Budget,
+    /// Taken of the budget.
+    taken: usize,
 }
 
-impl Default for Tree {
-    fn default() -> Self {
+impl Drop for Tree {
+    fn drop(&mut self) {
+        self.budget.give_back(self.taken);
+    }
+}
+
+impl Tree {
+    pub const ROOT: NodeId = NodeId(0);
+
+    /// An empty tree; its nodes take their memory of `budget`.
+    pub fn new(budget: &Budget) -> Self {
         Self {
             nodes: vec![Node {
                 name: Segment::text(""),
@@ -66,12 +84,10 @@ impl Default for Tree {
             }],
             skipped: 0,
             has_encrypted_files: false,
+            budget: budget.clone(),
+            taken: 0,
         }
     }
-}
-
-impl Tree {
-    pub const ROOT: NodeId = NodeId(0);
 
     /// Entries left out: unsafe names, and files shadowed by a directory of the same name.
     pub fn skipped(&self) -> u64 {
@@ -100,18 +116,19 @@ impl Tree {
         }
     }
 
-    pub fn add(&mut self, record: Record) {
+    /// Fails when the budget is used up.
+    pub fn add(&mut self, record: Record) -> Result<(), FormatError> {
         self.has_encrypted_files |= record.data.encrypted && !record.is_directory;
         let mut names = record.segments;
         let Some(last) = names.pop().filter(|_| !record.is_unsafe) else {
             self.skipped += 1;
-            return;
+            return Ok(());
         };
         let parent = names
             .into_iter()
-            .fold(Self::ROOT, |at, name| self.ensure_directory(at, name));
+            .try_fold(Self::ROOT, |at, name| self.ensure_directory(at, name))?;
         if record.is_directory {
-            let id = self.ensure_directory(parent, last);
+            let id = self.ensure_directory(parent, last)?;
             if let Some(Node {
                 kind: NodeKind::Directory { mtime_ms, .. },
                 ..
@@ -119,7 +136,7 @@ impl Tree {
             {
                 *mtime_ms = Some(record.mtime_ms);
             }
-            return;
+            return Ok(());
         }
         let file = NodeKind::File {
             data: record.data,
@@ -127,29 +144,48 @@ impl Tree {
         };
         match self.child(parent, &last) {
             None => {
-                self.insert(parent, last, file);
+                self.insert(parent, last, file)?;
             }
             Some(id) => match self.nodes.get_mut(id.0) {
                 Some(node) if node.children().is_none() => node.kind = file,
                 _ => self.skipped += 1,
             },
         }
+        Ok(())
     }
 
-    fn ensure_directory(&mut self, parent: NodeId, name: Segment) -> NodeId {
+    fn ensure_directory(&mut self, parent: NodeId, name: Segment) -> Result<NodeId, FormatError> {
         let Some(id) = self.child(parent, &name) else {
             return self.insert(parent, name, NodeKind::directory());
         };
+        if self.node(id).is_some_and(|node| node.children().is_none()) {
+            self.take(FOLDER_BYTES)?;
+        }
         if let Some(node) = self.nodes.get_mut(id.0)
             && node.children().is_none()
         {
             node.kind = NodeKind::directory();
             self.skipped += 1;
         }
-        id
+        Ok(id)
     }
 
-    fn insert(&mut self, parent: NodeId, name: Segment, kind: NodeKind) -> NodeId {
+    fn take(&mut self, bytes: usize) -> Result<(), FormatError> {
+        self.budget.take(bytes)?;
+        self.taken += bytes;
+        Ok(())
+    }
+
+    fn insert(
+        &mut self,
+        parent: NodeId,
+        name: Segment,
+        kind: NodeKind,
+    ) -> Result<NodeId, FormatError> {
+        self.take(match kind {
+            NodeKind::File { .. } => FILE_BYTES + name.len(),
+            NodeKind::Directory { .. } => FOLDER_BYTES + name.len(),
+        })?;
         let id = NodeId(self.nodes.len());
         if let Some(Node {
             kind: NodeKind::Directory {
@@ -162,6 +198,6 @@ impl Tree {
             by_name.insert(name.clone(), id);
         }
         self.nodes.push(Node { name, kind });
-        id
+        Ok(id)
     }
 }

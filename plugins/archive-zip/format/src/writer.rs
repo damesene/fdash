@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use crc32fast::Hasher;
 
 use crate::compression::Deflate;
-use crate::entry_reader::{METHOD_DEFLATE, METHOD_STORED};
+use crate::entry::{METHOD_DEFLATE, METHOD_STORED};
 use crate::names::{FLAG_UTF8, NameError, encode_entry_name};
 use crate::segment::Segment;
 use crate::writer_records::{

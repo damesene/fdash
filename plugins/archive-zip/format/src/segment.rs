@@ -33,6 +33,13 @@ impl Segment {
         }
     }
 
+    /// The length of the text that is kept.
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Text(text) | Self::Bytes(text) => text.len(),
+        }
+    }
+
     /// The bytes of the name; None when `Bytes` holds no base64.
     pub fn to_bytes(&self) -> Option<Vec<u8>> {
         match self {

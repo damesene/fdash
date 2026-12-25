@@ -144,6 +144,21 @@ crate for zip archives fits: a plugin reads by awaiting ranges, and lists names 
   core does the first two with it as well, and packs and unpacks through jobs (tried on Windows).
 - Packing, reading and unpacking a file of 600 MiB fits into 4 MiB of the component's memory. Only the list of
   entries grows with the archive, as in JavaScript.
+- That list has a limit, which JavaScript has not: a name of 65,535 bytes can stand for 32,768 folders, so an archive of 1 MB
+  could fill the memory of the plugin, end it and with it every open archive. The entries of all open archives may take
+  352 MiB together, counted as 200 bytes a file and 400 a folder with their names; beyond it an archive is refused
+  (`invalidInput`, "too many entries"). Measured on 2026-12-25 as the least memory with which the plugin opens an archive:
+  154 MB for a million files in 1,000 folders (81 MB of names and records), 266 MB for 1.77 million short names in one
+  folder (156 bytes each), 274 MB for 0.92 million folders in each other (312 each), and 341 MB for the most costly one
+  found, 0.6 million folders with one file each. All within the 512 MB a plugin gets; with a smaller
+  `plugins.maxWasmMegabytes` such an archive can still end the plugin.
+- Names with a NUL, with more than 1,000 folders or a part over 4,096 bytes (the longest name fdash takes) are left out and
+  counted like those with `..`, in both forms. Before, a NUL made the whole folder unreadable. A compression method that
+  cannot be read is refused before anything is unpacked, in both forms.
+- Known and left as they are: entries whose data overlaps are each read as they stand, so a small archive can unpack into
+  far more bytes than it has. Names equal but for case are two files; on a disk that does not tell them apart the
+  second meets the first, and "overwrite" replaces it. A file that vanishes, or grows past the 4 GiB its header has room
+  for, while it is packed fails the job.
 - The component has 0.46 MB. `zlib-rs` instead of `miniz_oxide` made five files of 14.7 MB together 3 % larger, not smaller.
 - It behaves differently in four rare cases. The interface has no clock, so a packed item without a time gets 1980-01-01,
   not the present. A name over 65,535 bytes fails instead of making a broken archive. An output the conflict policy skips
