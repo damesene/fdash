@@ -141,12 +141,19 @@ the test with what changed, whether it is breaking or an addition, the version i
 (comments, descriptions) are no part of the shape, and types may be renamed.
 
 - **After a change on purpose** raise the version if the message asks for it, run `pnpm api:update` and commit the file.
+- **The check checks itself.** `every-change.test.ts` changes the committed files in many places, one at a time (a
+  field gone, a new value, another default, an unknown keyword, ...), and fails when one is not reported.
 - **Breaking or not** depends on who sends the value: a new required field breaks those who send it, a new value of
   a list breaks those who receive it. What the check does not know to be safe is breaking. An event whose own version
   (`WS_PAYLOAD_VERSIONS`) rises is an addition, as an older client then loads its state again.
 - **Released versions.** `released` in a file names the first release that has the version; the update refuses to
   change it from then on, and compares with the last released file. `pnpm api:update --release <tag>` sets it before a
   tag (docs/releasing.md).
+- **After an upgrade of zod or TypeScript** the same API may be written in another way. Where the check knows both ways,
+  nothing fails. Where it reports a difference it has no rule for, run
+  `pnpm api:update --notation`, which writes the last released files anew and keeps their mark, and read the diff before
+  the commit: it must show another way to say the same. The command refuses as soon as a rule finds a change. That is the proof there is, as far as the
+  rules go: when a rule sees a change and none was made, let `schema-reader.ts` write the new notation in the old way.
 - **To drop a version of the plugin API** delete its folder and its entry in `PLUGIN_API_VERSIONS`, nothing else: a
   test fails while the two disagree. Whatever else is kept for one version belongs into its folder, later also a
   test plugin built with that version. The HTTP API serves only its newest line, so its old folder goes when the
@@ -214,6 +221,13 @@ did: a route that answered with success, an event a case waited for, a message o
 called in fdash or fdash in a plugin (ADR-0048). A run of chosen cases notes nothing. So a new route, event or function of
 the WIT needs a case; `src/api-coverage/uncovered.ts` lists the few exceptions with their reasons. The plugins of
 the suite say what they call through `harness/recorded-plugin.js`, which stands before their own code.
+
+What the notes prove, and no more: some request to the route was answered with a status from 200 to 299; an event of the
+type reached a case that waited for it; a client sent a message of the type, whatever the server made of it; a function was called by or
+in a plugin in **JavaScript** and ended without an error. Whether a case looks at the answer is up to its review. Components are not
+noted. For them `wasm-tasks` has the WebAssembly test plugin call every function that fdash offers and compares its list with the
+WIT, so a new one fails there too. What fdash calls in a component is covered by the test plugin (`lifecycle`, `commands`,
+`tasks`) and the built-in ones (`vfs`, `operations`, `renditions`); no component computes `columns`, a known gap.
 
 The calls and messages of a plugin's page need a browser: `e2e/desktop-page-api.spec.ts` has a case for each, from a page in
 its sandboxed frame to the server and back. Its tables (`e2e/page-api/`) name every one by type, so `tsc -b`, and with it

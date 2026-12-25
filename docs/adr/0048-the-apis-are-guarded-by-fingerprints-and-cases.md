@@ -20,16 +20,26 @@ a version must be easy to drop.
 2. **A test compares** the sources with the last released fingerprint and with the one of the current version. It says
    what changed, whether that is breaking or an addition, the version needed and the command `pnpm api:update`.
 3. **Direction decides.** What others send may take more and demand nothing new; what others receive may gain fields but
-   no new values. Whatever the comparison does not know to be safe is breaking.
+   no new values. A part that an existing route or call gets (a query, a limit) is compared with nothing to send and no
+   limit. A message from fdash to a page is judged on its own, as a page drops one it does not know. Whatever the
+   comparison does not know to be safe is breaking, also a difference that none of its rules names: the two shapes are
+   compared as a whole too. A test changes the committed files in many places and expects each change to be reported.
 4. **"Released" is written in the file** (`released: "v0.9.0"`), set by `pnpm api:update --release <tag>`. The update
-   never changes such a file. The release refuses a tag while the current versions are not marked, so the mark cannot be
-   forgotten. Until then the file of a version may be rewritten, but it is still compared with the last released one.
+   never changes such a file, except with `--notation`, which writes it as a new zod or TypeScript would and only when no
+   rule finds a change. The release refuses a tag while the current versions are not marked, so the mark cannot be
+   forgotten, and it refuses one when a file that the last releases marked is gone or names another release. Until then the file of a version may be rewritten, but it is still compared with the last released one.
 5. **To drop a version** of the plugin API, delete its folder and its entry in `PLUGIN_API_VERSIONS`. A test fails while
    the two disagree. What exists for one version only belongs into its folder.
 6. **A complete run of the conformance suite proves the coverage.** The harness notes the routes that answered with
    success, the events a case waited for, the messages of clients, and the functions that really ran between fdash and
    the plugins of the suite. A run of all cases fails with the parts nobody used. A run of chosen cases says nothing.
    Exceptions stand in one list with their reasons, and an exception that is used fails as well.
+   What it proves is only this: a route answered some request with a status from 200 to 299; an event of the type came
+   to a case that waited for it; a client sent a message of the type (nothing answers it); a function was called by or in
+   a plugin in JavaScript and ended without an error. Components are not noted, as nothing can stand before their
+   code. The WebAssembly test plugin therefore calls every function that fdash offers in one case, which compares its
+   list with the WIT. Of what fdash calls in a plugin, `columns.compute` runs in no component; the built-in plugins and
+   the test plugin have the rest, the exceptions aside.
 7. **The page API is covered in a browser** (`e2e/desktop-page-api.spec.ts`), where its other half is. A table with an
    entry for every call and message is checked by its type, so `pnpm check` fails without a case for a new one,
    although the cases run only with the end-to-end tests.
@@ -67,6 +77,8 @@ do for 1.0, in this order:
 - Every change of an API shows in the review as a change of a readable file.
 - A new route, event or function needs a case in the same change, or the check fails.
 - The coverage says that a part was used with success in a case, not that the case is good. That stays with the review.
-- A new error code or a new value in an answer counts as breaking and raises the major version of the HTTP API. Earlier
-  such changes raised only the minor. For the web app that costs a reload.
+- A new error code or a new value in an answer counts as breaking and raises the major version of the HTTP API, on
+  purpose: a client that lists the values it knows fails on one it does not. Earlier such changes raised only the minor
+  (ADR-0015 says so now). For the web app that costs a reload.
+- A union whose options nothing tells apart counts as changed when their order changes. No API has a reason to do that.
 - An API module that is removed changes the fingerprint, so `check:module-removal` leaves that test out.

@@ -1031,6 +1031,8 @@ is installed already.
 An addition raises only the patch before 1.0, because a new minor version is another line: every plugin with
 `^0.6.0` would be refused and every component would have to be built again for something it does not use. A plugin
 that needs the addition says so in its range (`^0.6.1`), and an fdash without it refuses the plugin at install.
+fdash may send a page a message of a new type at any time; that is an addition. The page part of the SDK drops what it does not
+know. A page without the SDK must do the same: look at `type` and ignore every message it has no use for.
 In WIT a new field of a record or a new case of a variant or an enum is a change of shape, so it is breaking: a
 component is bound to the exact layout.
 
