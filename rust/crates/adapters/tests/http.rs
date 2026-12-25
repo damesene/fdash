@@ -69,6 +69,19 @@ fn fetch(request: HttpRequest) -> Result<HttpResponse, DomainError> {
     UreqHttpClient::new().fetch(request)
 }
 
+#[test]
+fn a_client_for_public_hosts_reaches_no_server_of_the_local_network() {
+    for host in ["127.0.0.1", "192.168.0.1", "[::1]", "localhost"] {
+        let request = get(&format!("https://{host}/index.json"));
+        let refused = UreqHttpClient::for_public_hosts().fetch(request);
+        let error = refused.err().unwrap();
+        let details = error.details.unwrap();
+        let reason = details.get("reason").unwrap().as_text().unwrap();
+        let reason = reason.to_string_lossy();
+        assert!(reason.contains("address of the local network"), "{reason}");
+    }
+}
+
 fn text(mut body: Box<dyn ByteReader>) -> Result<String, DomainError> {
     let (mut all, mut buffer) = (Vec::new(), [0; 7]);
     loop {

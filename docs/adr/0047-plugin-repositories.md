@@ -1,6 +1,6 @@
 # ADR-0047: Plugin repositories, an index file at any address
 
-- **Status:** Proposed
+- **Status:** Accepted (owner, 2026-12-25) for what the first version has. Adding other repositories and `http:` are still open
 - **Date:** 2026-12-25; the same day corrected by what the owner decided since: a repository is added by the full link to
   its file, a version names the plugin API and never an SDK or an fdash version, packages are `.fdplug`, and the sources
   of fdash's own plugins stay closed. Points marked **(not confirmed)** are proposals the owner has not decided
@@ -103,7 +103,7 @@ same id from elsewhere would get them. Therefore:
 
 **5. The download ends in the installation of today.** fdash compares size and SHA-256 while it downloads, and hands the
 package to `PluginPackageManager.stage_install`. What the user confirms are the permissions of the manifest inside the
-package, not those of the index. An update that asks for more than the installed version names what is new. The change
+package, not those of the index. An update that asks for more than the installed version names what is new first and marks it. The change
 takes effect at the restart (ADR-0012). Several updates can wait for one restart.
 
 **6. Network and files are the work of a worker.** Reading an index and downloading a package run in a worker process
@@ -114,8 +114,8 @@ file.
 an index older than an hour again; "Check for updates" does it at once. The last index is kept, so the page works
 without a connection and says how old it is. No update installs itself.
 
-**8. The standard repository is on the list from the start** and marked as the one of fdash. It can be switched off, not
-changed or removed. Adding another one shows the trust statement: whoever runs that repository decides what its
+**8. The standard repository is on the list from the start** and marked as the one of fdash. **(The rest of this point is not
+confirmed and not in the first version.)** It can be switched off, not changed or removed. Adding another one shows the trust statement: whoever runs that repository decides what its
 plugins do, and fdash does not check them. Every plugin shows which repository it comes from.
 
 **9. In the app** the plugins page gets the tabs "Installed" (with updates) and "Available" (search, install, choose a
@@ -140,14 +140,21 @@ its trust statement, `http:`, signatures, cancelling a download, and a proxy for
 - **The process.** `fdash-server --fdash-fetch-plugin` reads one index or downloads one package and ends. It
   writes no file: it answers over the link, and the server stages the bytes as those of an upload. It goes to `https:` only,
   follows at most 5 redirects, and has 30 seconds for an index and 5 minutes for a package. An index is asked for with the
-  `ETag` of the last one. The server kills the process when it is silent for too long or nobody waits for it any more.
+  `ETag` of the last one. The server kills the process when it is silent for
+  too long (45 seconds for the answer, 30 seconds within a download). It does not when the browser goes away or a proxy gives
+  up: what a request began ends (as for every request), so the package is staged and discarded unconfirmed after 30 minutes.
+- **No server of the local network.** After the lookup of a host, addresses of this machine, of private networks and of
+  links are refused, and the connection goes to the addresses that were checked. A repository on a home network needs
+  another decision, together with `http:`.
 - **Checks.** Size and SHA-256 are compared before the package counts as complete, so a wrong one is never unpacked. Then the
   id and the version in the manifest have to be those of the index. `api` and `requires` of the index only choose what
   is offered; the install check reads those of the manifest.
 - **State.** `plugins/repositories.json` keeps the last index of each repository. It is a copy: a file that cannot be read
   counts as none. `plugins/state.json` (version 2) has the repository of a plugin.
 - **Another source.** An upload and a repository are two sources, and so are two repositories. Installing over a plugin from
-  another source deletes its settings and data at the restart, unless the user ticks "Keep its settings and stored data".
+  another source deletes its settings and data at the restart, unless the user ticks "Keep its settings and stored data"
+  (owner, 2026-12-25). A plugin that was switched off stays off. The record names the new source only after the data are gone;
+  until then the plugin does not run, and the next start tries again.
 - **A repository that does not answer** is no error of fdash. The page says why, keeps what it knew with its age, and the
   installed plugins work. A repository on GitHub that is private answers like one that does not exist (404).
 - **Tests** use a repository on their own machine: `FDASH_TEST_PLUGIN_REPOSITORY` replaces the standard one. It takes only an
@@ -160,6 +167,10 @@ The index and the packages come from the same place. The checksum finds a damage
 whose owner is malicious or whose account was taken over. That needs signatures with a key fdash remembers; a field for
 them can be added to version 1 later without breaking it. Until then the protection is the trust in the repository,
 the shown permissions, and that nothing updates by itself. Over `http:` not even the way to the repository is protected.
+
+An index names the addresses of its packages, so its owner chooses where the server sends requests. Servers of the local
+network are refused (see above), which is a condition for letting users add repositories. What stays: a request to any
+`https:` server of the internet, from the address of this server.
 
 ## Alternatives considered
 

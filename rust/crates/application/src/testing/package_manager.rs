@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use fdash_domain::{DomainError, DomainErrorCode};
@@ -24,6 +25,10 @@ pub struct InMemoryPluginPackageManager {
     pub installed: Mutex<HashMap<String, String>>,
     pub builtin: HashSet<String>,
     pub failing: HashSet<String>,
+    /// `delete_data` fails.
+    pub keeps_data: AtomicBool,
+    /// `finish_applied` fails, as after a stop before it.
+    pub stays_unfinished: AtomicBool,
     /// The plugins whose data was deleted without removing them.
     pub data_deleted: Mutex<Vec<String>>,
     state: Mutex<Packages>,
@@ -34,6 +39,8 @@ struct Packages {
     /// With the repository each came from.
     staged: HashMap<String, (PluginManifestInfo, Option<String>)>,
     pending: BTreeMap<String, PendingPluginChange>,
+    /// Applied and not finished.
+    applied: BTreeMap<String, PendingPluginChange>,
     tokens: u32,
 }
 
@@ -45,6 +52,7 @@ impl InMemoryPluginPackageManager {
     fn stage(&self, change: PendingPluginChange) -> PendingPluginChange {
         let mut state = lock(&self.state);
         let id = change.plugin_id.clone();
+        state.applied.remove(&id);
         state.pending.insert(id, change.clone());
         change
     }
@@ -167,7 +175,20 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
     }
 
     async fn delete_data(&self, plugin_id: &str) -> Result<(), DomainError> {
+        if self.keeps_data.load(Ordering::Relaxed) {
+            let message = "The data is in use";
+            return Err(error(DomainErrorCode::IoError, message, plugin_id));
+        }
         lock(&self.data_deleted).push(plugin_id.to_owned());
+        Ok(())
+    }
+
+    async fn finish_applied(&self, plugin_id: &str) -> Result<(), DomainError> {
+        if self.stays_unfinished.load(Ordering::Relaxed) {
+            let message = "The files are in use";
+            return Err(error(DomainErrorCode::IoError, message, plugin_id));
+        }
+        lock(&self.state).applied.remove(plugin_id);
         Ok(())
     }
 
@@ -181,6 +202,11 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
             PluginPendingChange::Upgrade { .. } => 1,
             PluginPendingChange::Install { .. } => 2,
         });
+        let unfinished: Vec<_> = state.applied.values().cloned().collect();
+        let unfinished = unfinished.into_iter().map(|change| AppliedPluginChange {
+            change,
+            error: None,
+        });
         let applied = changes.into_iter().map(|change| {
             let id = change.plugin_id.clone();
             if self.failing.contains(&id) {
@@ -189,6 +215,7 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
                 return AppliedPluginChange { change, error };
             }
             state.pending.remove(&id);
+            state.applied.insert(id.clone(), change.clone());
             match &change.change {
                 PluginPendingChange::Remove => installed.remove(&id),
                 PluginPendingChange::Install { version }
@@ -197,6 +224,6 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
             let error = None;
             AppliedPluginChange { change, error }
         });
-        applied.collect()
+        unfinished.chain(applied).collect()
     }
 }

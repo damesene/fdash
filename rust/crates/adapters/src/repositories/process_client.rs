@@ -31,7 +31,7 @@ const ANSWER_LIMIT: Duration = Duration::from_secs(45);
 const STALL_LIMIT: Duration = Duration::from_secs(30);
 
 /// Starts one process for each request, which gets what it asks for over its link and has no other input. The
-/// process is killed when nobody waits for its answer any more.
+/// process is killed when it is silent for too long, and after its answer.
 #[derive(Debug)]
 pub struct ProcessRepositoryClient {
     launcher: Arc<dyn ProcessLauncher>,

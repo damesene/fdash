@@ -301,7 +301,8 @@ A reverse proxy may have a body limit of its own, smaller than fdash's. Keep it 
 - **nginx** refuses bodies over 1 MB by default. In the fdash `location`:
   `client_max_body_size 4g;` and `proxy_request_buffering off;` (stream to fdash instead of
   writing the whole file to the proxy's disk first), and raise `proxy_read_timeout` and
-  `proxy_send_timeout` for slow uploads.
+  `proxy_send_timeout` for slow uploads. fdash answers the installation of a plugin from the plugin repository only after
+  the download, for which it allows 5 minutes; nginx waits 60 seconds unless `proxy_read_timeout` is longer.
 - **Traefik** has no body limit unless a `buffering` middleware sets `maxRequestBodyBytes`.
 
 ### Content-Security-Policy
@@ -326,7 +327,7 @@ format, fdash may move the older file aside (`*.old` next to it, for example
 `users/owner/bookmarks.json.old`), log a warning and start that part empty; your files and roots are
 never touched. The open tabs and the settings of a device are kept in the browser and may start with defaults too. Personal settings and the job database (`fdash.db`) are migrated in place so far;
 jobs that were running continue as interrupted jobs you can resume. An older version refuses a job
-database a newer one has changed, so to go back, restore the backup instead of only starting the
+database a newer one has changed, and may not start with other files of a newer one, so to go back, restore the backup instead of only starting the
 older image. From 1.0 on, every stored format is migrated at startup.
 
 ## Backups

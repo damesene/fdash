@@ -14,8 +14,10 @@ use tokio::sync::{mpsc, oneshot};
 use ureq::http::header::{CONTENT_TYPE, HeaderMap, HeaderValue, SET_COOKIE};
 use ureq::http::{Method, Request, Response};
 use ureq::tls::{RootCerts, TlsConfig};
+use ureq::unversioned::transport::DefaultConnector;
 use ureq::{Agent, Body};
 
+use super::public_resolver::PublicResolver;
 use super::request_headers::request_headers;
 
 const READ_CHUNK: usize = 64 * 1024;
@@ -28,6 +30,7 @@ const READ_CHUNK: usize = 64 * 1024;
 #[derive(Debug, Clone)]
 pub struct UreqHttpClient {
     crypto: Arc<CryptoProvider>,
+    is_public_only: bool,
 }
 
 impl UreqHttpClient {
@@ -37,7 +40,18 @@ impl UreqHttpClient {
     )]
     pub fn new() -> Self {
         let crypto = Arc::new(rustls::crypto::ring::default_provider());
-        Self { crypto }
+        Self {
+            crypto,
+            is_public_only: false,
+        }
+    }
+
+    /// One that reaches no `https:` host of the local network, for addresses that a stranger wrote.
+    pub fn for_public_hosts() -> Self {
+        Self {
+            is_public_only: true,
+            ..Self::new()
+        }
     }
 
     /// An agent of one request, because a cancel shuts it down with its connections.
@@ -55,7 +69,12 @@ impl UreqHttpClient {
             // Node reads no proxy from the environment either.
             .proxy(None)
             .user_agent("fdash");
-        config.build().new_agent()
+        let config = config.build();
+        if self.is_public_only {
+            let connector = DefaultConnector::default();
+            return Agent::with_parts(config, connector, PublicResolver::default());
+        }
+        config.new_agent()
     }
 }
 

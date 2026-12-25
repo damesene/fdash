@@ -1,6 +1,7 @@
 //! Installing, upgrading and removing plugin packages on disk.
 
 use std::fmt::Debug;
+use std::fs;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
@@ -11,8 +12,8 @@ use fdash_adapters::plugins::package::{
 };
 use fdash_application::plugins::{PluginHostOffer, PluginPendingChange};
 use fdash_application::ports::{
-    Clock, PackageOrigin, PluginDiscovery as _, PluginPackageManager as _, PluginPackageUpload,
-    StagedPluginPackage, byte_source,
+    AppliedPluginChange, Clock, PackageOrigin, PluginDiscovery as _, PluginPackageManager as _,
+    PluginPackageUpload, StagedPluginPackage, byte_source,
 };
 use fdash_application::testing::{FakeClock, RecordingLogger};
 use fdash_domain::{DomainError, DomainErrorCode, PluginSource};
@@ -144,14 +145,17 @@ impl Setup {
         self.apply().await;
     }
 
-    /// Applies what is pending; the plugins with their errors.
+    /// Applies and finishes what is pending; the plugins with their errors.
     async fn apply(&self) -> Vec<(String, Option<DomainErrorCode>)> {
-        let applied = self.manager.apply_pending().await.into_iter();
-        let applied = applied.map(|applied| {
-            let code = applied.error.map(|error| error.code);
-            (applied.change.plugin_id, code)
-        });
-        applied.collect()
+        let mut applied = Vec::new();
+        for AppliedPluginChange { change, error } in self.manager.apply_pending().await {
+            if error.is_none() {
+                let finished = self.manager.finish_applied(&change.plugin_id).await;
+                finished.unwrap();
+            }
+            applied.push((change.plugin_id, error.map(|error| error.code)));
+        }
+        applied
     }
 
     /// The pending changes: the plugin and whether its data goes too.
@@ -265,6 +269,124 @@ fn removes_a_pending_folder_left_without_a_package_or_removal_marker() {
         setup.folder.write(leftover, "{}");
         assert_eq!(setup.apply().await, []);
         assert_eq!(setup.installed().await, ["demo@1.0.0"]);
+    });
+    assert_eq!(setup.folder.names("plugins/.pending"), [""; 0]);
+}
+
+/// An upgrade from a repository, and what a start that stopped had done of it: every step up to this one.
+#[test]
+fn a_start_finishes_an_upgrade_that_the_one_before_left_at_any_step() {
+    for step in 0..=5 {
+        let setup = setup();
+        let files = &setup.folder;
+        run(async {
+            setup.install("movies", "1.0.0").await;
+            let upload = downloaded(plugin("movies", "2.0.0"), "movies", "2.0.0");
+            let staged = setup.manager.stage_install(upload).await.unwrap();
+            setup.manager.commit(&staged.token, true).await.unwrap();
+        });
+        let moves = [
+            ("plugins/movies", "plugins/.pending/movies/previous"),
+            ("plugins/.pending/movies/package", "plugins/movies/2.0.0"),
+        ];
+        if step >= 1 {
+            let moving = r#"{"version":"2.0.0","upgrade":true}"#;
+            files.write("plugins/.pending/movies/moving.json", moving);
+        }
+        if step >= 2 {
+            fs::rename(files.file(moves[0].0), files.file(moves[0].1)).unwrap();
+        }
+        if step >= 3 {
+            files.make("plugins/movies");
+        }
+        if step >= 4 {
+            fs::rename(files.file(moves[1].0), files.file(moves[1].1)).unwrap();
+        }
+        if step >= 5 {
+            fs::remove_dir_all(files.file(moves[0].1)).unwrap();
+        }
+        run(async {
+            // The start after it may stop before the change is finished as well.
+            for _ in 0..2 {
+                let applied = setup.manager.apply_pending().await;
+                let [AppliedPluginChange { change, error }] = &*applied else {
+                    panic!("step {step}: {applied:?}");
+                };
+                assert_eq!(error, &None, "step {step}");
+                let version = "2.0.0".to_owned();
+                assert_eq!(change.change, PluginPendingChange::Upgrade { version });
+                assert_eq!(change.repository.as_deref(), Some("fdash"));
+                assert!(change.keep_data);
+                assert_eq!(setup.installed().await, ["movies@2.0.0"]);
+                // It is done, so it is not listed and cannot be cancelled.
+                assert_eq!(setup.pending().await, []);
+                let cancelled = setup.manager.cancel_pending("movies").await;
+                assert_eq!(code(cancelled), DomainErrorCode::NotFound);
+            }
+            setup.manager.finish_applied("movies").await.unwrap();
+            assert_eq!(setup.apply().await, []);
+        });
+        assert_eq!(files.names("plugins/.pending"), [""; 0]);
+    }
+}
+
+#[test]
+fn puts_the_version_back_that_a_stopped_start_had_moved_aside() {
+    let setup = setup();
+    run(async {
+        setup.install("movies", "1.0.0").await;
+        setup.confirm("movies", "2.0.0").await;
+        let files = &setup.folder;
+        files.write(
+            "plugins/.pending/movies/moving.json",
+            r#"{"version":"2.0.0","upgrade":true}"#,
+        );
+        let previous = files.file("plugins/.pending/movies/previous");
+        fs::rename(files.file("plugins/movies"), previous).unwrap();
+        // The package cannot move here.
+        files.write("plugins/movies", "in the way");
+        let failed = [("movies".to_owned(), Some(DomainErrorCode::IoError))];
+        assert_eq!(setup.apply().await, failed);
+        assert_eq!(setup.installed().await, ["movies@1.0.0"]);
+        assert_eq!(setup.apply().await, [("movies".to_owned(), None)]);
+        assert_eq!(setup.installed().await, ["movies@2.0.0"]);
+    });
+}
+
+/// A confirmation writes `source.json` first. When it stops there, no package was installed, and nothing may be done
+/// in its name.
+#[test]
+fn forgets_a_confirmation_that_stopped_before_the_package_arrived() {
+    let setup = setup();
+    let source = r#"{"repository":"fdash","keepData":false}"#;
+    let file = "plugins/.pending/movies/source.json";
+    setup.folder.write(file, source);
+    assert_eq!(run(setup.apply()), []);
+    assert_eq!(setup.folder.names("plugins/.pending"), [""; 0]);
+}
+
+/// On Windows an open file cannot be removed.
+#[cfg(windows)]
+#[test]
+fn a_file_held_open_in_the_version_before_does_not_undo_an_upgrade() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    let setup = setup();
+    run(async {
+        setup.install("movies", "1.0.0").await;
+        setup.confirm("movies", "2.0.0").await;
+        let applied = setup.manager.apply_pending().await;
+        assert_eq!(applied[0].error, None);
+        let previous = "plugins/.pending/movies/previous/1.0.0/manifest.json";
+        let previous = setup.folder.file(previous);
+        let held = fs::File::options().read(true).share_mode(0).open(previous);
+        let finished = setup.manager.finish_applied("movies").await;
+        assert_eq!(code(finished), DomainErrorCode::IoError);
+        // The change is over all the same; only its files wait for a start that can remove them.
+        assert_eq!(setup.apply().await, []);
+        assert_eq!(setup.installed().await, ["movies@2.0.0"]);
+        assert_eq!(setup.folder.names("plugins/.pending"), ["movies"]);
+        drop(held.unwrap());
+        assert_eq!(setup.apply().await, []);
     });
     assert_eq!(setup.folder.names("plugins/.pending"), [""; 0]);
 }

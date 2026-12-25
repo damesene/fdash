@@ -1,6 +1,7 @@
 //! The plugin manager: loading, enabling and disabling, and the changes of the next start.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use async_trait::async_trait;
 use bytes::Bytes;
@@ -10,9 +11,9 @@ use fdash_application::plugins::{
     PluginPendingChange, PluginRuntime, PluginSourceKnown, PluginVfsProviderSummary,
 };
 use fdash_application::ports::{
-    DisabledBy, DiscoveredPlugin, PackageOrigin, PluginHostSpec, PluginKvScope, PluginKvStore as _,
-    PluginPackageManager as _, PluginPackageUpload, PluginRegistry as _, PluginStateRecord,
-    PluginStateRepository, byte_source,
+    DisabledBy, DiscoveredPlugin, PackageOrigin, PluginDiscovery, PluginHostSpec, PluginKvScope,
+    PluginKvStore as _, PluginPackageManager as _, PluginPackageUpload, PluginRegistry as _,
+    PluginStateRecord, PluginStateRepository, byte_source,
 };
 use fdash_application::testing::{
     InMemoryPluginDiscovery, InMemoryPluginKvStore, InMemoryPluginPackageManager,
@@ -388,6 +389,21 @@ struct Sources {
     state: Arc<InMemoryPluginStateRepository>,
 }
 
+/// Finds what is installed.
+#[derive(Debug)]
+struct InstalledPackages(Arc<InMemoryPluginPackageManager>);
+
+#[async_trait]
+impl PluginDiscovery for InstalledPackages {
+    async fn discover(&self) -> Vec<DiscoveredPlugin> {
+        let installed = self.0.installed.lock().unwrap();
+        let found = installed
+            .keys()
+            .map(|id| discovered(test_manifest(id), PluginSource::Installed));
+        found.collect()
+    }
+}
+
 impl Sources {
     fn new() -> Self {
         let mut packages = InMemoryPluginPackageManager::default();
@@ -404,6 +420,7 @@ impl Sources {
         let manager = PluginManager::new(PluginManagerDeps {
             packages: Some(self.packages.clone()),
             kv: Some(self.kv.clone()),
+            discovery: Arc::new(InstalledPackages(self.packages.clone())),
             ..manager_deps(self.state.clone())
         });
         run(manager.load()).unwrap();
@@ -467,6 +484,75 @@ fn the_source_outlives_a_removal_that_keeps_the_data() {
     run(test.packages.stage_remove("tidy", true)).unwrap();
     let manager = test.start();
     assert_eq!(manager.source_of("tidy"), PluginSourceKnown::Nothing);
+}
+
+#[test]
+fn a_plugin_does_not_run_before_the_data_of_the_one_from_elsewhere_is_gone() {
+    let test = Sources::new();
+    test.install(None, false);
+    test.packages.keeps_data.store(true, Ordering::Relaxed);
+    let (manager, _) = test.install(Some("fdash"), false);
+    let plugin = &run(manager.get("tidy")).unwrap().plugin;
+    assert_eq!(plugin.status, PluginStatus::Failed);
+    let reason = "Its installation could not be finished: The data is in use. fdash tries again at the next start.";
+    assert_eq!(plugin.reason.as_deref(), Some(reason));
+    // The record says whose data is there.
+    assert_eq!(manager.source_of("tidy"), PluginSourceKnown::Upload);
+    test.packages.keeps_data.store(false, Ordering::Relaxed);
+    let manager = test.start();
+    let plugin = &run(manager.get("tidy")).unwrap().plugin;
+    assert_eq!(plugin.status, PluginStatus::Enabled);
+    assert_eq!(*test.packages.data_deleted.lock().unwrap(), ["tidy"]);
+    let source = PluginSourceKnown::Repository("fdash".to_owned());
+    assert_eq!(manager.source_of("tidy"), source);
+}
+
+#[test]
+fn finishing_a_change_twice_keeps_what_the_plugin_stored_in_between() {
+    let test = Sources::new();
+    test.install(None, false);
+    let packages = &test.packages;
+    packages.stays_unfinished.store(true, Ordering::Relaxed);
+    assert!(!test.install(Some("fdash"), false).1);
+    let (scope, key) = (PluginKvScope::Global, "k".into());
+    run(test.kv.set("tidy", &scope, &key, Json::Null, 100)).unwrap();
+    let manager = test.start();
+    let kept = run(test.kv.get("tidy", &scope, &key)).unwrap();
+    assert!(kept.is_some());
+    assert_eq!(*packages.data_deleted.lock().unwrap(), ["tidy"]);
+    let plugin = &run(manager.get("tidy")).unwrap().plugin;
+    assert_eq!(plugin.status, PluginStatus::Enabled);
+}
+
+/// fdash 0.9 wrote no record for a plugin that was never switched off.
+#[test]
+fn a_removal_that_keeps_the_data_writes_down_whose_it_is() {
+    let test = Sources::new();
+    let installed = ("tidy".to_owned(), "1.0.0".to_owned());
+    test.packages.installed.lock().unwrap().extend([installed]);
+    run(test.packages.stage_remove("tidy", false)).unwrap();
+    let manager = test.start();
+    assert_eq!(manager.source_of("tidy"), PluginSourceKnown::Upload);
+    assert!(!test.install(Some("fdash"), false).1);
+}
+
+#[test]
+fn a_plugin_the_owner_switched_off_stays_off_when_it_comes_from_elsewhere() {
+    for (by, status) in [
+        (DisabledBy::Owner, PluginStatus::Disabled),
+        (DisabledBy::Crashes, PluginStatus::Enabled),
+    ] {
+        let test = Sources::new();
+        let off = PluginStateRecord {
+            enabled: false,
+            disabled_by: Some(by),
+            ..enabled("tidy")
+        };
+        run(test.state.replace(vec![off], 0)).unwrap();
+        let (manager, kept) = test.install(Some("fdash"), false);
+        assert!(!kept);
+        assert_eq!(run(manager.get("tidy")).unwrap().plugin.status, status);
+    }
 }
 
 #[test]

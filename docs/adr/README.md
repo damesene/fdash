@@ -56,7 +56,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0044](0044-drives-as-roots-of-the-desktop-app.md)             | The desktop app shows the drives of the machine as roots                      | Proposed (2026-12-24)                                                       |
 | [0045](0045-a-plugins-page-starts-its-tasks.md)                | A plugin's page starts its tasks, as quiet jobs                               | Accepted (2026-12-25)                                                       |
 | [0046](0046-a-plugins-page-uses-its-store.md)                  | A plugin's page uses the store of its plugin                                  | Accepted (2026-12-25)                                                       |
-| [0047](0047-plugin-repositories.md)                            | Plugin repositories, an index file at any address                             | Proposed (2026-12-25), first version built                                  |
+| [0047](0047-plugin-repositories.md)                            | Plugin repositories, an index file at any address                             | Accepted (2026-12-25) for its first version                                 |
 | [0048](0048-the-apis-are-guarded-by-fingerprints-and-cases.md) | The APIs are guarded by fingerprints and by a case for every part             | Proposed (2026-12-25)                                                       |
 | [0050](0050-described-screens-for-plugins.md)                  | Described screens for plugins, beside web pages                               | Proposed (2026-12-25)                                                       |
 

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { ApiError } from "@fdash-app/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -67,8 +67,7 @@ describe("a plugin repository that answers wrongly", { timeout: 90_000 }, () => 
     repository.serve(INDEX, indexOf({ id: "tidy", versions: [changed] }));
     await refresh();
     const error = await refusal(await download("tidy", "1.0.0"), status, code);
-    const staged = await readFile(join(core().config, "plugins/.staging"), "utf8").catch(() => "");
-    expect(staged).toBe("");
+    expect(await readdir(join(core().config, "plugins/.staging"))).toEqual([]);
     return error;
   };
 

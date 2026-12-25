@@ -23,7 +23,8 @@ use tokio::runtime::Handle;
 
 use super::acceptance::{check_installed, check_origin, is_older};
 use super::error::{PackageError, conflict, io_error, not_found, storing_failed};
-use super::pending_area::{PendingArea, PendingSource};
+use super::pending_area::PendingArea;
+use super::pending_records::PendingSource;
 use super::staged_record::{StagedRecord, discard_expired};
 use super::staging::{PluginPackageLimits, receive_package, remove_all, unpack_package};
 use crate::plugins::random_bytes::random_bytes;
@@ -46,7 +47,8 @@ pub struct FsPluginPackageManagerOptions {
 
 /// Plugin packages on disk (brief 8.4, ADR-0012). An upload is unpacked into `.staging/<token>/` and
 /// checked; confirming moves it to `.pending/<id>/package/`, a removal writes
-/// `.pending/<id>/remove.json`, and `apply_pending` carries them out at the next start. Every change
+/// `.pending/<id>/remove.json`, `apply_pending` carries them out at the next start, and `finish_applied` forgets
+/// them. Every change
 /// stays below `plugins_dir` and the plugin's data folder; all renames stay on one filesystem. Only
 /// the server process calls it (principle 5). What began ends, also when its caller went away.
 #[derive(Debug, Clone)]
@@ -126,7 +128,7 @@ impl PluginPackageManager for FsPluginPackageManager {
     async fn list_pending(&self) -> Result<Vec<PendingPluginChange>, DomainError> {
         self.run(|packages| {
             let _alone = packages.alone();
-            Ok(packages.pending.changes())
+            Ok(packages.pending.waiting())
         })
         .await
     }
@@ -134,6 +136,15 @@ impl PluginPackageManager for FsPluginPackageManager {
     async fn delete_data(&self, plugin_id: &str) -> Result<(), DomainError> {
         let id = plugin_id.to_owned();
         self.run(move |packages| packages.delete_data(&id)).await
+    }
+
+    async fn finish_applied(&self, plugin_id: &str) -> Result<(), DomainError> {
+        let id = plugin_id.to_owned();
+        self.run(move |packages| {
+            let _alone = packages.alone();
+            packages.pending.finish(&id)
+        })
+        .await
     }
 
     async fn apply_pending(&self) -> Vec<AppliedPluginChange> {
@@ -319,7 +330,7 @@ impl Packages {
     fn cancel_pending(&self, plugin_id: &str) -> Result<(), DomainError> {
         let _alone = self.alone();
         let id = PluginId::parse(plugin_id).ok();
-        let id = id.filter(|id| self.pending.folder_of(id).is_dir());
+        let id = id.filter(|id| self.pending.is_waiting(id));
         let id =
             id.ok_or_else(|| not_found(format!("No pending change of '{plugin_id}'"), plugin_id))?;
         remove_all(&self.pending.folder_of(&id))

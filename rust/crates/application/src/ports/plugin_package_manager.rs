@@ -149,8 +149,14 @@ pub trait PluginPackageManager: fmt::Debug + Send + Sync {
     /// Deletes the settings and the data folder of a plugin. Only while it does not run: at the start.
     async fn delete_data(&self, plugin_id: &str) -> Result<(), DomainError>;
 
+    /// Forgets an applied change after everything about it is done (its source noted, data deleted). Until then every
+    /// `apply_pending` answers it again, without `error` and without doing it twice, so a start that stopped is
+    /// finished by the next one. An error leaves only files behind; the next start tries again.
+    async fn finish_applied(&self, plugin_id: &str) -> Result<(), DomainError>;
+
     /// Applies pending changes (remove, upgrade, install) and discards staged packages that were never
     /// confirmed. Called once at startup before plugins load. A failing change is reported per plugin,
-    /// stays pending and never stops the server.
+    /// stays pending and never stops the server. An applied one is not listed as pending any more, but stays until
+    /// `finish_applied`.
     async fn apply_pending(&self) -> Vec<AppliedPluginChange>;
 }

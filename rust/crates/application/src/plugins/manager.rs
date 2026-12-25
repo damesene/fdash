@@ -78,12 +78,18 @@ impl PluginManager {
             Some(packages) => packages.apply_pending().await,
             None => Vec::new(),
         };
-        let failed = note_applied(&self.deps, &self.records, applied).await;
+        let unapplied = note_applied(&self.deps, &self.records, applied).await;
         let discovered = self.deps.discovery.discover().await;
         {
             let mut known = self.known();
-            known.pending_errors = failed;
+            known.pending_errors = unapplied.failed;
             known.entries = build_catalog(discovered, &self.records.all(), &self.deps.offer);
+            for entry in &mut known.entries {
+                if let Some(reason) = unapplied.held.get(entry.id()) {
+                    let view = Arc::make_mut(&mut entry.view);
+                    view.plugin = view.plugin.clone().fail(reason.clone());
+                }
+            }
             for entry in &known.entries {
                 let plugin = &entry.view.plugin;
                 if plugin.status == PluginStatus::Failed {

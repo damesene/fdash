@@ -19,8 +19,10 @@ next start; enabling and disabling are immediate (ADR-0012).
   packages never confirmed are deleted. A removal with `deleteData` also deletes
   `plugin-data/<id>/`, the plugin's `plugin_kv` rows and its state
   record. A failed change stays pending and is shown on its plugin as `pendingError`; the server
-  starts anyway. A pending folder with neither `package/` nor `remove.json` is the rest of a change
-  a crashed start applied already and is removed first (M5-14). A refused upload's body is read
+  starts anyway. `moving.json` is written before a package moves into its place. The folder of an applied change stays until
+  `note_applied` stored the source and deleted what had to go (`finish_applied`), so a start that stopped anywhere is
+  finished by the next one; until then an installed plugin is `failed` with the reason. A folder with none of `package/`,
+  `remove.json` and `moving.json` is a rest and is removed first (M5-14). A refused upload's body is read
   for at most 1 MiB more, then its connection is closed (M5-25).
 - **Listing.** Each pending change is added to its plugin; a new plugin whose
   install is staged is listed `disabled` with `staged: true` (no contributions, cannot be enabled).
@@ -55,7 +57,8 @@ the restart of `ApplicationLifecycle`: the adapter exits with code 75 and Docker
   `POST /plugin-repositories/:id/packages` downloads a version and stages it exactly like an upload, so the confirmation is the same
   one. `ProcessRepositoryClient` (`fdash-adapters` `repositories/`) starts one process for each request
   ([Processes](rust-processes.md)). A staged package keeps its source (`.pending/<id>/source.json`), which moves to the plugin's
-  record at the restart. The staged answer says `downgrade` and `otherSource`; without `?keepData=true` a plugin from another source
+  record at the restart. The process reaches no `https:` server of the local network (`UreqHttpClient::for_public_hosts`). A download goes on when
+  its browser is gone, within the limits of the process. The staged answer says `downgrade` and `otherSource`; without `?keepData=true` a plugin from another source
   loses its settings and data at the restart.
 - **File types page** (OQ-11, owner decision 2026-12-22). "File types…" next to "Plugins…" in
   the settings opens a read-only page (`ui/file-types-dialog.tsx`, same give-way-and-come-back
@@ -66,14 +69,14 @@ the restart of `ApplicationLifecycle`: the adapter exits with code 75 and Docker
   choose, the user's "Always use" choices and this device's input included. Modules add sections
   through `fileTypesSection()`. Editing the choice among plugins that disagree is deferred (OQ-11).
 - **Repositories in the UI.** The module `plugin-repositories` ([Features are modules](modules.md)) adds "Available" to the plugins page and
-  the updates to "Installed". Its downloads run one at a time in `PluginDownloads`, outside the components. A downloaded package goes to
-  the page's own confirmation (`usePluginAdmin` `ask`), which names the permissions an update adds
-  (`newPermissionTexts`), warns of an older version and asks about the data of another source.
+  the updates to "Installed". Its downloads run one at a time in `PluginDownloads`, outside the components, which also keeps the result until the page is open. A downloaded package goes to
+  the page's own confirmation (`usePluginAdmin` `ask`; a second package waits until the first is decided), which names first and marks the permissions an update adds
+  (`stagedPermissions`), warns of an older version and asks about the data of another source.
 - **In the UI** (brief 11.11). The plugins page is a page of the settings (`ui/plugins-dialog.tsx`,
   `plugin-list-item.tsx`, `plugin-change-dialogs.tsx`; data and actions in
   `features/plugins/use-plugin-admin.ts`, texts and rules in web-core `plugins/plugin-admin.ts`):
   each plugin with status, reason, permissions and pending change, enable and disable, Remove
-  (keep or delete data), "Keep as it is" (cancel the change), "Install plugin…" (upload, then the
+  (keep or delete data), "Keep as it is" (cancel the change), "Install from file…" (upload, then the
   confirmation with permissions and the trust statement), and above the list the restart notice
   ("Restart now", "After jobs finish", or the scheduled restart with its cancel). The restart state
   lives in the query cache (`features/system/use-restart.ts`), set by `system.restart` and reloaded

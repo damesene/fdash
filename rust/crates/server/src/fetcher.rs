@@ -34,7 +34,10 @@ pub(crate) fn run() -> ExitCode {
             return fail(EXIT_USAGE, &reason);
         }
     };
-    let (http, clock) = (Arc::new(UreqHttpClient::new()), Arc::new(SystemClock));
+    let (http, clock) = (
+        Arc::new(UreqHttpClient::for_public_hosts()),
+        Arc::new(SystemClock),
+    );
     match run_fetcher(Arc::new(link), events, http, clock) {
         FetcherEnd::LinkClosed => ExitCode::SUCCESS,
         FetcherEnd::BrokenLink(problem) => {
