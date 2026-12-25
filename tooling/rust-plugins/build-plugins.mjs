@@ -117,9 +117,10 @@ function build(id, cargo) {
     if (readFileSync(passFile, "utf8") === `${inputs} ${sha256(component)}`) return "unchanged";
   }
   const env = { ...process.env, CARGO_TARGET_DIR: target, ...(clang && clangVariables(clang)) };
-  const args = ["build", ...withoutLocalPaths(), "--release", "--locked", "--quiet"];
+  const args = ["build", ...withoutLocalPaths(), "--release", "--locked"];
   args.push("--package", plugin.crate, "--target", TARGET);
   if (plugin.features !== undefined) args.push("--features", plugin.features);
+  console.log(`${id}: building`);
   // The settings of cargo that a plugin needs lie in its folder.
   run("cargo", args, { cwd: folder, env });
   mkdirSync(dirname(component), { recursive: true });
@@ -137,7 +138,7 @@ function build(id, cargo) {
 function makeComponent(module, component, env) {
   const maker = ["run", "--manifest-path", join(here, "component/Cargo.toml"), "--release", "--locked"];
   // From `plugins/`, whose rust-toolchain.toml counts for it too.
-  run("cargo", [...maker, "--quiet", "--", module, component], { cwd: workspace, env });
+  run("cargo", [...maker, "--", module, component], { cwd: workspace, env });
 }
 
 async function attempt(work) {

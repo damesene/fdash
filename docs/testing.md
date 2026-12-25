@@ -128,7 +128,8 @@ with its manifest.
 
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
 HTTP and WebSocket. It is the specification of what is visible from outside: a rule seen there gets a case. It builds
-`fdash-server` with cargo first and needs the output of `tsc -b`.
+`fdash-server` and the built-in plugins in Rust ("Plugins in Rust": `renditions` needs clang) first and needs the output of
+`tsc -b`.
 
 `pnpm check` runs the suite in its step `conformance` (`pnpm check:conformance` alone), without the plugin made from the
 template, which takes minutes. The step answers at once while nothing the server is made of changed since its last pass. CI

@@ -5,8 +5,12 @@ import { REPOSITORY, TARGET_VARIABLE } from "./harness/target.ts";
 import { type ConformanceOptions, parseOptions, USAGE } from "./options.ts";
 import { FAULT_BUILD } from "./rust-executables.ts";
 
+/** Says what it builds, and what to install where something is missing. Built plugins take it a moment. */
+const BUILD_PLUGINS = "tooling/rust-plugins/build-plugins.mjs";
+
 /**
- * `pnpm test:conformance`: builds the core unless it is a packaged app's, then runs the cases with Vitest.
+ * `pnpm test:conformance`: builds the core unless it is a packaged app's, and the built-in plugins that cases
+ * start, then runs the cases with Vitest.
  * The plugin host is the built one (`tsc -b` first).
  */
 async function main(argv: readonly string[]): Promise<number> {
@@ -25,6 +29,11 @@ async function main(argv: readonly string[]): Promise<number> {
       const built = run("cargo", FAULT_BUILD, process.env);
       if (built !== 0) return built;
     }
+  }
+  // Before the cases, because the first build takes longer than a hook may.
+  if (!faults) {
+    const built = run(process.execPath, [BUILD_PLUGINS], process.env);
+    if (built !== 0) return built;
   }
   const vitest = join(REPOSITORY, "node_modules", "vitest", "vitest.mjs");
   return run(
