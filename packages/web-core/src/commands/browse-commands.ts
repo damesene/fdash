@@ -6,13 +6,21 @@
  */
 import { isFolder, type Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
-import { activeTab, folderOf, type PanelIndex } from "../workspace/workspace-state.ts";
-import { type BrowseCommand, type BrowseContext, cursorRow, rows } from "./browse-context.ts";
+import { activeFolder, activeTab, folderOf, type PanelIndex } from "../workspace/workspace-state.ts";
+import {
+  type BrowseCommand,
+  type BrowseContext,
+  cursorRow,
+  listsEntries,
+  listsFolder,
+  rows,
+} from "./browse-context.ts";
 import { variant } from "./command-look.ts";
 import { CURSOR_COMMANDS, SELECTION_COMMANDS } from "./cursor-commands.ts";
 import { go, goParent, navigateIn } from "./navigation.ts";
 import { openFile } from "./open-file.ts";
 import { TAB_MOVE_COMMANDS } from "./tab-move-commands.ts";
+import { openFolderTab } from "./tab-place.ts";
 import { TAB_STRIP_COMMANDS } from "./tab-strip-commands.ts";
 
 const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
@@ -22,7 +30,9 @@ const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
  * folder or several items are downloaded as one file by a module (ADR-0033), never here.
  */
 function downloadable(context: BrowseContext): Row | undefined {
-  const targets = targetRows(activeTab(context.workspace), rows(context), context.menuScope);
+  const folder = activeFolder(context.workspace);
+  if (folder === undefined) return undefined;
+  const targets = targetRows(folder, rows(context), context.menuScope);
   const [row] = targets;
   return targets.length === 1 && row?.kind === "file" ? row : undefined;
 }
@@ -72,8 +82,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     run: (context) => {
       const row = cursorRow(context);
       if (row === undefined || !isFolder(row)) return;
-      context.dispatch({
-        type: "openTab",
+      openFolderTab(context, {
         panel: context.workspace.activePanel,
         id: context.newTabId(),
         location: row.path,
@@ -86,14 +95,14 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "entry.contextMenu",
     titleKey: "commands.entry.contextMenu",
     icon: "contextMenu",
-    isEnabled: (context) => context.openContextMenu !== undefined,
+    isEnabled: (context) => listsEntries(context) && context.openContextMenu !== undefined,
     run: (context) => context.openContextMenu?.(),
   },
   {
     id: "view.sortMenu",
     titleKey: "commands.view.sortMenu",
     icon: "sort",
-    isEnabled: (context) => context.openSortMenu !== undefined,
+    isEnabled: (context) => listsEntries(context) && context.openSortMenu !== undefined,
     run: (context) => context.openSortMenu?.(),
   },
   {
@@ -110,7 +119,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "navigate.parent",
     titleKey: "commands.navigate.parent",
     icon: "parent",
-    isEnabled: ({ workspace }) => folderOf(activeTab(workspace)) !== null,
+    isEnabled: listsFolder,
     run: goParent,
   },
   {
@@ -118,7 +127,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     titleKey: "commands.navigate.back",
     icon: "back",
     isEnabled: ({ workspace }) =>
-      activeTab(workspace).history.back.length > 0 && !activeTab(workspace).locked,
+      (activeFolder(workspace)?.history.back.length ?? 0) > 0 && !activeTab(workspace).locked,
     run: ({ dispatch }) => dispatch({ type: "back" }),
   },
   {
@@ -126,7 +135,7 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     titleKey: "commands.navigate.forward",
     icon: "forward",
     isEnabled: ({ workspace }) =>
-      activeTab(workspace).history.forward.length > 0 && !activeTab(workspace).locked,
+      (activeFolder(workspace)?.history.forward.length ?? 0) > 0 && !activeTab(workspace).locked,
     run: ({ dispatch }) => dispatch({ type: "forward" }),
   },
   ...CURSOR_COMMANDS,
@@ -150,12 +159,14 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "path.edit",
     titleKey: "commands.path.edit",
     icon: "editPath",
+    isEnabled: listsEntries,
     run: ({ workspace, editPath }) => editPath(workspace.activePanel),
   },
   {
     id: "view.refresh",
     titleKey: "commands.view.refresh",
     icon: "refresh",
+    isEnabled: listsEntries,
     // An explicit reload (the key, the action bar, a menu, pull to refresh) says so when it is done.
     run: async ({ workspace, refresh, reloaded }) => {
       const panel = workspace.activePanel;
@@ -167,19 +178,24 @@ export const BROWSE_COMMANDS: readonly BrowseCommand[] = [
     id: "view.toggleHidden",
     titleKey: "commands.view.toggleHidden",
     icon: "showHidden",
+    isEnabled: listsEntries,
     // "Show hidden files" while they are hidden, "Hide hidden files" while they are shown.
     variants: [variant("showHidden", { titleKey: "commands.view.hideHidden", icon: "hideHidden" })],
-    run: ({ workspace, dispatch }) =>
-      dispatch({ type: "setShowHidden", showHidden: !activeTab(workspace).showHidden }),
+    run: ({ workspace, dispatch }) => {
+      const folder = activeFolder(workspace);
+      if (folder !== undefined) dispatch({ type: "setShowHidden", showHidden: !folder.showHidden });
+    },
   },
   ...(["name", "ext", "size", "mtime"] as const).map(
     (key): BrowseCommand => ({
       id: `view.sortBy.${key}`,
       titleKey: `commands.view.sortBy.${key}`,
       icon: SORT_ICONS[key],
+      isEnabled: listsEntries,
       // Choosing the current key again reverses the direction.
       run: ({ workspace, dispatch }) => {
-        const { sort } = activeTab(workspace);
+        const sort = activeFolder(workspace)?.sort;
+        if (sort === undefined) return;
         const dir = sort.key === key ? (sort.dir === "asc" ? "desc" : "asc") : "asc";
         dispatch({ type: "setSort", sort: { key, dir } });
       },

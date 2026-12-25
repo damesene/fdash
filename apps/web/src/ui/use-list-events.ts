@@ -1,8 +1,7 @@
 import type { VfsPathDto } from "@fdash-app/contracts";
 import type { FileListColumn, MenuAnchor, RowClick } from "@fdash-app/ui-kit";
 import {
-  activeTab,
-  folderOf,
+  activeFolder,
   inSelectionMode,
   longPressRow,
   type MenuScope,
@@ -67,13 +66,14 @@ export function useListEvents(deps: ListEventsDeps) {
     const at = pressed.current;
     // A press on blank list space or the header holds no row: nothing to select (W-1).
     if (at === null || at.index === null) return;
-    const tab = activeTab(store.getState(), at.panel);
-    const outcome = longPressRow(tab, rowsRef.current[at.panel], at.index);
+    const folder = activeFolder(store.getState(), at.panel);
+    if (folder === undefined) return;
+    const outcome = longPressRow(folder, rowsRef.current[at.panel], at.index);
     if (outcome.intent !== "select") return;
     longPressed.current = true;
     store.dispatch({ type: "focusPanel", panel: at.panel });
     for (const action of outcome.actions) store.dispatch(action);
-    if (!inSelectionMode(tab)) platform.vibrate(HAPTIC_MS);
+    if (!inSelectionMode(folder)) platform.vibrate(HAPTIC_MS);
   };
 
   const listEvents = (panel: PanelIndex): ListEvents => {
@@ -95,14 +95,15 @@ export function useListEvents(deps: ListEventsDeps) {
           return;
         }
         store.dispatch({ type: "focusPanel", panel });
-        const tab = activeTab(store.getState(), panel);
+        const folder = activeFolder(store.getState(), panel);
+        if (folder === undefined) return;
         const rows = rowsRef.current[panel];
         if (click.icon) {
           // The icon toggles the row's selection, also with nothing selected yet.
-          const outcome = tapRowIcon(tab, rows, index);
+          const outcome = tapRowIcon(folder, rows, index);
           for (const action of outcome.actions) store.dispatch(action);
           if (outcome.intent === "open") run("entry.open");
-          else if (!inSelectionMode(tab)) latest.current.platform.vibrate(HAPTIC_MS);
+          else if (!inSelectionMode(folder)) latest.current.platform.vibrate(HAPTIC_MS);
           return;
         }
         if (click.pointer !== "touch") {
@@ -110,7 +111,7 @@ export function useListEvents(deps: ListEventsDeps) {
           return;
         }
         // A finger taps the rest of the row: open it, also while items are selected.
-        const outcome = tapRow(tab, rows, index);
+        const outcome = tapRow(folder, rows, index);
         for (const action of outcome.actions) store.dispatch(action);
         if (outcome.intent === "open") run("entry.open");
       },
@@ -126,8 +127,8 @@ export function useListEvents(deps: ListEventsDeps) {
         run(`view.sortBy.${column}`);
       },
       onDownloadCurrent: () => {
-        const location = folderOf(activeTab(store.getState(), panel));
-        if (location !== null) downloadFile(location);
+        const location = activeFolder(store.getState(), panel)?.location;
+        if (location !== undefined && location !== null) downloadFile(location);
       },
     };
   };

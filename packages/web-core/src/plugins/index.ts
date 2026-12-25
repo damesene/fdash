@@ -28,15 +28,11 @@ export {
   type FileTypeViewer,
   fileTypesOverview,
 } from "./file-types-overview.ts";
-export {
-  FRAME_THEME_TOKENS,
-  type FrameCallResult,
-  type FrameCalls,
-  FrameHost,
-  type FrameHostDeps,
-  type FrameStart,
-} from "./frame-host.ts";
+export { type FrameCallResult, type FrameCalls, PANEL_FULL } from "./frame-calls.ts";
+export { FrameHost } from "./frame-host.ts";
+export type { FrameContext, FrameHostDeps, FrameStart } from "./frame-host-deps.ts";
 export { type FrameRenditionAnswer, frameRendition } from "./frame-rendition.ts";
+export { FRAME_THEME_TOKENS } from "./frame-theme-tokens.ts";
 export { mayOpenAsFolder } from "./mount-match.ts";
 export {
   newlyAutoDisabled,
@@ -64,6 +60,7 @@ export {
   pluginBarCommandIds,
   pluginCommands,
   pluginMenuCommandIds,
+  runPluginCommand,
 } from "./plugin-commands.ts";
 export {
   clearedSecretOf,
@@ -77,5 +74,12 @@ export {
   formFields,
 } from "./plugin-form.ts";
 export { reportCells, reportTsv } from "./report.ts";
-export { followShownFile, VIEWER_COMMANDS, type ViewerCommandContext } from "./viewer-commands.ts";
-export { type ViewerMatches, type ViewerOption, type ViewerQuery, viewersFor } from "./viewers.ts";
+export { VIEWER_COMMANDS, type ViewerCommandContext } from "./viewer-commands.ts";
+export {
+  pageById,
+  type ViewerMatches,
+  type ViewerOption,
+  type ViewerQuery,
+  viewerById,
+  viewersFor,
+} from "./viewers.ts";

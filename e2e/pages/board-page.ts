@@ -1,0 +1,74 @@
+import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+
+/** The page "Board" of the test plugin `e2e-board` in a tab of its own (ADR-0038). */
+export class BoardPage {
+  readonly #page: Page;
+
+  constructor(page: Page) {
+    this.#page = page;
+  }
+
+  get region(): Locator {
+    return this.#page.getByRole("region", { name: "Board", exact: true });
+  }
+
+  get #content(): FrameLocator {
+    return this.page.contentFrame();
+  }
+
+  async expectOpen(): Promise<void> {
+    await expect(this.region).toBeVisible();
+    await expect(this.#content.getByRole("heading", { name: "Board" })).toBeVisible();
+  }
+
+  async expectHidden(): Promise<void> {
+    await expect(this.region).toBeHidden();
+  }
+
+  /** The files it was opened with. */
+  async expectFiles(names: readonly string[]): Promise<void> {
+    await expect(this.#content.getByRole("list", { name: "Files" }).getByRole("listitem")).toHaveText([
+      ...names,
+    ]);
+  }
+
+  /** The page, for a drag that ends on it. */
+  get page(): Locator {
+    return this.#page.getByTestId("viewer-page").filter({ visible: true });
+  }
+
+  /** What `init` said: `files` is their number, or "unknown" when fdash does not have them any more. */
+  async expectStarted(files: number | "unknown", saved: number): Promise<void> {
+    await expect(this.#content.getByRole("status", { name: "Start" })).toHaveText(
+      `tab, files ${files}, saved ${saved}`,
+    );
+  }
+
+  /** Saves its state, one higher than the last. */
+  async save(): Promise<void> {
+    await this.#content.getByRole("button", { name: "Save" }).click();
+    await expect(this.#content.getByRole("note")).toHaveText("answered");
+  }
+
+  /** Asks for the content of its first file; fdash answers with `code`. */
+  async expectReadRefused(code: string): Promise<void> {
+    await this.#content.getByRole("button", { name: "Read" }).click();
+    await expect(this.#content.getByRole("note")).toHaveText(code);
+  }
+
+  async expectFocused(): Promise<void> {
+    await expect(this.page).toBeFocused();
+  }
+
+  async press(key: string): Promise<void> {
+    await this.#content.getByRole("main").press(key);
+  }
+
+  async expectEscapes(count: number): Promise<void> {
+    await expect(this.#content.getByLabel("Escapes")).toHaveText(String(count));
+  }
+
+  async close(): Promise<void> {
+    await this.region.getByRole("button", { name: "Close page", exact: true }).click();
+  }
+}

@@ -1,4 +1,4 @@
-package fdash:plugin@0.5.0;
+package fdash:plugin@0.6.0;
 
 // Interfaces a plugin implements (exports of the plugin). Only `lifecycle` is required; a plugin
 // exports the others it contributes in its manifest (ADR-0020 capabilities). Every one is

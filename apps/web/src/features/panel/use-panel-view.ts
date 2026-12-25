@@ -1,12 +1,16 @@
 import { type EntryDto, formatPathText, type RootDto } from "@fdash-app/contracts";
 import {
   activeTab,
+  allTabs,
   type CoreClient,
   entryRows,
-  folderOf,
+  type FolderData,
+  findTab,
+  folderData,
   itemCount,
   type ListingNarrowing,
   narrowView,
+  openerOf,
   type Row,
   rootRows,
   type TabState,
@@ -15,7 +19,7 @@ import {
   withParentRow,
 } from "@fdash-app/web-core";
 import { useQuery } from "@tanstack/react-query";
-import { type RefObject, useMemo, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
 import { CoreCallError, callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 
@@ -40,6 +44,17 @@ export interface PanelView {
 
 /** How a tab's view is narrowed (a module such as the filter decides), `null` for no narrowing. */
 export type NarrowingOf = (tab: TabState) => ListingNarrowing | null;
+
+const NO_ROWS: readonly Row[] = [];
+/** The view of a tab that lists nothing: no row a command could act on. */
+const NOTHING_LISTED: PanelView = {
+  status: "ready",
+  error: undefined,
+  rows: NO_ROWS,
+  total: 0,
+  fetching: false,
+  narrowed: null,
+};
 
 const NO_NARROWING: NarrowingOf = () => null;
 
@@ -96,26 +111,33 @@ export async function fetchListing(
 }
 
 /**
- * What a tab shows: the roots overview, or a folder's listing. Hidden entries are always fetched and
+ * What a tab lists: the roots overview, or a folder's entries; a tab without a folder of its own
+ * (`undefined`) lists nothing and fetches no listing. Hidden entries are always fetched and
  * filtered here, so toggling them needs no request; pages of a large listing are joined.
  *
  * A narrowed tab (type to filter) filters the listing here while the client holds all of it; until
  * then the core filters (`GET /fs/list?filter=`), so a folder still loading shows its matches. Live
  * events refresh both under the `listing` key.
+ *
+ * `beside`: drawn next to the shown tab, for the phone's paging. It asks for nothing when the panel keeps
+ * the same listing already (that of a viewer's opener), else each viewer opened there would list it again.
  */
 export function usePanelView(
-  tab: TabState,
+  shown: FolderData | undefined,
   collator: Intl.Collator,
   narrowing: ListingNarrowing | null = null,
+  { beside = false }: { readonly beside?: boolean } = {},
 ): PanelView {
   const client = useCoreClient();
   const roots = useRoots();
-  const folder = folderOf(tab);
+  const folder = shown?.location ?? null;
   const text = folder === null ? null : formatPathText(folder);
   const listing = useQuery({
     queryKey: listingQueryKey(text ?? ""),
     enabled: text !== null,
     queryFn: () => (text === null ? Promise.resolve([]) : fetchListing(client, text)),
+    // Its own observer counts too by then.
+    refetchOnMount: (query) => !beside || query.getObserversCount() <= 1,
   });
   const serverFilter = narrowing?.serverFilter ?? "";
   const filtered = useQuery({
@@ -131,15 +153,19 @@ export function usePanelView(
       folder === null ? rootRows(roots.data ?? []) : entryRows((byCore ? filtered.data : listing.data) ?? []),
     [folder, roots.data, listing.data, filtered.data, byCore],
   );
+  const sort = shown?.sort;
+  const showHidden = shown?.showHidden ?? false;
   const loaded = source.data !== undefined;
   const whole = useMemo(() => {
-    const entries = viewEntries(all, { sort: tab.sort, showHidden: tab.showHidden, collator });
+    if (sort === undefined) return NO_ROWS;
+    const entries = viewEntries(all, { sort, showHidden, collator });
     return loaded ? withParentRow(entries, folder) : entries;
-  }, [all, tab.sort, tab.showHidden, collator, loaded, folder]);
+  }, [all, sort, showHidden, collator, loaded, folder]);
   const rows = useMemo(
     () => (narrowing === null || byCore ? whole : narrowView(whole, narrowing)),
     [whole, narrowing, byCore],
   );
+  if (shown === undefined) return NOTHING_LISTED;
   const error = source.error instanceof CoreCallError ? source.error : undefined;
   return {
     status: source.isPending ? "loading" : source.isError ? "error" : "ready",
@@ -154,6 +180,17 @@ export function usePanelView(
 }
 
 /**
+ * The tab whose folder a panel keeps loaded: its active one, or, while that lists nothing (a viewer),
+ * the one it was opened from. So live events reach that list, and going back to it loads nothing.
+ */
+function listedTab(workspace: WorkspaceState, panel: 0 | 1): TabState {
+  const tab = activeTab(workspace, panel);
+  if (folderData(tab) !== undefined) return tab;
+  const opener = openerOf(tab);
+  return (opener === null ? undefined : findTab(workspace, opener)) ?? tab;
+}
+
+/**
  * The views of both panels' active tabs, and a ref that always holds their rows (read by commands
  * and events after a render).
  */
@@ -164,13 +201,31 @@ export function usePanelViews(
 ): {
   readonly views: readonly [PanelView, PanelView];
   readonly rowsRef: RefObject<readonly [readonly Row[], readonly Row[]]>;
+  /** The rows a tab lists, or listed when it was last shown; `undefined` when it was not shown yet. */
+  readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
 } {
-  const tabs = [activeTab(workspace, 0), activeTab(workspace, 1)] as const;
+  const tabs = [listedTab(workspace, 0), listedTab(workspace, 1)] as const;
+  const listed = [
+    usePanelView(folderData(tabs[0]), collator, narrowingOf(tabs[0])),
+    usePanelView(folderData(tabs[1]), collator, narrowingOf(tabs[1])),
+  ] as const;
   const views = [
-    usePanelView(tabs[0], collator, narrowingOf(tabs[0])),
-    usePanelView(tabs[1], collator, narrowingOf(tabs[1])),
+    tabs[0] === activeTab(workspace, 0) ? listed[0] : NOTHING_LISTED,
+    tabs[1] === activeTab(workspace, 1) ? listed[1] : NOTHING_LISTED,
   ] as const;
   const rowsRef = useRef<readonly [readonly Row[], readonly Row[]]>([views[0].rows, views[1].rows]);
   rowsRef.current = [views[0].rows, views[1].rows];
-  return { views, rowsRef };
+  const lastRows = useRef<ReadonlyMap<string, readonly Row[]>>(new Map());
+  const first = listed[0].rows;
+  const second = listed[1].rows;
+  // After the render, so a tab that is not shown keeps what it had.
+  useEffect(() => {
+    const open = new Set(allTabs(workspace).map((tab) => tab.id));
+    const next = new Map([...lastRows.current].filter(([tabId]) => open.has(tabId)));
+    for (const [panel, rows] of [first, second].entries())
+      next.set(listedTab(workspace, panel === 0 ? 0 : 1).id, rows);
+    lastRows.current = next;
+  }, [workspace, first, second]);
+  const rowsOfTab = useCallback((tabId: string) => lastRows.current.get(tabId), []);
+  return { views, rowsRef, rowsOfTab };
 }

@@ -1,0 +1,127 @@
+import type { PluginSettingsResponseDto, VfsPathDto } from "@fdash-app/contracts";
+import {
+  allTabs,
+  type Keymap,
+  PANEL_FULL,
+  pageKeys,
+  type Row,
+  type TabState,
+  type WorkspaceState,
+} from "@fdash-app/web-core";
+import { useQueries } from "@tanstack/react-query";
+import { useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { useCoreClient } from "../core-client-context.tsx";
+import type { FramePage } from "../frames/frame-layer.tsx";
+import { pluginSettingsKey } from "../plugins/use-plugin-settings.ts";
+import type { PostMessage } from "../shell/use-status-messages.ts";
+import type { WorkspaceStore } from "../workspace/workspace-store.ts";
+import { type FrameShellCalls, frameCalls } from "./frame-calls.ts";
+import { tabPage } from "./tab-page.ts";
+import type { ViewersView } from "./viewers-context.ts";
+
+export interface TabPagesDeps {
+  readonly store: WorkspaceStore;
+  readonly workspace: WorkspaceState;
+  /** The tabs on screen (web-core `tabsOnScreen`). */
+  readonly shown: readonly TabState[];
+  readonly keymap: Keymap;
+  readonly viewers: Pick<ViewersView, "viewerOf" | "pageOf">;
+  /** The active viewer covers the window. */
+  readonly fullWindow: boolean;
+  readonly runOnTab: ViewersView["run"];
+  /** The folders, dialogs and jobs around the pages; `null` in a window of its own, which has none. */
+  readonly shell:
+    | (Pick<FrameShellCalls, "runOnFile"> & {
+        /** Answers whether the folder is shown; a full panel is told to the user. */
+        readonly openFolder: (path: VfsPathDto) => boolean;
+        readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
+      })
+    | null;
+  readonly onNotice: PostMessage;
+}
+
+/**
+ * The plugins' pages in tabs, viewers and pages of their own, for the frame layer: which page each tab
+ * shows, what it starts with and what its calls do. The host of a page keeps the calls it was made with, so
+ * they ask for the latest state.
+ */
+export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
+  const { t, i18n } = useTranslation();
+  const client = useCoreClient();
+  const latest = useRef(deps);
+  latest.current = deps;
+  const { store, workspace, viewers, keymap } = deps;
+
+  const open = allTabs(workspace).flatMap((tab) => {
+    const page = tabPage(tab, {
+      store,
+      viewerOf: viewers.viewerOf,
+      pageOf: viewers.pageOf,
+      rowsOfTab: (id) => latest.current.shell?.rowsOfTab(id),
+      nameOfViewer: (file, viewer) => t("viewers.pageName", { file, viewer }),
+    });
+    return page === undefined ? [] : [page];
+  });
+  // Settings saved in the app are in the query cache; nothing is asked for here (a page asks itself).
+  const pluginIds = [...new Set(open.map(({ page }) => page.pluginId))];
+  const saved = useQueries({
+    queries: pluginIds.map((id) => ({
+      queryKey: pluginSettingsKey(id),
+      queryFn: (): Promise<PluginSettingsResponseDto> => Promise.reject(new Error("Never asked for here")),
+      enabled: false,
+    })),
+  });
+  const settingsOf = (pluginId: string) => saved[pluginIds.indexOf(pluginId)]?.data?.values;
+
+  return open.map(({ tab, page, name, start, calls, onFiles, makeWay }): FramePage => {
+    const tabId = tab.id;
+    const keys = pageKeys(tab, keymap);
+    const settings = page.settings ? settingsOf(page.pluginId) : undefined;
+    return {
+      key: { tabId, page: `${page.id}@${page.pluginVersion}` },
+      shown: deps.shown.includes(tab),
+      overWindow: deps.fullWindow,
+      url: client.pluginAssetUrl(page.pluginId, page.pluginVersion, page.page),
+      label: name,
+      onFocus: () => store.dispatch({ type: "activateTab", tabId }),
+      onFiles,
+      host: {
+        start: {
+          ...start,
+          pluginId: page.pluginId,
+          ...(deps.shell === null ? { detached: true as const } : {}),
+        },
+        context: {
+          locale: i18n.language,
+          appKeys: [...keys.keys()],
+          ...(settings === undefined ? {} : { settings }),
+        },
+        readsFiles: page.readsFiles,
+        renditions: page.renditions,
+        settings: page.settings,
+        calls: frameCalls({
+          ...calls,
+          client,
+          pluginId: page.pluginId,
+          shell:
+            deps.shell === null
+              ? { refusal: t("viewers.needsMainWindow") }
+              : {
+                  runOnFile: (...call) => latest.current.shell?.runOnFile(...call) ?? null,
+                  openFolder: (path) => {
+                    if (makeWay !== undefined) latest.current.runOnTab(tabId, makeWay);
+                    else store.dispatch({ type: "activateTab", tabId });
+                    return latest.current.shell?.openFolder(path) === false ? PANEL_FULL : null;
+                  },
+                },
+          showMessage: (level, text) => latest.current.onNotice(text, level === "error" ? "error" : "info"),
+        }),
+        onKey: (chord) => {
+          const commandId = keys.get(chord);
+          if (commandId !== undefined) latest.current.runOnTab(tabId, commandId);
+        },
+      },
+    };
+  });
+}

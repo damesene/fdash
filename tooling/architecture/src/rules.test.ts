@@ -187,6 +187,32 @@ function buildCases(): Case[] {
       rule: "modules-isolated",
     },
     {
+      file: "packages/web-core/src/commands/reach-kind.ts",
+      content: importFrom(
+        "packages/web-core/src/commands/reach-kind.ts",
+        "packages/web-core/src/tab-kinds/alpha/inner.ts",
+      ),
+      rule: "tab-kinds-entry-only",
+    },
+    {
+      file: "apps/web/src/ui/reach-kind.ts",
+      content: importFrom("apps/web/src/ui/reach-kind.ts", "apps/web/src/tab-kinds/alpha/inner.ts"),
+      rule: "tab-kinds-entry-only",
+    },
+    {
+      file: "apps/web/src/ui/ask-contents.ts",
+      content: importFrom("apps/web/src/ui/ask-contents.ts", "apps/web/src/tab-kinds/tab-contents.ts"),
+      rule: undefined,
+    },
+    {
+      file: "packages/web-core/src/tab-kinds/beta/reach.ts",
+      content: importFrom(
+        "packages/web-core/src/tab-kinds/beta/reach.ts",
+        "packages/web-core/src/tab-kinds/alpha/inner.ts",
+      ),
+      rule: "tab-kinds-isolated",
+    },
+    {
       file: "packages/contracts/src/unresolvable.ts",
       content: `import { gone } from "./missing.ts";\nexport const used = gone;\n`,
       rule: "not-to-unresolvable",
@@ -222,6 +248,9 @@ function scaffold(root: string, cases: readonly Case[]): void {
   write(root, "plugins/beta/src/index.ts", "export const marker = 1;\n");
   write(root, "packages/contracts/src/internal.ts", "export const marker = 1;\n");
   write(root, "packages/web-core/src/testing/index.ts", "export const marker = 1;\n");
+  for (const file of ["packages/web-core", "apps/web"])
+    write(root, `${file}/src/tab-kinds/alpha/inner.ts`, "export const marker = 1;\n");
+  write(root, "apps/web/src/tab-kinds/tab-contents.ts", "export const marker = 1;\n");
   write(root, "packages/ui-kit/src/theme.css", '@import "tailwindcss";\n');
   for (const dir of ["apps/web", "packages/web-core", "packages/contracts"]) {
     write(root, `${dir}/src/modules/alpha/index.ts`, "export const marker = 1;\n");

@@ -12,6 +12,7 @@ const press = (
   mods: Partial<Pick<KeyEventLike, "ctrlKey" | "altKey" | "shiftKey" | "metaKey">> = {},
   keys = keymap,
   isEnabled: (commandId: string) => boolean = () => true,
+  kindKeys?: ReadonlyMap<string, string>,
 ) =>
   keyPressAction(
     {
@@ -28,6 +29,7 @@ const press = (
     },
     keys,
     isEnabled,
+    kindKeys,
   );
 
 describe("what a key press does", () => {
@@ -140,6 +142,24 @@ describe("what a key press does", () => {
     expect(press("F8", "F8", "panel")).toEqual({ kind: "block" });
     expect(press("Escape", "Escape", "panel")).toEqual({ kind: "ignore" });
     expect(press("ArrowDown", "ArrowDown", "panel")).toEqual({ kind: "ignore" });
+  });
+
+  it("gives keys the meaning the active tab's kind has for them, but in dialogs and text fields", () => {
+    const kindKeys = new Map([
+      ["Escape", "viewer.close"],
+      ["F3", "viewer.back"],
+    ]);
+    const inViewer = (code: string, focus: KeyEventLike["focus"]) =>
+      press(code, code, focus, {}, keymap, () => true, kindKeys);
+    for (const focus of ["control", "page", "list"] as const) {
+      expect(inViewer("Escape", focus)).toEqual({ kind: "command", commandId: "viewer.close" });
+      expect(inViewer("F3", focus)).toEqual({ kind: "command", commandId: "viewer.back" });
+      expect(inViewer("F8", focus)).toEqual({ kind: "command", commandId: "entry.delete" });
+    }
+    // "Open with" over the viewer keeps its own Escape, and so does a path being typed.
+    expect(inViewer("Escape", "dialog")).toEqual({ kind: "ignore" });
+    expect(inViewer("F3", "dialog")).toEqual({ kind: "block" });
+    expect(inViewer("Escape", "text")).not.toEqual({ kind: "command", commandId: "viewer.close" });
   });
 
   it("leaves Tab to the browser while the panel switch cannot run, the single layout (m6-accessibility item 9)", () => {

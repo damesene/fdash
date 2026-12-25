@@ -1,47 +1,28 @@
-import type { RootDto } from "@fdash-app/contracts";
 import { cn } from "@fdash-app/ui-kit";
 import {
   activeTab,
   currentPageIndex,
   findTab,
-  type ListingNarrowing,
   type Page,
   pages,
-  type TabLocation,
-  type TabState,
   type WorkspaceState,
 } from "@fdash-app/web-core";
 import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDropState } from "../../../features/drag/drop-zones.ts";
-import { useTouchGestures } from "../../../features/gestures/use-touch-gestures.ts";
+import { useFrameCover } from "../../../features/frames/frame-desk-context.ts";
 import type { PanelView } from "../../../features/panel/use-panel-view.ts";
 import type { ListGestureListener, ListOverlayProps } from "../../../modules/index.ts";
-import { type Formats, type ListEvents, TabPathBar } from "../../panel-parts.tsx";
+import { PAGE, type PagesModel, type PathRowProps } from "../../../tab-kinds/tab-content.ts";
+import { contentOf } from "../../../tab-kinds/tab-contents.ts";
 import { type DrawerFinger, Pager } from "./pager.tsx";
-import { NeighbourTab, PAGE, pageKey, ShownTab } from "./single-pages.tsx";
 
-export interface SingleWorkspaceProps {
+export interface SingleWorkspaceProps extends PagesModel, Omit<PathRowProps, "tab" | "panelName"> {
   readonly workspace: WorkspaceState;
   /** The listing of the shown tab (the active panel's active tab). */
   readonly view: PanelView;
-  readonly roots: readonly RootDto[];
-  readonly formats: Formats;
-  readonly collator: Intl.Collator;
-  /** How a tab's view is narrowed (type to filter), for the pages beside the shown one. */
-  readonly narrowing: (tab: TabState) => ListingNarrowing | null;
-  readonly focusToken: number;
-  readonly editToken: number;
-  readonly list: ListEvents;
-  readonly onNavigate: (location: TabLocation) => void;
-  readonly onSubmitPath: (text: string) => void;
-  readonly onPathDone: () => void;
   /** The pager came to rest on page `index` of `pages(workspace)`. */
   readonly onSnap: (index: number) => void;
-  /** Opens the path menu (a long-press on the path, or its ⋮ button, at `anchor`). */
-  readonly onPathMenu: (anchor?: HTMLElement) => void;
-  /** What feature modules show at the end of the shown tab's path row (the bookmark button). */
-  readonly pathRowEnd: ReactNode;
   /** A finger was held on a row of the shown list (reported through `list.onRowPress`). */
   readonly onLongPress: () => void;
   /** Feature modules that follow the gestures on the shown list (pull to refresh). */
@@ -52,11 +33,16 @@ export interface SingleWorkspaceProps {
   readonly canSwipe: (dragging: boolean) => boolean;
   /** A swipe to the right that pulls in the places drawer (on the first tab, or from the edge). */
   readonly drawer: DrawerFinger;
-  readonly viewportWidth: () => number;
+}
+
+function pageKey(page: Page | undefined): string {
+  if (page === undefined) return "none";
+  return page.kind === "tab" ? `tab-${page.tabId}` : page.kind;
 }
 
 /**
- * The workspace of the single layout (brief 11.2, 11.7): the shown tab's path bar, its tabs as
+ * The workspace of the single layout (brief 11.2, 11.7): the row its shown tab's kind
+ * draws above the pages (a folder's path bar), its tabs as
  * horizontally paged views with the phantom "New tab" page. The places drawer slides over it
  * (`PlacesDrawer`); a swipe here may pull it in. The header with the
  * tab strip (`PhoneTabs`), the jobs row, the status line and the action bar belong to `SingleLayout`.
@@ -65,14 +51,16 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
   const { t } = useTranslation();
   const { workspace } = props;
   const shown = activeTab(workspace);
+  const { PathRow } = contentOf(shown);
   const panelName = (panel: 0 | 1) => (panel === 0 ? t("panel.left") : t("panel.right"));
-  const [pathArea, setPathArea] = useState<HTMLElement | null>(null);
   // The shown list's scrolling element: a pull down counts only at its top, read when the finger
   // goes down (a tab shown after another was scrolled starts at its own top, W-2).
   const shownList = useRef<HTMLDivElement | null>(null);
   // A swipe pages only while no items are dragged.
   const { dragging } = useDropState();
-  useTouchGestures(pathArea, { viewportWidth: props.viewportWidth, onLongPress: () => props.onPathMenu() });
+  // A plugin's page lies beside the pager and cannot glide with it: its place shows the file meanwhile.
+  const [moving, setMoving] = useState(false);
+  useFrameCover(moving ? "hidden" : null);
 
   const all = pages(workspace);
   const current = currentPageIndex(workspace);
@@ -89,35 +77,33 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
     }
     const tab = findTab(workspace, page.tabId);
     if (tab === undefined) return null;
+    const { Page, Neighbour } = contentOf(tab);
+    const name = panelName(page.panel);
     return index === current ? (
-      <ShownTab
-        tab={tab}
-        panel={page.panel}
-        name={panelName(page.panel)}
-        view={props.view}
-        props={props}
-        listRef={shownList}
-      />
+      <Page tab={tab} panel={page.panel} name={name} view={props.view} model={props} scrollRef={shownList} />
     ) : (
-      <NeighbourTab tab={tab} name={panelName(page.panel)} props={props} />
+      <Neighbour tab={tab} name={name} model={props} />
     );
   };
 
   return (
     <div className="relative grid h-full min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)]">
-      <div ref={setPathArea} className="min-w-0">
-        <TabPathBar
+      {PathRow === null ? (
+        <div />
+      ) : (
+        <PathRow
           tab={shown}
+          panelName={panelName(workspace.activePanel)}
           roots={props.roots}
-          label={t("panel.path", { panel: panelName(workspace.activePanel) })}
           editToken={props.editToken}
           onNavigate={props.onNavigate}
           onSubmitPath={props.onSubmitPath}
           onPathDone={props.onPathDone}
-          onPathMenu={(anchor) => props.onPathMenu(anchor)}
-          end={props.pathRowEnd}
+          onPathMenu={props.onPathMenu}
+          pathRowEnd={props.pathRowEnd}
+          viewportWidth={props.viewportWidth}
         />
-      </div>
+      )}
       {/* What modules draw over the list slides over it; nothing moves when it shows (W-3). */}
       <div className="relative grid min-h-0 min-w-0 overflow-hidden">
         {props.listOverlay({ fetching: props.view.fetching })}
@@ -138,6 +124,7 @@ export function SingleWorkspace(props: SingleWorkspaceProps) {
             onEnd: props.listGesture.end,
           }}
           onSnap={props.onSnap}
+          onMoving={setMoving}
           drawer={props.drawer}
         />
       </div>

@@ -3,6 +3,7 @@ import {
   activeTab,
   baseNameRange,
   checkInlineRename,
+  folderData,
   type InlineRename,
   indexOfName,
   type PanelIndex,
@@ -96,7 +97,8 @@ export function useInlineRename(options: {
       follow.current = null;
       return;
     }
-    pending.cursorOnOld = tab.cursor !== null && sameSegment(tab.cursor, pending.from);
+    const cursor = folderData(tab)?.cursor ?? null;
+    pending.cursorOnOld = cursor !== null && sameSegment(cursor, pending.from);
   }, [views, store]);
 
   const { confirm } = files;

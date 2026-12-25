@@ -256,3 +256,78 @@ document.addEventListener("DOMContentLoaded", () => document.getElementById("tex
 post({ type: "ready", protocolVersion: 2 });
 `,
 );
+
+// An installed plugin with a page for a tab of its own (`<config>/plugins/e2e-board/1.0.0`, ADR-0038),
+// speaking the frame protocol by hand: it lists what it was opened with, says what a file call answers,
+// counts the Escapes it hears and saves a number as its state.
+const board = join(config, "plugins", "e2e-board", "1.0.0");
+mkdirSync(join(board, "ui"), { recursive: true });
+writeFileSync(
+  join(board, "manifest.json"),
+  JSON.stringify({
+    id: "e2e-board",
+    name: "E2E board",
+    version: "1.0.0",
+    sdk: "^0.6.0",
+    capabilities: { requires: ["frame.v2", "frame.tab"], uses: ["frame.state", "frame.drop"] },
+    permissions: { fs: "read", network: [] },
+    contributes: {
+      commands: [
+        {
+          id: "e2e-board.open",
+          title: "Open the board",
+          placements: ["contextMenu"],
+          page: "e2e-board.board",
+        },
+      ],
+      pages: [{ id: "e2e-board.board", title: "Board", page: "ui/index.html", mobile: true }],
+    },
+  }),
+);
+writeFileSync(
+  join(board, "ui", "index.html"),
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Board</title>
+<script src="page.js" defer></script></head><body><main tabindex="0" aria-label="Board">
+<h1>Board</h1><ul id="files" aria-label="Files"></ul><p id="start" role="status" aria-label="Start"></p>
+<p id="call" role="note"></p><button id="save">Save</button> <button id="read">Read</button>
+<output id="keys" aria-label="Escapes">0</output></main></body></html>
+`,
+);
+writeFileSync(
+  join(board, "ui", "page.js"),
+  `const post = (message) => parent.postMessage(message, "*");
+const at = (id) => document.getElementById(id);
+let token;
+let saved = 0;
+let first;
+const list = (files) => at("files").append(...files.map((file) => {
+  const item = document.createElement("li");
+  item.textContent = file.displayName;
+  return item;
+}));
+window.addEventListener("message", (event) => {
+  if (event.source !== parent || event.data?.type === undefined) return;
+  const message = event.data;
+  if (message.type === "init") {
+    ({ token } = message);
+    saved = message.state?.saved ?? 0;
+    first = message.files?.[0];
+    list(message.files ?? []);
+    at("start").textContent = message.slot + ", files " + (message.files === undefined ? "unknown" : message.files.length) + ", saved " + saved;
+  }
+  if (message.type === "files.dropped") list(message.files);
+  if (message.type === "rpc.error") at("call").textContent = message.error.code;
+  if (message.type === "rpc.result") at("call").textContent = "answered";
+});
+window.addEventListener("keydown", (event) => {
+  if (event.code === "Escape") at("keys").textContent = String(Number(at("keys").textContent) + 1);
+});
+at("save").addEventListener("click", () => {
+  saved += 1;
+  post({ type: "rpc.call", token, id: 1, method: "state.save", params: { state: { saved } } });
+});
+at("read").addEventListener("click", () =>
+  post({ type: "rpc.call", token, id: 2, method: "file.url", params: { path: first.path } }));
+post({ type: "ready", protocolVersion: 2 });
+`,
+);

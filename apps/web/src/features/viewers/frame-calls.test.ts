@@ -13,12 +13,47 @@ function calls(fileHints: CoreClient["fileHints"]) {
     client,
     pluginId: "image-viewer",
     file: () => PATH,
-    runOnFile: () => undefined,
-    openFolder: () => undefined,
+    shell: { runOnFile: () => null, openFolder: () => null },
     showMessage: () => undefined,
     showing: () => undefined,
+    saveState: () => undefined,
   });
 }
+
+describe("frameCalls in a window of its own", () => {
+  it("refuses what needs the shell, with a message for the user", async () => {
+    const refused = frameCalls({
+      client: {} as CoreClient,
+      pluginId: "text-viewer",
+      file: () => PATH,
+      shell: { refusal: "Attach the tab back" },
+      showMessage: () => undefined,
+      showing: () => undefined,
+      saveState: () => undefined,
+    });
+    const refusal = { ok: false, error: { code: "UNSUPPORTED", message: "Attach the tab back" } };
+    expect(await refused.invokeCommand("text-viewer.count")).toEqual(refusal);
+    expect(await refused.openPath(PATH)).toEqual(refusal);
+    expect(await refused.showMessage("info", "Still here")).toEqual({ ok: true, value: null });
+  });
+});
+
+describe("frameCalls the shell could not do", () => {
+  it("are refused with the shell's reason", async () => {
+    const error = { code: "CONFLICT", message: "Full" } as const;
+    const full = frameCalls({
+      client: {} as CoreClient,
+      pluginId: "organizer",
+      file: () => undefined,
+      shell: { runOnFile: () => error, openFolder: () => error },
+      showMessage: () => undefined,
+      showing: () => undefined,
+      saveState: () => undefined,
+    });
+    expect(await full.openPath(PATH)).toEqual({ ok: false, error });
+    expect(await full.invokeCommand("organizer.open")).toEqual({ ok: false, error });
+  });
+});
 
 describe("frameCalls rendition (ADR-0034, viewer use)", () => {
   it("asks the core's hints for one file at the page's size and answers its rendition URL", async () => {

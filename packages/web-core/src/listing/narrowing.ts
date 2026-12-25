@@ -8,7 +8,8 @@
  * unmarked when the narrowing ends; marked rows still shown stay marked. The cursor stays on its
  * row while it is shown, else it goes to the first shown row.
  */
-import type { EntryNameDto, TabState } from "../workspace/workspace-state.ts";
+import type { FolderData } from "../tab-kinds/folder/index.ts";
+import type { EntryNameDto } from "../workspace/workspace-state.ts";
 import { cursorIndex, indexOfName, isParentRow, nameKey, type Row } from "./listing-view.ts";
 
 export interface ListingNarrowing {
@@ -32,9 +33,9 @@ export interface NarrowingChange {
 }
 
 /** The marks and the cursor of `tab` after its view was narrowed to `shown` (a complete view). */
-export function narrowingChange(tab: TabState, shown: readonly Row[]): NarrowingChange {
+export function narrowingChange(folder: FolderData, shown: readonly Row[]): NarrowingChange {
   const kept = new Set(shown.map((row) => nameKey(row.name)));
-  const unmark = tab.selection.filter((name) => !kept.has(nameKey(name)));
-  const stays = tab.cursor === null || indexOfName(shown, tab.cursor) !== -1;
+  const unmark = folder.selection.filter((name) => !kept.has(nameKey(name)));
+  const stays = folder.cursor === null || indexOfName(shown, folder.cursor) !== -1;
   return { unmark, cursor: stays ? undefined : shown[cursorIndex(shown, null)]?.name };
 }

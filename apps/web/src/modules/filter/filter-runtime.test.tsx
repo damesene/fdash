@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
+
 import { activeTab, type InputMode, type PanelIndex, type Row, withParentRow } from "@fdash-app/web-core";
+import { addKindWithoutListing, folderIn, tabWithoutListing } from "@fdash-app/web-core/testing";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RunExtra } from "../../features/shell/use-shell-context.ts";
@@ -50,6 +52,20 @@ describe("the filter in the shell", () => {
     expect(runtime.narrowing(activeTab(store.getState()))).toBe(narrowing);
   });
 
+  it("takes no typing in a tab that lists nothing", () => {
+    const removeKind = addKindWithoutListing();
+    try {
+      const [left, right] = new WorkspaceStore().getState().panels;
+      const page = { ...left, tabs: [tabWithoutListing("page", docs)], activeTabId: "page" };
+      const store = new WorkspaceStore({ panels: [page, right], activePanel: 0, detached: [] });
+      const runtime = new FilterRuntime(testModuleHost(store));
+      expect(runtime.type("m")).toBe(false);
+      expect(runtime.getSnapshot().filters).toEqual({});
+    } finally {
+      removeKind();
+    }
+  });
+
   it("ends when the tab shows another folder, also after going back to the old one", () => {
     const { runtime, store, tabId } = setup();
     runtime.type("x");
@@ -79,7 +95,7 @@ describe("the filter in the shell", () => {
     expect(store.getState().activePanel).toBe(0);
     expect(focused).toEqual([0]);
     expect(runs).toEqual([{ commandId: "entry.open" }]);
-    expect(activeTab(store.getState()).cursor).toBe("b.txt");
+    expect(folderIn(activeTab(store.getState())).cursor).toBe("b.txt");
   });
 
   it("does nothing on Enter while nothing matches, and only goes to the list on a phone", () => {
@@ -107,7 +123,7 @@ describe("the filter in the shell", () => {
 
   it("takes the cursor off the parent row once a query is typed, in the list or in the input", () => {
     const { runtime, store, tabId } = setup();
-    const cursor = () => activeTab(store.getState()).cursor;
+    const cursor = () => folderIn(activeTab(store.getState())).cursor;
     store.dispatch({ type: "setCursor", name: ".." });
     runtime.open(tabId);
     expect(cursor()).toBe("..");
@@ -137,6 +153,8 @@ describe("the filter in the shell", () => {
     const input = screen.getByRole("searchbox", { name: "Filter names" });
     expect(input).toHaveProperty("value", "re");
     expect(input.ownerDocument.activeElement).toBe(input);
+    // Served once: drawn again (its tab was left for a viewer), it leaves the focus where it is.
+    expect(runtime.getSnapshot().focus).toBeNull();
     fireEvent.change(input, { target: { value: "rea" } });
     expect(runtime.getSnapshot().filters[tabId]?.query).toBe("rea");
     fireEvent.keyDown(input, { key: "ArrowDown" });

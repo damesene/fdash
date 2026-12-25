@@ -1,78 +1,43 @@
 /**
- * Transitions of the workspace model (brief 11.2): every change of panels, tabs, history, cursor,
- * selection and view options is a `WorkspaceAction` applied by the pure `workspaceReducer`.
+ * Transitions of the workspace model (brief 11.2): every change of panels and tabs is a
+ * `WorkspaceAction` applied by the pure `workspaceReducer`. What a tab shows is its kind's: changes of
+ * a folder go to `reduceFolder`.
  */
-
-import { isParentName } from "../listing/parent-row-name.ts";
-import { leaveMounts } from "./mounts.ts";
+import { type FolderAction, reduceFolder, withFolder } from "../tab-kinds/folder/index.ts";
+import { openerOf } from "../tab-kinds/tab-questions.ts";
+import { attachAll, attachTab, closeDetached, findDetached, updateDetached } from "./tab-detach.ts";
 import { copyTab, moveTab } from "./tab-move.ts";
 import { replaceTabs, restoreTabs } from "./tab-replace.ts";
-import { trailAfter } from "./trail.ts";
 import {
   canOpenTab,
   createTab,
-  type EntryNameDto,
+  findTab,
+  folderData,
   type PanelIndex,
   type PanelState,
   panelOf,
+  type ReplacementTab,
   replacedPanel,
-  type SelectMode,
-  type SortSpec,
-  sameLocation,
-  sameName,
-  type TabLocation,
+  successorIn,
   type TabState,
   type WorkspaceAction,
   type WorkspaceState,
 } from "./workspace-state.ts";
 
-/** History entries kept per direction; older ones are dropped. */
-export const HISTORY_LIMIT = 100;
-
 /**
  * Applies an action. Invariants kept for every reachable state: each panel has at least one tab
  * and at most `MAX_TABS_PER_PANEL` ({@link canOpenTab}), `activeTabId` names a tab of its panel, tab ids are unique across the workspace, a selection has
- * no duplicates and each history direction holds at most {@link HISTORY_LIMIT} entries. An action
+ * no duplicates and each history direction holds at most `HISTORY_LIMIT` entries. An action
  * that would break one (closing the last or a locked tab, a duplicate id, an unknown tab) leaves the
  * state unchanged, and a no-op returns the same object.
  */
 export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
-  return withTrails(state, reduce(state, action));
-}
-
-/**
- * Every tab whose folder changed (navigation, Back, Forward, a restore) updates its breadcrumb
- * trail here, in one place, whatever action moved it.
- */
-function withTrails(before: WorkspaceState, after: WorkspaceState): WorkspaceState {
-  if (after === before) return after;
-  const previous = new Map(before.panels.flatMap((panel) => panel.tabs).map((tab) => [tab.id, tab]));
-  const follow = (panel: PanelState): PanelState => {
-    let changed = false;
-    const tabs = panel.tabs.map((tab) => {
-      const old = previous.get(tab.id);
-      if (old === undefined || old === tab || sameLocation(old.location, tab.location)) return tab;
-      // The action set the trail itself (`navigate` with `freshTrail`).
-      if (tab.trail !== old.trail) return tab;
-      changed = true;
-      return { ...tab, trail: trailAfter(old.trail, tab.location) };
-    });
-    return changed ? { ...panel, tabs } : panel;
-  };
-  const panels: [PanelState, PanelState] = [follow(after.panels[0]), follow(after.panels[1])];
-  return panels[0] === after.panels[0] && panels[1] === after.panels[1] ? after : { ...after, panels };
-}
-
-function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
   switch (action.type) {
     case "focusPanel":
       return state.activePanel === action.panel ? state : { ...state, activePanel: action.panel };
     case "openTab": {
       if (panelOf(state, action.id) !== undefined || !canOpenTab(state, action.panel)) return state;
-      const tab = {
-        ...createTab(action.id, action.location, action.defaults),
-        cursor: action.cursor ?? null,
-      };
+      const tab = createTab(action.id, action.location, action.defaults, action.cursor);
       if (action.background === true) {
         return updatePanel(state, action.panel, (panel) => ({ ...panel, tabs: [...panel.tabs, tab] }));
       }
@@ -82,20 +47,41 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
         activeTabId: tab.id,
       }));
     }
-    case "closeTab": {
-      const panelIndex = panelOf(state, action.tabId);
-      if (panelIndex === undefined) return state;
-      return updatePanel(state, panelIndex, (panel) => {
-        const index = panel.tabs.findIndex((tab) => tab.id === action.tabId);
-        if (panel.tabs[index]?.locked === true) return panel;
-        if (panel.tabs.length <= 1) return replacedPanel(state, panel, action.replacement) ?? panel;
-        const tabs = panel.tabs.filter((tab) => tab.id !== action.tabId);
-        if (panel.activeTabId !== action.tabId) return { ...panel, tabs };
-        // The neighbour to the right takes over, or the one to the left at the end.
-        const next = tabs[Math.min(index, tabs.length - 1)];
-        return next === undefined ? panel : { ...panel, tabs, activeTabId: next.id };
+    case "addTab": {
+      const { panel, index } = action.slot;
+      if (panelOf(state, action.id) !== undefined || !canOpenTab(state, panel)) return state;
+      const tab: TabState = { id: action.id, ...action.kind, locked: false };
+      return updatePanel({ ...state, activePanel: panel }, panel, (current) => {
+        const tabs = [...current.tabs.slice(0, index), tab, ...current.tabs.slice(index)];
+        return { ...current, tabs, activeTabId: tab.id };
       });
     }
+    case "setTabKind": {
+      const panelIndex = panelOf(state, action.tabId);
+      if (panelIndex === undefined) return state;
+      return updatePanel(state, panelIndex, (panel) =>
+        updateTab(panel, action.tabId, (tab) => ({ ...tab, ...action.kind })),
+      );
+    }
+    case "closeTab":
+      return findTab(state, action.tabId)?.locked === true ? state : takeTab(state, action);
+    case "detachTab": {
+      const panel = panelOf(state, action.tabId);
+      const tab = findTab(state, action.tabId);
+      if (panel === undefined || tab === undefined || findDetached(state, action.windowId)) return state;
+      const left = takeTab(state, action);
+      if (left === state) return state;
+      const slot = { panel, index: state.panels[panel].tabs.indexOf(tab) };
+      return { ...left, detached: [...state.detached, { windowId: action.windowId, tab, slot }] };
+    }
+    case "setDetachedKind":
+      return updateDetached(state, action);
+    case "attachTab":
+      return attachTab(state, action);
+    case "closeDetached":
+      return closeDetached(state, action);
+    case "attachAll":
+      return attachAll(state);
     case "closeOtherTabs": {
       const panelIndex = panelOf(state, action.tabId);
       if (panelIndex === undefined) return state;
@@ -135,111 +121,6 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
         panel.activeTabId === action.tabId ? panel : { ...panel, activeTabId: action.tabId },
       );
     }
-    case "navigate":
-      return updateActiveTab(state, (tab) => {
-        if (tab.locked || sameLocation(tab.location, action.location)) return tab;
-        return {
-          ...tab,
-          location: action.location,
-          history: { back: pushLimited(tab.history.back, tab.location), forward: [] },
-          selection: [],
-          cursor: action.cursor ?? null,
-          ...(action.freshTrail === true ? { trail: action.location } : {}),
-        };
-      });
-    case "back":
-      return updateActiveTab(state, (tab) => {
-        const previous = tab.history.back.at(-1);
-        if (tab.locked || previous === undefined) return tab;
-        return {
-          ...tab,
-          location: previous,
-          history: {
-            back: tab.history.back.slice(0, -1),
-            forward: pushLimited(tab.history.forward, tab.location),
-          },
-          selection: [],
-          cursor: lastSegment(tab.location, previous),
-        };
-      });
-    case "forward":
-      return updateActiveTab(state, (tab) => {
-        const next = tab.history.forward.at(-1);
-        if (tab.locked || next === undefined) return tab;
-        return {
-          ...tab,
-          location: next,
-          history: {
-            back: pushLimited(tab.history.back, tab.location),
-            forward: tab.history.forward.slice(0, -1),
-          },
-          selection: [],
-          cursor: null,
-        };
-      });
-    case "setCursor": {
-      const move = (tab: TabState): TabState =>
-        tab.cursor === action.name ||
-        (tab.cursor !== null && action.name !== null && sameName(tab.cursor, action.name))
-          ? tab
-          : { ...tab, cursor: action.name };
-      const { tabId } = action;
-      if (tabId === undefined) return updateActiveTab(state, move);
-      const panelIndex = panelOf(state, tabId);
-      if (panelIndex === undefined) return state;
-      return updatePanel(state, panelIndex, (panel) => updateTab(panel, tabId, move));
-    }
-    case "select": {
-      const select = (tab: TabState): TabState => {
-        const selection = applySelection(tab.selection, action.names, action.mode);
-        return sameNames(selection, tab.selection) ? tab : { ...tab, selection };
-      };
-      const { tabId } = action;
-      if (tabId === undefined) return updateActiveTab(state, select);
-      const panelIndex = panelOf(state, tabId);
-      if (panelIndex === undefined) return state;
-      return updatePanel(state, panelIndex, (panel) => updateTab(panel, tabId, select));
-    }
-    case "retainSelection":
-      return updateActiveTab(state, (tab) => {
-        const selection = tab.selection.filter((name) =>
-          action.existing.some((other) => sameName(name, other)),
-        );
-        return selection.length === tab.selection.length ? tab : { ...tab, selection };
-      });
-    case "setSort":
-      return updateActiveTab(state, (tab) =>
-        tab.sort.key === action.sort.key && tab.sort.dir === action.sort.dir
-          ? tab
-          : { ...tab, sort: action.sort },
-      );
-    case "setViewMode":
-      return updateActiveTab(state, (tab) =>
-        tab.viewMode === action.viewMode ? tab : { ...tab, viewMode: action.viewMode },
-      );
-    case "setShowHidden":
-      return updateActiveTab(state, (tab) =>
-        tab.showHidden === action.showHidden ? tab : { ...tab, showHidden: action.showHidden },
-      );
-    case "applyTabDefaults": {
-      const { previous, next } = action;
-      const sameSort = (x: SortSpec, y: SortSpec) => x.key === y.key && x.dir === y.dir;
-      const apply = (tab: TabState): TabState => {
-        const sort = sameSort(tab.sort, previous.sort) ? next.sort : tab.sort;
-        const viewMode = tab.viewMode === previous.viewMode ? next.viewMode : tab.viewMode;
-        const showHidden = tab.showHidden === previous.showHidden ? next.showHidden : tab.showHidden;
-        return sameSort(sort, tab.sort) && viewMode === tab.viewMode && showHidden === tab.showHidden
-          ? tab
-          : { ...tab, sort, viewMode, showHidden };
-      };
-      const update = (panel: PanelState): PanelState => {
-        const tabs = panel.tabs.map(apply);
-        return tabs.every((tab, index) => tab === panel.tabs[index]) ? panel : { ...panel, tabs };
-      };
-      const [left, right] = state.panels;
-      const panels = [update(left), update(right)] as const;
-      return panels[0] === left && panels[1] === right ? state : { ...state, panels };
-    }
     case "setLocked": {
       const panelIndex = panelOf(state, action.tabId);
       if (panelIndex === undefined) return state;
@@ -249,8 +130,6 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
         ),
       );
     }
-    case "leaveMounts":
-      return leaveMounts(state, action.roots);
     case "swapPanels":
       // Panels keep their ids and positions; their contents change places, and focus stays on the
       // same side.
@@ -260,53 +139,65 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
           { ...state.panels[1], id: state.panels[0].id },
           { ...state.panels[0], id: state.panels[1].id },
         ],
+        detached: state.detached.map((entry) => ({
+          ...entry,
+          slot: { ...entry.slot, panel: entry.slot.panel === 0 ? 1 : 0 },
+        })),
       };
+    case "navigate":
+    case "back":
+    case "forward":
+    case "setCursor":
+    case "select":
+    case "retainSelection":
+    case "setSort":
+    case "setViewMode":
+    case "setShowHidden":
+    case "applyTabDefaults":
+    case "leaveMounts":
+      return reduceFolders(state, action);
   }
 }
 
 /**
- * A selection after a `select` action. The parent row (`..`) is never marked, whichever way it was
- * reached (a key, a click, a paint, Select all): this is the one place that keeps it out.
+ * Takes a tab out of its panel. When it was the one shown, the tab it was opened from takes over, also one in the
+ * other panel if the user was here; else a neighbour does.
  */
-function applySelection(
-  current: readonly EntryNameDto[],
-  requested: readonly EntryNameDto[],
-  mode: SelectMode,
-): readonly EntryNameDto[] {
-  const names = requested.filter((name) => !isParentName(name));
-  const has = (list: readonly EntryNameDto[], name: EntryNameDto) =>
-    list.some((other) => sameName(other, name));
-  if (mode === "remove") return current.filter((name) => !has(names, name));
-  const result: EntryNameDto[] = mode === "replace" ? [] : [...current];
-  for (const name of names) {
-    const index = result.findIndex((other) => sameName(other, name));
-    if (index === -1) result.push(name);
-    else if (mode === "toggle") result.splice(index, 1);
-  }
-  return result;
+function takeTab(
+  state: WorkspaceState,
+  action: { readonly tabId: string; readonly replacement?: ReplacementTab },
+): WorkspaceState {
+  const panelIndex = panelOf(state, action.tabId);
+  if (panelIndex === undefined) return state;
+  const before = state.panels[panelIndex];
+  const index = before.tabs.findIndex((tab) => tab.id === action.tabId);
+  const gone = before.tabs[index];
+  if (gone === undefined) return state;
+  const closed = updatePanel(state, panelIndex, (panel) => {
+    if (panel.tabs.length <= 1) return replacedPanel(state, panel, action.replacement) ?? panel;
+    const tabs = panel.tabs.filter((tab) => tab !== gone);
+    if (panel.activeTabId !== gone.id) return { ...panel, tabs };
+    const next = successorIn(tabs, index, gone);
+    return next === undefined ? panel : { ...panel, tabs, activeTabId: next.id };
+  });
+  if (closed === state || state.activePanel !== panelIndex || before.activeTabId !== gone.id) return closed;
+  const opener = openerOf(gone);
+  return opener === null ? closed : workspaceReducer(closed, { type: "activateTab", tabId: opener });
 }
 
-function sameNames(a: readonly EntryNameDto[], b: readonly EntryNameDto[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((name, index) => {
-      const other = b[index];
-      return other !== undefined && sameName(name, other);
-    })
-  );
-}
-
-function pushLimited(list: readonly TabLocation[], location: TabLocation): readonly TabLocation[] {
-  const next = [...list, location];
-  return next.length > HISTORY_LIMIT ? next.slice(next.length - HISTORY_LIMIT) : next;
-}
-
-/** Going back to a parent places the cursor on the folder just left. */
-function lastSegment(from: TabLocation, to: TabLocation): EntryNameDto | null {
-  if (from === null || to === null || from.rootId !== to.rootId) return null;
-  if (from.segments.length !== to.segments.length + 1) return null;
-  const parent = { ...from, segments: from.segments.slice(0, -1) };
-  return sameLocation(parent, to) ? (from.segments.at(-1) ?? null) : null;
+/** A folder action on the tabs it acts on: every tab, the one it names, or the active one. */
+function reduceFolders(state: WorkspaceState, action: FolderAction): WorkspaceState {
+  const update = (tab: TabState): TabState => {
+    const folder = folderData(tab);
+    if (folder === undefined) return tab;
+    const data = reduceFolder(folder, action, tab.locked);
+    return data === folder ? tab : { ...tab, ...withFolder(data) };
+  };
+  if (action.type === "applyTabDefaults" || action.type === "leaveMounts") return updateTabs(state, update);
+  const named = "tabId" in action ? action.tabId : undefined;
+  const panelIndex = named === undefined ? state.activePanel : panelOf(state, named);
+  if (panelIndex === undefined) return state;
+  return updatePanel(state, panelIndex, (panel) => updateTab(panel, named ?? panel.activeTabId, update));
 }
 
 function updatePanel(
@@ -330,6 +221,10 @@ function updateTab(panel: PanelState, tabId: string, update: (tab: TabState) => 
     : { ...panel, tabs: panel.tabs.map((candidate) => (candidate === tab ? next : candidate)) };
 }
 
-function updateActiveTab(state: WorkspaceState, update: (tab: TabState) => TabState): WorkspaceState {
-  return updatePanel(state, state.activePanel, (panel) => updateTab(panel, panel.activeTabId, update));
+function updateTabs(state: WorkspaceState, update: (tab: TabState) => TabState): WorkspaceState {
+  const all = (panel: PanelState): PanelState => {
+    const tabs = panel.tabs.map(update);
+    return tabs.every((tab, index) => tab === panel.tabs[index]) ? panel : { ...panel, tabs };
+  };
+  return updatePanel(updatePanel(state, 0, all), 1, all);
 }

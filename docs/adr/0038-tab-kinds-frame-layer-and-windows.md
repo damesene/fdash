@@ -1,6 +1,6 @@
 # ADR-0038: Tab kinds, a frame layer and detachable windows
 
-- **Status:** Proposed
+- **Status:** Accepted (the owner's go of 2026-12-24), with the amendment of 2026-12-25
 - **Date:** 2026-12-22
 
 ## Context
@@ -44,11 +44,11 @@ registered in one web-core registry (`TAB_KINDS`), each declaring:
   frame layer's limits).
 
 Code reads a tab's folder only through `folderOf(tab)` (done 2026-12-23, m6-change-amplification
-B4, enforced by `tab-folder.test.ts`), so the move to kinds changes `folderOf`, not its callers.
+B4, enforced by `tab-kinds.test.ts`), so the move to kinds changes `folderOf`, not its callers.
 Commands that only make sense for a folder say so with a when clause on `tab.kind` (ADR-0025),
 not with checks in their code. `folder` is migrated first with no change in behaviour, then
-`viewer` is added. A plugin page kind later uses a new frame slot `tab` next to `viewer` and
-`sidePanel`.
+`viewer` is added. A plugin page kind later uses a new frame slot `tab` next to `viewer` (the unused
+`sidePanel` is removed).
 
 ### 2. Plain data and view state
 
@@ -187,3 +187,39 @@ Each concern lives in one place, and checks keep it there, each proven to fail o
 - Order of work after v0.9.0: tab kind registry with `folder` (no behaviour change), frame layer
   and keeper, `viewer` kind with view state and the warm page setting, then the plugin page kind
   with file hand-over and drops (Shelve its first user), then `WindowHost` and detaching.
+
+## Amendment 2026-12-25: what reading the code changed
+
+The plan of the work is `docs/progress/viewer-tabs-plan.md`. Where this amendment and the text above differ, the
+amendment holds.
+
+1. **The warm page is a fresh page.** A page takes one `init` (the SDK ignores a second one), fdash cannot clear a page,
+   and a page reads settings and language only when it starts. So nothing is handed to a used page. When the last viewer
+   tab of a viewer page closes, the keeper loads that page again, hidden; it says `ready` and waits for its first `init`,
+   which the next opened file gives it. No plugin has to support this, and nothing of the last file is left in it. While
+   a viewer of the page is still open, no warm page is prepared, as the owner decided.
+2. **`FrameHost` gets its file when it starts the page**, not when it is made.
+3. **The rectangle of a frame** is not tracked by a `ResizeObserver` alone, which does not see a box that only moves. The
+   slot reports it again when the window or the layout changes. On the phone a frame is hidden while the pager moves.
+   Frames take no pointer events while something is dragged or a menu is open.
+4. **When clauses do not name kinds.** Context keys are plain names, and commands that list kinds are what the registry
+   avoids. The key is `hasListing`: the active tab lists entries. It is true when the tab has a folder's data, and is no
+   flag in `parts`, which could then disagree with the data. The other `parts` come with the first kind that needs them.
+   `bookmarks` is not a part: it is a feature module at the end of the path row.
+5. **A kind also says** which folder a tab belongs to, which archives it needs open and which keys mean something else
+   while its tab is active.
+6. **Stored data may be less than the live data**: the folder kind's codec leaves out history and selection, as before.
+7. **The fields of a tab** are named `kindId` and `kindData`, not `kind` and `data`. The names are used for nothing else, so
+   a check finds every read outside `tab-kinds/`. The stored form keeps `kind` and `data`.
+8. **To belong to a folder is not to list it.** `folderOf(tab)` answers the first: the address, a new tab and "copy path"
+   use it. Everything that acts on a folder the user sees asks `listedFolder(tab)`, which is empty for a viewer.
+9. **Order of work.** The viewer over the whole window stops being a modal dialog before the frame layer comes, since a
+   modal dialog makes everything outside it unreachable. The view state comes after the viewer kind.
+10. **Live moves between Electron windows are open.** The spike moved a `WebContentsView`, but plugin pages in the app are
+    iframes, which cannot become views without a reload, and a view lies above everything the window's page draws.
+    Detaching is first built with a reload and the restored view state. A spike on Windows and the owner decide about
+    live moves after that; the owner's requirement of a move without a reload stands until then.
+11. **There is no warm page.** Measured with a prototype, it shows a pdf or an image 5 to 6 ms earlier and a text 6 to 8 ms
+    later (step 7 of the plan has the numbers), which is not worth the setting and the states it adds. Point 1 and what
+    section 3 says of warm pages stay as the design, should slow devices show a need. The owner had asked for the setting
+    (2026-12-22), so they are told of the numbers.

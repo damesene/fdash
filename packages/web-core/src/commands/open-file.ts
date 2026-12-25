@@ -11,6 +11,6 @@ export async function openFile(context: BrowseContext, row: Row): Promise<void> 
   if (await context.mountFile(row.path)) return;
   const { viewers } = context;
   if (viewers === undefined) return;
-  if (viewers.count(row) > 0) viewers.view(viewedFile(row));
+  if (viewers.count(viewedFile(row)) > 0) viewers.view(viewedFile(row));
   else viewers.chooseViewer(viewedFile(row));
 }

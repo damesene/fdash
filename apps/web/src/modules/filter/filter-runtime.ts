@@ -9,6 +9,7 @@ import {
   filterEnter,
   filterNarrowing,
   findTab,
+  folderData,
   folderOf,
   type ListingNarrowing,
   NO_FILTERS,
@@ -81,9 +82,10 @@ export class FilterRuntime implements ModuleInstance, FilterInputSource {
     return this.#narrowings.get(filter.query) ?? null;
   };
 
-  /** A character typed in a file list goes to the active tab's filter, whose input takes the focus. */
+  /** A character typed in a file list (in no other tab) goes to the active tab's filter, whose input takes the focus. */
   readonly type = (text: string): boolean => {
     const tab = activeTab(this.#host.store.getState());
+    if (folderData(tab) === undefined) return false;
     this.#queryTo(tab, typeInFilter(this.#snapshot.filters, tab, text), tab.id);
     return true;
   };
@@ -99,6 +101,8 @@ export class FilterRuntime implements ModuleInstance, FilterInputSource {
     if (panel !== undefined) this.#host.focusList(panel);
   }
 
+  readonly focusTaken = (): void => this.#update(this.#snapshot.filters, null);
+
   /** The input's text changed. */
   readonly setQuery = (tabId: string, query: string): void => {
     const tab = findTab(this.#host.store.getState(), tabId);
@@ -110,8 +114,9 @@ export class FilterRuntime implements ModuleInstance, FilterInputSource {
     const state = this.#host.store.getState();
     const tab = findTab(state, tabId);
     const panel = panelOf(state, tabId);
-    if (tab === undefined || panel === undefined) return;
-    const row = cursorRow(this.#host.rowsOf(panel), tab.cursor);
+    const folder = tab === undefined ? undefined : folderData(tab);
+    if (folder === undefined || panel === undefined) return;
+    const row = cursorRow(this.#host.rowsOf(panel), folder.cursor);
     const does = filterEnter(this.#host.input(), row, this.#snapshot.filters[tabId]?.query ?? "");
     if (does === "nothing") return;
     this.#toList(panel);
@@ -141,7 +146,8 @@ export class FilterRuntime implements ModuleInstance, FilterInputSource {
   /** New filters after the query of `tab` changed; an unset cursor is on the first entry shown. */
   #queryTo(tab: TabState, filters: FilterState, focusTabId: string | undefined): void {
     this.#update(filters, focusTabId);
-    if (queryLeavesParentRow(tab, filters[tab.id]?.query ?? "")) {
+    const folder = folderData(tab);
+    if (folder !== undefined && queryLeavesParentRow(folder, filters[tab.id]?.query ?? "")) {
       this.#host.store.dispatch({ type: "setCursor", name: null, tabId: tab.id });
     }
   }

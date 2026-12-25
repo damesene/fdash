@@ -1,12 +1,13 @@
 import type { VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { Row } from "../listing/listing-view.ts";
+import { folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   activeTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
-  type TabState,
+  type FolderData,
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
 import { canStartDrag, dragPayload, scrollsAtEdges } from "./drag-drop.ts";
@@ -38,7 +39,7 @@ function workspace(selection: readonly string[] = []): WorkspaceState {
   });
   return workspaceReducer(state, { type: "focusPanel", panel: 0 });
 }
-const left = (selection: readonly string[] = []): TabState => activeTab(workspace(selection), 0);
+const left = (selection: readonly string[] = []): FolderData => folderIn(activeTab(workspace(selection), 0));
 
 describe("canStartDrag", () => {
   it("never starts from a press outside every row", () => {
@@ -55,7 +56,7 @@ describe("canStartDrag", () => {
   });
 
   it("never drags from the roots overview", () => {
-    const roots = activeTab(createWorkspace({ panels: ["l", "r"], tabs: ["a", "b"] }));
+    const roots = folderIn(activeTab(createWorkspace({ panels: ["l", "r"], tabs: ["a", "b"] })));
     expect(canStartDrag(roots, [{ ...row("work"), kind: "root" }], 0, "mouse")).toBe(false);
   });
 });
@@ -65,8 +66,8 @@ describe("dragPayload", () => {
     expect(dragPayload(left(["c.txt", "a.txt"]), rows, 2)).toEqual({
       from: src,
       items: [
-        { path: rows[0]?.path, displayName: "a.txt" },
-        { path: rows[2]?.path, displayName: "c.txt" },
+        { path: rows[0]?.path, displayName: "a.txt", kind: "file" },
+        { path: rows[2]?.path, displayName: "c.txt", kind: "file" },
       ],
       single: null,
     });
@@ -75,7 +76,7 @@ describe("dragPayload", () => {
   it("carries only the pressed row when it is outside the selection", () => {
     expect(dragPayload(left(["a.txt"]), rows, 1)).toEqual({
       from: src,
-      items: [{ path: rows[1]?.path, displayName: "b.txt" }],
+      items: [{ path: rows[1]?.path, displayName: "b.txt", kind: "file" }],
       single: "b.txt",
     });
   });

@@ -3,7 +3,8 @@
  * tested without React). The app turns their results into workspace actions.
  */
 
-import { folderOf, type TabState, type WorkspaceAction } from "../workspace/workspace-state.ts";
+import type { FolderData } from "../tab-kinds/folder/index.ts";
+import type { WorkspaceAction } from "../workspace/workspace-state.ts";
 import { cursorRow, type Row, rangeNames } from "./listing-view.ts";
 
 /**
@@ -12,7 +13,7 @@ import { cursorRow, type Row, rangeNames } from "./listing-view.ts";
  * roots overview has no selection.
  */
 export function clickRow(
-  tab: TabState,
+  folder: FolderData,
   rows: readonly Row[],
   index: number,
   modifiers: { readonly toggle: boolean; readonly range: boolean },
@@ -20,9 +21,9 @@ export function clickRow(
   const row = rows[index];
   if (row === undefined) return [];
   const cursor: WorkspaceAction = { type: "setCursor", name: row.name };
-  if (folderOf(tab) === null) return [cursor];
+  if (folder.location === null) return [cursor];
   if (modifiers.range) {
-    const anchor = cursorRow(rows, tab.cursor)?.name ?? row.name;
+    const anchor = cursorRow(rows, folder.cursor)?.name ?? row.name;
     return [{ type: "select", names: rangeNames(rows, anchor, row.name), mode: "replace" }, cursor];
   }
   return [{ type: "select", names: [row.name], mode: modifiers.toggle ? "toggle" : "replace" }, cursor];

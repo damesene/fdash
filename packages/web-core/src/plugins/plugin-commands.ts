@@ -1,20 +1,26 @@
 import {
+  type ErrorBody,
   evaluateWhen,
   type InvokePluginCommandRequestDto,
   type PluginDto,
   parseWhen,
+  type VfsPathDto,
   type WhenExpression,
   type WhenResult,
 } from "@fdash-app/contracts";
 import type { CommandGroup } from "../commands/command-group.ts";
 import type { CommandVariant } from "../commands/command-look.ts";
 import type { Command } from "../commands/command-registry.ts";
-import { actionItems } from "../commands/file-commands.ts";
+import { type ActionItem, actionItems } from "../commands/file-commands.ts";
 import { isPluginCommandId, pluginCommandId } from "../commands/plugin-command-id.ts";
 import { type WhenContextSource, whenLookup } from "../commands/when-context.ts";
+import { DEFAULT_INPUT } from "../layout/layout-policy.ts";
 import type { PluginCommandGroups } from "../modules/core-module.ts";
 import { ENABLED_MODULES } from "../modules/registry.ts";
-import { activeTab, folderOf } from "../workspace/workspace-state.ts";
+import { type OpenPageContext, openPage } from "../tab-kinds/index.ts";
+import { activeTab, folderOf, listedFolder } from "../workspace/workspace-state.ts";
+import { PANEL_FULL } from "./frame-calls.ts";
+import { fitsInput } from "./viewers.ts";
 
 /**
  * A plugin command to run: which plugin, which of its commands, and what it applies to (the request
@@ -45,6 +51,8 @@ export interface PluginCommand extends Command<PluginCommandContext> {
  * refuses such a plugin). They act on the selection, else the cursor row, like the file commands.
  * Menus list a plugin command only while it is enabled (`menuCommandIds`), in its group's submenu
  * when a module puts it in one (`groupers`, the modules' `pluginCommandGroups`; the first wins).
+ * A command that names a page opens it in a tab with what it acts on (ADR-0038), without the core, and
+ * is disabled where the page does not support the input.
  */
 export function pluginCommands(
   plugins: readonly PluginDto[],
@@ -58,6 +66,7 @@ export function pluginCommands(
     plugin.commands.map((command): PluginCommand => {
       const when = command.when === undefined ? null : parseWhen(command.when);
       const group = groupOf(command.id);
+      const page = plugin.pages?.find((each) => each.id === command.page);
       return {
         id: pluginCommandId(command.id),
         titleKey: command.id,
@@ -78,24 +87,58 @@ export function pluginCommands(
         placements: command.placements,
         ...(group === undefined ? {} : { group }),
         isEnabled: (context) =>
-          context.invokePluginCommand !== undefined &&
-          folderOf(activeTab(context.workspace)) !== null &&
+          (page === undefined
+            ? context.invokePluginCommand !== undefined
+            : fitsInput(page, context.input ?? DEFAULT_INPUT)) &&
+          listedFolder(activeTab(context.workspace)) !== null &&
           holds(when, context),
         run: (context) => {
-          const cwd = folderOf(activeTab(context.workspace));
-          context.invokePluginCommand?.({
-            pluginId: plugin.id,
-            commandId: command.id,
-            request: {
-              selection: actionItems(context).map((item) => item.path),
-              ...(cwd === null ? {} : { cwd }),
-              layout: context.layout ?? "dual",
-            },
-          });
+          const cwd = listedFolder(activeTab(context.workspace));
+          runPluginCommand(
+            context,
+            plugins,
+            { pluginId: plugin.id, commandId: command.id },
+            actionItems(context),
+            cwd,
+          );
         },
       };
     }),
   );
+}
+
+/**
+ * Runs a plugin's command on `items`, from a menu or from a page of the plugin: opens the page the command
+ * names, else asks the core. Answers why it did not run, `null` when it did; a full panel was then told to the
+ * user. `cwd` is the folder listed, `null` when the active tab lists none.
+ */
+export function runPluginCommand(
+  context: PluginCommandContext & OpenPageContext,
+  plugins: readonly PluginDto[],
+  { pluginId, commandId }: Pick<PluginCall, "pluginId" | "commandId">,
+  items: readonly ActionItem[],
+  cwd: VfsPathDto | null,
+): ErrorBody | null {
+  const plugin = plugins.find((each) => each.id === pluginId);
+  const command = plugin?.commands.find((each) => each.id === commandId);
+  const page = plugin?.pages?.find((each) => each.id === command?.page);
+  if (page === undefined) {
+    context.invokePluginCommand?.({
+      pluginId,
+      commandId,
+      request: {
+        selection: items.map((item) => item.path),
+        ...(cwd === null ? {} : { cwd }),
+        layout: context.layout ?? "dual",
+      },
+    });
+    return null;
+  }
+  const folder = cwd ?? folderOf(activeTab(context.workspace));
+  if (folder === null || !fitsInput(page, context.input ?? DEFAULT_INPUT))
+    return { code: "UNSUPPORTED", message: `The page '${page.title}' cannot be shown here` };
+  const opened = openPage(context, { pageId: page.id, title: page.title, folder, files: items });
+  return opened ? null : PANEL_FULL;
 }
 
 /** Whether a plugin's clause holds; no clause always does. */

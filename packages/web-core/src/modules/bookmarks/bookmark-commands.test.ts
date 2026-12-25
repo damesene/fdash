@@ -2,10 +2,11 @@ import type { BookmarkDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import type { BrowseContext } from "../../commands/browse-context.ts";
 import { CommandRegistry } from "../../commands/command-registry.ts";
-import { fakeBrowseContext } from "../../testing/index.ts";
+import { fakeBrowseContext, folderIn } from "../../testing/index.ts";
 import { workspaceReducer } from "../../workspace/workspace.ts";
 import {
   createWorkspace,
+  folderOf,
   type WorkspaceAction,
   type WorkspaceState,
 } from "../../workspace/workspace-state.ts";
@@ -73,13 +74,13 @@ describe("the bookmarks module's commands", () => {
     const plain = setup({ bookmarks });
     expect(plain.registry.isEnabled("bookmark.open", plain.context())).toBe(false);
     await plain.registry.execute("bookmark.open", plain.context(music));
-    expect(plain.workspace().panels[0].tabs[0]?.location).toEqual(music);
+    expect(folderIn(plain.workspace().panels[0].tabs[0]).location).toEqual(music);
 
     const locked = setup({ bookmarks });
     locked.context().dispatch({ type: "setLocked", tabId: "l1", locked: true });
     await locked.registry.execute("bookmark.open", locked.context(music));
     const panel = locked.workspace().panels[0];
-    expect(panel.tabs.map((candidate) => candidate.location)).toEqual([movies, music]);
+    expect(panel.tabs.map(folderOf)).toEqual([movies, music]);
     expect(panel.activeTabId).toBe("n1");
   });
 

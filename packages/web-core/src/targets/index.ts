@@ -5,6 +5,7 @@ export {
   type DropChoice,
   type DropOutcome,
   dragImageMode,
+  dropAt,
   dropChoices,
   dropOutcome,
   type TouchDropPreference,

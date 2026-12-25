@@ -15,20 +15,20 @@ import {
 import {
   crumbsOf,
   cursorIndex as cursorIndexOf,
-  folderOf,
+  type FolderData,
   isWithin,
   itemCount,
   nameKey,
   sameLocation,
   selectionSummary,
   type TabLocation,
-  type TabState,
 } from "@fdash-app/web-core";
 import { type ReactNode, type Ref, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
 import { useInlineEditor } from "../features/files/inline-editor-context.tsx";
 import { createFormatters, type Formatters } from "../features/panel/format.ts";
+import { useListPlaces } from "../features/panel/list-places-context.tsx";
 import { useRowDecorations } from "../features/panel/row-decorations-context.tsx";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
 import { useContentProbe } from "../features/plugins/use-content-probe.ts";
@@ -64,7 +64,8 @@ export interface ListEvents {
 }
 
 export interface TabListProps extends ListEvents {
-  readonly tab: TabState;
+  readonly tabId: string;
+  readonly folder: FolderData;
   readonly view: PanelView;
   readonly roots: readonly RootDto[];
   readonly formats: Formats;
@@ -80,7 +81,7 @@ export interface TabListProps extends ListEvents {
 /** A tab's file list, or why its folder cannot be shown. */
 export function TabList(props: TabListProps) {
   const { t } = useTranslation();
-  const { tab, view } = props;
+  const { folder, view } = props;
   const formats = useFormatters(props.formats);
   const fileTypes = useFileTypes();
   // Formatting every row is the costly part; it does not depend on the selection, which changes
@@ -107,12 +108,13 @@ export function TabList(props: TabListProps) {
       const leading = leadingOf(index);
       return leading === undefined ? cell : { ...cell, leading };
     });
-    if (tab.selection.length === 0) return shown;
-    const selected = new Set(tab.selection.map(nameKey));
+    if (folder.selection.length === 0) return shown;
+    const selected = new Set(folder.selection.map(nameKey));
     return shown.map((cell) => (selected.has(cell.id) ? { ...cell, selected: true } : cell));
-  }, [cells, withColumns, withProbedIcons, leadingOf, tab.selection]);
-  const cursorIndex = cursorIndexOf(view.rows, tab.cursor);
-  const editor = useInlineEditor()(tab.id, view.rows);
+  }, [cells, withColumns, withProbedIcons, leadingOf, folder.selection]);
+  const cursorIndex = cursorIndexOf(view.rows, folder.cursor);
+  const editor = useInlineEditor()(props.tabId, view.rows);
+  const places = useListPlaces();
   const { viewportRef, onListElement } = props;
   const listRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -122,7 +124,7 @@ export function TabList(props: TabListProps) {
     },
     [viewportRef, onListElement],
   );
-  const folder = crumbsOf(folderOf(tab), props.roots, t("panel.roots")).at(-1)?.label ?? "";
+  const folderName = crumbsOf(folder.location, props.roots, t("panel.roots")).at(-1)?.label ?? "";
 
   if (view.status === "error") {
     return (
@@ -143,7 +145,7 @@ export function TabList(props: TabListProps) {
       {/* The modules' row decorators draw nothing; they report what replaces rows' icons. */}
       {decorators}
       <FileList
-        label={folderOf(tab) === null ? t("panel.roots") : t("panel.files", { folder })}
+        label={folder.location === null ? t("panel.roots") : t("panel.files", { folder: folderName })}
         rows={rows}
         cursorIndex={cursorIndex}
         active={props.active}
@@ -153,7 +155,7 @@ export function TabList(props: TabListProps) {
           size: t("columns.size"),
           mtime: t("columns.mtime"),
         }}
-        sort={tab.sort}
+        sort={folder.sort}
         focusToken={props.focusToken}
         variant={props.variant}
         dropIndex={props.dropIndex ?? -1}
@@ -168,13 +170,15 @@ export function TabList(props: TabListProps) {
         extraColumns={extraColumns}
         onVisibleRange={onVisibleRange}
         editor={editor}
+        {...(places === null ? {} : { place: { id: props.tabId, content: textOf(folder.location), places } })}
       />
     </>
   );
 }
 
 export interface TabPathBarProps {
-  readonly tab: TabState;
+  readonly tabId: string;
+  readonly folder: FolderData;
   readonly roots: readonly RootDto[];
   readonly label: string;
   readonly editToken: number;
@@ -194,13 +198,13 @@ export interface TabPathBarProps {
 /** The path bar of a tab: breadcrumbs, the typed path and what modules add at its end. */
 export function TabPathBar(props: TabPathBarProps) {
   const { t } = useTranslation();
-  const { location } = props.tab;
+  const { location } = props.folder;
   // The row shows the tab's trail: the folder shown and the deeper folders it came up from.
-  const trail = isWithin(location, props.tab.trail) ? props.tab.trail : location;
+  const trail = isWithin(location, props.folder.trail) ? props.folder.trail : location;
   const crumbs = crumbsOf(trail, props.roots, t("panel.roots"));
   return (
     <PathBar
-      key={props.tab.id}
+      key={props.tabId}
       label={props.label}
       crumbs={crumbs.map((crumb, index) => ({ id: String(index), label: crumb.label }))}
       current={Math.max(
@@ -234,7 +238,8 @@ export function TabPathBar(props: TabPathBarProps) {
 }
 
 export interface PanelCountProps {
-  readonly tab: TabState;
+  /** `undefined`: the tab lists nothing, so there is nothing to count. */
+  readonly folder: FolderData | undefined;
   readonly view: PanelView;
   readonly formats: Formats;
   readonly label: string;
@@ -246,10 +251,17 @@ export interface PanelCountProps {
  * of a narrowed view "12 of 340 items" (a live region named after the panel; the line around it is
  * ui-kit `StatusLine`).
  */
-export function PanelCount({ tab, view, label, message, ...props }: PanelCountProps) {
+export function PanelCount({ folder, view, label, message, ...props }: PanelCountProps) {
   const { t } = useTranslation();
   const formats = useFormatters(props.formats);
-  const summary = selectionSummary(view.rows, tab.selection);
+  const summary = selectionSummary(view.rows, folder?.selection ?? []);
+  if (folder === undefined) {
+    return (
+      <p className="m-0 truncate" role="status" aria-label={label}>
+        {message}
+      </p>
+    );
+  }
   // The parent row is not an item of the folder.
   const items = itemCount(view.rows);
   return (
@@ -274,7 +286,7 @@ export function PanelCount({ tab, view, label, message, ...props }: PanelCountPr
                     formatted: formats.count(view.narrowed.of),
                   })
               : items === 0 && view.status === "ready"
-                ? folderOf(tab) === null
+                ? folder.location === null
                   ? t("panel.noRoots")
                   : t("panel.empty")
                 : t("panel.items", {
@@ -283,16 +295,6 @@ export function PanelCount({ tab, view, label, message, ...props }: PanelCountPr
                   })}
     </p>
   );
-}
-
-/** A tab's title: the folder's name, or "Roots" for the roots overview (its name; it shows an icon). */
-export function tabTitle(location: TabLocation, roots: readonly RootDto[], rootsLabel: string): string {
-  return crumbsOf(location, roots, rootsLabel).at(-1)?.label ?? "";
-}
-
-/** The icon a tab shows instead of its title: the roots overview's drive, so its tab is no `/`. */
-export function tabIcon(location: TabLocation): { readonly icon?: "root" } {
-  return location === null ? { icon: "root" } : {};
 }
 
 function textOf(location: TabLocation): string {

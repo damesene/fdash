@@ -165,7 +165,7 @@ fn result(result: &str) -> String {
 
 fn hello(plugin: &str) -> String {
     format!(
-        r#"{{"hello":{{"hostVersion":"1","sdkVersions":["0.5.0"],"capabilities":[],"context":"host","pluginId":"{plugin}"}}}}"#
+        r#"{{"hello":{{"hostVersion":"1","sdkVersions":["0.6.0"],"capabilities":[],"context":"host","pluginId":"{plugin}"}}}}"#
     )
 }
 
@@ -374,7 +374,7 @@ fn a_file_that_cannot_run_here_is_named_in_the_answer() {
     );
     let empty = of(Core::with(&compiled(EMPTY)));
     assert!(
-        empty.contains("The component must export fdash:plugin/lifecycle@0.5.0")
+        empty.contains("The component must export fdash:plugin/lifecycle@0.6.0")
             && empty.contains("it exports none of them"),
         "{empty}"
     );

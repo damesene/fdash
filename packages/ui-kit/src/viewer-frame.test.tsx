@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button.tsx";
+import { PluginFrame } from "./plugin-frame.tsx";
+import { UiRoot } from "./ui-root.tsx";
 import { ViewerFrame } from "./viewer-frame.tsx";
 import { DRAG_REGION, HEADER_HEIGHT, NO_DRAG_REGION, TITLE_BAR_INSETS } from "./window-region.ts";
 
@@ -11,33 +13,35 @@ afterEach(cleanup);
 function Harness() {
   const [open, setOpen] = useState(false);
   return (
-    <>
-      <Button onClick={() => setOpen(true)}>View</Button>
+    <UiRoot input="fine" theme="light">
+      <div inert={open}>
+        <Button onClick={() => setOpen(true)}>View</Button>
+      </div>
       {open ? (
         <ViewerFrame
+          form="window"
+          active
           title="notes.txt"
-          src="about:blank"
-          frameLabel="Text viewer"
           closeLabel="Close viewer"
           onClose={() => setOpen(false)}
           tools={<Button>Open with</Button>}
-        />
+        >
+          <p>The page</p>
+        </ViewerFrame>
       ) : null}
-    </>
+    </UiRoot>
   );
 }
 
 describe("ViewerFrame", () => {
-  it("shows the page in a sandbox that allows only scripts, named by the viewer", () => {
+  it("is a region named by its heading, not a dialog, with its tools and Close", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: "View" }));
-    const dialog = screen.getByRole("dialog", { name: "notes.txt" });
-    const frame = screen.getByTestId("viewer-page");
-    expect(dialog.contains(frame)).toBe(true);
-    expect(frame.getAttribute("title")).toBe("Text viewer");
-    expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
-    expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
-    expect(screen.getByRole("button", { name: "Open with" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const region = screen.getByRole("region", { name: "notes.txt" });
+    expect(region.textContent).toContain("The page");
+    expect(within(region).getByRole("button", { name: "Open with" })).toBeTruthy();
+    expect(within(region).getByRole("button", { name: "Close viewer" })).toBeTruthy();
   });
 
   it("has the title bar's height, insets and drag region in its header, but not on its controls", () => {
@@ -52,38 +56,101 @@ describe("ViewerFrame", () => {
       );
   });
 
-  it("gives the page the focus and returns it on close", async () => {
-    render(<Harness />);
-    const opener = screen.getByRole("button", { name: "View" });
-    opener.focus();
-    fireEvent.click(opener);
-    await waitFor(() => expect(opener.ownerDocument.activeElement).toBe(screen.getByTestId("viewer-page")));
-    fireEvent.click(screen.getByRole("button", { name: "Close viewer" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect(opener.ownerDocument.activeElement).toBe(opener));
+  it("is an ordinary row in a panel, tinted while the panel is the active one", () => {
+    const header = (active: boolean) => {
+      render(
+        <ViewerFrame form="panel" active={active} title="a" closeLabel="Close" onClose={() => undefined}>
+          {null}
+        </ViewerFrame>,
+      );
+      const classes = screen.getByRole("banner").getAttribute("class") ?? "";
+      cleanup();
+      return classes;
+    };
+    expect(header(true)).not.toContain("app-region");
+    expect(header(true)).toContain("bg-pathbar-active-bg");
+    expect(header(false)).toContain("bg-pathbar-bg");
   });
 
-  it("closes on Escape outside the page", () => {
-    render(<Harness />);
-    fireEvent.click(screen.getByRole("button", { name: "View" }));
-    fireEvent.keyDown(screen.getByRole("button", { name: "Close viewer" }), { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
+  it("tells when the focus left it, not when it moves inside", () => {
+    const onBlur = vi.fn();
+    render(
+      <>
+        <ViewerFrame
+          form="panel"
+          active
+          title="a"
+          closeLabel="Close"
+          onClose={() => undefined}
+          onBlur={onBlur}
+          tools={<Button>Tool</Button>}
+        >
+          {null}
+        </ViewerFrame>
+        <Button>Elsewhere</Button>
+      </>,
+    );
+    const focus = (name: string) => act(() => screen.getByRole("button", { name }).focus());
+    focus("Tool");
+    focus("Close");
+    expect(onBlur).not.toHaveBeenCalled();
+    focus("Elsewhere");
+    expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
-  it("offers Retry for a page that did not start, which loads it again in a new frame", () => {
+  it("offers Retry while its page did not start", () => {
+    const onRetry = vi.fn();
     render(
       <ViewerFrame
+        form="panel"
+        active
         title="notes.txt"
-        src="about:blank"
-        frameLabel="Text viewer"
         closeLabel="Close viewer"
         onClose={() => undefined}
-        failure={{ message: "The viewer did not load", retryLabel: "Retry" }}
-      />,
+        failure={{ message: "The viewer did not load", retryLabel: "Retry", onRetry }}
+      >
+        {null}
+      </ViewerFrame>,
     );
-    const first = screen.getByTestId("viewer-page");
     expect(screen.getByRole("status").textContent).toContain("The viewer did not load");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(screen.getByTestId("viewer-page")).not.toBe(first);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("PluginFrame", () => {
+  const rect = { x: 10, y: 20, width: 300, height: 200 };
+  const frame = (hidden: boolean) => (
+    <PluginFrame src="about:blank" label="Text viewer" rect={rect} hidden={hidden} />
+  );
+
+  it("shows the page in a sandbox that allows only scripts, named by the viewer", () => {
+    render(frame(false));
+    const element = screen.getByTestId("viewer-page");
+    expect(element.getAttribute("title")).toBe("Text viewer");
+    expect(element.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(element.getAttribute("referrerpolicy")).toBe("no-referrer");
+  });
+
+  it("keeps its element and place while hidden, out of reach", () => {
+    const { rerender } = render(frame(false));
+    const element = screen.getByTestId("viewer-page");
+    const style = element.getAttribute("style");
+    rerender(frame(true));
+    expect(screen.getByTestId("viewer-page")).toBe(element);
+    expect(element.getAttribute("style")).toBe(style);
+    expect(element.hasAttribute("inert")).toBe(true);
+  });
+
+  it("hands the focus on when Tab leaves the page on either side, and is no Tab stop before", () => {
+    const onTabOut = vi.fn();
+    render(<PluginFrame src="about:blank" label="a" rect={rect} hidden={false} onTabOut={onTabOut} />);
+    const page = screen.getByTestId("viewer-page");
+    const guards = screen.getAllByRole("generic").filter((element) => element.tagName === "SPAN");
+    expect(guards.map((guard) => guard.tabIndex)).toEqual([-1, -1]);
+    act(() => page.focus());
+    expect(guards.map((guard) => guard.tabIndex)).toEqual([0, 0]);
+    for (const guard of guards) act(() => guard.focus());
+    expect(onTabOut).toHaveBeenCalledTimes(2);
   });
 });

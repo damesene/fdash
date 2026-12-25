@@ -1,6 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { useBackEntry } from "./back-entry.tsx";
+import { useCovered } from "./covered-area.tsx";
 import { usePortalContainer } from "./ui-root.tsx";
 
 export interface CornerPanelProps {
@@ -46,6 +47,8 @@ export function CornerPanel({
   children,
 }: CornerPanelProps) {
   const container = usePortalContainer();
+  // Portalled out of the layout, so a view over the window would not cover it.
+  const covered = useCovered();
   const anchorRef = useRef<HTMLSpanElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const focus = useKeyboardFocus(anchorRef);
@@ -56,7 +59,7 @@ export function CornerPanel({
   };
   return (
     <Popover.Root
-      open={open}
+      open={open && !covered}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}

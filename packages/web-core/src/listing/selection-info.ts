@@ -5,7 +5,7 @@
  * counts as an item and adds no bytes).
  */
 import type { VfsPathDto } from "@fdash-app/contracts";
-import { folderOf, type TabState } from "../workspace/workspace-state.ts";
+import type { FolderData } from "../tab-kinds/folder/index.ts";
 import { type EntryIcon, entryIcon } from "./file-type.ts";
 import type { Row } from "./listing-view.ts";
 import { targetRows } from "./target-rows.ts";
@@ -53,11 +53,11 @@ function itemInfo(row: Row): ItemInfo {
  * the cursor row alone with the scope `cursor` (a context menu opened on an unmarked row).
  */
 export function selectionInfo(
-  tab: TabState,
+  folder: FolderData,
   rows: readonly Row[],
   scope: "selection" | "cursor" = "selection",
 ): SelectionInfo {
-  const items = targetRows(tab, rows, scope);
+  const items = targetRows(folder, rows, scope);
   const [first] = items;
   if (first === undefined) return { kind: "none" };
   if (items.length === 1) return { kind: "one", item: itemInfo(first) };
@@ -68,6 +68,6 @@ export function selectionInfo(
     files: items.filter((row) => row.kind === "file").length,
     folders,
     bytes: items.reduce((sum, row) => sum + (row.kind === "file" ? (row.size ?? 0) : 0), 0),
-    folder: folderOf(tab),
+    folder: folder.location,
   };
 }

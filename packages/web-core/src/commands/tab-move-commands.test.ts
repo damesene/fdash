@@ -1,7 +1,7 @@
 import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { buildKeymap, DEFAULT_DESKTOP_KEYMAP } from "../keymap/keymap.ts";
-import { fakeBrowseContext } from "../testing/index.ts";
+import { fakeBrowseContext, folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
@@ -85,7 +85,7 @@ describe("tab move commands", () => {
     context().dispatch({ type: "focusPanel", panel: 0 });
     await registry.execute("tab.moveToOther", context());
     expect(ids(0)).toEqual(["n1"]);
-    expect(workspace().panels[0].tabs[0]?.location).toBeNull();
+    expect(folderIn(workspace().panels[0].tabs[0]).location).toBeNull();
     expect(ids(1)).toEqual(["r1", "r2", "l2", "l1"]);
   });
 
@@ -129,12 +129,12 @@ describe("tab move commands", () => {
       { tabId: "r2", slot: { panel: 0, index: 0 }, copy: false },
     );
     expect(ids(1)).toEqual(["n1"]);
-    expect(workspace().panels[1].tabs[0]?.location).toEqual(movies);
+    expect(folderIn(workspace().panels[1].tabs[0]).location).toEqual(movies);
     // A locked last tab moves too; without a home its panel gets the roots overview.
     context().dispatch({ type: "setLocked", tabId: "n1", locked: true });
     placeTab(context(), { tabId: "n1", slot: { panel: 0, index: 0 }, copy: false });
     expect(ids(1)).toEqual(["n2"]);
-    expect(workspace().panels[1].tabs[0]?.location).toBeNull();
+    expect(folderIn(workspace().panels[1].tabs[0]).location).toBeNull();
     expect(workspace().panels[0].tabs[0]).toMatchObject({ id: "n1", locked: true });
   });
 

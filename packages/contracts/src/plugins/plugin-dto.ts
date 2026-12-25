@@ -50,6 +50,8 @@ export const PluginCommandSchema = z.object({
     .optional(),
   /** The menu category it is listed in (owner decision 2026-12-21); absent when it has none. */
   category: z.string().regex(PLUGIN_ID_PATTERN).optional(),
+  /** The id of the page it opens in a tab; such a command is never sent to the core. */
+  page: z.string().min(1).optional(),
 });
 
 /** A command category the plugin declares (manifest `contributes.categories`). */
@@ -75,6 +77,15 @@ export const PluginViewerSchema = z.object({
   fileTypes: z.array(z.string().regex(PLUGIN_ID_PATTERN)),
   extensions: ExtensionListSchema,
   mimeTypes: MimeTypeListSchema,
+  /** The page works on touch layouts (`mobile` in the manifest). */
+  mobile: z.boolean(),
+});
+
+/** A page of the plugin's own, shown in a tab when a command names it (ADR-0038). */
+export const PluginPageSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  page: z.string().min(1),
   /** The page works on touch layouts (`mobile` in the manifest). */
   mobile: z.boolean(),
 });
@@ -160,6 +171,8 @@ export const PluginSchema = z.object({
   categories: z.array(PluginCategorySchema).optional(),
   /** Viewer pages (API 4.1.0, M5 L5); absent when it contributes none. */
   viewers: z.array(PluginViewerSchema).optional(),
+  /** Pages for tabs of their own (ADR-0038); absent when it contributes none. */
+  pages: z.array(PluginPageSchema).optional(),
   /** File types with icons (API 4.1.0, OQ-7); absent when it contributes none. */
   fileTypes: z.array(PluginFileTypeSchema).optional(),
   /** Download formats (API 4.3.0, ADR-0033); absent when it offers none. */
@@ -347,6 +360,7 @@ export type PluginChangeResponseDto = z.infer<typeof PluginChangeResponseSchema>
 export type PluginCommandDto = z.infer<typeof PluginCommandSchema>;
 export type PluginCategoryDto = z.infer<typeof PluginCategorySchema>;
 export type PluginViewerDto = z.infer<typeof PluginViewerSchema>;
+export type PluginPageDto = z.infer<typeof PluginPageSchema>;
 export type PluginFileTypeDto = z.infer<typeof PluginFileTypeSchema>;
 export type PluginRenditionDto = z.infer<typeof PluginRenditionSchema>;
 export type PluginDownloadDto = z.infer<typeof PluginDownloadSchema>;

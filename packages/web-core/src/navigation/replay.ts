@@ -3,13 +3,14 @@
  * made, and which workspace actions undo or redo one (brief 11.12).
  */
 import { parentOf } from "../commands/navigation.ts";
+import { folderData, viewOptions } from "../tab-kinds/folder/index.ts";
 import {
   activeTab,
   findTab,
-  folderOf,
   type PanelIndex,
   panelOf,
   sameLocation,
+  type TabDefaults,
   type TabLocation,
   type TabState,
   type WorkspaceAction,
@@ -17,8 +18,14 @@ import {
 } from "../workspace/workspace-state.ts";
 import type { FolderNavigation } from "./history-entry.ts";
 
+/** The folder a tab lists (`null`: the roots overview); `undefined` for a tab that lists none. */
+function shownFolder(tab: TabState | undefined): TabLocation | undefined {
+  return tab === undefined ? undefined : folderData(tab)?.location;
+}
+
 /**
- * The folder changes from `before` to `after`: every tab present in both whose folder differs.
+ * The folder changes from `before` to `after`: every tab present in both that lists
+ * another folder; a tab that lists none makes no change.
  * Opening, closing, switching and moving tabs change no tab's folder, so they make none.
  */
 export function folderChanges(
@@ -30,9 +37,10 @@ export function folderChanges(
   const changes: FolderNavigation[] = [];
   for (const panel of after.panels) {
     for (const tab of panel.tabs) {
-      const previousTab = findTab(before, tab.id);
-      if (previousTab !== undefined && !sameLocation(folderOf(previousTab), folderOf(tab))) {
-        changes.push({ loadId, tabId: tab.id, from: folderOf(previousTab), to: folderOf(tab) });
+      const from = shownFolder(findTab(before, tab.id));
+      const to = shownFolder(tab);
+      if (from !== undefined && to !== undefined && !sameLocation(from, to)) {
+        changes.push({ loadId, tabId: tab.id, from, to });
       }
     }
   }
@@ -44,13 +52,19 @@ export function folderChanges(
  * active one and moves through its own history when that holds the folder, so Alt+Left and
  * Alt+Right stay in step with the browser's Back and Forward; otherwise it navigates there. A
  * change whose tab was closed, or that an earlier page load made, is replayed in the active tab.
- * A locked tab keeps its folder: the folder opens in a new tab of its panel, as for any navigation.
+ * A locked tab keeps its folder, and a tab that lists none has nothing to change: the tab of its panel
+ * that shows the folder already is activated, so pressing Back again and again piles up no tabs;
+ * without one the folder opens in a new tab there.
  */
 export function replayActions(
   workspace: WorkspaceState,
   navigation: FolderNavigation,
   direction: "undo" | "redo",
-  context: { readonly loadId: string; readonly newTabId: () => string },
+  context: {
+    readonly loadId: string;
+    readonly newTabId: () => string;
+    readonly tabDefaults: TabDefaults;
+  },
 ): readonly WorkspaceAction[] {
   const target = direction === "undo" ? navigation.from : navigation.to;
   const leaving = direction === "undo" ? navigation.to : navigation.from;
@@ -59,25 +73,32 @@ export function replayActions(
   const tab = ownPanel === undefined ? activeTab(workspace) : findTab(workspace, navigation.tabId);
   if (tab === undefined) return [];
   const activate: WorkspaceAction[] = ownPanel === undefined ? [] : [{ type: "activateTab", tabId: tab.id }];
-  return [...activate, ...moveTab(tab, panel, target, leaving, context.newTabId)];
+  return [...activate, ...moveTab(workspace, tab, panel, target, leaving, context)];
 }
 
 function moveTab(
+  workspace: WorkspaceState,
   tab: TabState,
   panel: PanelIndex,
   target: TabLocation,
   leaving: TabLocation,
-  newTabId: () => string,
+  { newTabId, tabDefaults }: { readonly newTabId: () => string; readonly tabDefaults: TabDefaults },
 ): readonly WorkspaceAction[] {
-  if (sameLocation(folderOf(tab), target)) return [];
+  const folder = folderData(tab);
+  if (folder !== undefined && sameLocation(folder.location, target)) return [];
   const cursor = cursorFor(leaving, target);
-  if (tab.locked) {
-    const defaults = { sort: tab.sort, viewMode: tab.viewMode, showHidden: tab.showHidden };
+  if (tab.locked || folder === undefined) {
+    const showing = workspace.panels[panel].tabs.find((other) => {
+      const shown = shownFolder(other);
+      return shown !== undefined && sameLocation(shown, target);
+    });
+    if (showing !== undefined) return [{ type: "activateTab", tabId: showing.id }];
+    const defaults = folder === undefined ? tabDefaults : viewOptions(folder);
     return [{ type: "openTab", panel, id: newTabId(), location: target, defaults, cursor }];
   }
-  const back = tab.history.back.at(-1);
+  const back = folder.history.back.at(-1);
   if (back !== undefined && sameLocation(back, target)) return [{ type: "back" }];
-  const forward = tab.history.forward.at(-1);
+  const forward = folder.history.forward.at(-1);
   if (forward !== undefined && sameLocation(forward, target)) return [{ type: "forward" }];
   return [{ type: "navigate", location: target, cursor }];
 }

@@ -22,7 +22,7 @@ const inPackage = new Set(files.map((file) => relative(root, file).split("\\").j
 const named = [
   manifest.entry?.server,
   ...(manifest.contributes?.viewers ?? []).map((viewer) => viewer.page),
-  ...(manifest.contributes?.sidePanels ?? []).map((panel) => panel.page),
+  ...(manifest.contributes?.pages ?? []).map((page) => page.page),
   ...(manifest.contributes?.commands ?? []).flatMap((command) => [
     command.icon,
     ...(command.variants ?? []).map((variant) => variant.icon),

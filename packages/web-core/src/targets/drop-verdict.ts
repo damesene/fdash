@@ -11,7 +11,7 @@ import { isWithin } from "../workspace/trail.ts";
 import {
   activeTab,
   findTab,
-  folderOf,
+  listedFolder,
   type PanelIndex,
   sameLocation,
   type WorkspaceState,
@@ -37,7 +37,7 @@ type DropMode = "copy" | "move";
 
 /** Why nothing happens on a drop there. */
 type DropRefusal =
-  /** No folder: the roots overview (its rows too), the parent row of a root, a tab closed meanwhile. */
+  /** No folder listed: the roots overview (its rows too), a tab that lists nothing, the parent row of a root, a tab closed meanwhile. */
   | "noFolder"
   /** The folder the items are in already. */
   | "sameFolder"
@@ -89,12 +89,15 @@ function resolve(
   switch (target.kind) {
     case "tab": {
       const tab = findTab(context.workspace, target.tabId);
-      return { dir: tab === undefined ? null : folderOf(tab), highlight: target };
+      return { dir: tab === undefined ? null : listedFolder(tab), highlight: target };
     }
+    case "page":
+      // It takes the files themselves (`dropAt`), so it stands for no folder: nothing is uploaded there.
+      return { dir: null, highlight: target };
     case "panel":
-      return { dir: folderOf(activeTab(context.workspace, target.panel)), highlight: target };
+      return { dir: listedFolder(activeTab(context.workspace, target.panel)), highlight: target };
     case "row": {
-      const location = folderOf(activeTab(context.workspace, target.panel));
+      const location = listedFolder(activeTab(context.workspace, target.panel));
       // The roots overview takes no drop, on its root rows neither (brief 11.5).
       if (location === null) return { dir: null, highlight: target };
       // By name: rows may have moved since the pointer came (a refresh); the frame follows the row.

@@ -2,11 +2,12 @@ import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { canStartDrag, dragPayload } from "../targets/drag-drop.ts";
+import { folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   activeTab,
   createWorkspace,
-  type TabState,
+  type FolderData,
   type WorkspaceAction,
   type WorkspaceState,
 } from "../workspace/workspace-state.ts";
@@ -69,7 +70,7 @@ function start(): WorkspaceState {
 const apply = (state: WorkspaceState, actions: readonly WorkspaceAction[]) =>
   actions.reduce(workspaceReducer, state);
 
-const tabOf = (state: WorkspaceState): TabState => activeTab(state);
+const folderShown = (state: WorkspaceState): FolderData => folderIn(activeTab(state));
 
 describe("the parent row", () => {
   it("is first for every sort key and direction, hidden entries shown or not", async () => {
@@ -129,30 +130,33 @@ describe("the parent row", () => {
     expect(rangeNames(rows, "..", "..")).toEqual([]);
     const nothing = narrowView(rows, { keeps: () => false, serverFilter: "x" });
     expect(nothing.map((row) => row.name)).toEqual([".."]);
-    const tab = tabOf(apply(start(), [{ type: "setCursor", name: ".." }]));
-    expect(selectionInfo(tab, rows)).toEqual({ kind: "none" });
+    const folder = folderShown(apply(start(), [{ type: "setCursor", name: ".." }]));
+    expect(selectionInfo(folder, rows)).toEqual({ kind: "none" });
   });
 
   it("is never marked, whatever selects it", () => {
     const rows = view();
     const state = start();
-    expect(tabOf(apply(state, [{ type: "select", names: ["..", "Zeta"], mode: "add" }])).selection).toEqual([
-      "Zeta",
-    ]);
-    expect(tabOf(apply(state, [{ type: "select", names: [".."], mode: "toggle" }])).selection).toEqual([]);
+    expect(
+      folderShown(apply(state, [{ type: "select", names: ["..", "Zeta"], mode: "add" }])).selection,
+    ).toEqual(["Zeta"]);
+    expect(folderShown(apply(state, [{ type: "select", names: [".."], mode: "toggle" }])).selection).toEqual(
+      [],
+    );
     // Ctrl+click and Shift+click (Explorer).
     expect(
-      tabOf(apply(state, clickRow(tabOf(state), rows, 0, { toggle: true, range: false }))).selection,
+      folderShown(apply(state, clickRow(folderShown(state), rows, 0, { toggle: true, range: false })))
+        .selection,
     ).toEqual([]);
-    const shift = clickRow(tabOf(apply(state, [{ type: "setCursor", name: "a.txt" }])), rows, 0, {
+    const shift = clickRow(folderShown(apply(state, [{ type: "setCursor", name: "a.txt" }])), rows, 0, {
       toggle: false,
       range: true,
     });
-    expect(tabOf(apply(state, shift)).selection).toEqual(["Zeta", "a.txt"]);
+    expect(folderShown(apply(state, shift)).selection).toEqual(["Zeta", "a.txt"]);
     // A plain click in Total Commander mode moves the cursor only.
-    expect(leftClick("totalCommander", tabOf(state), rows, 0, { toggle: false, range: false })).toEqual([
-      { type: "setCursor", name: ".." },
-    ]);
+    expect(leftClick("totalCommander", folderShown(state), rows, 0, { toggle: false, range: false })).toEqual(
+      [{ type: "setCursor", name: ".." }],
+    );
   });
 
   it("is not marked by a right click or a right drag painting over it", () => {
@@ -161,39 +165,44 @@ describe("the parent row", () => {
     const press = { index: 0, button: MOUSE_BUTTON.right, ctrl: false, x: 5, y: 5, time: 0 };
     const down = pointerDown(
       { selection: "totalCommander", rightButton: "marks" },
-      tabOf(state),
+      folderShown(state),
       rows,
       press,
     );
-    const up = pointerUp("totalCommander", down.state, tabOf(state), rows, { ...press, time: 10 });
+    const up = pointerUp("totalCommander", down.state, folderShown(state), rows, { ...press, time: 10 });
     if (up.intent?.kind !== "actions") throw new Error("expected actions");
-    expect(tabOf(apply(state, up.intent.actions)).selection).toEqual([]);
-    const moved = pointerMove(down.state, tabOf(state), rows, { ...press, index: 2, y: 60, time: 5 });
+    expect(folderShown(apply(state, up.intent.actions)).selection).toEqual([]);
+    const moved = pointerMove(down.state, folderShown(state), rows, { ...press, index: 2, y: 60, time: 5 });
     if (moved.intent?.kind !== "actions") throw new Error("expected actions");
-    expect(tabOf(apply(state, moved.intent.actions)).selection).toEqual(["Zeta", "a.txt"]);
-    const standard = pointerDown({ selection: "standard", rightButton: "marks" }, tabOf(state), rows, press);
+    expect(folderShown(apply(state, moved.intent.actions)).selection).toEqual(["Zeta", "a.txt"]);
+    const standard = pointerDown(
+      { selection: "standard", rightButton: "marks" },
+      folderShown(state),
+      rows,
+      press,
+    );
     if (standard.intent?.kind !== "actions") throw new Error("expected actions");
-    expect(tabOf(apply(state, standard.intent.actions)).selection).toEqual([]);
+    expect(folderShown(apply(state, standard.intent.actions)).selection).toEqual([]);
   });
 
   it("opens on a tap on its icon and ignores a long-press (phone)", () => {
     const rows = view();
     const state = start();
-    expect(tapRowIcon(tabOf(state), rows, 0)).toEqual({
+    expect(tapRowIcon(folderShown(state), rows, 0)).toEqual({
       intent: "open",
       actions: [{ type: "setCursor", name: ".." }],
     });
-    expect(longPressRow(tabOf(state), rows, 0)).toEqual({ intent: "none", actions: [] });
+    expect(longPressRow(folderShown(state), rows, 0)).toEqual({ intent: "none", actions: [] });
     const selecting = apply(state, [{ type: "select", names: ["a.txt"], mode: "replace" }]);
-    expect(longPressRow(tabOf(selecting), rows, 0).intent).toBe("none");
+    expect(longPressRow(folderShown(selecting), rows, 0).intent).toBe("none");
   });
 
   it("cannot be dragged", () => {
     const rows = view();
     const state = start();
-    expect(canStartDrag(tabOf(state), rows, 0, "mouse")).toBe(false);
-    expect(dragPayload(tabOf(state), rows, 0)).toBeNull();
-    expect(canStartDrag(tabOf(state), rows, 1, "mouse")).toBe(true);
+    expect(canStartDrag(folderShown(state), rows, 0, "mouse")).toBe(false);
+    expect(dragPayload(folderShown(state), rows, 0)).toBeNull();
+    expect(canStartDrag(folderShown(state), rows, 1, "mouse")).toBe(true);
   });
 });
 

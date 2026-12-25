@@ -45,8 +45,8 @@ fn empty_form() -> Json {
 pub(super) fn page_folders(manifest: &PluginManifestInfo) -> Option<Vec<Vec<String>>> {
     let contributes = &manifest.contributes;
     let viewers = contributes.viewers.iter().map(|viewer| &viewer.page);
-    let panels = contributes.side_panels.iter().map(|panel| &panel.page);
-    let mut pages = viewers.chain(panels).peekable();
+    let own = contributes.pages.iter().map(|page| &page.page);
+    let mut pages = viewers.chain(own).peekable();
     pages.peek()?;
     let mut folders = vec![vec!["assets".to_owned()]];
     for page in pages {

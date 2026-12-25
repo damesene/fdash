@@ -4,6 +4,7 @@ import {
   activeTab,
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
+  folderOf,
   type WorkspaceAction,
   type WorkspaceState,
 } from "./workspace-state.ts";
@@ -36,7 +37,7 @@ describe("tab menu actions (M4)", () => {
   it("duplicates a tab right after it, unlocked and active", () => {
     const state = apply(three, { type: "duplicateTab", tabId: "l3", id: "l4" });
     expect(state.panels[0].tabs.map((tab) => tab.id)).toEqual(["l1", "l2", "l3", "l4"]);
-    expect(activeTab(state)).toMatchObject({ id: "l4", location: music, locked: false });
+    expect(activeTab(state)).toMatchObject({ id: "l4", locked: false, kindData: { location: music } });
     // A taken id or an unknown tab changes nothing.
     expect(apply(three, { type: "duplicateTab", tabId: "l2", id: "r1" })).toBe(three);
     expect(apply(three, { type: "duplicateTab", tabId: "x", id: "l9" })).toBe(three);
@@ -57,12 +58,12 @@ describe("tab menu actions (M4)", () => {
     });
     expect(state.activePanel).toBe(0);
     // The locked tab on Music stays first; the set's Music tab is not opened a second time.
-    expect(state.panels[0].tabs.map((tab) => [tab.id, tab.location, tab.locked])).toEqual([
+    expect(state.panels[0].tabs.map((tab) => [tab.id, folderOf(tab), tab.locked])).toEqual([
       ["l3", music, true],
       ["a", movies, false],
     ]);
     expect(state.panels[0].activeTabId).toBe("a");
-    expect(state.panels[1].tabs.map((tab) => [tab.id, tab.location])).toEqual([["e1", null]]);
+    expect(state.panels[1].tabs.map((tab) => [tab.id, folderOf(tab)])).toEqual([["e1", null]]);
   });
 
   it("activates a locked tab when the set adds nothing to its panel", () => {

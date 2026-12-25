@@ -1,6 +1,6 @@
 import { type ListPointerEvent, type MenuAnchor, pointAnchor, type RowClick } from "@fdash-app/ui-kit";
 import {
-  activeTab,
+  activeFolder,
   HOLD_INDICATOR_DELAY_MS,
   type HoldIndicator,
   holdIndicator,
@@ -76,13 +76,14 @@ export function useListMouse(deps: ListMouseDeps) {
 
   const onListPointer = (panel: PanelIndex) => (event: ListPointerEvent) => {
     const { store, rowsRef, mouse } = latest.current;
-    const tab = activeTab(store.getState(), panel);
+    const folder = activeFolder(store.getState(), panel);
+    if (folder === undefined) return;
     const rows = rowsRef.current[panel];
     switch (event.phase) {
       case "down": {
         clearTimeout(timer.current);
         clearTimeout(ringTimer.current);
-        step(panel, pointerDown(mouse, tab, rows, event));
+        step(panel, pointerDown(mouse, folder, rows, event));
         const pressed = state.current.right;
         if (pressed !== null) {
           ringTimer.current = setTimeout(
@@ -91,7 +92,8 @@ export function useListMouse(deps: ListMouseDeps) {
           );
           // The timer firing means the hold lasted; the policy checks it did not move meanwhile.
           timer.current = setTimeout(() => {
-            const now = activeTab(latest.current.store.getState(), panel);
+            const now = activeFolder(latest.current.store.getState(), panel);
+            if (now === undefined) return;
             step(
               panel,
               holdTick(
@@ -106,11 +108,11 @@ export function useListMouse(deps: ListMouseDeps) {
         return;
       }
       case "move":
-        step(panel, pointerMove(state.current, tab, rows, event));
+        step(panel, pointerMove(state.current, folder, rows, event));
         return;
       case "up":
         clearTimeout(timer.current);
-        step(panel, pointerUp(mouse.selection, state.current, tab, rows, event));
+        step(panel, pointerUp(mouse.selection, state.current, folder, rows, event));
         return;
       case "cancel":
         clearTimeout(timer.current);
@@ -123,8 +125,9 @@ export function useListMouse(deps: ListMouseDeps) {
   const onMouseClick = (panel: PanelIndex, index: number, click: RowClick) => {
     const { store, rowsRef, mouse } = latest.current;
     store.dispatch({ type: "focusPanel", panel });
-    const tab = activeTab(store.getState(), panel);
-    for (const action of leftClick(mouse.selection, tab, rowsRef.current[panel], index, click)) {
+    const folder = activeFolder(store.getState(), panel);
+    if (folder === undefined) return;
+    for (const action of leftClick(mouse.selection, folder, rowsRef.current[panel], index, click)) {
       store.dispatch(action);
     }
   };

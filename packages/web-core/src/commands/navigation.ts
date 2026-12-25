@@ -1,39 +1,40 @@
+import { folderData, viewOptions } from "../tab-kinds/folder/index.ts";
 import {
   activeTab,
   archiveHolder,
   type EntryNameDto,
-  folderOf,
+  listedFolder,
   type PanelIndex,
   type TabLocation,
 } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
+import { openFolderTab } from "./tab-place.ts";
 
 /**
  * Shows `location` in a panel's active tab, or in a new tab of that panel when the active one is
- * locked; the panel becomes the active one. Every navigation (keys, breadcrumbs, a typed path) goes
+ * locked or lists no folder (a tab of another kind stays what it is); the panel becomes the active one. Every navigation (keys, breadcrumbs, a typed path) goes
  * through here, so locks behave the same everywhere. `freshTrail` drops the deeper folders of the
  * breadcrumb trail when the folder changes (a typed path or a loaded address, owner decision
- * 2026-12-21).
+ * 2026-12-21). A new tab a full panel cannot take is said to the user, and the answer is false.
  */
 export function navigateIn(
-  context: Pick<BrowseContext, "workspace" | "dispatch" | "newTabId">,
+  context: Pick<BrowseContext, "workspace" | "dispatch" | "newTabId" | "tabDefaults" | "noteTabMove">,
   panel: PanelIndex,
   location: TabLocation,
   cursor: EntryNameDto | null = null,
   options: { readonly freshTrail?: boolean } = {},
-): void {
+): boolean {
   const tab = activeTab(context.workspace, panel);
   context.dispatch({ type: "focusPanel", panel });
-  if (tab.locked) {
-    context.dispatch({
-      type: "openTab",
+  const folder = folderData(tab);
+  if (tab.locked || folder === undefined) {
+    return openFolderTab(context, {
       panel,
       id: context.newTabId(),
       location,
-      defaults: { sort: tab.sort, viewMode: tab.viewMode, showHidden: tab.showHidden },
+      defaults: folder === undefined ? context.tabDefaults : viewOptions(folder),
       cursor,
     });
-    return;
   }
   context.dispatch({
     type: "navigate",
@@ -41,6 +42,7 @@ export function navigateIn(
     cursor,
     ...(options.freshTrail === true ? { freshTrail: true } : {}),
   });
+  return true;
 }
 
 /** Shows `location` in the active panel ({@link navigateIn}). */
@@ -53,7 +55,7 @@ export function go(context: BrowseContext, location: TabLocation, cursor: EntryN
  * parent row).
  */
 export function goParent(context: BrowseContext): void {
-  const parent = parentOf(folderOf(activeTab(context.workspace)));
+  const parent = parentOf(listedFolder(activeTab(context.workspace)));
   if (parent !== undefined) go(context, parent.location, parent.cursor);
 }
 

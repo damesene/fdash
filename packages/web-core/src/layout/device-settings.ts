@@ -40,6 +40,8 @@ export interface DeviceSettings {
   readonly touchDrop: TouchDropSetting;
   /** The choice made in the last drop menu, highlighted as the default the next time. */
   readonly lastTouchDrop: "copy" | "move";
+  /** The dual layout shows a viewer over the whole window (its Full window button), not in its panel. */
+  readonly viewerFullWindow: boolean;
   /**
    * Feature modules' own settings of this device (ADR-0031), by `<module id>.<key>`: only values
    * the user changed; a missing one is the module's default (`moduleSetting`). Values of a module
@@ -58,6 +60,7 @@ export const DEFAULT_DEVICE_SETTINGS: DeviceSettings = {
   split: SPLIT_DEFAULT,
   touchDrop: "ask",
   lastTouchDrop: "copy",
+  viewerFullWindow: false,
   modules: {},
 };
 
@@ -111,9 +114,9 @@ export const DEVICE_SETTING_FIELDS: readonly SettingField<DeviceSettings>[] = [
  * touchDrop and lastTouchDrop (older versions read as ask and copy). 5: adds rightButton (older
  * versions read as marks, the behaviour they had). 6: adds thumbnails. 7: replaces thumbnails by
  * the modules' settings (`modules`; version 6's thumbnails choice is not carried over, the stored
- * shapes exception until v1).
+ * shapes exception until v1). 8: adds viewerFullWindow (older versions read as in the panel).
  */
-export const DEVICE_SETTINGS_SCHEMA_VERSION = 7;
+export const DEVICE_SETTINGS_SCHEMA_VERSION = 8;
 
 /** The stored form of the settings (plain JSON). */
 export interface StoredDeviceSettings extends DeviceSettings {
@@ -131,7 +134,7 @@ export function encodeDeviceSettings(settings: DeviceSettings): StoredDeviceSett
 
 const TRANSFER_MODES: readonly ("copy" | "move")[] = ["copy", "move"];
 /** Versions read: older ones get the defaults for the fields they did not have yet. */
-const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, DEVICE_SETTINGS_SCHEMA_VERSION];
+const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, 7, DEVICE_SETTINGS_SCHEMA_VERSION];
 
 /**
  * Reads stored settings. Device settings are a convenience, so reading never fails: in a version
@@ -142,7 +145,7 @@ export function decodeDeviceSettings(stored: unknown): DeviceSettings {
   if (typeof stored !== "object" || stored === null) return DEFAULT_DEVICE_SETTINGS;
   const record = stored as Partial<Readonly<Record<keyof StoredDeviceSettings, unknown>>>;
   // Version 1 had no density, versions 1 and 2 no mouse selection and split, versions 1 to 3 no
-  // touch drop, versions 1 to 4 no right button, versions 1 to 6 no module settings: their other
+  // touch drop, versions 1 to 4 no right button, versions 1 to 6 no module settings, versions 1 to 7 no full window: their other
   // fields read as before and the missing ones are the defaults.
   if (!READABLE_VERSIONS.includes(record.schemaVersion)) return DEFAULT_DEVICE_SETTINGS;
   // A choice the settings dialog offers reads by the same options (`DEVICE_SETTING_FIELDS`).
@@ -167,6 +170,7 @@ export function decodeDeviceSettings(stored: unknown): DeviceSettings {
     ...choices,
     split: percent(record.split, DEFAULT_DEVICE_SETTINGS.split),
     lastTouchDrop: pick(TRANSFER_MODES, record.lastTouchDrop, DEFAULT_DEVICE_SETTINGS.lastTouchDrop),
+    viewerFullWindow: record.viewerFullWindow === true,
     modules: moduleValues(record.modules),
   };
 }

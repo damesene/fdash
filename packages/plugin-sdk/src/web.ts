@@ -1,12 +1,18 @@
 /**
  * Web entry of the plugin SDK, bundled into a plugin's own HTML page that fdash shows in a sandboxed
- * iframe (viewer, side panel; brief 8.7). It wraps the `postMessage` protocol: core calls, the file
+ * iframe (viewer, or a tab of its own; brief 8.7). It wraps the `postMessage` protocol: core calls, the file
  * to show, theme variables, forwarded app shortcuts and focus hand-over (`connect`). No framework
  * is required or provided. A page never builds URLs to fdash: file content comes from `fileUrl`,
  * kept and renewed by `fileAccess`. `viewerChrome` and `openViewer` are the shell every built-in
  * viewer page shares (its header, its start), styled by `page/fdash-page.css`.
  */
-export type { FrameRpcMethod, FrameToHost, HostToFrame, PluginManifest } from "@fdash-app/contracts";
+export type {
+  FrameRpcMethod,
+  FrameToHost,
+  HostToFrame,
+  PluginManifest,
+  ViewState,
+} from "@fdash-app/contracts";
 export {
   defaultFittedEdge,
   type FitSize,
@@ -17,6 +23,7 @@ export {
   renditionPixelRatio,
   SMALL_STAGE_CSS_EDGE,
   SMALL_STAGE_EDGE,
+  VIEW_STATE_MAX_BYTES,
 } from "@fdash-app/contracts";
 export {
   contentRangeTotal,
@@ -29,13 +36,13 @@ export {
   connect,
   FRAME_CALL_TIMEOUT_MS,
   FrameCallError,
+  type FrameContext,
   type FrameFile,
-  type FrameKeyEvent,
-  type FrameMessageEvent,
   type FramePage,
   type FrameRendition,
-  type FrameWindow,
+  type HandedFile,
 } from "./frame-page.ts";
+export type { FrameDragEvent, FrameKeyEvent, FrameMessageEvent, FrameWindow } from "./frame-window.ts";
 export { PLUGIN_API_VERSION } from "./version.ts";
 export {
   type ChromeButton,

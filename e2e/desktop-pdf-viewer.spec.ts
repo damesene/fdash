@@ -1,7 +1,8 @@
-import { writeMediaFiles } from "./fixtures/media-files.ts";
+import { writeMediaFiles, writeMixedPdf } from "./fixtures/media-files.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { PdfViewerPage } from "./pages/pdf-viewer.ts";
+import { ViewerPlace } from "./pages/viewer-place.ts";
 
 /**
  * The built-in PDF viewer (M1-17): F3 on a PDF draws its pages with pdf.js inside the sandboxed
@@ -75,4 +76,47 @@ test("a PDF whose content URL has expired is drawn with a new one, without Retry
   await expect(viewer.note).toBeHidden();
   await viewer.button("Next page").click();
   await viewer.expectDrawn(2);
+});
+
+test("a PDF is at the same page and zoom after a reload", async ({ page }) => {
+  writeMediaFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/media");
+  await app.left.cursorTo("guide.pdf");
+  await app.left.list.press("F3");
+  const viewer = new PdfViewerPage(page, "guide.pdf");
+  await viewer.expectDrawn(1);
+  await viewer.button("Zoom in").click();
+  const zoom = (await viewer.zoom.textContent()) ?? "";
+  await viewer.button("Next page").click();
+  await expect(viewer.position).toHaveText("Page 2 of 2");
+  await new ViewerPlace(page).whenKept(/"page":1\b/);
+  await app.history.reload();
+  await viewer.expectDrawn(2);
+  await expect(viewer.position).toHaveText("Page 2 of 2");
+  await expect(viewer.zoom).toHaveText(zoom);
+});
+
+// The viewer takes every page for as high as the first until it is drawn, so the pages above grow.
+test("a PDF of pages that differ in height is at the same page after a reload", async ({ page }) => {
+  writeMixedPdf();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/mixed");
+  await app.left.cursorTo("mixed.pdf");
+  await app.left.list.press("F3");
+  const viewer = new PdfViewerPage(page, "mixed.pdf");
+  await viewer.expectDrawn(1);
+  for (let number = 2; number <= 7; number += 1) {
+    await viewer.button("Next page").click();
+    await viewer.expectDrawn(number);
+    await expect(viewer.position).toHaveText(`Page ${String(number)} of 10`);
+  }
+  const place = new ViewerPlace(page);
+  await place.whenKept(/"page":6\b/);
+  await app.history.reload();
+  for (const number of [6, 7, 8]) await viewer.expectDrawn(number);
+  await expect(viewer.position).toHaveText("Page 7 of 10");
+  await place.whenKept(/"page":6\b/);
 });

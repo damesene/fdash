@@ -25,6 +25,7 @@ export { clicksAfterDrag } from "./clicks-after-drag.ts";
 export { cn } from "./cn.ts";
 export { CornerPanel, type CornerPanelProps, KEY_PANEL_SELECTOR } from "./corner-panel.tsx";
 export { type CountBadge, CountBadges } from "./count-badges.tsx";
+export { CoveredArea, type CoveredAreaProps } from "./covered-area.tsx";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./data-table.tsx";
 export {
   ACTION_BAR_RESERVED_PX,
@@ -66,6 +67,7 @@ export {
   type RowLeading,
 } from "./file-row.tsx";
 export { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
+export { focusIsFree } from "./focus-return.ts";
 export {
   Checkbox,
   type CheckboxProps,
@@ -97,11 +99,13 @@ export { type JobRowItem, JobsDrawer, type JobsDrawerProps, type JobsSection } f
 export { KeyRecorder, type KeyRecorderProps, type RecordedKey } from "./key-recorder.tsx";
 export { Keycap, type KeycapProps } from "./keycap.tsx";
 export { LeadingIcon } from "./leading-icon.tsx";
+export type { ListPlace, ListPlaces } from "./list-place.ts";
 export { LongList, type LongListProps } from "./long-list.tsx";
 export { Menu, type MenuAnchor, type MenuItem, type MenuProps, pointAnchor } from "./menu.tsx";
 export { MENU_BOUNDARY_MARK } from "./menu-boundary.tsx";
 export { Modal, type ModalProps } from "./modal.tsx";
 export { PathBar, type PathBarProps, type PathCrumb } from "./path-bar.tsx";
+export { type FrameRect, PluginFrame, type PluginFrameProps } from "./plugin-frame.tsx";
 export { ProgressBar, type ProgressBarProps } from "./progress-bar.tsx";
 export { PullIndicator, type PullIndicatorProps, type PullPhase } from "./pull-indicator.tsx";
 export { type RowThumbnailImage, thumbnailLeading } from "./row-thumbnail.tsx";

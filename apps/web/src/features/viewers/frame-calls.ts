@@ -1,4 +1,4 @@
-import { type ErrorBody, formatPathText, type VfsPathDto } from "@fdash-app/contracts";
+import { type ErrorBody, formatPathText, type VfsPathDto, type ViewState } from "@fdash-app/contracts";
 import {
   type ClientResult,
   type CoreClient,
@@ -8,19 +8,30 @@ import {
   frameRendition,
 } from "@fdash-app/web-core";
 
-/** Runs a plugin command on one file, like the file menu does (the shell adds what it knows). */
-export type RunOnFile = (pluginId: string, commandId: string, file: VfsPathDto) => void;
+/**
+ * Runs a plugin command on a file or on nothing, like the file menu does (the shell adds what it knows). As
+ * `openFolder`, it answers why it could not, `null` when it did.
+ */
+type RunOnFile = (pluginId: string, commandId: string, file: VfsPathDto | undefined) => ErrorBody | null;
+
+/** What a page asks of the shell around it; it needs folders, dialogs and jobs. */
+export interface FrameShellCalls {
+  readonly runOnFile: RunOnFile;
+  readonly openFolder: (path: VfsPathDto) => ErrorBody | null;
+}
 
 export interface FrameCallDeps {
   readonly client: CoreClient;
   readonly pluginId: string;
-  /** The file the page shows now: a command the page runs gets it as its selection. */
-  readonly file: () => VfsPathDto;
-  readonly runOnFile: RunOnFile;
-  readonly openFolder: (path: VfsPathDto) => void;
+  /** The file the page shows now, if it shows one: a command the page runs gets it as its selection. */
+  readonly file: () => VfsPathDto | undefined;
+  /** In a window of its own there is no shell: the calls are refused with this message for the user. */
+  readonly shell: FrameShellCalls | { readonly refusal: string };
   readonly showMessage: (level: "info" | "warning" | "error", text: string) => void;
   /** A viewer shows another file of its folder now (checked by `FrameHost`, OQ-12). */
   readonly showing: (path: VfsPathDto) => void;
+  /** Keeps where the user is in `path`, the file the viewer shows; `undefined`: in a page with its own tab. */
+  readonly saveState: (path: VfsPathDto | undefined, state: ViewState) => void;
 }
 
 /** A failure as the frame protocol says it: the core's code, or `IO_ERROR` when it was not reached. */
@@ -40,7 +51,12 @@ function answer<T>(result: ClientResult<T>): FrameCallResult {
  * from a menu, on the shown file, and its outcome (a plan, a job) shows the same way.
  */
 export function frameCalls(deps: FrameCallDeps): FrameCalls {
-  const { client, pluginId } = deps;
+  const { client, pluginId, shell } = deps;
+  const inShell = (act: (shell: FrameShellCalls) => ErrorBody | null): FrameCallResult => {
+    if ("refusal" in shell) return { ok: false, error: { code: "UNSUPPORTED", message: shell.refusal } };
+    const refused = act(shell);
+    return refused === null ? { ok: true, value: null } : { ok: false, error: refused };
+  };
   return {
     listDirectory: async (path, cursor) =>
       answer(
@@ -50,20 +66,19 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
       ),
     stat: async (path) => answer(await client.stat({ query: { path: formatPathText(path) } })),
     fileUrl: async (path) => answer(await client.pluginFileUrl(pluginId, formatPathText(path))),
-    invokeCommand: async (commandId) => {
-      deps.runOnFile(pluginId, commandId, deps.file());
-      return { ok: true, value: null };
-    },
-    openPath: async (path) => {
-      deps.openFolder(path);
-      return { ok: true, value: null };
-    },
+    invokeCommand: async (commandId) =>
+      inShell(({ runOnFile }) => runOnFile(pluginId, commandId, deps.file())),
+    openPath: async (path) => inShell(({ openFolder }) => openFolder(path)),
     showMessage: async (level, text) => {
       deps.showMessage(level, text);
       return { ok: true, value: null };
     },
     showing: async (path) => {
       deps.showing(path);
+      return { ok: true, value: null };
+    },
+    saveState: async (path, state) => {
+      deps.saveState(path, state);
       return { ok: true, value: null };
     },
     // The rendition's state, placeholder and source size from the batch hints route (ADR-0034); the

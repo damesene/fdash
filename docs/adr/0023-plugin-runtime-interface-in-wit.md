@@ -126,6 +126,13 @@ the link's buffers and on an archive inside an archive (ADR-0042 "Asynchronous c
   shape") this is an exception, possible only before the first release. A component built before still
   runs in Node, because it carries its own types; the trial's host in wasmtime refuses it.
 
+## Amendment 2026-12-25: version 0.6.0
+
+The SDK gets `page.onContext` (ADR-0038), so it is 0.6.0, and the package with it, as the two are one
+version (tested). No function of the WIT changed. fdash still implements 0.5.0 (`PLUGIN_SDK_VERSIONS`),
+so a plugin with `"sdk": "^0.5.0"` still loads. A component must be built again, because the names of
+its interfaces carry the version; none exists outside this repository.
+
 ## Alternatives considered
 
 - zod as the source with WIT generated (the spike prototype): works today and keeps "zod at

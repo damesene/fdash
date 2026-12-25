@@ -5,7 +5,7 @@
 import { cursorLeads, type InputMode } from "../../layout/layout-policy.ts";
 import { isParentRow, type Row } from "../../listing/listing-view.ts";
 import { PARENT_ROW_NAME } from "../../listing/parent-row-name.ts";
-import type { TabState } from "../../workspace/workspace-state.ts";
+import type { FolderData } from "../../tab-kinds/folder/index.ts";
 
 /**
  * Enter in the input: `open` the row under the cursor, only go to the `list` (the on-screen keyboard
@@ -22,8 +22,8 @@ export function filterEnter(
 }
 
 /** Whether a new query takes the cursor off the parent row, to the first entry it finds. */
-export function queryLeavesParentRow(tab: TabState, query: string): boolean {
-  return tab.cursor === PARENT_ROW_NAME && isTyped(query);
+export function queryLeavesParentRow(folder: FolderData, query: string): boolean {
+  return folder.cursor === PARENT_ROW_NAME && isTyped(query);
 }
 
 const isTyped = (query: string) => query.trim() !== "";

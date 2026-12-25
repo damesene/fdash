@@ -15,8 +15,10 @@ export {
   DEFAULT_DESKTOP_KEYMAP,
   type Keymap,
   type KeymapBindings,
+  keymapOf,
   knownOverrides,
 } from "./keymap.ts";
+export { pageKeys } from "./page-keys.ts";
 export * from "./reserved-chords.ts";
 export * from "./shortcut-editor.ts";
 export * from "./shortcut-groups.ts";

@@ -237,11 +237,8 @@ fn read_manifest(
         .viewers
         .iter()
         .map(|viewer| (&viewer.page, &viewer.id));
-    let panels = contributes
-        .side_panels
-        .iter()
-        .map(|panel| (&panel.page, &panel.id));
-    for (page, id) in viewers.chain(panels) {
+    let pages = contributes.pages.iter().map(|page| (&page.page, &page.id));
+    for (page, id) in viewers.chain(pages) {
         if !location.join(page).is_file() {
             return Err(invalid(format!("The page '{page}' of '{id}' is missing")));
         }

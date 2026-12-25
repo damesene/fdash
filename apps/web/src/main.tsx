@@ -4,6 +4,7 @@ import { App } from "./app/app.tsx";
 import { createI18n } from "./i18n/i18n.ts";
 import { appEnvironment } from "./infrastructure/app-environment.ts";
 import { browserDragEnvironment } from "./infrastructure/browser-drag-environment.ts";
+import { browserWindowHost } from "./infrastructure/browser-windows.ts";
 import { reloadOnMissingChunks } from "./infrastructure/chunk-reload.ts";
 import { localDeviceSettings } from "./infrastructure/local-device-settings.ts";
 import { localWorkspaceLayout } from "./infrastructure/local-workspace-layout.ts";
@@ -50,6 +51,7 @@ function Root() {
       client={client}
       platform={platform}
       dragEnvironment={browserDragEnvironment}
+      windows={windows}
       deviceSettings={deviceSettings}
       workspaceLayout={workspaceLayout}
       i18n={i18n}
@@ -61,6 +63,7 @@ function Root() {
 
 const i18n = createI18n();
 const deviceSettings = localDeviceSettings();
+const windows = browserWindowHost();
 const workspaceLayout = localWorkspaceLayout();
 createRoot(container).render(
   <StrictMode>

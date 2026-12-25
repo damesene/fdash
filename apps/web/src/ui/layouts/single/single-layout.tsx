@@ -1,7 +1,8 @@
 import type { VfsPathDto } from "@fdash-app/contracts";
-import { activeTab, canSwipeTabs, inSelectionMode, snapToPage } from "@fdash-app/web-core";
+import { activeFolder, activeTab, canSwipeTabs, inSelectionMode, snapToPage } from "@fdash-app/web-core";
 import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { contentOf } from "../../../tab-kinds/tab-contents.ts";
 import { PlacesView } from "../../places-view.tsx";
 import type { LayoutProps } from "../layout-props.ts";
 import { ShellFrame } from "../shell-frame.tsx";
@@ -83,7 +84,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
         <>
           <JobsPanel jobs={jobs}>
             <PanelStatusLine
-              tab={activeTab(workspace)}
+              folder={activeFolder(workspace)}
               view={views[active]}
               formats={model.settings}
               label={t("panel.status", { panel: active === 0 ? t("panel.left") : t("panel.right") })}
@@ -93,7 +94,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
             />
           </JobsPanel>
           {model.panelFooter(active, activeTab(workspace).id)}
-          <PhoneActionBar {...bar} />
+          {contentOf(activeTab(workspace)).actionBar ? <PhoneActionBar {...bar} /> : null}
         </>
       }
     >
@@ -128,7 +129,7 @@ export function SingleLayout({ frame, header, workspace: model, bar, status, job
           listGesture={model.listGesture}
           listOverlay={model.listOverlay}
           canSwipe={(dragging) =>
-            canSwipeTabs({ selectionMode: inSelectionMode(activeTab(store.getState())), dragging })
+            canSwipeTabs({ selectionMode: inSelectionMode(activeFolder(store.getState())), dragging })
           }
           drawer={finger.finger}
           viewportWidth={model.viewportWidth}

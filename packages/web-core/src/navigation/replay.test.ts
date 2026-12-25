@@ -10,7 +10,7 @@ import { folderChanges, replayActions } from "./replay.ts";
 
 const work = { rootId: "work", segments: [] };
 const src = { rootId: "work", segments: ["src"] };
-const context = { loadId: "load-1", newTabId: () => "new" };
+const context = { loadId: "load-1", newTabId: () => "new", tabDefaults: DEFAULT_TAB_DEFAULTS };
 
 function apply(state: WorkspaceState, ...actions: WorkspaceAction[]): WorkspaceState {
   return actions.reduce(workspaceReducer, state);
@@ -97,6 +97,16 @@ describe("replayActions", () => {
     expect(replayActions(locked, change, "undo", context)).toEqual([
       { type: "activateTab", tabId: "a" },
       { type: "openTab", panel: 0, id: "new", location: work, defaults: DEFAULT_TAB_DEFAULTS, cursor: "src" },
+    ]);
+  });
+
+  it("shows the tab that has the folder already rather than another new one", () => {
+    const locked = apply(moved, { type: "setLocked", tabId: "a", locked: true });
+    const asked = apply(locked, ...replayActions(locked, change, "undo", context));
+    expect(asked.panels[0].tabs.map((tab) => tab.id)).toEqual(["a", "new"]);
+    expect(replayActions(asked, change, "undo", context)).toEqual([
+      { type: "activateTab", tabId: "a" },
+      { type: "activateTab", tabId: "new" },
     ]);
   });
 });

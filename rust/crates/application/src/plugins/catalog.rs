@@ -183,6 +183,7 @@ pub(super) fn bare_view(plugin: Plugin, permissions: PluginPermissions) -> Plugi
         categories: Vec::new(),
         capabilities: Vec::new(),
         viewers: Vec::new(),
+        pages: Vec::new(),
         file_types: Vec::new(),
         downloads: Vec::new(),
         settings: None,
@@ -205,6 +206,7 @@ fn full_view(plugin: Plugin, manifest: &PluginManifestInfo) -> PluginView {
         categories: contributes.categories.iter().map(category).collect(),
         capabilities: [&*capabilities.requires, &capabilities.uses].concat(),
         viewers: contributes.viewers.clone(),
+        pages: contributes.pages.clone(),
         file_types: file_types.filter_map(file_type).collect(),
         downloads: operations.filter_map(download_format).collect(),
         settings: contributes.settings.clone(),
@@ -234,6 +236,7 @@ fn command(command: &ManifestCommand) -> PluginCommandDeclaration {
         icon_svg: svg(command.icon.as_ref()),
         variants: command.variants.iter().map(variant).collect(),
         category: command.category.clone(),
+        page: command.page.clone(),
     }
 }
 

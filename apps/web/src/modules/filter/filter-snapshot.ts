@@ -10,6 +10,8 @@ export interface FilterSnapshot {
 export interface FilterInputSource {
   readonly subscribe: (listener: () => void) => () => void;
   readonly getSnapshot: () => FilterSnapshot;
+  /** The input has the focus: an input drawn again later (its tab was left for a viewer) does not take it. */
+  readonly focusTaken: () => void;
   readonly setQuery: (tabId: string, query: string) => void;
   readonly enter: (tabId: string) => void;
   readonly move: (tabId: string, direction: "up" | "down") => void;

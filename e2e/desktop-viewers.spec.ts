@@ -34,6 +34,52 @@ test("F3 shows a text file in the text viewer; Escape in the page closes it", as
   await expect(app.left.list).toBeFocused();
 });
 
+// The viewer is no modal dialog (ADR-0038): the app's keys must not act on what lies behind it.
+test("with the focus in the viewer's header only the viewer's keys run", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await app.left.cursorTo("hello.txt");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("hello.txt", "Text viewer");
+  await app.viewers.pressInHeader("hello.txt", "F8");
+  await app.viewers.pressInHeader("hello.txt", "F7");
+  // Neither asked anything; Escape is the viewer's own key and closes it.
+  await app.viewers.expectNothingAsked();
+  await app.viewers.pressInHeader("hello.txt", "Escape");
+  await app.viewers.expectClosed("hello.txt");
+  await app.left.expectCursor("hello.txt");
+  await expect(app.left.list).toBeFocused();
+});
+
+test("files dropped on the open viewer are not uploaded into the folder behind it", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await app.left.cursorTo("hello.txt");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("hello.txt", "Text viewer");
+  await app.left.dropFiles(app.viewers.shown, [{ name: "stray.txt", content: "stray" }]);
+  await app.left.dropFiles(app.viewers.header("hello.txt"), [{ name: "stray.txt", content: "stray" }]);
+  await app.viewers.close("hello.txt");
+  // An upload sent after them has arrived: the others would have been there before it.
+  await app.left.dropFiles(app.left.list, [{ name: "wanted.txt", content: "wanted" }]);
+  await expect(app.left.row("wanted.txt")).toBeVisible();
+  await expect(app.left.row("stray.txt")).toHaveCount(0);
+});
+
+// The window made narrow gets the other layout, a composition of its own; the page must not notice.
+test("the viewer's page stays loaded when the layout changes under it", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openTexts(app);
+  await app.left.cursorTo("hello.txt");
+  await app.left.list.press("F3");
+  await app.viewers.expectOpen("hello.txt", "Text viewer");
+  await expect(app.viewers.textOf("hello.txt")).toContainText("Hello from fdash");
+  await app.viewers.markPage();
+  await page.setViewportSize({ width: 420, height: 800 });
+  await app.viewers.expectPageFills();
+  await app.viewers.expectSamePage();
+});
+
 test("the viewer page gets fdash's theme and follows a theme change made while it is open", async ({
   page,
   request,

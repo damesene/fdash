@@ -1,4 +1,4 @@
-import { activeTab, narrowingChange, type PanelIndex } from "@fdash-app/web-core";
+import { activeTab, folderData, narrowingChange, type PanelIndex } from "@fdash-app/web-core";
 import { useEffect } from "react";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import type { PanelView } from "./use-panel-view.ts";
@@ -20,7 +20,9 @@ export function useNarrowedSelection(store: WorkspaceStore, views: readonly [Pan
       if (rows === null) continue;
       const state = store.getState();
       const tab = activeTab(state, panel);
-      const change = narrowingChange(tab, rows);
+      const folder = folderData(tab);
+      if (folder === undefined) continue;
+      const change = narrowingChange(folder, rows);
       if (change.unmark.length > 0) {
         store.dispatch({ type: "select", names: change.unmark, mode: "remove", tabId: tab.id });
       }

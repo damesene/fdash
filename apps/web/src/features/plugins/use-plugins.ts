@@ -135,6 +135,7 @@ export function usePlugins(deps: PluginDeps) {
   return {
     /** The installed plugins (their viewers and file types too); empty until they are known. */
     list: query.data ?? NO_PLUGINS,
+    loaded: query.data !== undefined,
     menuCommandIds: useMemo(() => pluginMenuCommandIds(commands), [commands]),
     invoke,
     preview,

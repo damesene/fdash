@@ -24,6 +24,8 @@ describe("service worker routing (brief 11.9)", () => {
   it("serves page loads network first, with the cached shell only as the offline fallback", () => {
     expect(chooseStrategy(get("/", "navigate"), ORIGIN, SHARE)).toBe("navigation");
     expect(chooseStrategy(get("/media/Movies?x=1", "navigate"), ORIGIN, SHARE)).toBe("navigation");
+    // Offline the whole app would open in the window of one tab.
+    expect(chooseStrategy(get("/window.html", "navigate"), ORIGIN, SHARE)).toBe("passThrough");
   });
 
   it("never intercepts the API, its WebSocket, downloads or other origins", () => {

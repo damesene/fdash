@@ -4,10 +4,11 @@ import { DirectoryListingSchema, EntrySchema } from "../entries.ts";
 import { PixelSizeSchema, PlaceholderSchema } from "../http/rendition-routes.ts";
 import { KeyChordSchema } from "./manifest.ts";
 import { FormValuesSchema } from "./plugin-settings-dto.ts";
+import { ViewStateSchema } from "./view-state.ts";
 
 /**
- * DRAFT for M5: messages between fdash and a plugin page shown in a sandboxed iframe (viewer, side
- * panel; brief 8.7). `postMessage` only; `@fdash-app/plugin-sdk/web` wraps them for plugin authors.
+ * DRAFT for M5: messages between fdash and a plugin page shown in a sandboxed iframe (viewer, or
+ * a tab of its own; brief 8.7, ADR-0038). `postMessage` only; `@fdash-app/plugin-sdk/web` wraps them for plugin authors.
  * Both sides validate every message, including the params and result of every RPC method
  * (`FRAME_RPC`), and drop invalid ones; the host accepts a message only when `event.source` is the
  * frame's window, because an opaque origin (`null`) identifies nobody.
@@ -62,6 +63,12 @@ export const FrameFileSchema = z.object({
   size: z.int().nonnegative().optional(),
   mimeType: z.string().optional(),
 });
+
+/**
+ * A file or folder handed to a page in a tab of its own; `kind` as in listings, since such a page cannot
+ * ask with `stat`.
+ */
+const HandedFileSchema = FrameFileSchema.extend({ kind: EntrySchema.shape.kind });
 
 /**
  * A rendition of a file for a viewer page (capability `frame.renditions`, ADR-0034 viewer use):
@@ -128,10 +135,22 @@ export const FRAME_RPC = {
   /**
    * The page's own plugin's settings for the user (capability `frame.settings`): the values of
    * the fields that are not secret, as the plugins page shows them (a field never saved has its
-   * default); secrets never reach a page. A page reads them when it starts; a change takes effect
-   * the next time the page opens.
+   * default); secrets never reach a page. A page reads them when it starts and hears of a change
+   * by `context.changed`.
    */
   "settings.get": { params: z.strictObject({}), result: FormValuesSchema },
+  /**
+   * A viewer saves where the user is in `path`, the file it shows (capability `frame.state`, ADR-0038), at most
+   * `VIEW_STATE_MAX_BYTES` (`VALIDATION_ERROR` beyond that; `checkViewState` is the check of `state`, as a
+   * schema of any JSON calls itself at every level); `null` forgets it. The page gets it as
+   * `init.state` when it is loaded again. It belongs to its file: fdash drops it when
+   * the viewer shows another one (`viewer.showing`), and takes none for a file it does not show. A page in a
+   * tab of its own saves without `path`: the state is the tab's, and from then on it replaces `init.files`.
+   */
+  "state.save": {
+    params: z.strictObject({ path: VfsPathSchema.optional(), state: z.unknown() }),
+    result: z.null(),
+  },
 } as const;
 
 export type FrameRpcMethod = keyof typeof FRAME_RPC;
@@ -146,6 +165,7 @@ export const FRAME_CALL_CAPABILITIES = {
   "viewer.showing": "frame.viewer.showing",
   "rendition.url": "frame.renditions",
   "settings.get": "frame.settings",
+  "state.save": "frame.state",
 } as const satisfies Partial<Record<FrameRpcMethod, string>>;
 
 export const HostToFrameSchema = z.discriminatedUnion("type", [
@@ -155,12 +175,30 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     /** The channel's token: the page sends it with every message after `ready` (M5-7). */
     token: FrameTokenSchema,
     pluginId: z.string().min(1),
-    slot: z.enum(["viewer", "sidePanel"]),
+    /** `viewer`: it shows `file`. `tab`: a page of `contributes.pages` in a tab of its own (`frame.tab`). */
+    slot: z.enum(["viewer", "tab"]),
     theme: FrameThemeSchema,
     locale: z.string().min(2),
     /** Shortcuts owned by fdash (Escape, F3, tab switching); the SDK forwards them as `key`. */
     appKeys: z.array(KeyChordSchema),
     file: FrameFileSchema.optional(),
+    /**
+     * Slot `tab`: the files and folders marked when the page was opened, else the one under the cursor;
+     * empty when there were none. Absent when fdash does not have them any more: the page saved a state,
+     * which it gets instead, or fdash was started again before it saved one. They are never stored.
+     */
+    files: z.array(HandedFileSchema).optional(),
+    /**
+     * What a page of this viewer saved for `file`, or a page of slot `tab` for its tab, with `state.save`
+     * before it was loaded again.
+     */
+    state: ViewStateSchema.optional(),
+    /**
+     * The page is in a window of its own (ADR-0038), which has neither fdash's dialogs nor its jobs and
+     * folders: `invokeCommand` and `openPath` are refused with `UNSUPPORTED` until the user attaches the
+     * tab back. A page can hide what needs them. Absent otherwise; it never changes for a loaded page.
+     */
+    detached: z.literal(true).optional(),
     /**
      * A capability URL of `file`, as `file.url` answers it, when fdash had it by `ready` (m6-plan
      * item 17): fdash asks for it while the frame loads, so a viewer fetches at once. Absent when
@@ -183,7 +221,22 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     capabilities: z.array(z.string().min(1)).optional(),
   }),
   z.object({ type: z.literal("theme"), theme: FrameThemeSchema }),
+  /**
+   * Something `init` or `settings.get` said has changed while the page lives on (a tab may stay open for
+   * hours). The message is the whole context as it is now, not what changed: the language, the keys
+   * fdash owns and, for a page that uses `frame.settings`, its plugin's settings (absent only when
+   * fdash could not read them). A page built with an SDK that does not know the message drops it; no
+   * capability announces it, as the page asks for nothing and cannot do otherwise without it.
+   */
+  z.object({
+    type: z.literal("context.changed"),
+    locale: z.string().min(2),
+    appKeys: z.array(KeyChordSchema),
+    settings: FormValuesSchema.optional(),
+  }),
   z.object({ type: z.literal("file.show"), file: FrameFileSchema }),
+  /** Files and folders were dragged from a list and dropped on the page (slot `tab`, capability `frame.drop`). */
+  z.object({ type: z.literal("files.dropped"), files: z.array(HandedFileSchema).min(1) }),
   z.object({
     type: z.literal("event"),
     name: z.enum(["selection.changed"]),
@@ -203,8 +256,8 @@ export const FrameToHostSchema = z.discriminatedUnion("type", [
     token: FrameTokenSchema,
     id: z.int().nonnegative(),
     method: z.enum(FRAME_RPC_METHODS),
-    /** Validated against `FRAME_RPC[method].params`. */
-    params: z.json(),
+    /** Validated against `FRAME_RPC[method].params`, and there alone: any page may send anything. */
+    params: z.unknown(),
   }),
   /** An app-owned shortcut pressed inside the iframe (physical key code plus modifiers). */
   z.object({

@@ -8,8 +8,8 @@ use fdash_domain::{
 use fdash_json::{Json, Record, WireText};
 
 use super::{
-    ColumnType, FileSignature, ManifestContentRule, ManifestRendition, ManifestViewer,
-    PluginCommandPlacement, PluginDownloadRole, PluginPermissions,
+    ColumnType, FileSignature, ManifestContentRule, ManifestPage, ManifestRendition,
+    ManifestViewer, PluginCommandPlacement, PluginDownloadRole, PluginPermissions,
 };
 
 /// A change staged for the next start (brief 8.4).
@@ -38,6 +38,8 @@ pub struct PluginView {
     pub capabilities: Vec<String>,
     /// Viewer pages it contributes (brief 8.7).
     pub viewers: Vec<ManifestViewer>,
+    /// Pages for tabs of their own (ADR-0038).
+    pub pages: Vec<ManifestPage>,
     /// File types with icons it contributes (OQ-7).
     pub file_types: Vec<PluginFileTypeDeclaration>,
     /// Download formats: its operations with the download role (ADR-0033).
@@ -114,6 +116,8 @@ pub struct PluginCommandDeclaration {
     pub variants: Vec<PluginCommandVariant>,
     /// The menu category it is listed in (owner decision 2026-12-21).
     pub category: Option<String>,
+    /// The id of the page it opens in a tab (ADR-0038).
+    pub page: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

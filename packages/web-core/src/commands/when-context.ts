@@ -8,7 +8,7 @@ import { DEFAULT_INPUT } from "../layout/layout-policy.ts";
 import { extensionOf, isEntryRow, type Row } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
 import { inSelectionMode } from "../listing/touch-interaction.ts";
-import { activeTab, folderOf } from "../workspace/workspace-state.ts";
+import { activeFolder, activeTab } from "../workspace/workspace-state.ts";
 import type { FileContext } from "./file-commands.ts";
 
 /** Where the core runs and what the environment can do natively (brief 18). */
@@ -39,15 +39,19 @@ export type WhenContext = Readonly<Record<WhenContextKey, WhenValue>>;
 /** Every context key's value now. */
 export function whenContext(source: WhenContextSource): WhenContext {
   const tab = activeTab(source.workspace);
-  const location = folderOf(tab);
+  const folder = activeFolder(source.workspace);
+  const location = folder?.location ?? null;
   const rows = source.rowsOf(source.workspace.activePanel) ?? [];
-  const targets = location === null ? [] : targetRows(tab, rows, source.menuScope).filter(isEntryRow);
+  const targets =
+    folder === undefined || location === null
+      ? []
+      : targetRows(folder, rows, source.menuScope).filter(isEntryRow);
   const kinds = distinct(targets.map((row) => row.kind));
   const extensions = distinct(targets.map(dottedExtension));
   const platform = source.platform ?? WEB_PLATFORM;
   const input = source.input ?? DEFAULT_INPUT;
   return {
-    selectionCount: tab.selection.length,
+    selectionCount: folder?.selection.length ?? 0,
     targetCount: targets.length,
     targetKinds: kinds,
     selectionKinds: kinds,
@@ -55,16 +59,17 @@ export function whenContext(source: WhenContextSource): WhenContext {
     allFolders: targets.length > 0 && targets.every((row) => row.kind === "directory"),
     targetExtensions: extensions,
     fileExtensions: extensions,
+    hasListing: folder !== undefined,
     inFolder: location !== null,
     inMount: location?.mount !== undefined,
     rootWritable: location !== null && source.isWritable(rootOf(location)),
     folderWritable: location !== null && source.isWritable(location),
-    showHidden: tab.showHidden,
-    sortKey: tab.sort.key,
-    sortDescending: tab.sort.dir === "desc",
-    viewMode: tab.viewMode,
+    showHidden: folder?.showHidden ?? false,
+    sortKey: folder?.sort.key ?? "",
+    sortDescending: folder?.sort.dir === "desc",
+    viewMode: folder?.viewMode ?? "",
     tabLocked: tab.locked,
-    selectionMode: inSelectionMode(tab),
+    selectionMode: inSelectionMode(folder),
     layout: source.layout ?? "dual",
     input,
     pointer: input,

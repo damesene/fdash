@@ -23,7 +23,9 @@ export interface ViewerControls {
    * How many viewers open the file (`viewersFor`) by what is known of its type now (its name, or
    * a probe's answer already at hand); 0 hides View and Open with.
    */
-  count(row: Row): number;
+  count(file: ViewedFile): number;
+  /** Whether a viewer besides this one opens the file ("Open with another viewer"). */
+  hasOther(file: ViewedFile, viewerId: string): boolean;
   /**
    * Opens the file in its default viewer (F3), its type decided by its content first (the probe,
    * ADR-0034); when no viewer opens that type, asks as "Open with…" does.
@@ -31,11 +33,10 @@ export interface ViewerControls {
   view(file: ViewedFile): void;
   /**
    * Asks how to open the file ("Open with…"): every viewer that opens it, by its content first,
-   * and Download, also when no viewer does (owner decision 2026-12-22).
+   * and Download, also when no viewer does (owner decision 2026-12-22). With `tabId` the choice
+   * replaces the viewer in that tab, else it opens a tab.
    */
-  chooseViewer(file: ViewedFile): void;
-  /** The file an open viewer shows and how many viewers open it; `null` while none is open. */
-  shown(): (ViewedFile & { readonly count: number }) | null;
-  /** Closes the open viewer. */
-  close(): void;
+  chooseViewer(file: ViewedFile, tabId?: string): void;
+  /** The viewer over the whole window; absent where that is not offered (the single layout). */
+  readonly fullWindow?: { readonly on: boolean; readonly set: (on: boolean) => void };
 }

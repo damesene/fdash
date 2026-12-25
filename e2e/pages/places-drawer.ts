@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { LEFT_EDGE_SWIPE_PX } from "../../packages/web-core/src/gestures/gesture-constants.ts";
+import { expectCovered } from "./covered.ts";
 import { PlacesList } from "./menus.ts";
 import type { Point, Touch } from "./touch.ts";
 
@@ -103,21 +104,6 @@ export class PlacesDrawer {
    * each lies in an inert part, and a tap at its centre lands on the drawer or its scrim.
    */
   async expectCovers(targets: readonly Locator[]): Promise<void> {
-    for (const target of targets) {
-      const reached = await target.evaluate((element: CoveredElement) => {
-        const box = element.getBoundingClientRect();
-        const hit = element.ownerDocument.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-        return { inert: element.closest("[inert]") !== null, hit: hit !== null && element.contains(hit) };
-      });
-      expect(reached).toEqual({ inert: true, hit: false });
-    }
+    for (const target of targets) await expectCovered(target);
   }
-}
-
-/** The parts of a DOM element the covering check reads (the e2e code has no DOM types). */
-interface CoveredElement {
-  getBoundingClientRect(): { x: number; y: number; width: number; height: number };
-  closest(selector: string): unknown;
-  contains(other: unknown): boolean;
-  readonly ownerDocument: { elementFromPoint(x: number, y: number): unknown };
 }

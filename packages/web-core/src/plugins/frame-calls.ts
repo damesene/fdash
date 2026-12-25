@@ -1,0 +1,36 @@
+import type { ErrorBody, VfsPathDto, ViewState } from "@fdash-app/contracts";
+
+/** A frame call's answer: its result (validated against `FRAME_RPC` before it is sent) or an error. */
+export type FrameCallResult =
+  { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: ErrorBody };
+
+/** Why a page's call opened no tab; the user was told as well. */
+export const PANEL_FULL: ErrorBody = {
+  code: "CONFLICT",
+  message: "The panel holds the most tabs it may: close one first",
+};
+
+/** What the frame's calls do (brief 8.7); each is reached only after its params were validated. */
+export interface FrameCalls {
+  listDirectory(path: VfsPathDto, cursor: string | undefined): Promise<FrameCallResult>;
+  stat(path: VfsPathDto): Promise<FrameCallResult>;
+  fileUrl(path: VfsPathDto): Promise<FrameCallResult>;
+  /** Runs the command on the shown file and answers `null` at once (fire and forget, M5-8). */
+  invokeCommand(commandId: string): Promise<FrameCallResult>;
+  openPath(path: VfsPathDto): Promise<FrameCallResult>;
+  showMessage(level: "info" | "warning" | "error", text: string): Promise<FrameCallResult>;
+  /** A viewer shows another file of its folder now (checked by the host before this is reached). */
+  showing(path: VfsPathDto): Promise<FrameCallResult>;
+  /**
+   * A rendition of the file for an image `edge` device pixels long (ADR-0034, viewer use); with
+   * `facts`, the core makes the file's smallest rendition first when it knows no placeholder.
+   */
+  rendition(path: VfsPathDto, edge: number, facts?: boolean): Promise<FrameCallResult>;
+  /** The page's plugin's settings for the user, secrets left out (`settings.get`). */
+  settings(): Promise<FrameCallResult>;
+  /**
+   * Keeps where the user is in `path`, the file a viewer shows; `undefined`: in a page with a tab of its own
+   * (the state was checked before this is reached).
+   */
+  saveState(path: VfsPathDto | undefined, state: ViewState): Promise<FrameCallResult>;
+}

@@ -1,6 +1,5 @@
-import type { DeviceSettingsStore, NavigationController, Platform } from "@fdash-app/web-core";
 import {
-  activeTab,
+  activeFolder,
   backEndsSelection,
   clipboardDrafts,
   INITIAL_QUESTION_STATE,
@@ -19,7 +18,6 @@ import { useDocumentTitle } from "../../ui/use-document-title.ts";
 import { useListEvents } from "../../ui/use-list-events.ts";
 import { useShellDrag } from "../../ui/use-shell-drag.ts";
 import { useClipboard } from "../clipboard/use-clipboard.ts";
-import type { DragEnvironment } from "../drag/drag-environment.ts";
 import { useFiles } from "../files/use-files.ts";
 import { useFolderPicker } from "../folder-picker/use-folder-picker.ts";
 import { useJobCorner } from "../jobs/use-job-corner.ts";
@@ -30,7 +28,10 @@ import { createFormatters } from "../panel/format.ts";
 import { usePanelViews } from "../panel/use-panel-view.ts";
 import { useTabsFollowRows } from "../panel/use-tabs-follow-rows.ts";
 import { useTabDefaultsSync } from "../settings/use-tab-defaults-sync.ts";
-import { useWorkspace, type WorkspaceStore } from "../workspace/workspace-store.ts";
+import { useViewerWindow } from "../viewers/use-viewer-window.ts";
+import { useDetachedWindows } from "../windows/use-detached-windows.ts";
+import { useWorkspace } from "../workspace/workspace-store.ts";
+import type { ShellInputs } from "./shell-inputs.ts";
 import { useActionBar } from "./use-action-bar.ts";
 import { useLayoutSurface } from "./use-layout-surface.ts";
 import { useNavigation } from "./use-navigation.ts";
@@ -42,24 +43,14 @@ import { useShellDialogActions } from "./use-shell-dialog-actions.ts";
 import { useShellMenus } from "./use-shell-menus.ts";
 import { useShellNotices } from "./use-shell-notices.ts";
 
-/** What the shell is started with (the app's environment). */
-export interface ShellInputs {
-  readonly store: WorkspaceStore;
-  /** The address and Back and Forward (brief 11.12). */
-  readonly navigation: NavigationController;
-  readonly platform: Platform;
-  readonly deviceSettings: DeviceSettingsStore;
-  /** Hit tests, keys and files from the computer while dragging; absent in component tests. */
-  readonly dragEnvironment?: DragEnvironment | undefined;
-}
-
 /**
  * The state and services every layout shares, wired together (the hooks under `features/shell`):
  * the workspace, the layout and input policies, data from the core, the command context with its
  * registry and keys, feature modules, menus, dialogs, drags, notices and jobs. `AppShell` draws
  * what this returns; behaviour stays in web-core commands.
  */
-export function useShell({ store, navigation, platform, deviceSettings, dragEnvironment }: ShellInputs) {
+export function useShell(inputs: ShellInputs) {
+  const { store, navigation, platform, deviceSettings, dragEnvironment, windows } = inputs;
   const { t, i18n } = useTranslation();
   const workspace = useWorkspace(store);
   const shape = useLayout(deviceSettings, platform);
@@ -72,12 +63,18 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
   const signals = usePanelSignals(workspace.activePanel);
   // Feature modules (type to filter) reach the shell only through `useModules` and `useModuleShell`.
   const modules = useModules(store, platform);
-  const { views, rowsRef } = usePanelViews(workspace, collator, modules.narrowing);
+  const { views, rowsRef, rowsOfTab } = usePanelViews(workspace, collator, modules.narrowing);
   useTabsFollowRows(store, views, modules.narrowing);
   const pageSizes = useRef<[number, number]>([20, 20]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
   const surface = useLayoutSurface(shownTabId(workspace));
-  const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
+  const viewerWindow = useViewerWindow({
+    layout: layout ?? "dual",
+    workspace,
+    shape,
+    corner: useJobCorner(jobs, data.jobsLoaded, platform.now),
+  });
+  const { corner } = viewerWindow;
   const menus = useShellMenus(store, rowsRef);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
   const hasDraft = clipboardDrafts(jobs).length > 0;
@@ -93,6 +90,9 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
     setNotice: notices.setNotice,
     platform,
   });
+  const homeFolder = settings.homeFolder ?? null;
+  const post = notices.setNotice;
+  const detached = useDetachedWindows({ t, windows, store, platform, tabDefaults, homeFolder, post });
   // An upload's question about existing names waits while another dialog is open (R-W2).
   const otherDialogOpen =
     shellDialogOpen({ menu: menus.menu, picker, clipboard, dialogs, info: menus.info, modules }) ||
@@ -116,7 +116,7 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
     status: notices.status,
     setQuestions,
     saveSettingsPatch: notices.saveSettingsPatch,
-    homeFolder: settings.homeFolder ?? null,
+    homeFolder,
     views: {
       showPlaces: () => menus.setMenu({ kind: "places" }),
       showSurface: surface.show,
@@ -127,16 +127,27 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
       showInfo: menus.showInfo,
       openContextMenu: menus.openContextMenu,
       openSortMenu: () => menus.setMenu({ kind: "sort" }),
+      ...detached,
     },
     beforeRun: signals.clearMessages,
     input: shape.input,
+    viewerWindow,
   });
   const { registry, run } = shell;
   const keymap = useKeymap(settings.keymap, registry);
   useModuleShell(modules, { ...shell, ...signals, rowsRef, notify: notices.setNotice, picker, files });
-  useKeyboard({ platform, keymap, run, isEnabled: shell.isEnabled, onType: modules.type });
-  const backEnds = layout !== undefined && backEndsSelection(layout, activeTab(workspace));
-  useNavigation(navigation, { t, run, store, setMessage: signals.setMessage, backEndsSelection: backEnds });
+  useKeyboard({
+    platform,
+    keymap,
+    run,
+    isEnabled: shell.isEnabled,
+    workspace,
+    onType: modules.type,
+  });
+  const backEnds = layout !== undefined && backEndsSelection(layout, activeFolder(workspace));
+  const { setMessage, focusList } = signals;
+  const moving = { t, store, run, setMessage, noteTabMove: shell.noteTabMove };
+  useNavigation(navigation, { ...moving, backEndsSelection: backEnds });
   const { pressed, longPress, listEvents, hold } = useListEvents({
     store,
     platform,
@@ -161,14 +172,7 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
     context: shell.context,
     menus,
   });
-  const panels = usePanelHandlers({
-    t,
-    store,
-    run,
-    focusList: signals.focusList,
-    setMessage: signals.setMessage,
-    menus,
-  });
+  const panels = usePanelHandlers({ ...moving, focusList, menus });
   const commandContext = shell.context();
   const shownSelection = shownSelectionSummary(workspace, views);
 
@@ -214,5 +218,7 @@ export function useShell({ store, navigation, platform, deviceSettings, dragEnvi
     panels,
     commandContext,
     shownSelection,
+    viewerWindow,
+    rowsOfTab,
   };
 }

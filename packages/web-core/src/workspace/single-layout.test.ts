@@ -1,6 +1,7 @@
 import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash-app/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { folderIn } from "../testing/index.ts";
 import {
   currentPageIndex,
   type NewTabOptions,
@@ -132,15 +133,15 @@ describe("paging", () => {
   it("snapping to New tab opens a copy of the current folder or the home root in the active panel", () => {
     const last = workspaceReducer(workspace(), { type: "navigate", location: docs });
     const atEnd = snap(snap(last, 3), 4);
-    expect(activeTab(atEnd)).toMatchObject({ id: "n1", location: null });
+    expect(activeTab(atEnd)).toMatchObject({ id: "n1", kindData: { location: null } });
     const fromDocs = workspaceReducer(snap(last, 3), { type: "navigate", location: docs });
     const copy = snap(fromDocs, 4);
     expect(copy.activePanel).toBe(1);
-    expect(activeTab(copy)).toMatchObject({ id: "n1", location: docs, selection: [] });
+    expect(activeTab(copy)).toMatchObject({ id: "n1", kindData: { location: docs, selection: [] } });
     expect(pages(copy).at(-2)).toEqual({ kind: "tab", tabId: "n1", panel: 1 });
     expect(currentPageIndex(copy)).toBe(4);
     const homeTab = snap(fromDocs, 4, "homeRoot");
-    expect(activeTab(homeTab).location).toEqual(home);
+    expect(folderIn(activeTab(homeTab)).location).toEqual(home);
   });
 
   it("never drops tabs or selections while paging, and always renders the page in view", async () => {
@@ -169,7 +170,7 @@ describe("paging", () => {
           expect(rendered.every((index) => Math.abs(index - current) <= 1)).toBe(true);
         }
         const l2 = state.panels[0].tabs.find((tab) => tab.id === "l2");
-        expect(l2?.selection).toEqual(["a.txt"]);
+        expect(folderIn(l2).selection).toEqual(["a.txt"]);
       }),
     );
   });

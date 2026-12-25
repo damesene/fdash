@@ -6,7 +6,7 @@ import type { BrowseContext } from "../../commands/browse-context.ts";
 import { CommandRegistry } from "../../commands/command-registry.ts";
 import { type MenuState, menuCommandIds } from "../../commands/menus.ts";
 import { entryRows, nameCollator, viewEntries, withParentRow } from "../../listing/listing-view.ts";
-import { fakeBrowseContext } from "../../testing/index.ts";
+import { fakeBrowseContext, folderIn } from "../../testing/index.ts";
 import { workspaceReducer } from "../../workspace/workspace.ts";
 import { activeTab, createWorkspace, type WorkspaceState } from "../../workspace/workspace-state.ts";
 import { type DownloadFormat, downloadFormats } from "./download-formats.ts";
@@ -72,7 +72,7 @@ function setup(formats: readonly DownloadFormat[]) {
             showHidden: false,
             collator: nameCollator("en"),
           }),
-          activeTab(workspace).location,
+          folderIn(activeTab(workspace)).location,
         ),
       pageSize: 3,
     });

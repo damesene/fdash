@@ -6,6 +6,7 @@
 import type { VfsPathDto } from "@fdash-app/contracts";
 import { tabDropOutcome } from "../workspace/tab-move.ts";
 import {
+  canOpenTab,
   type PanelIndex,
   panelOf,
   type ReplacementTab,
@@ -34,7 +35,7 @@ export interface TabPlaceContext {
   readonly tabDefaults: TabDefaults;
   /** The user's home folder (settings); `null` or absent while none is set. */
   readonly homeFolder?: VfsPathDto | null;
-  readonly noteTabMove?: (note: TabMoveNote) => void;
+  readonly noteTabMove: (note: TabMoveNote) => void;
 }
 
 export interface TabPlacement {
@@ -42,6 +43,22 @@ export interface TabPlacement {
   readonly slot: TabSlot;
   /** A copy opens there (Ctrl held while dropping); else the tab itself moves. */
   readonly copy: boolean;
+}
+
+/**
+ * Opens a folder's tab, or tells the user that the panel takes no more tabs; answers whether it opened.
+ * Whatever may meet a full panel opens its tab here, so that it never does nothing without a word.
+ */
+export function openFolderTab(
+  context: Pick<TabPlaceContext, "workspace" | "dispatch" | "noteTabMove">,
+  tab: Omit<Extract<WorkspaceAction, { readonly type: "openTab" }>, "type">,
+): boolean {
+  if (!canOpenTab(context.workspace, tab.panel)) {
+    context.noteTabMove({ kind: "full", panel: tab.panel });
+    return false;
+  }
+  context.dispatch({ type: "openTab", ...tab });
+  return true;
 }
 
 /**
@@ -70,7 +87,7 @@ export function placeTab(context: TabPlaceContext, placement: TabPlacement): voi
   const outcome = tabDropOutcome(workspace, placement.tabId, placement.slot, placement.copy);
   if (outcome.kind === "none") return;
   if (outcome.kind === "full") {
-    context.noteTabMove?.({ kind: "full", panel: outcome.panel });
+    context.noteTabMove({ kind: "full", panel: outcome.panel });
     return;
   }
   const { slot } = outcome;
@@ -82,7 +99,7 @@ export function placeTab(context: TabPlaceContext, placement: TabPlacement): voi
     const tabId = placement.tabId;
     dispatch({ type: "moveTab", tabId, slot, ...lastTabReplacement(context, tabId) });
   }
-  context.noteTabMove?.(noteAfter(workspace, placement, outcome.kind === "copy"));
+  context.noteTabMove(noteAfter(workspace, placement, outcome.kind === "copy"));
 }
 
 /** Where the tab ends up: its position in the target panel after the move or copy. */

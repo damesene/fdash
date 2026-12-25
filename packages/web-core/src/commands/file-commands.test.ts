@@ -1,7 +1,7 @@
 import type { EntryDto, VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { entryRows, nameCollator, rootRows, viewEntries, withParentRow } from "../listing/listing-view.ts";
-import { fakeBrowseContext } from "../testing/index.ts";
+import { fakeBrowseContext, folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import { createWorkspace, type TabLocation, type WorkspaceState } from "../workspace/workspace-state.ts";
 import { CommandRegistry } from "./command-registry.ts";
@@ -39,7 +39,7 @@ function setup(left: TabLocation, right: TabLocation) {
       workspace,
       dispatch,
       rowsOf: (panel) => {
-        const location = workspace.panels[panel].tabs[0]?.location ?? null;
+        const location = folderIn(workspace.panels[panel].tabs[0]).location ?? null;
         if (location === null) return rootRows([]);
         const view = viewEntries(entryRows(["a.txt", "b.txt", "c.txt"].map(entry)), {
           sort: { key: "name", dir: "asc" },
@@ -55,7 +55,11 @@ function setup(left: TabLocation, right: TabLocation) {
   return { registry, context, dispatch, requested };
 }
 
-const item = (name: string) => ({ path: { ...docs, segments: ["docs", name] }, displayName: name });
+const item = (name: string) => ({
+  path: { ...docs, segments: ["docs", name] },
+  displayName: name,
+  kind: "file",
+});
 
 describe("file commands", () => {
   it("have no target with the cursor on the parent row and nothing marked", async () => {
@@ -203,7 +207,7 @@ describe("file commands", () => {
     expect(requested).toEqual([
       { kind: "rename", item: item("c.txt"), inline: { panel: 0, tabId, name: "c.txt", folder: false } },
     ]);
-    expect(context().workspace.panels[0].tabs[0]?.cursor).toBe("c.txt");
+    expect(folderIn(context().workspace.panels[0].tabs[0]).cursor).toBe("c.txt");
   });
 
   it("edits a rename in the dialog on coarse input", async () => {

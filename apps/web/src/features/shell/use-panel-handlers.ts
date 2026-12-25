@@ -1,6 +1,6 @@
 import type { VfsPathDto } from "@fdash-app/contracts";
 import type { MenuAnchor } from "@fdash-app/ui-kit";
-import { navigateIn, type PanelIndex, type TabLocation } from "@fdash-app/web-core";
+import { navigateIn, type PanelIndex, type TabLocation, type TabMoveNote } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
 import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";
@@ -32,18 +32,22 @@ export function usePanelHandlers(options: {
   readonly run: (commandId: string, extra?: { readonly targetTabId?: string }) => void;
   readonly focusList: (panel: PanelIndex) => void;
   readonly setMessage: (panel: PanelIndex, message: string | null) => void;
+  /** Tells the user that a full panel takes no tab for the folder. */
+  readonly noteTabMove: (note: TabMoveNote) => void;
   /** Opens the tab menu and the path menu (the shell's menus). */
   readonly menus: {
     readonly openTabMenu: (anchor?: MenuAnchor) => void;
     readonly openPathMenu: (anchor: MenuAnchor) => void;
   };
 }) {
-  const { t, store, run, focusList, setMessage } = options;
+  const { t, store, run, focusList, setMessage, noteTabMove } = options;
   const client = useCoreClient();
   const navigation = () => ({
     workspace: store.getState(),
     dispatch: store.dispatch,
     newTabId: store.newTabId,
+    tabDefaults: store.tabDefaults,
+    noteTabMove,
   });
 
   const handlers = (panel: PanelIndex): PanelHandlers => ({

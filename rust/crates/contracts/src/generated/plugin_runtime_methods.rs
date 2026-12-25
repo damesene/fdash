@@ -3,4 +3,4 @@
 
 pub const PLUGIN_RUNTIME_PACKAGE: &str = "fdash:plugin";
 
-pub const PLUGIN_RUNTIME_VERSION: &str = "0.5.0";
+pub const PLUGIN_RUNTIME_VERSION: &str = "0.6.0";

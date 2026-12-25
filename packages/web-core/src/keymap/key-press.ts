@@ -2,6 +2,8 @@
  * What a key press does (brief 11.4), decided once for the app's one key listener:
  * - dialogs handle their own keys, but a function key the app binds still never reaches the
  *   browser there (F5 would reload the page and lose what the dialog holds);
+ * - the active tab's kind may give keys another meaning (`tabKeys`: Escape closes a viewer); they
+ *   win over the keymap wherever the focus is but in a dialog or a text field;
  * - a key panel (the jobs panel, m6-accessibility item 1) is a dialog whose own commands' keys
  *   work in it: Alt+J closes it and a key bound to a job command acts on the focused row;
  * - in a text field only Escape is taken, where a command has it, so `*`, `/` and every other character are typed
@@ -24,6 +26,8 @@ export type KeyPressAction =
   | { readonly kind: "command"; readonly commandId: string }
   | { readonly kind: "type"; readonly text: string };
 
+const NO_KEYS: ReadonlyMap<string, string> = new Map();
+
 const IGNORE: KeyPressAction = { kind: "ignore" };
 
 /**
@@ -39,6 +43,7 @@ export function keyPressAction(
   event: Omit<KeyEventLike, "preventDefault">,
   keymap: Keymap,
   isEnabled: (commandId: string) => boolean = () => true,
+  kindKeys: ReadonlyMap<string, string> = NO_KEYS,
 ): KeyPressAction {
   if (event.defaultPrevented || event.isComposing) return IGNORE;
   const chord = chordOf(event);
@@ -54,6 +59,8 @@ export function keyPressAction(
     }
     return functionKey && bound !== undefined ? { kind: "block" } : IGNORE;
   }
+  const own = chord === null || event.focus === "text" ? undefined : kindKeys.get(chord);
+  if (own !== undefined) return { kind: "command", commandId: own };
   if (event.focus === "text" && (chord === null || !allowedInTextInput(chord))) return IGNORE;
   const inList = event.focus === "list" || event.focus === "page";
   const plain = !event.ctrlKey && !event.altKey && !event.metaKey && !functionKey && chord !== "Escape";

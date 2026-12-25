@@ -3,7 +3,7 @@
  * can have it (the domain rejects `.` and `..` as names), so it identifies the row for the cursor
  * without colliding with an entry. The workspace never puts it in a selection.
  */
-import type { EntryNameDto } from "../workspace/workspace-state.ts";
+import type { EntryNameDto } from "../workspace/tab-location.ts";
 
 export const PARENT_ROW_NAME = "..";
 

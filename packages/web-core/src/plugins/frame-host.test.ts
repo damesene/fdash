@@ -1,6 +1,7 @@
 import type { HostToFrame } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
-import { type FrameCalls, FrameHost } from "./frame-host.ts";
+import type { FrameCalls } from "./frame-calls.ts";
+import { FrameHost } from "./frame-host.ts";
 
 const PATH = { rootId: "media", segments: ["a.txt"] };
 const TOKEN = "page-token-0123456789abcdef";
@@ -26,10 +27,10 @@ const DESKTOP = { width: 1920, height: 1080, devicePixelRatio: 1 };
 
 function setup(
   readsFiles = true,
-  slot: "viewer" | "sidePanel" = "viewer",
+  slot: "viewer" | "tab" = "viewer",
   renditionFrame?: { width: number; height: number; devicePixelRatio: number },
   rendition: unknown = RENDITION,
-  prefetchSettings = false,
+  usesSettings = false,
 ) {
   const posted: HostToFrame[] = [];
   const keys: string[] = [];
@@ -50,6 +51,7 @@ function setup(
     showMessage: answer("showMessage", null),
     showing: answer("showing", null),
     settings: answer("settings", { smallScreenSize: "auto" }),
+    saveState: answer("saveState", null),
     rendition: async (_path, edge, withFacts) => {
       called.push("rendition");
       edges.push(edge);
@@ -73,7 +75,7 @@ function setup(
     },
     readsFiles,
     ...(renditionFrame === undefined ? {} : { renditionFrame }),
-    prefetchSettings,
+    usesSettings,
     calls,
     post: (message) => posted.push(message),
     onKey: (chord) => keys.push(chord),
@@ -92,7 +94,7 @@ function setup(
     host.receive({ type: "ready", protocolVersion: 2 });
     posted.length = 0;
   };
-  return { host, posted, keys, called, edges, facts, prefetched, settle, ready, left: () => left };
+  return { host, calls, posted, keys, called, edges, facts, prefetched, settle, ready, left: () => left };
 }
 
 describe("FrameHost", () => {
@@ -112,7 +114,7 @@ describe("FrameHost", () => {
         locale: "en",
         appKeys: ["Escape", "F3"],
         file: { path: PATH, displayName: "a.txt", size: 5 },
-        capabilities: ["frame.viewer.showing", "frame.renditions", "frame.settings"],
+        capabilities: ["frame.viewer.showing", "frame.renditions", "frame.settings", "frame.state"],
       },
     ]);
     host.theme({ "--fd-bg": "#000" });
@@ -223,7 +225,7 @@ describe("FrameHost", () => {
 
   it("asks for no rendition unless the plugin uses frame.renditions, and none without file access", async () => {
     expect(setup(true, "viewer").prefetched).toEqual(["fileUrl"]);
-    expect(setup(true, "sidePanel", DESKTOP).prefetched).toEqual([]);
+    expect(setup(true, "tab", DESKTOP).prefetched).toEqual([]);
     const { host, posted, called, settle, ready } = setup(false, "viewer", DESKTOP);
     ready();
     host.receive({
@@ -255,7 +257,7 @@ describe("FrameHost", () => {
 
   it("asks for no content URL for a page that may not read files or is not a viewer", () => {
     expect(setup(false).prefetched).toEqual([]);
-    expect(setup(true, "sidePanel").prefetched).toEqual([]);
+    expect(setup(true, "tab").prefetched).toEqual([]);
   });
 
   it("drops messages that are not frame messages", () => {
@@ -337,6 +339,49 @@ describe("FrameHost", () => {
     ]);
   });
 
+  it("tells an open page the whole context when a part of it changed, and takes the new keys", async () => {
+    const { host, posted, keys, ready, settle } = setup(true, "viewer", undefined, RENDITION, true);
+    ready();
+    const context = { locale: "cs", appKeys: ["F4"] };
+    // The app does not know the settings: they are read, so the page still hears all of it.
+    host.contextChanged(context);
+    await settle();
+    host.contextChanged({ ...context, settings: { smallScreenSize: "large" } });
+    const told = { type: "context.changed", locale: "cs", appKeys: ["F4"] };
+    expect(posted).toEqual([
+      { ...told, settings: { smallScreenSize: "auto" } },
+      { ...told, settings: { smallScreenSize: "large" } },
+    ]);
+    for (const code of ["F3", "F4"]) {
+      host.receive({ type: "key", token: TOKEN, code, ctrl: false, alt: false, shift: false, meta: false });
+    }
+    expect(keys).toEqual(["F4"]);
+  });
+
+  it("tells only the newest context, and no settings to a page that does not use them", async () => {
+    const using = setup(true, "viewer", undefined, RENDITION, true);
+    using.ready();
+    using.host.contextChanged({ locale: "cs", appKeys: ["F4"] });
+    using.host.contextChanged({ locale: "de", appKeys: ["F4"], settings: { smallScreenSize: "large" } });
+    await using.settle();
+    expect(using.posted).toEqual([
+      { type: "context.changed", locale: "de", appKeys: ["F4"], settings: { smallScreenSize: "large" } },
+    ]);
+    const other = setup();
+    other.ready();
+    other.host.contextChanged({ locale: "cs", appKeys: ["F4"], settings: { smallScreenSize: "large" } });
+    await other.settle();
+    expect(other.posted).toEqual([{ type: "context.changed", locale: "cs", appKeys: ["F4"] }]);
+  });
+
+  it("starts a page with what changed while it loaded", () => {
+    const { host, posted } = setup();
+    host.contextChanged({ locale: "cs", appKeys: ["F4"] });
+    expect(posted).toEqual([]);
+    host.receive({ type: "ready", protocolVersion: 2 });
+    expect(posted[0]).toMatchObject({ type: "init", locale: "cs", appKeys: ["F4"] });
+  });
+
   it("forwards only the keys the app announced, and hands focus back", () => {
     const { host, keys, left, ready } = setup();
     ready();
@@ -388,7 +433,7 @@ describe("FrameHost", () => {
       },
     ]);
 
-    const panel = setup(true, "sidePanel");
+    const panel = setup(true, "tab");
     panel.host.receive({ type: "ready", protocolVersion: 2 });
     panel.host.receive({
       type: "rpc.call",
@@ -520,5 +565,110 @@ describe("FrameHost", () => {
     focus.host.receive({ type: "focus.leave" });
     expect(focus.host.closed).toBe(true);
     expect(focus.left()).toBe(0);
+  });
+
+  it("answers a call that fails in an unforeseen way, so the page does not wait for it", async () => {
+    const { host, calls, posted, ready, settle } = setup();
+    calls.stat = () => Promise.reject(new Error("broken"));
+    ready();
+    host.receive({ type: "rpc.call", token: TOKEN, id: 4, method: "stat", params: { path: PATH } });
+    await settle();
+    expect(posted).toEqual([
+      { type: "rpc.error", id: 4, error: { code: "IO_ERROR", message: "stat failed" } },
+    ]);
+  });
+
+  it("refuses params of any shape without failing on them", async () => {
+    const { host, posted, ready, settle } = setup();
+    ready();
+    let nested: unknown = 1;
+    for (let level = 0; level < 5000; level += 1) nested = [nested];
+    host.receive({ type: "rpc.call", token: TOKEN, id: 5, method: "stat", params: nested });
+    await settle();
+    expect(posted).toMatchObject([{ type: "rpc.error", id: 5, error: { code: "VALIDATION_ERROR" } }]);
+  });
+
+  it("keeps a viewer's state of at most 16 KiB, and refuses any other", async () => {
+    const save = async (state: unknown, slot: "viewer" | "tab" = "viewer") => {
+      const { host, posted, called, ready, settle } = setup(true, slot);
+      ready();
+      called.length = 0;
+      host.receive({
+        type: "rpc.call",
+        token: TOKEN,
+        id: 1,
+        method: "state.save",
+        params: slot === "tab" ? { state } : { path: PATH, state },
+      });
+      await settle();
+      const [answer] = posted;
+      return { called, code: answer?.type === "rpc.error" ? answer.error.code : answer?.type };
+    };
+    expect(await save({ page: 3 })).toEqual({ called: ["saveState"], code: "rpc.result" });
+    expect(await save("x".repeat(16 * 1024))).toEqual({ called: [], code: "VALIDATION_ERROR" });
+    let nested: unknown = 1;
+    for (let level = 0; level < 5000; level += 1) nested = [nested];
+    const cycle: Record<string, unknown> = {};
+    cycle.self = cycle;
+    for (const state of [nested, cycle]) {
+      expect(await save(state)).toEqual({ called: [], code: "VALIDATION_ERROR" });
+    }
+    expect(await save({ page: 3 }, "tab")).toEqual({ called: ["saveState"], code: "rpc.result" });
+  });
+
+  it("takes the state of a page in a tab without a file, and a viewer's only with one", async () => {
+    for (const [slot, params] of [
+      ["tab", { path: PATH, state: 1 }],
+      ["viewer", { state: 1 }],
+    ] as const) {
+      const { host, posted, called, ready, settle } = setup(true, slot);
+      ready();
+      host.receive({ type: "rpc.call", token: TOKEN, id: 1, method: "state.save", params });
+      await settle();
+      expect(called).toEqual([]);
+      expect(posted).toMatchObject([{ type: "rpc.error", error: { code: "VALIDATION_ERROR" } }]);
+    }
+  });
+
+  it("refuses every file call of a page in a tab, whatever its plugin may read", async () => {
+    const { host, posted, called, ready, settle } = setup(true, "tab");
+    ready();
+    const calls = [
+      ["listDirectory", { path: PATH }],
+      ["stat", { path: PATH }],
+      ["file.url", { path: PATH }],
+      ["rendition.url", { path: PATH, edge: 100 }],
+    ] as const;
+    for (const [id, [method, params]] of calls.entries()) {
+      host.receive({ type: "rpc.call", token: TOKEN, id, method, params });
+    }
+    await settle();
+    expect(called).toEqual([]);
+    expect(posted).toMatchObject(
+      calls.map((_, id) => ({ type: "rpc.error", id, error: { code: "UNSUPPORTED" } })),
+    );
+  });
+
+  it("tells the page about dropped files, those that came before it was ready right after init", () => {
+    const { host, posted } = setup(true, "tab");
+    const [a, b] = ["a.txt", "b.txt"].map((displayName) => ({
+      path: PATH,
+      displayName,
+      kind: "file" as const,
+    }));
+    if (a === undefined || b === undefined) throw new Error("No files");
+    host.filesDropped([a]);
+    expect(posted).toEqual([]);
+    host.receive({ type: "ready", protocolVersion: 2 });
+    host.filesDropped([b]);
+    host.filesDropped([]);
+    expect(posted.slice(1)).toEqual([
+      { type: "files.dropped", files: [a] },
+      { type: "files.dropped", files: [b] },
+    ]);
+    // A second page in the frame hears nothing.
+    host.receive({ type: "ready", protocolVersion: 2 });
+    host.filesDropped([a]);
+    expect(posted).toHaveLength(3);
   });
 });

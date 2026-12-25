@@ -60,21 +60,21 @@
 ["FrameThemeSchema",{"--fd--6--v1rc9-p\udc80":"a/a"},null,[["--fd--6--v1rc9-p�","Invalid key in record"]]]
 ["FrameThemeSchema","",null,[["","Invalid input: expected record, received string"]]]
 ["FrameThemeSchema",{"--fd-23-":"😀","--fd-an-1-3a0r-78":"","":" ZZa"},null,[["","Invalid key in record"]]]
-["FrameToHostSchema",{"type":"rpc.call","token":"0--a-a/Z0 0a0/Z0/0//0 ","id":633134375424,"method":"viewer.showing","params":{}}]
+["FrameToHostSchema",{"type":"rpc.call","token":"0--a-a/Z0 0a0/Z0/0//0 ","id":633134375424,"method":"rendition.url","params":{}}]
 ["FrameToHostSchema",{"type":"rpc.call","token":"-Z- -0Z///0-aa a--a/ Z/0/-a/- 0/Z/Za / ZZ-/a0Za00Z a--Z Z-0 ZZ-//Z a-  aZ /a-/--0Z-Z-Z--Z//Za0ZZZa-- a0a  -/-Z--/0aa/aZ//aaaZZZ/","id":2148489062400,"method":"stat","params":-1}]
 ["FrameToHostSchema",{"type":"ready","protocolVersion":2}]
 ["FrameToHostSchema","\udc80",null,[["","Invalid input: expected object, received string"]]]
 ["FrameToHostSchema",{"type":"focus.leave","token":"0 \n中\udc80é 😀\ud800a\\\n-\udcff\ud800\"\ud800//中é\udcff﻿"}]
-["FrameToHostSchema",{"type":"rpc.call","id":0,"method":"settings.get","params":[]},null,[["token","Invalid input: expected string, received undefined"]]]
+["FrameToHostSchema",{"type":"rpc.call","id":0,"method":"state.save","params":[]},null,[["token","Invalid input: expected string, received undefined"]]]
 ["FrameToHostSchema",{"meta":true,"alt":false,"ctrl":true,"code":"0","token":0,"type":"key"},null,[["token","Invalid input: expected string, received number"],["shift","Invalid input: expected boolean, received undefined"]]]
 ["FrameToHostSchema",{"type":"ready"},null,[["protocolVersion","Invalid input: expected 2"]]]
-["FrameToHostSchema",{"params":"😀","method":"invokeCommand","id":1,"token":"/éé中 😀-/\udcffé😀é\ud800﻿0 /0a0中a\udcff \u0000éé\"/é \u0000é-Z﻿é\"\\-\u0000 😀😀0ZéZZ﻿\\/ \udcff0-中\n/ \"a\udcff -\u0000\\0 \u0000aa\\é\udc80\n\n中Z\u0000\u0000﻿Z中0\n é 0é-\n\u0000-\udc80 ﻿0\u0000😀é0\ud8000中é\u0000\"中😀//\u0000  𐂀中\néZ","type":"rpc.call"},null,[["token","Too big: expected string to have <=128 characters"]]]
-["FrameToHostSchema",{"type":"rpc.call","token":"Z\n-😀ééZ é中Z\n Z00\u0000Z 0 ﻿ a中\"\udc80","id":1340160077824,"method":"openPath","params":-1}]
+["FrameToHostSchema",{"params":"😀","method":"openPath","id":1,"token":"/éé中 😀-/\udcffé😀é\ud800﻿0 /0a0中a\udcff \u0000éé\"/é \u0000é-Z﻿é\"\\-\u0000 😀😀0ZéZZ﻿\\/ \udcff0-中\n/ \"a\udcff -\u0000\\0 \u0000aa\\é\udc80\n\n中Z\u0000\u0000﻿Z中0\n é 0é-\n\u0000-\udc80 ﻿0\u0000😀é0\ud8000中é\u0000\"中😀//\u0000  𐂀中\néZ","type":"rpc.call"},null,[["token","Too big: expected string to have <=128 characters"]]]
+["FrameToHostSchema",{"type":"rpc.call","token":"Z\n-😀ééZ é中Z\n Z00\u0000Z 0 ﻿ a中\"\udc80","id":1340160077824,"method":"showMessage","params":-1}]
 ["FrameToHostSchema",{"type":"rpc.call","token":"Z中\u0000a\"00\n-中a\n中😀\udc80a ﻿-é﻿0/","id":123290705,"method":"stat","params":false}]
 ["FrameToHostSchema",[],null,[["","Invalid input: expected object, received array"]]]
 ["FrameToHostSchema",{"type":"focus.leave","token":9007199254740992},null,[["token","Invalid input: expected string, received number"]]]
 ["FrameToHostSchema",{"meta":true,"shift":1.5,"alt":true,"ctrl":true,"code":"a-/ a ","token":"aaZ00 /Z Z -a/ 0ZZ-a-/","type":"key"},null,[["shift","Invalid input: expected boolean, received number"]]]
-["FrameToHostSchema",{"type":"rpc.call","token":"/Z00 0 Z-aaaZ -a0Z Zaaa0 - aaa0 /--0/Z- /- /0/ZZ/Z//0aa/a// Z-0-/Z/-0a0a/ 0-Z0Z--Z  -/0 Za Z -//0Z --/0 Z0a-  Z/  0a0 0a0a-0  0Z","id":5165398768,"method":"showMessage","params":9007199254740992}]
+["FrameToHostSchema",{"type":"rpc.call","token":"/Z00 0 Z-aaaZ -a0Z Zaaa0 - aaa0 /--0/Z- /- /0/ZZ/Z//0aa/a// Z-0-/Z/-0a0a/ 0-Z0Z--Z  -/0 Za Z -//0Z --/0 Z0a-  Z/  0a0 0a0a-0  0Z","id":5165398768,"method":"viewer.showing","params":9007199254740992}]
 ["FrameToHostSchema",{"protocolVersion":2,"type":"ready"},{"type":"ready","protocolVersion":2}]
 ["FrameToHostSchema",{"token":"/0/-Z0aaZ/Za0ZZZ/ 0-0/ZaZZ","type":"focus.leave"},{"type":"focus.leave","token":"/0/-Z0aaZ/Za0ZZZ/ 0-0/ZaZZ"}]
 ["FrameToHostSchema",{"type":"key","token":"\\\udcff﻿/\\\\0éé\\é\u0000\\\udcff 中\u0000a\ud800a  é﻿","code":"Zaa","ctrl":false,"alt":true,"shift":false,"meta":true}]
@@ -105,26 +105,27 @@
 ["FrameTokenSchema",false,null,[["","Invalid input: expected string, received boolean"]]]
 ["FrameTokenSchema","\u00000/\\😀 é\udcff 中中0 😀0 Z中\udc80\u00000/a中\udc80\udc80"]
 ["FrameTokenSchema","\udc80a0\\中😀\udcff aZé/ 0 \n\ud800/\udc80 \n0Z-é"]
-["HostToFrameSchema",{"result":false,"id":0,"type":"rpc.result"},{"type":"rpc.result","id":0,"result":false}]
-["HostToFrameSchema",{"type":"rpc.error","id":0,"error":{"code":"NOT_FOUND","message":"Z0 ","details":{}}}]
-["HostToFrameSchema",{"x-other":1e+300,"result":1.5,"id":0,"type":"rpc.result"},{"type":"rpc.result","id":0,"result":1.5}]
-["HostToFrameSchema",{"file":{"mimeType":" 0a--","size":-9007199254740992,"displayName":"","path":"😀"}},null,[["type","Invalid discriminator value. Expected 'init' | 'theme' | 'file.show' | 'event' | 'rpc.result' | 'rpc.error' | 'focus.enter'"]]]
-["HostToFrameSchema",{"type":"focus.enter"}]
-["HostToFrameSchema",{"file":{"size":1,"displayName":"/0","path":{"rootId":"3","segments":["  é﻿中﻿",{"bytes":"YWJj"}]}},"type":"file.show"},{"type":"file.show","file":{"path":{"rootId":"3","segments":["  é﻿中﻿",{"bytes":"YWJj"}]},"displayName":"/0","size":1}}]
-["HostToFrameSchema",{"file":{"mimeType":{},"size":2418,"displayName":"ZZ ","path":{"rootId":"😀","mount":{"source":{"segments":["0 a- ",[null],"aa/aa Z"],"rootId":"4-__3-_"},"providerId":"8-19rc-m07.b-409w----4"},"segments":["\\﻿Za\u0000",{"bytes":"Y==="}]}},"type":"file.show"},null,[["file.path.rootId","Invalid string: must match pattern /^[a-z0-9][a-z0-9_-]{0,31}$/"],["file.path.mount.source.segments.1","Invalid input"],["file.path.segments.1.bytes","Invalid base64-encoded string"],["file.mimeType","Invalid input: expected string, received object"]]]
+["HostToFrameSchema",{"payload":"","name":"selection.changed","type":"event"},{"type":"event","name":"selection.changed","payload":""}]
+["HostToFrameSchema",{"theme":{"--fd--29-i-p--2-":"0aa﻿\\","--fd--3--9n--":"Z  Z-"},"type":"theme"},{"type":"theme","theme":{"--fd--29-i-p--2-":"0aa﻿\\","--fd--3--9n--":"Z  Z-"}}]
+["HostToFrameSchema",{"type":"files.dropped","files":[{"path":1e+300,"displayName":"a","size":431791572,"kind":"file"},{"path":{"rootId":"9vfdlleref","mount":"7","segments":["0-",{"bytes":"YWJ-"}]},"displayName":"\"\n\udc80","size":0,"kind":"file"},{"path":{"rootId":"b-3q36b_\n","mount":{"source":{"rootId":"3","segments":[]},"providerId":[]},"segments":["\u0000"]},"displayName":"  - ","size":0,"mimeType":"00","kind":"other"}],"x-other":[]},null,[["files.0.path","Invalid input: expected object, received number"],["files.1.path.mount","Invalid input: expected object, received string"],["files.1.path.segments.1.bytes","Invalid base64-encoded string"],["files.2.path.rootId","Invalid string: must match pattern /^[a-z0-9][a-z0-9_-]{0,31}$/"],["files.2.path.mount.providerId","Invalid input: expected string, received array"]]]
+["HostToFrameSchema",{"capabilities":9007199254740992,"fileUrl":{"url":"a\ud800 - ","expiresInSeconds":3599},"appKeys":[[],"Ctrl+Alt+^~cVu"],"locale":1.5,"theme":{"--fd--6--v1rc9-p\udc80":"0","--fd-251-3":"-0 -0 ","null":"\ud800é"},"slot":true,"protocolVersion":2,"type":"init"},null,[["token","Invalid input: expected string, received undefined"],["pluginId","Invalid input: expected string, received undefined"],["slot","Invalid option: expected one of \"viewer\"|\"tab\""],["theme.--fd--6--v1rc9-p�","Invalid key in record"],["theme.null","Invalid key in record"],["locale","Invalid input: expected string, received number"],["appKeys.0","Invalid input: expected string, received array"],["capabilities","Invalid input: expected array, received number"]]]
+["HostToFrameSchema",{"result":"x","id":533399,"type":"rpc.result"},{"type":"rpc.result","id":533399,"result":"x"}]
+["HostToFrameSchema",{"result":-9007199254740992,"type":"rpc.result"},null,[["id","Invalid input: expected number, received undefined"]]]
+["HostToFrameSchema",{"type":"file.show"},null,[["file","Invalid input: expected object, received undefined"]]]
 ["HostToFrameSchema",1.5,null,[["","Invalid input: expected object, received number"]]]
-["HostToFrameSchema",{"type":"rpc.error","id":0,"error":{"code":"DOWNLOAD_INTERRUPTED","message":"","details":{" ":[]}}}]
-["HostToFrameSchema",{"type":"init","protocolVersion":2,"token":"Z 0/aaaZ  a0- 0/Z//a/Z","pluginId":"\n","slot":"sidePanel","theme":{"--fd---0--1bi":"a"},"locale":"\" é\u0000","appKeys":["Alt+Meta+~Hy","Ctrl+Alt+^~cVu"],"fileUrl":{"url":"ZZ-ZZ/","expiresInSeconds":3269},"rendition":{"edge":0,"pixelSize":{"width":2242,"height":0}},"capabilities":["aa \"/\u0000","Z/a-a0"]},null,[["rendition.edge","Too small: expected number to be >0"],["rendition.pixelSize.height","Too small: expected number to be >0"]]]
-["HostToFrameSchema",{"type":"rpc.result","id":7227949789184,"result":true,"é\ud800":"x"},{"type":"rpc.result","id":7227949789184,"result":true}]
+["HostToFrameSchema",{"file":{"mimeType":"","size":3659551,"displayName":"中\n","path":{"rootId":"51zd--","mount":{"source":{"rootId":"f","mount":{"source":{"segments":[],"rootId":"lc"},"providerId":"9vf0struct.b2nm"},"segments":[]},"providerId":"3-.31-"},"segments":["﻿  ",{"bytes":"YQ=="},{"bytes":"YWJjZA=="}]}},"type":"file.show"},{"type":"file.show","file":{"path":{"rootId":"51zd--","mount":{"source":{"rootId":"f","mount":{"source":{"rootId":"lc","segments":[]},"providerId":"9vf0struct.b2nm"},"segments":[]},"providerId":"3-.31-"},"segments":["﻿  ",{"bytes":"YQ=="},{"bytes":"YWJjZA=="}]},"displayName":"中\n","size":3659551,"mimeType":""}}]
+["HostToFrameSchema",{"type":"theme","theme":{"--fd----s--u-":"-"}}]
+["HostToFrameSchema",{"type":[null]},null,[["type","Invalid discriminator value. Expected 'init' | 'theme' | 'context.changed' | 'file.show' | 'files.dropped' | 'event' | 'rpc.result' | 'rpc.error' | 'focus.enter'"]]]
 ["HostToFrameSchema",[],null,[["","Invalid input: expected object, received array"]]]
 ["HostToFrameSchema",{"type":"rpc.result","id":56294618528,"result":"7"}]
-["HostToFrameSchema",{"type":"rpc.result","id":12466,"result":"\udc80"}]
-["HostToFrameSchema",{"type":"theme","theme":{"--fd---g-f":"﻿- 中"}}]
-["HostToFrameSchema",0,null,[["","Invalid input: expected object, received number"]]]
-["HostToFrameSchema",{"type":"theme","theme":{"--fd--3--9n--":" aa0ZZ -0Z0--aZa// -/ 00-00Z/a0 0a00 ZZ0-Z-ZaaaZ/0-ZaaZaa/00 -/---/- - Z----/a-a 0  /00aZ--0Z/Z0Z0a-a -Z-//Za0-0-aa /0 -0Z0-a Z/--/ Z-/0  Z00-Z0  Z-Z /-0// a Z ZZ 000- 0Z/a/-0-aaZ0/0 Z0-Z-/ a/--Z/Z- a"}}]
-["HostToFrameSchema",{"capabilities":["a Z/ Z","﻿😀","é/\"\" "],"rendition":{"pixelSize":{"width":13637,"height":0},"edge":0},"file":{"path":{"segments":["\""],"mount":{"source":-9007199254740992,"providerId":"6-0-.noty"}},"displayName":"0Z/- /","mimeType":"0中Z\n/0"},"appKeys":[],"locale":"Z0","theme":{"--fd-ap":"0/ a"},"slot":"viewer","pluginId":"ZZ0/-a","token":"  0 aZ  /Za00//Z0/ /a-","protocolVersion":2,"type":"init"},null,[["file.path.rootId","Invalid input: expected string, received undefined"],["file.path.mount.source","Invalid input: expected object, received number"],["rendition.edge","Too small: expected number to be >0"],["rendition.pixelSize.height","Too small: expected number to be >0"]]]
-["HostToFrameSchema",{"file":{"path":false,"displayName":"00Z-0 ","size":0,"mimeType":"-0"},"type":"file.show"},null,[["file.path","Invalid input: expected object, received boolean"]]]
-["HostToFrameSchema",{"type":"rpc.result","id":0.5,"result":1e+300,"é\ud800":-1},null,[["id","Invalid input: expected int, received number"]]]
-["HostToFrameSchema",{"type":"theme","theme":{"--fd😀-name":"-Z-00","--fd--6-😀-v1rc9-p":false,"--fd----s--u-":"0"}},null,[["theme.--fd😀-name","Invalid key in record"],["theme.--fd--6-😀-v1rc9-p","Invalid key in record"]]]
-["HostToFrameSchema",{"type":"theme","theme":{"--fd-0-":"","--fd-name":"😀\udcff\\ é0ééaé中\n\"aaé0﻿\ud8000\\中 \\Z😀a\\中\udc80é﻿\\0Z\udc80\"\\\ud800 😀0\udcff中0\u0000\\a😀é\"é﻿/😀\"😀 \udcff\n😀\"😀éé/\udc80- 0😀\u0000é😀\n//中é﻿\né/😀é0\udc800éZ-Zé \udc80中\" a﻿ /a中\udc80\udc80é\né\udc80é\udcff\\\\中\\/\\ 0é-\ud800a Zéé0中0-\udcffé0éZ\u0000\udcff -\udc80-\\\n 😀\ud800é\u0000Z\udcff//é\u0000é﻿- /\u0000Z\udc80中 \u0000  \"\u0000é﻿/ZZé\ud800-\u0000中 😀\n 中0\udc80\udc80é-0é-﻿"}},null,[["theme.--fd-name","Too big: expected string to have <=200 characters"]]]
-["HostToFrameSchema",{"type":"file.show","file":{"path":1.5,"displayName":"/","size":114241399}},null,[["file.path","Invalid input: expected object, received number"]]]
+["HostToFrameSchema",{"type":"event","name":"selection.changed","payload":1e+300}]
+["HostToFrameSchema",{"type":"focus.enter"}]
+["HostToFrameSchema",[null],null,[["","Invalid input: expected object, received array"]]]
+["HostToFrameSchema",{"type":"event","name":"selection.changed","payload":"😀"}]
+["HostToFrameSchema",{"type":"context.changed","locale":"中","appKeys":[]}]
+["HostToFrameSchema",{"files":[],"type":"files.dropped"},null,[["files","Too small: expected array to have >=1 items"]]]
+["HostToFrameSchema",{"theme":{"-1":"\udc80","--fd---0--1bi":"-00"},"type":"theme"},null,[["theme.-1","Invalid key in record"]]]
+["HostToFrameSchema",{"result":0,"id":1131882,"type":"rpc.result"},{"type":"rpc.result","id":1131882,"result":0}]
+["HostToFrameSchema",{"type":"rpc.error","id":0,"error":{"code":"INVALID_TRANSITION","message":" 中 ","details":{"-a 0  ":-9007199254740992,"":"x"}}}]
+["HostToFrameSchema",{"type":"init","protocolVersion":2,"token":"-aa /0 -0Z0-a Z/--/ Z-/0 ","pluginId":"-\\﻿","slot":"tab","theme":{"--fd-29-":"Z 000- 0Z/a/-0-aaZ0/0 Z0-Z-/ a/--Z/Z- aZZ//a 0Z  0/// 0aZ  0 aZ  /Za00//Z0/ /a-0-Z 0ZZ0/-a--Z//Z00 0-0 a0/ a/ Z-aZZ0Z/a-ZZ 0Za-a--Za0 a0/a  - -0 0a/ZZ/-ZaZa 0-/00Z/- /Z  /-a a0Zaa0 Z-Z a 0a Z--/0 /ZZ0Z","--fd----s--u-":""},"locale":"\udcff😀\ud800\u0000a","appKeys":["Ctrl+Meta+W7{w's3Jh)","Shift+%2gh]ka","Ctrl+Alt+Meta+dd\\'jgl<*Kmz"],"file":{"path":{"rootId":{},"segments":["-"]},"displayName":"\n﻿","size":0,"mimeType":"-0"},"files":[],"state":{},"detached":true,"capabilities":[" Z--","00-"]},null,[["theme.--fd-29-","Too big: expected string to have <=200 characters"],["file.path.rootId","Invalid input: expected string, received object"]]]
+["HostToFrameSchema",{"type":"event","name":"selection.changed","x-other":[null]},null,[["payload","Invalid input"]]]

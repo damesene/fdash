@@ -1,8 +1,10 @@
+import type { Page } from "@playwright/test";
 import { PHOTO_SIZE, writeMediaFiles, writePhotoFiles } from "./fixtures/media-files.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { ImageViewerPage } from "./pages/image-viewer.ts";
 import { PluginsPage } from "./pages/plugins-page.ts";
+import { ViewerPlace } from "./pages/viewer-place.ts";
 
 /**
  * The built-in image viewer with a keyboard and a mouse (M5 L7): F3 shows an image fitted to the
@@ -13,6 +15,29 @@ import { PluginsPage } from "./pages/plugins-page.ts";
 const IMAGES = "3";
 const IMAGE_VIEWER = "Image viewer";
 const LARGE_SCREENS = "Image size on large screens";
+const SMALL_SCREENS = "Image size on small screens";
+
+/** The device opens viewers over the whole window from now on: a picture there is wider than in a panel. */
+async function rememberFullWindow(app: FdashApp): Promise<void> {
+  writeMediaFiles();
+  await app.left.goTo("/work/media");
+  await app.left.cursorTo("a-red.png");
+  await app.left.list.press("F3");
+  await app.viewers.setFullWindow("a-red.png", true);
+  await app.viewers.close("a-red.png");
+}
+
+/** Saves the image size the viewer takes where the picture has the room of a small screen. */
+async function chooseSmallScreens(page: Page, app: FdashApp, size: string): Promise<void> {
+  await app.openSettings();
+  await app.settings.openPlugins();
+  const plugins = new PluginsPage(page);
+  await plugins.openSettings(IMAGE_VIEWER);
+  await plugins.chooseSetting(IMAGE_VIEWER, SMALL_SCREENS, size);
+  await plugins.saveSettings(IMAGE_VIEWER);
+  await plugins.close();
+  await app.settings.cancel();
+}
 
 // m6-plan item 16: an image that cannot be read now offers Retry, which shows it once it can.
 test("an image whose read fails offers Retry and is shown once the server answers again", async ({
@@ -44,6 +69,9 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await app.viewers.expectOpen("a-red.png", "Image viewer");
   const viewer = new ImageViewerPage(page);
   await viewer.expectOpen();
+  // Over the whole window, as wide as the pictures' sizes below expect.
+  await app.viewers.setFullWindow("a-red.png", true);
+  await viewer.press("Home");
   await viewer.expectImage("a-red.png", 320, 200);
   // A small image is never enlarged to fit.
   await expect(viewer.zoom).toHaveText("Fit · 100 %");
@@ -97,6 +125,7 @@ test("shows a large image's placeholder, then its rendition, and the original on
   writePhotoFiles();
   const app = new FdashApp(page);
   await app.open();
+  await rememberFullWindow(app);
   await app.left.goTo("/work/photos");
   const viewer = new ImageViewerPage(page);
   const reads = viewer.recordReads();
@@ -145,10 +174,51 @@ test("the image size setting chooses the rendition the viewer shows", async ({ p
   await plugins.close();
   await app.settings.cancel();
 
+  await rememberFullWindow(app);
   await app.left.goTo("/work/photos");
   await app.left.cursorTo("p1.png");
   await app.left.list.press("F3");
   const viewer = new ImageViewerPage(page);
   // Medium is the 1024 rendition, where Auto shows the 2048 one on this window.
   await viewer.expectDrawn("p1.png", 1024, 394);
+});
+
+// The page hears of the setting while it is open (`page.onContext`, SDK 0.6).
+test("an image shown already follows a change of the size setting", async ({ page }) => {
+  writePhotoFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/photos");
+  await app.left.cursorTo("p1.png");
+  await app.left.list.press("F3");
+  const viewer = new ImageViewerPage(page);
+  // In its panel the picture has the room of a small screen, for which Auto takes the 1024 rendition.
+  await viewer.expectDrawn("p1.png", 1024, 394);
+  await chooseSmallScreens(page, app, "Large (sharper)");
+  await viewer.expectDrawn("p1.png", 2048, 788);
+  // The server keeps the setting for the tests after this one.
+  await chooseSmallScreens(page, app, "Auto (match the screen)");
+});
+
+// The scale is of the photo's own size, which the page learns only while it loads it.
+test("an image has the same zoom after a reload; the next image starts fitted", async ({ page }) => {
+  writePhotoFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/photos");
+  await app.left.cursorTo("p1.png");
+  await app.left.list.press("F3");
+  const viewer = new ImageViewerPage(page);
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+  await viewer.button("Actual size").click();
+  await viewer.button("Zoom in").click();
+  await expect(viewer.zoom).toHaveText("150 %");
+  await new ViewerPlace(page).whenKept(/"zoom":1\.5/);
+  await app.history.reload();
+  await expect(viewer.zoom).toHaveText("150 %");
+  expect(await viewer.drawnWidth("p1.png")).toBe(PHOTO_SIZE.width * 1.5);
+  await viewer.button("Next image").click();
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+  await app.history.reload();
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
 });

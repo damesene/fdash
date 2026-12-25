@@ -29,6 +29,8 @@ export interface PagerProps {
   readonly gestures: Omit<TouchGestureHandlers, "onSwipeMove" | "onSwipeEnd">;
   /** The pager came to rest on another page (a swipe, a trackpad, the keyboard scrolling it). */
   readonly onSnap: (index: number) => void;
+  /** The pages begin to follow a finger, or came to rest again. */
+  readonly onMoving?: (moving: boolean) => void;
   /** Where a swipe to the right pulls in the places drawer instead (`swipeOpensDrawer`). */
   readonly drawer?: DrawerFinger;
   /** Which swipes besides those on the first page pull in the drawer; default the enabled modules'. */
@@ -79,6 +81,7 @@ export function Pager(props: PagerProps) {
       element.scrollLeft = plan.to;
       element.removeAttribute("data-gliding");
       settling.current = false;
+      latest.current.onMoving?.(false);
       if (index !== latest.current.current) latest.current.onSnap(index);
     };
     if (plan.duration === 0) {
@@ -141,6 +144,7 @@ export function Pager(props: PagerProps) {
         // The pages follow the finger; snapping resumes when the glide after it ends
         // (`data-gliding` turns `scroll-snap-type` off through the `data-gliding:snap-none` class).
         element.setAttribute("data-gliding", "");
+        latest.current.onMoving?.(true);
       }
       element.scrollLeft = swipeBase.current - dx;
     },

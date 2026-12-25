@@ -1,51 +1,47 @@
 /**
- * The workspace model (brief 11.2): two panels, each with tabs; each tab shows a folder with its own
- * history, cursor, selection, sort and view options. Pure data: React renders it, commands change it
- * through `workspaceReducer` (workspace.ts), and it is serialisable for tab sets and for the single
- * layout (M4). This module holds the shapes, constructors and queries.
+ * The workspace model (brief 11.2): two panels, each with tabs; each tab is of a kind that owns its
+ * data (`tab-kinds/`): a folder with its history, cursor, selection, sort and view options. Pure data:
+ * React renders it, commands change it through `workspaceReducer` (workspace.ts), and it is
+ * serialisable for tab sets and for the single layout (M4). This module holds the shapes, constructors and queries.
  */
-import { MAX_TABS_PER_PANEL, type PathSegmentDto, type VfsPathDto } from "@fdash-app/contracts";
+import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash-app/contracts";
+import {
+  type FolderAction,
+  type FolderData,
+  folderData,
+  folderTab,
+  type TabDefaults,
+} from "../tab-kinds/folder/index.ts";
+import type { KindTab } from "../tab-kinds/tab-kind.ts";
+import { folderOf, openerOf } from "../tab-kinds/tab-questions.ts";
+import type { EntryNameDto, TabLocation } from "./tab-location.ts";
+
+export {
+  type FolderData,
+  folderData,
+  listedFolder,
+  type SelectMode,
+  type SortKey,
+  type SortSpec,
+  type TabDefaults,
+  type ViewMode,
+} from "../tab-kinds/folder/index.ts";
+export { folderOf } from "../tab-kinds/tab-questions.ts";
+export {
+  archiveHolder,
+  type EntryNameDto,
+  sameLocation,
+  sameName,
+  type TabLocation,
+} from "./tab-location.ts";
 
 export type PanelIndex = 0 | 1;
 
-/** A folder shown in a tab (also inside a mounted archive); `null` is the roots overview. */
-export type TabLocation = VfsPathDto | null;
-
-/** An entry name as the core sends it: text, or raw bytes for names that are not valid UTF-8. */
-export type EntryNameDto = PathSegmentDto;
-
-export type SortKey = "name" | "ext" | "size" | "mtime";
-export interface SortSpec {
-  readonly key: SortKey;
-  readonly dir: "asc" | "desc";
-}
-export type ViewMode = "details" | "compact";
-
-/** Options a new tab starts with (from the user's settings). */
-export interface TabDefaults {
-  readonly sort: SortSpec;
-  readonly viewMode: ViewMode;
-  readonly showHidden: boolean;
-}
-
-export interface TabState {
+/** A tab: its kind (`tab-kinds/`, ADR-0038), what the kind knows about it, and whether it is locked. */
+export interface TabState extends KindTab {
   readonly id: string;
-  readonly location: TabLocation;
-  readonly history: { readonly back: readonly TabLocation[]; readonly forward: readonly TabLocation[] };
-  /** Names of selected entries, in selection order, without duplicates. */
-  readonly selection: readonly EntryNameDto[];
-  /** Name of the entry under the cursor; `null` before the listing is shown or when it is empty. */
-  readonly cursor: EntryNameDto | null;
-  readonly sort: SortSpec;
-  readonly viewMode: ViewMode;
-  readonly showHidden: boolean;
   /** A locked tab keeps its folder: navigation from it opens a new tab (commands decide that). */
   readonly locked: boolean;
-  /**
-   * The deepest folder of the breadcrumb trail: `location` or a folder below it that the tab was
-   * in before it went up (`trail.ts`); the path row shows the crumbs down to it.
-   */
-  readonly trail: TabLocation;
 }
 
 export interface PanelState {
@@ -57,6 +53,15 @@ export interface PanelState {
 export interface WorkspaceState {
   readonly panels: readonly [PanelState, PanelState];
   readonly activePanel: PanelIndex;
+  /** Tabs in windows of their own; this window keeps the truth about them (`tab-detach.ts`). */
+  readonly detached: readonly DetachedTabState[];
+}
+
+/** A tab shown in a window of its own, with the place it had and goes back to. */
+export interface DetachedTabState {
+  readonly windowId: string;
+  readonly tab: TabState;
+  readonly slot: TabSlot;
 }
 
 /**
@@ -85,9 +90,6 @@ export interface ReplacementTab {
   readonly defaults: TabDefaults;
 }
 
-/** How a selection changes: replace it, add or remove names, or toggle each name. */
-export type SelectMode = "replace" | "add" | "remove" | "toggle";
-
 export type WorkspaceAction =
   | { readonly type: "focusPanel"; readonly panel: PanelIndex }
   | {
@@ -100,14 +102,19 @@ export type WorkspaceAction =
       /** Opens the tab behind the others: the active panel and its active tab stay as they are. */
       readonly background?: boolean;
     }
+  /** Opens a tab of any kind at `slot`, shown, its panel the active one. */
+  | { readonly type: "addTab"; readonly id: string; readonly kind: KindTab; readonly slot: TabSlot }
+  /** Gives a tab other data of its kind (a viewer's page shows another file). */
+  | { readonly type: "setTabKind"; readonly tabId: string; readonly kind: KindTab }
   /**
-   * Closes an unlocked tab. A panel's last tab closes only with `replacement`, which then becomes
+   * Closes an unlocked tab. The tab it was opened from is shown when it is still there, else its
+   * neighbour. A panel's last tab closes only with `replacement`, which then becomes
    * the panel's one tab; without it the last tab stays.
    */
   | { readonly type: "closeTab"; readonly tabId: string; readonly replacement?: ReplacementTab }
   /** Closes every other unlocked tab of the panel holding `tabId`, which becomes active. */
   | { readonly type: "closeOtherTabs"; readonly tabId: string }
-  /** Opens a copy of `tabId` (folder, history, view options; not the lock) right after it. */
+  /** Opens a copy of `tabId` (all its data; not the lock) right after it. */
   | { readonly type: "duplicateTab"; readonly tabId: string; readonly id: string }
   /**
    * Moves tab `tabId` with its whole state to `slot` (`tab-move.ts`): reordered in its panel or
@@ -144,94 +151,42 @@ export type WorkspaceAction =
       readonly activePanel: PanelIndex;
     }
   | { readonly type: "activateTab"; readonly tabId: string }
-  /**
-   * Shows `location` in the active tab; `cursor` places the cursor (for example on the folder left).
-   * `freshTrail` starts a new breadcrumb trail at `location` even when it is on the old one (a
-   * typed path or a loaded address); staying in the same folder keeps the trail.
-   */
-  | {
-      readonly type: "navigate";
-      readonly location: TabLocation;
-      readonly cursor?: EntryNameDto | null;
-      readonly freshTrail?: boolean;
-    }
-  | { readonly type: "back" }
-  | { readonly type: "forward" }
-  /** Moves the cursor of the active tab, or of tab `tabId` (a row gone from a panel not active). */
-  | { readonly type: "setCursor"; readonly name: EntryNameDto | null; readonly tabId?: string }
-  /** Changes the selection of the active tab, or of tab `tabId` (a drag's source, wherever focus went). */
-  | {
-      readonly type: "select";
-      readonly names: readonly EntryNameDto[];
-      readonly mode: SelectMode;
-      readonly tabId?: string;
-    }
-  /** Drops selected names that no longer exist (after a listing changed). */
-  | { readonly type: "retainSelection"; readonly existing: readonly EntryNameDto[] }
-  | { readonly type: "setSort"; readonly sort: SortSpec }
-  | { readonly type: "setViewMode"; readonly viewMode: ViewMode }
-  | { readonly type: "setShowHidden"; readonly showHidden: boolean }
-  /**
-   * The user's view defaults changed from `previous` to `next` (settings loaded at startup, or
-   * saved): each tab view field still equal to its previous default takes the new one; a field the
-   * user changed in that tab (Alt+H, a sort) stays as it is.
-   */
-  | { readonly type: "applyTabDefaults"; readonly previous: TabDefaults; readonly next: TabDefaults }
   | { readonly type: "setLocked"; readonly tabId: string; readonly locked: boolean }
   | { readonly type: "swapPanels" }
-  /** Tabs inside these closed mounts move to the folder of the outermost archive (`mounts.closed`). */
-  | { readonly type: "leaveMounts"; readonly roots: readonly VfsPathDto[] };
-
-/** Exact comparison of two names (no normalisation; bytes and text never equal). */
-export function sameName(a: EntryNameDto, b: EntryNameDto): boolean {
-  return typeof a === "string" || typeof b === "string" ? a === b : a.bytes === b.bytes;
-}
-
-/**
- * The folder a tab shows (`null`: the roots overview). Code outside the workspace model reads a
- * tab's folder only through this (m6-change-amplification B4, `tab-folder.test.ts`): it is the
- * first step of tab kinds (ADR-0038), where a tab is `{ id, kind, data }` and only the `folder`
- * kind's data holds a location. Then this asks the tab's kind, and a tab of another kind (a viewer)
- * answers the folder it belongs to, so its callers stay as they are.
- */
-export function folderOf(tab: Pick<TabState, "location">): TabLocation {
-  return tab.location;
-}
+  /** The window `windowId` shows the tab now: it leaves its panel as if closed, a locked one too. */
+  | {
+      readonly type: "detachTab";
+      readonly tabId: string;
+      readonly windowId: string;
+      readonly replacement?: ReplacementTab;
+    }
+  /** What the window shows now. */
+  | { readonly type: "setDetachedKind"; readonly windowId: string; readonly kind: KindTab }
+  /** Puts the tab back into its panel, shown; refused while the panel is full. */
+  | { readonly type: "attachTab"; readonly windowId: string }
+  /** The user closed the window: its tab is closed too, a locked one goes back to its panel. */
+  | { readonly type: "closeDetached"; readonly windowId: string }
+  /** Every tab in a window of its own goes back to its panel, behind the others: this window goes. */
+  | { readonly type: "attachAll" }
+  /** What changes the folder a tab shows; other kinds of tabs ignore it. */
+  | FolderAction;
 
 /** The folders some tabs show, in their order; tabs showing the roots overview are left out. */
-export function tabFolders(tabs: readonly Pick<TabState, "location">[]): VfsPathDto[] {
+export function tabFolders(tabs: readonly TabState[]): VfsPathDto[] {
   return tabs.flatMap((tab) => {
     const folder = folderOf(tab);
     return folder === null ? [] : [folder];
   });
 }
 
-/** Exact comparison of two locations (same root, mount chain and names). */
-export function sameLocation(a: TabLocation, b: TabLocation): boolean {
-  if (a === null || b === null) return a === b;
-  if (a.rootId !== b.rootId || a.segments.length !== b.segments.length) return false;
-  if (!a.segments.every((segment, index) => sameNameAt(segment, b.segments[index]))) return false;
-  if (a.mount === undefined || b.mount === undefined) return a.mount === b.mount;
-  return a.mount.providerId === b.mount.providerId && sameLocation(a.mount.source, b.mount.source);
-}
-
-function sameNameAt(a: EntryNameDto, b: EntryNameDto | undefined): boolean {
-  return b !== undefined && sameName(a, b);
-}
-
-export function createTab(id: string, location: TabLocation, defaults: TabDefaults): TabState {
-  return {
-    id,
-    location,
-    history: { back: [], forward: [] },
-    selection: [],
-    cursor: null,
-    sort: defaults.sort,
-    viewMode: defaults.viewMode,
-    showHidden: defaults.showHidden,
-    locked: false,
-    trail: location,
-  };
+/** A new tab showing a folder, the kind every panel can start with. */
+export function createTab(
+  id: string,
+  location: TabLocation,
+  defaults: TabDefaults,
+  cursor: EntryNameDto | null = null,
+): TabState {
+  return { id, ...folderTab(location, defaults, cursor), locked: false };
 }
 
 export const DEFAULT_TAB_DEFAULTS: TabDefaults = {
@@ -250,6 +205,7 @@ export function createWorkspace(
       { id: ids.panels[1], tabs: [createTab(ids.tabs[1], null, defaults)], activeTabId: ids.tabs[1] },
     ],
     activePanel: 0,
+    detached: [],
   };
 }
 
@@ -260,6 +216,14 @@ export function activeTab(state: WorkspaceState, panel: PanelIndex = state.activ
     throw new Error("Workspace invariant broken: the active tab is not in its panel");
   }
   return tab;
+}
+
+/** What the active tab of a panel knows of its folder; `undefined` when it is a tab of another kind. */
+export function activeFolder(
+  state: WorkspaceState,
+  panel: PanelIndex = state.activePanel,
+): FolderData | undefined {
+  return folderData(activeTab(state, panel));
 }
 
 /** Every tab of both panels: the first panel's, then the second's. */
@@ -275,10 +239,21 @@ export function findTab(state: WorkspaceState, tabId: string): TabState | undefi
 /**
  * Whether `panel` may take one more tab. A panel holds at most `MAX_TABS_PER_PANEL` tabs, the most
  * a saved tab set keeps per panel (decisions-log, M4-4): the reducer refuses one more, so the
- * restored workspace and a saved tab set always keep every tab.
+ * restored workspace and a saved tab set always keep every tab. A tab in a window of its own keeps its
+ * place, so it can always come back.
  */
 export function canOpenTab(state: WorkspaceState, panel: PanelIndex): boolean {
+  return state.panels[panel].tabs.length + reservedPlaces(state, panel) < MAX_TABS_PER_PANEL;
+}
+
+/** Whether a tab that comes back from its window finds room in the panel. */
+export function hasRoom(state: WorkspaceState, panel: PanelIndex): boolean {
   return state.panels[panel].tabs.length < MAX_TABS_PER_PANEL;
+}
+
+/** The places of a panel kept for tabs in windows of their own. */
+export function reservedPlaces(state: WorkspaceState, panel: PanelIndex): number {
+  return state.detached.filter((entry) => entry.slot.panel === panel).length;
 }
 
 /**
@@ -302,17 +277,12 @@ export function replacedPanel(
 }
 
 /**
- * The folder holding a mounted archive and the archive's name, from the mount's `source` (the
- * archive file): one step up from an archive's root (Go up, the breadcrumb trail).
+ * The tab a panel shows once `gone`, which was at `index`, left `rest`: the one it was opened from,
+ * else the one to its right, else the last.
  */
-export function archiveHolder(source: VfsPathDto): {
-  readonly folder: VfsPathDto;
-  readonly archive: EntryNameDto | null;
-} {
-  return {
-    folder: { ...source, segments: source.segments.slice(0, -1) },
-    archive: source.segments.at(-1) ?? null,
-  };
+export function successorIn(rest: readonly TabState[], index: number, gone: TabState): TabState | undefined {
+  const opener = openerOf(gone);
+  return rest.find((tab) => tab.id === opener) ?? rest[Math.min(index, rest.length - 1)];
 }
 
 /** The panel holding `tabId`, or `undefined`. */

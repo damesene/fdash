@@ -2,6 +2,7 @@
 export * from "./clipboard/index.ts";
 export * from "./commands/index.ts";
 export * from "./errors/index.ts";
+export * from "./frames/index.ts";
 export * from "./gestures/index.ts";
 export * from "./ids/index.ts";
 export * from "./jobs/index.ts";
@@ -16,7 +17,9 @@ export * from "./ports/index.ts";
 export * from "./settings/index.ts";
 export * from "./status/index.ts";
 export * from "./sync/index.ts";
+export * from "./tab-kinds/index.ts";
 export * from "./targets/index.ts";
 export * from "./uploads/index.ts";
 export * from "./user-data/index.ts";
+export * from "./windows/index.ts";
 export * from "./workspace/index.ts";

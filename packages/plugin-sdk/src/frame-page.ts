@@ -1,4 +1,5 @@
 import {
+  checkViewState,
   type ErrorBody,
   FRAME_CALL_CAPABILITIES,
   FRAME_PROTOCOL_VERSION,
@@ -10,11 +11,16 @@ import {
   parseFrameRpcParams,
   physicalCode,
   preloadedRenditionFits,
+  type ViewState,
 } from "@fdash-app/contracts";
+import type { FrameDragEvent, FrameKeyEvent, FrameWindow } from "./frame-window.ts";
+import { StateSaver } from "./state-saver.ts";
 
 type Init = Extract<HostToFrame, { type: "init" }>;
 /** The file a viewer shows: its path, display name and, when known, size and MIME type. */
 export type FrameFile = NonNullable<Init["file"]>;
+/** A file or folder handed to a page in a tab of its own; `kind` tells a folder from a file. */
+export type HandedFile = NonNullable<Init["files"]>[number];
 /**
  * A rendition of a file (capability `frame.renditions`): its URL and size bucket, the source
  * image's pixel size and a placeholder, each when fdash has it; no `url` means "show the original".
@@ -23,42 +29,6 @@ export type FrameRendition = NonNullable<Init["rendition"]>;
 // The schemas have no transforms: what a call sends is what fdash parses.
 type Params<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["params"]["parse"]>;
 type Result<M extends FrameRpcMethod> = ReturnType<(typeof FRAME_RPC)[M]["result"]["parse"]>;
-
-/** A key press as the page sees it; a DOM `KeyboardEvent` has these fields. */
-export interface FrameKeyEvent {
-  readonly code: string;
-  readonly key: string;
-  readonly ctrlKey: boolean;
-  readonly altKey: boolean;
-  readonly shiftKey: boolean;
-  readonly metaKey: boolean;
-  preventDefault(): void;
-}
-
-/** A message event as the page sees it; a DOM `MessageEvent` has these fields. */
-export interface FrameMessageEvent {
-  readonly data: unknown;
-  readonly source: unknown;
-}
-
-/**
- * What the SDK needs of the page's window (pass `window`): its parent to post to, its events and
- * its root element for the theme. Typed structurally, so the SDK needs no DOM types.
- */
-export interface FrameWindow {
-  readonly parent: unknown;
-  addEventListener(type: "message", listener: (event: FrameMessageEvent) => void): void;
-  addEventListener(type: "keydown", listener: (event: FrameKeyEvent) => void, capture: boolean): void;
-  readonly document: {
-    readonly documentElement: { readonly style: { setProperty(name: string, value: string): void } };
-  };
-  /**
-   * Timers, for the time limit of a call (a browser window has them); without them a call waits
-   * for its answer however long it takes.
-   */
-  readonly setTimeout?: (handler: () => void, ms: number) => unknown;
-  readonly clearTimeout?: (timer: never) => void;
-}
 
 /**
  * How long a call waits for fdash's answer: fdash answers within seconds or not at all (the
@@ -78,13 +48,36 @@ export class FrameCallError extends Error {
   }
 }
 
+/** What is around a page now, all of it, whichever part changed ({@link FramePage.onContext}). */
+export interface FrameContext {
+  readonly locale: string;
+  /**
+   * The plugin's settings, as {@link FramePage.settings} answers them; absent for a plugin that does not
+   * use `frame.settings`, and when fdash could not read them.
+   */
+  readonly settings?: Result<"settings.get">;
+}
+
 /** A plugin page connected to fdash (brief 8.7). */
 export interface FramePage {
   readonly pluginId: string;
-  readonly slot: "viewer" | "sidePanel";
+  /** `viewer`: it shows {@link file}. `tab`: a page of `contributes.pages` in a tab of its own (SDK 0.6). */
+  readonly slot: Init["slot"];
   readonly locale: string;
   /** The file a viewer was opened on. */
   readonly file: FrameFile | undefined;
+  /**
+   * A page in a tab of its own: the files and folders marked when it was opened, else the one under the
+   * cursor; empty when there were none. `undefined` when fdash does not have them any more: the page saved
+   * a {@link state}, which it gets instead, or fdash was started again before it saved one. Always
+   * `undefined` in a viewer.
+   */
+  readonly files: readonly HandedFile[] | undefined;
+  /**
+   * The page is in a window of its own (SDK 0.6), where fdash refuses `invokeCommand` and `openPath` with
+   * `UNSUPPORTED` and a message for the user: hide what needs them. It never changes while the page lives.
+   */
+  readonly detached: boolean;
   /**
    * Capabilities of the frame calls fdash answers beyond protocol 1's first set
    * (`frame.viewer.showing`); empty on an fdash before SDK 0.4.
@@ -119,11 +112,39 @@ export interface FramePage {
    * The plugin's settings for the user (capability `frame.settings`, listed in the manifest's
    * `capabilities.uses`): the values of the fields that are not secret, a field never saved with
    * its default. Resolves to `undefined` without asking on an fdash that does not offer it. Read
-   * them at start: a change takes effect the next time the page opens.
+   * them at start; a change made while the page is open comes to {@link onContext}.
    */
   settings(): Promise<Result<"settings.get"> | undefined>;
+  /**
+   * What a page of this viewer saved for {@link file}, or a page in a tab for its tab, before it was
+   * loaded again (after a reload of fdash, say): `undefined` when there is nothing. An older version of the plugin may have saved it, so
+   * check its shape.
+   */
+  readonly state: ViewState | undefined;
+  /**
+   * Saves where the user is in the file shown now (its page, its zoom), or in a page with a tab of its own,
+   * where it takes the place of {@link files}: any JSON of at most
+   * `VIEW_STATE_MAX_BYTES` (16 KiB); `null` forgets it. Call it at every change: the SDK sends at most one
+   * every 300 ms and the last one always. Pass a function for a state that takes time to work out: the
+   * SDK asks it only for a state it sends, also when the page is hidden by then. Does nothing on an fdash that does not offer it (capability
+   * `frame.state`). Throws a {@link FrameCallError} for a state that is too large or not JSON.
+   */
+  saveState(state: ViewState | (() => ViewState)): void;
   /** Called when fdash shows another file in this page. */
   onFile(listener: (file: FrameFile) => void): void;
+  /**
+   * A page in a tab of its own (capability `frame.drop`, listed in the manifest's `capabilities.uses`): called
+   * with the files and folders the user dragged from a list and dropped on the page. They come on top of
+   * {@link files}, and one may come twice. What is dropped before the page listens waits for the first
+   * listener. An fdash that does not offer it never calls it.
+   */
+  onFilesDropped(listener: (files: readonly HandedFile[]) => void): void;
+  /**
+   * Called with the whole context when a part of it changes while the page is open: the language, the
+   * plugin's settings or the keys fdash owns, which the SDK follows by itself. So it may be called
+   * with values the page has already. An fdash before SDK 0.6 never calls it.
+   */
+  onContext(listener: (context: FrameContext) => void): void;
   /** Called when fdash hands the focus to the page. */
   onFocus(listener: () => void): void;
   /** Gives the focus back to fdash (Tab past the page's last control, say). */
@@ -140,7 +161,8 @@ interface Pending {
 /**
  * Connects a plugin page to fdash: says `ready`, waits for `init`, applies the theme (`--fd-*`
  * custom properties on the root element) and keeps it current, forwards the keys fdash owns
- * (Escape closes a viewer) and validates every message: only those from the parent window, of the
+ * (Escape closes a viewer, and is the page's in a tab of its own), refuses files dropped on the page unless the page takes them (the browser
+ * would open the file instead of fdash) and validates every message: only those from the parent window, of the
  * protocol's shape, and results of the method called. Every message after `ready` carries the
  * token fdash sent in `init` (frame protocol 2).
  */
@@ -149,7 +171,14 @@ export function connect(view: FrameWindow): Promise<FramePage> {
     (view.parent as { postMessage(message: unknown, target: string): void }).postMessage(message, "*");
   const pending = new Map<number, Pending>();
   const fileListeners: ((file: FrameFile) => void)[] = [];
+  const dropListeners: ((files: readonly HandedFile[]) => void)[] = [];
+  /** Dropped before the page listens. */
+  let dropped: readonly HandedFile[] = [];
+  const contextListeners: ((context: FrameContext) => void)[] = [];
   const focusListeners: (() => void)[] = [];
+  let saver: StateSaver | undefined;
+  /** The page shows another file from now on. */
+  let shows: ((path: FrameFile["path"]) => void) | undefined;
   let nextId = 0;
   let appKeys = new Set<string>();
   // The channel's token from `init` (frame protocol 2): every later message carries it, so fdash
@@ -177,8 +206,21 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         case "theme":
           applyTheme(message.theme);
           return;
+        case "context.changed": {
+          appKeys = new Set(message.appKeys);
+          const { locale, settings } = message;
+          for (const listener of contextListeners) {
+            listener({ locale, ...(settings === undefined ? {} : { settings }) });
+          }
+          return;
+        }
         case "file.show":
+          shows?.(message.file.path);
           for (const listener of fileListeners) listener(message.file);
+          return;
+        case "files.dropped":
+          if (dropListeners.length === 0) dropped = [...dropped, ...message.files];
+          for (const listener of dropListeners) listener(message.files);
           return;
         case "focus.enter":
           for (const listener of focusListeners) listener();
@@ -225,6 +267,11 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       },
       true,
     );
+    // The page is out of sight or goes: what waits is sent now.
+    for (const type of ["pagehide", "visibilitychange"] as const) {
+      view.addEventListener(type, () => saver?.flush());
+    }
+    for (const type of ["dragover", "drop"] as const) view.addEventListener(type, refuseFiles);
     post({ type: "ready", protocolVersion: FRAME_PROTOCOL_VERSION });
   });
 
@@ -245,9 +292,28 @@ export function connect(view: FrameWindow): Promise<FramePage> {
           reject(new FrameCallError({ code: "IO_ERROR", message: `fdash did not answer ${method} in time` }));
         }, FRAME_CALL_TIMEOUT_MS);
         pending.set(id, { method, resolve: resolveCall as (value: unknown) => void, reject, timer });
-        post({ type: "rpc.call", token: pageToken, id, method, params: params as never });
+        post({ type: "rpc.call", token: pageToken, id, method, params });
       });
     const capabilities = init.capabilities ?? [];
+    /** The file the page shows now: a state is of that one. */
+    let shownPath = init.file?.path;
+    const states = new StateSaver(
+      view,
+      (state) => {
+        if (shownPath === undefined && init.slot !== "tab") return;
+        const of = shownPath === undefined ? {} : { path: shownPath };
+        // Refused only when fdash is gone or cannot keep it: nothing the page could do about it.
+        call("state.save", { ...of, state }).catch(() => undefined);
+      },
+      init.state,
+    );
+    shows = (path) => {
+      // The state of a page in a tab of its own is the tab's, whatever file it speaks of.
+      if (init.slot === "tab") return;
+      states.reset();
+      shownPath = path;
+    };
+    saver = states;
     // The content URL fdash sent with `init`, for the first `fileUrl` of the opened file (item 17).
     let preloaded =
       init.fileUrl === undefined || init.file === undefined
@@ -267,6 +333,8 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       slot: init.slot,
       locale: init.locale,
       file: init.file,
+      files: init.files,
+      detached: init.detached === true,
       capabilities,
       call,
       fileUrl: (path) => {
@@ -278,6 +346,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         return call("file.url", { path });
       },
       showing: async (path) => {
+        shows?.(path);
         if (!capabilities.includes(FRAME_CALL_CAPABILITIES["viewer.showing"])) return false;
         await call("viewer.showing", { path });
         return true;
@@ -296,11 +365,38 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         if (!capabilities.includes(FRAME_CALL_CAPABILITIES["settings.get"])) return undefined;
         return call("settings.get", {});
       },
+      state: init.state,
+      saveState: (state) => {
+        const checked = typeof state === "function" ? () => usableState(state()) : usableState(state);
+        if (!capabilities.includes(FRAME_CALL_CAPABILITIES["state.save"])) return;
+        states.save(typeof checked === "function" ? checked : () => checked);
+      },
       onFile: (listener) => fileListeners.push(listener),
+      onFilesDropped: (listener) => {
+        dropListeners.push(listener);
+        const waiting = dropped;
+        dropped = [];
+        if (waiting.length > 0) listener(waiting);
+      },
+      onContext: (listener) => contextListeners.push(listener),
       onFocus: (listener) => focusListeners.push(listener),
       giveBackFocus: () => post({ type: "focus.leave", token: pageToken }),
     };
   }
+}
+
+/** The state as fdash takes it. */
+function usableState(state: ViewState): ViewState {
+  const checked = checkViewState(state);
+  if (!checked.ok) throw new FrameCallError({ code: "VALIDATION_ERROR", message: checked.problem });
+  return checked.state;
+}
+
+/** Files over a page that does nothing with them: the browser would leave fdash and open them. */
+function refuseFiles(event: FrameDragEvent): void {
+  if (event.defaultPrevented || event.dataTransfer?.types.includes("Files") !== true) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "none";
 }
 
 const MODIFIERS = /^(?:Control|Alt|Shift|Meta|OS)(?:Left|Right)$/;

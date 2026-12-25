@@ -3,12 +3,13 @@
 
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema, TaggedOption, TextCheck};
 use fdash_json::{Json, Record, WireText};
-use super::{common, manifest_contributions, rendition_routes};
+use super::{common, manifest_contributions, plugin_settings_dto, rendition_routes, view_state};
 
 pub const FRAME_CALL_CAPABILITIES: &[(&str, &str)] = &[
     ("viewer.showing", "frame.viewer.showing"),
     ("rendition.url", "frame.renditions"),
     ("settings.get", "frame.settings"),
+    ("state.save", "frame.state"),
 ];
 
 pub const FRAME_PROTOCOL_VERSION: u64 = 2;
@@ -23,6 +24,7 @@ pub const FRAME_RPC_METHODS: &[&str] = &[
     "viewer.showing",
     "rendition.url",
     "settings.get",
+    "state.save",
 ];
 
 /// `FrameFileSchema`.
@@ -124,7 +126,7 @@ pub static FRAME_TO_HOST_RPC_CALL_SCHEMA: Schema = Schema::Object { others: Othe
     Field { name: "token", required: true, schema: &FRAME_TOKEN_SCHEMA },
     Field { name: "id", required: true, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "method", required: true, schema: &FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA },
-    Field { name: "params", required: true, schema: &Schema::Json },
+    Field { name: "params", required: true, schema: &Schema::Unknown },
 ] };
 
 wire_values!(
@@ -138,9 +140,10 @@ FrameToHostRpcCallMethod = FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA {
     ViewerShowing = "viewer.showing",
     RenditionUrl = "rendition.url",
     SettingsGet = "settings.get",
+    StateSave = "state.save",
 });
 
-pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get")]);
+pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get"), Literal::Text("state.save")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameToHostKey {
@@ -195,19 +198,23 @@ pub static FRAME_TOKEN_SCHEMA: Schema = Schema::Text { format: None, checks: &[T
 pub enum HostToFrame {
     Init(HostToFrameInit),
     Theme(HostToFrameTheme),
+    ContextChanged(HostToFrameContextChanged),
     FileShow(HostToFrameFileShow),
+    FilesDropped(HostToFrameFilesDropped),
     Event(HostToFrameEvent),
     RpcResult(HostToFrameRpcResult),
     RpcError(HostToFrameRpcError),
     FocusEnter,
 }
 
-wire_tagged!(HostToFrame = HOST_TO_FRAME_SCHEMA, "type", [FocusEnter: HostToFrameFocusEnter], [Init: [Literal::Text("init")], Theme: [Literal::Text("theme")], FileShow: [Literal::Text("file.show")], Event: [Literal::Text("event")], RpcResult: [Literal::Text("rpc.result")], RpcError: [Literal::Text("rpc.error")]]);
+wire_tagged!(HostToFrame = HOST_TO_FRAME_SCHEMA, "type", [FocusEnter: HostToFrameFocusEnter], [Init: [Literal::Text("init")], Theme: [Literal::Text("theme")], ContextChanged: [Literal::Text("context.changed")], FileShow: [Literal::Text("file.show")], FilesDropped: [Literal::Text("files.dropped")], Event: [Literal::Text("event")], RpcResult: [Literal::Text("rpc.result")], RpcError: [Literal::Text("rpc.error")]]);
 
 pub static HOST_TO_FRAME_SCHEMA: Schema = Schema::Tagged { tag: "type", options: &[
     TaggedOption { values: &[Literal::Text("init")], schema: &HOST_TO_FRAME_INIT_SCHEMA },
     TaggedOption { values: &[Literal::Text("theme")], schema: &HOST_TO_FRAME_THEME_SCHEMA },
+    TaggedOption { values: &[Literal::Text("context.changed")], schema: &HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA },
     TaggedOption { values: &[Literal::Text("file.show")], schema: &HOST_TO_FRAME_FILE_SHOW_SCHEMA },
+    TaggedOption { values: &[Literal::Text("files.dropped")], schema: &HOST_TO_FRAME_FILES_DROPPED_SCHEMA },
     TaggedOption { values: &[Literal::Text("event")], schema: &HOST_TO_FRAME_EVENT_SCHEMA },
     TaggedOption { values: &[Literal::Text("rpc.result")], schema: &HOST_TO_FRAME_RPC_RESULT_SCHEMA },
     TaggedOption { values: &[Literal::Text("rpc.error")], schema: &HOST_TO_FRAME_RPC_ERROR_SCHEMA },
@@ -223,6 +230,9 @@ pub struct HostToFrameInit {
     pub locale: WireText,
     pub app_keys: Vec<manifest_contributions::KeyChord>,
     pub file: Option<FrameFile>,
+    pub files: Option<Vec<HostToFrameInitFilesItem>>,
+    pub state: Option<view_state::ViewState>,
+    pub detached: bool,
     pub file_url: Option<HostToFrameInitFileUrl>,
     pub rendition: Option<FrameRendition>,
     pub capabilities: Option<Vec<WireText>>,
@@ -236,6 +246,9 @@ wire_object!(HostToFrameInit = HOST_TO_FRAME_INIT_SCHEMA, ["type" = Literal::Tex
     required locale "locale",
     required app_keys "appKeys",
     optional file "file",
+    optional files "files",
+    optional state "state",
+    flag detached "detached" (Literal::Bool(true)),
     optional file_url "fileUrl",
     optional rendition "rendition",
     optional capabilities "capabilities",
@@ -251,6 +264,9 @@ pub static HOST_TO_FRAME_INIT_SCHEMA: Schema = Schema::Object { others: OtherFie
     Field { name: "locale", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 2, message: None })] } },
     Field { name: "appKeys", required: true, schema: &Schema::List { item: &manifest_contributions::KEY_CHORD_SCHEMA, checks: &[] } },
     Field { name: "file", required: false, schema: &FRAME_FILE_SCHEMA },
+    Field { name: "files", required: false, schema: &Schema::List { item: &HOST_TO_FRAME_INIT_FILES_ITEM_SCHEMA, checks: &[] } },
+    Field { name: "state", required: false, schema: &view_state::VIEW_STATE_SCHEMA },
+    Field { name: "detached", required: false, schema: &Schema::Values(&[Literal::Bool(true)]) },
     Field { name: "fileUrl", required: false, schema: &HOST_TO_FRAME_INIT_FILE_URL_SCHEMA },
     Field { name: "rendition", required: false, schema: &FRAME_RENDITION_SCHEMA },
     Field { name: "capabilities", required: false, schema: &Schema::List { item: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] }, checks: &[] } },
@@ -259,10 +275,45 @@ pub static HOST_TO_FRAME_INIT_SCHEMA: Schema = Schema::Object { others: OtherFie
 wire_values!(
 HostToFrameInitSlot = HOST_TO_FRAME_INIT_SLOT_SCHEMA {
     Viewer = "viewer",
-    SidePanel = "sidePanel",
+    Tab = "tab",
 });
 
-pub static HOST_TO_FRAME_INIT_SLOT_SCHEMA: Schema = Schema::Values(&[Literal::Text("viewer"), Literal::Text("sidePanel")]);
+pub static HOST_TO_FRAME_INIT_SLOT_SCHEMA: Schema = Schema::Values(&[Literal::Text("viewer"), Literal::Text("tab")]);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostToFrameInitFilesItem {
+    pub path: common::VfsPathDto,
+    pub display_name: WireText,
+    pub size: Option<u64>,
+    pub mime_type: Option<WireText>,
+    pub kind: HostToFrameInitFilesItemKind,
+}
+
+wire_object!(HostToFrameInitFilesItem = HOST_TO_FRAME_INIT_FILES_ITEM_SCHEMA, [], {
+    required path "path",
+    required display_name "displayName",
+    optional size "size",
+    optional mime_type "mimeType",
+    required kind "kind",
+});
+
+pub static HOST_TO_FRAME_INIT_FILES_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "path", required: true, schema: &common::VFS_PATH_SCHEMA },
+    Field { name: "displayName", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "size", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "mimeType", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "kind", required: true, schema: &HOST_TO_FRAME_INIT_FILES_ITEM_KIND_SCHEMA },
+] };
+
+wire_values!(
+HostToFrameInitFilesItemKind = HOST_TO_FRAME_INIT_FILES_ITEM_KIND_SCHEMA {
+    File = "file",
+    Directory = "directory",
+    Symlink = "symlink",
+    Other = "other",
+});
+
+pub static HOST_TO_FRAME_INIT_FILES_ITEM_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostToFrameInitFileUrl {
@@ -295,6 +346,26 @@ pub static HOST_TO_FRAME_THEME_SCHEMA: Schema = Schema::Object { others: OtherFi
 ] };
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct HostToFrameContextChanged {
+    pub locale: WireText,
+    pub app_keys: Vec<manifest_contributions::KeyChord>,
+    pub settings: Option<plugin_settings_dto::FormValuesDto>,
+}
+
+wire_object!(HostToFrameContextChanged = HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA, ["type" = Literal::Text("context.changed")], {
+    required locale "locale",
+    required app_keys "appKeys",
+    optional settings "settings",
+});
+
+pub static HOST_TO_FRAME_CONTEXT_CHANGED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("context.changed")]) },
+    Field { name: "locale", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 2, message: None })] } },
+    Field { name: "appKeys", required: true, schema: &Schema::List { item: &manifest_contributions::KEY_CHORD_SCHEMA, checks: &[] } },
+    Field { name: "settings", required: false, schema: &plugin_settings_dto::FORM_VALUES_SCHEMA },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct HostToFrameFileShow {
     pub file: FrameFile,
 }
@@ -307,6 +378,55 @@ pub static HOST_TO_FRAME_FILE_SHOW_SCHEMA: Schema = Schema::Object { others: Oth
     Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("file.show")]) },
     Field { name: "file", required: true, schema: &FRAME_FILE_SCHEMA },
 ] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostToFrameFilesDropped {
+    pub files: Vec<HostToFrameFilesDroppedFilesItem>,
+}
+
+wire_object!(HostToFrameFilesDropped = HOST_TO_FRAME_FILES_DROPPED_SCHEMA, ["type" = Literal::Text("files.dropped")], {
+    required files "files",
+});
+
+pub static HOST_TO_FRAME_FILES_DROPPED_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "type", required: true, schema: &Schema::Values(&[Literal::Text("files.dropped")]) },
+    Field { name: "files", required: true, schema: &Schema::List { item: &HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_SCHEMA, checks: &[LengthCheck { bound: Bound::Min, limit: 1, message: None }] } },
+] };
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct HostToFrameFilesDroppedFilesItem {
+    pub path: common::VfsPathDto,
+    pub display_name: WireText,
+    pub size: Option<u64>,
+    pub mime_type: Option<WireText>,
+    pub kind: HostToFrameFilesDroppedFilesItemKind,
+}
+
+wire_object!(HostToFrameFilesDroppedFilesItem = HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_SCHEMA, [], {
+    required path "path",
+    required display_name "displayName",
+    optional size "size",
+    optional mime_type "mimeType",
+    required kind "kind",
+});
+
+pub static HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
+    Field { name: "path", required: true, schema: &common::VFS_PATH_SCHEMA },
+    Field { name: "displayName", required: true, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Min, limit: 1, message: None })] } },
+    Field { name: "size", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
+    Field { name: "mimeType", required: false, schema: &Schema::Text { format: None, checks: &[] } },
+    Field { name: "kind", required: true, schema: &HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_KIND_SCHEMA },
+] };
+
+wire_values!(
+HostToFrameFilesDroppedFilesItemKind = HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_KIND_SCHEMA {
+    File = "file",
+    Directory = "directory",
+    Symlink = "symlink",
+    Other = "other",
+});
+
+pub static HOST_TO_FRAME_FILES_DROPPED_FILES_ITEM_KIND_SCHEMA: Schema = Schema::Values(&[Literal::Text("file"), Literal::Text("directory"), Literal::Text("symlink"), Literal::Text("other")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HostToFrameEvent {

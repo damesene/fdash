@@ -55,20 +55,27 @@ apps/web/src/ui/
     status-line-slot.tsx     PanelStatusLine (ui-kit StatusLine with a panel's count),
                              statusLineMessages, JobsLineButton (ui-kit JobsButton)
     dual/                    DualLayout = DesktopHeader (the app menu and both PanelTabs in the
-                             panels' columns, split-columns.ts) + two Panels (path bar and list)
+                             panels' columns, split-columns.ts) + two Panels (the frame around the content of the tab)
                              with a Splitter (use-split.ts: the ratio per device) + JobsCorner (the jobs row across both panels
                              over the two status lines, the JobsListPanel rising from their
                              top with the pin, JobCards) + FunctionKeys; the status lines sit in
                              STATUS_COLUMNS (split-columns.ts: All jobs in a fourth column, the
                              message band an absolute child over columns one to three)
     single/                  SingleLayout = PhoneHeader (the app menu and PhoneTabs, one row) +
-                             SingleWorkspace (path bar, Pager with single-pages.tsx) + JobsPanel
+                             SingleWorkspace (the path row and Pager, filled by the tab's kind) + JobsPanel
                              (the jobs row and the status line with the Jobs button, the
                              JobsListPanel rising from their top, Back closes it) + PhoneActionBar,
                              all below the header inside PlacesDrawer (places-drawer.tsx, the
                              finger's store in drawer-finger.ts)
                              (action-bar-buttons.ts: actionBarItems with icons)
 ```
+
+What a tab draws is its kind's (ADR-0038): `apps/web/src/tab-kinds/tab-contents.ts` lists a `TabContent` per kind
+(`Panel` for the dual layout, `PathRow`, `Page` and `Neighbour` for the single one), under the ids of web-core's
+`TAB_KINDS` (`tab-contents.test.ts`). The layouts keep the frame: the panel and its outline, the module's footer, the
+pager, the strip. `folder/` draws the path bar and the file list, `viewer/` the
+header and the place of a plugin's page. A content may also have a `Window` form over everything (drawn by `AppShell`) and says with
+`actionBar` whether the phone's action bar, which acts on files, stays under it.
 
 What a bar or menu offers is data from web-core (`functionKeyItems`, `actionBarItems`,
 `menuEntries`), and clicks run commands by id. The header holds no commands of its own (owner
@@ -103,7 +110,7 @@ Overlay (`display_override` in the manifest; Electron later with `titleBarStyle:
 `titleBarOverlay`): its height and insets come from `--fd-header-height` and
 `--fd-titlebar-start|end|top` in `theme.css` (`env(titlebar-area-*)`, zero without the overlay).
 Under the overlay the header is one line (`--fd-header-line-width`) taller than the title bar area
-(`HEADER_HEIGHT` in `window-region.ts`, shared with the viewer's header, which covers the app's
+(`HEADER_HEIGHT` in `window-region.ts`, shared with the header of a viewer over the window, which covers the app's
 and is the title bar then, with the same free sides, `TITLE_BAR_INSETS`, drag region and colour), because the OS paints the
 box of its buttons over the whole area and would cover the header's bottom line;
 it is a drag region and every ui-kit control in it is not (`window-region.ts`). The OS window
@@ -143,7 +150,9 @@ Alt+Shift+M) and from the tab menu. One web-core function decides and announces 
 `placeTab` (`commands/tab-place.ts`) asks `tabDropOutcome` what placing a tab at a `TabSlot` does
 (move, copy, nothing, or refused for a full panel), dispatches the reducer's `moveTab` or `copyTab`
 (`workspace/tab-move.ts`; the whole `TabState` moves, so any later kind of tab moves the same way)
-and posts where it went through the context's `noteTabMove` (the status line, a live region). The
+and posts where it went through the context's `noteTabMove` (the status line, a live region). A folder that
+needs a tab of its own (a locked tab, Back, the loaded address) gets it from `openFolderTab` beside it, which
+posts there that the panel is full. The
 commands (`commands/tab-move-commands.ts`) walk the active panel's tabs, or the single layout's one
 strip across its separator. A drag: `useTabStripDrag` (`features/tab-drag/`) registers each strip
 and turns a mouse press moved 6 px on a tab, or a finger's long-press then move, into a tab drag;
@@ -217,6 +226,12 @@ panel for both. Chip buttons run `job.start`, a module's job action (the `retry`
 `job.answer`, `job.discard`, `job.cancel`, `job.remove` and `job.showDetails` on their job
 (`targetJobId`); the jobs button at the end of the status line (ui-kit `JobsButton`, "All jobs"
 on a desktop, "Jobs" on a phone, always there) runs `jobs.toggle`.
+
+**A list that is not on screen** keeps its place: ui-kit `useListPlace` stores the row at the top of a
+tab's list when it goes away (`ListPlacesProvider`, above the layouts, while the page lives) and brings it
+back, whichever component draws it then. A cursor that moved meanwhile comes into view. While a viewer is
+a panel's active tab, the panel keeps the listing of the tab it was opened from (`usePanelViews`), so live
+events reach that list and closing the viewer requests nothing.
 
 **Coming back to the window** (the same in every layout, in a browser and in the desktop app): the
 core reports no changes other programs make to files, so the listings and roots shown are loaded

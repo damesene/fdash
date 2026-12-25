@@ -3,8 +3,10 @@ import type { InputMode, Layout } from "../layout/layout-policy.ts";
 import { cursorRow as cursorRowOf, type Row } from "../listing/listing-view.ts";
 import type { MenuScope } from "../listing/pointer-policy.ts";
 import {
+  activeFolder,
   activeTab,
   type EntryNameDto,
+  listedFolder,
   type PanelIndex,
   type TabDefaults,
   type WorkspaceAction,
@@ -60,11 +62,10 @@ export interface BrowseContext {
    * live events never call it.
    */
   readonly reloaded?: (location: VfsPathDto | null) => void;
-  /**
-   * Tells the user where a tab went, or why it could not (the status line, read out by screen
-   * readers); absent in contexts that announce nothing.
-   */
-  readonly noteTabMove?: (note: TabMoveNote) => void;
+  /** Tells the user where a tab went, or why it could not (the status line, read out by screen readers). */
+  readonly noteTabMove: (note: TabMoveNote) => void;
+  /** Moves a tab to a window of its own; absent where the environment opens no windows. */
+  readonly detachTab?: (tabId: string) => void;
   /** Turns a panel's path bar into a text field (the user types a path). */
   readonly editPath: (panel: PanelIndex) => void;
   /**
@@ -97,9 +98,20 @@ export function rows(context: BrowseContext): readonly Row[] {
   return context.rowsOf(context.workspace.activePanel) ?? [];
 }
 
+/** Whether the active tab lists entries (a folder or the roots overview): it has rows and a cursor. */
+export function listsEntries({ workspace }: Pick<BrowseContext, "workspace">): boolean {
+  return activeFolder(workspace) !== undefined;
+}
+
+/** Whether the active tab lists a folder, not the roots overview: there is something to select. */
+export function listsFolder({ workspace }: Pick<BrowseContext, "workspace">): boolean {
+  return listedFolder(activeTab(workspace)) !== null;
+}
+
 /** The row under the active tab's cursor. */
 export function cursorRow(context: BrowseContext): Row | undefined {
-  return cursorRowOf(rows(context), activeTab(context.workspace).cursor);
+  const folder = activeFolder(context.workspace);
+  return folder === undefined ? undefined : cursorRowOf(rows(context), folder.cursor);
 }
 
 /** Puts the active tab's cursor on `name`. */

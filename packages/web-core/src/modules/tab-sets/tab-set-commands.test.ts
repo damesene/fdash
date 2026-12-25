@@ -6,6 +6,7 @@ import { fakeBrowseContext } from "../../testing/index.ts";
 import { workspaceReducer } from "../../workspace/workspace.ts";
 import {
   createWorkspace,
+  folderOf,
   type WorkspaceAction,
   type WorkspaceState,
 } from "../../workspace/workspace-state.ts";
@@ -77,10 +78,7 @@ describe("the tab sets module's commands", () => {
     expect(registry.isEnabled("tabSet.open", context())).toBe(false);
     expect(registry.isEnabled("tabSet.open", context("s1"))).toBe(true);
     await registry.execute("tabSet.open", context("s1"));
-    expect(workspace().panels.map((panel) => panel.tabs.map((tab) => tab.location))).toEqual([
-      [music],
-      [movies],
-    ]);
+    expect(workspace().panels.map((panel) => panel.tabs.map(folderOf))).toEqual([[music], [movies]]);
   });
 
   it("keep locked tabs when a set opens, and Undo restores the tabs before it once", async () => {
@@ -89,10 +87,7 @@ describe("the tab sets module's commands", () => {
     const before = workspace();
     expect(registry.isEnabled("tabSet.undo", context())).toBe(false);
     await registry.execute("tabSet.open", context("s1"));
-    expect(workspace().panels.map((panel) => panel.tabs.map((tab) => tab.location))).toEqual([
-      [movies, music],
-      [movies],
-    ]);
+    expect(workspace().panels.map((panel) => panel.tabs.map(folderOf))).toEqual([[movies, music], [movies]]);
     expect(workspace().panels[0].tabs[0]?.id).toBe("l1");
     expect(registry.isEnabled("tabSet.undo", context())).toBe(true);
     await registry.execute("tabSet.undo", context());
@@ -104,10 +99,7 @@ describe("the tab sets module's commands", () => {
   it("add a set's tabs behind the shown one, skipping folders open in the panel", async () => {
     const { registry, context, workspace, told } = setup(music);
     await registry.execute("tabSet.add", context("s1"));
-    expect(workspace().panels.map((panel) => panel.tabs.map((tab) => tab.location))).toEqual([
-      [music],
-      [null, movies],
-    ]);
+    expect(workspace().panels.map((panel) => panel.tabs.map(folderOf))).toEqual([[music], [null, movies]]);
     expect(workspace().panels[1].activeTabId).toBe("r1");
     expect(workspace().activePanel).toBe(0);
     await registry.execute("tabSet.add", context("s1"));

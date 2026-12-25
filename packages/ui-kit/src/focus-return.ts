@@ -4,6 +4,34 @@ import { startOnPrimary } from "./dialog-primary.ts";
 /** The return target of an overlay that closed in this task (see `useFocusReturn`). */
 let handedOver: Element | null = null;
 
+/** Leaves a closing overlay's return target to one that opens in the same task. */
+function handOver(target: Element | null): void {
+  handedOver = target;
+  setTimeout(() => {
+    handedOver = null;
+  });
+}
+
+/** Gives the focus back unless something else, outside what is closing, took it meanwhile. */
+function giveBack(target: Element | null, closing: EventTarget | null): void {
+  if (!(target instanceof HTMLElement) || !target.isConnected) return;
+  const now = target.ownerDocument.activeElement;
+  const inClosing = closing instanceof Node && now !== null && closing.contains(now);
+  const taken = now !== null && now !== target.ownerDocument.body && now.isConnected && !inClosing;
+  if (!taken) target.focus({ preventScroll: true });
+}
+
+/**
+ * Whether a view that appears may take the focus: nothing has it, or what has it is out of reach or a
+ * plugin's page (a page that was just left still has it while its view is replaced). A control the user
+ * is on (a tab pressed with the mouse, a dialog) keeps it.
+ */
+export function focusIsFree(element: Element): boolean {
+  const now = element.ownerDocument.activeElement;
+  if (now === null || now === element.ownerDocument.body || !now.isConnected) return true;
+  return now.tagName === "IFRAME" || now.closest("[inert]") !== null;
+}
+
 interface AutoFocusHandlers {
   readonly onOpenAutoFocus: (event: Event) => void;
   readonly onCloseAutoFocus: (event: Event) => void;
@@ -24,15 +52,7 @@ export function useFocusReturn(): AutoFocusHandlers {
   // An overlay that goes away hands its return target to one that opens in the same render (a
   // menu item that opens a dialog): React runs the unmount cleanups before the new overlay's
   // effects, and Radix gives focus back only a task later, when the dialog already holds it.
-  useEffect(
-    () => () => {
-      handedOver = previous.current;
-      setTimeout(() => {
-        handedOver = null;
-      });
-    },
-    [],
-  );
+  useEffect(() => () => handOver(previous.current), []);
   return {
     onOpenAutoFocus: (event) => {
       const content = event.currentTarget;
@@ -50,13 +70,7 @@ export function useFocusReturn(): AutoFocusHandlers {
     },
     onCloseAutoFocus: (event) => {
       event.preventDefault();
-      const element = previous.current;
-      if (!(element instanceof HTMLElement) || !element.isConnected) return;
-      const now = element.ownerDocument.activeElement;
-      const content = event.currentTarget;
-      const inOverlay = content instanceof Node && now !== null && content.contains(now);
-      const taken = now !== null && now !== element.ownerDocument.body && now.isConnected && !inOverlay;
-      if (!taken) element.focus({ preventScroll: true });
+      giveBack(previous.current, event.currentTarget);
     },
   };
 }

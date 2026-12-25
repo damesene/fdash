@@ -1,11 +1,11 @@
-import { FRAME_CALL_CAPABILITIES, type PluginDto } from "@fdash-app/contracts";
+import { FRAME_CALL_CAPABILITIES, type PluginDto, type PluginPageDto } from "@fdash-app/contracts";
 import { type InputMode, needsTouchLayout } from "../layout/layout-policy.ts";
 import { lastExtension, MATCH_RANK, matchedExtension, mimeRank, mimeTypeOf } from "./file-match.ts";
 import { decideFileType, type FileTypeTable, resolveFileType } from "./file-types.ts";
 
-/** A viewer that opens a file (brief 8.7), as the viewer host needs it. */
+/** A viewer, or a page of a plugin's own (`pageById`), as the frame layer needs it (brief 8.7). */
 export interface ViewerOption {
-  /** The viewer's id (`text-viewer.text`). */
+  /** Its id (`text-viewer.text`). */
   readonly id: string;
   readonly title: string;
   readonly pluginId: string;
@@ -21,6 +21,8 @@ export interface ViewerOption {
   readonly renditions: boolean;
   /** Its plugin uses `frame.settings`: fdash reads the plugin's settings for the page while it loads. */
   readonly settings: boolean;
+  /** Its plugin uses `frame.drop`: files dragged from a list can be dropped on its page in a tab. */
+  readonly takesFiles: boolean;
 }
 
 /** The viewers that open a file, the default first, and the extension "Always use" applies to. */
@@ -49,6 +51,59 @@ export interface ViewerQuery {
    * one of its extensions belongs to that type alone. Absent: by extension.
    */
   readonly contentType?: string;
+}
+
+function viewerOption(plugin: PluginDto, viewer: PluginPageDto): ViewerOption {
+  return {
+    id: viewer.id,
+    title: viewer.title,
+    pluginId: plugin.id,
+    pluginVersion: plugin.version,
+    page: viewer.page,
+    readsFiles: plugin.permissions.fs === "read",
+    renditions: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["rendition.url"]),
+    settings: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["settings.get"]),
+    takesFiles: (plugin.capabilities ?? []).includes("frame.drop"),
+  };
+}
+
+/** Whether a plugin's page can be used with this input. */
+export function fitsInput(viewer: Pick<PluginPageDto, "mobile">, input: InputMode): boolean {
+  return viewer.mobile || !needsTouchLayout(input);
+}
+
+/**
+ * The viewer with an id, for a tab that shows it; `undefined` when its plugin is not there or not
+ * enabled, or its page does not support this input (a workspace restored on a phone).
+ */
+export function viewerById(
+  plugins: readonly PluginDto[],
+  id: string,
+  input: InputMode,
+): ViewerOption | undefined {
+  return optionById(plugins, (plugin) => plugin.viewers, id, input);
+}
+
+/** The page of a plugin's own with an id, for the tab that shows it; as {@link viewerById}. */
+export function pageById(
+  plugins: readonly PluginDto[],
+  id: string,
+  input: InputMode,
+): ViewerOption | undefined {
+  return optionById(plugins, (plugin) => plugin.pages, id, input);
+}
+
+function optionById(
+  plugins: readonly PluginDto[],
+  pagesOf: (plugin: PluginDto) => readonly PluginPageDto[] | undefined,
+  id: string,
+  input: InputMode,
+): ViewerOption | undefined {
+  for (const plugin of plugins) {
+    const page = plugin.status === "enabled" ? pagesOf(plugin)?.find((each) => each.id === id) : undefined;
+    if (page !== undefined) return fitsInput(page, input) ? viewerOption(plugin, page) : undefined;
+  }
+  return undefined;
 }
 
 /**
@@ -85,7 +140,7 @@ export function viewersFor(plugins: readonly PluginDto[], query: ViewerQuery): V
     .filter((plugin) => plugin.status === "enabled")
     .flatMap((plugin) =>
       (plugin.viewers ?? []).flatMap((viewer, order) => {
-        if (needsTouchLayout(query.input) && !viewer.mobile) return [];
+        if (!fitsInput(viewer, query.input)) return [];
         // Content of another type rules out an extension match: of a viewer that declares types
         // without it, and of any viewer when the content contradicts the name (a wrong extension).
         const otherType =
@@ -106,17 +161,7 @@ export function viewersFor(plugins: readonly PluginDto[], query: ViewerQuery): V
                 opensType ? MATCH_RANK.fileType : 0,
               );
         if (rank === 0) return [];
-        const option: ViewerOption = {
-          id: viewer.id,
-          title: viewer.title,
-          pluginId: plugin.id,
-          pluginVersion: plugin.version,
-          page: viewer.page,
-          readsFiles: plugin.permissions.fs === "read",
-          renditions: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["rendition.url"]),
-          settings: (plugin.capabilities ?? []).includes(FRAME_CALL_CAPABILITIES["settings.get"]),
-        };
-        return [{ option, rank, builtin: plugin.source === "builtin", order }];
+        return [{ option: viewerOption(plugin, viewer), rank, builtin: plugin.source === "builtin", order }];
       }),
     )
     .sort(

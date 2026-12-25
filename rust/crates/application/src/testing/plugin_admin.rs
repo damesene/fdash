@@ -41,6 +41,7 @@ pub fn test_plugin(manifest: PluginManifestInfo) -> PluginView {
         categories: Vec::new(),
         capabilities: Vec::new(),
         viewers: Vec::new(),
+        pages: Vec::new(),
         file_types: Vec::new(),
         downloads: Vec::new(),
         settings: None,

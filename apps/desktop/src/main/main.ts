@@ -77,12 +77,15 @@ process.on("unhandledRejection", (reason) =>
   log.error("Unhandled rejection in the main process", errorFields(reason)),
 );
 
+/** The window with the tabs; others show one tab each. */
+let mainWindow: BrowserWindow | undefined;
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    const [window] = BrowserWindow.getAllWindows();
-    if (window === undefined) return;
+    const window = mainWindow;
+    if (window === undefined || window.isDestroyed()) return;
     if (window.isMinimized()) window.restore();
     window.focus();
   });
@@ -139,7 +142,7 @@ async function start(): Promise<void> {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send("fdash:system-theme");
   });
   const dark = nativeTheme.shouldUseDarkColors;
-  createAppWindow({
+  mainWindow = createAppWindow({
     preload: fileURLToPath(new URL("../preload/preload.cjs", import.meta.url)),
     desktopVersion: DESKTOP_VERSION,
     controls: TITLE_BAR_COLORS[dark ? "dark" : "light"],

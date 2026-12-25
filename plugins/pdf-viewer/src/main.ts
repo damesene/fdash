@@ -1,5 +1,6 @@
 import {
   type FileAccess,
+  type FramePage,
   fileAccess,
   openViewer,
   pageElement,
@@ -13,7 +14,7 @@ import {
   type PDFDocumentProxy,
   type PDFPageProxy,
 } from "pdfjs-dist";
-import { FIT_WIDTH, pageInView, percent, scaleOf, stepZoom, type Zoom } from "./layout.ts";
+import { FIT_WIDTH, pageInView, percent, savedView, scaleOf, stepZoom, type Zoom } from "./layout.ts";
 import { PDFJS_DATA_FILES, pdfjsDataUrls } from "./pdf-data.ts";
 import { pdfInput } from "./pdf-input.ts";
 
@@ -53,6 +54,8 @@ class PdfView {
   readonly #drawn = new Map<number, number>();
   #zoom: Zoom = FIT_WIDTH;
   #current = 0;
+  /** Where the view is kept (`page.saveState`), once it is where it was. */
+  #keep: FramePage["saveState"] | undefined;
   readonly #observer: IntersectionObserver;
 
   constructor(document: PDFDocumentProxy, first: PDFPageProxy) {
@@ -106,6 +109,15 @@ class PdfView {
     this.update();
   }
 
+  /** Goes where the document was left and tells the page of every change from now on. */
+  restore(page: Pick<FramePage, "state" | "saveState">): void {
+    const saved = savedView(page.state);
+    this.#zoom = saved.zoom;
+    this.layout();
+    if (saved.page > 0) this.goTo(saved.page);
+    this.#keep = (state) => page.saveState(state);
+  }
+
   zoomTo(zoom: Zoom): void {
     const page = this.#current;
     this.#zoom = zoom;
@@ -137,6 +149,7 @@ class PdfView {
     buttons.next.disabled = this.#current >= this.count - 1;
     zoomStatus.textContent =
       this.#zoom.kind === "width" ? `Fit · ${percent(this.scale)}` : percent(this.scale);
+    this.#keep?.({ page: this.#current, zoom: this.#zoom });
   }
 
   #size(canvas: HTMLCanvasElement, width: number, height: number): void {
@@ -210,7 +223,7 @@ function fail(text: string, retry = false): void {
 /** fdash or the connection is gone (a restart, a dropped connection): Retry may help (m6-plan item 16). */
 const unreadable = () => fail("This document could not be read: fdash did not answer.", true);
 
-async function open(access: FileAccess): Promise<void> {
+async function open(access: FileAccess, page: FramePage): Promise<void> {
   const previous = loading;
   loading = undefined;
   await previous?.destroy();
@@ -230,7 +243,7 @@ async function open(access: FileAccess): Promise<void> {
     const view = new PdfView(pdf, await pdf.getPage(1));
     bind(view);
     shown = true;
-    view.layout();
+    view.restore(page);
   } catch (error) {
     if (error instanceof PasswordException) {
       fail("This document is protected by a password, which this viewer cannot ask for.");
@@ -253,9 +266,9 @@ async function start(): Promise<void> {
   chrome.onRetry(() => {
     access.forget();
     if (shown) ranges?.retryFailed();
-    else void open(access);
+    else void open(access, opened.page);
   });
-  await open(access);
+  await open(access, opened.page);
 }
 
 void start();

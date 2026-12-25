@@ -37,7 +37,7 @@ below is done, fold what still matters into STATUS.md and delete this file.
 - M0 to M5 are done. M6 is reviewed (`m6-review.md`, findings M6-1 to M6-35, "Fix round" table) and
   not closed yet.
 - Versions: root (server line) 0.9.0, desktop 0.1.0 (`apps/desktop/package.json`), API 5.6.0, SDK
-  0.5.0, WIT `fdash:plugin@0.5.0`.
+  0.6.0, WIT `fdash:plugin@0.6.0`.
 - Done since the M6 review:
   - **M6 review fixes** and **B1 to B7** with the web start measurement (`m6-review.md`,
     `m6-change-amplification.md`). Not done: M6-9 (shared stream route table, later), parts of
@@ -80,14 +80,15 @@ clean, and the owner's steps below.
    check out `origin/dev` afresh instead of a plain pull, because the history of `dev` was squashed
    (`docs/releasing.md` "Before the first release").
 4. `pnpm publish` `@fdash-app/contracts`, then `@fdash-app/plugin-sdk`.
-5. Accept ADR-0038 (C-137); approve the brief change at `docs/brief.md:408` and `:1189` (the
+5. ADR-0038 is accepted and built (C-137). Approve the brief change at `docs/brief.md:408` and `:1189` (the
    desktop exception to `MessageTransport`, C-135); check the macOS dmg on a Mac if one is at hand.
 6. Approve pushing the tags `v0.9.0` and `desktop-v0.1.0` (the desktop tag may wait until Windows
    works), review the drafts, publish them.
 
 ## After 0.9 (approved direction)
 
-- ADR-0038: tab kinds, viewers as tabs, plugin pages as tabs (Shelve needs it), detached windows.
+- ADR-0038 is in 0.9.0 (owner, 2026-12-25): viewers and plugin pages as tabs, detached windows. Left: live moves between
+  windows, tearing off and attaching by drag (step 11 of `viewer-tabs-plan.md`, after the Electron spike).
 - Shelve (movie organiser) as a TypeScript plugin on its own branch, design document first.
 - Resumable uploads; the open items in `m6-performance.md` ("Found and not changed").
 - The owner leans towards a full Rust core on a separate branch (ADR-0021 and its 2026-12-23
@@ -116,7 +117,7 @@ so a new session does not ask again.
 - Shelve v1 is a TypeScript plugin, not Wasm.
 - Rust core: the owner leans towards a full rewrite, on its own branch after 0.9. Compiling plugins
   to Wasm inside the core at install time is rejected.
-- Viewers as tabs (ADR-0038) after 0.9; B4 (`folderOf(tab)`) is its first step.
+- Viewers as tabs (ADR-0038): in 0.9.0 (owner, 2026-12-25).
 
 ## Known loose ends
 

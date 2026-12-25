@@ -74,11 +74,22 @@ export const DEFAULT_DESKTOP_KEYMAP: KeymapBindings = { ...CORE_KEYMAP, ...ENABL
 export interface Keymap {
   /** The command bound to a canonical chord. */
   readonly commandFor: (chord: string) => string | undefined;
+  /** Every bound chord with the command it runs. */
+  readonly bound: ReadonlyMap<string, string>;
   /** Chords of a command, for menus and the function-key bar. */
   readonly chordsOf: (commandId: string) => readonly string[];
   readonly conflicts: readonly { readonly chord: string; readonly commandIds: readonly string[] }[];
   /** Chords in user settings that are not chords; they are ignored. */
   readonly invalid: readonly { readonly commandId: string; readonly chord: string }[];
+}
+
+/**
+ * The keymap of a window that has only some commands: the keys of the others are the browser's there (F5 loads the
+ * window again; in the desktop app, which has no menu, it does nothing). `chordsOf` still knows them, as a kind of tab may use the key of a command for something else.
+ */
+export function keymapOf(keymap: Keymap, has: (commandId: string) => boolean): Keymap {
+  const bound = new Map([...keymap.bound].filter(([, commandId]) => has(commandId)));
+  return { ...keymap, bound, commandFor: (chord) => bound.get(chord) };
 }
 
 export function buildKeymap(defaults: KeymapBindings, overrides: KeymapBindings = {}): Keymap {
@@ -104,8 +115,11 @@ export function buildKeymap(defaults: KeymapBindings, overrides: KeymapBindings 
   const conflicts = [...byChord.entries()]
     .filter(([, commandIds]) => commandIds.length > 1)
     .map(([chord, commandIds]) => ({ chord, commandIds }));
+  const bound = new Map<string, string>();
+  for (const [chord, [first]] of byChord) if (first !== undefined) bound.set(chord, first);
   return {
-    commandFor: (chord) => byChord.get(chord)?.[0],
+    commandFor: (chord) => bound.get(chord),
+    bound,
     chordsOf: (commandId) => bindings.get(commandId) ?? [],
     conflicts,
     invalid,

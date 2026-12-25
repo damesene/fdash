@@ -3,7 +3,7 @@
 Part of the [architecture overview](../architecture.md).
 
 What plugin server code calls and implements is defined once in WIT, `packages/contracts/wit`
-(package `fdash:plugin@0.5.0`, ADR-0023): shared types (`types`), host interfaces a plugin imports
+(package `fdash:plugin@0.6.0`, ADR-0023): shared types (`types`), host interfaces a plugin imports
 (`log`, `kv`, `settings`, `source`, `files`, `outputs`, `job`, `http`, and `bytes`, which is local
 to the plugin process), guest interfaces it exports (`lifecycle`, required; `events`, `commands`,
 `columns`, `settings-validation`, `tasks`, `vfs`, `operations`), and the worlds `base` and

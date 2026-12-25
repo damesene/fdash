@@ -115,6 +115,9 @@ async function start(): Promise<void> {
   if (opened === undefined) return;
   const settings = sizeSettings(await opened.page.settings());
   const viewer = new ImageViewer(opened.page, opened.file, { elements, chrome }, store, settings);
+  opened.page.onContext(({ settings: now }) => {
+    if (now !== undefined) viewer.setSizes(sizeSettings(now));
+  });
   bindKeys(viewer);
   bindButtons(viewer);
   attachGestures(stage, {

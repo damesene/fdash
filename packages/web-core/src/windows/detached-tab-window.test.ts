@@ -1,0 +1,86 @@
+import type { AppToDetached, DetachedTab, DetachedToApp } from "@fdash-app/contracts";
+import { describe, expect, it } from "vitest";
+import { DetachedTabWindow, OWNER_LIMIT_MS, TAB_LIMIT_MS } from "./detached-tab-window.ts";
+
+const TAB: DetachedTab = { kind: "viewer", dataVersion: 2, data: "here" };
+
+function open() {
+  const posted: DetachedToApp["type"][] = [];
+  const seen: unknown[] = [];
+  let hear: ((message: AppToDetached) => void) | undefined;
+  let timer: { readonly action: () => void; readonly delayMs: number } | undefined;
+  const window = new DetachedTabWindow({
+    link: {
+      windowId: "w1",
+      post: (message) => posted.push(message.type),
+      onMessage: (listener) => {
+        hear = listener;
+        return () => {
+          hear = undefined;
+        };
+      },
+      close: () => seen.push("closed"),
+    },
+    show: (tab) => seen.push(tab.data),
+    notice: (notice) => seen.push(notice),
+    later: (action, delayMs) => {
+      const mine = { action, delayMs };
+      timer = mine;
+      return () => {
+        if (timer === mine) timer = undefined;
+      };
+    },
+  });
+  /** The time the window waits for passes; returns how long that was. */
+  const pass = () => {
+    const due = timer;
+    timer = undefined;
+    due?.action();
+    return due?.delayMs;
+  };
+  return { window, posted, seen, pass, say: (message: AppToDetached) => hear?.(message) };
+}
+
+describe("DetachedTabWindow", () => {
+  it("asks for its tab and shows it once", () => {
+    const { posted, seen, say, pass } = open();
+    expect(posted).toEqual(["ready"]);
+    say({ type: "tab", windowId: "w1", tab: TAB });
+    say({ type: "tab", windowId: "w1", tab: TAB });
+    expect([seen, pass()]).toEqual([["here"], undefined]);
+  });
+
+  it("says that nobody has a tab for it, and then closes", () => {
+    const { seen, pass } = open();
+    expect([pass(), pass(), seen]).toEqual([OWNER_LIMIT_MS, TAB_LIMIT_MS, ["empty", "closed"]]);
+  });
+
+  it("still takes a tab that comes late", () => {
+    const { seen, say, pass } = open();
+    pass();
+    say({ type: "tab", windowId: "w1", tab: TAB });
+    expect([pass(), seen]).toEqual([undefined, ["empty", "here"]]);
+  });
+
+  it("closes at the word of a new app's window only when its own is gone", () => {
+    const { posted, seen, say, pass } = open();
+    say({ type: "tab", windowId: "w1", tab: TAB });
+    say({ type: "close", windowId: "w1" });
+    expect(posted).toEqual(["ready", "ready"]);
+    say({ type: "tab", windowId: "w1", tab: TAB });
+    expect([pass(), seen]).toEqual([undefined, ["here"]]);
+    say({ type: "close", windowId: "w1" });
+    expect([pass(), seen]).toEqual([OWNER_LIMIT_MS, ["here", "closed"]]);
+  });
+
+  it("says why the tab did not go back", () => {
+    const { window, seen, say, pass } = open();
+    say({ type: "tab", windowId: "w1", tab: TAB });
+    window.attach(TAB);
+    say({ type: "full", windowId: "w1" });
+    expect(pass()).toBeUndefined();
+    window.attach(TAB);
+    pass();
+    expect(seen).toEqual(["here", "full", "alone"]);
+  });
+});

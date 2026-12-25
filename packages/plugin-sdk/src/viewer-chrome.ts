@@ -1,4 +1,5 @@
-import { connect, type FrameFile, type FramePage, type FrameWindow } from "./frame-page.ts";
+import { connect, type FrameFile, type FramePage } from "./frame-page.ts";
+import type { FrameWindow } from "./frame-window.ts";
 
 /** An element that shows a line of text and can hide (a DOM `<p>` is one). */
 export interface ChromeText {
@@ -98,7 +99,11 @@ export async function openViewer(
   options: { readonly region: ViewerRegion; readonly chrome: ViewerChrome; readonly noFile: string },
 ): Promise<{ readonly page: FramePage; readonly file: FrameFile } | undefined> {
   const page = await connect(view);
-  view.document.documentElement.lang = page.locale;
+  const { documentElement } = view.document;
+  documentElement.lang = page.locale;
+  page.onContext(({ locale }) => {
+    documentElement.lang = locale;
+  });
   const { file } = page;
   if (file === undefined) {
     options.chrome.status(options.noFile);

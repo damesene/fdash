@@ -1,13 +1,7 @@
 import type { FrameToHost } from "@fdash-app/contracts";
 import { describe, expect, it, vi } from "vitest";
-import {
-  connect,
-  FRAME_CALL_TIMEOUT_MS,
-  FrameCallError,
-  type FrameKeyEvent,
-  type FrameMessageEvent,
-  type FrameWindow,
-} from "./frame-page.ts";
+import { connect, FRAME_CALL_TIMEOUT_MS, FrameCallError } from "./frame-page.ts";
+import type { FrameDragEvent, FrameKeyEvent, FrameMessageEvent, FrameWindow } from "./frame-window.ts";
 
 const PATH = { rootId: "media", segments: ["a.txt"] };
 const TOKEN = "page-token-0123456789abcdef";
@@ -29,11 +23,15 @@ function fakeWindow() {
   const style: Record<string, string> = {};
   let onMessage: (event: FrameMessageEvent) => void = () => undefined;
   let onKey: (event: FrameKeyEvent) => void = () => undefined;
+  const onGone = new Map<string, () => void>();
+  const onDrag = new Map<string, (event: FrameDragEvent) => void>();
   const view: FrameWindow = {
     parent,
     addEventListener: (type: string, listener: never) => {
       if (type === "message") onMessage = listener;
-      else onKey = listener;
+      else if (type === "keydown") onKey = listener;
+      else if (type === "pagehide" || type === "visibilitychange") onGone.set(type, listener);
+      else onDrag.set(type, listener);
     },
     document: {
       documentElement: {
@@ -62,7 +60,29 @@ function fakeWindow() {
     });
     return prevented;
   };
-  return { view, sent, style, fromParent, onMessage: (event: FrameMessageEvent) => onMessage(event), key };
+  /** Drags something over the page or drops it: what the browser may still do with it. */
+  const drag = (type: "dragover" | "drop", types: readonly string[], defaultPrevented = false) => {
+    let prevented = defaultPrevented;
+    const dataTransfer = { types, dropEffect: "copy" };
+    onDrag.get(type)?.({
+      defaultPrevented,
+      dataTransfer,
+      preventDefault: () => {
+        prevented = true;
+      },
+    });
+    return { prevented, dropEffect: dataTransfer.dropEffect };
+  };
+  return {
+    view,
+    sent,
+    style,
+    fromParent,
+    onMessage: (event: FrameMessageEvent) => onMessage(event),
+    key,
+    drag,
+    gone: (type: "pagehide" | "visibilitychange") => onGone.get(type)?.(),
+  };
 }
 
 describe("connect", () => {
@@ -210,6 +230,30 @@ describe("connect", () => {
     ]);
   });
 
+  it("refuses files the page does nothing with, and leaves the rest alone", () => {
+    const page = fakeWindow();
+    void connect(page.view);
+    for (const type of ["dragover", "drop"] as const) {
+      expect(page.drag(type, ["Files"])).toEqual({ prevented: true, dropEffect: "none" });
+      expect(page.drag(type, ["Files"], true)).toEqual({ prevented: true, dropEffect: "copy" });
+      expect(page.drag(type, ["text/plain"])).toEqual({ prevented: false, dropEffect: "copy" });
+    }
+  });
+
+  it("follows a change of the keys, and tells listeners the whole context", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent(INIT);
+    const connected = await connecting;
+    const seen: unknown[] = [];
+    connected.onContext((context) => seen.push(context));
+    page.fromParent({ type: "context.changed", locale: "en", appKeys: ["Alt+V", "F4"] });
+    page.fromParent({ type: "context.changed", locale: "en", appKeys: ["F4"], settings: { size: "auto" } });
+    expect(seen).toEqual([{ locale: "en" }, { locale: "en", settings: { size: "auto" } }]);
+    expect(page.key("F4")).toBe(true);
+    expect(page.key("Escape")).toBe(false);
+  });
+
   it("tells listeners about another file and the focus", async () => {
     const page = fakeWindow();
     const connecting = connect(page.view);
@@ -221,6 +265,21 @@ describe("connect", () => {
     page.fromParent({ type: "file.show", file: { path: PATH, displayName: "b.txt" } });
     page.fromParent({ type: "focus.enter" });
     expect(seen).toEqual(["b.txt", "focus"]);
+  });
+
+  it("tells listeners about dropped files; what came before the first one waits for it", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent({ ...INIT, slot: "tab", file: undefined, files: [] });
+    const connected = await connecting;
+    const drop = (displayName: string) =>
+      page.fromParent({ type: "files.dropped", files: [{ path: PATH, displayName, kind: "file" }] });
+    drop("a.txt");
+    drop("b.txt");
+    const seen: string[][] = [];
+    connected.onFilesDropped((files) => seen.push(files.map((file) => file.displayName)));
+    drop("c.txt");
+    expect(seen).toEqual([["a.txt", "b.txt"], ["c.txt"]]);
   });
 
   it("reports the file a viewer shows only to an fdash offering it, as a validated call", async () => {
@@ -342,5 +401,85 @@ describe("connect", () => {
       { type: "rpc.call", token: TOKEN, id: 0, method: "stat", params: { path: PATH } },
       { type: "key", token: TOKEN, code: "Escape", ctrl: false, alt: false, shift: false, meta: false },
     ]);
+  });
+
+  describe("the view state (capability frame.state)", () => {
+    const STATE = { page: 3, zoom: { kind: "width" } };
+    const saved = (page: ReturnType<typeof fakeWindow>) =>
+      page.sent.flatMap((message) =>
+        message.type === "rpc.call" && message.method === "state.save" ? [message.params] : [],
+      );
+    const connected = async (init: object = {}, timers: Partial<FrameWindow> = {}) => {
+      const page = fakeWindow();
+      const connecting = connect({ ...page.view, ...timers });
+      page.fromParent({ ...INIT, capabilities: ["frame.viewer.showing", "frame.state"], ...init });
+      return { page, frame: await connecting };
+    };
+
+    it("tells the page whether it is in a window of its own", async () => {
+      expect((await connected()).frame.detached).toBe(false);
+      expect((await connected({ detached: true })).frame.detached).toBe(true);
+    });
+
+    it("gives a page in a tab its files and saves its state without a file", async () => {
+      const files = [{ path: PATH, displayName: "a", kind: "directory" }];
+      const { page, frame } = await connected({ slot: "tab", file: undefined, files });
+      expect([frame.slot, frame.file, frame.files]).toEqual(["tab", undefined, files]);
+      frame.saveState({ session: 1 });
+      expect(saved(page)).toEqual([{ state: { session: 1 } }]);
+      expect((await connected()).frame.files).toBeUndefined();
+    });
+
+    it("saves the state of a page in a tab without a file whatever file it says it shows", async () => {
+      const { page, frame } = await connected({ slot: "tab", file: undefined, files: [] });
+      void frame.showing(PATH);
+      frame.saveState({ session: 1 });
+      page.gone("pagehide");
+      expect(saved(page)).toEqual([{ state: { session: 1 } }]);
+    });
+
+    it("gives the page what it saved, and saves nothing fdash has already", async () => {
+      const { page, frame } = await connected({ state: STATE });
+      expect(frame.state).toEqual(STATE);
+      frame.saveState(STATE);
+      expect(saved(page)).toEqual([]);
+      frame.saveState({ ...STATE, page: 4 });
+      expect(saved(page)).toEqual([{ path: PATH, state: { ...STATE, page: 4 } }]);
+    });
+
+    it("sends what waits when the page goes or is out of sight, not after another file is shown", async () => {
+      const timers = { setTimeout: () => 0, clearTimeout: () => undefined };
+      const { page, frame } = await connected({}, timers);
+      for (const state of [1, 2]) frame.saveState(state);
+      page.gone("visibilitychange");
+      frame.saveState(3);
+      page.gone("pagehide");
+      expect(saved(page)).toEqual([1, 2, 3].map((state) => ({ path: PATH, state })));
+      frame.saveState(4);
+      const next = { rootId: "media", segments: ["b.txt"] };
+      void frame.showing(next);
+      page.gone("pagehide");
+      expect(saved(page)).toHaveLength(3);
+      frame.saveState(5);
+      page.gone("pagehide");
+      expect(saved(page).at(-1)).toEqual({ path: next, state: 5 });
+    });
+
+    it("refuses a state that is too large or not JSON, before it leaves the page", async () => {
+      const { page, frame } = await connected();
+      expect(() => frame.saveState("x".repeat(16 * 1024))).toThrow(FrameCallError);
+      expect(() => frame.saveState(Number.NaN)).toThrow(FrameCallError);
+      const cycle: Record<string, never> = {};
+      cycle.self = cycle as never;
+      expect(() => frame.saveState(cycle)).toThrow(FrameCallError);
+      expect(() => frame.saveState(() => cycle)).toThrow(FrameCallError);
+      expect(saved(page)).toEqual([]);
+    });
+
+    it("does nothing on an fdash that does not keep states", async () => {
+      const { page, frame } = await connected({ capabilities: [] });
+      frame.saveState(1);
+      expect([frame.state, saved(page)]).toEqual([undefined, []]);
+    });
   });
 });

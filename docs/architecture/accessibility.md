@@ -24,7 +24,13 @@ Target WCAG 2.2 AA (brief 11.10, `docs/progress/m6-accessibility.md`).
   meaning (`PASS_WHEN_DISABLED`).
 - **Sortable lists**: a click or tap on a handle opens `SortableMoveMenu`; dragging and keys stay.
 - **Viewers**: the frame host learns that focus entered the iframe (`focusEntered`), and a page's
-  `giveBackFocus` moves focus to the viewer's Close button.
+  `giveBackFocus` moves focus to the viewer's Close button. The frame is elsewhere in the document than its header, so
+  the slot stands for it in the Tab order (`FrameSlot`: a group with `aria-owns` that hands the focus to the page) and a guard on
+  each side of the frame catches a focus that leaves it. The frame's name says the file and the viewer. A viewer over
+  the window is a region, not a modal dialog; what lies behind it is out of reach (`CoveredArea`). The keys
+  of the tab's kind come first (`tabKeys`), and commands on files are off, as a viewer lists none. A view that appears takes the focus only when nothing else has it
+  (`focusIsFree`), so a viewer that opens late never takes it from a dialog. Its page gets the focus once it has
+  started: a page that is loading would swallow the keys, Escape among them (`FrameDesk.focusPage`).
 - **Motion and zoom**: every transition or animation has a `motion-reduce:` partner
   (`styling.test.ts`); touch areas that pan add `touch-pinch-zoom`.
 - **Targets**: coarse input gives the status line's `line` buttons at least 24 × 24 px inside the

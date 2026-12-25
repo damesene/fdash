@@ -5,6 +5,7 @@ import {
   MOUSE_HOLD_SLOP_PX,
   RIGHT_HOLD_MENU_MS,
 } from "../gestures/gesture-constants.ts";
+import { folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import { activeTab, createWorkspace } from "../workspace/workspace-state.ts";
 import { holdIndicator, holdPending } from "./hold-indicator.ts";
@@ -31,11 +32,13 @@ const entry = (name: string): EntryDto => ({
   isHidden: false,
 });
 const rows = entryRows([entry("a"), entry("b"), entry("c")]);
-const tab = activeTab(
-  workspaceReducer(createWorkspace({ panels: ["l", "r"], tabs: ["l1", "r1"] }), {
-    type: "navigate",
-    location: folder,
-  }),
+const shown = folderIn(
+  activeTab(
+    workspaceReducer(createWorkspace({ panels: ["l", "r"], tabs: ["l1", "r1"] }), {
+      type: "navigate",
+      location: folder,
+    }),
+  ),
 );
 const PRESS = 1000;
 const right = (index: number | null, time: number, x = 40, y = 60): ListPointer => ({
@@ -48,7 +51,7 @@ const right = (index: number | null, time: number, x = 40, y = 60): ListPointer 
 });
 const TOTAL_COMMANDER: MouseSettings = { selection: "totalCommander", rightButton: "marks" };
 const press = (selection: MouseSelection = "totalCommander") =>
-  pointerDown({ ...TOTAL_COMMANDER, selection }, tab, rows, right(1, PRESS)).state;
+  pointerDown({ ...TOTAL_COMMANDER, selection }, shown, rows, right(1, PRESS)).state;
 
 describe("the ring at the pointer while the right button is held", () => {
   it("shows only after the delay, at the press, filling from empty to full until the menu opens", () => {
@@ -67,23 +70,23 @@ describe("the ring at the pointer while the right button is held", () => {
   });
 
   it("goes when the hold opens the menu", () => {
-    const opened = holdTick(press(), tab, rows, PRESS + RIGHT_HOLD_MENU_MS);
+    const opened = holdTick(press(), shown, rows, PRESS + RIGHT_HOLD_MENU_MS);
     expect(opened.intent?.kind).toBe("menu");
     expect(holdPending(opened.state)).toBe(false);
     expect(holdIndicator(opened.state, PRESS + HOLD_INDICATOR_DELAY_MS)).toBeNull();
   });
 
   it("goes on an early release, which toggles the mark as before", () => {
-    const released = pointerUp("totalCommander", press(), tab, rows, right(1, PRESS + 100));
+    const released = pointerUp("totalCommander", press(), shown, rows, right(1, PRESS + 100));
     expect(released.intent?.actions[0]).toMatchObject({ type: "select", mode: "toggle" });
     expect(holdPending(released.state)).toBe(false);
     expect(holdIndicator(released.state, PRESS + 200)).toBeNull();
   });
 
   it("goes when the pointer moves beyond the slop (a right drag paints marks), and stays within it", () => {
-    const still = pointerMove(press(), tab, rows, right(1, PRESS + 200, 40 + MOUSE_HOLD_SLOP_PX, 60));
+    const still = pointerMove(press(), shown, rows, right(1, PRESS + 200, 40 + MOUSE_HOLD_SLOP_PX, 60));
     expect(holdIndicator(still.state, PRESS + 200)).not.toBeNull();
-    const dragged = pointerMove(still.state, tab, rows, right(2, PRESS + 250, 40, 60 + 30));
+    const dragged = pointerMove(still.state, shown, rows, right(2, PRESS + 250, 40, 60 + 30));
     expect(dragged.intent?.actions[0]).toMatchObject({ type: "select", mode: "add" });
     expect(holdPending(dragged.state)).toBe(false);
     expect(holdIndicator(dragged.state, PRESS + 300)).toBeNull();
@@ -92,7 +95,10 @@ describe("the ring at the pointer while the right button is held", () => {
   it("never shows without a held right button or in the Standard mode (the menu opens on the release)", () => {
     expect(holdIndicator(IDLE_POINTER, PRESS + 200)).toBeNull();
     expect(holdIndicator(press("standard"), PRESS + 200)).toBeNull();
-    const left = pointerDown(TOTAL_COMMANDER, tab, rows, { ...right(1, PRESS), button: MOUSE_BUTTON.left });
+    const left = pointerDown(TOTAL_COMMANDER, shown, rows, {
+      ...right(1, PRESS),
+      button: MOUSE_BUTTON.left,
+    });
     expect(holdIndicator(left.state, PRESS + 200)).toBeNull();
   });
 });

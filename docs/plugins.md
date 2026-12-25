@@ -3,7 +3,7 @@
 A plugin adds commands, file types, viewers, archive formats and long-running tasks to fdash
 without changing fdash. It is a folder with a `manifest.json`, optional server code (one ES module
 built with `@fdash-app/plugin-sdk`, or a WebAssembly component) and optional HTML pages. This guide goes from an empty folder to an
-installed plugin and then describes every part. It matches SDK 0.5.0.
+installed plugin and then describes every part. It matches SDK 0.6.0.
 
 Plugins run in their own processes and never change files themselves: they return plans that fdash
 previews, checks and runs. Process isolation is not a security sandbox, so fdash installs only
@@ -25,6 +25,7 @@ plugins its owner trusts (brief 8.8).
 - [VFS providers](#vfs-providers)
 - [HTTP and the network allowlist](#http-and-the-network-allowlist)
 - [Viewers and frame pages](#viewers-and-frame-pages)
+- [Pages in tabs](#pages-in-tabs)
 - [WebAssembly plugins](#webassembly-plugins)
 - [Testing with the harness](#testing-with-the-harness)
 - [Building, packaging and installing](#building-packaging-and-installing)
@@ -36,7 +37,7 @@ plugins its owner trusts (brief 8.8).
 1. Copy `templates/plugin` from the fdash repository to a folder of your own. It holds a working
    plugin, "Word count": a command, a task that returns a report and a viewer page.
 2. In its `package.json`, set the SDK dependency to the version you build against:
-   `"@fdash-app/plugin-sdk": "^0.5.0"` (inside the fdash repository it reads `workspace:^`).
+   `"@fdash-app/plugin-sdk": "^0.6.0"` (inside the fdash repository it reads `workspace:^`).
 3. Choose a plugin id (lower case letters, digits and `-`, at most 64 characters) and replace
    `word-count` with it in `manifest.json`, in the command and viewer ids and in `src/`.
 4. Install and check: `npm install`, `npm test` (the contract test), `npm run typecheck`.
@@ -109,7 +110,7 @@ plugins you trust**.
   manifest.json
   dist/server.js     server code, one ES module (manifest entry.server), the SDK bundled in
   dist/plugin.wasm   or server code as a WebAssembly component (entry.runtime "wasm")
-  dist/ui/           built pages (manifest viewers[].page)
+  dist/ui/           built pages (manifest viewers[].page, pages[].page)
   icons/             SVG icons named by the manifest
   assets/            anything else the plugin reads from its folder
   README.md
@@ -133,7 +134,7 @@ default; arrays default to empty.
 | `id`                                               | yes      | Plugin id: `^[a-z0-9][a-z0-9-]{0,63}$`. Also the folder name and the prefix of contribution ids. Built-in ids cannot be installed.                                                                                                                 |
 | `name`                                             | yes      | Name shown in fdash.                                                                                                                                                                                                                               |
 | `version`                                          | yes      | Semantic version of the plugin (`1.2.0`). An upgrade needs a different version.                                                                                                                                                                    |
-| `sdk`                                              | yes      | SDK versions the plugin works with, as an npm range (`^0.5.0`, `>=0.2.0 <0.6.0`). Checked at install and at every start.                                                                                                                           |
+| `sdk`                                              | yes      | SDK versions the plugin works with, as an npm range (`^0.6.0`, `>=0.2.0 <0.7.0`). Checked at install and at every start.                                                                                                                           |
 | `description`                                      |          | One or two sentences, shown on the plugins page and in the install dialog.                                                                                                                                                                         |
 | `entry`                                            |          | Server code.                                                                                                                                                                                                                                       |
 | `entry.server`                                     |          | The server module, relative (`dist/server.js`); `.js`, `.mjs` or `.wasm`. Without it the plugin is declarative only.                                                                                                                               |
@@ -158,6 +159,7 @@ default; arrays default to empty.
 | `contributes.commands[].variants[].icon`           |          | Icon while it holds.                                                                                                                                                                                                                               |
 | `contributes.commands[].keys`                      |          | Recommended key chords in canonical form (`Ctrl+Alt+F5`: Ctrl, Alt, Shift, Meta, then the key). Taken only when free; the user can remap them.                                                                                                     |
 | `contributes.commands[].category`                  |          | Menu category id shared between plugins (`archive`, `checksum` or your own); commands of a category share a submenu.                                                                                                                               |
+| `contributes.commands[].page`                      |          | Id of one of the plugin's `pages`: the command opens it in a tab, and the server code is not asked.                                                                                                                                                |
 | `contributes.categories`                           |          | Titles and icons of your own categories.                                                                                                                                                                                                           |
 | `contributes.categories[].id`                      | yes      | Category id (same rule as a plugin id, not prefixed).                                                                                                                                                                                              |
 | `contributes.categories[].title`                   | yes      | Submenu title. A well-known category keeps fdash's title.                                                                                                                                                                                          |
@@ -208,17 +210,17 @@ default; arrays default to empty.
 | `contributes.operations[].download.mime`           | yes      | Its MIME type.                                                                                                                                                                                                                                     |
 | `contributes.viewers`                              |          | Pages that show a file (F3, "Open with…").                                                                                                                                                                                                         |
 | `contributes.viewers[].id`                         | yes      | `<plugin id>.<name>`.                                                                                                                                                                                                                              |
-| `contributes.viewers[].title`                      | yes      | Name in "Open with…" and the viewer's title bar.                                                                                                                                                                                                   |
+| `contributes.viewers[].title`                      | yes      | Name in "Open with…" and, after the file's, of its page's frame.                                                                                                                                                                                   |
 | `contributes.viewers[].page`                       | yes      | The built HTML page (`dist/ui/index.html`).                                                                                                                                                                                                        |
 | `contributes.viewers[].fileTypes`                  |          | File type ids it opens. Declare them: a file whose content tells another type than its name opens in the viewers of that type (without them, a viewer counts for the types its extensions belong to alone).                                        |
 | `contributes.viewers[].extensions`                 |          | Extensions it opens.                                                                                                                                                                                                                               |
 | `contributes.viewers[].mimeTypes`                  |          | MIME types it opens, `text/*` allowed.                                                                                                                                                                                                             |
 | `contributes.viewers[].mobile`                     | yes      | Whether the page works on touch screens; `false` hides it on phones.                                                                                                                                                                               |
-| `contributes.sidePanels`                           |          | Side panel pages. Declared and validated; not shown yet.                                                                                                                                                                                           |
-| `contributes.sidePanels[].id`                      | yes      | `<plugin id>.<name>`.                                                                                                                                                                                                                              |
-| `contributes.sidePanels[].title`                   | yes      | Panel title.                                                                                                                                                                                                                                       |
-| `contributes.sidePanels[].page`                    | yes      | The built HTML page.                                                                                                                                                                                                                               |
-| `contributes.sidePanels[].mobile`                  | yes      | Whether it works on touch screens.                                                                                                                                                                                                                 |
+| `contributes.pages`                                |          | Pages that open in tabs of their own ([Pages in tabs](#pages-in-tabs)). They need the capability `frame.tab`.                                                                                                                                      |
+| `contributes.pages[].id`                           | yes      | `<plugin id>.<name>`.                                                                                                                                                                                                                              |
+| `contributes.pages[].title`                        | yes      | The name of the tab and of the page's frame.                                                                                                                                                                                                       |
+| `contributes.pages[].page`                         | yes      | The built HTML page, in a folder of its own (`dist/ui/index.html`).                                                                                                                                                                                |
+| `contributes.pages[].mobile`                       | yes      | Whether the page works on touch screens; `false` disables its commands there.                                                                                                                                                                      |
 | `contributes.renditions`                           |          | Smaller images of files (thumbnails, previews; capability `renditions`, ADR-0034), made by `renditions` handlers.                                                                                                                                  |
 | `contributes.renditions[].id`                      | yes      | Rendition id, not prefixed; the key in `definePlugin({ renditions })`.                                                                                                                                                                             |
 | `contributes.renditions[].fileTypes`               |          | File type ids it renders (a type found by content counts too).                                                                                                                                                                                     |
@@ -252,15 +254,16 @@ can replace or remove it. The plugin reads its stored values, secrets included, 
 A page reads its plugin's settings with `page.settings()` (capability `frame.settings` in
 `capabilities.uses`): the values of the fields that are not secret, as the settings page shows them
 (a field never saved has its default); secrets never reach a page. fdash reads them while the page
-loads, so the first call answers at once. Read them at start: a change takes effect the next time
-the page opens. It resolves `undefined` on an fdash without the capability.
+loads, so the first call answers at once. Read them at start, and take a change made while the page is
+open from `page.onContext`. It resolves `undefined` on an fdash without the capability.
 
 ### When clauses
 
 A small expression language over context keys, evaluated by fdash: `&& || !`, `== != < <= > >=`,
 parentheses, strings, numbers, `true`, `false`, and `key in ['a', 'b']`. A comparison with an
 unknown key is false. Keys (`WHEN_CONTEXT_KEYS`): `selectionCount`, `targetCount`, `targetKinds`,
-`allFiles`, `allFolders`, `targetExtensions` (`.zip`; `""` for none), `inFolder`, `inMount`,
+`allFiles`, `allFolders`, `targetExtensions` (`.zip`; `""` for none), `hasListing` (the active
+tab lists entries), `inFolder` (it lists a folder, not the roots), `inMount`,
 `rootWritable`, `folderWritable`, `showHidden`, `sortKey`, `sortDescending`, `viewMode`,
 `tabLocked`, `selectionMode`, `layout` (`dual`, `single`), `input` (`fine`, `coarse`), `host`
 (`server`, `desktop`), `canOpenWithSystem`, `canRevealInOs`, `canDragOut`, `canUseSystemTrash`
@@ -291,7 +294,7 @@ never reused.
 | `operation.streams`    | plugin operations                           |
 | `operation.download`   | the download role of an operation           |
 | `jobs.drafts`          | `actions.createDraft`                       |
-| `frame.v2`             | pages (viewers), frame protocol 2           |
+| `frame.v2`             | pages, frame protocol 2                     |
 | `frame.v1`             | withdrawn: frame protocol 1, use `frame.v2` |
 | `frame.viewer.showing` | `page.showing(path)` in a viewer            |
 | `frame.renditions`     | `page.rendition(path, edge)` in a viewer    |
@@ -299,6 +302,9 @@ never reused.
 | `columns`              | column values (SDK 0.5)                     |
 | `renditions`           | rendition handlers (thumbnails, previews)   |
 | `frame.settings`       | `page.settings()` in a page                 |
+| `frame.state`          | `page.saveState(state)` in a page           |
+| `frame.tab`            | `contributes.pages`: pages in tabs          |
+| `frame.drop`           | `page.onFilesDropped` in a page in a tab    |
 
 ### Renditions
 
@@ -545,6 +551,7 @@ const file = page.file; // { path, displayName, size?, mimeType? }
 const { url } = await page.fileUrl(file.path); // short-lived capability URL, supports Range (the first call answers at once)
 const response = await fetch(url);
 page.onFile((next) => show(next)); // fdash shows another file in this page
+page.onContext(({ locale, settings }) => apply(locale, settings)); // all of it, when a part changed
 page.onFocus(() => element.focus());
 page.giveBackFocus();
 await page.showing(otherPath); // viewer moved to another file of its folder
@@ -556,6 +563,12 @@ await page.call("listDirectory", { path }); // also: stat, invokeCommand, openPa
 as a menu would, and answers `null` as soon as fdash took it: the command's outcome (a message, a
 plan to confirm, a job) shows in fdash, not in the page. The SDK checks every call's params before
 sending (a `FrameCallError` with `VALIDATION_ERROR` otherwise), and fdash checks them again.
+
+The user may move a viewer to a window of its own. fdash's dialogs, jobs and folders are not there, so
+`invokeCommand` and `openPath` reject with a `FrameCallError` with the code `UNSUPPORTED`; its message tells the user
+to attach the tab back, so show it. `page.detached` (SDK 0.6) is `true` in such a window: a page can hide the buttons
+that need these calls. All other calls work as always. The page is loaded again when it moves, and gets what it saved
+with `page.saveState`.
 
 The channel belongs to the document that connected (frame protocol 2): fdash sends a random token
 in its first message and answers only messages that carry it, which the SDK does for you. If the
@@ -653,24 +666,115 @@ fitted to the frame, at a pixel ratio of at most 2 (`MAX_RENDITION_PIXEL_RATIO`)
 (`SMALL_STAGE_CSS_EDGE`). When it knows the source's pixel size, the rendition in `init` is sized
 by it, and it answers the page's first `rendition` call for the file whatever size that asks.
 
+A viewer that is loaded again can be where it was (SDK 0.6): list `frame.state` in `capabilities.uses`
+and call `page.saveState(state)` at every change of the user's place (its page, its zoom), with any JSON
+of at most 16 KiB (`VIEW_STATE_MAX_BYTES`), nested at most 32 levels deep. Any other value throws a
+`FrameCallError` (`VALIDATION_ERROR`). The SDK sends at most one state every 300 ms, the last one always,
+and what waits at once when the page is hidden or goes; `null` forgets the state. For a state that takes
+time to work out pass a function: it is called only for a state that is sent. `page.state` is what was
+saved last, `undefined` when there is nothing. fdash loads a viewer again after a reload of the app, and
+when more viewers are open than it keeps loaded in the background. The state belongs to the viewer and to
+the file it shows: after `page.showing` of another file fdash has none, so save the new file's place
+then. fdash keeps it on the device with the tab, does not look into it, and hands it to a later version of
+your plugin as well, so check its shape. Do not save file content or secrets in it. On an fdash without
+the capability `saveState` does nothing. Save a place that holds in a window of another size: the text
+viewer saves the number of characters above the first line in view, not pixels.
+
 A page never waits forever: a call fdash has not answered within 20 s
 (`FRAME_CALL_TIMEOUT_MS`) rejects with a `FrameCallError` (`IO_ERROR`), and fdash shows the
-viewer with Retry when the page has not connected within 15 s (its files did not load). When a
+viewer with Retry when the page has not connected within 15 s (its files did not load). The page's frame is named after the file and the viewer's `title`. When a
 content read fails (`fetch` rejects or answers an error; the server restarted, the connection
 dropped), show the error with a Retry that asks `fileUrl` again and reads again, as the built-in
 viewers do, rather than leaving "Loading…" on screen. Give your own reads a time limit
 (`AbortSignal.timeout`).
 
-The calls (`FRAME_RPC`): `listDirectory`, `stat` and `file.url` (need `permissions.fs`),
+The calls (`FRAME_RPC`): `listDirectory`, `stat` and `file.url` (need `permissions.fs`; in viewers only),
 `invokeCommand` (the plugin's own commands), `openPath`, `showMessage`, `viewer.showing`
 (capability `frame.viewer.showing`; `page.showing` resolves `false` when fdash does not offer
-it) and `rendition.url` (capability `frame.renditions`, needs `permissions.fs`). File content never travels in messages: read it from `fileUrl`, which stays valid for
+it), `rendition.url` (capability `frame.renditions`, needs `permissions.fs`) and `state.save` (capability
+`frame.state`). File content never travels in messages: read it from `fileUrl`, which stays valid for
 `expiresInSeconds` (at most an hour). fdash passes its theme as `--fd-*` CSS custom properties
 (`--fd-fg`, `--fd-list-bg`, `--fd-font-sans`, ...) at start and on every change; give each a
-fallback so the page also works alone. The keys fdash owns (Escape closes a viewer, F3, tab
-switching) are forwarded by the SDK. Mark the viewer `"mobile": true` only when it works with
+fallback so the page also works alone. The keys fdash owns (Escape closes a viewer, F3
+goes back to the list, tab switching) are forwarded by the SDK, which also follows when the user
+changes them. A viewer is a tab and may stay open for hours, so listen to `page.onContext` (SDK 0.6) if
+the page depends on the language or on the plugin's settings. The listener gets the whole context as it
+is now, whichever part changed, so it may repeat what the page knows; `settings` is absent for a plugin
+without `frame.settings` in `capabilities.uses`, and when fdash could not read them. Settings saved in
+another window or on another device are not announced: the page has them with the next change made in
+its own window, or when it is loaded again. No capability tells whether fdash calls the listener; an older
+one never does. The SDK also refuses files dropped on the page, which the browser would open in place of
+fdash; a page that takes them calls `preventDefault()` on `dragover` and `drop` itself. The SDK then
+leaves the event alone, so the page also sets `dataTransfer.dropEffect` in `dragover`. Mark the viewer `"mobile": true` only when it works with
 touch. Several viewers can open one file: the user chooses the default per type, and "Open
 with…" lists the others.
+
+## Pages in tabs
+
+A plugin can open a page of its own in a tab (SDK 0.6): a tool with a list, a preview, a board. Declare the
+page and a command that names it, and list `frame.v2` and `frame.tab` in `capabilities.requires`:
+
+```json
+"commands": [
+  { "id": "sorter.open", "title": "Sort files…", "placements": ["contextMenu"], "page": "sorter.board" }
+],
+"pages": [{ "id": "sorter.board", "title": "Sorter", "page": "ui/index.html", "mobile": true }]
+```
+
+fdash opens the page itself and does not ask the server code, also when a page runs the command with
+`invokeCommand`. The page opens in the panel that is not active, so the list stays in view, and on a phone
+as the next tab. Every run of the command opens another tab. The page needs the SDK 0.6.0 or newer: one built
+with an older SDK stays blank in a tab. It is built, connected and themed like a viewer's, with these differences:
+
+```ts
+const page = await connect(window);
+page.slot; // "tab" ("viewer" in a viewer); page.file is undefined
+page.files; // [{ path, displayName, kind }]: what the page was opened with, or undefined
+page.state; // what the page saved last, or undefined
+page.saveState({ session: id }); // for the tab, not for a file
+```
+
+`page.files` holds the marked files and folders, or the one under the cursor when none is marked; `kind` is the one of
+listings (`file`, `directory`, `symlink` or `other`) when the command ran. fdash keeps them in memory only and never stores them, so tell these cases apart:
+
+| `page.files`  | `page.state` | What it means                                                                     |
+| ------------- | ------------ | --------------------------------------------------------------------------------- |
+| a list        | `undefined`  | The page was opened with these files, or was loaded again before it saved a state |
+| an empty list | `undefined`  | The page was opened and there was nothing to hand over                            |
+| `undefined`   | a value      | The page saved a state. It stands for the files from then on                      |
+| `undefined`   | `undefined`  | fdash was started again before the page saved a state: the files are gone         |
+| `undefined`   | `undefined`  | Or the page saved a state and later took it back with `saveState(null)`           |
+
+So save a state as soon as the page has taken its files over, with what it needs to find its work again (an
+id, not a list of thousands of files: the limits of `saveState` are those of a viewer). In the last two cases say
+that the files have to be chosen again. A copy of the tab gets the files the original still has but never its state,
+because two pages would write to the same work; so a copy made after a state was saved has neither.
+
+Files can be added while the page is open: list `frame.drop` in `capabilities.uses` and listen. The user drags
+files or folders from a list onto the page, which gets a dashed outline, and the page is told which ones:
+
+```ts
+page.onFilesDropped((files) => add(files)); // [{ path, displayName, kind }]
+```
+
+Nothing is copied or moved. fdash adds them to `page.files` for a page that is loaded again before it saved a state;
+after that the page saves them itself. The same file may be dropped twice. Files dragged in from the computer are
+refused: they have no place in fdash yet, so upload them first. On a phone a page hides the list, so give it its
+files with the command.
+
+What a page in a tab cannot do:
+
+- **Read files.** `listDirectory`, `stat`, `fileUrl` and `rendition` reject with a `FrameCallError` with the
+  code `UNSUPPORTED`, whatever `permissions.fs` says. Reading belongs to a [task](#tasks) of the plugin, where it can
+  be watched and cancelled, but a page cannot hand its files to a task yet: for now it only knows their paths, names
+  and kinds.
+- **Move to a window of its own.** fdash does not offer it for these tabs, so `page.detached` is always `false`.
+
+Escape is the page's own: use it for the page's details and dialogs. fdash's other keys (tabs, the other panel, the
+jobs) are forwarded as in a viewer. `openPath` shows the folder and leaves the page open. `invokeCommand` runs a
+command of the plugin without files (an empty `selection`). Both reject with the code `CONFLICT` when they need a new
+tab and the panel has as many as it may; fdash has told the user then. A page that is in the background for long may be loaded
+again, as a viewer is, so nothing that matters may live only in its memory.
 
 ## WebAssembly plugins
 
@@ -680,7 +784,7 @@ with the same handshake, capabilities, calls, limits and crash handling as a Jav
 the rest of fdash cannot tell them apart. Pages stay HTML and JavaScript. fdash's own plugins with server code are
 such components (`plugins/`); the example in JavaScript is `templates/plugin`.
 
-**The interface** is the WIT package `fdash:plugin@0.5.0` in `packages/contracts/wit` of the fdash
+**The interface** is the WIT package `fdash:plugin@0.6.0` in `packages/contracts/wit` of the fdash
 repository, the same definition the SDK's TypeScript types are generated from. A component imports
 any of the host interfaces of the world `base` (`log`, `kv`, `settings`, `source`, `files`,
 `outputs`, `job`, `http`, `bytes`), exports `lifecycle` and the guest interfaces it contributes:
@@ -689,9 +793,9 @@ any of the host interfaces of the world `base` (`log`, `kv`, `settings`, `source
 package acme:word-count;
 
 world plugin {
-  include fdash:plugin/base@0.5.0;
-  export fdash:plugin/commands@0.5.0;
-  export fdash:plugin/tasks@0.5.0;
+  include fdash:plugin/base@0.6.0;
+  export fdash:plugin/commands@0.6.0;
+  export fdash:plugin/tasks@0.6.0;
 }
 ```
 
@@ -826,11 +930,15 @@ is installed already.
   are checked to have none (`plugin-pages.test.ts`).
 - **The SDK** follows semver and stays `0.x` and experimental (`PLUGIN_API_STABILITY`) until
   fdash 1.0: a minor version may change calls. Its version is the version of the plugin runtime
-  interface (`PLUGIN_API_VERSION`, 0.5.0).
+  interface (`PLUGIN_API_VERSION`, 0.6.0).
 - **`sdk` in the manifest** is the range of SDK versions your plugin works with. fdash implements
-  several SDK lines at once (`PLUGIN_SDK_VERSIONS`: 0.5.0, 0.4.0, 0.3.0, 0.2.0, 0.1.0) and refuses a
+  several SDK lines at once (`PLUGIN_SDK_VERSIONS`: 0.6.0, 0.5.0, 0.4.0, 0.3.0, 0.2.0, 0.1.0) and refuses a
   plugin whose range contains none of them, at install and at start. Build against the newest
-  SDK whose features you need and keep the range as wide as your tests allow (`^0.5.0`).
+  SDK whose features you need and keep the range as wide as your tests allow (`^0.6.0`).
+- **A WebAssembly component** works only with the interface version it was built for: its imports and exports
+  carry that version, and fdash links its own. A component built for 0.5 with a range such as `>=0.5.0`
+  passes the check of the range and fails at start. Build it again for each new minor version, and let the
+  range name only that one.
 - **Capabilities** cover the rest: a feature of a newer fdash is a capability you list in `uses`
   and check before using; a plugin that `requires` it is not started on an older fdash, with a
   clear reason, instead of failing on a call.
@@ -840,5 +948,5 @@ is installed already.
 
 ## Not available yet
 
-Declared in the manifest and validated, but not used by this fdash: side panels and named
+Declared in the manifest and validated, but not used by this fdash: named
 reports. Plugins may declare them now; their manifests keep loading when fdash adds them.

@@ -21,7 +21,7 @@ installed through the staging of the plugins page; built-in plugins ship as fold
   them for a plugin whose manifest says `runtime: "wasm"`, without the server code a manifest names, or with other
   server code beside it. Staging copies what belongs to a package, never sources.
 - **Published packages.** `@fdash-app/plugin-sdk` and `@fdash-app/contracts` are publishable at one
-  version (the SDK's, 0.5.0): `files` holds `dist` and `src` without tests, `publishConfig`
+  version (the SDK's, 0.6.0): `files` holds `dist` and `src` without tests, `publishConfig`
   drops the `@fdash-app/source` condition from `exports`, `prepack` runs `tsc -b`. Nothing in the
   build publishes.
 - **Test harness.** `@fdash-app/plugin-sdk/testing` `createPluginHarness(plugin, options)` calls a

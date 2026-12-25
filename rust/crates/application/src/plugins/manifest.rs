@@ -69,7 +69,8 @@ pub struct PluginContributions {
     pub vfs_providers: Vec<ManifestVfsProvider>,
     pub operations: Vec<ManifestOperation>,
     pub viewers: Vec<ManifestViewer>,
-    pub side_panels: Vec<ManifestSidePanel>,
+    /// Pages for tabs of their own (ADR-0038).
+    pub pages: Vec<ManifestPage>,
     /// The plugin's settings, edited by the owner (brief 8.8); secret fields are write-only.
     pub settings: Option<FormSchema>,
 }
@@ -93,6 +94,8 @@ pub struct ManifestCommand {
     pub variants: Vec<ManifestCommandVariant>,
     /// The menu category it is listed in (owner decision 2026-12-21).
     pub category: Option<String>,
+    /// The id of the page it opens in a tab (ADR-0038).
+    pub page: Option<String>,
 }
 
 text_enum! {
@@ -234,7 +237,7 @@ pub struct ManifestViewer {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ManifestSidePanel {
+pub struct ManifestPage {
     pub id: String,
     pub title: WireText,
     pub page: String,

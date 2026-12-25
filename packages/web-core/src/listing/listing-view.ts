@@ -83,8 +83,13 @@ export function isParentRow(row: Row): boolean {
   return row.kind === "parent";
 }
 
+/** The row of an entry of the folder. */
+export interface EntryRow extends Row {
+  readonly kind: EntryDto["kind"];
+}
+
 /** Rows an action can apply to and a selection can hold: entries, never roots or the parent row. */
-export function isEntryRow(row: Row): boolean {
+export function isEntryRow(row: Row): row is EntryRow {
   return row.kind !== "root" && row.kind !== "parent";
 }
 

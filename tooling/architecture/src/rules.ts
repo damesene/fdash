@@ -1,4 +1,5 @@
 import type { IForbiddenRuleType } from "dependency-cruiser";
+import { TAB_KIND_RULES } from "./tab-kind-rules.ts";
 
 /**
  * Dependency rules of brief section 4.1, generated from one table so the checker configuration and
@@ -191,6 +192,7 @@ export function buildForbiddenRules(): IForbiddenRuleType[] {
         pathNot: ["^$1/", "/index\\.tsx?$"],
       },
     },
+    ...TAB_KIND_RULES,
     {
       name: "no-circular",
       comment: "Circular imports hide layering problems",

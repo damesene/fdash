@@ -1,5 +1,6 @@
 import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
+import { folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "./workspace.ts";
 import {
   encodeWorkspaceLayout,
@@ -10,6 +11,7 @@ import {
 import {
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
+  folderOf,
   type TabDefaults,
   type WorkspaceState,
 } from "./workspace-state.ts";
@@ -50,7 +52,10 @@ function sample(): WorkspaceState {
 const strip = (state: WorkspaceState) =>
   state.panels.map((panel) => ({
     active: panel.tabs.findIndex((tab) => tab.id === panel.activeTabId),
-    tabs: panel.tabs.map(({ id: _id, history: _history, ...rest }) => rest),
+    tabs: panel.tabs.map((tab) => {
+      const { history: _history, ...folder } = folderIn(tab);
+      return { ...folder, locked: tab.locked };
+    }),
   }));
 
 describe("the stored workspace", () => {
@@ -70,8 +75,8 @@ describe("the stored workspace", () => {
     const stored = encodeWorkspaceLayout(state, defaults);
     expect(JSON.stringify(stored)).not.toContain('"history"');
     const tab = restoreWorkspace(stored, ids())?.workspace.panels[1].tabs[1];
-    expect(tab?.history).toEqual({ back: [], forward: [] });
-    expect(tab?.selection).toEqual([]);
+    expect(folderIn(tab).history).toEqual({ back: [], forward: [] });
+    expect(folderIn(tab).selection).toEqual([]);
   });
 
   it("keeps every tab and the active one: a panel never holds more than a tab set may (M4-4)", () => {
@@ -126,25 +131,45 @@ describe("the stored workspace", () => {
       "text",
       42,
       [],
-      { schemaVersion: 1 },
-      { schemaVersion: 1, panels: "x" },
+      { schemaVersion: WORKSPACE_LAYOUT_SCHEMA_VERSION },
+      { schemaVersion: WORKSPACE_LAYOUT_SCHEMA_VERSION, panels: "x" },
+      { schemaVersion: 1, panels: [] },
     ]) {
       expect(restoreWorkspace(value, ids())).toBeUndefined();
     }
   });
 
+  it("drops a tab of a kind this version does not have", () => {
+    const stored = encodeWorkspaceLayout(sample(), defaults);
+    const [left, right] = stored.panels;
+    const unknown = { kind: "hologram", dataVersion: 1, data: {}, locked: false };
+    const restored = restoreWorkspace(
+      { ...stored, panels: [{ tabs: [unknown, ...left.tabs], activeTab: 0 }, right] },
+      ids(),
+    );
+    const panel = restored?.workspace.panels[0];
+    expect(panel?.tabs).toHaveLength(left.tabs.length);
+    expect(panel?.activeTabId).toBe(panel?.tabs[0]?.id);
+  });
+
   it("mends damaged parts: bad tabs are dropped, empty panels show the roots, fields take defaults", () => {
+    const folder = (data: object) => ({ kind: "folder", dataVersion: 1, data });
     const restored = restoreWorkspace(
       {
-        schemaVersion: 1,
+        schemaVersion: WORKSPACE_LAYOUT_SCHEMA_VERSION,
         activePanel: 7,
         tabDefaults: "broken",
         panels: [
           {
             activeTab: 1,
             tabs: [
-              { location: { rootId: 5 } },
-              { location: path("ok"), sort: { key: "colour", dir: "up" }, viewMode: "huge", cursor: 3 },
+              folder({ location: { rootId: 5 } }),
+              folder({
+                location: path("ok"),
+                sort: { key: "colour", dir: "up" },
+                viewMode: "huge",
+                cursor: 3,
+              }),
             ],
           },
           { activeTab: 9, tabs: "none" },
@@ -157,14 +182,11 @@ describe("the stored workspace", () => {
     expect(workspace?.activePanel).toBe(0);
     expect(workspace?.panels[0].tabs).toHaveLength(1);
     expect(workspace?.panels[0].tabs[0]).toMatchObject({
-      location: path("ok"),
-      cursor: null,
-      sort: DEFAULT_TAB_DEFAULTS.sort,
-      viewMode: "details",
+      kindData: { location: path("ok"), cursor: null, sort: DEFAULT_TAB_DEFAULTS.sort, viewMode: "details" },
       locked: false,
     });
     expect(workspace?.panels[0].activeTabId).toBe(workspace?.panels[0].tabs[0]?.id);
-    expect(workspace?.panels[1].tabs.map((tab) => tab.location)).toEqual([null]);
+    expect(workspace?.panels[1].tabs.map(folderOf)).toEqual([null]);
     expect(workspace?.panels[1].activeTabId).toBe(workspace?.panels[1].tabs[0]?.id);
   });
 });
