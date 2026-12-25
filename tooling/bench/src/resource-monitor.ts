@@ -55,7 +55,7 @@ function peakOf(snapshots: readonly MemorySnapshot[]): MemorySnapshot {
  */
 export class ResourceMonitor {
   readonly #tree: ProcessTree;
-  readonly #intervalMs: number;
+  #intervalMs: number;
   #snapshots: TreeSnapshot[] = [];
   #first: TreeSnapshot | undefined;
   #running = false;
@@ -79,6 +79,11 @@ export class ResourceMonitor {
       if (!this.#running) break;
       this.#snapshots.push(await this.#tree.snapshot());
     }
+  }
+
+  /** From now on one sample follows the other, so that a process that lives for milliseconds is met too. */
+  sampleWithoutPause(): void {
+    this.#intervalMs = 1;
   }
 
   /** Whether a sample since the start holds a process of this role. */

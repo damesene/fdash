@@ -266,7 +266,8 @@ of `plugin-start-*` the suite empties the core's folder of compiled plugins (`<c
 
 - A process that lives shorter than the 100 ms between two samples can be missing in the memory figures.
   Rust workers of small jobs do, so their memory in `many-jobs` is a lower bound; CPU is exact. A
-  smoke run repeats `copy-small-files` (up to 20 times, outside its metrics) until a sample saw its worker.
+  smoke run repeats `copy-small-files` (up to 20 times, outside its metrics, one sample right after the other)
+  until a sample saw its worker.
 
 - The web client's own work (rendering, sorting, filtering in web-core) is not measured: this is a
   core benchmark. The desktop app's memory is in `docs/progress/m6-performance.md` ("Desktop").

@@ -74,6 +74,7 @@ export async function runScenario(
         monitor = tree === undefined ? undefined : new ResourceMonitor(tree);
         await monitor?.start();
       }
+      if (index === planned) monitor?.sampleWithoutPause();
       await scenario.before?.(context, index);
       const cpuBefore = await cpuNow(tree);
       answers = [];
