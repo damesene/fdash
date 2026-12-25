@@ -55,8 +55,8 @@ const CpuReportSchema = z.object({
 });
 
 /**
- * What was measured: the bundled Node core that ships, the unbundled `tsc` output, the core started
- * with `--command`, one already running (`--url`) or the release build of the Rust core (`--matrix`).
+ * What was measured: the core started with `--command`, one already running (`--url`) or the release build of
+ * the core (`--matrix`). Older results also have the former Node core, bundled or as `tsc` wrote it.
  */
 const RuntimeSchema = z.enum(["bundle", "tsc", "command", "attached", "rust-release"]);
 

@@ -1,4 +1,4 @@
-# The comparison of the cores on Linux (docs/benchmarks.md "Comparing the cores"): everything is built
+# The comparison of cores on Linux (docs/benchmarks.md "Comparing the cores"): everything is built
 # into the image, so the container only measures. Not an image to run fdash with.
 #
 #   docker build -f tooling/bench/Dockerfile -t fdash-bench .
@@ -23,7 +23,7 @@ WORKDIR /app
 USER node
 COPY --chown=node:node . .
 RUN pnpm install --frozen-lockfile \
- && pnpm exec tsc -b apps/server apps/worker apps/plugin-host tooling/bench \
+ && pnpm exec tsc -b apps/plugin-host tooling/bench \
  && pnpm exec turbo run build --filter="./plugins/*" \
  && pnpm build:rust
 ENTRYPOINT ["pnpm", "bench:core", "--matrix", "--rust-binary", "rust/target/ship/release/fdash-server", \

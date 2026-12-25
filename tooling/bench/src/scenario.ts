@@ -14,7 +14,7 @@ export interface BenchContext {
   readonly sizes: Sizes;
   /** Random bytes that fixtures and uploads repeat. */
   readonly pattern: Buffer;
-  /** Where the core keeps compiled plugins, when it does: emptied, the next start of a plugin is a first one. */
+  /** Where a core the suite started keeps compiled plugins: emptied, the next start of a plugin is a first one. */
   readonly compiledPlugins: string | undefined;
   /** Longest wait for one job. */
   readonly jobTimeoutMs: number;

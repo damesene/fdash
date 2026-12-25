@@ -6,7 +6,7 @@
  * Promises:
  * - `send` carries plain JSON values only, as defined by the `@fdash-app/contracts` schemas: no
  *   Node-specific types, no handles or sockets, no `undefined` inside arrays. Adapters serialise
- *   with JSON (the fork adapter uses `serialization: "json"`).
+ *   with JSON.
  * - Large binary data (anything over about 1 MiB, typically file content) never travels in a
  *   message. It goes through a binary stream: raw bytes, no encoding, with backpressure. A message
  *   announces a stream by its id; the bytes follow on the stream.

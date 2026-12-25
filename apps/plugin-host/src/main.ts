@@ -19,10 +19,10 @@ import { withhold } from "./withheld.ts";
 const killThisProcess = withhold();
 
 /**
- * Ends the process at once. Under the Node core a normal `process.exit` can hang: its binary pipe is
- * read in the thread pool, and exiting waits for that blocking read. So the process, and plugin code calling
- * `process.exit` or throwing past its handlers, ends with SIGKILL; the parent sees an exit by
- * signal and tells a requested stop from a crash itself.
+ * Ends the process at once. A normal `process.exit` would first run the plugin's own `exit` handlers, which
+ * may never return. So the process, and plugin code calling `process.exit` or throwing past its
+ * handlers, ends with SIGKILL; the parent sees an exit by signal and tells a requested stop from a
+ * crash itself.
  */
 function endNow(): never {
   killThisProcess();

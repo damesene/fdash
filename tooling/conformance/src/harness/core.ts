@@ -148,7 +148,7 @@ export async function startTestedCore(setup: CoreSetup): Promise<TestedCore> {
     if (setup.settings !== undefined)
       await writeFiles(settingsFolder, { "fdash.yaml": JSON.stringify(setup.settings) });
     if (ownPlugins) await copyPlugins(pluginsFolder, setup.network ?? []);
-    if (setup.shipped === true) await stageApp(currentTarget(), app);
+    if (setup.shipped === true) await stageApp(app);
     await setup.prepare?.({ app, media: rootFolder("media"), plugins: pluginsFolder, config });
     instance = await start(port, false);
   } catch (error) {

@@ -20,7 +20,7 @@ import { currentTarget, REPOSITORY, runtimeOf } from "../harness/target.ts";
 
 /**
  * What a program on Windows may get: what every program needs, and what the library under Node's own `spawn` adds
- * to that (only the Node core starts processes with it).
+ * to that.
  */
 const WINDOWS_VARIABLES: ReadonlySet<string> = new Set([
   ...["SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP"],

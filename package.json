@@ -11,6 +11,7 @@
   "scripts": {
     "check": "node tooling/check/run-check.mjs",
     "check:rust": "node tooling/rust/check.mjs",
+    "check:conformance": "node tooling/check/conformance.mjs",
     "check:module-removal": "node tooling/check/module-removal.mjs",
     "typecheck": "tsc -b",
     "lint": "pnpm run lint:biome && pnpm run lint:eslint",
@@ -35,7 +36,7 @@
     "gen:rust-contracts": "node --conditions=@fdash-app/source tooling/rust-codegen/src/cli.ts",
     "release:check-tag": "node tooling/release/src/cli.ts check-tag",
     "release:notes": "node tooling/release/src/cli.ts notes",
-    "build:e2e": "pnpm --filter @fdash-app/web --filter @fdash-app/plugin-checksum --filter @fdash-app/plugin-archive-zip --filter @fdash-app/plugin-text-viewer --filter @fdash-app/plugin-image-viewer --filter @fdash-app/plugin-pdf-viewer --filter @fdash-app/plugin-renditions build && tsc -b apps/worker apps/plugin-host",
+    "build:e2e": "pnpm --filter @fdash-app/web --filter @fdash-app/plugin-checksum --filter @fdash-app/plugin-archive-zip --filter @fdash-app/plugin-text-viewer --filter @fdash-app/plugin-image-viewer --filter @fdash-app/plugin-pdf-viewer --filter @fdash-app/plugin-renditions build && tsc -b apps/plugin-host",
     "test:e2e": "playwright test",
     "test:e2e:parallel": "node tooling/check/run-e2e-parallel.mjs",
     "test:e2e:desktop": "playwright test --config playwright.electron.config.ts",

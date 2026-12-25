@@ -298,6 +298,6 @@ Besides the decisions above:
 ## Measurement
 
 `tooling/bench` compares three forms of the same plugin: JavaScript in Node, Wasm in Node (jco), Wasm in wasmtime
-(docs/benchmarks.md "Plugins as WebAssembly"; `spikes/wasmtime/README.md` has the commands). The core is the build of
-2c384b34 in all three. Until it has run these are open: time of the first compile and of later starts, memory per plugin,
+(docs/benchmarks.md "Plugins as WebAssembly"). The cores are the builds of 2c384b34, of 119c80b8, the last one that runs
+components in Node, and of today. Until it has run these are open: time of the first compile and of later starts, memory per plugin,
 checksum and thumbnail speed. The condition of decision 5 (the key in memory) and the order of the rewrite depend on them.

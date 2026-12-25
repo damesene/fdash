@@ -9,6 +9,7 @@ import {
 } from "./browse-context-fixtures.ts";
 import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
+import { sourceRoots } from "./source-roots.ts";
 
 /** Tests build a BrowseContext only through fakeBrowseContext (m6-change-amplification A4). */
 
@@ -23,13 +24,7 @@ function walk(dir: string): string[] {
   });
 }
 
-const roots = [
-  ...readdirSync(join(repo, "packages")).map((name) => `packages/${name}/src`),
-  ...readdirSync(join(repo, "apps")).map((name) => `apps/${name}/src`),
-  "plugins",
-  "e2e",
-];
-const files = roots.flatMap(walk).filter(isTestFile);
+const files = [...sourceRoots(repo), "plugins", "e2e"].flatMap(walk).filter(isTestFile);
 
 describe("BrowseContext fixtures", () => {
   it("are built only by fakeBrowseContext", async () => {

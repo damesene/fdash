@@ -65,8 +65,8 @@ folder, no writes, no network, no child processes. "No network" holds whatever t
 `permissions.network` lists: a task reaches those hosts only through `t.http`, whose requests its
 job worker makes. Each process also runs under a heap limit (`plugins.maxHeapMegabytes` in
 `fdash.yaml`, default 256 MiB); a plugin that allocates past it ends as crashed (a host counts a
-failure, a task or operation fails its job). WebAssembly linear memory is not part of that limit; the
-Rust core limits it for a WebAssembly plugin with `plugins.maxWasmMegabytes` (default 512 MiB).
+failure, a task or operation fails its job). WebAssembly linear memory is not part of that limit; fdash
+limits it for a WebAssembly plugin with `plugins.maxWasmMegabytes` (default 512 MiB).
 A plugin host whose resident memory (heap, WebAssembly memory and buffers together) is above
 `plugins.recycleAboveMegabytes` (default 600 MiB) once its calls have ended is stopped and started
 afresh before the next call, never during one; this is not counted as a failure.
@@ -748,20 +748,17 @@ write against the WIT with `wit-bindgen` as above.
 - A trap (a Rust panic, `unreachable`, out-of-bounds memory) ends the plugin process: fdash counts
   it as a crash, restarts the host after a backoff and disables the plugin after repeated crashes,
   and a task fails with reason `crashed`. Return errors instead of panicking.
-- Cancellation arrives as `cancelled` errors of host calls: of those that wait, or else of the next one. In the Rust
-  core later calls are served again, so that you can clean up. A long computation without host calls
+- Cancellation arrives as `cancelled` errors of host calls: of those that wait, or else of the next one. Later
+  calls are served again, so that you can clean up. A long computation without host calls
   is ended by the call timeout or the job's cancel, which kills the process.
-- In the Rust core all calls of a plugin that wait may together carry at most 64 MB, and at most 10,000 may wait. The
+- All calls of a WebAssembly plugin that wait may together carry at most 64 MB, and at most 10,000 may wait. The
   values of one call or one answer may take 256 MB as fdash counts them, about four times their text: enough for a plan
   of 50,000 moves between folders six deep. More ends the process as a crash. The core counts the values of a
   message too, in its own way and for a plugin in JavaScript as well, and ends a plugin whose message has over 256 MiB of
   them: the call fails and says to select fewer items. The same plan between folders eight deep, 58 MB of JSON, is too large for it. It may have 1,024 outgoing streams open.
   Write a large result in pieces of about 256 KiB and wait for each: with pieces of 1 MB, 64 writes that wait at one
   time already use up the 64 MB.
-- Loading a component takes about half a second and a Wasm plugin process uses about 110 MB of
-  memory, against about 40 MB for a JavaScript plugin, because fdash generates the component's
-  JavaScript bindings when the process starts (ADR-0037). The Rust core needs neither: it compiles the
-  component once after each start of the server, in the background (ADR-0042).
+- fdash compiles a component once after each start of the server, in the background (ADR-0042).
 - The SDK's test harness (`@fdash-app/plugin-sdk/testing`) runs JavaScript plugins only; test a
   component's logic with your language's tests and the component through a local fdash.
 - Panic messages are not shown (`panic = "abort"` on `wasm32-unknown-unknown`); log with

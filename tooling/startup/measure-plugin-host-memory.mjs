@@ -1,34 +1,35 @@
 // Memory cost of a plugin host process (ADR-0003: one Node process per plugin; m5-plan item 23).
 //
-// Starts plugin hosts as the server does (`ForkPluginHostPool` through the server's wiring, the
-// built host `apps/plugin-host/dist/main.js` under the Node permission model, no source
-// conditions), each for a minimal plugin, and one more for every built-in plugin whose bundle is
-// built (`plugins/<id>/dist/server.js`). After the handshake and one command call it reads each
-// host's memory from /proc (Linux only): RSS, PSS (shared pages split between the processes that
-// map them, so the sum over hosts is what they cost together) and the private part (USS).
+// Starts the core (its debug build, made first) with minimal plugins as built-in ones, so their hosts run
+// as in use: the built host `apps/plugin-host/dist/main.js` under the Node permission model. The built-in
+// plugins checksum and archive-zip are measured too when they are built (`plugins/<id>/dist/server.js`).
+// After one command of each plugin it reads each host's memory from /proc (Linux only): RSS, PSS (shared
+// pages split between the processes that map them, so the sum over hosts is what they cost together) and
+// the private part (USS).
 //
 // Usage: node tooling/startup/measure-plugin-host-memory.mjs [hosts]   (after `tsc -b`)
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { repositoryServer } from "../dev/src/repository-core.ts";
+import { stageBuiltinPlugins } from "../docker/stage-plugins.mjs";
+import { buildDebug } from "../rust/cargo.mjs";
 
 const repo = resolve(".");
 const hosts = Number(process.argv[2] ?? 4);
+const port = 18089;
 const workDir = join(repo, ".test-tmp/plugin-host-memory");
-const built = (path) => {
-  const file = join(repo, path);
-  if (!existsSync(file)) {
-    console.error(`${file} is missing: build first (pnpm run typecheck).`);
-    process.exit(2);
-  }
-  return pathToFileURL(file).href;
-};
-const { nodePluginDependencies } = await import(built("apps/server/dist/plugins/plugin-dependencies.js"));
-const { PluginStore } = await import(built("packages/application/dist/index.js"));
-const { InMemoryPluginKvStore, InMemoryPluginSettingsRepository, RecordingLogger } = await import(
-  built("packages/application/dist/testing/index.js")
-);
-const hostEntry = join(repo, "apps/plugin-host/dist/main.js");
+const pluginsDir = join(workDir, "plugins");
+if (process.platform !== "linux") {
+  console.error("The memory of a process is read from /proc, which only Linux has.");
+  process.exit(2);
+}
+if (!existsSync(join(repo, "apps/plugin-host/dist/main.js"))) {
+  console.error("The plugin host is not built: run pnpm run typecheck first.");
+  process.exit(2);
+}
+if (!(await buildDebug(repo))) process.exit(1);
 
 /** The smallest plugin: answers the handshake and one command with its process id. */
 const MINIMAL = `export default {
@@ -51,11 +52,13 @@ function memoryOf(pid) {
   };
 }
 
-/** The process id of a host: the minimal plugin says it; for others the pool's child with its plugin id. */
-function hostPid(pluginId) {
-  for (const entry of readFileSync(`/proc/${process.pid}/task/${process.pid}/children`, "utf8").split(" ")) {
-    const pid = entry.trim();
-    if (pid === "") continue;
+/** The process id of a host: the child of the server with its plugin id. */
+function hostPid(server, pluginId) {
+  // A child is listed at the thread that started it, which is any of the core's.
+  const children = readdirSync(`/proc/${server}/task`).flatMap((thread) =>
+    readFileSync(`/proc/${server}/task/${thread}/children`, "utf8").split(" "),
+  );
+  for (const pid of children.map((entry) => entry.trim()).filter((entry) => entry !== "")) {
     const args = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
     if (args.includes(`--fdash-plugin=${pluginId}`)) return Number(pid);
   }
@@ -63,61 +66,66 @@ function hostPid(pluginId) {
 }
 
 rmSync(workDir, { recursive: true, force: true });
-mkdirSync(workDir, { recursive: true });
-const specs = [];
+mkdirSync(join(workDir, "media"), { recursive: true });
+const commands = [];
 for (let index = 0; index < hosts; index += 1) {
-  const pluginId = `minimal-${index}`;
-  mkdirSync(join(workDir, pluginId), { recursive: true });
-  writeFileSync(join(workDir, pluginId, "server.js"), MINIMAL);
-  specs.push({ pluginId, location: join(workDir, pluginId), serverEntry: "server.js", command: "ping" });
+  const id = `minimal-${index}`;
+  const command = `${id}.ping`;
+  const manifest = {
+    ...{ id, name: id, version: "1.0.0", sdk: "^0.4.0", entry: { server: "server.js" } },
+    permissions: { fs: "none", network: [] },
+    contributes: { commands: [{ id: command, title: "Ping", placements: ["palette"] }] },
+  };
+  mkdirSync(join(pluginsDir, id), { recursive: true });
+  writeFileSync(join(pluginsDir, id, "server.js"), MINIMAL);
+  writeFileSync(join(pluginsDir, id, "manifest.json"), JSON.stringify(manifest));
+  commands.push({ id, command });
 }
+stageBuiltinPlugins(repo, workDir);
 for (const id of ["checksum", "archive-zip"]) {
-  if (!existsSync(join(repo, "plugins", id, "dist/server.js"))) continue;
-  const manifest = JSON.parse(readFileSync(join(repo, "plugins", id, "manifest.json"), "utf8"));
-  specs.push({
-    pluginId: id,
-    location: join(repo, "plugins", id),
-    serverEntry: "dist/server.js",
-    command: manifest.contributes.commands[0]?.id.split(".")[1],
-  });
+  if (!existsSync(join(pluginsDir, id, "dist/server.js"))) continue;
+  const manifest = JSON.parse(readFileSync(join(pluginsDir, id, "manifest.json"), "utf8"));
+  commands.push({ id, command: manifest.contributes.commands[0].id });
 }
 
-const pool = nodePluginDependencies({
-  configDir: workDir,
-  builtinDir: workDir,
-  hostEntry,
-  runtimeArgs: [],
-  hostReadPaths: [repo],
-  version: "measure",
-  logger: new RecordingLogger(),
-  callTimeoutMs: 10_000,
-  idleMs: 600_000,
-  store: new PluginStore({
-    kv: new InMemoryPluginKvStore(),
-    settings: new InMemoryPluginSettingsRepository(),
-  }),
-}).hosts;
+const start = repositoryServer(repo);
+const server = spawn(start.command[0], start.command.slice(1), {
+  stdio: ["ignore", "ignore", "inherit"],
+  env: {
+    ...process.env,
+    ...start.env,
+    FDASH_CONFIG: join(workDir, "config/fdash.yaml"),
+    FDASH_BUILTIN_PLUGINS_DIR: pluginsDir,
+    FDASH_ROOTS: `media=${join(workDir, "media")}`,
+    FDASH_HOST: "127.0.0.1",
+    FDASH_PORT: String(port),
+    FDASH_LOG_LEVEL: "warn",
+  },
+});
+const ended = once(server, "exit");
+const base = `http://127.0.0.1:${port}/api/v1`;
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const rows = [];
 try {
-  for (const spec of specs) {
-    const activated = await pool.activate({ ...spec, version: "1.0.0", runtime: "js", network: false });
-    if (!activated.ok) throw new Error(`${spec.pluginId}: ${JSON.stringify(activated.error)}`);
-    await pool.call({
-      pluginId: spec.pluginId,
-      call: {
-        method: "commands.invoke",
-        commandId: `${spec.pluginId}.${spec.command}`,
-        context: { selection: [], layout: "dual", pointer: "fine" },
-      },
-      caller: { userId: "owner", displayName: "Owner" },
-      timeoutMs: 10_000,
+  const deadline = Date.now() + 30_000;
+  while (!(await fetch(`${base}/health`).catch(() => undefined))?.ok) {
+    if (server.exitCode !== null || Date.now() > deadline) throw new Error("the core did not start");
+    await sleep(20);
+  }
+  for (const { id, command } of commands) {
+    const response = await fetch(`${base}/plugins/${id}/commands/${command}`, {
+      method: "POST",
+      headers: { "x-fdash": "1", "content-type": "application/json" },
+      body: JSON.stringify({ selection: [], layout: "dual", pointer: "fine" }),
     });
+    if (!response.ok) throw new Error(`${command}: ${response.status} ${await response.text()}`);
   }
   // Let start-up garbage settle, as an idle host would.
-  await new Promise((done) => setTimeout(done, 2_000));
-  for (const spec of specs) rows.push({ plugin: spec.pluginId, ...memoryOf(hostPid(spec.pluginId)) });
+  await sleep(2_000);
+  for (const { id } of commands) rows.push({ plugin: id, ...memoryOf(hostPid(server.pid, id)) });
 } finally {
-  await pool.stopAll();
+  server.kill("SIGTERM");
+  await ended;
   rmSync(workDir, { recursive: true, force: true });
 }
 

@@ -1,16 +1,8 @@
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { coreKind } from "@fdash-app/dev/repository-core";
 import { releaseExecutable } from "../../rust/build-release.mjs";
 import type { BenchRoot, TargetSpec } from "./core-target.ts";
-import {
-  CORE_IDS,
-  type CoreStart,
-  comparedCore,
-  nodeCore,
-  WASM_CORE_IDS,
-  type WasmPlugins,
-} from "./cores.ts";
+import { CORE_IDS, type CoreStart, comparedCore, WASM_CORE_ID, type WasmPlugins } from "./cores.ts";
 import type { Runtime } from "./result-schema.ts";
 
 /** Sizes of the scenarios' data. */
@@ -78,7 +70,8 @@ const SMOKE_SIZES: Sizes = {
   uploadBytes: 2 * MIB,
   manyJobs: 5,
   photos: 1,
-  zipEntries: 300,
+  // More than one page of a plugin.
+  zipEntries: 1200,
   packFiles: 20,
   packFileBytes: 4096,
 };
@@ -91,8 +84,8 @@ export interface BenchOptions {
   readonly runtime: Runtime;
   /** Where the runtime bundle is built before the first start; undefined when there is nothing to build. */
   readonly bundleInto: string | undefined;
-  /** Whether the release build of the Rust core is made before the first start. */
-  readonly buildsRust: boolean;
+  /** The executable of the core (`--rust-binary`); undefined: its release build, made before the first start. */
+  readonly rustBinary: string | undefined;
   /** Roots of an attached core; a started core gets roots under `workDir`. */
   readonly attachedRoots: readonly BenchRoot[] | undefined;
   readonly workDir: string;
@@ -109,9 +102,7 @@ export interface MatrixOptions {
   readonly port: number;
   readonly cores: readonly string[];
   readonly rounds: number;
-  /** A release build of the Rust core; undefined: built first. */
-  readonly rustBinary: string | undefined;
-  /** Plugins as WebAssembly, for the cores that run them (`WASM_CORE_IDS`). */
+  /** Plugins as WebAssembly, for the core that runs them (`WASM_CORE_ID`). */
   readonly wasm: WasmPlugins;
 }
 
@@ -121,14 +112,13 @@ export type Command =
   | { readonly kind: "compare"; readonly files: readonly [string, string] };
 
 export const USAGE = `Usage:
-  pnpm bench:core [--smoke] [--core rust|node] [--label name] [--reps N] [--warmup N] [--only id,id] [--keep]
-                  [--port 18084] [--work-dir dir] [--out-dir dir]
-  pnpm bench:core --core node [--runtime bundle|tsc] ...
+  pnpm bench:core [--smoke] [--label name] [--reps N] [--warmup N] [--only id,id] [--keep]
+                  [--rust-binary file] [--port 18084] [--work-dir dir] [--out-dir dir]
   pnpm bench:core --command "<core argv>" ...
   pnpm bench:core --url http://host:port --root a=/dir --root b=/dir [--pid N] ...
   pnpm bench:core --compare a.json b.json
-  pnpm bench:core --matrix [--cores ${CORE_IDS.join(",")}] [--rounds N] [--rust-binary file] [--smoke] ...
-                  [--javascript-plugins dir] [--wasm-plugins dir] [--wasm-host file] [--wasm-cache dir]   for ${WASM_CORE_IDS.join(", ")}`;
+  pnpm bench:core --matrix [--cores ${CORE_IDS.join(",")}] [--rounds N] [--smoke] ...
+                  [--javascript-plugins dir] [--wasm-plugins dir]   for ${WASM_CORE_ID}`;
 
 function integer(value: string | undefined, fallback: number, name: string): number {
   if (value === undefined) return fallback;
@@ -148,22 +138,11 @@ function parseRoots(values: readonly string[]): BenchRoot[] {
   });
 }
 
-/** The core of the repository runs as it ships, but for the Node core with `--runtime tsc`: the compiler's output. */
-function parseRuntime(values: { core?: string; runtime?: string; command?: string; url?: string }): Runtime {
-  const { core, runtime, command, url } = values;
-  if ((core ?? runtime) !== undefined && (command ?? url) !== undefined)
-    throw new Error(
-      "--core and --runtime choose a core of the repository; they cannot be combined with --command or --url",
-    );
-  if (url !== undefined) return "attached";
-  if (command !== undefined) return "command";
-  if (coreKind("--core", core) === "rust") {
-    if (runtime !== undefined) throw new Error("--runtime belongs to --core node");
-    return "rust-release";
-  }
-  if (runtime !== undefined && runtime !== "bundle" && runtime !== "tsc")
-    throw new Error(`--runtime must be bundle or tsc, got '${runtime}'`);
-  return runtime ?? "bundle";
+function parseRuntime(values: { command?: string; url?: string; "rust-binary"?: string }): Runtime {
+  const { command, url, "rust-binary": binary } = values;
+  if (url === undefined && command === undefined) return "rust-release";
+  if (binary !== undefined) throw new Error("--rust-binary cannot be combined with --command or --url");
+  return url === undefined ? "command" : "attached";
 }
 
 /** Parses the command line; `repo` is the repository root (defaults are relative to it). */
@@ -179,9 +158,7 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
       warmup: { type: "string" },
       only: { type: "string" },
       keep: { type: "boolean" },
-      core: { type: "string" },
       command: { type: "string" },
-      runtime: { type: "string" },
       port: { type: "string" },
       matrix: { type: "boolean" },
       cores: { type: "string" },
@@ -189,8 +166,6 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
       "rust-binary": { type: "string" },
       "javascript-plugins": { type: "string" },
       "wasm-plugins": { type: "string" },
-      "wasm-host": { type: "string" },
-      "wasm-cache": { type: "string" },
       url: { type: "string" },
       pid: { type: "string" },
       root: { type: "string", multiple: true },
@@ -205,24 +180,12 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
   }
   const smoke = values.smoke === true;
   const matrix = values.matrix === true;
-  const wasmOptions = [
-    values["wasm-plugins"],
-    values["javascript-plugins"],
-    values["wasm-host"],
-    values["wasm-cache"],
-  ];
-  const matrixOnly = [values.cores, values.rounds, values["rust-binary"], ...wasmOptions];
+  const wasmOptions = [values["wasm-plugins"], values["javascript-plugins"]];
+  const matrixOnly = [values.cores, values.rounds, ...wasmOptions];
   if (!matrix && matrixOnly.some((value) => value !== undefined))
-    throw new Error("--cores, --rounds, --rust-binary, --javascript-plugins and --wasm-* belong to --matrix");
-  if (
-    matrix &&
-    [values.core, values.command, values.url, values.runtime, values.label].some(
-      (value) => value !== undefined,
-    )
-  )
-    throw new Error(
-      "--matrix chooses the cores with --cores, not with --core, --command, --url, --runtime or --label",
-    );
+    throw new Error("--cores, --rounds, --javascript-plugins and --wasm-plugins belong to --matrix");
+  if (matrix && [values.command, values.url, values.label].some((value) => value !== undefined))
+    throw new Error("--matrix chooses the cores with --cores, not with --command, --url or --label");
   // The rounds repeat every scenario too.
   const matrixReps = matrix && !smoke ? 3 : undefined;
   const reps = values.reps === undefined ? matrixReps : integer(values.reps, 1, "reps");
@@ -243,11 +206,11 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
   const workDir = resolve(values["work-dir"] ?? `${repo}/.test-tmp/bench/work`);
   const bundleDir = join(workDir, "runtime");
   const port = integer(values.port, 18084, "port");
+  const rustBinary = values["rust-binary"] === undefined ? undefined : resolve(values["rust-binary"]);
   const start = (): CoreStart => {
     if (values.command !== undefined)
       return { command: values.command.split(/\s+/).filter(Boolean), cwd: repo, extraEnv: {} };
-    if (runtime === "rust-release") return comparedCore("rust", bundleDir, releaseExecutable(repo)).start;
-    return nodeCore(runtime === "bundle" ? bundleDir : repo);
+    return comparedCore("rust", bundleDir, rustBinary ?? releaseExecutable(repo)).start;
   };
   const target: TargetSpec =
     values.url === undefined
@@ -263,25 +226,24 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
     repeats,
     target,
     runtime,
-    bundleInto: runtime === "bundle" || runtime === "rust-release" ? bundleDir : undefined,
-    buildsRust: runtime === "rust-release",
+    bundleInto: runtime === "rust-release" ? bundleDir : undefined,
+    rustBinary,
     attachedRoots,
     workDir,
     outDir: resolve(values["out-dir"] ?? `${repo}/.test-tmp/bench`),
-    label: values.label ?? (runtime === "rust-release" ? "rust" : "node"),
+    label: values.label ?? "rust",
     only: values.only === undefined ? undefined : new Set(values.only.split(",")),
     keep: values.keep === true,
   };
   if (!matrix) return { kind: "run", options };
   const cores = values.cores?.split(",") ?? CORE_IDS;
-  const rustBinary = values["rust-binary"] === undefined ? undefined : resolve(values["rust-binary"]);
   // As many rounds as cores: each runs once at every place in the order.
   const rounds = integer(values.rounds, smoke ? 1 : cores.length, "rounds");
-  const [plugins, javascript, host, cache] = wasmOptions.map((value) =>
+  const [plugins, javascript] = wasmOptions.map((value) =>
     value === undefined ? undefined : resolve(value),
   );
   return {
     kind: "matrix",
-    options: { run: options, port, cores, rounds, rustBinary, wasm: { plugins, javascript, host, cache } },
+    options: { run: options, port, cores, rounds, wasm: { plugins, javascript } },
   };
 }

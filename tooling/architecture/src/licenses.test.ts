@@ -91,12 +91,12 @@ describe("licences (ADR-0030)", () => {
   it("finds a wrong licence field and an Apache package that depends on an AGPL one", () => {
     const sdk = { dir: "packages/plugin-sdk", name: "@fdash-app/plugin-sdk", license: "Apache-2.0" };
     const violations = licenseViolations([
-      { ...sdk, workspaceDeps: ["@fdash-app/domain"] },
-      { dir: "packages/domain", name: "@fdash-app/domain", license: "MIT", workspaceDeps: [] },
+      { ...sdk, workspaceDeps: ["@fdash-app/web-core"] },
+      { dir: "packages/web-core", name: "@fdash-app/web-core", license: "MIT", workspaceDeps: [] },
     ]);
     expect(violations).toEqual([
-      "packages/plugin-sdk: Apache package depends on @fdash-app/domain",
-      "packages/domain: license MIT, not AGPL-3.0-or-later",
+      "packages/plugin-sdk: Apache package depends on @fdash-app/web-core",
+      "packages/web-core: license MIT, not AGPL-3.0-or-later",
     ]);
   });
 

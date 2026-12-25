@@ -1,22 +1,18 @@
 # Core benchmarks
 
 `pnpm bench:core` (`tooling/bench/`) measures a core from the outside: time, throughput, memory
-and CPU of the operations a user triggers. It exists so the current Node core can be compared with
-another implementation of the same contracts, such as a possible Rust core (ADR-0021; owner
-decision 2026-12-23 in `docs/decisions-log.md`), with numbers measured the same way on the same
-machine.
+and CPU of the operations a user triggers. It was made to compare the Node core with the Rust core that
+replaced it (ADR-0021, ADR-0043), and now compares builds of the core, or another implementation of the same contracts, with
+numbers measured the same way on the same machine.
 
 The suite is a black box. It talks to the core only through the HTTP and WebSocket API of
 `@fdash-app/contracts` (route table, request shapes, response schemas, the event stream) and never
 imports server code. The one thing it does besides the API is write test data straight into the
 roots' folders on disk before a scenario and delete it afterwards (untimed).
 
-It measures a core of the repository as it ships: the Rust core in its release build, which it makes first, or
-with `--core node` the Node core. Before the first start it bundles the output of `tsc -b` into
-one module per process ("Runtime bundles" in [architecture.md](architecture.md)) with the code that
-stages the Docker image, next to the built-in plugins, and starts that. The unbundled `tsc` output
-loads hundreds of modules in every process, which dominates scenarios that start many workers, so
-it says little about the product; `--core node --runtime tsc` still measures it.
+It measures the core as it ships: `fdash-server` in its release build, which it makes first. Before the first start it
+bundles the plugin host from the output of `tsc -b` ("Runtime bundles" in [architecture.md](architecture.md)) with the code
+that stages the Docker image, next to the built-in plugins, and starts the core with them.
 
 It is not part of `pnpm check` (a full run takes about 10 minutes on the 3-core dev machine). Its smoke mode runs in the
 process test suite (`tooling/bench/src/bench.process.test.ts`), so the suite cannot rot.
@@ -24,9 +20,9 @@ process test suite (`tooling/bench/src/bench.process.test.ts`), so the suite can
 ## Running it
 
 ```sh
-pnpm run typecheck                      # the compiled core the bundle is made of
+pnpm run typecheck                      # the compiled plugin host the bundle is made of
 pnpm --filter "./plugins/*" build       # optional: the plugin scenarios need them
-flock .test-tmp/heavy.lock pnpm bench:core                # the Rust core; --core node for the Node core
+flock .test-tmp/heavy.lock pnpm bench:core             
 ```
 
 It writes `.test-tmp/bench/core-<label>-<mode>-<time>.json` (the result file) and a Markdown
@@ -37,14 +33,13 @@ plus 2 GiB) and deletes its test data at the end.
 | Option                    | Meaning                                                                                       |
 | ------------------------- | --------------------------------------------------------------------------------------------- |
 | `--smoke`                 | Tiny sizes, one repetition, no warm-up: proves every scenario runs (seconds, not minutes)     |
-| `--label <name>`          | Name of the core in the result; by default that of `--core`                                   |
+| `--label <name>`          | Name of the core in the result; by default `rust`                                             |
 | `--reps <n>`              | Measured repetitions of every scenario (default 5, scenarios moving gigabytes or many jobs 3) |
 | `--warmup <n>`            | Unmeasured repetitions before them (default 1)                                                |
 | `--only <id,id>`          | Only these scenarios (ids in the table below)                                                 |
 | `--keep`                  | Keep the test data and the configuration folders                                              |
-| `--core <rust\|node>`     | The core of the repository to measure (default `rust`)                                        |
-| `--runtime <bundle\|tsc>` | With `--core node`: as it ships (default) or the unbundled output of `tsc -b`                 |
-| `--command "<argv>"`      | Another core to start, split at whitespace and run without a shell; not with `--core`         |
+| `--rust-binary <file>`    | A finished release build of `fdash-server` instead of building one                            |
+| `--command "<argv>"`      | Another core to start, split at whitespace and run without a shell                            |
 | `--port <n>`              | Port of a started core (default 18084)                                                        |
 | `--url <origin>`          | Use a core that is already running instead of starting one (see below)                        |
 | `--root id=/dir`          | With `--url`: the folders of two writable roots of that core (twice)                          |
@@ -81,7 +76,7 @@ job's final `job.updated` event on the WebSocket.
 | `upload-job`            | 512 MiB as an upload job (`POST /jobs/upload`, `PUT /jobs/:id/files/0`, final event)                                                                                                                                               | `ms`, `mibPerSecond`                                  |
 | `many-jobs`             | 200 copy jobs of one 1 KiB file each, submitted with 8 requests in flight, all waited for                                                                                                                                          | `ms`, `submitMs`, `jobsPerSecond`, `eventsPerSecond`  |
 | `thumbnails`            | Thumbnails (128 px) of a folder made by the renditions plugin, 6 at a time: 8 photos of 12 megapixels, 8 with a camera's own thumbnail, 4 PNG, 4 WebP, one photo of 24 megapixels                                                  | `ms`, `picturesPerSecond`, `bytes`                    |
-| `zip-list`              | A folder of 50,000 entries in a ZIP archive, when the plugin has to start and again                                                                                                                                                | `firstMs`, `laterMs`, `bytes`                         |
+| `zip-list`              | A folder of 50,000 entries in a ZIP archive, all its pages, when the plugin has to start and again                                                                                                                                 | `firstMs`, `laterMs`, `bytes`                         |
 | `zip-pack`              | Pack 5,000 files of 64 KiB (they compress to about half) into a ZIP archive                                                                                                                                                        | `ms`, `mibPerSecond`                                  |
 | `zip-unpack`            | Unpack such an archive                                                                                                                                                                                                             | `ms`, `mibPerSecond`                                  |
 | `plugin-start-<id>`     | `checksum`, `archive-zip`, `renditions`: a call that needs the plugin's process and gives it next to nothing to do, without compiled plugins on disk and with them. The memory after it is that of the core with this plugin alone | `firstMs`, `laterMs`                                  |
@@ -130,7 +125,7 @@ lower than PSS for the same core. `--compare` never sets one against the other: 
 memory is not comparable and leaves the ratio empty. Compare memory between runs on the same system.
 
 - **Roles.** The main process is `server`; a process with a job's argument (`--fdash-job=`) is a
-  `worker`; the Node core's processes are named by their entry (`worker`, `plugin-host`, and `plugin-sandbox` for a plugin process started by a worker); any
+  `worker`; the processes of plugins are named `plugin-host`, and `plugin-sandbox` for one started by a worker, `plugin-compiler` while it compiles one; any
   other process by its executable name, so another core's processes show up as they are called.
 - **Memory** per scenario: `idle` before the first measured repetition, `peak` the largest totals
   seen while they ran (and per role its largest values), `after` one second after the last. PSS
@@ -162,7 +157,7 @@ compare runs made one after the other on the same machine, ideally alternating, 
 The Node baseline lives in `docs/benchmarks/` and its numbers in `docs/progress/m6-performance.md`
 ("Core benchmark baseline"). **The baseline of 2026-12-23 measured the `tsc` output, not the shipped
 bundle** (its result has no `runtime` field), so it is unfair to the product, most of all in
-`many-jobs`. Do not compare another core with it; it is replaced by a baseline of the bundle.
+`many-jobs`. Do not compare another core with it; the results below replaced it.
 
 **Results of 2026-12-24**, the Node core against the Rust core on Windows and Linux, from which the owner chose the Rust core
 (ADR-0021, ADR-0043): [benchmarks/cores-2026-12-24](benchmarks/cores-2026-12-24/README.md).
@@ -206,12 +201,10 @@ pnpm bench:core --matrix --smoke    # a few minutes with the build of the Rust c
 pnpm bench:core --matrix            # the comparison: an idle machine, about 6 GiB of free disk
 ```
 
-| Core (`--cores`)   | Server               | Worker | Response validation |
-| ------------------ | -------------------- | ------ | ------------------- |
-| `node`             | Node, shipped bundle | Node   | on, always          |
-| `rust-node-worker` | Rust, release build  | Node   | on                  |
-| `rust`             | Rust, release build  | Rust   | on                  |
-| `rust-unvalidated` | Rust, release build  | Rust   | off, as it ships    |
+| Core (`--cores`)   | Server              | Worker | Response validation |
+| ------------------ | ------------------- | ------ | ------------------- |
+| `rust`             | Rust, release build | Rust   | on                  |
+| `rust-unvalidated` | Rust, release build | Rust   | off, as it ships    |
 
 On Linux without Rust and Node installed, a container measures; everything is built into its image, so
 starting it only measures:
@@ -221,17 +214,16 @@ docker build -f tooling/bench/Dockerfile -t fdash-bench .
 docker run --rm --init -v fdash-bench:/bench fdash-bench            # results in the volume, /bench/out
 ```
 
-The first core is the one the others are measured against. `rust` does the same work as Node and is
-compared first; `rust-unvalidated` shows what the validation costs (ADR-0040).
+The first core is the one the others are measured against. `rust-unvalidated` shows what the validation costs (ADR-0040).
 
 - **Order.** Every core runs the whole suite once per round; each round begins one core later. With the
   default, as many rounds as cores, each core runs once at every place. Between two runs the disk is
   flushed (Linux) and the machine rests 5 s.
-- **Repetitions.** One warm-up and 3 measured ones per run, so 12 samples of each core. `--rounds`,
+- **Repetitions.** One warm-up and 3 measured ones per run, so 6 samples of each of the two cores. `--rounds`,
   `--reps`, `--warmup` and `--only` change that for every core alike.
 - **The same for all.** The data, the ports, the variables, the Node executable, the plugins and the
   plugin host. Variables `FDASH_*` of the shell do not reach a core.
-- **Builds.** The suite builds both itself: the Node bundle from the output of `tsc -b`, the Rust core
+- **Builds.** The suite builds the core and the plugin host itself, the core
   with `pnpm build:rust` (release profile). `--rust-binary <file>` takes a finished release build.
 - **Result.** `.test-tmp/bench/matrix-<mode>-<time>/` holds the result of every run and the table as
   `matrix.md` and `matrix.json`: medians of all samples with the lowest and highest, and the ratio to
@@ -240,35 +232,31 @@ compared first; `rust-unvalidated` shows what the validation costs (ADR-0040).
   WebAssembly under one core and in JavaScript under another are two programs.
 - **Failures.** A core that failed a scenario in one round, or answered something else than the first
   one, gets **failed** instead of a figure, the reason stands at the top, and the command exits 1.
-- **Noise.** `--cores node,node` runs one core as two: the ratio it shows is the noise of the machine.
+- **Noise.** `--cores rust,rust` runs one core as two: the ratio it shows is the noise of the machine.
 
 ## Plugins as WebAssembly
 
-Two more cores compare the same plugins in three forms (ADR-0042): `rust` runs them as
-JavaScript in Node (with `--javascript-plugins`, see below), `rust-wasm-node` as WebAssembly in Node (jco), `rust-wasm-host` as the same
-WebAssembly in another program that is started in Node's place (wasmtime). The first two show what the
-rewrite gives, the last two what the runtime gives. They run only when `--cores` names them:
+One more core, `rust-wasm`, compares the same plugins in two forms (ADR-0042): it runs them as WebAssembly in wasmtime,
+`rust` as JavaScript in Node when `--javascript-plugins` names those forms. It runs only when `--cores` names it:
 
-| Option                       | Meaning                                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| `--wasm-plugins <dir>`       | Plugin packages, a folder per id, that take the place of the built-in ones of the same id         |
-| `--javascript-plugins <dir>` | The same for all other cores: the JavaScript form of the plugins that ship in Rust                |
-| `--wasm-host <file>`         | The program for `rust-wasm-host`                                                                  |
-| `--wasm-cache <dir>`         | Where that program keeps compiled plugins; **emptied** before every `firstMs` of `plugin-start-*` |
+| Option                       | Meaning                                                                                                     |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `--javascript-plugins <dir>` | Plugin packages, a folder per id, for all other cores: the JavaScript form of the plugins that ship in Rust |
+| `--wasm-plugins <dir>`       | The same for `rust-wasm`, in place of the built-in ones: a plugin in Rust that does not ship yet            |
 
 ```sh
-pnpm bench:core --matrix --cores rust,rust-wasm-node,rust-wasm-host --wasm-plugins <dir> \
-  --javascript-plugins <dir> --wasm-host <file> --wasm-cache <dir> --only checksum-big-file,thumbnails,zip-list,zip-pack,zip-unpack,plugin-start-archive-zip,plugin-start-checksum,plugin-start-renditions,plugins-at-rest
+node tooling/rust-plugins/build-javascript.mjs
+pnpm bench:core --matrix --cores rust,rust-wasm --javascript-plugins node_modules/.cache/fdash-plugins/javascript \
+  --only checksum-big-file,thumbnails,zip-list,zip-pack,zip-unpack,plugin-start-archive-zip,plugin-start-checksum,plugin-start-renditions,plugins-at-rest
 ```
 
-`archive-zip`, `checksum` and `renditions` ship in Rust. `node tooling/rust-plugins/build-javascript.mjs` builds their JavaScript forms, kept until this
-comparison is done, into `node_modules/.cache/fdash-plugins/javascript`: give that folder as `--javascript-plugins`.
-The cores with WebAssembly plugins take the built-in one, or the one of `--wasm-plugins`. The Rust core runs a
-WebAssembly plugin in wasmtime by itself, so `rust-wasm-node` and `--wasm-host` need an older one with `--rust-binary`
-(2c384b34, ADR-0042).
+All three plugins with server code ship in Rust; the first command builds their JavaScript forms, kept until this comparison is
+done. The third form, the same WebAssembly in Node through jco, needs a core from before wasmtime (119c80b8 or older), which no
+option starts: a script for that one measurement does (remove-node-core.md, step 11).
 
-A plugin given in one form only runs in that form in all three, so its scenarios compare nothing. Peak and later
-memory count the core's whole process tree; the details list `plugin-host` and `plugin-sandbox` apart.
+A plugin given in one form only runs in that form in both, so its scenarios compare nothing. Peak and later
+memory count the core's whole process tree; the details list `plugin-host`, `plugin-sandbox` and `plugin-compiler` apart. Before every `firstMs`
+of `plugin-start-*` the suite empties the core's folder of compiled plugins (`<config>/cache/plugins`).
 
 ## Known gaps
 
@@ -276,9 +264,6 @@ memory count the core's whole process tree; the details list `plugin-host` and `
   Rust workers of small jobs do, so their memory in `many-jobs` is a lower bound; CPU is exact. A
   smoke run repeats `copy-small-files` (up to 20 times, outside its metrics) until a sample saw its worker.
 
-- The Node core's local provider returns a whole folder whatever `limit` asks for, so
-  `list-large-first-page` and `list-large-paged` measure a whole listing there; a core that pages
-  answers them faster.
 - The web client's own work (rendering, sorting, filtering in web-core) is not measured: this is a
   core benchmark. The desktop app's memory is in `docs/progress/m6-performance.md` ("Desktop").
 - Both roots of a started core are folders on one filesystem, so `move-across-roots` measures a

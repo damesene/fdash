@@ -6,8 +6,8 @@ import { type ConformanceOptions, parseOptions, USAGE } from "./options.ts";
 import { FAULT_BUILD } from "./rust-executables.ts";
 
 /**
- * `pnpm test:conformance`: builds the Rust executable when it takes part and is not a packaged app's, then
- * runs the cases with Vitest. The Node core is the built one (`tsc -b` first).
+ * `pnpm test:conformance`: builds the core unless it is a packaged app's, then runs the cases with Vitest.
+ * The plugin host is the built one (`tsc -b` first).
  */
 async function main(argv: readonly string[]): Promise<number> {
   let options: ConformanceOptions;
@@ -18,10 +18,10 @@ async function main(argv: readonly string[]): Promise<number> {
     return 64;
   }
   const { target, faults, vitestArgs } = options;
-  if (target.executable === undefined && (target.core === "rust" || target.worker === "rust")) {
+  if (target.executable === undefined) {
     if (!(await buildDebug(REPOSITORY))) return 1;
     // The executable with faults is only ever a worker.
-    if (faults && target.worker === "rust") {
+    if (faults) {
       const built = run("cargo", FAULT_BUILD, process.env);
       if (built !== 0) return built;
     }

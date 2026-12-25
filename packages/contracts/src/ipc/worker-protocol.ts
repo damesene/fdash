@@ -121,7 +121,7 @@ export const WriteFileStreamSchema = z.object({
 
 /**
  * How the worker reaches a root's storage. A union on `type` so new providers (SFTP, cloud) are
- * additive; the worker builds the matching `VfsProvider` through a factory in `adapters-node`.
+ * additive; the worker builds the matching `VfsProvider` through a factory.
  * Provider details never leave the server side (they are never sent to the browser).
  */
 export const WorkerRootProviderSchema = z.discriminatedUnion("type", [

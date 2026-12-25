@@ -7,23 +7,20 @@ loads the same web build; only the transport and the frame around the page diffe
 
 ```
 Electron main process (apps/desktop/src/main)       window, `fdash:` scheme, single instance lock
-  │  spawn ─▶ core process (`fdash-server desktop`), one framed link over its stdin and stdout
-  │             └─ workers and plugin hosts, as in the server
-  ├─ MessagePort per window ─ LinkRelay ─▶ core: JSON route calls and the event protocol
-  └─ protocol.handle("fdash") ─ LinkRelay ─▶ core: stream routes and the web build
+  │  CoreLink (stdin, stdout) ─▶ core (fdash-server desktop, a child process)      no HTTP, no port
+  │                                └─▶ workers, plugin hosts (as in the server)
+  ├─ LinkRelay: a MessagePort per window ──▶ core: JSON route calls and the event protocol
+  └─ LinkRelay: protocol.handle("fdash") ──▶ core: stream routes and the web build
 renderer (apps/web build, sandboxed, context isolation)
   preload: forwards the window's port, exposes `window.fdashDesktop` (version, window buttons)
 ```
 
-- **One composition.** `fdash-server desktop` wires the core as the server does and opens no port
-  (`rust/crates/server/src/desktop`). The desktop app imports only `contracts` of the workspace and starts the core
-  as a process.
-- **Core process.** `CoreProcess` (`main/core/core-process.ts`) supervises the core and reaches it only through
-  `RunningCore`: it starts it, restarts it after exit code 75 (plugin restart) or a crash (at most 3 quick crashes a
-  minute, then an error box), hands every window a new channel and writes its log. A crash or a memory blow-up of the core
-  cannot close the windows. `coreExecutable` names the executable: that of the package in a packaged app, in development
+- **The core process.** `CoreProcess` (`main/core/core-process.ts`) starts the core, restarts it after exit code 75
+  (plugin restart) or a crash (at most 3 quick crashes a minute, then an error box), gives every window a new
+  channel and writes the core's log. A crash or a memory blow-up of the core cannot close the windows. The app
+  imports nothing of the core. A packaged app runs the one in `resources/core`; in development it is
   `rust/target/debug/fdash-server` or the path in `FDASH_DESKTOP_CORE_EXECUTABLE`, which a packaged app ignores.
-- **Link.** The core is a child process on the framed pipe link (`CoreLink`, `native-core.ts`), with an environment of a few named
+- **The link.** A framed pipe link (`CoreLink`, [Processes](rust-processes.md)), with an environment of a few named
   variables. Plugins in WebAssembly, all of fdash's own among them, run in processes of the core's executable (ADR-0042),
   plugins in JavaScript on the app's own Node (`pluginNode`: `resources/node` in a packaged app, in development
   `FDASH_NODE` or the Node that runs pnpm), which the app names in the link's `start` message; Electron's executable is no Node in a package
@@ -34,28 +31,35 @@ renderer (apps/web build, sandboxed, context isolation)
   channels, which fails their pending calls. At most 64 requests of the scheme are open at once
   (`MAX_OPEN_SCHEME_REQUESTS`), more wait: each may hold 1 MiB while its page does not read. A start that another program's hold on a pipe
   prevented (`EBUSY`, Windows) is tried up to 5 times.
-- **Logs.** The core's stderr is piped (a packaged app on Windows has no console)
+- **The core's side.** `run_desktop` (`rust/crates/server/src/desktop/`,
+  [ADR-0041](../adr/0041-desktop-app-with-a-native-core.md)) starts the same `start_core` as the server. The app says
+  over the link where things are; of the environment's `FDASH_*` variables only the log level counts. It answers
+  `ready` or `failed` and ends when the app asks, when the link closes or after a signal, within 10
+  seconds. `AppServer` has a `Window` task per window: JSON route calls side by side and the event protocol, through
+  the same `CoreApi` as HTTP. A text longer than a message may be goes as a stream. The event connection of a page that lets
+  more than 8 MiB wait is closed, as over a WebSocket. A window's text over 32 MiB and 64 KiB is refused, not gathered.
+- **Logs.** The core's stdout and stderr are piped (a packaged app on Windows has no console)
   into `<userData>/logs/fdash.log` (`app.setAppLogsPath`), together with the main process's own
-  entries and its uncaught errors, one JSON object per line in pino's shape like the server's
+  entries and its uncaught errors, one JSON object per line in the shape of the server's
   (`main/logging/`: `RotatingLogFile` rotates at 5 MiB and keeps 3 older files, `DesktopLog` keeps
-  the core's pino lines as they are and wraps other output). Every unexpected exit is logged with
+  the core's JSON lines as they are and wraps other output). Every unexpected exit is logged with
   its exit code (NTSTATUS codes in hexadecimal) and the core's latest error lines; the failure
   dialog shows those lines and the log file's path and offers to open the log folder.
-- **Window channel.** The main process creates a `MessageChannelMain` per window and gives one end
-  to the page (through the preload, as a window message); `LinkRelay` joins the other one with the link
-  to the core, where a text over 64 KiB is a byte stream. Messages are JSON text, never structured clones of large objects
+- **Window channel.** The main process creates a `MessageChannelMain` per window, keeps one end
+  for `LinkRelay` and gives the other to the page (through the preload, as a
+  window message). Messages are JSON text, never structured clones of large objects
   (`DesktopClientMessageSchema`, `DesktopCoreMessageSchema` in `contracts/src/ipc`): a `call`
   carries a route name and its request (params, query, body, revision, idempotency key) to
-  `core-api`'s handler of that name and gets the outcome and the versions back; `events.*` carry the
+  the core API's handler of that name and gets the outcome and the versions back; `events.*` carry the
   WebSocket protocol's text messages per connection. Stream routes are refused on the channel.
-- **`fdash:` scheme.** A privileged standard, secure scheme with fetch, CORS and streaming. Each
-  request is a message on the link; bodies are byte streams with at most 1 MiB unread in each
-  direction, so neither side buffers a whole file. The core (`desktop/scheme.rs`) answers with the stream
-  routes of the HTTP API (content with `Range`, capability content, renditions, plugin assets,
-  downloads, uploads, plugin installs) with the same headers as over HTTP, and the web build with
-  an SPA fallback; JSON routes are not served there. Mutating requests need the CSRF header and,
-  when an `Origin` is sent, `fdash://app` (`check_change`, since the URL standard gives custom
-  schemes the origin `"null"`). Plugin pages keep their CSP sandbox (opaque origin).
+- **`fdash:` scheme.** A privileged standard, secure scheme with fetch, CORS and streaming. Bodies
+  move as binary streams of the link in pieces of at most 256 KiB, each with a credit of its own, so
+  neither side buffers a whole file. The core (`scheme.rs`) serves the stream routes of the API (content with
+  `Range`, capability content, renditions, plugin assets, downloads, uploads, plugin installs) through the same
+  `CoreApi::stream` as HTTP, and the web build with an SPA fallback; JSON routes are not served there. Mutating
+  requests need the CSRF header and, when an `Origin` is sent, `fdash://app`. An answer that the page no longer
+  wants ends the work behind it at once, also a download's job that has not sent its first bytes. Plugin pages
+  keep their CSP sandbox (opaque origin).
 - **Web side.** `appEnvironment()` (`apps/web/src/infrastructure/app-environment.ts`) picks the
   desktop adapters when the preload's bridge is present: `createHttpCoreClient` with a
   `PortRouteTransport` (the route calls over the channel) instead of `HttpRouteTransport`, the same
@@ -76,7 +80,7 @@ renderer (apps/web build, sandboxed, context isolation)
 - **Data.** `userData` is `<appData>/fdash` (or `--fdash-data-dir=<folder>`); the core's state
   folder is `<userData>/core` (the server's state files and SQLite, apart from Chromium's own
   folders, whose `Cache` would clash with fdash's `cache` on case-insensitive file systems). Roots
-  come from `<userData>/core/fdash.yaml`, the server's configuration file: on first start the app
+  come from `<userData>/core/fdash.yaml`, the server's configuration file: on first start the core
   writes one with the home folder as root `home`, which the user edits like the server's.
 - **Drives (ADR-0044).** After the configured roots come the drives of the machine: on Windows each letter (id `c`,
   label `C:` and the volume's name), on Linux `/` as `filesystem`. `LocalRootRegistry` knows every letter from the start,
@@ -88,7 +92,7 @@ renderer (apps/web build, sandboxed, context isolation)
   (`job_disks.rs`), and its worker refuses every call on another one (`LocalVfs::open_root`). Drives are never probed by writing. `no_error_dialogs` keeps Windows
   from asking for a disk when a drive is empty.
 - **Packaging.** electron-builder (`apps/desktop/electron-builder.config.cjs`): app.asar holds only
-  a bootstrap; the app, the core and the built-in plugins are real files in `resources/core`, the
+  a bootstrap; the app, the core's executable and the built-in plugins are real files in `resources/core`, the
   runtime bundles of [Build and delivery](../architecture.md#build-and-delivery) (staged by `tooling/desktop/stage-desktop.mjs` with
   `stage-runtime.mjs --desktop`: about 300 plain files, copied the same way on every system;
   `tooling/desktop/package-desktop.mjs` runs the whole build for CI and `package:local`),

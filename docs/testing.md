@@ -41,14 +41,15 @@ Windows"; never to hide a failure.
 
 | Suite        | What it covers                                                         | Needs                        |
 | ------------ | ---------------------------------------------------------------------- | ---------------------------- |
-| `unit`       | domain, application, contracts, core-api, web-core, plugin-sdk, rules  | nothing                      |
+| `unit`       | contracts, web-core, plugin-sdk, the rules of the repository           | nothing                      |
 | `web`        | apps/web and ui-kit in a simulated DOM                                 | happy-dom                    |
-| `node`       | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite            |
-| `process`    | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first               |
-| `perf`       | tests with a time limit, of both cores, serially (see "Timing tests")  | `tsc -b`, cargo              |
+| `node`       | plugin host, desktop main process and plugins in one process           | temp dirs                    |
+| `process`    | files named `*.process.test.ts`: real plugin host processes            | `tsc -b` first               |
+| `perf`       | tests with a time limit, serially (see "Timing tests")                 | `tsc -b`, cargo              |
 | startup      | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium             |
-| conformance  | `pnpm test:conformance`: the same cases against each core (see below)  | `tsc -b` first               |
+| conformance  | `pnpm test:conformance`: the core as a black box (see below)           | `tsc -b`, cargo              |
 | bench        | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first               |
+| `rust`       | `pnpm check:rust`: the crates of the core (see "Rust workspace")       | `tsc -b`, cargo              |
 | rust-plugins | `pnpm test:rust-plugins`: plugins in Rust in the core (see below)      | Rust, its WebAssembly target |
 | image        | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image             |
 
@@ -59,16 +60,11 @@ variables are restored by the config, and `tooling/architecture/src/shared-envir
 restores timers and storage and fails a file that leaves rendered elements in the document (call
 `cleanup` from Testing Library after each test). The `process` suite keeps isolation.
 
-The `process` suite starts the built worker and plugin host (`dist/main.js`, as production does),
-because stripping the types of every module again in every process it starts cost about a third
-of its CPU time; `apps/server/src/test-support/built-entries.ts` fails the suite with "Run `tsc -b`
-first" when a build is older than its sources. Its child processes run WebAssembly on V8's baseline
-compiler (`--liftoff-only`, `CHILD_RUNTIME_ARGS`): optimising jco's bindings generator in processes
-that live for seconds only burned CPU. Production keeps the default compiler tiers.
+The `process` suite starts the built plugin host (`dist/main.js`, as production does), so it needs `tsc -b`.
 
 `test-suites.test.ts` fails when a test file (under `apps`, `packages`, `plugins`, `templates` or
 `tooling`) belongs to no suite or to two, when a perf file is outside the perf run's globs
-(`PERF_INCLUDE`), when a test that starts a long-lived process (a worker, a plugin host) is not named
+(`PERF_INCLUDE`), when a test that starts a long-lived process (a plugin host) is not named
 `*.process.test.ts`, when a test runs a short command that ends within the call (`execFileSync`,
 `spawnSync`) outside the node and process suites, or when a unit test of a pure package imports I/O. A
 new package adds its folder to the right suite. End-to-end tests are independent of each other, so
@@ -87,16 +83,15 @@ cargo it fails and says how to get it. CI runs it on Linux and Windows with `--a
 that need no compiler are in `tooling/architecture/src/rust-workspace.ts` and run in the unit suite.
 
 Unit tests stand in the file they test, in `#[cfg(test)] mod tests`. What the
-TypeScript code answered is in `rust/vectors/`, one JSON list per line, and Rust tests replay it. The vectors of the
+TypeScript code answers is in `rust/vectors/`, one JSON list per line, and Rust tests replay it. The vectors of the
 contracts are generated (`pnpm gen:rust-contracts`), and a test fails when they are stale; for a thorough run,
 `pnpm gen:rust-contracts 2000` makes many more values per schema, to be generated again without the number before
-committing. The vectors of the domain, the name filter's list and `node_state.snap` are fixed: they say what the Node core
-answered, and `fixed-files.test.ts` holds their checksums. `rust/vectors/README.md` says where they came from and what to do
+committing. The vectors of the domain, the name filter's list and `node_state.snap` are fixed: they say what the Node core,
+removed since, answered, and `fixed-files.test.ts` holds their checksums. `rust/vectors/README.md` says where they came from and what to do
 when a rule changes on purpose. Never edit a vector by hand.
 
 A vector says that something differs, not which rule broke. The rules of the domain therefore stand as
-examples in `rust/crates/domain/tests/examples/`, one file per `packages/domain/src/*.test.ts` and with the same
-names; properties are in `tests/properties/`, limits of very many items in `tests/limits.rs`. A new rule gets
+examples in `rust/crates/domain/tests/examples/`, one file for each part of the domain; properties are in `tests/properties/`, limits of very many items in `tests/limits.rs`. A new rule gets
 an example, not only a vector.
 
 The tests of the process link (`rust/crates/adapters/tests/link/`) run real children: the Node programs of
@@ -105,24 +100,11 @@ and the output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits f
 calls `assert_built` (`tests/support/node_build.rs`) first, which says when the build is missing, older than its sources or has type
 errors. That code counts as an input of `pnpm check:rust` (`NODE_INPUTS` in `tooling/rust/check.mjs`).
 
-`FDASH_TEST_WORKER_ENTRY` names another job worker for the process tests of `apps/server`: the executable
-`fdash-server` of the Rust core, so that they run unchanged with the Node server and the Rust worker.
-
-Tests with a disk that hangs, sleeps, is another device or holds the worker at a rename (`workerDisk` of `createIsolationCore`) load
-`apps/worker/src/test-support/disk-fixture.ts` into the Node worker. The Rust worker does the same itself, in
-`adapters/src/vfs/disk_faults.rs`, when it has the cargo feature `disk-faults` and gets the parameters in
-`FDASH_TEST_DISK`; without the feature it refuses them and the test fails. Build that worker into a folder of its
-own, so no release or other test finds it (`rust-disk-faults.test.ts` guards the feature):
-
-```
-cd rust && cargo build -p fdash-server --features disk-faults --target-dir target/disk-faults
-FDASH_TEST_WORKER_ENTRY=<repository>/rust/target/disk-faults/debug/fdash-server
-```
-
-Only for Node are the disks `forbidden` and `slow` (`apps/worker/src/file-calls.process.test.ts`): they test that
-the worker makes synchronous calls on a fast disk and asynchronous ones on a slow one, and the Rust worker has
-only one kind of call. There the option `synchronousFileCalls` decides only whether the heartbeat watches the
-file calls.
+The job workers of a conformance case with a bad disk (one that hangs, sleeps, is another device or holds the worker at a
+rename) are an executable of their own with the cargo feature `disk-faults` (`adapters/src/vfs/disk_faults.rs`). It gets
+its parameters in `FDASH_TEST_DISK`; without the feature it refuses them and the test fails. The suite builds it into
+`rust/target/disk-faults`, so no release or other test finds it (`rust-disk-faults.test.ts` guards the feature), and
+names it with `FDASH_WORKER_ENTRY`.
 
 ## Plugins in Rust
 
@@ -143,16 +125,15 @@ plugin that ships in Rust with its manifest. The JavaScript form stays until bot
 ## Conformance suite
 
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
-HTTP and WebSocket, so the same case proves the Node core and the Rust core alike:
+HTTP and WebSocket. It is the specification of what is visible from outside: a rule seen there gets a case. It builds
+`fdash-server` with cargo first and needs the output of `tsc -b`.
 
-- `--core rust` (the default): `fdash-server`, which it builds with cargo first;
-- `--core rust --worker node`: the same executable with the worker of the Node core, which tells a fault of
-  the server from one of its worker;
-- `--core node`: the built server (`tsc -b` first);
-- `--core node --worker rust`: the same server with the Rust worker.
+`pnpm check` runs the suite in its step `conformance` (`pnpm check:conformance` alone), without the plugin made from the
+template, which takes minutes. The step answers at once while nothing the server is made of changed since its last pass. CI
+runs every case.
 
-`--node <executable>` runs the plugins, and the Node core, on another Node than the suite: for a new version of
-Node or the oldest one allowed. CI runs the Rust core also with the oldest one.
+`--node <executable>` runs the plugins on another Node than the suite: for a new version of
+Node, or the oldest one allowed, which CI does too.
 
 `--packaged <resources folder>` takes `fdash-server` and the Node of a packaged desktop app
 (`apps/desktop/release/linux-unpacked/resources`), with the plugins of the suite. The dry runs of the release workflow run the
@@ -187,18 +168,17 @@ What the cases prove about real plugin processes:
 A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe
 without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.
 
-A case never imports the code of a core. One that only one core passes is a bug in one of them or a line in
-ADR-0040; never skip it for a core.
+A case never imports the code of the core.
 
 ### Killed jobs and bad disks
 
-`pnpm test:conformance --core rust --faults` runs the cases of `src/fault-cases/` instead: job workers whose disk
+`pnpm test:conformance --faults` runs the cases of `src/fault-cases/` instead: job workers whose disk
 hangs, sleeps or is slow in one call, and servers and workers that are really killed in the middle of a file job, which then is
-resumed or retried. They take longer, so CI runs them in a job of their own, for Rust also on Windows.
+resumed or retried. They take longer, so CI runs them in a job of their own, on Linux and Windows, as it does the suite itself.
 
 - `useTestedCore({ workerDisk: true })` runs the workers from a folder of the test, where each reads at its start
   what its disk does (`core().disk`, `harness/worker-disk.ts`). The server is the usual one and knows nothing of
-  it. The Node worker loads `disk-fixture.ts`; the Rust worker is an executable of its own with the cargo feature
+  it. The worker is an executable of its own with the cargo feature
   `disk-faults`, which the command builds into `rust/target/disk-faults` (`src/rust-executables.ts`, the only place
   that may).
 - `disk.holdAt(point)` holds the worker before or after the rename of a file, or at its nth file call. The test then
@@ -219,12 +199,9 @@ folders under `.test-tmp/e2e/<port>` (`e2e/fixtures/run-folders.ts`); `FDASH_E2E
 (by default half the hardware threads, at most 6). It passes only when every part passed. New specs
 take their folders from `run-folders.ts`, never a fixed path in `.test-tmp`.
 
-Both commands run the Rust server with the Rust worker, which they build with cargo first, or with
-`FDASH_E2E_CORE=node` the Node core (`e2e/fixtures/server-core.ts`). The specs and page objects are the same for both cores: a spec
-that fails only with Rust shows a fault of the Rust core, or a race in the web app that the slower Node core
-hides (delay the reply with `page.route` under Node to tell). On Linux run the suite as a normal user: root may
-write to the folders the specs make read-only, so the jobs that should fail succeed. CI runs every
-shard against both cores; the Rust ones take what the job "Rust" built from its cache.
+Both commands build the core with cargo first. On Linux run the suite as a normal user: root may
+write to the folders the specs make read-only, so the jobs that should fail succeed. CI takes what the job "Rust"
+built from its cache.
 
 ## Type-aware lint
 
@@ -243,12 +220,11 @@ than their sources (3.2 GB).
 `pnpm check` runs on Windows as on Linux. Where the systems differ, the Linux expectations stay as they
 are and Windows gets its own:
 
-- Names Windows cannot store (`POSIX_NAMES` in the packages' `test-support/platform.ts`): tests that
-  need such a file on disk run on POSIX only; that fdash refuses the name is tested on Windows.
-- Symlinks (`SYMLINKS`, same file) are off on Windows for now (owner decision 2026-12-23), because
+- Names Windows cannot store: Rust tests that need such a file on disk are `#[cfg(unix)]`; that fdash refuses the
+  name is tested on Windows.
+- Symlinks are off in tests on Windows for now (owner decision 2026-12-23), because
   creating one needs Developer Mode or an administrator.
-- Processes: find them with `processCommandLines` (adapters-node), end them with `killProcessGroup`,
-  hang them with `freezeProcess`; never `pgrep`, `/proc` or a negative pid in a test.
+- Processes: never `pgrep`, `/proc` or a negative pid in a test that also runs on Windows; `fdash-os` finds and ends them.
 - Start `pnpm` through `tooling/check/pnpm-command.mjs`, other tools through Node: on Windows their
   commands are scripts that `spawn` cannot start without a shell.
 - The end-to-end suite runs there too: names Windows cannot store come from
@@ -263,7 +239,7 @@ are and Windows gets its own:
 
 ## One folder mounted twice
 
-`overlapping-roots.process.test.ts` and `overlapping-roots.conformance.ts` run jobs on two roots that show the same files. One root inside
+`overlapping-roots.conformance.ts` runs jobs on two roots that show the same files. One root inside
 the other works everywhere. Two separate mounts, where the kernel refuses to rename across, need
 root to make, so that variant runs only with `FDASH_TEST_MOUNTED_ROOTS=<folder>:<folder>`, in a
 container started with `--cap-add SYS_ADMIN`:
@@ -271,8 +247,7 @@ container started with `--cap-add SYS_ADMIN`:
 ```sh
 mkdir -p .test-tmp/mounted /mnt/one /mnt/two   # as root
 mount --bind .test-tmp/mounted /mnt/one && mount --bind .test-tmp/mounted /mnt/two
-FDASH_TEST_MOUNTED_ROOTS=/mnt/one:/mnt/two pnpm test:process overlapping-roots   # as the test user
-FDASH_TEST_MOUNTED_ROOTS=/mnt/one:/mnt/two pnpm test:conformance --core rust overlapping-roots
+FDASH_TEST_MOUNTED_ROOTS=/mnt/one:/mnt/two pnpm test:conformance overlapping-roots   # as the test user
 ```
 
 The same cases run over an overlay mount and its upper folder, which show one file with two numbers,
@@ -283,13 +258,13 @@ container's own disk is one), so use a tmpfs (`docker run --tmpfs /ovl`):
 mkdir -p /ovl/lower /ovl/upper /ovl/work /mnt/merged   # as root
 mount -t overlay overlay -o lowerdir=/ovl/lower,upperdir=/ovl/upper,workdir=/ovl/work /mnt/merged
 chown node:node /ovl/upper /mnt/merged
-FDASH_TEST_OVERLAY_ROOTS=/ovl/upper:/mnt/merged pnpm test:process overlapping-roots
+FDASH_TEST_OVERLAY_ROOTS=/ovl/upper:/mnt/merged pnpm test:conformance overlapping-roots
 ```
 
 The same variable takes a mergerfs pool and its first disk (`/disk1:/pool`, create policy `epmfs`).
 
-The same cases run everywhere on in-memory roots (`InMemoryVfs` with `mountOf`, and `identities` for
-views with other file numbers or none).
+The executor's tests run the same everywhere on in-memory roots (`InMemoryVfs`), also with views that have other
+file numbers or none.
 
 ## Test fakes
 
@@ -305,13 +280,13 @@ fails on a context built by hand in a test.
 The plugin SDK's contract (brief 8.11, 8.12, 14.1 item 9; m5-plan item 20) is proven by these
 tests, all without network access:
 
-| Test                                                                                        | What it proves                                                                                                                                                                                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/server/src/plugins/plugin-movie-organizer.process.test.ts`                            | The movie organizer (brief 8.11): a fake plugin (`test-support/movie-organizer-fixture.ts`) scans in a sandbox of a real worker, reads its settings, looks movies up with `http.fetch` at a loopback fake database, returns a plan and a report; the preview, a deselection and the job follow                                            |
-| `apps/server/src/plugins/plugin-mounts.process.test.ts`, `plugin-downloads.process.test.ts` | The fake archive plugin (brief 8.12, `test-support/archive-plugin-fixture.ts`): browse, copy out, unpack and pack through the real plugin host and job runtime                                                                                                                                                                            |
-| `apps/server/src/plugins/plugin-template.process.test.ts`                                   | The published SDK and the plugin template (m5-plan item 22, ADR-0035): `pnpm pack` of contracts and SDK, the template copied out and installed from the tarballs offline, type-checked, tested, built and packed; the `.fdash-plugin` staged, confirmed and applied by `FsPluginPackageManager` and its command run in a real plugin host |
-| `apps/plugin-host/src/builtin-plugins.test.ts`                                              | Every built-in plugin with server code, from its JavaScript source, in the real `PluginProcess` against a fake host: the handshake matches its manifest in every run context and for both deployments, activation touches no host import                                                                                                  |
-| `packages/adapters-node/src/plugins/builtin-manifests.test.ts`                              | Every built-in manifest loads; every command's when clauses read no deployment key and show the command alike for `host: "server"` and `host: "desktop"`                                                                                                                                                                                  |
+| Test                                                                                    | What it proves                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tooling/conformance/src/cases/movie-organizer.conformance.ts`                          | The movie organizer (brief 8.11): a fake plugin scans in a sandbox of a real worker, reads its settings, looks movies up with `http.fetch` at a loopback fake database, returns a plan and a report; the preview, a deselection and the job follow                                                            |
+| `tooling/conformance/src/cases/mounts.conformance.ts`, `folder-download.conformance.ts` | A fake archive plugin (brief 8.12): browse, copy out, unpack and pack through the real plugin host and worker                                                                                                                                                                                                 |
+| `tooling/conformance/src/cases/plugin-package.conformance.ts`                           | The published SDK and the plugin template (m5-plan item 22, ADR-0035): `pnpm pack` of contracts and SDK, the template copied out and installed from the tarballs offline, type-checked, tested, built and packed; the `.fdash-plugin` staged, confirmed and applied and its command run in a real plugin host |
+| `apps/plugin-host/src/builtin-plugins.test.ts`                                          | Every built-in plugin with server code, from its JavaScript source, in the real `PluginProcess` against a fake host: the handshake matches its manifest in every run context and for both deployments, activation touches no host import                                                                      |
+| `rust/crates/adapters/src/plugins/builtin_manifests.rs`                                 | Every built-in manifest loads; every command's when clauses read no deployment key and show the command alike for `host: "server"` and `host: "desktop"`                                                                                                                                                      |
 
 `host: "desktop"` exists only as a when clause key so far: the plugin runtime interface (WIT
 `host-hello`) carries no platform, so the runtime test can only prove that a plugin answers both
@@ -319,14 +294,13 @@ deployments alike (open question OQ-13).
 
 ## Timing tests
 
-Tests that assert a time limit (for example the 10,000-entry listing under 500 ms) are named
+Tests that assert a time limit are named
 `*.perf.test.ts`. `pnpm test` runs them after all other tests, one file at a time
 (`vitest.perf.config.ts`), so they measure fdash and not the load of parallel test files. Never
-loosen a limit to make such a test pass. Large read-only fixtures (the 10,000 empty files) are built
-once under `.test-tmp/fixtures/` by `persistentEmptyFiles` and reused by later runs, so repeated
-runs do not write thousands of files each time; delete the folder to rebuild them.
+loosen a limit to make such a test pass. Large read-only fixtures (folders of 10,000 and 100,000 empty files) are
+built once under `.test-tmp/fixtures/` (`empty_files.rs`) and reused by later runs; delete the folder to rebuild them.
 
-The timing tests of the Rust core stand in modules or files named `timing` and are `#[ignore]`d, so
+The timing tests of the core stand in modules or files named `timing` and are `#[ignore]`d, so
 `cargo test` skips them. `tooling/rust/perf.mjs`, the second part of `pnpm test:perf`, runs them one at
 a time in the cargo profile `timing` (the release build without its slow link step) and shows the
 measured values. Where it can be, a limit is relative to the plain way in the same run (a bare pipe of the kind a link has, the
@@ -338,7 +312,7 @@ folder read with the standard library), and the reason of its number stands besi
 
 Brief 14 item 9 asks for startup to be measured from M6 onwards so regressions are visible.
 `pnpm measure:startup` (`tooling/startup/measure-startup.mjs`, CI job "Startup time") starts the
-release build of the Rust core, which it makes first, or with `--core node` the built Node server, 5 times
+release build of the core, which it makes first, 5 times
 (or as many as its argument says), each with a fresh configuration folder as on
 a first start, and takes the median of:
 
@@ -349,7 +323,7 @@ a first start, and takes the median of:
 | Web: loading the folder's address to the frame that draws its first file     | 2500 ms | 685 ms in a Linux container, 315 ms on Windows (2026-12-23, 16 threads) |
 | SIGTERM to exit (exit code 0 required; not on Windows, which has no SIGTERM) | 1000 ms | 13 ms (2026-12-21, 3-core dev machine)                                  |
 
-The figures are those of the Node core. It needs the output of `tsc -b`, the web app and Chromium: `pnpm run typecheck`,
+The figures were measured with the former Node core. It needs the output of `tsc -b`, the web app and Chromium: `pnpm run typecheck`,
 `pnpm --filter @fdash-app/web build`, `pnpm exec playwright install chromium`.
 
 The web measure (`tooling/startup/measure-web.mjs`) opens `/?path=/media/listing-10000` in a fresh
@@ -369,13 +343,13 @@ GitHub runner yet; compare it with the job summary. Never raise a budget to make
 finding the cause. The 10,000 empty files are built once under `.test-tmp/startup/` and reused.
 
 `pnpm measure:plugin-memory` (`tooling/startup/measure-plugin-host-memory.mjs`, Linux only,
-after `tsc -b`; not a CI job) starts built plugin hosts as the server does and prints each host's
+after `tsc -b`; not a CI job) starts the core with small plugins, runs one command of each and prints each host's
 RSS, PSS and private memory from `/proc` (ADR-0003 "Memory per plugin host": about 44 MiB PSS per
 active plugin). The built-in plugins run in the core, not in such a host.
 
 `pnpm bench:core` (`tooling/bench/`, not a CI job) is the black-box core benchmark: listings,
 copies, moves, deletes, checksums, downloads, uploads and many jobs through the HTTP and WebSocket
-API only, with the memory and CPU time of every process of the core, so another core can be
+API only, with the memory and CPU time of every process of the core, so any core can be
 measured the same way ([benchmarks.md](benchmarks.md)). Its smoke mode runs in the process suite
 (`tooling/bench/src/bench.process.test.ts`, on a port the OS picks, so two process suites never
 collide).
@@ -383,8 +357,7 @@ collide).
 `tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its unpacked
 size against the budget of its platform (measured with `docker export`, because `docker image inspect` tells the
 compressed size on some Docker versions), that the licence texts are in the image (`LICENSE`,
-`THIRD-PARTY-NOTICES.md`, the texts of the crates, the web bundle's licence file, the text of the renditions plugin's libwebp) and
-nothing of the Node core,
+`THIRD-PARTY-NOTICES.md`, the texts of the crates, the web bundle's licence file, the text of the renditions plugin's libwebp),
 a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
 worker creates; a zip opened by the built-in archive plugin in its host process), a healthy start with `--user` and no capabilities, the refusal of `PUID=0`, and a
@@ -405,7 +378,7 @@ The staging and packaging scripts empty only their own output folders (`apps/des
 outside the repository that is not empty (`tooling/release/src/output-folder.ts`).
 
 The tests run the unbundled `tsc` output; what ships is bundled (docs/architecture.md "Runtime
-bundles"). `apps/server/src/plugins/plugin-bundled-host.process.test.ts` bundles the plugin host and
+bundles"). `tooling/conformance/src/cases/bundled-host.conformance.ts` bundles the plugin host and
 runs a JavaScript and a WebAssembly plugin in it, able to read only the bundle and the plugin;
 `check-image.sh` covers the core and the bundled plugin host, and `pnpm test:e2e:desktop` with
 `FDASH_DESKTOP_EXECUTABLE` the packaged desktop app.
@@ -422,13 +395,13 @@ reload (the web build matches the core; meaningful against a packaged app), and 
 process's and the core's entries in the desktop log (`<data>/logs/fdash.log`). It needs a display:
 `xvfb-run -a` on a server. It is not part of `pnpm check`; CI runs it only in the
 Windows job (as the desktop app's smoke start there, docs/progress/windows-support.md), so run it
-locally after changing apps/desktop, the core's side of its link or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
+locally after changing apps/desktop, `server/src/desktop/` or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
 command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
 `desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
 the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: a plugin in JavaScript
 runs on the Node it brings, a plugin of fdash starts none, and its own executable does not act as Node when asked to.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
-From the repository the app runs cargo's debug build of the core, which the command makes first.
+From the repository the app runs the core that the command builds with cargo first.
 
 `xvfb-run -a node tooling/startup/measure-desktop.mjs [runs]` measures the desktop app as the
 Electron spike did: medians of spawn to the first window, to the roots list and to the first rows
@@ -440,11 +413,11 @@ compares two packaged apps in alternating runs with fresh data: start, large lis
 a copy, and memory split into core and Electron (Windows and Linux); results in docs/progress/rust-desktop.md
 "Measurement".
 
-The link has ordinary tests: the relay runs against a fake core
+The link to the core has ordinary tests: the relay runs against a fake core
 (`link-relay.test.ts`, `test-support/fake-core.ts`), and `rust/crates/server/tests/desktop.rs` lets the app's own
 `CoreProcess` start the real executable from plain Node (`tests/fixtures/desktop-app.mjs`): a listing, events, a
 restart with exit code 75, a crash and the end; `desktop-requests.mjs` asks over the scheme for content, a plugin's page,
-capabilities and uploads, and stops reading as many answers as may be open. Both need `tsc -b`.
+capabilities and uploads, and stops reading as many answers as may be open. The latter needs `tsc -b`.
 
 ## Page objects
 

@@ -1,7 +1,7 @@
 /**
  * The client's half of the name filter (owner decision 2026-12-21, brief 11.6 "Type to filter"):
  * whether a row's display name matches the query, for listings the client holds completely. The
- * server has the same rule in the domain (`matchesNameFilter`, `GET /fs/list?filter=`); domain and
+ * core has the same rule (`name_filter.rs` of `fdash-domain`, `GET /fs/list?filter=`); it and
  * web-core cannot share code, so both are checked against the same vectors
  * (`name-filter.vectors.ts`, kept identical by `tooling/architecture/src/name-filter-vectors.test.ts`).
  *

@@ -152,7 +152,7 @@ function buildId(): Plugin {
 
 /**
  * The dev server's Content-Security-Policy, in development only: the production policy
- * (`apps/server/src/transport/http/security-headers.ts`, `APP_CSP`) relaxed by what Vite's dev
+ * (`rust/crates/core-api/src/streams/security_headers.rs`, `APP_CSP`) relaxed by what Vite's dev
  * mode needs: the inline React Refresh preamble (`script-src 'unsafe-inline'`) and the hot reload
  * socket. Answers proxied from the server keep the server's own policies. The built app never
  * gets this policy; the e2e suite runs the build under the production one.

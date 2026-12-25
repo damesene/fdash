@@ -98,11 +98,8 @@ describe("the cores of a comparison", () => {
     ]);
   });
 
-  it("differ only in the worker and the validation of responses", () => {
-    const [node, nodeWorker, rust, unvalidated] = CORE_IDS.map((id) => comparedCore(id, "/app", "/fdash"));
-    expect(node?.start.command[0]).toBe(process.execPath);
-    expect(nodeWorker?.start.extraEnv.FDASH_WORKER_ENTRY).toBe(join("/app", "apps/worker/dist/main.js"));
-    expect(nodeWorker?.start.worker).toEqual([process.execPath, join("/app", "apps/worker/dist/main.js")]);
+  it("differ only in the validation of responses", () => {
+    const [rust, unvalidated] = CORE_IDS.map((id) => comparedCore(id, "/app", "/fdash"));
     expect(rust?.start).toMatchObject({ command: ["/fdash"], worker: ["/fdash"] });
     expect(rust?.start.extraEnv).toMatchObject({ FDASH_VALIDATE_RESPONSES: "1" });
     expect(unvalidated?.start).toEqual({
@@ -112,28 +109,22 @@ describe("the cores of a comparison", () => {
     expect(() => comparedCore("go", "/app", "/fdash")).toThrow(/--cores takes/);
   });
 
-  it("run the same Rust core with WebAssembly plugins, in Node and in another program", () => {
-    const wasm = { plugins: undefined, javascript: "/js", host: "/host", cache: "/cache" };
+  it("run the same Rust core with plugins as WebAssembly", () => {
     const plain = comparedCore("rust", "/app", "/fdash").start;
-    const node = comparedCore("rust-wasm-node", "/app", "/fdash", wasm).start;
-    const host = comparedCore("rust-wasm-host", "/app", "/fdash", wasm).start;
+    const wasm = comparedCore("rust-wasm", "/app", "/fdash", { plugins: undefined, javascript: "/js" }).start;
     const env = { ...plain.extraEnv, FDASH_BUILTIN_PLUGINS_DIR: "/app-wasm-plugins" };
-    expect(node).toEqual({ ...plain, extraEnv: env });
-    expect(host).toEqual({ ...plain, extraEnv: { ...env, FDASH_NODE: "/host" }, compiledPlugins: "/cache" });
-    expect(() => comparedCore("rust-wasm-node", "/app", "/fdash")).toThrow(
+    expect(wasm).toEqual({ ...plain, extraEnv: env });
+    expect(() => comparedCore("rust-wasm", "/app", "/fdash")).toThrow(
       /needs --wasm-plugins or --javascript-plugins/,
     );
-    expect(() => comparedCore("rust-wasm-host", "/app", "/fdash", { ...wasm, host: undefined })).toThrow(
-      /needs --wasm-host/,
-    );
-    expect(() => parseCommand(["--wasm-host", "/host"], "/repo")).toThrow(/belong to --matrix/);
+    expect(() => parseCommand(["--wasm-plugins", "/wasm"], "/repo")).toThrow(/belong to --matrix/);
   });
 
   it("are chosen on the command line, all of them by default", () => {
     const all = parseCommand(["--matrix"], "/repo");
-    expect(all.kind === "matrix" && all.options).toMatchObject({ cores: CORE_IDS, rounds: 4 });
-    const two = parseCommand(["--matrix", "--cores", "node,rust", "--rounds", "6"], "/repo");
-    expect(two.kind === "matrix" && two.options).toMatchObject({ cores: ["node", "rust"], rounds: 6 });
+    expect(all.kind === "matrix" && all.options).toMatchObject({ cores: CORE_IDS, rounds: 2 });
+    const two = parseCommand(["--matrix", "--cores", "rust,rust", "--rounds", "6"], "/repo");
+    expect(two.kind === "matrix" && two.options).toMatchObject({ cores: ["rust", "rust"], rounds: 6 });
     expect(() => parseCommand(["--matrix", "--command", "x"], "/repo")).toThrow(/--matrix chooses/);
     expect(() => parseCommand(["--rounds", "2"], "/repo")).toThrow(/belong to --matrix/);
   });
