@@ -1,8 +1,8 @@
 # Viewers as tabs: plan
 
-Plan, 2026-12-25, for ADR-0038 (tab kinds, a frame layer, detachable windows). Steps 1 to 5 are built. The work
-is on branch `feat/viewer-tabs` and is not part of release 0.9.0. File names are those of commit `2b3a9293`. The code
-was read, nothing was run. What could not be known from reading is marked **(unverified)**.
+Plan, 2026-12-25, for ADR-0038 (tab kinds, a frame layer, detachable windows). Steps 1 to 6 and
+8 to 10 are built and part of release 0.9.0 (owner, 2026-12-25); step 7 was measured and dropped, step 11 waits for the
+Electron spike. File names are those of commit `2b3a9293`. When the plan was written the code was read, nothing was run. What could not be known from reading is marked **(unverified)**.
 
 Sizes are guesses of changed lines with tests: S under 300, M 300 to 1,000, L 1,000 to 2,000.
 
