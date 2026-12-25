@@ -968,3 +968,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: Files dropped on a plugin's page are only named to it, whatever the pointer and Shift, and files from the computer are refused there. Reason: the page works on files of fdash through tasks, and a file from the computer has no path yet.
 - 2026-12-25: `openPath` and `invokeCommand` of a page answer `CONFLICT` when they need a new tab and the panel is full, and the user gets the usual message. Reason: a page must not go on as if the folder were shown; no new error code for it.
 - 2026-12-25: Viewers and plugin pages as tabs (ADR-0038) go into 0.9.0, and the brief describes them. Reason: the owner decided so after the reviews.
+- 2026-12-25: The brief describes the drives of the desktop app (ADR-0044) and the key and header changes of 2026-12-24, and its lines left from the Node core are corrected. Reason: the owner approved these changes to the brief.
