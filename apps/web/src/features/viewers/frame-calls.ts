@@ -8,14 +8,13 @@ import {
 import {
   type ClientResult,
   type CoreClient,
-  type CoreClientError,
   type FrameCallResult,
   type FrameCalls,
   type FrameTask,
   frameJob,
   frameRendition,
-  pageSettings,
 } from "@fdash-app/web-core";
+import { frameAnswer as answer } from "./frame-answer.ts";
 
 /**
  * Runs a plugin command on a file or on nothing, like the file menu does (the shell adds what it knows). As
@@ -31,6 +30,8 @@ export interface FrameShellCalls {
 }
 
 export interface FrameCallDeps {
+  /** The settings of the page's plugin (`pagePluginSettings`). */
+  readonly settings: Pick<FrameCalls, "settings" | "saveSettings">;
   readonly client: CoreClient;
   readonly pluginId: string;
   /** The file the page shows now, if it shows one: a command the page runs gets it as its selection. */
@@ -46,17 +47,6 @@ export interface FrameCallDeps {
 
 /** What a call without an answer of its own answers. */
 const DONE: FrameCallResult = { ok: true, value: null };
-
-/** A failure as the frame protocol says it: the core's code, or `IO_ERROR` when it was not reached. */
-function errorBody(error: CoreClientError): ErrorBody {
-  return error.kind === "api"
-    ? { code: error.code, message: error.message }
-    : { code: error.kind === "protocol" ? "PROTOCOL_ERROR" : "IO_ERROR", message: error.message };
-}
-
-function answer<T>(result: ClientResult<T>): FrameCallResult {
-  return result.ok ? { ok: true, value: result.value } : { ok: false, error: errorBody(result.error) };
-}
 
 /** The answer of a call that only says whether it was done. */
 const done = (result: ClientResult<unknown>): FrameCallResult => (result.ok ? DONE : answer(result));
@@ -133,13 +123,9 @@ export function frameCalls(deps: FrameCallDeps): FrameCalls {
           }),
         ),
     },
+    ...deps.settings,
     // The rendition's state, placeholder and source size from the batch hints route (ADR-0034); the
     // core checks the read access and signs the URL for the user.
-    // The plugins page's values: secrets never leave the core, so a page cannot get one.
-    settings: async () => {
-      const read = await client.getPluginSettings({ params: { id: pluginId } });
-      return read.ok ? { ok: true, value: pageSettings(read.value) } : answer(read);
-    },
     rendition: async (path, edge, facts) => {
       const item = { path, rendition: true, ...(facts === true ? { facts } : {}) };
       const hints = await client.fileHints({ body: { items: [item], edge } });

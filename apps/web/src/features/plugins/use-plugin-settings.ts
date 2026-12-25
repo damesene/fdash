@@ -3,14 +3,11 @@ import { type FormDraft, formAnswer, formDraft, formFields } from "@fdash-app/we
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useCallback, useMemo, useState } from "react";
-import { callValue } from "../core-call.ts";
 import { useCoreClient } from "../core-client-context.tsx";
 import { errorText } from "../errors/error-text.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 import { problemTexts, refusedFields } from "./form-items.ts";
-
-/** The settings of a plugin as the core answers them, once something has read them. */
-export const pluginSettingsKey = (pluginId: string) => ["plugins", pluginId, "settings"] as const;
+import { pluginSettingsKey, pluginSettingsQuery } from "./plugin-settings-query.ts";
 
 /**
  * A plugin's settings page (brief 8.8, M5-3): the settings as the core answers them (secrets only
@@ -21,10 +18,7 @@ export const pluginSettingsKey = (pluginId: string) => ["plugins", pluginId, "se
 export function usePluginSettings(plugin: PluginDto, t: TFunction, notify: PostMessage, onSaved: () => void) {
   const client = useCoreClient();
   const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: pluginSettingsKey(plugin.id),
-    queryFn: () => callValue(client.getPluginSettings({ params: { id: plugin.id } })),
-  });
+  const query = useQuery(pluginSettingsQuery(client, plugin.id));
   const loaded = query.data;
   const initial = useMemo(() => (loaded === undefined ? {} : startDraft(loaded)), [loaded]);
   const [edits, setEdits] = useState<FormDraft>({});

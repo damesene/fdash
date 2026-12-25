@@ -25,6 +25,9 @@ const UNSIZED = {
 /** A desktop viewer's frame: its longer edge 1920 at ratio 1. */
 const DESKTOP = { width: 1920, height: 1080, devicePixelRatio: 1 };
 
+/** Where the page is, as it stays in most tests. */
+const HERE = { device: "computer", shown: true } as const;
+
 function setup(
   readsFiles = true,
   slot: "viewer" | "tab" = "viewer",
@@ -51,7 +54,8 @@ function setup(
     openPath: answer("openPath", null),
     showMessage: answer("showMessage", null),
     showing: answer("showing", null),
-    settings: answer("settings", { smallScreenSize: "auto" }),
+    settings: answer("settings", { size: "auto" }),
+    saveSettings: answer("saveSettings", { size: "small" }),
     saveState: answer("saveState", null),
     startTask: answer("startTask", { jobId: "job-1" }),
     cancelTask: answer("cancelTask", null),
@@ -84,6 +88,7 @@ function setup(
       theme: { "--fd-bg": "#fff" },
       locale: "en",
       appKeys: ["Escape", "F3"],
+      ...HERE,
       file: { path: PATH, displayName: "a.txt", size: 5 },
     },
     readsFiles,
@@ -127,11 +132,13 @@ describe("FrameHost", () => {
         theme: { "--fd-bg": "#fff" },
         locale: "en",
         appKeys: ["Escape", "F3"],
+        ...HERE,
         file: { path: PATH, displayName: "a.txt", size: 5 },
         capabilities: [
           "frame.viewer.showing",
           "frame.renditions",
           "frame.settings",
+          "frame.settings.set",
           "frame.state",
           "frame.tasks",
           "frame.kv",
@@ -269,7 +276,7 @@ describe("FrameHost", () => {
     page.host.receive(ask(1));
     await page.settle();
     expect(page.called).toEqual([]);
-    expect(page.posted).toEqual([{ type: "rpc.result", id: 1, result: { smallScreenSize: "auto" } }]);
+    expect(page.posted).toEqual([{ type: "rpc.result", id: 1, result: { size: "auto" } }]);
     // A later call reads them again; a page without the prefetch asks when it calls.
     page.host.receive(ask(2));
     await page.settle();
@@ -363,15 +370,15 @@ describe("FrameHost", () => {
   it("tells an open page the whole context when a part of it changed, and takes the new keys", async () => {
     const { host, posted, keys, ready, settle } = setup(true, "viewer", undefined, RENDITION, true);
     ready();
-    const context = { locale: "cs", appKeys: ["F4"] };
+    const context = { locale: "cs", appKeys: ["F4"], ...HERE };
     // The app does not know the settings: they are read, so the page still hears all of it.
     host.contextChanged(context);
     await settle();
-    host.contextChanged({ ...context, settings: { smallScreenSize: "large" } });
-    const told = { type: "context.changed", locale: "cs", appKeys: ["F4"] };
+    host.contextChanged({ ...context, settings: { size: "large" } });
+    const told = { type: "context.changed", locale: "cs", appKeys: ["F4"], ...HERE };
     expect(posted).toEqual([
-      { ...told, settings: { smallScreenSize: "auto" } },
-      { ...told, settings: { smallScreenSize: "large" } },
+      { ...told, settings: { size: "auto" } },
+      { ...told, settings: { size: "large" } },
     ]);
     for (const code of ["F3", "F4"]) {
       host.receive({ type: "key", token: TOKEN, code, ctrl: false, alt: false, shift: false, meta: false });
@@ -382,22 +389,60 @@ describe("FrameHost", () => {
   it("tells only the newest context, and no settings to a page that does not use them", async () => {
     const using = setup(true, "viewer", undefined, RENDITION, true);
     using.ready();
-    using.host.contextChanged({ locale: "cs", appKeys: ["F4"] });
-    using.host.contextChanged({ locale: "de", appKeys: ["F4"], settings: { smallScreenSize: "large" } });
+    using.host.contextChanged({ locale: "cs", appKeys: ["F4"], ...HERE });
+    using.host.contextChanged({ locale: "de", appKeys: ["F4"], ...HERE, settings: { size: "large" } });
     await using.settle();
     expect(using.posted).toEqual([
-      { type: "context.changed", locale: "de", appKeys: ["F4"], settings: { smallScreenSize: "large" } },
+      { type: "context.changed", locale: "de", appKeys: ["F4"], ...HERE, settings: { size: "large" } },
     ]);
     const other = setup();
     other.ready();
-    other.host.contextChanged({ locale: "cs", appKeys: ["F4"], settings: { smallScreenSize: "large" } });
+    other.host.contextChanged({ locale: "cs", appKeys: ["F4"], ...HERE, settings: { size: "large" } });
     await other.settle();
-    expect(other.posted).toEqual([{ type: "context.changed", locale: "cs", appKeys: ["F4"] }]);
+    expect(other.posted).toEqual([{ type: "context.changed", locale: "cs", appKeys: ["F4"], ...HERE }]);
+  });
+
+  it("tells the page its device and whether it is shown, at the start and when that changes", () => {
+    const { host, posted } = setup();
+    host.receive({ type: "ready", protocolVersion: 2 });
+    expect(posted.splice(0)[0]).toMatchObject({ type: "init", ...HERE });
+    const context = { locale: "en", appKeys: ["Escape", "F3"], device: "phone", shown: false } as const;
+    host.contextChanged(context);
+    // The page knows this already.
+    host.contextChanged({ ...context });
+    expect(posted).toEqual([{ type: "context.changed", ...context }]);
+  });
+
+  it("saves settings for the page and answers all of them, which it is not told again", async () => {
+    const page = setup(true, "viewer", undefined, RENDITION, true);
+    page.ready();
+    const params = { values: { size: "small" } };
+    page.host.receive({ type: "rpc.call", token: TOKEN, id: 1, method: "settings.set", params });
+    await page.settle();
+    expect(page.called).toEqual(["saveSettings"]);
+    expect(page.posted.splice(0)).toEqual([{ type: "rpc.result", id: 1, result: { size: "small" } }]);
+    const context = { locale: "en", appKeys: ["Escape", "F3"], ...HERE };
+    page.host.contextChanged({ ...context, settings: { size: "small" } });
+    await page.settle();
+    expect(page.posted).toEqual([]);
+    page.host.contextChanged({ ...context, settings: { size: "large" } });
+    await page.settle();
+    expect(page.posted).toMatchObject([{ type: "context.changed", settings: { size: "large" } }]);
+  });
+
+  it("answers a page's first question with the settings that came while it loaded", async () => {
+    const page = setup(true, "viewer", undefined, RENDITION, true);
+    page.host.contextChanged({ locale: "en", appKeys: [], ...HERE, settings: { size: "large" } });
+    page.ready();
+    page.host.receive({ type: "rpc.call", token: TOKEN, id: 1, method: "settings.get", params: {} });
+    await page.settle();
+    expect(page.called).toEqual([]);
+    expect(page.posted).toEqual([{ type: "rpc.result", id: 1, result: { size: "large" } }]);
   });
 
   it("starts a page with what changed while it loaded", () => {
     const { host, posted } = setup();
-    host.contextChanged({ locale: "cs", appKeys: ["F4"] });
+    host.contextChanged({ locale: "cs", appKeys: ["F4"], ...HERE });
     expect(posted).toEqual([]);
     host.receive({ type: "ready", protocolVersion: 2 });
     expect(posted[0]).toMatchObject({ type: "init", locale: "cs", appKeys: ["F4"] });
