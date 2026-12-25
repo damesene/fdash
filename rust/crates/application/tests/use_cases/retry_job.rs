@@ -363,13 +363,21 @@ fn refuses_a_plugin_plan_whose_plugin_no_longer_offers_the_operation() {
 }
 
 #[test]
-fn a_retry_is_for_the_disk_of_the_failed_job() {
-    let mut failed = failed(vec![copy_a()], ConflictPolicy::Ask);
+fn a_retry_waits_for_the_disk_of_the_failed_job() {
+    let path = test_path(A);
+    let mut failed = failed(vec![Operation::Delete { path }], ConflictPolicy::Ask);
     failed.job.disks = vec![(RootId::parse("media").unwrap(), 1)];
-    failed
-        .test
-        .run(failed.test.core.jobs.save(&failed.job))
-        .unwrap();
-    failed.test.roots.put_disk("media", 2);
+    let test = &failed.test;
+    test.run(test.core.jobs.save(&failed.job)).unwrap();
+    // The other disk has no such file, so the delete looks done there.
+    test.roots.put_disk("media", 2);
+    failed.remove(A);
+    let refused = failed.retry().unwrap_err();
+    assert_eq!(refused.code, DomainErrorCode::IoError);
+    let reason = refused.details.as_ref().unwrap().get("reason");
+    assert_eq!(reason, Some(&Json::from("otherDisk")));
+    assert_eq!(failed.retried_as(), None);
+    test.roots.put_disk("media", 1);
+    failed.media.seed_file("/docs/a.txt", "a");
     assert_eq!(failed.retry().unwrap().disks, failed.job.disks);
 }
