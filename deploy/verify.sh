@@ -67,7 +67,7 @@ for file in "$WORK/compose.yml" "$WORK/Caddyfile" "$WORK/authelia/configuration.
 done
 sed -i \
   -e "s#^name: fdash#name: $PREFIX#" \
-  -e "s#image: damson/fdash:0.9#image: $IMAGE#" \
+  -e "s#image: damson/fdash:0.10#image: $IMAGE#" \
   -e "s#- \"80:80\"#- \"127.0.0.1:$PORT:443\"#" \
   -e "/- \"443:443\"/d" \
   -e "/- \"443:443\/udp\"/d" \
@@ -78,7 +78,7 @@ sed -i \
   "$WORK/compose.yml"
 # The example must name the published image, and the test must run the one it built.
 grep -q "image: $IMAGE\$" "$WORK/compose.yml" || {
-  echo "verify: deploy/compose.yml does not name damson/fdash:0.9, so the built image would not be tested" >&2
+  echo "verify: deploy/compose.yml does not name damson/fdash:0.10, so the built image would not be tested" >&2
   exit 1
 }
 # Certificates from Caddy's own local authority: the test domain is not public.

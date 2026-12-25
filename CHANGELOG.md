@@ -7,6 +7,8 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ## Unreleased
 
+## 0.10.0 - 2026-12-25
+
 ### Added
 
 - Install plugins inside fdash: "Available" on the plugins page lists the plugins of the fdash plugin repository. Search it, install a plugin or choose another version. Pre-releases show on demand, and a version that does not fit says why.

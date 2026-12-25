@@ -7,6 +7,8 @@ features and may break things, which "Breaking changes" then names first; a new 
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-25
+
 ### Added
 
 - Install and update plugins from the fdash plugin repository inside the app: "Available" and "Check for updates" on the plugins page. The app asks the repository only then.
