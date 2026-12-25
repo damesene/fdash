@@ -53,3 +53,18 @@ test("after a reload the page has its state, or is told that its files are not k
   await board.expectOpen();
   await board.expectStarted("unknown", 1);
 });
+
+test("files dragged from the list are handed to the page and stay where they are", async ({ page }) => {
+  const app = new FdashApp(page);
+  const board = new BoardPage(page);
+  await openBoard(app, board);
+  await app.left.click("latin1.txt");
+  const drag = await app.left.startDrag("latin1.txt");
+  await drag.over(board.page);
+  await drag.expectImage("Hand 1 item to the page");
+  await drag.drop();
+  await board.expectFiles(["app.log", "hello.txt", "latin1.txt"]);
+  // Nothing was copied or moved, and the page was not loaded again.
+  await board.expectStarted(2, 0);
+  await expect(app.left.row("latin1.txt")).toBeVisible();
+});

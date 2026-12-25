@@ -2,6 +2,7 @@ import { focusIsFree, Icon, IconButton, type IconName, StatusMessage, ViewerFram
 import type { TabState } from "@fdash-app/web-core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useDropState } from "../features/drag/drop-zones.ts";
 import { useFrameDesk, useFrameStatus } from "../features/frames/frame-desk-context.ts";
 import { FrameSlot } from "../features/frames/frame-slot.tsx";
 import { useViewersView } from "../features/viewers/viewers-context.ts";
@@ -33,6 +34,8 @@ export interface PageViewProps extends PageViewPlace {
   /** Why there is no page to show, as its plugin is gone; `undefined` when there is one. */
   readonly missing: string | undefined;
   readonly icon: IconName;
+  /** Files dragged from a list can be dropped on the page. */
+  readonly takesFiles?: boolean;
 }
 
 /**
@@ -40,7 +43,7 @@ export interface PageViewProps extends PageViewPlace {
  * frame layer draws there. When the plugin is gone it says so and can still be closed.
  */
 export function PageView(props: PageViewProps) {
-  const { tab, form, active, focusToken, onFocus, name, close, tools, icon } = props;
+  const { tab, form, active, focusToken, onFocus, name, close, tools, icon, takesFiles = false } = props;
   const { t } = useTranslation();
   const { run, isEnabled } = useViewersView();
   const { failed, retry } = useFrameStatus(tab.id);
@@ -54,6 +57,20 @@ export function PageView(props: PageViewProps) {
     closeButton.current?.focus();
   }, []);
   const missing = props.missing !== undefined;
+
+  const { zones, highlight } = useDropState();
+  const showsPage = !missing;
+  useEffect(() => {
+    const element = pagePlace.current;
+    if (!takesFiles || !showsPage || element === null) return undefined;
+    zones.page(tab.id, { element, give: (items) => desk.giveFiles(tab.id, items) });
+    return () => zones.page(tab.id, null);
+  }, [zones, desk, tab.id, takesFiles, showsPage]);
+  const dropOver = highlight?.kind === "page" && highlight.tabId === tab.id;
+  useEffect(() => {
+    desk.setDropOver(tab.id, dropOver);
+    return () => desk.setDropOver(tab.id, false);
+  }, [desk, tab.id, dropOver]);
 
   const lastToken = useRef<number | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new token asks for the focus; `active` only counts then.

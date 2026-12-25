@@ -19,6 +19,7 @@ import type { FrameCallResult, FrameCalls } from "./frame-calls.ts";
 import { Prefetched } from "./frame-prefetch.ts";
 
 type Init = Extract<HostToFrame, { type: "init" }>;
+type FrameFiles = readonly NonNullable<Init["files"]>[number][];
 
 /** The page's start: what `init` tells it. */
 export interface FrameStart {
@@ -30,7 +31,7 @@ export interface FrameStart {
   readonly appKeys: readonly string[];
   readonly file?: Init["file"];
   /** Slot `tab`: what was marked when the page was opened; absent when that is not known any more. */
-  readonly files?: readonly NonNullable<Init["files"]>[number][];
+  readonly files?: FrameFiles;
   /** What the viewer saved for `file`, or the page of a tab for its tab, before (`state.save`). */
   readonly state?: ViewState;
   /** The page is in a window of its own. */
@@ -115,6 +116,8 @@ export class FrameHost {
   #settings: Promise<FrameCallResult> | undefined;
   /** Counts the changes of the context: only the newest is told. */
   #change = 0;
+  /** Dropped on the page before it said `ready`: told right after `init`. */
+  #dropped: FrameFiles = [];
   /** The language and keys as the page knows them, or will from `init`. */
   #context: Pick<FrameStart, "locale" | "appKeys">;
 
@@ -187,6 +190,7 @@ export class FrameHost {
           ...(rendition === undefined ? {} : { rendition }),
           capabilities: Object.values(FRAME_CALL_CAPABILITIES),
         });
+        this.filesDropped(this.#dropped);
         return;
       }
       case "rpc.call":
@@ -277,6 +281,12 @@ export class FrameHost {
       appKeys: [...appKeys],
       ...(known === undefined ? {} : { settings: known }),
     });
+  }
+
+  /** Files and folders were dropped on the page (capability `frame.drop`). */
+  filesDropped(files: FrameFiles): void {
+    if (!this.#started) this.#dropped = [...this.#dropped, ...files];
+    else if (!this.#closed && files.length > 0) this.#deps.post({ type: "files.dropped", files: [...files] });
   }
 
   /** Tells the page it has the focus now. */

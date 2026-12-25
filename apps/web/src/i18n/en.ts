@@ -275,6 +275,8 @@ export const EN = {
     copy_other: "Copy {{count}} items",
     move_one: "Move {{count}} item",
     move_other: "Move {{count}} items",
+    hand_one: "Hand {{count}} item to the page",
+    hand_other: "Hand {{count}} items to the page",
     refused: "Cannot drop here",
     failed: "Cannot drop there: {{message}}",
     menuTitle_one: "Copy or move {{count}} item",

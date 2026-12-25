@@ -648,4 +648,23 @@ describe("FrameHost", () => {
       calls.map((_, id) => ({ type: "rpc.error", id, error: { code: "UNSUPPORTED" } })),
     );
   });
+
+  it("tells the page about dropped files, those that came before it was ready right after init", () => {
+    const { host, posted } = setup(true, "tab");
+    const [a, b] = ["a.txt", "b.txt"].map((displayName) => ({ path: PATH, displayName }));
+    if (a === undefined || b === undefined) throw new Error("No files");
+    host.filesDropped([a]);
+    expect(posted).toEqual([]);
+    host.receive({ type: "ready", protocolVersion: 2 });
+    host.filesDropped([b]);
+    host.filesDropped([]);
+    expect(posted.slice(1)).toEqual([
+      { type: "files.dropped", files: [a] },
+      { type: "files.dropped", files: [b] },
+    ]);
+    // A second page in the frame hears nothing.
+    host.receive({ type: "ready", protocolVersion: 2 });
+    host.filesDropped([a]);
+    expect(posted).toHaveLength(3);
+  });
 });

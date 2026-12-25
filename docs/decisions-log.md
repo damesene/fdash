@@ -965,3 +965,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: A page in a tab gets no file calls and no window of its own (`UNSUPPORTED`). Reason: reading belongs to a task, which can be watched and cancelled, and a detached window has no plans or jobs. Both can be added later.
 - 2026-12-25: A copy of a page's tab starts without the page's state. Reason: the state may name work that only one page may write to.
 - 2026-12-25: `sidePanels` is removed from the manifest. Reason: nothing ever showed one, and the SDK is not public yet.
+- 2026-12-25: Files dropped on a plugin's page are only named to it, whatever the pointer and Shift, and files from the computer are refused there. Reason: the page works on files of fdash through tasks, and a file from the computer has no path yet.

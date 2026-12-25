@@ -12,7 +12,7 @@ import { type EntryNameDto, type PanelIndex, sameName } from "../workspace/works
 
 /**
  * What is under the pointer during a drag: a tab (its folder), a panel's list outside its rows
- * (the folder it shows), or the row `name` of a panel's list (a folder row or the parent row: that
+ * (the folder it shows), the page of a plugin's own that takes files, or the row `name` of a panel's list (a folder row or the parent row: that
  * folder; another row: the panel's folder). `dropVerdict` decides what a drop there does.
  *
  * A row is named, not counted: a listing that refreshes during the hover moves rows, and the drop
@@ -22,6 +22,7 @@ import { type EntryNameDto, type PanelIndex, sameName } from "../workspace/works
 export type DropTarget =
   | { readonly kind: "tab"; readonly tabId: string }
   | { readonly kind: "panel"; readonly panel: PanelIndex }
+  | { readonly kind: "page"; readonly tabId: string }
   | {
       readonly kind: "row";
       readonly panel: PanelIndex;

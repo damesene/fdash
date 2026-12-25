@@ -304,6 +304,7 @@ never reused.
 | `frame.settings`       | `page.settings()` in a page                 |
 | `frame.state`          | `page.saveState(state)` in a page           |
 | `frame.tab`            | `contributes.pages`: pages in tabs          |
+| `frame.drop`           | `page.onFilesDropped` in a page in a tab    |
 
 ### Renditions
 
@@ -746,6 +747,18 @@ So save a state as soon as the page has taken its files over, with what it needs
 id, not a list of thousands of files: the limits of `saveState` are those of a viewer). In the last case say
 that the files have to be chosen again. A copy of the tab gets the files the original still has but never its state,
 because two pages would write to the same work; so a copy made after a state was saved is in the last case too.
+
+Files can be added while the page is open: list `frame.drop` in `capabilities.uses` and listen. The user drags
+files or folders from a list onto the page, which gets a dashed outline, and the page is told which ones:
+
+```ts
+page.onFilesDropped((files) => add(files)); // [{ path, displayName }]
+```
+
+Nothing is copied or moved. fdash adds them to `page.files` for a page that is loaded again before it saved a state;
+after that the page saves them itself. The same file may be dropped twice. Files dragged in from the computer are
+refused: they have no place in fdash yet, so upload them first. On a phone a page hides the list, so give it its
+files with the command.
 
 What a page in a tab cannot do:
 

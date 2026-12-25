@@ -14,8 +14,7 @@ import {
   type DropTarget,
   dragImageMode,
   dragPayload,
-  dropOutcome,
-  dropVerdict,
+  dropAt,
   type EntryNameDto,
   folderData,
   type PanelIndex,
@@ -95,7 +94,7 @@ interface Over {
  * drop point unless "Drop on touch" says always. A finger resting on another tab switches to it
  * (`useSpringLoad`) and near a list's edge scrolls it (`useEdgeScroll`). Files dragged in from the
  * computer are uploaded (`useFileDrop`). Every decision is web-core's (`dragPayload`,
- * `dropVerdict`, `dropOutcome`, `springLoad`); this layer only reports the pointer and follows.
+ * `dropAt`, `springLoad`); this layer only reports the pointer and follows.
  */
 export function DragLayer(props: DragLayerProps) {
   const { t } = useTranslation();
@@ -171,8 +170,7 @@ export function DragLayer(props: DragLayerProps) {
     if (now.dragged === null || now.over === null || now.over.target === null) return null;
     const items = { from: now.dragged.from, paths: now.dragged.items.map((item) => item.path) };
     const gesture = { pointer: now.dragged.pointer, shift: now.shift };
-    const verdict = dropVerdict(context, now.over.target, items, gesture);
-    return dropOutcome(verdict, now.dragged.pointer, latest.current.touchDrop);
+    return dropAt(context, now.over.target, items, gesture, latest.current.touchDrop);
   };
   const outcome = outcomeOf({ dragged, over, shift });
   // dnd-kit may call a handler before the render that follows a state change: handlers read these.
@@ -247,6 +245,8 @@ export function DragLayer(props: DragLayerProps) {
     const { items, selectionOf } = current;
     if (result.kind === "transfer") {
       latest.current.onTransfer({ items, targetDir: result.targetDir, mode: result.mode, selectionOf });
+    } else if (result.kind === "hand") {
+      zones.give(result.tabId, items);
     } else if (result.kind === "ask") {
       const { targetDir, canMove, preferred } = result;
       const question = { items, targetDir, canMove, preferred, selectionOf, x: point.x, y: point.y };

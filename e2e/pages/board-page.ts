@@ -13,7 +13,7 @@ export class BoardPage {
   }
 
   get #content(): FrameLocator {
-    return this.#page.getByTestId("viewer-page").filter({ visible: true }).contentFrame();
+    return this.page.contentFrame();
   }
 
   async expectOpen(): Promise<void> {
@@ -30,6 +30,11 @@ export class BoardPage {
     await expect(this.#content.getByRole("list", { name: "Files" }).getByRole("listitem")).toHaveText([
       ...names,
     ]);
+  }
+
+  /** The page, for a drag that ends on it. */
+  get page(): Locator {
+    return this.#page.getByTestId("viewer-page").filter({ visible: true });
   }
 
   /** What `init` said: `files` is their number, or "unknown" when fdash does not have them any more. */
@@ -52,7 +57,7 @@ export class BoardPage {
   }
 
   async expectFocused(): Promise<void> {
-    await expect(this.#page.getByTestId("viewer-page").filter({ visible: true })).toBeFocused();
+    await expect(this.page).toBeFocused();
   }
 
   async press(key: string): Promise<void> {

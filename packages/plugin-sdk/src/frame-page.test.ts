@@ -267,6 +267,21 @@ describe("connect", () => {
     expect(seen).toEqual(["b.txt", "focus"]);
   });
 
+  it("tells listeners about dropped files; what came before the first one waits for it", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent({ ...INIT, slot: "tab", file: undefined, files: [] });
+    const connected = await connecting;
+    const drop = (displayName: string) =>
+      page.fromParent({ type: "files.dropped", files: [{ path: PATH, displayName }] });
+    drop("a.txt");
+    drop("b.txt");
+    const seen: string[][] = [];
+    connected.onFilesDropped((files) => seen.push(files.map((file) => file.displayName)));
+    drop("c.txt");
+    expect(seen).toEqual([["a.txt", "b.txt"], ["c.txt"]]);
+  });
+
   it("reports the file a viewer shows only to an fdash offering it, as a validated call", async () => {
     const older = fakeWindow();
     const connectingOlder = connect(older.view);

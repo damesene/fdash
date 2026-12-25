@@ -131,6 +131,13 @@ export interface FramePage {
   /** Called when fdash shows another file in this page. */
   onFile(listener: (file: FrameFile) => void): void;
   /**
+   * A page in a tab of its own (capability `frame.drop`, listed in the manifest's `capabilities.uses`): called
+   * with the files and folders the user dragged from a list and dropped on the page. They come on top of
+   * {@link files}, and one may come twice. What is dropped before the page listens waits for the first
+   * listener. An fdash that does not offer it never calls it.
+   */
+  onFilesDropped(listener: (files: readonly FrameFile[]) => void): void;
+  /**
    * Called with the whole context when a part of it changes while the page is open: the language, the
    * plugin's settings or the keys fdash owns, which the SDK follows by itself. So it may be called
    * with values the page has already. An fdash before SDK 0.6 never calls it.
@@ -162,6 +169,9 @@ export function connect(view: FrameWindow): Promise<FramePage> {
     (view.parent as { postMessage(message: unknown, target: string): void }).postMessage(message, "*");
   const pending = new Map<number, Pending>();
   const fileListeners: ((file: FrameFile) => void)[] = [];
+  const dropListeners: ((files: readonly FrameFile[]) => void)[] = [];
+  /** Dropped before the page listens. */
+  let dropped: readonly FrameFile[] = [];
   const contextListeners: ((context: FrameContext) => void)[] = [];
   const focusListeners: (() => void)[] = [];
   let saver: StateSaver | undefined;
@@ -205,6 +215,10 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         case "file.show":
           shows?.(message.file.path);
           for (const listener of fileListeners) listener(message.file);
+          return;
+        case "files.dropped":
+          if (dropListeners.length === 0) dropped = [...dropped, ...message.files];
+          for (const listener of dropListeners) listener(message.files);
           return;
         case "focus.enter":
           for (const listener of focusListeners) listener();
@@ -354,6 +368,12 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         states.save(typeof checked === "function" ? checked : () => checked);
       },
       onFile: (listener) => fileListeners.push(listener),
+      onFilesDropped: (listener) => {
+        dropListeners.push(listener);
+        const waiting = dropped;
+        dropped = [];
+        if (waiting.length > 0) listener(waiting);
+      },
       onContext: (listener) => contextListeners.push(listener),
       onFocus: (listener) => focusListeners.push(listener),
       giveBackFocus: () => post({ type: "focus.leave", token: pageToken }),

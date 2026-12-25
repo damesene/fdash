@@ -1,7 +1,8 @@
 import type { VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
-import { dragImageMode, dropChoices, dropOutcome, type TouchDropPreference } from "./drop-outcome.ts";
-import type { DropVerdict } from "./drop-verdict.ts";
+import { createWorkspace } from "../workspace/workspace-state.ts";
+import { dragImageMode, dropAt, dropChoices, dropOutcome, type TouchDropPreference } from "./drop-outcome.ts";
+import { type DropVerdict, uploadDropVerdict } from "./drop-verdict.ts";
 
 const dst: VfsPathDto = { rootId: "work", segments: ["dst"] };
 const highlight = { kind: "panel", panel: 1 } as const;
@@ -15,6 +16,29 @@ const allowed = (mode: "copy" | "move", canMove: boolean): DropVerdict => ({
 const touch = (setting: TouchDropPreference["setting"], last: TouchDropPreference["last"] = "copy") => ({
   setting,
   last,
+});
+
+describe("a drop on a plugin's page", () => {
+  const page = { kind: "page", tabId: "p1" } as const;
+  const context = {
+    workspace: createWorkspace({ panels: ["l", "r"], tabs: ["a", "b"] }),
+    rowsOf: () => undefined,
+    isWritable: () => false,
+  };
+
+  it("hands it the items, whatever the pointer, Shift or the folder they come from", () => {
+    const items = { from: dst, paths: [dst] };
+    for (const pointer of ["mouse", "touch"] as const)
+      for (const shift of [false, true]) {
+        const outcome = dropAt(context, page, items, { pointer, shift }, touch("move"));
+        expect(outcome).toEqual({ kind: "hand", tabId: "p1", highlight: page });
+        expect(dragImageMode(outcome)).toBe("hand");
+      }
+  });
+
+  it("takes no files from the computer, which have no place in fdash", () => {
+    expect(uploadDropVerdict(context, page)).toEqual({ allowed: false, reason: "noFolder" });
+  });
 });
 
 describe("dropOutcome", () => {

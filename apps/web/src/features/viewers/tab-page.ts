@@ -1,6 +1,8 @@
 import {
   findTab,
   followShownFile,
+  handFiles,
+  type PageFile,
   pageData,
   type Row,
   savePageState,
@@ -23,6 +25,8 @@ export interface TabPage {
   readonly name: string;
   readonly start: Omit<FrameHostOptions["start"], "pluginId" | "detached">;
   readonly calls: Pick<FrameCallDeps, "file" | "showing" | "saveState">;
+  /** Files were dropped on it. */
+  readonly onFiles: (files: readonly PageFile[]) => void;
   /** The command that makes way for a folder the page opens; none for a page that stays. */
   readonly makeWay: string | undefined;
 }
@@ -66,6 +70,8 @@ function viewerPage(
         if (path !== undefined) saveViewState(context(), tab.id, { viewerId, path, state });
       },
     },
+    // A viewer shows one file and is no place to drop others.
+    onFiles: () => undefined,
     makeWay: "viewer.close",
   };
 }
@@ -90,6 +96,7 @@ function ownPage(tab: TabState, { store, pageOf }: TabPageDeps): TabPage | undef
       saveState: (_path, state) =>
         savePageState({ workspace: store.getState(), dispatch: store.dispatch }, tab.id, data.pageId, state),
     },
+    onFiles: (files) => handFiles({ workspace: store.getState(), dispatch: store.dispatch }, tab.id, files),
     makeWay: undefined,
   };
 }

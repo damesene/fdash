@@ -4,6 +4,7 @@ import {
   type FrameContext,
   FrameHost,
   type FrameStart,
+  type PageFile,
   type Platform,
 } from "@fdash-app/web-core";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -113,5 +114,9 @@ export function useFrameHost(options: FrameHostOptions) {
 
   /** Tells the page it has the focus now (the frame element got it, m6-accessibility item 14). */
   const focusEntered = useCallback(() => host.current?.host.focusEntered(), []);
-  return { frameRef: setFrame, failed, started, focusEntered };
+  const filesDropped = useCallback(
+    (files: readonly PageFile[]) => host.current?.host.filesDropped(files),
+    [],
+  );
+  return { frameRef: setFrame, failed, started, focusEntered, filesDropped };
 }
