@@ -219,3 +219,7 @@ amendment holds.
     iframes, which cannot become views without a reload, and a view lies above everything the window's page draws.
     Detaching is first built with a reload and the restored view state. A spike on Windows and the owner decide about
     live moves after that; the owner's requirement of a move without a reload stands until then.
+11. **There is no warm page.** Measured with a prototype, it shows a pdf or an image 5 to 6 ms earlier and a text 6 to 8 ms
+    later (step 7 of the plan has the numbers), which is not worth the setting and the states it adds. Point 1 and what
+    section 3 says of warm pages stay as the design, should slow devices show a need. The owner had asked for the setting
+    (2026-12-22), so they are told of the numbers.

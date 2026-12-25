@@ -15,8 +15,7 @@ Sizes are guesses of changed lines with tests: S under 300, M 300 to 1,000, L 1,
 - A viewer gets half the window in the dual layout, where it has the whole window today. So its header has a
   **Full window** button, and the device remembers the choice.
 - The one hard rule of the frames: an iframe is never moved in the document. One layer holds all of them.
-- The warm page is a **fresh, empty copy of the page**, not the old page with a new file. This needs no change in any
-  plugin and nothing of the last file is left in it.
+- There is no warm page of a closed viewer: measured in step 7, it gains at most 6 ms.
 - The biggest open risk is in the last step: moving a live page between Electron windows needs `WebContentsView`s
   instead of iframes, and a view lies above everything the app draws (section 5.1).
 
@@ -438,7 +437,30 @@ position in each viewer. The SDK gets a minor version.
   one **(not tried)**.
 - At most the last 300 ms before a reload are lost, as a page that goes can no longer reach fdash.
 
-### Step 7: the warm page (M)
+### Step 7: the warm page (M): measured and dropped
+
+**Result (2026-12-25).** The step was to be built only if a warm page shows the pdf viewer, or two of the three viewers,
+100 ms or more earlier in the median. It does not, so it is not built, and there is no setting for it.
+
+Measured with a rough prototype of what is described below, thrown away afterwards: from the key press to the first
+frame with the content (of an image the picture, not its placeholder), in headless Chromium against a local server on
+the development computer (Windows, 16 threads), which did nothing else. Each number is the median of 20 openings of one
+file, the first opening of the page left out, in two runs.
+
+| Viewer | Page loaded each time | Warm page    | Gain      | First opening of all |
+| ------ | --------------------- | ------------ | --------- | -------------------- |
+| text   | 29 and 28 ms          | 35 and 36 ms | -6, -8 ms | 61 to 73 ms          |
+| image  | 40 and 40 ms          | 34 and 35 ms | 6, 5 ms   | 76 to 94 ms          |
+| pdf    | 91 and 91 ms          | 85 and 85 ms | 6, 6 ms   | 128 to 141 ms        |
+
+- A page takes less than 100 ms in all, so no way of loading it could gain 100 ms. What pdf still takes with a warm page
+  is reading and drawing the document.
+- **Memory.** After the last viewer closed, the renderer had grown by 2 to 4 MB more with a hidden warm page of text, by 2
+  to 3 MB more of pdf, and by no more of image (private memory, after a garbage collection, one sample per run). Most of
+  what a viewer took stays with the renderer either way (pdf: 70 MB before, about 165 MB after).
+- **Not measured:** a phone, a slow computer or a remote server, where the gain may be larger.
+
+What would have been built:
 
 **Goal.** Opening the next file with the same viewer shows no page load.
 
@@ -585,7 +607,7 @@ Shown frames always live. Hidden ones up to a limit, the longest unused goes fir
 What is lost beyond the limit: before step 6 the position; after it only what the page does not save, such as selected
 text. The tab always stays. A setting is not offered; the number is a detail the user cannot judge.
 
-### 3.10 The warm page's default (for the owner)
+### 3.10 The warm page's default (settled: step 7 is dropped, there is no setting)
 
 - Off: no cost, every open loads the page.
 - On: the next open is faster; one hidden page per viewer used, for the time set.
@@ -746,4 +768,5 @@ between staying at (b), (c) and (a). My expectation is that (c) gives the most f
   16 KiB) and gets it back when it is loaded again." The last sentence only with step 6.
 - **11.4**, F3: "View: the default viewer (viewer plugins, 8.6), in a tab. In a viewer: back to the tab it came from, the
   viewer stays open". Escape: "In a viewer: close it, back to the tab it came from".
-- **16**, backlog: take out what is done.
+- **16**, backlog: take out what is done. The viewer page kept ready after it closes, with its setting "Keep closed
+  viewers ready", is taken out as not worth it (step 7), if the owner agrees: the wish was theirs (2026-12-22).
