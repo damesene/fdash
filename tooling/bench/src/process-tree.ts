@@ -41,6 +41,7 @@ export function classifyRole(isRoot: boolean, commandLine: readonly string[], pa
   if (commandLine.length === 0) return "starting-or-exiting";
   const text = commandLine.join(" ");
   if (/(^|[\s"])--fdash-job=/.test(text)) return "worker";
+  if (/(^|[\s"])--fdash-compile-plugin(["\s]|$)/.test(text)) return "plugin-compiler";
   if (/plugin-host[/\\](dist|src)[/\\]main\./.test(text) || /(^|[\s"])--fdash-plugin=/.test(text)) {
     return parentRole === "worker" ? "plugin-sandbox" : "plugin-host";
   }

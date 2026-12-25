@@ -21,7 +21,7 @@ export function memoryOf(snapshot: TreeSnapshot): MemorySnapshot {
   return total;
 }
 
-const PLUGIN_ROLES: ReadonlySet<string> = new Set(["plugin-host", "plugin-sandbox"]);
+const PLUGIN_ROLES: ReadonlySet<string> = new Set(["plugin-host", "plugin-sandbox", "plugin-compiler"]);
 
 const withoutPlugins = (snapshot: TreeSnapshot): TreeSnapshot => ({
   ...snapshot,
