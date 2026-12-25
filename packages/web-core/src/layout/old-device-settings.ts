@@ -7,12 +7,8 @@
  * settings (`modules`; version 6's thumbnails choice is not carried over). 8: adds viewerFullWindow. 9: drops it.
  */
 import { MODULE_SETTINGS, USER_SETTINGS_DEFAULTS } from "@fdash-app/contracts";
-import {
-  type SettingsTarget,
-  type StoredUserSettings,
-  sameSetting,
-  type UserSettingsPatch,
-} from "../settings/settings-sets.ts";
+import { type SettingsTarget, sameSetting, type UserSettingsPatch } from "../settings/settings-sets.ts";
+import type { StoredUserSettings } from "../settings/stored-user-settings.ts";
 import { DEFAULT_DEVICE_SETTINGS, DEVICE_SETTING_FIELDS, type DeviceSettings } from "./device-settings.ts";
 import { decodeDeviceState, hasOldSettings } from "./device-state.ts";
 

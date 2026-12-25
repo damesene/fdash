@@ -21,11 +21,10 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   `jobs/job-actions.ts`), groups of plugin commands (`pluginCommandGroups`, read
   by `pluginCommands`; menus show a group as a submenu), a drawer swipe of the single layout's
   pager (`drawerSwipe`: whether a swipe to the right pulls in the places drawer instead of turning
-  to the previous tab, read by `swipeOpensDrawer`), settings of this device (`deviceSettings`:
-  on/off choices with a default and a label key, `ComposedModules.deviceSettings`; the settings
-  dialog lists them among the device's settings, stored as `DeviceSettings.modules`
-  `<module id>.<key>` only once changed, read through `moduleSetting`; values of a module that is
-  switched off or removed stay untouched), members of the web app manifest (`webManifest`, merged in module order into
+  to the previous tab, read by `swipeOpensDrawer`), settings (`settings`: on/off choices with a
+  label key, a category and a section, `ComposedModules.settings`; their type and default are declared in
+  contracts with `defineModuleSettings`, their values are the user's settings `modules["<module id>.<key>"]`,
+  read through `moduleSetting`; values of a module that is switched off or removed stay untouched), members of the web app manifest (`webManifest`, merged in module order into
   `ComposedModules.webManifest` and read when the app is built, see [PWA](pwa.md)) and a command factory. A command on one of a module's own
   items gets it as the generic `targetItem` (an id the module chooses); a job action gets its job as
   `targetJobId`. Only enabled modules contribute

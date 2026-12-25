@@ -1,7 +1,7 @@
 import { USER_SETTINGS_DEFAULTS } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { decodeSettingsCopy, encodeSettingsCopy } from "./settings-copy.ts";
-import type { StoredUserSettings } from "./settings-sets.ts";
+import type { StoredUserSettings } from "./stored-user-settings.ts";
 
 const stored: StoredUserSettings = {
   revision: 7,

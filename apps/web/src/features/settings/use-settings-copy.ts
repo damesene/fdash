@@ -22,7 +22,8 @@ export function useSettingsCopy(queryClient: QueryClient, copy: SettingsCopyStor
     };
     keep();
     return queryClient.getQueryCache().subscribe(({ type, query }) => {
-      if (type === "updated" && query.queryKey[0] === settingsQueryKey[0]) keep();
+      const [first] = query.queryKey as readonly unknown[];
+      if (type === "updated" && first === settingsQueryKey[0]) keep();
     });
   }, [queryClient, copy]);
 }

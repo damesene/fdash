@@ -125,3 +125,18 @@ like clipboard drafts; the stored `draft_json` (format 2) carries `kind`, and `j
 payload version 2. In the web, `jobs/waiting-jobs.ts` lists every waiting job; `job.start` (through
 `/start`) and `job.discard` act on any of them, while `clipboardDrafts` and Ctrl+V see only
 clipboard drafts. The zip plugin's "Unpack" is the first such command.
+
+## Settings in the web app
+
+The core answers the user's settings as two sets, Everywhere (`settings`) and what differs on a phone (`sets.phone`,
+ADR-0053). web-core `settings/` holds the rules: `deviceKind` (a touch screen under 600 CSS px on its shorter side is a
+phone), `effectiveValues` and `valuesIn` (which values hold), `patchToSend` and `withPatch` (what a change sends, and what
+shows until the core answers). The app reads settings only through `useSettings` and changes them only through
+`useSaveSettings`, which writes to the set of this kind of device unless the caller names one. Every call tells the core the
+kind of device (header `x-fdash-device`, in the desktop app `device` of the call), only on a phone.
+
+A browser keeps in `localStorage`: a copy of the settings as the core answered them last (`fdash.settings`, port
+`SettingsCopyStore`), which stands in the query cache from the first render on and is asked for anew at once; and the state of
+its windows (`fdash.deviceSettings`, `DeviceState`: the splitter and the last choice of the drop menu). Up to version 9 that
+second entry had settings too: `useOldDeviceSettings` sends those that differ from the default and have no value on the server
+yet, then stores the state alone as version 10. That code goes before 1.0.

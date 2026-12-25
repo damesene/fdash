@@ -1,7 +1,6 @@
 import {
   type FormValuesDto,
   type RouteBody,
-  type RouteResponse,
   type routes,
   type SettingsSet,
   USER_SETTINGS_DEFAULTS,
@@ -10,9 +9,8 @@ import {
 } from "@fdash-app/contracts";
 import { DEFAULT_DESKTOP_KEYMAP } from "../keymap/keymap.ts";
 import { type DeviceKind, settingsSetOf } from "./device-kind.ts";
+import type { StoredUserSettings } from "./stored-user-settings.ts";
 
-/** The user's settings as the core answers them: Everywhere (`settings`) and what differs elsewhere (`sets`). */
-export type StoredUserSettings = RouteResponse<typeof routes.getSettings>;
 /** A change of the user's settings; `null` puts a setting back. */
 export type UserSettingsPatch = RouteBody<typeof routes.updateSettings>;
 

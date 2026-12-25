@@ -17,7 +17,7 @@ export const DEFAULT_DEVICE_STATE: DeviceState = { split: SPLIT_DEFAULT, lastTou
  * Version of the stored form. Up to version 9 the settings now on the server were in it too
  * (`old-device-settings.ts`); 10 has the state alone.
  */
-export const DEVICE_STATE_SCHEMA_VERSION = 10;
+const DEVICE_STATE_SCHEMA_VERSION = 10;
 
 /** The stored form (plain JSON). */
 export type StoredDeviceState = DeviceState & { readonly schemaVersion: number };

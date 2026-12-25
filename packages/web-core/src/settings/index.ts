@@ -15,11 +15,11 @@ export {
   effectiveValues,
   patchToSend,
   type SettingsTarget,
-  type StoredUserSettings,
   sameSetting,
   settingsTargetOf,
   type UserSettingsPatch,
   valuesIn,
   withPatch,
 } from "./settings-sets.ts";
+export type { StoredUserSettings } from "./stored-user-settings.ts";
 export { USER_SETTING_FIELDS } from "./user-setting-fields.ts";

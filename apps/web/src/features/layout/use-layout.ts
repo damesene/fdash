@@ -11,7 +11,7 @@ import {
   type Layout,
   type Platform,
 } from "@fdash-app/web-core";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { DEFAULT_SETTINGS, useSaveSettings, useSettings } from "../settings/use-settings.ts";
 
 export interface LayoutState {

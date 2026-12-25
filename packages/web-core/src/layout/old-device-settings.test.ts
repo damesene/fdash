@@ -1,6 +1,6 @@
 import { USER_SETTINGS_DEFAULTS } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
-import type { StoredUserSettings } from "../settings/settings-sets.ts";
+import type { StoredUserSettings } from "../settings/stored-user-settings.ts";
 import { DEFAULT_DEVICE_SETTINGS, DEVICE_SETTING_FIELDS, type DeviceSettings } from "./device-settings.ts";
 import { decodeDeviceSettings, settingsToTakeOver } from "./old-device-settings.ts";
 

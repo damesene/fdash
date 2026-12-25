@@ -10,8 +10,8 @@ assistive technology). Finger gestures go through the `web-core` tracker (direct
 exclusion, long-press, pull to refresh); taps are clicks with pointer type `touch`. A finger's drag
 (dnd-kit, owner decision 2026-12-21) stays in the shown list: its folder rows and the strip's tabs
 are drop targets, a tab held `SPRING_LOAD_MS` opens, the list scrolls near its edges, and the drop
-asks "Copy here" or "Move here" in a menu at the drop point unless the device setting "Drop on
-touch" (`DeviceSettings.touchDrop`) says always; paging is off while items are dragged. The page itself never
+asks "Copy here" or "Move here" in a menu at the drop point unless the setting "Drop on
+touch" (`touchDrop`) says always; paging is off while items are dragged. The page itself never
 scrolls: only lists, tab strips, dialogs and the jobs panel do (`docs/testing.md`).
 
 **Places drawer** (owner decision 2026-12-22). On the single layout the places view ("Bookmarks":
@@ -296,7 +296,7 @@ its `hold` slot, which fills by a CSS transition).
 
 **Panel splitter** (dual layout only): the ui-kit `Splitter` reports pixels and keys,
 `dual/use-split.ts` turns them into a ratio with `web-core/layout/split.ts` (minimum panel width
-`PANEL_MIN_WIDTH_PX`, equal to `--fd-panel-min-width`) and saves it in `DeviceSettings.split`; the
+`PANEL_MIN_WIDTH_PX`, equal to `--fd-panel-min-width`) and keeps it in this browser (`DeviceState.split`); the
 layout passes it to its grid as `--split`.
 
 **Inline rename** (owner decision 2026-12-22, Total Commander style). The rename command

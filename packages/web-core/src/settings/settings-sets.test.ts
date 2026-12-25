@@ -5,12 +5,12 @@ import {
   effectivePluginValues,
   effectiveValues,
   patchToSend,
-  type StoredUserSettings,
   sameSetting,
   settingsTargetOf,
   valuesIn,
   withPatch,
 } from "./settings-sets.ts";
+import type { StoredUserSettings } from "./stored-user-settings.ts";
 
 function stored(settings: Partial<UserSettingsDto> = {}, phone: UserSettingsSetDto = {}): StoredUserSettings {
   return { revision: 3, settings: { ...USER_SETTINGS_DEFAULTS, ...settings }, sets: { phone } };

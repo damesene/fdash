@@ -1,10 +1,5 @@
-import {
-  USER_SETTINGS_DEFAULTS,
-  type UserSettingsDto,
-  UserSettingsSchema,
-  type UserSettingsSetDto,
-} from "@fdash-app/contracts";
-import type { StoredUserSettings } from "./settings-sets.ts";
+import { USER_SETTINGS_DEFAULTS, UserSettingsSchema } from "@fdash-app/contracts";
+import type { StoredUserSettings } from "./stored-user-settings.ts";
 
 /** Version of the copy's form; a copy of another version is not read. */
 const SETTINGS_COPY_VERSION = 1;
@@ -27,14 +22,14 @@ export function decodeSettingsCopy(copy: unknown): StoredUserSettings | undefine
   const { revision, settings, sets } = copy;
   if (typeof revision !== "number" || !isRecord(settings) || !isRecord(sets)) return undefined;
   const known = knownValues(settings);
-  const everywhere = { ...USER_SETTINGS_DEFAULTS, ...known } as UserSettingsDto;
+  const everywhere = { ...USER_SETTINGS_DEFAULTS, ...known };
   return {
     revision,
     settings: {
       ...everywhere,
       modules: { ...USER_SETTINGS_DEFAULTS.modules, ...everywhere.modules },
     },
-    sets: { phone: (isRecord(sets.phone) ? knownValues(sets.phone) : {}) as UserSettingsSetDto },
+    sets: { phone: isRecord(sets.phone) ? knownValues(sets.phone) : {} },
   };
 }
 

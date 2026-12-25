@@ -7,6 +7,11 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ## Unreleased
 
+### Changed
+
+- Panels, controls, touch sizes, mouse, right button, new tabs by swiping, drop on touch and thumbnails are now settings of yours on the server, no longer of one browser. fdash takes over what you chose in a browser the first time you open it there; where two browsers differ, the first one wins.
+- A phone can have values of its own: what you change on a phone holds on phones only, what you change elsewhere holds everywhere the phone has no value of its own.
+
 ## 0.10.0 - 2026-12-25
 
 ### Added
