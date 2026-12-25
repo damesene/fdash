@@ -128,7 +128,9 @@ async function seen(
   if ("value" in (result.unpack as object)) {
     await fake.outputsDone();
     fake.tree.delete("text:a.zip");
-    result.files = [...fake.tree].map(([name, node]) => [name, digest(node)]);
+    // By name: they stand in the order in which their content ended, which is a matter of timing.
+    const files = [...fake.tree].sort(([one], [other]) => (one < other ? -1 : 1));
+    result.files = files.map(([name, node]) => [name, digest(node)]);
   }
   await vfs.close(call, 1);
   return result;
