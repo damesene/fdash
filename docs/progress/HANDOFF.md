@@ -80,8 +80,8 @@ clean, and the owner's steps below.
    check out `origin/dev` afresh instead of a plain pull, because the history of `dev` was squashed
    (`docs/releasing.md` "Before the first release").
 4. `pnpm publish` `@fdash-app/contracts`, then `@fdash-app/plugin-sdk`.
-5. ADR-0038 is accepted and built (C-137). Approve the brief change at `docs/brief.md:408` and `:1189` (the
-   desktop exception to `MessageTransport`, C-135); check the macOS dmg on a Mac if one is at hand.
+5. Done 2026-12-25: ADR-0038 is built and the brief names the desktop exception to `MessageTransport` (C-135).
+   Check the macOS dmg on a Mac if one is at hand.
 6. Approve pushing the tags `v0.9.0` and `desktop-v0.1.0` (the desktop tag may wait until Windows
    works), review the drafts, publish them.
 
