@@ -496,6 +496,7 @@ fn a_plugin_does_not_run_before_the_data_of_the_one_from_elsewhere_is_gone() {
     assert_eq!(plugin.status, PluginStatus::Failed);
     let reason = "Its installation could not be finished: The data is in use. fdash tries again at the next start.";
     assert_eq!(plugin.reason.as_deref(), Some(reason));
+    assert!(manager.has_pending_changes(), "the page offers the restart");
     // The record says whose data is there.
     assert_eq!(manager.source_of("tidy"), PluginSourceKnown::Upload);
     test.packages.keeps_data.store(false, Ordering::Relaxed);

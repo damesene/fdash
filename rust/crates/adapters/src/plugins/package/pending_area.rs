@@ -47,12 +47,18 @@ impl Progress {
     fn of(folder: &Path) -> Self {
         if folder.join("remove.json").is_file() || folder.join("package").is_dir() {
             Self::Waiting
-        } else if folder.join(MovingPackage::FILE).is_file() {
+        } else if is_in_place(folder) {
             Self::Moved
         } else {
             Self::Over
         }
     }
+}
+
+/// Whether the package of this folder is where plugins run from and the change is not finished. A removal of it may
+/// wait beside that.
+pub(super) fn is_in_place(folder: &Path) -> bool {
+    folder.join(MovingPackage::FILE).is_file() && !folder.join("package").is_dir()
 }
 
 impl PendingArea {
@@ -69,14 +75,6 @@ impl PendingArea {
         let mut versions = sub_folders(&self.plugins_dir.join(id.as_str())).ok()?;
         versions.sort_by(|a, b| newest_first(a, b));
         versions.into_iter().next()
-    }
-
-    /// An empty folder for a new change; the plugin's previous one is dropped.
-    pub(super) fn begin(&self, id: &PluginId) -> io::Result<PathBuf> {
-        let folder = self.folder_of(id);
-        remove_all(&folder)?;
-        fs::create_dir_all(&folder)?;
-        Ok(folder)
     }
 
     /// The plugins with a folder here, by id. Anything else in the area is not fdash's.
@@ -126,6 +124,23 @@ impl PendingArea {
         changes
     }
 
+    /// Has the package installed at the next start, instead of any other change of the plugin.
+    pub(super) fn stage_package(
+        &self,
+        id: &PluginId,
+        source: &PendingSource,
+        package: &Path,
+    ) -> Result<(), DomainError> {
+        let message = "The package could not be staged";
+        let folder = self.begin(id, message)?;
+        // First: a package that is there without it would count as an upload.
+        source
+            .write(&folder)
+            .map_err(|reason| storing_failed(message, reason))?;
+        rename_with_retry(package, &folder.join("package"))
+            .map_err(|error| io_error(message, &error))
+    }
+
     /// Has the plugin removed at the next start, instead of any other change of it.
     pub(super) fn stage_removal(
         &self,
@@ -133,7 +148,12 @@ impl PendingArea {
         delete_data: bool,
     ) -> Result<PendingPluginChange, DomainError> {
         let message = "The removal could not be staged";
-        let folder = self.begin(id).map_err(|error| io_error(message, &error))?;
+        let folder = self.folder_of(id);
+        // One that no start can finish can only be removed. What marks it stays, so it does not run either when the
+        // removal is cancelled.
+        if !is_in_place(&folder) || self.change_of(id).is_some() {
+            self.begin(id, message)?;
+        }
         let removal = [(WireText::from("deleteData"), Json::Bool(delete_data))];
         StateFile::new(folder.join("remove.json"))
             .write(&Json::Object(removal.into_iter().collect()))
@@ -185,7 +205,12 @@ impl PendingArea {
     /// again by every start until then.
     pub(super) fn apply(&self) -> Vec<AppliedPluginChange> {
         self.remove_rests();
-        let changes = self.changes(self.ids().into_iter()).into_iter();
+        let (unreadable, ids): (Vec<_>, Vec<_>) = self
+            .ids()
+            .into_iter()
+            .partition(|id| is_in_place(&self.folder_of(id)) && self.change_of(id).is_none());
+        let unreadable = unreadable.iter().map(|id| self.unreadable(id));
+        let changes = self.changes(ids.into_iter()).into_iter();
         let applied = changes.map(|change| {
             let folder = self.folder().join(&change.plugin_id);
             let done = match Progress::of(&folder) {
@@ -193,9 +218,27 @@ impl PendingArea {
                 _ => self.apply_one(&change, &folder),
             };
             let error = done.err().map(|reason| apply_error(&change, reason));
-            AppliedPluginChange { change, error }
+            AppliedPluginChange {
+                change,
+                error,
+                is_in_place: is_in_place(&folder),
+            }
         });
-        applied.collect()
+        unreadable.chain(applied).collect()
+    }
+
+    /// A package that is in place while nobody can tell where it came from.
+    fn unreadable(&self, id: &PluginId) -> AppliedPluginChange {
+        let message = "What is known of it cannot be read; remove the plugin if that stays so";
+        let version = self.installed_version(id).unwrap_or_default();
+        AppliedPluginChange {
+            change: PendingPluginChange {
+                change: PluginPendingChange::Install { version },
+                ..removal_of(id, false)
+            },
+            error: Some(DomainError::new(DomainErrorCode::IoError, message)),
+            is_in_place: true,
+        }
     }
 
     /// Forgets a change that was carried out. What marks it goes first: a file of the rest may be held open (on
@@ -218,13 +261,11 @@ impl PendingArea {
             if Progress::of(&folder) != Progress::Over {
                 continue;
             }
-            let id = ("pluginId", Json::from(id.as_str()));
-            let message = "Removing the rest of a pending plugin change that was applied";
-            self.logger.info(message, [id.clone()]);
+            let message = "Removing the rest of a pending plugin change";
+            self.logger
+                .info(message, [("pluginId", id.as_str().into())]);
             if let Err(error) = remove_all(&folder) {
-                let message = "The rest of a pending plugin change cannot be removed";
-                let reason = ("reason", error_code(&error).into());
-                self.logger.warn(message, [id, reason]);
+                self.note_rest(&id, &error);
             }
         }
     }
@@ -275,8 +316,7 @@ impl PendingArea {
             .and_then(|()| rename_with_retry(&pending.join("package"), &installed.join(version)));
         moved.or_else(|failure| {
             if previous.is_dir() {
-                remove_all(&installed)?;
-                rename_with_retry(&previous, &installed)?;
+                self.put_back(&change.plugin_id, &previous)?;
             }
             Err(failure)
         })

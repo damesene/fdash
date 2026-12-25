@@ -206,13 +206,18 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
         let unfinished = unfinished.into_iter().map(|change| AppliedPluginChange {
             change,
             error: None,
+            is_in_place: true,
         });
         let applied = changes.into_iter().map(|change| {
             let id = change.plugin_id.clone();
             if self.failing.contains(&id) {
                 let message = "The package could not be moved";
                 let error = Some(DomainError::new(DomainErrorCode::IoError, message));
-                return AppliedPluginChange { change, error };
+                return AppliedPluginChange {
+                    change,
+                    error,
+                    is_in_place: false,
+                };
             }
             state.pending.remove(&id);
             state.applied.insert(id.clone(), change.clone());
@@ -222,7 +227,11 @@ impl PluginPackageManager for InMemoryPluginPackageManager {
                 | PluginPendingChange::Upgrade { version } => installed.insert(id, version.clone()),
             };
             let error = None;
-            AppliedPluginChange { change, error }
+            AppliedPluginChange {
+                change,
+                error,
+                is_in_place: true,
+            }
         });
         unfinished.chain(applied).collect()
     }

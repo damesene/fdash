@@ -55,6 +55,8 @@ struct Known {
     entries: Vec<CatalogEntry>,
     /// Errors of pending changes that failed at this start, by plugin id.
     pending_errors: HashMap<String, DomainError>,
+    /// A change is in place and only the next start can finish it.
+    has_unfinished: bool,
 }
 
 impl PluginManager {
@@ -83,6 +85,7 @@ impl PluginManager {
         {
             let mut known = self.known();
             known.pending_errors = unapplied.failed;
+            known.has_unfinished = !unapplied.held.is_empty();
             known.entries = build_catalog(discovered, &self.records.all(), &self.deps.offer);
             for entry in &mut known.entries {
                 if let Some(reason) = unapplied.held.get(entry.id()) {
@@ -103,13 +106,11 @@ impl PluginManager {
         Ok(())
     }
 
-    /// Whether a change waits for the next start (brief 11.11).
+    /// Whether a change waits for the next start (brief 11.11), or for it to be finished.
     pub fn has_pending_changes(&self) -> bool {
         let known = self.known();
-        known
-            .entries
-            .iter()
-            .any(|entry| entry.view.pending.is_some())
+        let mut entries = known.entries.iter();
+        known.has_unfinished || entries.any(|entry| entry.view.pending.is_some())
     }
 
     async fn read_pending(&self) {

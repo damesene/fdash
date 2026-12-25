@@ -4,7 +4,14 @@ import { describe, expect, it } from "vitest";
 import { EN } from "./en.ts";
 
 /** Every reason `errorReason` can give; keys are built at run time (`errors.${reason}`). */
-const REASONS: readonly ErrorReason[] = [...ERROR_CODES, "rootMissing", "otherDisk", "network", "protocol"];
+const REASONS: readonly ErrorReason[] = [
+  ...ERROR_CODES,
+  "rootMissing",
+  "otherDisk",
+  "restartFirst",
+  "network",
+  "protocol",
+];
 
 describe("English strings", () => {
   it("say every error reason in words, and only those (R-W5)", () => {

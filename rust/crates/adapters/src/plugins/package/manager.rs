@@ -22,13 +22,13 @@ use fdash_json::Json;
 use tokio::runtime::Handle;
 
 use super::acceptance::{check_installed, check_origin, is_older};
-use super::error::{PackageError, conflict, io_error, not_found, storing_failed};
+use super::error::{PackageError, conflict, io_error, not_found};
 use super::pending_area::PendingArea;
 use super::pending_records::PendingSource;
 use super::staged_record::{StagedRecord, discard_expired};
 use super::staging::{PluginPackageLimits, receive_package, remove_all, unpack_package};
 use crate::plugins::random_bytes::random_bytes;
-use crate::system::{rename_with_retry, run_blocking};
+use crate::system::run_blocking;
 
 #[derive(Debug, Clone)]
 pub struct FsPluginPackageManagerOptions {
@@ -220,6 +220,7 @@ impl Packages {
         if self.is_builtin(id) {
             return Err(conflict(format!("'{id}' is a built-in plugin"), id).into());
         }
+        self.pending.check_finished(id)?;
         check_origin(id, &version, origin.as_ref())?;
         check_installed(id, &version, installed.as_deref(), origin.as_ref())?;
         let ttl = i64::try_from(options.limits.staged_ttl.as_millis()).unwrap_or(i64::MAX);
@@ -270,16 +271,8 @@ impl Packages {
             repository,
             keep_data,
         };
-        let begun = self.pending.begin(&id);
-        let target = begun.map_err(|error| io_error("The package could not be staged", &error))?;
-        // First: a package that is there without it would count as an upload.
-        source
-            .write(&target)
-            .map_err(|reason| storing_failed("The package could not be staged", reason))?;
-        let moved = {
-            rename_with_retry(&package, &target.join("package")).and_then(|()| remove_all(&folder))
-        };
-        moved.map_err(|error| io_error("The package could not be staged", &error))?;
+        self.pending.stage_package(&id, &source, &package)?;
+        remove_all(&folder).map_err(|error| io_error("The package could not be staged", &error))?;
         let is_new = self.pending.installed_version(&id).is_none();
         let kind = if is_new { "install" } else { "upgrade" };
         let fields = [("change", kind), ("version", &*version)];
@@ -333,7 +326,8 @@ impl Packages {
         let id = id.filter(|id| self.pending.is_waiting(id));
         let id =
             id.ok_or_else(|| not_found(format!("No pending change of '{plugin_id}'"), plugin_id))?;
-        remove_all(&self.pending.folder_of(&id))
+        self.pending
+            .drop_change(&id)
             .map_err(|error| io_error("The pending change could not be cancelled", &error))?;
         self.info("Pending plugin change cancelled", &id, &[]);
         Ok(())

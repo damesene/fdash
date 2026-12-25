@@ -17,7 +17,13 @@ export interface DownloadState {
   /** Why the last one failed, shown in its entry. */
   readonly failure: { readonly key: string; readonly text: string } | null;
   /** A checked package nobody was asked about yet; it waits for the plugins page. */
-  readonly staged: StagedPluginDto | null;
+  readonly staged: KeptPackage | null;
+}
+
+interface KeptPackage {
+  readonly download: PluginDownload;
+  readonly package: StagedPluginDto;
+  readonly arrivedAt: number;
 }
 
 /**
@@ -39,11 +45,20 @@ export class PluginDownloads {
 
   readonly state = (): DownloadState => this.#state;
 
-  /** The downloaded package, to ask the owner about it; answered once. */
+  /** The downloaded package, to ask the owner about it; answered once. One the core has discarded meanwhile fails. */
   takeStaged(): StagedPluginDto | null {
     const { staged } = this.#state;
-    if (staged !== null) this.#set({ ...this.#state, staged: null });
-    return staged;
+    if (staged === null) return null;
+    const { download, arrivedAt } = staged;
+    const { expiresAt } = staged.package;
+    // One that is over when it arrives says that this device has another time than the core, which then decides.
+    if (arrivedAt < expiresAt && Date.now() >= expiresAt) {
+      const text = this.#host.t("pluginRepositories.expired", { version: download.version });
+      this.#set({ ...this.#state, staged: null, failure: { key: download.key, text } });
+      return null;
+    }
+    this.#set({ ...this.#state, staged: null });
+    return staged.package;
   }
 
   /** Has the core download and check the version; `staged` then has the package to confirm. */
@@ -57,7 +72,8 @@ export class PluginDownloads {
       body: { pluginId, version },
     });
     if (result.ok) {
-      this.#set({ running: null, failure: null, staged: result.value });
+      const staged = { download, package: result.value, arrivedAt: Date.now() };
+      this.#set({ running: null, failure: null, staged });
       return;
     }
     const problem = downloadProblem(result.error);

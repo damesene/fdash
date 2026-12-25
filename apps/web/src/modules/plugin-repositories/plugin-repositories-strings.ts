@@ -23,6 +23,7 @@ export const PLUGIN_REPOSITORIES_STRINGS = {
     update: "Update to {{version}}…",
     replace: "Install {{version}} from here…",
     downloading: "Downloading version {{version}}…",
+    expired: "Version {{version}} was downloaded and waited too long for your answer. Download it again.",
     failed: "The download failed. {{reason}}",
     versions: "Versions",
     showPrereleases: "Show pre-releases",

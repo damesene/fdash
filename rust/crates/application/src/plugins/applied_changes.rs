@@ -28,7 +28,12 @@ pub(super) async fn note_applied(
     applied: Vec<AppliedPluginChange>,
 ) -> Unapplied {
     let mut unapplied = Unapplied::default();
-    for AppliedPluginChange { change, error } in applied {
+    for AppliedPluginChange {
+        change,
+        error,
+        is_in_place,
+    } in applied
+    {
         let plugin_id = change.plugin_id.as_str();
         let kind = match change.change {
             PluginPendingChange::Install { .. } => "install",
@@ -39,7 +44,12 @@ pub(super) async fn note_applied(
         if let Some(error) = error {
             let fields = fields.into_iter().chain([("error", error_field(&error))]);
             deps.logger.error("A pending plugin change failed", fields);
-            unapplied.failed.insert(change.plugin_id, error);
+            if is_in_place {
+                let reason = unfinished(&error);
+                unapplied.held.insert(change.plugin_id, reason);
+            } else {
+                unapplied.failed.insert(change.plugin_id, error);
+            }
             continue;
         }
         let noted = match &change.change {
@@ -56,10 +66,7 @@ pub(super) async fn note_applied(
             let message = "A plugin change is not finished; the next start tries again";
             deps.logger.error(message, fields);
             if change.change != PluginPendingChange::Remove {
-                let reason = format!(
-                    "Its installation could not be finished: {}. fdash tries again at the next start.",
-                    error.message
-                );
+                let reason = unfinished(&error);
                 unapplied.held.insert(change.plugin_id, reason);
             }
             continue;
@@ -75,6 +82,13 @@ pub(super) async fn note_applied(
         }
     }
     unapplied
+}
+
+fn unfinished(error: &DomainError) -> String {
+    format!(
+        "Its installation could not be finished: {}. fdash tries again at the next start.",
+        error.message
+    )
 }
 
 /// Remembers where an installed plugin came from. A plugin of the same id from elsewhere left settings, data and

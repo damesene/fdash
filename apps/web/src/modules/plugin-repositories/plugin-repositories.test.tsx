@@ -230,7 +230,10 @@ describe("the plugins of a repository on the plugins page", () => {
     const second = await screen.findByRole("dialog", { name: "Install Alarm 3.0.0?" });
     expect(keep(second)).toHaveProperty("checked", false);
     // The rest of a double click on the first one.
-    fireEvent.click(within(second).getByRole("button", { name: "Install" }), { detail: 2 });
+    for (const name of ["Install", "Cancel"]) {
+      fireEvent.click(within(second).getByRole("button", { name }), { detail: 2 });
+    }
+    expect(second.isConnected).toBe(true);
     press(second, "Install");
     const confirmed = () => calls.filter((call) => call.startsWith("confirm"));
     await waitFor(() =>

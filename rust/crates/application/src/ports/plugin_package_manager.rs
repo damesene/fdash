@@ -89,6 +89,8 @@ pub struct AppliedPluginChange {
     pub change: PendingPluginChange,
     /// Set when it failed; the change then stays pending and is tried again at the next start.
     pub error: Option<DomainError>,
+    /// The package is where plugins run from. With an error it must not run: whose data it would find is not known.
+    pub is_in_place: bool,
 }
 
 /// Installs, upgrades and removes plugin packages (brief 8.4, ADR-0012, OQ-4).
@@ -109,7 +111,8 @@ pub struct AppliedPluginChange {
 ///   packages over the size limits (`VALIDATION_ERROR`), and one that is not what its origin says, and never activates anything. The
 ///   permissions the package requests are returned so the use case can ask the owner to confirm
 ///   before `commit`. A staged package is discarded when it expires unconfirmed.
-/// - A plugin has at most one pending change; a new one replaces the previous one.
+/// - A plugin has at most one pending change; a new one replaces the previous one. While an applied one is not
+///   finished, a new one is refused (`CONFLICT`, `details.reason` `restartFirst`).
 /// - Nothing outside the plugin directories and the plugin's data folder is written.
 ///
 /// Errors: `VALIDATION_ERROR` for an invalid package, `CONFLICT` for a built-in id or the installed

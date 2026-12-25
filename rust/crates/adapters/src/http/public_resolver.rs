@@ -1,7 +1,7 @@
 //! Looks up the hosts of `https:` addresses and refuses those of the local network.
 
 use std::io;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use ureq::Error;
 use ureq::config::Config;
@@ -54,12 +54,28 @@ fn is_local(address: IpAddr) -> bool {
                 || address.is_link_local()
         }
         IpAddr::V6(address) => {
-            address.is_unspecified()
-                || address.is_loopback()
+            // `::`, `::1` and the IPv4 addresses of the first years (`::a.b.c.d`); those that a network of its own
+            // translates to IPv4; and site-local ones, the private networks before `fc00::/7`.
+            let is_reserved = matches!(
+                address.segments(),
+                [0, 0, 0, 0, 0, 0, ..] | [0x64, 0xff9b, 1, ..] | [0xfec0..=0xfeff, ..]
+            );
+            is_reserved
                 || address.is_unique_local()
                 || address.is_unicast_link_local()
+                || inner_v4(address).is_some_and(|inner| is_local(inner.into()))
         }
     }
+}
+
+/// The IPv4 address that a translated one leads to. Behind NAT64 every IPv4 server has such an address, so those of
+/// the internet have to pass.
+fn inner_v4(address: Ipv6Addr) -> Option<Ipv4Addr> {
+    let ([0x64, 0xff9b, 0, 0, 0, 0, high, low] | [0x2002, high, low, ..]) = address.segments()
+    else {
+        return None;
+    };
+    Some(Ipv4Addr::from_bits(u32::from(high) << 16 | u32::from(low)))
 }
 
 #[cfg(test)]
@@ -84,6 +100,15 @@ mod tests {
             "::ffff:192.168.1.1",
             "fd00::1",
             "fe80::1",
+            "fec0::1",
+            "feff::1",
+            "::192.168.1.1",
+            "::8.8.8.8",
+            "64:ff9b::192.168.1.1",
+            "64:ff9b::7f00:1",
+            "64:ff9b:1::8.8.8.8",
+            "2002:c0a8:101::1",
+            "2002:7f00:1::",
         ] {
             assert!(is_local(local.parse().unwrap()), "{local}");
         }
@@ -95,6 +120,8 @@ mod tests {
             "192.169.0.1",
             "2606:4700::1111",
             "::ffff:8.8.8.8",
+            "64:ff9b::8.8.8.8",
+            "2002:808:808::1",
         ] {
             assert!(!is_local(public.parse().unwrap()), "{public}");
         }

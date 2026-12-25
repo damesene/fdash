@@ -21,7 +21,9 @@ next start; enabling and disabling are immediate (ADR-0012).
   record. A failed change stays pending and is shown on its plugin as `pendingError`; the server
   starts anyway. `moving.json` is written before a package moves into its place. The folder of an applied change stays until
   `note_applied` stored the source and deleted what had to go (`finish_applied`), so a start that stopped anywhere is
-  finished by the next one; until then an installed plugin is `failed` with the reason. A folder with none of `package/`,
+  finished by the next one; until then an installed plugin is `failed` with the reason, the restart is offered, and another change of
+  it is refused (`CONFLICT`, `restartFirst`). One whose `moving.json` or `source.json` cannot be read can only be removed.
+  Dropping a change (`drop_change`, for a cancel and for a new one) first puts back a version that stands aside. A folder with none of `package/`,
   `remove.json` and `moving.json` is a rest and is removed first (M5-14). A refused upload's body is read
   for at most 1 MiB more, then its connection is closed (M5-25).
 - **Listing.** Each pending change is added to its plugin; a new plugin whose
@@ -57,7 +59,7 @@ the restart of `ApplicationLifecycle`: the adapter exits with code 75 and Docker
   `POST /plugin-repositories/:id/packages` downloads a version and stages it exactly like an upload, so the confirmation is the same
   one. `ProcessRepositoryClient` (`fdash-adapters` `repositories/`) starts one process for each request
   ([Processes](rust-processes.md)). A staged package keeps its source (`.pending/<id>/source.json`), which moves to the plugin's
-  record at the restart. The process reaches no `https:` server of the local network (`UreqHttpClient::for_public_hosts`). A download goes on when
+  record at the restart. The process reaches no `https:` server at a private address (`UreqHttpClient::for_public_hosts`). A download goes on when
   its browser is gone, within the limits of the process. The staged answer says `downgrade` and `otherSource`; without `?keepData=true` a plugin from another source
   loses its settings and data at the restart.
 - **File types page** (OQ-11, owner decision 2026-12-22). "File types…" next to "Plugins…" in

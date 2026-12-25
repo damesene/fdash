@@ -143,8 +143,8 @@ its trust statement, `http:`, signatures, cancelling a download, and a proxy for
   `ETag` of the last one. The server kills the process when it is silent for
   too long (45 seconds for the answer, 30 seconds within a download). It does not when the browser goes away or a proxy gives
   up: what a request began ends (as for every request), so the package is staged and discarded unconfirmed after 30 minutes.
-- **No server of the local network.** After the lookup of a host, addresses of this machine, of private networks and of
-  links are refused, and the connection goes to the addresses that were checked. A repository on a home network needs
+- **No private address.** After the lookup of a host, addresses of this machine, of private networks and of
+  links are refused, also inside an IPv6 address that is translated to IPv4, and the connection goes to the addresses that were checked. A repository on a home network needs
   another decision, together with `http:`.
 - **Checks.** Size and SHA-256 are compared before the package counts as complete, so a wrong one is never unpacked. Then the
   id and the version in the manifest have to be those of the index. `api` and `requires` of the index only choose what
@@ -168,9 +168,11 @@ whose owner is malicious or whose account was taken over. That needs signatures 
 them can be added to version 1 later without breaking it. Until then the protection is the trust in the repository,
 the shown permissions, and that nothing updates by itself. Over `http:` not even the way to the repository is protected.
 
-An index names the addresses of its packages, so its owner chooses where the server sends requests. Servers of the local
-network are refused (see above), which is a condition for letting users add repositories. What stays: a request to any
-`https:` server of the internet, from the address of this server.
+An index names the addresses of its packages, so its owner chooses where the server sends requests. Private
+addresses are refused (see above), which is a condition for letting users add repositories. What stays: a request to any
+`https:` server with a public address, from the address of this server. That can be a device at home too: with IPv6 it
+often has a public address, which nothing tells apart from a server elsewhere. The other way round, a network whose own DNS
+gives a private address for GitHub (split DNS, some filters) cannot use the repository; the log says why.
 
 ## Alternatives considered
 

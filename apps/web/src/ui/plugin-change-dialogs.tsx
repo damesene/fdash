@@ -1,9 +1,16 @@
 import type { PluginDto, StagedPluginDto } from "@fdash-app/contracts";
 import { Button, Checkbox, Modal } from "@fdash-app/ui-kit";
 import { stagedPermissions, stagedTitle } from "@fdash-app/web-core";
-import { useState } from "react";
+import { type MouseEventHandler, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { pluginText } from "./plugin-list-item.tsx";
+
+/** Leaves out the second click of a double click: it was meant for the confirmation that stood here before. */
+function onceRead(answer: () => void): MouseEventHandler {
+  return (event) => {
+    if (event.detail <= 1) answer();
+  };
+}
 
 /**
  * The install confirmation (brief 8.8, OQ-4): the checked package's name and version (or the
@@ -32,14 +39,8 @@ export function PluginInstallDialog({
       onClose={onCancel}
       actions={
         <>
-          <Button onClick={onCancel}>{t("plugins.install.cancel")}</Button>
-          <Button
-            variant="primary"
-            onClick={(event) => {
-              // The second click of a double click on the confirmation before this one says nothing about this package.
-              if (event.detail <= 1) onConfirm(keepData);
-            }}
-          >
+          <Button onClick={onceRead(onCancel)}>{t("plugins.install.cancel")}</Button>
+          <Button variant="primary" onClick={onceRead(() => onConfirm(keepData))}>
             {t("plugins.install.confirm")}
           </Button>
         </>

@@ -5,6 +5,7 @@ mod component_check;
 mod error;
 mod manager;
 mod pending_area;
+mod pending_drop;
 mod pending_records;
 mod staged_record;
 mod staging;

@@ -41,6 +41,11 @@ describe("errorReason", () => {
     expect(errorReason({ kind: "api", code: "CONFLICT", message: "x", details })).toBe("CONFLICT");
   });
 
+  it("tells a plugin that needs a restart first from a change elsewhere", () => {
+    const details = { pluginId: "movies", reason: "restartFirst" };
+    expect(errorReason({ kind: "api", code: "CONFLICT", message: "x", details })).toBe("restartFirst");
+  });
+
   it("names failures without an answer", () => {
     expect(errorReason({ kind: "network", message: "offline" })).toBe("network");
     expect(errorReason({ kind: "protocol", message: "bad body" })).toBe("protocol");
