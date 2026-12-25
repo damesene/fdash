@@ -16,7 +16,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 use super::Folder;
 use super::stats::stats_of_open;
 use crate::fs::link_walk::{joined, names_below, real_names};
-use crate::fs::{File, ItemKind, ResolveError};
+use crate::fs::{File, ItemKind, ResolveError, Stats};
 
 /// The folder of a root, opened for one call: a kept handle would block removing its disk, and go on
 /// using the old one after another was mounted there.
@@ -25,15 +25,22 @@ pub struct Root {
     path: PathBuf,
     /// Where the folder really is.
     real: PathBuf,
+    device: u64,
 }
 
 impl Root {
     pub fn open(path: &Path) -> io::Result<Self> {
-        let folder = open_folder(path)?;
+        let (folder, stats) = open_folder(path)?;
         Ok(Self {
             path: path.to_path_buf(),
             real: final_path(&folder)?,
+            device: stats.device,
         })
+    }
+
+    /// The number of the disk that the folder is on.
+    pub fn device(&self) -> io::Result<u64> {
+        Ok(self.device)
     }
 
     /// The folder that `names` lead to, through links that stay in the root.
@@ -69,12 +76,13 @@ impl Root {
     }
 }
 
-pub(super) fn open_folder(path: &Path) -> io::Result<std::fs::File> {
+pub(super) fn open_folder(path: &Path) -> io::Result<(std::fs::File, Stats)> {
     let folder = open(path, FILE_READ_ATTRIBUTES)?;
-    if stats_of_open(&folder)?.kind != ItemKind::Folder {
+    let stats = stats_of_open(&folder)?;
+    if stats.kind != ItemKind::Folder {
         return Err(not_a_folder());
     }
-    Ok(folder)
+    Ok((folder, stats))
 }
 
 #[expect(

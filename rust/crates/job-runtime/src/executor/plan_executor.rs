@@ -1,6 +1,6 @@
 //! Counterpart of `packages/job-runtime/src/executor/plan-executor.ts`.
 
-use fdash_domain::{DomainError, DomainErrorCode, JobResult, Operation, StepRef};
+use fdash_domain::{DomainError, DomainErrorCode, JobResult, Operation, StepRef, VfsPath};
 use fdash_json::{Json, from_integer};
 
 use super::done_steps::check_done_steps;
@@ -94,12 +94,28 @@ fn run_operations(state: &mut ExecutionState<'_>) -> Result<(), DomainError> {
     Ok(())
 }
 
+/// The space where `target` will be: another disk may be mounted in a folder of the root. A folder that the
+/// plan makes first is not there yet, so the nearest one above it answers.
+fn free_space_for(
+    state: &ExecutionState<'_>,
+    target: &VfsPath,
+) -> Result<Option<u64>, DomainError> {
+    let provider = state.provider(target)?;
+    let mut folder = target.parent().unwrap_or_else(|| target.root_path());
+    loop {
+        match (provider.free_space(&folder), folder.parent()) {
+            (Err(error), Some(above)) if error.code == DomainErrorCode::NotFound => folder = above,
+            (answer, _) => return answer,
+        }
+    }
+}
+
 /// Fails early with `NO_SPACE` when the bytes to copy into a root exceed its free space (brief 7.5),
 /// for copies and for moves across devices, when the provider can tell.
 fn check_free_space(state: &ExecutionState<'_>, totals: &PlanTotals) -> Result<(), DomainError> {
     let number = |bytes: u64| Json::Number(from_integer(i64::try_from(bytes).unwrap_or(i64::MAX)));
     for (target, needed) in &totals.incoming {
-        let free = state.provider(target)?.free_space()?;
+        let free = free_space_for(state, target)?;
         if let Some(free) = free
             && free < *needed
         {

@@ -5,8 +5,8 @@ import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
  * The desktop header (owner decision 2026-12-21): one row, the app menu at the logo (Upload and
- * Settings) and each panel's tabs above its panel, both starting at the same offset from their
- * panel's left edge. It is the window's title bar under the Window Controls Overlay (ADR-0028),
+ * Settings) and each panel's tabs above its panel, the left ones after the app menu, the right ones
+ * from their panel's left edge (owner decision 2026-12-24). It is the window's title bar under the Window Controls Overlay (ADR-0028),
  * which Playwright cannot turn on: the tests check that its tokens fall back and where its drag
  * regions are.
  */
@@ -71,20 +71,20 @@ test("the header is one row with both panels' tabs, which work there", async ({ 
   await app.menus.expectOpen("Tab Roots");
 });
 
-test("both panels' tabs start at the same offset from their panel's edge, also after moving the splitter", async ({
+test("the right panel's tabs start at its left edge, the left ones after the app menu, also after moving the splitter", async ({
   page,
 }) => {
   const app = new FdashApp(page);
   await app.open();
-  await app.header.expectEqualTabOffsets();
+  await app.header.expectTabStarts();
   await app.splitter.dragBy(180);
   await app.splitter.expectTip("");
-  await app.header.expectEqualTabOffsets();
+  await app.header.expectTabStarts();
   await app.splitter.dragBy(-360);
-  await app.header.expectEqualTabOffsets();
+  await app.header.expectTabStarts();
   for (const width of [860, 940, 1400]) {
     await app.resizeTo(width);
-    await app.header.expectEqualTabOffsets();
+    await app.header.expectTabStarts();
   }
 });
 

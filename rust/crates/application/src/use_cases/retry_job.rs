@@ -57,6 +57,7 @@ impl RetryJob {
     async fn retry(&self, identity: &UserIdentity, failed: &Job) -> Result<JobView, DomainError> {
         let deps = &self.deps;
         let plan = check_retryable(failed)?;
+        self.check_disks(failed).await?;
         let ended = self.ended_operations(&failed.id, plan).await?;
         let retry_id = deps.ids.next();
         let whole = build_retry_plan(plan, PlanId::parse(&retry_id)?);
@@ -68,9 +69,23 @@ impl RetryJob {
         };
         let job = Job {
             attempt: failed.attempt + 1,
+            disks: failed.disks.clone(),
             ..create_plan_job(new, Arc::new(whole), Some(failed.label.clone()))
         };
         Ok(deps.scheduler.retry(&failed.id, job).await?.into())
+    }
+
+    /// With another disk in a drive, what is left to do would be judged by the wrong files.
+    async fn check_disks(&self, failed: &Job) -> Result<(), DomainError> {
+        for (id, disk) in &failed.disks {
+            let now = self.deps.roots.disk(id).await;
+            if now.is_some_and(|now| now != *disk) {
+                let message = format!("Another disk is connected as /{id} now");
+                return Err(DomainError::new(DomainErrorCode::IoError, message)
+                    .with_details([("reason", "otherDisk".into())]));
+            }
+        }
+        Ok(())
     }
 
     /// The job an earlier retry of `id` created, unless there is none (any more).

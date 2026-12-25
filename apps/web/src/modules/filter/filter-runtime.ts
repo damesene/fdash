@@ -3,14 +3,18 @@ import {
   type BrowseContext,
   type Command,
   closeFilter,
+  cursorRow,
   type FilterState,
   filterCommands,
+  filterEnter,
   filterNarrowing,
   findTab,
   folderOf,
   type ListingNarrowing,
   NO_FILTERS,
+  type PanelIndex,
   panelOf,
+  queryLeavesParentRow,
   reconcileFilters,
   sameLocation,
   setFilter,
@@ -80,7 +84,7 @@ export class FilterRuntime implements ModuleInstance, FilterInputSource {
   /** A character typed in a file list goes to the active tab's filter, whose input takes the focus. */
   readonly type = (text: string): boolean => {
     const tab = activeTab(this.#host.store.getState());
-    this.#update(typeInFilter(this.#snapshot.filters, tab, text), tab.id);
+    this.#queryTo(tab, typeInFilter(this.#snapshot.filters, tab, text), tab.id);
     return true;
   };
 
@@ -98,19 +102,49 @@ export class FilterRuntime implements ModuleInstance, FilterInputSource {
   /** The input's text changed. */
   readonly setQuery = (tabId: string, query: string): void => {
     const tab = findTab(this.#host.store.getState(), tabId);
-    if (tab !== undefined) this.#update(setFilter(this.#snapshot.filters, tab, query), undefined);
+    if (tab !== undefined) this.#queryTo(tab, setFilter(this.#snapshot.filters, tab, query), undefined);
   };
 
-  /** Enter or Down in the input: on to the first row shown. */
-  readonly leave = (tabId: string): void => {
+  /** Enter in the input (web-core `filterEnter`): opens the row under the cursor, as in the list. */
+  readonly enter = (tabId: string): void => {
+    const state = this.#host.store.getState();
+    const tab = findTab(state, tabId);
+    const panel = panelOf(state, tabId);
+    if (tab === undefined || panel === undefined) return;
+    const row = cursorRow(this.#host.rowsOf(panel), tab.cursor);
+    const does = filterEnter(this.#host.input(), row, this.#snapshot.filters[tabId]?.query ?? "");
+    if (does === "nothing") return;
+    this.#toList(panel);
+    if (does === "open") this.#host.run("entry.open");
+  };
+
+  /** Up or Down in the input: the cursor moves by a row and the list takes the focus. */
+  readonly move = (tabId: string, direction: "up" | "down"): void => {
     const panel = panelOf(this.#host.store.getState(), tabId);
-    if (panel !== undefined) this.#host.focusList(panel, { firstRow: true });
+    if (panel === undefined) return;
+    this.#toList(panel);
+    this.#host.run(direction === "up" ? "cursor.up" : "cursor.down");
   };
 
   /** Closes the filter through its command (the input's X and Escape). */
   readonly closeByCommand = (tabId: string): void => {
     this.#host.run("filter.close", { targetTabId: tabId });
   };
+
+  /** The panel becomes the active one, which commands act on, and its list takes the focus. */
+  #toList(panel: PanelIndex): void {
+    const { store, focusList } = this.#host;
+    if (store.getState().activePanel !== panel) store.dispatch({ type: "focusPanel", panel });
+    focusList(panel);
+  }
+
+  /** New filters after the query of `tab` changed; an unset cursor is on the first entry shown. */
+  #queryTo(tab: TabState, filters: FilterState, focusTabId: string | undefined): void {
+    this.#update(filters, focusTabId);
+    if (queryLeavesParentRow(tab, filters[tab.id]?.query ?? "")) {
+      this.#host.store.dispatch({ type: "setCursor", name: null, tabId: tab.id });
+    }
+  }
 
   #reconcile(): void {
     this.#update(reconcileFilters(this.#snapshot.filters, this.#host.store.getState()), undefined);

@@ -4,6 +4,7 @@ mod coordination;
 mod download_bytes;
 mod download_jobs;
 mod job_coordinator;
+mod job_disks;
 mod job_drafts;
 mod job_recovery;
 mod job_rules;

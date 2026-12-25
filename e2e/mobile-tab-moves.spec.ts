@@ -115,3 +115,22 @@ test("more tabs than fit: the shown tab stays in view and All tabs shows a hidde
   await moves.touchDragToStripEnd(app.single.touch, app.single.tab("t8"), app.single.strip, "start", 2500);
   await app.single.expectTabNames(["t8", ...names.slice(0, 7), "Roots"]);
 });
+
+test("a tab opened after the last one shows with the New tab button after it", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.openSingle();
+  // The strip's last tab is the second panel's; new tabs open after it.
+  await app.single.goTo("/work/dst");
+  await app.single.expectFolder("dst");
+  await app.single.tapTab("Roots");
+  await app.single.goTo("/work/src");
+  await app.single.expectFolder("src");
+  const moves = app.tabMoves;
+  for (let count = 3; count <= 8; count += 1) {
+    await app.single.newTab();
+    await expect(app.single.tabs).toHaveCount(count);
+    await moves.expectInView(app.single.newTabTarget, app.single.strip);
+  }
+  await expect(moves.allTabsButton()).toBeVisible();
+  await moves.expectHiddenEnd(app.single.strip, "start");
+});

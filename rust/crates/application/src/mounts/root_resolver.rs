@@ -58,11 +58,6 @@ impl RootResolver {
         }
     }
 
-    /// Configured roots, in configuration order. Mounts are not listed.
-    pub fn configured_roots(&self) -> &[Root] {
-        self.options.registry.list()
-    }
-
     /// The provider of the tree `path` is in, opening its mount (and outer mounts) when needed.
     pub async fn provider(&self, path: &VfsPath) -> Opened {
         match path.mount() {
@@ -74,12 +69,7 @@ impl RootResolver {
     /// The root `path` is in, as the UI shows it; a mount is labelled with its source file's name.
     pub async fn root(&self, path: &VfsPath) -> Result<Root, DomainError> {
         let Some(mount) = path.mount() else {
-            let mut roots = self.configured_roots().iter();
-            let found = roots.find(|root| root.path.root_id() == path.root_id());
-            return found.cloned().ok_or_else(|| {
-                DomainError::new(DomainErrorCode::NotFound, "Unknown root")
-                    .with_details([("rootId", path.root_id().as_str().into())])
-            });
+            return self.options.registry.root(path.root_id());
         };
         let provider = self.provider(path).await?;
         let name = mount.source.name();

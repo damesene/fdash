@@ -1,7 +1,10 @@
 import { BrowserWindow, shell } from "electron";
 import { APP_URL } from "./app-url.ts";
 
-/** The title bar's height: the header's (ADR-0028, `env(titlebar-area-height)`). */
+/**
+ * The title bar's height (ADR-0028, `env(titlebar-area-height)`): the header is that high plus its
+ * bottom line, which the buttons' box would cover.
+ */
 const TITLE_BAR_HEIGHT = 36;
 
 export interface AppWindowOptions {

@@ -43,6 +43,17 @@ pub(super) fn fs_error(error: &io::Error, path: &VfsPath) -> DomainError {
     path_error(code, message, path)
 }
 
+/// [`fs_error`] for the folder of a root. One that is not there is no answer about the items in it: its disk
+/// may come back, and then they are there.
+pub(super) fn root_error(error: &io::Error, root: &VfsPath) -> DomainError {
+    // ERROR_NOT_READY: a drive without a medium.
+    let is_empty = cfg!(windows) && error.raw_os_error() == Some(21);
+    if is_empty || error.kind() == ErrorKind::NotFound {
+        return io_error("The folder of this root is not there", root, "rootMissing");
+    }
+    fs_error(error, root)
+}
+
 /// [`fs_error`] for a call that creates a name. There `EINVAL` means that the filesystem refuses the
 /// name itself, as an SMB mount does for `:` or a trailing dot (G45).
 pub(super) fn create_error(error: &io::Error, path: &VfsPath) -> DomainError {

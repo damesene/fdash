@@ -1,5 +1,7 @@
+import { physicalCode } from "@fdash-app/contracts";
+
 /**
- * Key chords (brief 11.4): matched on the physical key (`KeyboardEvent.code`), written in canonical
+ * Key chords (brief 11.4): matched on the physical key (`physicalCode`), written in canonical
  * form, modifiers in the order Ctrl, Alt, Shift, Meta, then the key (`Alt+F5`, `Ctrl+Shift+K`), so
  * equal chords are equal strings (the same form as `KeyChordSchema` in plugin manifests).
  */
@@ -36,13 +38,14 @@ export function keyName(code: string): string {
 
 /** The canonical chord of a key press; `null` for a modifier pressed alone or an unknown key. */
 export function chordOf(input: KeyInput): string | null {
-  if (input.code === "" || MODIFIER_CODES.has(input.code)) return null;
+  const code = physicalCode(input);
+  if (code === "" || MODIFIER_CODES.has(code)) return null;
   const parts: string[] = [];
   if (input.ctrlKey) parts.push("Ctrl");
   if (input.altKey) parts.push("Alt");
   if (input.shiftKey) parts.push("Shift");
   if (input.metaKey) parts.push("Meta");
-  parts.push(keyName(input.code));
+  parts.push(keyName(code));
   return parts.join("+");
 }
 

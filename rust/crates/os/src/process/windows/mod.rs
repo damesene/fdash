@@ -2,6 +2,7 @@
 
 mod command_line;
 mod console;
+mod error_dialogs;
 mod job;
 mod pipe;
 mod standard;
@@ -17,6 +18,7 @@ use super::{ChildSpec, ExitStatus, LinkEnds, Signal};
 use job::Job;
 use std::os::windows::io::{AsRawHandle, OwnedHandle};
 
+pub use error_dialogs::no_error_dialogs;
 pub(super) use job::limit_own_memory;
 pub use pipe::PipeEnd;
 

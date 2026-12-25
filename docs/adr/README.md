@@ -49,6 +49,7 @@ Statuses: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Rejected`.
 | [0041](0041-desktop-app-with-a-native-core.md)           | The desktop app reaches a native core through its main process                | Accepted (owner 2026-12-24)                                                 |
 | [0042](0042-wasm-plugins-in-wasmtime.md)                 | WebAssembly plugins run in wasmtime inside the Rust executable                | Accepted (owner 2026-12-24)                                                 |
 | [0043](0043-the-core-is-written-in-rust.md)              | The core is written in Rust; the Node core leaves the repository              | Accepted (owner 2026-12-24)                                                 |
+| [0044](0044-drives-as-roots-of-the-desktop-app.md)       | The desktop app shows the drives of the machine as roots                      | Proposed (2026-12-24)                                                       |
 
 ADRs required in milestone M0 (brief section 15.5):
 

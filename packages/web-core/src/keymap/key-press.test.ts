@@ -10,6 +10,8 @@ const press = (
   key: string,
   focus: KeyEventLike["focus"] = "list",
   mods: Partial<Pick<KeyEventLike, "ctrlKey" | "altKey" | "shiftKey" | "metaKey">> = {},
+  keys = keymap,
+  isEnabled: (commandId: string) => boolean = () => true,
 ) =>
   keyPressAction(
     {
@@ -24,7 +26,8 @@ const press = (
       focus,
       ...mods,
     },
-    keymap,
+    keys,
+    isEnabled,
   );
 
 describe("what a key press does", () => {
@@ -37,10 +40,24 @@ describe("what a key press does", () => {
     expect(press("NumpadMultiply", "*", "page")).toEqual({ kind: "command", commandId: "selection.invert" });
   });
 
-  it("types * and every other character in a text field (the filter input), taking only Escape", () => {
+  it("clears the selection with / in a file list, from the numpad or wherever the layout has it", () => {
+    const clear = { kind: "command", commandId: "selection.clear" };
+    expect(press("Slash", "/")).toEqual(clear);
+    expect(press("NumpadDivide", "/")).toEqual(clear);
+    // Czech: Shift and the key right of P.
+    expect(press("BracketLeft", "/", "list", { shiftKey: true })).toEqual(clear);
+    expect(press("", "/")).toEqual(clear);
+    expect(press("Slash", "/", "page")).toEqual(clear);
+    // Never typed text, which would open the filter, also while the command could not run.
+    expect(press("Slash", "/", "list", {}, keymap, () => false)).toEqual(clear);
+    expect(press("Slash", "/", "control")).toEqual({ kind: "ignore" });
+  });
+
+  it("types *, / and every other character in a text field (the filter input), taking no key", () => {
     expect(press("NumpadMultiply", "*", "text")).toEqual({ kind: "ignore" });
+    expect(press("NumpadDivide", "/", "text")).toEqual({ kind: "ignore" });
+    expect(press("", "/", "text")).toEqual({ kind: "ignore" });
     expect(press("KeyA", "a", "text")).toEqual({ kind: "ignore" });
-    expect(press("Escape", "Escape", "text")).toEqual({ kind: "command", commandId: "selection.clear" });
   });
 
   it("makes other printable characters in a file list typed text (type to filter)", () => {
@@ -54,6 +71,56 @@ describe("what a key press does", () => {
       commandId: "selection.all",
     });
     expect(press("KeyQ", "q", "list", { ctrlKey: true })).toEqual({ kind: "ignore" });
+  });
+
+  it("runs what Escape is bound to outside dialogs, leaving it to the browser while that cannot run", () => {
+    const keys = buildKeymap({ "test.close": ["Escape"] });
+    for (const focus of ["list", "page", "control", "text"] as const) {
+      for (const code of ["Escape", ""]) {
+        expect(press(code, "Escape", focus, {}, keys)).toEqual({ kind: "command", commandId: "test.close" });
+        expect(press(code, "Escape", focus, {}, keys, () => false)).toEqual({ kind: "ignore" });
+      }
+    }
+    expect(press("Escape", "Escape", "dialog", {}, keys)).toEqual({ kind: "ignore" });
+    expect(press("Escape", "Escape", "panel", {}, keys)).toEqual({ kind: "ignore" });
+  });
+
+  it("keeps the marks on Escape, unless stored settings bind Clear selection to it", () => {
+    expect(keymap.commandFor("Escape")).not.toBe("selection.clear");
+    const stored = buildKeymap(DEFAULT_DESKTOP_KEYMAP, { "selection.clear": ["Escape"] });
+    expect(press("Escape", "Escape", "list", {}, stored)).toEqual({
+      kind: "command",
+      commandId: "selection.clear",
+    });
+  });
+
+  it("takes a press without a code (a macro key) by its key, like the key itself", () => {
+    expect(press("", "Enter")).toEqual({ kind: "command", commandId: "entry.open" });
+    expect(press("", "Enter", "control")).toEqual({ kind: "ignore" });
+    expect(press("", "Enter", "text")).toEqual({ kind: "ignore" });
+    expect(press("", " ")).toEqual({ kind: "command", commandId: "selection.toggleAndDown" });
+    expect(press("", "a", "list", { ctrlKey: true })).toEqual({
+      kind: "command",
+      commandId: "selection.all",
+    });
+    expect(press("", "F5", "control")).toEqual({ kind: "command", commandId: "entry.copy" });
+    expect(press("", "F5", "dialog")).toEqual({ kind: "block" });
+    expect(press("", "Shift", "list", { shiftKey: true })).toEqual({ kind: "ignore" });
+  });
+
+  it("types the character of a press without a code, also one that has no chord", () => {
+    expect(press("", "m")).toEqual({ kind: "type", text: "m" });
+    expect(press("", "ě")).toEqual({ kind: "type", text: "ě" });
+    expect(press("", "*")).toEqual({ kind: "command", commandId: "selection.invert" });
+    for (const focus of ["text", "control", "dialog", "panel"] as const) {
+      expect(press("", "ě", focus)).toEqual({ kind: "ignore" });
+    }
+    expect(press("", "ě", "list", { ctrlKey: true })).toEqual({ kind: "ignore" });
+  });
+
+  it("opens the entry with the numpad's Enter too", () => {
+    expect(press("NumpadEnter", "Enter")).toEqual({ kind: "command", commandId: "entry.open" });
+    expect(press("NumpadEnter", "Enter", "control")).toEqual({ kind: "ignore" });
   });
 
   it("leaves plain keys to other controls and keeps bound function keys from the browser in dialogs", () => {

@@ -108,7 +108,7 @@ export function PathBar(props: PathBarProps) {
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
-            // Escape belongs to the field here: it must not also clear the selection.
+            // Escape belongs to the field here: it must not also run a command bound to it.
             if (event.key !== "Escape") return;
             event.preventDefault();
             setEditing(false);

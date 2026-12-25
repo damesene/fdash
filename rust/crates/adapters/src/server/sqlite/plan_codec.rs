@@ -12,6 +12,7 @@ use fdash_core_api::wire::{
 };
 use fdash_domain::{
     ConflictPolicy, DomainError, DomainErrorCode, FileContent, Operation, Plan, PlanId, PlanOrigin,
+    RootId,
 };
 use fdash_json::{Json, WireText};
 
@@ -99,6 +100,7 @@ stored_object! {
         required origin "origin": PlanOriginDto = &ORIGIN,
         required operations "operations": Vec<StoredOperation> = &list(&OPERATION),
         required conflict_policy "conflictPolicy": Named<ConflictPolicy> = ConflictPolicy::SCHEMA,
+        optional disks "disks": Vec<String> = &list(&TEXT),
     }
 }
 
@@ -109,7 +111,8 @@ static FORMAT: VersionedFormat = VersionedFormat {
     migrations: &[],
 };
 
-pub(super) fn plan_to_column(plan: &Plan) -> String {
+pub(super) fn plan_to_column(plan: &Plan, disks: &[(RootId, u64)]) -> String {
+    let stored_disk = |(root, number): &(RootId, u64)| format!("{root}:{number}");
     let origin = match &plan.origin {
         PlanOrigin::Core => PlanOriginDto::Core,
         PlanOrigin::Plugin { plugin_id } => {
@@ -124,11 +127,12 @@ pub(super) fn plan_to_column(plan: &Plan) -> String {
         origin,
         operations: plan.operations.iter().map(operation_to_stored).collect(),
         conflict_policy: Named(plan.conflict_policy),
+        disks: (!disks.is_empty()).then(|| disks.iter().map(stored_disk).collect()),
     })
 }
 
-/// The stored plan, or why it cannot be read.
-pub(super) fn plan_from_column(text: &str) -> Result<Plan, String> {
+/// The stored plan with the disks it is for (`e:305419896`, ADR-0044), or why it cannot be read.
+pub(super) fn plan_from_column(text: &str) -> Result<(Plan, Vec<(RootId, u64)>), String> {
     let stored = FORMAT.decode_text(text)?;
     from_stored(stored).map_err(|error| format!("job-plan: {}", error.message))
 }
@@ -143,9 +147,19 @@ fn operation_to_stored(operation: &Operation) -> StoredOperation {
     }
 }
 
-fn from_stored(stored: StoredPlan) -> Result<Plan, DomainError> {
+fn from_stored(stored: StoredPlan) -> Result<(Plan, Vec<(RootId, u64)>), DomainError> {
     let operations = stored.operations.iter().map(operation_from_stored);
-    Ok(Plan {
+    let disk = |text: &String| {
+        let (root, number) = text.split_once(':')?;
+        Some((RootId::parse(root).ok()?, number.parse().ok()?))
+    };
+    let disks = stored.disks.iter().flatten().map(disk);
+    let unreadable = || {
+        let message = "A disk of the job is not readable";
+        DomainError::new(DomainErrorCode::ValidationError, message)
+    };
+    let disks = disks.collect::<Option<_>>().ok_or_else(unreadable)?;
+    let plan = Plan {
         operations: operations.collect::<Result<_, _>>()?,
         id: PlanId::parse(&stored.id)?,
         title: stored.title,
@@ -156,7 +170,8 @@ fn from_stored(stored: StoredPlan) -> Result<Plan, DomainError> {
             },
         },
         conflict_policy: stored.conflict_policy.0,
-    })
+    };
+    Ok((plan, disks))
 }
 
 fn operation_from_stored(stored: &StoredOperation) -> Result<Operation, DomainError> {

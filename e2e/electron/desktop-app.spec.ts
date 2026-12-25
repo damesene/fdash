@@ -25,6 +25,8 @@ test("starts, lists 10,000 entries and copies a file as a job", async () => {
   try {
     const app = new FdashApp(page);
     await expect(app.left.row("big")).toBeVisible({ timeout: 30_000 });
+    await app.header.expectRoomToDrag();
+    await app.header.expectLineBelowWindowButtons();
     await app.left.goTo("/big");
     await expect(app.left.row(listingFile(0))).toBeVisible();
     await app.press("End");
@@ -68,6 +70,9 @@ test("opens a viewer whose page and file come through fdash:", async () => {
     await app.viewers.expectOpen("readme.txt", "Text viewer");
     await app.viewers.expectPageFrom("readme.txt", "Text viewer", "fdash://");
     await expect(app.viewers.textOf("readme.txt")).toHaveText("hello from the desktop app\n");
+    // Its header is the window's title bar now; Playwright's click would also reach a button under the
+    // OS buttons, so its place is checked first.
+    await app.viewers.expectClearOfWindowButtons("readme.txt");
     await app.viewers.close("readme.txt");
   } finally {
     await electron.close();

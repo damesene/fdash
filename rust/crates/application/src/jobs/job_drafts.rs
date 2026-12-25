@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use fdash_domain::{
-    DomainError, DomainErrorCode, Job, JobDraft, JobId, JobStatus, Plan, consume_draft,
+    DomainError, DomainErrorCode, Job, JobDraft, JobId, JobStatus, Plan, RootId, consume_draft,
     mark_retried,
 };
 
@@ -42,6 +42,7 @@ impl Coordination {
         self: &Arc<Self>,
         based_on: &Job,
         plan: Arc<Plan>,
+        disks: Vec<(RootId, u64)>,
     ) -> Result<Job, DomainError> {
         let draft = self.draft(&based_on.id).await?;
         if !has_same_sources(&draft, based_on) {
@@ -49,7 +50,8 @@ impl Coordination {
             let code = DomainErrorCode::Conflict;
             return Err(job_error(code, message, &based_on.id, []));
         }
-        let queued = consume_draft(&draft, plan, self.deps.clock.now())?;
+        let mut queued = consume_draft(&draft, plan, self.deps.clock.now())?;
+        queued.disks = disks;
         self.save(&queued).await?;
         Ok(self.enqueue(queued).await)
     }

@@ -7,7 +7,8 @@ use std::path::Path;
 
 use fdash_json::Json;
 
-/// Writes the file when there is none: the server's format, with the user's home folder as the one root.
+/// Writes the file when there is none: the server's format, with the user's home folder as the one root
+/// (the drives are roots without it, ADR-0044).
 /// The user adds roots in this file, as on the server; one that exists is never touched. It blocks:
 /// startup code.
 #[expect(
@@ -30,6 +31,11 @@ pub(super) fn ensure_config(file: &Path, home: &str) -> io::Result<()> {
 /// Windows it says how to write backslashes.
 fn config_text(home: &str, windows: bool) -> String {
     let example = if windows { r"'D:\Media'" } else { "/mnt/media" };
+    let drives = if windows {
+        "every drive, C:\\ as the root c"
+    } else {
+        "the whole file system as the root filesystem"
+    };
     let hint = if windows {
         "# Write Windows paths in single quotes ('D:\\Media') or with forward slashes (D:/Media).\n"
     } else {
@@ -38,11 +44,16 @@ fn config_text(home: &str, windows: bool) -> String {
     let home = Json::from(home).to_text();
     format!(
         "# fdash desktop configuration: the same format as the server's fdash.yaml (see the README).\n\
-         # Roots are the folders fdash shows. The default is your home folder; add more like this:\n\
+         # Roots are the folders fdash shows. The first one is your home folder; add more like this:\n\
          #   - id: media\n\
          #     path: {example}\n\
          #     writable: false\n\
          {hint}\
+         # fdash also shows {drives}. A root with the same path takes its place, for\n\
+         # example to make it read-only. A folder with writable: false can still be changed through its\n\
+         # drive, unless the drive is read-only too. To see only the roots listed here, add:\n\
+         #   desktop:\n\
+         #     drives: false\n\
          # Changes take effect after a restart of the app.\n\
          version: 1\n\
          roots:\n  - id: home\n    path: {home}\n"
@@ -71,6 +82,7 @@ mod tests {
         assert_eq!(home_path(&text), home);
         assert!(text.contains(r"#     path: 'D:\Media'"), "{text}");
         assert!(text.contains("single quotes"), "{text}");
+        assert!(text.contains(r"every drive, C:\ as the root c."), "{text}");
     }
 
     #[test]

@@ -18,14 +18,16 @@ export interface SearchFieldProps {
   readonly onChange: (value: string) => void;
   /** Escape in the field, or its X. */
   readonly onClose: () => void;
-  /** Enter or Down in the field: the user goes on to what it filters. */
-  readonly onLeave: () => void;
+  /** Enter in the field, never one that ends an input method's composition. */
+  readonly onEnter: () => void;
+  /** Up or Down in the field: a move in what it filters. */
+  readonly onArrow: (direction: "up" | "down") => void;
 }
 
 /**
  * A one-line search field in a bar of its own (type to filter, owner decision 2026-12-21): an
- * icon, the editable text and an X. Escape and the X close it, Enter and Down leave it; those keys
- * go no further, so app-wide shortcuts (Escape clears the selection) do not run as well. Other keys
+ * icon, the editable text and an X. Escape and the X close it, Enter, Up and Down act on what it
+ * filters; those keys go no further, so app-wide shortcuts (a key bound to Escape) do not run as well. Other keys
  * type, `*` included.
  */
 export function SearchField(props: SearchFieldProps) {
@@ -38,12 +40,16 @@ export function SearchField(props: SearchFieldProps) {
     element.setSelectionRange(element.value.length, element.value.length);
   }, [focusToken]);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") {
       event.preventDefault();
       props.onClose();
-    } else if (event.key === "Enter" || event.key === "ArrowDown") {
+    } else if (event.key === "Enter") {
       event.preventDefault();
-      props.onLeave();
+      props.onEnter();
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      props.onArrow(event.key === "ArrowUp" ? "up" : "down");
     }
   };
   return (

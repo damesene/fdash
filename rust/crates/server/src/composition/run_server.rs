@@ -32,6 +32,7 @@ async fn serve_core(environment: &Environment) -> Result<u8, String> {
             // Nobody waits for it any more once the server ends by itself.
             let _ = exit.send(code);
         }),
+        drives: None,
     });
     let started = started.await?;
     if let Err(reason) = open_transport(&started, &installation).await {

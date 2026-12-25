@@ -10,6 +10,7 @@ use fdash_adapters::vfs::{FileCallWatch, LocalRoot, LocalRootRegistry, LocalRoot
 use fdash_application::ports::{BlockingRoots, Clock, RootRegistry};
 use fdash_application::testing::FakeClock;
 use fdash_contracts::RootConfig;
+use fdash_domain::RootId;
 use tempfile::TempDir;
 
 use super::hooked_roots::HookedRoots;
@@ -82,10 +83,14 @@ impl LocalEnv {
 
     /// The roots with every call on the disk counted by `calls`.
     pub(crate) fn watched_by(&self, calls: &Arc<FileCallWatch>) -> LocalRoots {
-        let roots = self.registry.list().iter().map(|root| LocalRoot {
-            id: root.path.root_id().clone(),
-            os_path: self.path(root.path.root_id().as_str(), ""),
-            capabilities: root.capabilities.clone(),
+        let roots = ["media", "backup"].map(|id| {
+            let root = self.registry.root(&RootId::parse(id).unwrap()).unwrap();
+            LocalRoot {
+                id: root.path.root_id().clone(),
+                os_path: self.path(id, ""),
+                capabilities: root.capabilities,
+                disk: None,
+            }
         });
         LocalRoots::new(roots, &self.clock(), calls)
     }

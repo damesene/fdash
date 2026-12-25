@@ -40,7 +40,10 @@ fn ignores_case_where_the_root_does() {
 fn holds_no_more_than_its_capacity() {
     let vfs = empty().with_capacity(10);
     vfs.seed_file("/a", "12345");
-    assert_eq!(BlockingVfs::free_space(&vfs), Ok(Some(5)));
+    assert_eq!(
+        BlockingVfs::free_space(&vfs, &test_path("/media")),
+        Ok(Some(5))
+    );
     let full = write(&vfs, "/b", "123456", overwrite(false));
     assert_eq!(full, Some(DomainErrorCode::NoSpace));
     assert!(!vfs.exists("/b"));

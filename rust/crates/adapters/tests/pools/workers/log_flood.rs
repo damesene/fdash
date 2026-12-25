@@ -51,6 +51,7 @@ async fn a_job_that_logs_without_a_pause_ends_with_its_result() {
     let coordinator = JobCoordinator::new(JobCoordinatorDeps {
         jobs: jobs.clone(),
         pool: Arc::new(pool),
+        roots: Arc::new(InMemoryRootRegistry::default()),
         events: Arc::new(RecordingEventPublisher::default()),
         clock: Arc::new(FakeClock::new(1)),
         logger: logger.clone(),

@@ -25,8 +25,20 @@ function fadeWidth(list: HTMLElement): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-/** Scrolls the list so the active tab's frame shows whole, clear of the fades. */
+/** Whether the strip's last tab is the active one: only the New tab button follows it. */
+function lastTabActive(list: HTMLElement): boolean {
+  return [...list.querySelectorAll('[role="tab"]')].at(-1)?.getAttribute("aria-selected") === "true";
+}
+
+/**
+ * Scrolls the list so the active tab's frame shows whole, clear of the fades; for the last tab to
+ * the list's very end, so the New tab button after it shows too (owner decision 2026-12-24).
+ */
 function revealActive(list: HTMLElement): void {
+  if (lastTabActive(list)) {
+    list.scrollLeft = list.scrollWidth - list.clientWidth;
+    return;
+  }
   const tab = list.querySelector('[role="tab"][aria-selected="true"]');
   const frame = tab?.parentElement;
   if (frame === null || frame === undefined || list.scrollWidth <= list.clientWidth) return;
@@ -40,7 +52,9 @@ function revealActive(list: HTMLElement): void {
 /**
  * The scrolling of a tab strip whose tabs do not all fit (owner decision 2026-12-22): it reports
  * which ends hide tabs (the fades, the All tabs button); it scrolls the active tab into view
- * whenever it or the tabs change (`tabsKey`); a vertical mouse wheel scrolls it sideways; and while
+ * whenever it or the tabs change (`tabsKey`), the last tab together with the New tab button, and a
+ * strip that stands at its end then stays there when it gets narrower (the All tabs button appears)
+ * or a tab wider (its title arrives), unless it was scrolled away meanwhile; a vertical mouse wheel scrolls it sideways; and while
  * `edgeScroll` (something is dragged), a pointer or finger resting near its left or right end
  * scrolls it, so a drop place off screen can be reached.
  */
@@ -53,11 +67,19 @@ export function useStripScroll(
   const [overflow, setOverflow] = useState<StripOverflow>(NONE);
   const latest = useRef(overflow);
   latest.current = overflow;
+  // Where the list stood when it was last seen at its end; null once it was scrolled away.
+  const endAt = useRef<number | null>(null);
 
   useEffect(() => {
     if (list === null) return undefined;
     const update = () => {
-      const now = measure(list);
+      let now = measure(list);
+      // It hides its end without having moved: its box or its tabs changed, nobody scrolled.
+      if (now.end && list.scrollLeft === endAt.current && lastTabActive(list)) {
+        revealActive(list);
+        now = measure(list);
+      }
+      endAt.current = now.end ? null : list.scrollLeft;
       const before = latest.current;
       if (now.overflow !== before.overflow || now.start !== before.start || now.end !== before.end) {
         latest.current = now;
@@ -75,6 +97,9 @@ export function useStripScroll(
     list.addEventListener("wheel", wheel, { passive: false });
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
     observer?.observe(list);
+    // The tabs' own width: a title that arrives later changes it, not the list's box.
+    const tabs = list.querySelector('[role="tablist"]');
+    if (tabs !== null) observer?.observe(tabs);
     return () => {
       list.removeEventListener("scroll", update);
       list.removeEventListener("wheel", wheel);
@@ -88,6 +113,7 @@ export function useStripScroll(
     if (list === null) return;
     revealActive(list);
     const now = measure(list);
+    endAt.current = now.end ? null : list.scrollLeft;
     latest.current = now;
     setOverflow((before) =>
       before.overflow === now.overflow && before.start === now.start && before.end === now.end ? before : now,

@@ -26,7 +26,8 @@ pub(super) fn probe_capabilities(path: &Path, writable: bool) -> RootCapabilitie
     found
 }
 
-fn default_capabilities(writable: bool) -> RootCapabilities {
+/// What roots on this platform usually can.
+pub(super) fn default_capabilities(writable: bool) -> RootCapabilities {
     let is_windows = cfg!(windows);
     RootCapabilities {
         writable,

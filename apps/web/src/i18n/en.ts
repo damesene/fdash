@@ -671,6 +671,8 @@ export const EN = {
       "The download stopped: the browser did not fetch it or fdash restarted; download it again.",
     UPLOAD_INTERRUPTED:
       "The upload stopped: the browser stopped sending or fdash restarted; upload the files again.",
+    rootMissing: "This drive or folder is not connected. It opens again when it is back.",
+    otherDisk: "Another disk is connected in its place now. Connect the disk this job is for and try again.",
     network: "fdash cannot be reached; check the connection.",
     protocol: "fdash answered something unexpected; reload the page.",
   },

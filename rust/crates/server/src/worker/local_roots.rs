@@ -30,6 +30,7 @@ impl RootSource for LocalRoots {
                 id: RootId::parse(&root.id)?,
                 os_path: local.os_path.to_string_lossy().as_ref().into(),
                 capabilities: capabilities_from_dto(&root.capabilities),
+                disk: local.disk,
             })
         });
         let roots = roots.collect::<Result<Vec<_>, DomainError>>()?;

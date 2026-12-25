@@ -222,9 +222,9 @@ impl BlockingVfs for HookedVfs {
         Ok(OpenedContent { data, opened })
     }
 
-    fn free_space(&self) -> Result<Option<u64>, DomainError> {
-        let free_space = || self.inner.free_space();
-        self.roots.around(Call::FreeSpace, self.root(), free_space)
+    fn free_space(&self, dir: &VfsPath) -> Result<Option<u64>, DomainError> {
+        let free_space = || self.inner.free_space(dir);
+        self.roots.around(Call::FreeSpace, dir, free_space)
     }
 
     fn mkdir(&self, path: &VfsPath, confine_to: Option<&VfsPath>) -> Result<(), DomainError> {

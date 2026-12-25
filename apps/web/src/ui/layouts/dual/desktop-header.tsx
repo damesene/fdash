@@ -15,9 +15,8 @@ export interface DesktopHeaderProps extends HeaderModel {
 /**
  * The desktop header, one row (owner decision 2026-12-21) in the panels' columns: the app menu
  * (the logo, "fdash" and a chevron; Upload and Settings) and the left panel's tabs above the left
- * panel, and the right panel's tabs above the right one, after an empty space as wide as the menu,
- * so both panels' tabs start at the same offset from their panel's edge (`--fd-tabs-offset`). It is
- * the window's title bar under the Window Controls Overlay (`TitleBar`, ADR-0028): the OS buttons'
+ * panel, and the right panel's tabs above the right one, from its left edge (owner decision
+ * 2026-12-24). It is the window's title bar under the Window Controls Overlay (`TitleBar`, ADR-0028): the OS buttons'
  * insets stay free and its empty parts drag the window. Each column is its strip's drop region
  * (`STRIP_DROP_REGION_MARK`, owner decision 2026-12-22): a dragged tab dropped anywhere in it,
  * past the tabs or over the app menu too, goes to that panel's strip; and a menu boundary
@@ -29,7 +28,7 @@ export function DesktopHeader({ menuOpen, openMenu, attention, split, tabs }: De
     <TitleBar>
       <div className={cn(SPLIT_COLUMNS, "h-full")} style={{ "--split": `${split}%` }}>
         <div {...STRIP_DROP_REGION_MARK} {...MENU_BOUNDARY_MARK} className="flex min-w-0">
-          <div className="flex w-(--fd-tabs-offset) shrink-0 items-center pr-1 pl-[calc(var(--fd-titlebar-start)+var(--fd-space))]">
+          <div className="flex w-[calc(var(--fd-titlebar-start)+var(--fd-app-menu-width))] shrink-0 items-center pr-1 pl-[calc(var(--fd-titlebar-start)+var(--fd-space))]">
             <h1 className="m-0 flex min-w-0 flex-1 text-base">
               <AppMenuButton
                 iconSrc={APP_ICON_SRC}
@@ -49,7 +48,6 @@ export function DesktopHeader({ menuOpen, openMenu, attention, split, tabs }: De
           {...MENU_BOUNDARY_MARK}
           className="flex min-w-0 pr-(--fd-titlebar-end)"
         >
-          <span aria-hidden="true" className="w-(--fd-tabs-offset) shrink-0" />
           {tabs[1]}
         </div>
       </div>

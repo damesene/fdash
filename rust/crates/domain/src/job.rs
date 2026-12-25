@@ -7,7 +7,7 @@ use fdash_json::{Json, WireText};
 use crate::conflict::ConflictPolicy;
 use crate::entry_name::EntryName;
 use crate::errors::DomainError;
-use crate::ids::{JobId, PlanId, UserId};
+use crate::ids::{JobId, PlanId, RootId, UserId};
 use crate::job_label::JobLabel;
 use crate::plan::Plan;
 use crate::vfs_path::VfsPath;
@@ -161,6 +161,9 @@ pub struct Job {
     /// What the job does, as data the client renders (`job_label.rs`).
     pub label: JobLabel,
     pub plan: Option<Arc<Plan>>,
+    /// The disks that were in the drives of the plan's paths when the job was made (ADR-0044), by their
+    /// numbers. A drive has the same path whatever disk is in it, and the plan is for that disk only.
+    pub disks: Vec<(RootId, u64)>,
     pub draft: Option<Arc<JobDraft>>,
     pub task: Option<Arc<JobTask>>,
     pub progress: JobProgress,
@@ -196,6 +199,7 @@ impl NewJob {
             owner_id: self.owner_id,
             label,
             plan: None,
+            disks: Vec::new(),
             draft: None,
             task: None,
             progress: JobProgress::INITIAL,

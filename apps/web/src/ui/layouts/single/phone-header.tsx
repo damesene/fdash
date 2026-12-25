@@ -1,4 +1,4 @@
-import { AppMenuButton, STRIP_DROP_REGION_MARK, TitleBar } from "@fdash-app/ui-kit";
+import { AppMenuButton, cn, STRIP_DROP_REGION_MARK, TITLE_BAR_INSETS, TitleBar } from "@fdash-app/ui-kit";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { APP_ICON_SRC } from "../app-icon.ts";
@@ -17,8 +17,8 @@ export interface PhoneHeaderProps extends HeaderModel {
 export function PhoneHeader({ menuOpen, openMenu, attention, tabs }: PhoneHeaderProps) {
   const { t } = useTranslation();
   return (
-    <TitleBar className="flex items-center gap-x-1 pr-(--fd-titlebar-end) pl-[calc(var(--fd-titlebar-start)+var(--fd-space))]">
-      <h1 className="m-0 flex shrink-0">
+    <TitleBar className={cn("flex items-center gap-x-1", TITLE_BAR_INSETS)}>
+      <h1 className="m-0 ml-(--fd-space) flex shrink-0">
         <AppMenuButton
           iconSrc={APP_ICON_SRC}
           label={t("app.title")}

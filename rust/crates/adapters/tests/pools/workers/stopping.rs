@@ -181,7 +181,7 @@ impl VfsProvider for BadDisk {
         std::future::pending().await
     }
 
-    async fn free_space(&self) -> Result<Option<u64>, DomainError> {
+    async fn free_space(&self, _: &VfsPath) -> Result<Option<u64>, DomainError> {
         std::future::pending().await
     }
 

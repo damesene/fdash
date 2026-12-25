@@ -35,6 +35,14 @@ describe("chords", () => {
     expect(chordOf(press("KeyT", { altKey: true, key: "†" }))).toBe("Alt+T");
   });
 
+  it("fall back to the key typed when a press has no code", () => {
+    expect(chordOf(press("", { key: "Enter" }))).toBe("Enter");
+    expect(chordOf(press("", { key: "K", ctrlKey: true, shiftKey: true }))).toBe("Ctrl+Shift+K");
+    expect(chordOf(press("", { key: "3", altKey: true }))).toBe("Alt+3");
+    expect(chordOf(press("", { key: "Control", ctrlKey: true }))).toBeNull();
+    expect(chordOf(press("", { key: "ě" }))).toBeNull();
+  });
+
   it("canonicalise what people write and reject repeated modifiers", () => {
     expect(canonicalChord("shift+ctrl+a")).toBe("Ctrl+Shift+A");
     expect(canonicalChord("Alt+Alt+X")).toBeNull();
@@ -57,6 +65,7 @@ describe("chords", () => {
     expect(characterOf(press("Digit8", { key: "*", ctrlKey: true }))).toBeNull();
     expect(characterOf(press("KeyA", { key: "a" }))).toBeNull();
     expect(buildKeymap(DEFAULT_DESKTOP_KEYMAP).commandFor("*")).toBe("selection.invert");
+    expect(buildKeymap(DEFAULT_DESKTOP_KEYMAP).commandFor("/")).toBe("selection.clear");
   });
 
   it("tell typing (type to filter) apart from shortcuts", () => {
@@ -122,6 +131,13 @@ describe("keymap", () => {
     expect(keymap.conflicts).toEqual([{ chord: "F9", commandIds: ["view.refresh", "view.toggleHidden"] }]);
     expect(keymap.commandFor("F9")).toBe("view.refresh");
     expect(keymap.invalid).toEqual([{ commandId: "panel.swap", chord: "Ctrl+Ctrl+U" }]);
+  });
+
+  it("keeps a key the user gave to a command from another command's default, and reports both", () => {
+    const keymap = buildKeymap(DEFAULT_DESKTOP_KEYMAP, { "view.refresh": ["NumpadEnter"] });
+    expect(keymap.commandFor("NumpadEnter")).toBe("view.refresh");
+    expect(keymap.commandFor("Enter")).toBe("entry.open");
+    expect(keymap.conflicts).toEqual([{ chord: "NumpadEnter", commandIds: ["view.refresh", "entry.open"] }]);
   });
 
   it("lets only Escape through while typing in a text field", () => {

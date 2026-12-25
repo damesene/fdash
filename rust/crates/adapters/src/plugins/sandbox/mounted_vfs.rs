@@ -65,8 +65,8 @@ impl BlockingVfs for MountedVfs {
         })
     }
 
-    fn free_space(&self) -> Result<Option<u64>, DomainError> {
-        self.runtime.block_on(self.mount.free_space())
+    fn free_space(&self, dir: &VfsPath) -> Result<Option<u64>, DomainError> {
+        self.runtime.block_on(self.mount.free_space(dir))
     }
 
     fn mkdir(&self, path: &VfsPath, confine_to: Option<&VfsPath>) -> Result<(), DomainError> {

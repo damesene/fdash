@@ -214,7 +214,7 @@
     --fd-header-bg: light-dark(var(--fd-palette-gray-150), var(--fd-palette-gray-800));
     --fd-tabs-bg: light-dark(var(--fd-palette-gray-200), var(--fd-palette-gray-925));
     /* The header's bottom line, drawn inside it, so the active desktop tab covers it. */
-    --fd-header-line: inset 0 -1px 0 var(--fd-border);
+    --fd-header-line: inset 0 calc(-1 * var(--fd-header-line-width)) 0 var(--fd-border);
     /*
      * Tabs (owner decision 2026-12-21). Desktop: browser tabs; the active tab of each panel has
      * its path row's colour and a border without a bottom edge, so it joins the path row below;
@@ -371,19 +371,32 @@
      * end (Windows, Linux), and the title bar area sets the header's height and top. Without the
      * overlay the `titlebar-area-*` variables are not defined: the insets are zero and the header
      * is as tall as its content (`TitleBar`).
+     *
+     * The OS paints its buttons' box over the whole title bar area, so the header is at least its
+     * line's width taller than the area and the line runs through under the buttons (owner decision
+     * 2026-12-24). The minimum is zero without the overlay (`HEADER_HEIGHT`, window-region.ts).
      */
+    --fd-header-line-width: 1px;
     --fd-titlebar-start: env(titlebar-area-x, 0px);
-    --fd-titlebar-end: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+    /* With a square before the buttons that no tab strip fills, so the window can always be dragged. */
+    --fd-titlebar-end: calc(
+      100vw -
+      env(titlebar-area-x, 0px) -
+      env(titlebar-area-width, 100vw) +
+      env(titlebar-area-height, 0px)
+    );
     --fd-titlebar-top: env(titlebar-area-y, 0px);
     --fd-header-height: env(titlebar-area-height, auto);
+    --fd-header-min-height: calc(
+      env(titlebar-area-height, 0px) +
+      min(var(--fd-header-line-width), env(titlebar-area-height, 0px))
+    );
     /*
      * The desktop header (owner decision 2026-12-21): the app menu (logo, "fdash" and a chevron)
-     * is this wide, and each panel's tabs start this far from their panel's left edge, the left
-     * panel's after the menu, the right panel's after an empty space as wide (one token, so both
-     * offsets stay equal).
+     * is this wide, and the left panel's tabs follow it; the right panel's start at their panel's
+     * left edge (owner decision 2026-12-24).
      */
     --fd-app-menu-width: 8rem;
-    --fd-tabs-offset: calc(var(--fd-titlebar-start) + var(--fd-app-menu-width));
     /*
      * A tab is at least and at most this wide (its name ends in an ellipsis) and, in the active
      * panel, draws an accent line this thick on top.

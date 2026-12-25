@@ -4,6 +4,7 @@ import { SMOKE_ROOT } from "./fixtures/run-folders.ts";
 import { COLON_NAME, RAW_NAME_SHOWN } from "./fixtures/special-names.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { pressWithoutCode } from "./pages/press-without-code.ts";
 
 /**
  * The M2 acceptance suite (brief 16): browsing the desktop layout with the keyboard only, in
@@ -44,6 +45,17 @@ test("opens folders with Enter and returns with Backspace, cursor on the folder 
   await app.left.expectFolder("Roots");
 });
 
+test("opens folders with the Enter of a macro key (no code) and of the numpad", async ({ page }) => {
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.cursorTo("media");
+  await pressWithoutCode(page, "Enter");
+  await app.left.expectFolder("media");
+  await app.left.cursorTo("Movies");
+  await app.press("NumpadEnter");
+  await app.left.expectFolder("Movies");
+});
+
 test("sorts folders first and names naturally, shows escaped and special names", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
@@ -73,7 +85,7 @@ test("switches panels with Tab and swaps them with Ctrl+U", async ({ page }) => 
   await app.left.expectFolder("Roots");
 });
 
-test("selects with Insert, Space, Shift+arrows and Ctrl+A, clears with Escape", async ({ page }) => {
+test("selects with Insert, Space, Shift+arrows and Ctrl+A", async ({ page }) => {
   const app = new FdashApp(page);
   await openMedia(app);
   await app.press("End", "Insert");
@@ -82,14 +94,32 @@ test("selects with Insert, Space, Shift+arrows and Ctrl+A, clears with Escape", 
   await expect(app.left.selectedRows).toHaveCount(2);
   await app.left.expectCursor("Movies");
   await expect(app.left.status).toContainText("2 of 9 selected");
-  await app.press("Escape");
+  // Nothing marked: everything, then inverted.
+  await app.press("Control+a", "*");
   await expect(app.left.selectedRows).toHaveCount(0);
   await app.press("Shift+ArrowDown", "Shift+ArrowDown");
   await expect(app.left.selectedRows).toHaveCount(3);
   await app.press("Control+a");
   await expect(app.left.selectedRows).toHaveCount(9);
+});
+
+test("Escape in the list keeps the marked items, / unmarks them and opens no filter", async ({ page }) => {
+  const app = new FdashApp(page);
+  await openMedia(app);
+  await app.press("Insert", "Insert");
+  await app.left.expectSelected(["Documents", "Movies"]);
   await app.press("Escape");
-  await expect(app.left.selectedRows).toHaveCount(0);
+  // The next key is handled after Escape, so the marks below are those it left.
+  await app.press("Insert");
+  await app.left.expectSelected(["Documents", "Movies", "Music"]);
+  for (const key of ["/", "NumpadDivide"]) {
+    await app.press(key);
+    await app.left.expectSelected([]);
+    // With nothing marked it does nothing; the keys after it still reach the list, not a filter.
+    await app.press(key, "Home", "ArrowDown", "Insert", "Insert");
+    await app.left.expectSelected(["Documents", "Movies"]);
+    await expect(app.left.rows).toHaveCount(9);
+  }
 });
 
 test("inverts the selection with *, the typed character on any layout", async ({ page }) => {

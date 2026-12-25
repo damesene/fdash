@@ -1,6 +1,7 @@
 import type { PluginDto } from "@fdash-app/contracts";
 import {
   type CommandRegistry,
+  DEFAULT_INPUT,
   type DeviceSettings,
   type ListingNarrowing,
   moduleSetting,
@@ -30,7 +31,6 @@ import { userDataAccess } from "../features/user-data/user-data-sync.ts";
 import type { WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import type { AppContext } from "../ui/app-shell-parts.ts";
 import { iconOf } from "../ui/command-icon.ts";
-import { focusPanelList } from "./focus-panel-list.ts";
 import { enabledWebModules } from "./registry.ts";
 import type {
   FolderGroup,
@@ -68,6 +68,8 @@ function boundReport(report: Report, index: number): (leadingFor: Parameters<Rep
 interface ShellServices {
   readonly run: (commandId: string, extra?: RunExtra) => void;
   readonly focusList: ModuleHost["focusList"];
+  readonly rowsOf: ModuleHost["rowsOf"];
+  readonly input: ModuleHost["input"];
   readonly commandState: ModuleHost["commandState"];
   readonly notify: ModuleHost["notify"];
   readonly jobs: ModuleHost["jobs"];
@@ -137,7 +139,9 @@ export function useModules(
       userData: userDataAccess(client, queryClient),
       t,
       run: (commandId, extra) => services.current?.run(commandId, extra),
-      focusList: (panel, options) => services.current?.focusList(panel, options),
+      focusList: (panel) => services.current?.focusList(panel),
+      rowsOf: (panel) => services.current?.rowsOf(panel) ?? [],
+      input: () => services.current?.input() ?? DEFAULT_INPUT,
       commandState: (commandId, extra) =>
         services.current?.commandState(commandId, extra) ?? { enabled: false, icon: iconOf(undefined) },
       notify: (message, tone, action) => services.current?.notify(message, tone, action),
@@ -227,7 +231,6 @@ export function useModules(
  * the status line.
  */
 export interface ModuleShell {
-  readonly store: WorkspaceStore;
   readonly registry: CommandRegistry<AppContext>;
   readonly context: () => AppContext;
   readonly run: (commandId: string, extra?: RunExtra) => void;
@@ -247,11 +250,13 @@ export interface ModuleShell {
 
 /** Binds the shell's services to the modules and registers their commands while the shell runs. */
 export function useModuleShell(modules: Modules, shell: ModuleShell): void {
-  const { store, rowsRef, focusList, run, registry, context, notify, plugins, download } = shell;
+  const { rowsRef, focusList, run, registry, context, notify, plugins, download } = shell;
   const { picker, isWritable, files } = shell;
   modules.services.current = {
     run,
-    focusList: (panel, options) => focusPanelList(store, rowsRef.current[panel], panel, options, focusList),
+    focusList,
+    rowsOf: (panel) => rowsRef.current[panel],
+    input: () => context().input,
     commandState: (commandId, extra) => ({
       enabled: registry.isEnabled(commandId, { ...context(), ...extra }),
       icon: iconOf(registry.get(commandId)),

@@ -55,6 +55,20 @@ async fn the_worker_gets_its_job_marker_and_its_job_after_ready() {
         assert!(start.contains(part), "{part} in {start}");
     }
     assert!(!start.contains("moreRecordedSteps"));
+    assert!(!start.contains(r#""disk""#));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_worker_learns_the_number_of_the_disk_its_job_is_for() {
+    let mut setup = Setup::new();
+    let media = test_path("/media").root_id().clone();
+    setup.job.disks = vec![(media, 305_419_896)];
+    let worker = setup.start();
+    worker.process.ready();
+    settle().await;
+    let [start] = worker.process.messages().try_into().expect("one message");
+    let root = r#""osPath":"/data/media","disk":305419896}"#;
+    assert!(start.contains(root), "{start}");
 }
 
 #[tokio::test(start_paused = true)]

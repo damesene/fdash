@@ -185,16 +185,33 @@ export class AppHeader {
     return { left: await offset("Left"), right: await offset("Right") };
   }
 
-  /** Both panels' tabs start at the same offset from their panel's left edge (about 1 px). */
-  async expectEqualTabOffsets(): Promise<void> {
+  /** The left panel's tabs start after the app menu, the right panel's at their panel's left edge. */
+  async expectTabStarts(): Promise<void> {
     const { left, right } = await this.tabOffsets();
     expect(left, "the left tabs start after the app menu").toBeGreaterThan(40);
-    expect(Math.abs(left - right), `left ${left} px, right ${right} px`).toBeLessThanOrEqual(1);
+    expect(Math.abs(right), `the right tabs start ${right} px from their panel's edge`).toBeLessThanOrEqual(
+      0.5,
+    );
+  }
+
+  /**
+   * Under the overlay (the desktop app) the header ends in an empty part that no strip can fill and
+   * that drags the window: at least as wide as the title bar area is high, before the OS buttons.
+   */
+  async expectRoomToDrag(): Promise<void> {
+    const root = this.#page.getByTestId("ui-root");
+    const [height, end] = [
+      await root.evaluate(tokenPx, "--fd-header-height"),
+      await root.evaluate(tokenPx, "--fd-titlebar-end"),
+    ];
+    expect(height, "the height of the title bar area").toBeGreaterThan(0);
+    expect(end, "free room at the header's end").toBeGreaterThanOrEqual(height);
+    expect(await this.banner.evaluate(regionOf)).toBe("drag");
   }
 
   /**
    * Without the Window Controls Overlay the title bar tokens fall back: no insets, the header as
-   * tall as its content (`auto`), and the tabs' offset is the app menu's width.
+   * tall as its content (`auto`).
    */
   async expectTitleBarFallbacks(): Promise<void> {
     const root = this.#page.getByTestId("ui-root");
@@ -202,13 +219,29 @@ export class AppHeader {
     expect(await px("--fd-titlebar-start")).toBe(0);
     expect(await px("--fd-titlebar-end")).toBe(0);
     expect(await px("--fd-titlebar-top")).toBe(0);
+    expect(await px("--fd-header-min-height")).toBe(0);
     expect(await px("--fd-app-menu-width")).toBeGreaterThan(40);
-    expect(await px("--fd-tabs-offset")).toBe(await px("--fd-app-menu-width"));
     const top = await this.banner.evaluate(
       (element: RegionElement) =>
         element.ownerDocument.defaultView?.getComputedStyle(element).getPropertyValue("padding-top") ?? "",
     );
     expect(top, "no top inset").toBe("0px");
+  }
+
+  /**
+   * Under the overlay (the desktop app) the header ends one line, 1 px, below the title bar area:
+   * the box of the OS buttons fills the area and must not cover the header's bottom line.
+   */
+  async expectLineBelowWindowButtons(): Promise<void> {
+    const root = this.#page.getByTestId("ui-root");
+    const [area, line] = [
+      await root.evaluate(tokenPx, "--fd-header-height"),
+      await root.evaluate(tokenPx, "--fd-header-line-width"),
+    ];
+    expect(area, "the height of the title bar area").toBeGreaterThan(0);
+    expect(line).toBe(1);
+    const header = await this.banner.boundingBox();
+    expect(header?.height).toBeCloseTo(area + line, 1);
   }
 
   /**

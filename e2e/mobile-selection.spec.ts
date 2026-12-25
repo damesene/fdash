@@ -78,8 +78,8 @@ test("long-press selects, icon taps toggle, a long-press on another item selects
   // Entering selection mode vibrated twice in total; extending it does not.
   await app.expectVibrations(2);
 
-  // Escape leaves selection mode (the system back gesture too, see below).
-  await app.press("Escape");
+  // Done leaves selection mode (the system back gesture too, see below).
+  await app.single.done();
   await app.single.expectSelected([]);
   await app.single.expectActions(BROWSING);
 });
@@ -125,9 +125,9 @@ test("the system back gesture ends selection mode and leaves no history entry be
 }) => {
   const app = new FdashApp(page);
   await openSrc(app);
-  // Selection mode ended by Escape takes its history entry with it.
+  // Selection mode ended by Done takes its history entry with it.
   await app.single.longPressRow("a.txt");
-  await app.press("Escape");
+  await app.single.done();
   await app.single.expectSelected([]);
   await app.single.longPressRow("b.txt");
   await app.single.expectSelected(["b.txt"]);

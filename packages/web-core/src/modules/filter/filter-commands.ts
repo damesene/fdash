@@ -1,7 +1,7 @@
 /**
  * The filter's commands (owner decision 2026-12-21): Filter opens the active tab's filter input
- * (the phone's action bar, or a key the user binds), Close filter closes it (its X and Escape in
- * the input). They act through the app's half of the module (`FilterControls`), which holds the
+ * (the phone's action bar, or a key the user binds), Close filter closes it (its X, and
+ * Escape in the input or the list). They act through the app's half of the module (`FilterControls`), which holds the
  * filters and the input.
  */
 import type { BrowseCommand, BrowseContext } from "../../commands/browse-context.ts";

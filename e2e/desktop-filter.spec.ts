@@ -4,12 +4,14 @@ import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { FilterBar } from "./pages/filter-bar.ts";
+import { pressWithoutCode } from "./pages/press-without-code.ts";
 import { WindowFocus } from "./pages/window-focus.ts";
 
 /**
  * Type to filter (owner decision 2026-12-21, replacing quick search; the feature module `filter`):
  * typing in a file list narrows the active panel's listing, the query shows in an input at the
- * bottom of the panel and can be edited; Escape clears it. Hidden items are unmarked for good.
+ * bottom of the panel and can be edited; Escape clears it, from the input and from the list. Enter, Up
+ * and Down in the input act on the cursor in the list (owner decision 2026-12-24). Hidden items are unmarked for good.
  */
 
 const FOLDERS = ["FoLdEr", "my folder", "my_folder", "my-folder", "MyFolder"];
@@ -64,13 +66,112 @@ test('"m f" finds the words m and f in order: MyFolder, my-folder, my folder, my
   for (const name of ["MyFolder", "my-folder", "my folder", "my_folder"])
     await expect(app.left.row(name)).toBeVisible();
   await expect(app.left.row("FoLdEr")).toHaveCount(0);
-  // Enter goes on to the first row shown; the X closes the filter.
-  await app.press("Enter");
-  await app.left.expectFocused();
+  // The cursor's row is hidden, so it went to the first row shown; the X closes the filter.
   await app.left.expectCursor("my folder");
   await filter.closeButton.click();
   await filter.expectClosed();
   await expect(app.left.rows).toHaveCount(8);
+});
+
+test("Enter in the input opens the folder under the cursor, not the first match", async ({ page }) => {
+  const { app, filter } = await openFilterFolder(page);
+  const enters = [
+    () => app.press("Enter"),
+    () => app.press("NumpadEnter"),
+    () => pressWithoutCode(page, "Enter"),
+  ];
+  for (const enter of enters) {
+    await app.left.cursorTo("my_folder");
+    await filter.typeInList("old");
+    await expect(app.left.rows).toHaveCount(5);
+    await app.left.expectCursor("my_folder");
+    await enter();
+    // The filter ends with the folder; the list of the new one has the focus.
+    await app.left.expectFolder("my_folder");
+    await filter.expectClosed();
+    await app.left.expectFocused();
+    await app.press("Backspace");
+    await app.left.expectFolder("filter");
+    await expect(app.left.rows).toHaveCount(8);
+  }
+});
+
+test("Enter in the input opens a file in its viewer; closing it returns to the filtered list", async ({
+  page,
+}) => {
+  const { app, filter } = await openFilterFolder(page);
+  await app.left.cursorTo("notes.txt");
+  await filter.typeInList("txt");
+  await app.press("Enter");
+  await app.viewers.expectOpen("notes.txt", "Text viewer");
+  await app.viewers.pressInPage("notes.txt", "Text viewer", "Escape");
+  await app.viewers.expectClosed("notes.txt");
+  await app.left.expectFocused();
+  await filter.expectQuery("txt");
+  await app.left.expectCursor("notes.txt");
+});
+
+test("Down and Up in the input move the cursor by one row and go to the list", async ({ page }) => {
+  const { app, filter } = await openFilterFolder(page);
+  await app.left.cursorTo("my-folder");
+  await filter.typeInList("old");
+  await expect(app.left.rows).toHaveCount(5);
+  const names = await app.left.rowNames();
+  const at = names.indexOf("my-folder");
+  await app.press("ArrowDown");
+  await app.left.expectFocused();
+  await app.left.expectCursor(names[at + 1] ?? "");
+  await filter.input.focus();
+  await app.press("ArrowUp");
+  await app.left.expectFocused();
+  await app.left.expectCursor("my-folder");
+});
+
+test("typing with the cursor on the parent row goes to the first match; no match stays in the folder", async ({
+  page,
+}) => {
+  const { app, filter } = await openFilterFolder(page);
+  await app.press("Home");
+  await filter.typeInList("txt");
+  await expect(app.left.rows).toHaveCount(2);
+  await app.left.expectCursor("alpha.txt");
+  await filter.edit("zz");
+  await expect(app.left.rows).toHaveCount(0);
+  await app.press("Enter");
+  await expect(filter.input).toBeFocused();
+  await app.left.expectFolder("filter");
+  await filter.edit("notes");
+  await app.left.expectCursor("notes.txt");
+});
+
+test("Escape in the list closes the filter and keeps the marks; what is open over it takes Escape first", async ({
+  page,
+}) => {
+  const { app, filter } = await openFilterFolder(page);
+  await app.left.cursorTo("alpha.txt");
+  await filter.typeInList("txt");
+  await app.press("ArrowDown", "Insert");
+  await app.left.expectSelected(["notes.txt"]);
+  // A menu, a dialog and a rename close alone.
+  await app.press("Shift+F10");
+  await app.menus.expectOpen("File actions");
+  await app.press("Escape");
+  await app.menus.expectClosed("File actions");
+  await filter.expectQuery("txt");
+  await app.press("F5");
+  await app.fileDialog.expectOpen("Copy");
+  await app.press("Escape");
+  await app.fileDialog.expectClosed("Copy");
+  await filter.expectQuery("txt");
+  await app.press("F2", "Escape");
+  await app.left.expectFocused();
+  await filter.expectQuery("txt");
+
+  await app.press("Escape");
+  await filter.expectClosed();
+  await expect(app.left.rows).toHaveCount(8);
+  await app.left.expectFocused();
+  await app.left.expectSelected(["notes.txt"]);
 });
 
 test("items the filter hides are unmarked and stay unmarked when it is cleared", async ({ page }) => {
@@ -86,7 +187,7 @@ test("items the filter hides are unmarked and stay unmarked when it is cleared",
   await app.left.expectSelected(["alpha.txt", "notes.txt"]);
 });
 
-test("Select all and * act on the rows shown; * in the input is typed", async ({ page }) => {
+test("Select all and * act on the rows shown; * and / in the input are typed", async ({ page }) => {
   const { app, filter } = await openFilterFolder(page);
   await filter.typeInList("my");
   await app.press("ArrowDown");
@@ -105,7 +206,8 @@ test("Select all and * act on the rows shown; * in the input is typed", async ({
   await app.left.list.focus();
   await filter.typeInList("txt");
   await filter.input.press("*");
-  await filter.expectQuery("txt*");
+  await filter.input.press("/");
+  await filter.expectQuery("txt*/");
   await expect(app.left.rows).toHaveCount(0);
 });
 

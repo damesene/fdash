@@ -101,6 +101,7 @@ fn reads_all_of_a_file_that_holds_more_than_its_size_says() {
         root: test_path("/media"),
         os_path: PathBuf::from("/proc/sys/kernel"),
         capabilities: setup().root().capabilities().clone(),
+        expected_disk: None,
         clock: Arc::new(SystemClock),
         calls: Arc::default(),
     });

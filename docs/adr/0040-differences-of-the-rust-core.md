@@ -130,6 +130,13 @@ that is not in this list is a bug.
     A text with half a surrogate pair is refused as invalid instead of being changed.
 26. **Only the last of a plugin's overlapping activations starts a host**, and none does when the plugin was stopped
     meanwhile. In Node both would, and the first would run until the server ends.
+27. **The missing folder of a root is `IO_ERROR` with the reason `rootMissing`**, not `NOT_FOUND`: an unmounted disk is no
+    removed file, and the clean-up of partial files tries again later (ADR-0044).
+28. **The free-space check asks the folder that gets the bytes**, or the nearest one above it that is there, not the root:
+    another disk may be mounted inside a root. Node asks the root.
+29. **Whether a move between two roots is a rename is decided by the folders of the two items**, the nearest ones that are
+    there, not by the roots. Node compares the roots, so it copies between `/` and a home folder on a disk of its own, and
+    it tries a rename first where another disk is mounted inside one of the roots.
 
 ## Alternatives considered
 
@@ -143,7 +150,7 @@ that is not in this list is a bug.
 
 ## Consequences
 
-- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20 and 22, which have their own
+- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20, 22 and 27 to 29, which have their own
   tests.
 - Points 3 and 4 are stronger than in Node; point 7 is work the Rust core does not do. The comparison
   names all three.

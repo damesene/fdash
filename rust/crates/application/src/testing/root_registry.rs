@@ -1,7 +1,7 @@
 //! Counterpart of `in-memory-root-registry.ts`.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use fdash_domain::{DomainError, DomainErrorCode, Root, RootId, VfsPath};
@@ -17,6 +17,7 @@ pub struct InMemoryRootRegistry {
     memory: HashMap<RootId, Arc<InMemoryVfs>>,
     providers: HashMap<RootId, Arc<dyn VfsProvider>>,
     blocking: HashMap<RootId, Arc<dyn BlockingVfs>>,
+    disks: Mutex<HashMap<RootId, u64>>,
 }
 
 impl InMemoryRootRegistry {
@@ -61,17 +62,28 @@ impl InMemoryRootRegistry {
         self
     }
 
+    /// The root is a drive with the disk of this number in it, until another one comes.
+    pub fn put_disk(&self, id: &str, number: u64) {
+        if let Ok(id) = RootId::parse(id) {
+            let disks = self.disks.lock();
+            let mut disks = disks.unwrap_or_else(PoisonError::into_inner);
+            disks.insert(id, number);
+        }
+    }
+
     fn memory(&self, path: &VfsPath) -> Option<&InMemoryVfs> {
         let vfs = self.memory.get(path.root_id())?;
         path.mount().is_none().then_some(vfs)
     }
 
     fn root(&self, id: &RootId) -> Result<Arc<InMemoryVfs>, DomainError> {
-        self.memory.get(id).cloned().ok_or_else(|| {
-            DomainError::new(DomainErrorCode::NotFound, format!("Unknown root '{id}'"))
-                .with_details([("rootId", id.as_str().into())])
-        })
+        self.memory.get(id).cloned().ok_or_else(|| unknown_root(id))
     }
+}
+
+fn unknown_root(id: &RootId) -> DomainError {
+    DomainError::new(DomainErrorCode::NotFound, format!("Unknown root '{id}'"))
+        .with_details([("rootId", id.as_str().into())])
 }
 
 impl BlockingRoots for InMemoryRootRegistry {
@@ -130,8 +142,13 @@ impl BlockingRoots for InMemoryRootRegistry {
 
 #[async_trait]
 impl RootRegistry for InMemoryRootRegistry {
-    fn list(&self) -> &[Root] {
-        &self.roots
+    async fn list(&self) -> Vec<Root> {
+        self.roots.clone()
+    }
+
+    fn root(&self, id: &RootId) -> Result<Root, DomainError> {
+        let found = self.roots.iter().find(|root| root.path.root_id() == id);
+        found.cloned().ok_or_else(|| unknown_root(id))
     }
 
     fn provider(&self, id: &RootId) -> Result<Arc<dyn VfsProvider>, DomainError> {
@@ -139,6 +156,12 @@ impl RootRegistry for InMemoryRootRegistry {
             Some(provider) => Ok(Arc::clone(provider)),
             None => Ok(self.root(id)?),
         }
+    }
+
+    async fn disk(&self, id: &RootId) -> Option<u64> {
+        let disks = self.disks.lock();
+        let disks = disks.unwrap_or_else(PoisonError::into_inner);
+        disks.get(id).copied()
     }
 
     async fn same_device(&self, a: &VfsPath, b: &VfsPath) -> bool {
