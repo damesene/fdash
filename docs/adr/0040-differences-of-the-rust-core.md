@@ -137,6 +137,9 @@ that is not in this list is a bug.
 29. **Whether a move between two roots is a rename is decided by the folders of the two items**, the nearest ones that are
     there, not by the roots. Node compares the roots, so it copies between `/` and a home folder on a disk of its own, and
     it tries a rename first where another disk is mounted inside one of the roots.
+30. **A folder of an unpacked archive whose name the target cannot store is asked about** like a file: it is skipped with
+    all that is in it, or gets the suggested name. Node ends the job with `INVALID_NAME` there, after writing what
+    came before, and at each retry.
 
 ## Alternatives considered
 
@@ -150,7 +153,7 @@ that is not in this list is a bug.
 
 ## Consequences
 
-- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20, 22 and 27 to 29, which have their own
+- Shared black-box tests cannot tell the cores apart except for points 2, 4, 20, 22 and 27 to 30, which have their own
   tests.
 - Points 3 and 4 are stronger than in Node; point 7 is work the Rust core does not do. The comparison
   names all three.
