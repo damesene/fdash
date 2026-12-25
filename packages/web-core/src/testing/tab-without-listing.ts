@@ -15,6 +15,7 @@ const PAGE_KIND: TabKind<{ readonly folder: VfsPathDto }> = {
   icon: () => "folder",
   folder: ({ folder }) => folder,
   openPaths: ({ folder }) => [folder],
+  openedFromTab: false,
   opener: () => null,
   keys: () => new Map(),
   leaveCommand: "test-page.leave",

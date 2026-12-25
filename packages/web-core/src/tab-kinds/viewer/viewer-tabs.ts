@@ -2,8 +2,9 @@
 import { formatPathText, type VfsPathDto } from "@fdash-app/contracts";
 import type { TabPlaceContext } from "../../commands/tab-place.ts";
 import type { Row } from "../../listing/listing-view.ts";
-import { activeTab, allTabs, canOpenTab, findTab, panelOf } from "../../workspace/workspace-state.ts";
+import { activeTab, allTabs, findTab } from "../../workspace/workspace-state.ts";
 import { closeOrGoBack, goBack, type LeaveContext } from "../go-back.ts";
+import { type OpenBesideContext, openBeside } from "../open-beside.ts";
 import { type ViewerData, viewerData, withViewer } from "./viewer-kind.ts";
 
 type ViewerTabContext = Pick<TabPlaceContext, "workspace" | "dispatch">;
@@ -15,13 +16,10 @@ export interface ShownFileContext extends ViewerTabContext {
 
 /**
  * Shows a file in a viewer: the tab that has it already, wherever it is (plan 3.4), else a new tab
- * right behind the one it was opened from (3.1), or behind the active one when that is gone. A panel
- * that is full says so and opens nothing (3.17). A file that is open already keeps its place.
+ * beside the one it was opened from (3.1, `openBeside`), or beside the active one when that is gone. A
+ * file that is open already keeps its place.
  */
-export function openViewer(
-  context: Omit<TabPlaceContext, "tabDefaults" | "homeFolder">,
-  file: Omit<ViewerData, "state">,
-): void {
+export function openViewer(context: OpenBesideContext, file: Omit<ViewerData, "state">): void {
   const { workspace, dispatch } = context;
   const text = formatPathText(file.path);
   const open = allTabs(workspace).find((tab) => {
@@ -38,14 +36,7 @@ export function openViewer(
     return;
   }
   const from = (file.opener === null ? undefined : findTab(workspace, file.opener)) ?? activeTab(workspace);
-  const panel = panelOf(workspace, from.id) ?? workspace.activePanel;
-  if (!canOpenTab(workspace, panel)) {
-    context.noteTabMove({ kind: "full", panel });
-    return;
-  }
-  const index = workspace.panels[panel].tabs.findIndex((tab) => tab.id === from.id) + 1;
-  const kind = withViewer({ ...file, state: null });
-  dispatch({ type: "addTab", id: context.newTabId(), kind, slot: { panel, index } });
+  openBeside(context, from, withViewer({ ...file, state: null }));
 }
 
 /**

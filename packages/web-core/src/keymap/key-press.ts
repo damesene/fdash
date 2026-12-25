@@ -12,11 +12,13 @@
  *   usual meaning; chords with Ctrl, Alt or Meta, function keys and Escape still work;
  * - in a file list a chord's command runs, else a character binding's (`*` inverts the selection
  *   and `/` clears it, from the main keys or the numpad); other printable characters are typed text (type to filter);
- * - Tab switches panels (Total Commander) while that command can run; where it cannot (the single
- *   layout, one panel) Tab keeps its browser meaning and moves focus on (m6-accessibility item 9).
+ * - on the buttons of a panel walked with the arrows (`Platform.walkButtons`) the keys of the panel switch work as in
+ *   its list;
+ * - Tab and Shift+Tab switch panels (Total Commander) while that command can run; where it cannot (the single
+ *   layout, one panel) they keep their browser meaning and move the focus (m6-accessibility item 9).
  */
 import type { KeyEventLike } from "../ports/platform.ts";
-import { characterOf, chordOf, isTypingKey } from "./chord.ts";
+import { characterOf, chordOf, FOCUS_CHORDS, isTypingKey } from "./chord.ts";
 import { allowedInTextInput, type Keymap } from "./keymap.ts";
 
 export type KeyPressAction =
@@ -31,10 +33,10 @@ const NO_KEYS: ReadonlyMap<string, string> = new Map();
 const IGNORE: KeyPressAction = { kind: "ignore" };
 
 /**
- * Chords that keep their browser meaning while their command cannot run (Tab moves focus on, Escape
- * has nothing to close).
+ * Chords that keep their browser meaning while their command cannot run (Tab and Shift+Tab move
+ * the focus, Escape has nothing to close).
  */
-const PASS_WHEN_DISABLED: ReadonlySet<string> = new Set(["Tab", "Escape"]);
+const PASS_WHEN_DISABLED: ReadonlySet<string> = new Set([...FOCUS_CHORDS, "Escape"]);
 
 /** The command namespaces whose keys work while focus is in a key panel (the jobs panel's). */
 const PANEL_COMMAND_NAMESPACES = ["jobs.", "job."] as const;
@@ -59,16 +61,19 @@ export function keyPressAction(
     }
     return functionKey && bound !== undefined ? { kind: "block" } : IGNORE;
   }
+  const passes = (commandId: string) =>
+    chord !== null && PASS_WHEN_DISABLED.has(chord) && !isEnabled(commandId);
   const own = chord === null || event.focus === "text" ? undefined : kindKeys.get(chord);
-  if (own !== undefined) return { kind: "command", commandId: own };
+  if (own !== undefined) return passes(own) ? IGNORE : { kind: "command", commandId: own };
   if (event.focus === "text" && (chord === null || !allowedInTextInput(chord))) return IGNORE;
   const inList = event.focus === "list" || event.focus === "page";
   const plain = !event.ctrlKey && !event.altKey && !event.metaKey && !functionKey && chord !== "Escape";
-  if (!inList && plain) return IGNORE;
+  const switches = event.focus === "buttons" && bound === "panel.focusOther";
+  if (!inList && plain && !switches) return IGNORE;
   const character = inList ? characterOf(event) : null;
   const commandId = bound ?? (character === null ? undefined : keymap.commandFor(character));
   if (commandId !== undefined) {
-    if (chord !== null && PASS_WHEN_DISABLED.has(chord) && !isEnabled(commandId)) return IGNORE;
+    if (passes(commandId)) return IGNORE;
     return { kind: "command", commandId };
   }
   return inList && isTypingKey(event) ? { kind: "type", text: event.key } : IGNORE;

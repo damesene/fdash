@@ -1,6 +1,7 @@
 import { type ReactNode, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { Button } from "./button.tsx";
 import { IconButton } from "./icon-button.tsx";
+import { accessibleNameOf, NameText } from "./name-text.tsx";
 import { SortableList, type SortableListStrings } from "./sortable-list.tsx";
 
 /** A button at the end of a choice's row (move, remove), named by `label`, showing `icon`. */
@@ -15,6 +16,8 @@ export interface ChoiceAction {
 export interface Choice {
   readonly id: string;
   readonly label: string;
+  /** Describes the choice, drawn after its label (`NameText`), e.g. the volume name of a drive. */
+  readonly secondary?: string | undefined;
   readonly onSelect: () => void;
   /** Buttons after the choice that act on it (a bookmark's Move up, Move down and Remove). */
   readonly actions?: readonly ChoiceAction[];
@@ -82,8 +85,19 @@ export function ChoiceList({ choices, busy, sort }: ChoiceListProps) {
 
   const content = (choice: Choice) => (
     <>
-      <Button size="item" className="min-w-0 flex-1" onClick={choice.onSelect}>
-        {choice.label}
+      <Button
+        size="item"
+        className="min-w-0 flex-1"
+        aria-label={
+          choice.secondary === undefined ? undefined : accessibleNameOf(choice.label, choice.secondary)
+        }
+        onClick={choice.onSelect}
+      >
+        {choice.secondary === undefined ? (
+          choice.label
+        ) : (
+          <NameText text={choice.label} secondary={choice.secondary} />
+        )}
       </Button>
       {choice.actions?.map((action) => (
         <IconButton

@@ -173,3 +173,13 @@ describe("a filtered tab", () => {
     expect(folder().cursor).toBe("my-folder");
   });
 });
+
+describe("the filter of the roots", () => {
+  it("finds a drive by its letter and by the name of its volume", () => {
+    const [plain] = rows.slice(-1);
+    if (plain === undefined) throw new Error("no row");
+    const drive = { ...plain, displayName: "D:", secondary: "Family data" };
+    const keeps = (query: string) => filterNarrowing({ query, location: null })?.keeps(drive);
+    expect(["d:", "DATA", "fam da", "music"].map(keeps)).toEqual([true, true, true, false]);
+  });
+});

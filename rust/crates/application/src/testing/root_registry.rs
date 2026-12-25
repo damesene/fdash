@@ -29,6 +29,7 @@ impl InMemoryRootRegistry {
             let id = path.root_id().clone();
             registry.roots.push(Root {
                 label: id.as_str().into(),
+                volume_name: None,
                 path,
                 capabilities: VfsProvider::capabilities(&*vfs).clone(),
             });

@@ -24,6 +24,7 @@ export function PlacesView(props: PlacesViewProps) {
         choices={props.roots.map((root) => ({
           id: root.path.rootId,
           label: root.label,
+          secondary: root.volumeName,
           onSelect: () => props.onOpen(root.path),
         }))}
       />

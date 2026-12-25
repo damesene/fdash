@@ -162,6 +162,18 @@ describe("what a key press does", () => {
     expect(inViewer("Escape", "text")).not.toEqual({ kind: "command", commandId: "viewer.close" });
   });
 
+  it("switches panels from the buttons that are walked, whose other plain keys are their own", () => {
+    const other = { kind: "command", commandId: "panel.focusOther" };
+    expect(press("Tab", "Tab", "buttons")).toEqual(other);
+    expect(press("Tab", "Tab", "buttons", { shiftKey: true })).toEqual(other);
+    for (const [code, key] of [
+      ["Enter", "Enter"],
+      ["Space", " "],
+      ["KeyA", "a"],
+    ] as const)
+      expect(press(code, key, "buttons")).toEqual({ kind: "ignore" });
+  });
+
   it("leaves Tab to the browser while the panel switch cannot run, the single layout (m6-accessibility item 9)", () => {
     const event = {
       code: "Tab",
@@ -179,6 +191,16 @@ describe("what a key press does", () => {
       commandId: "panel.focusOther",
     });
     expect(keyPressAction(event, keymap, () => false)).toEqual({ kind: "ignore" });
+    // Backwards is the same (owner decision 2026-12-25).
+    const back = { ...event, shiftKey: true };
+    expect(keyPressAction(back, keymap)).toEqual({ kind: "command", commandId: "panel.focusOther" });
+    expect(keyPressAction(back, keymap, () => false)).toEqual({ kind: "ignore" });
+    // A tab of a kind that wants the key gets it wherever the focus is, but not where the command cannot run.
+    const own = new Map([["Tab", "panel.focusOther"]]);
+    const inHeader = { ...event, focus: "control" as const };
+    expect(keyPressAction(inHeader, keymap, () => true, own).kind).toBe("command");
+    expect(keyPressAction(inHeader, keymap, () => false, own)).toEqual({ kind: "ignore" });
+    expect(keyPressAction(inHeader, keymap)).toEqual({ kind: "ignore" });
     // Other keys still take their command when it is disabled: a function key never reaches the browser.
     expect(keyPressAction({ ...event, code: "F5", key: "F5" }, keymap, () => false)).toEqual({
       kind: "command",

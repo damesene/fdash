@@ -17,6 +17,11 @@ import { PARENT_ROW_NAME } from "./parent-row-name.ts";
 export interface Row {
   readonly name: EntryNameDto;
   readonly displayName: string;
+  /**
+   * Describes the row beside its name (the volume name of a drive): drawn after the name as secondary text and
+   * found by the filter, but never part of the name, so tabs, paths and sorting do not know it.
+   */
+  readonly secondary?: string | undefined;
   readonly kind: "root" | "parent" | EntryDto["kind"];
   readonly size?: number | undefined;
   readonly mtimeMs: number;
@@ -50,6 +55,7 @@ export function rootRows(roots: readonly RootDto[]): readonly Row[] {
   return roots.map((root) => ({
     name: root.path.rootId,
     displayName: root.label,
+    secondary: root.volumeName,
     kind: "root",
     mtimeMs: 0,
     isHidden: false,
@@ -96,6 +102,11 @@ export function isEntryRow(row: Row): row is EntryRow {
 /** The rows a view counts (the status line's items): all but the parent row. */
 export function itemCount(view: readonly Row[]): number {
   return view.filter((row) => !isParentRow(row)).length;
+}
+
+/** The text a filter looks in: the name and what describes it, as the row shows them. */
+export function rowText(row: Row): string {
+  return row.secondary === undefined ? row.displayName : `${row.displayName} ${row.secondary}`;
 }
 
 /** Rows that open as folders: roots and directories (links are resolved by opening them). */

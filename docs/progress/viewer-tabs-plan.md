@@ -10,10 +10,10 @@ Sizes are guesses of changed lines with tests: S under 300, M 300 to 1,000, L 1,
 
 - Eleven steps. Each is merged alone and leaves the app working. Steps 1 to 3 change nothing the user sees, step 4
   almost nothing, step 5 is the visible change.
-- A viewer opens as a tab right behind the tab it came from, in the same panel. Escape closes it, F3 leaves it open;
+- A viewer opens as a tab in the panel opposite the tab it came from (3.1; first built in the same panel). Escape closes it, F3 leaves it open;
   both go back to the tab it came from.
-- A viewer gets half the window in the dual layout, where it has the whole window today. So its header has a
-  **Full window** button, and the device remembers the choice.
+- A viewer gets half the window in the dual layout, where it had the whole window before. Its header has **Move to a new
+  window** for more room (3.2; first built with a **Full window** button instead).
 - The one hard rule of the frames: an iframe is never moved in the document. One layer holds all of them.
 - There is no warm page of a closed viewer: measured in step 7, it gains at most 6 ms.
 - The biggest open risk is in the last step: moving a live page between Electron windows needs `WebContentsView`s
@@ -333,10 +333,10 @@ export function leaveViewer(context: BrowseContext, how: "close" | "keep"): void
 - Closing a tab with an opener that still exists activates the opener, not the right neighbour. Other tabs behave as
   today. The opener is stored by its place in the layout, as ids are new after a reload.
 - Keys of a kind: `keys(keymap)` answers the chords that mean something else while its tab is active. For a viewer:
-  Escape is `viewer.close`, and whatever chord `entry.view` has is `viewer.back`. `keyPressAction` asks the kind first.
+  Tab and Shift+Tab are `panel.focusOther` where that can run (owner, 2026-12-25), Escape is `viewer.close`, and whatever chord `entry.view` has is `viewer.back`. `keyPressAction` asks the kind first.
   So Escape does not fight with `filter.close`, and a user's own key for View works both ways.
 - `frameAppKeys(keymap)` lists the chords a page hands back: those of the kind and of the tab commands (`tab.*`,
-  `panel.focusOther` without its plain Tab, `jobs.toggle`). The page gets them when it loads.
+  `panel.focusOther`, whose Tab and Shift+Tab only a viewer hands back, `panel.focusButtons`, `jobs.toggle`). The page gets them when it loads.
 - **Live pages follow settings.** A page gets `appKeys`, settings and language only in `init`, and now lives for hours. A
   new message `context.changed` (contracts and SDK, `page.onContext`) brings them when they change; the keys take effect in
   the SDK by themselves. A reload of the frame would lose the page's place, so it is not used. The Rust core gets the
@@ -383,7 +383,7 @@ brief is in section 6.
   locked tab shows the tab of the same panel that has this folder already; a new tab is opened only without one.
 - **The jobs panel** is portalled beside the `inert` layout, so it is not drawn while a viewer covers the window and is back,
   pinned or not, afterwards (`CoveredArea` in ui-kit, for every floating panel). The jobs key shows the layout again
-  with the panel.
+  with the panel. (All three went with the form, 3.2.)
 - **A dialog in front.** Everything portalled comes after the frame layer in the document, so a dialog opened while the
   content probe runs stays in front and keeps the focus (e2e).
 - **The frame is named** "hello.txt, Text viewer" and follows the page to another file.
@@ -556,7 +556,7 @@ export interface DetachedTab {
   tab from the strip into a list `detached` of the workspace, with its last place, and the window only reports changes
   (`changed`). The list is stored with the workspace. A pop-up the browser blocks leaves the tab where it is, and the
   status line says so.
-- **The detached window closes** (its Close button, Escape, the system's button): the tab is closed, a locked one goes back
+- **The detached window closes** (Escape, the system's button): the tab is closed, a locked one goes back
   to its panel. The main window sees it by the window's handle (`closed`), so a reload of the detached window does not
   count: it says `ready` again and gets the copy. The tab is closed only when the main window is still there a second
   later; when it goes too, the browser or the app is quitting, and the tab stays.
@@ -602,14 +602,24 @@ each other. 8 needs 4 and 5. 10 needs 6. Shelve waits for 8 and 9.
 
 **For the owner** marks those worth asking. All others are decided here and easy to change.
 
-### 3.1 Where does a viewer open? (for the owner)
+### 3.1 Where does a viewer open? (decided by the owner, 2026-12-25)
 
 - (a) Same panel, right behind the tab it came from, and shown. The list it came from is hidden, as today.
 - (b) In the other panel, like a preview. The list stays visible, but a tab of the other panel is covered, and F5 loses
   its target folder.
 - (c) At the end of the strip, as a new tab today. With many tabs it is far from where the user was.
 
-**Choice: (a).** Dragging the tab, or Alt+Shift+M, brings it to the other panel without a reload.
+**Choice: (b)**, the owner's decision after (a) had been built. In detail:
+
+- The viewer opens at the end of the panel opposite the tab it came from, shown and active. In the single layout it
+  opens right behind that tab, as there is no other panel to see. Pages of plugins do the same: `openBeside`
+  (`tab-kinds/open-beside.ts`) is the one place that says so.
+- Escape, Close and Back go back to the list, and the other panel shows the tab again that the viewer covered. Each panel
+  knows the order in which its tabs were shown (`shownBefore`), also after a reload.
+- F3 goes back to the list and leaves the viewer open, so it stays in view beside the list.
+- While a viewer is shown opposite, F5 and F6 ask for the target. When the other panel is full, the status line says so
+  and nothing opens (3.17); the viewer never goes to the list's own panel instead.
+- Dragging the tab, or Alt+Shift+M, brings it to the list's panel without a reload.
 
 ### 3.2 Half the window instead of all of it (for the owner)
 
@@ -617,8 +627,15 @@ each other. 8 needs 4 and 5. 10 needs 6. Shelve waits for 8 and 9.
 - (b) In the panel, with a **Full window** button and command; the device remembers the last choice.
 - (c) Always full window with the tab strip above. Two panels then stop making sense while a viewer is shown.
 
-**Choice: (b)**, starting in the panel. It costs little, since the layer only gets another rectangle and step 4 has the
-form already. In the full window form the tabs are hidden and Alt+, and Alt+. still work.
+**Choice: (a)**, the owner's decision of 2026-12-25 after (b) had been built, as a window of its own (step 8) gives more
+room than the panel does:
+
+- The full window form is gone on every input: its button, commands, device setting and all that kept what it covered
+  out of reach. Touch has no form of its own instead: the single layout gives a viewer the whole width anyway, and on
+  a tablet with two panels a picture stays in its panel.
+- The header is the same everywhere: the name, **Open with another viewer** when there is one, and **Move to a new
+  window** where windows are offered. It has no X: the tab has one, and Escape and Back close the viewer too.
+- In a window of its own the header has only **Attach back**; the window has the system's X.
 
 ### 3.3 Escape and F3 (for the owner)
 
@@ -694,7 +711,7 @@ largest for pdf **(unverified)**.
 - A swipe over the page belongs to the page (the image viewer uses it for next and previous). The user leaves with
   Back, with X, or by the tab strip. The alternative, that the SDK hands swipes over, needs a rule which of the two wins.
   Not now.
-- The path row and the action bar are hidden, so the page is almost as large as today. Full window is not offered.
+- The path row and the action bar are hidden, so the page is almost as large as today.
 - Pull to refresh and the drawer's edge swipe do not work over the page. The drawer opens from its button
   in a folder's path row, so after leaving the viewer (a keyboard opens it with Alt+B from the viewer's header).
 
@@ -702,8 +719,10 @@ largest for pdf **(unverified)**.
 
 - Opening a viewer puts the focus in its page, as today. Switching to a viewer with the keyboard too; with the mouse on
   the tab, the focus stays on the tab.
+- With two panels Tab and Shift+Tab in a viewer switch panels, and Alt+F10 goes to the buttons (owner, 2026-12-25). What
+  follows is for one panel and for a window of its own.
 - The iframe is not next to its header in the document. So Tab order is made by hand: a focusable stop in the slot
-  hands the focus to the page, and `focus.leave` returns it to the header, as it does today with Close.
+  hands the focus to the page, and `focus.leave` returns it to the header: to its last button, or to its heading where it has none.
 - The slot names the frame with `aria-owns`. Whether screen readers follow it into an iframe is **(unverified)**; if
   not, the frame's own title and the header's name still say what it is.
 - Hidden frames are `visibility: hidden` and `inert`, so neither the focus nor a screen reader finds them.
@@ -711,14 +730,13 @@ largest for pdf **(unverified)**.
 
 ### 3.13 What a reload restores
 
-All viewer tabs with file, lock, opener and (step 6) state. Only the shown ones load. The full window form is not
-restored, so that a start always shows the tabs. A viewer of a plugin that is off or gone stays as a tab and says so,
-with Open with and Close; it works again when the plugin is back.
+All viewer tabs with file, lock, opener and (step 6) state. Only the shown ones load. A viewer of a plugin that is off or gone stays as a tab and says so,
+with Open with; it works again when the plugin is back.
 
 ### 3.14 The header without a window
 
-In a panel it is an ordinary row: no window buttons above it, no dragging of the window. In the full window form it is
-the title bar as today. The tokens for that stay in ui-kit `window-region.ts`; a detached window uses them again.
+In a panel it is an ordinary row: no window buttons above it, no dragging of the window. In a window of
+its own it is the title bar (ui-kit `window-region.ts`).
 
 ### 3.15 Next and previous file
 

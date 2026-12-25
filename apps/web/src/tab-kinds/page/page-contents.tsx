@@ -19,7 +19,6 @@ function OwnPage(place: Omit<PageViewPlace, "form">) {
       form="panel"
       name={data.title}
       close={CLOSE}
-      tools={[]}
       missing={missing}
       icon="plugin"
       takesFiles={page?.takesFiles === true}

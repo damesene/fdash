@@ -744,7 +744,9 @@ it), `rendition.url` (capability `frame.renditions`, needs `permissions.fs`) and
 (`--fd-fg`, `--fd-list-bg`, `--fd-font-sans`, ...) at start and on every change; give each a
 fallback so the page also works alone. The keys fdash owns (Escape closes a viewer, F3
 goes back to the list, tab switching) are forwarded by the SDK, which also follows when the user
-changes them. A viewer is a tab and may stay open for hours, so listen to `page.onContext` (plugin API 0.6) if
+changes them. In a viewer beside another panel they include Tab and Shift+Tab, which switch panels: give every
+button and text field of a viewer a key of its own, and name it in the tooltip. With one panel, in a window
+of its own and in pages in tabs, Tab moves through the page as usual. A viewer is a tab and may stay open for hours, so listen to `page.onContext` (plugin API 0.6) if
 the page depends on the language or on the plugin's settings. The listener gets the whole context as it
 is now, whichever part changed, so it may repeat what the page knows; `settings` is absent for a plugin
 without `frame.settings` in `capabilities.uses`, and when fdash could not read them. Settings saved in

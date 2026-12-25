@@ -13,7 +13,7 @@ import {
   type TabDefaults,
 } from "../tab-kinds/folder/index.ts";
 import type { KindTab } from "../tab-kinds/tab-kind.ts";
-import { folderOf, openerOf } from "../tab-kinds/tab-questions.ts";
+import { folderOf, isOpenedFromTab, openerOf } from "../tab-kinds/tab-questions.ts";
 import type { EntryNameDto, TabLocation } from "./tab-location.ts";
 
 export {
@@ -48,6 +48,11 @@ export interface PanelState {
   readonly id: string;
   readonly tabs: readonly TabState[];
   readonly activeTabId: string;
+  /**
+   * Its other tabs that were shown before the active one, the last shown first (`shown-before.ts`): what a
+   * viewer or a page covered is shown again when it goes.
+   */
+  readonly shownBefore: readonly string[];
 }
 
 export interface WorkspaceState {
@@ -107,8 +112,8 @@ export type WorkspaceAction =
   /** Gives a tab other data of its kind (a viewer's page shows another file). */
   | { readonly type: "setTabKind"; readonly tabId: string; readonly kind: KindTab }
   /**
-   * Closes an unlocked tab. The tab it was opened from is shown when it is still there, else its
-   * neighbour. A panel's last tab closes only with `replacement`, which then becomes
+   * Closes an unlocked tab. The tab it was opened from is shown when it is still there; its own panel
+   * shows what {@link successorIn} answers. A panel's last tab closes only with `replacement`, which then becomes
    * the panel's one tab; without it the last tab stays.
    */
   | { readonly type: "closeTab"; readonly tabId: string; readonly replacement?: ReplacementTab }
@@ -201,12 +206,17 @@ export function createWorkspace(
 ): WorkspaceState {
   return {
     panels: [
-      { id: ids.panels[0], tabs: [createTab(ids.tabs[0], null, defaults)], activeTabId: ids.tabs[0] },
-      { id: ids.panels[1], tabs: [createTab(ids.tabs[1], null, defaults)], activeTabId: ids.tabs[1] },
+      startPanel(ids.panels[0], createTab(ids.tabs[0], null, defaults)),
+      startPanel(ids.panels[1], createTab(ids.tabs[1], null, defaults)),
     ],
     activePanel: 0,
     detached: [],
   };
+}
+
+/** A panel with one tab. */
+function startPanel(id: string, tab: TabState): PanelState {
+  return { id, tabs: [tab], activeTabId: tab.id, shownBefore: [] };
 }
 
 export function activeTab(state: WorkspaceState, panel: PanelIndex = state.activePanel): TabState {
@@ -273,17 +283,25 @@ export function replacedPanel(
 ): PanelState | null {
   if (replacement === undefined || panelOf(state, replacement.id) !== undefined) return null;
   const tab = createTab(replacement.id, replacement.location, replacement.defaults);
-  return { ...panel, tabs: [tab], activeTabId: tab.id };
+  return startPanel(panel.id, tab);
 }
 
 /**
- * The tab a panel shows once `gone`, which was at `index`, left `rest`: the one it was opened from,
- * else the one to its right, else the last.
+ * The tab `panel` shows once `gone`, one of its tabs, left it. For a tab opened from another one that is
+ * the tab it was opened from, else the one it covered; else, as for a folder's tab, the one to its right,
+ * else the last. `undefined`: it has no other tab.
  */
-export function successorIn(rest: readonly TabState[], index: number, gone: TabState): TabState | undefined {
+export function successorIn(panel: PanelState, gone: TabState): TabState | undefined {
+  const rest = panel.tabs.filter((tab) => tab !== gone);
   const opener = openerOf(gone);
-  return rest.find((tab) => tab.id === opener) ?? rest[Math.min(index, rest.length - 1)];
+  const known = (id: string | undefined) => rest.find((tab) => tab.id === id);
+  const covered = isOpenedFromTab(gone) ? panel.shownBefore.find((id) => id !== gone.id) : undefined;
+  return (
+    known(opener ?? undefined) ?? known(covered) ?? rest[Math.min(panel.tabs.indexOf(gone), rest.length - 1)]
+  );
 }
+
+export const otherPanel = (panel: PanelIndex): PanelIndex => (panel === 0 ? 1 : 0);
 
 /** The panel holding `tabId`, or `undefined`. */
 export function panelOf(state: WorkspaceState, tabId: string): PanelIndex | undefined {

@@ -71,6 +71,7 @@ export const PAGE_KIND: TabKind<PageData> = {
   folder: ({ folder }) => folder,
   // A page reads no files, so nothing has to stay open for it.
   openPaths: () => [],
+  openedFromTab: true,
   opener: ({ opener }) => opener,
   leaveCommand: "page.back",
   detached: null,

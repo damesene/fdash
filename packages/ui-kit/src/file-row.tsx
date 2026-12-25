@@ -3,6 +3,7 @@ import { cn } from "./cn.ts";
 import { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
 import { Icon } from "./icons.tsx";
 import { InlineNameEditor, type InlineNameEditorProps } from "./inline-name-editor.tsx";
+import { accessibleNameOf, NameText } from "./name-text.tsx";
 
 /**
  * What a row draws in place of its type icon (a row decoration a feature module contributes, such
@@ -17,6 +18,8 @@ export interface FileListRow {
   /** Stable id of the entry (unique in the list). */
   readonly id: string;
   readonly name: string;
+  /** Describes the row, drawn after its name (`NameText`), e.g. the volume name of a drive. */
+  readonly secondary?: string | undefined;
   readonly ext: string;
   readonly size: string;
   readonly modified: string;
@@ -117,7 +120,7 @@ export function FileRow({
       aria-selected={row.selected}
       aria-setsize={count}
       aria-posinset={index + 1}
-      aria-label={row.label ?? row.name}
+      aria-label={row.label ?? accessibleNameOf(row.name, row.secondary)}
       aria-description={row.description}
       data-cursor={cursor === "none" ? undefined : cursor}
       className={cn(
@@ -236,7 +239,7 @@ function DetailsContent({
         {/* The file type icon, as in the two-line rows, at the size of the compact rows. */}
         <RowIcon row={row} className="size-(--fd-icon-size) shrink-0" />
         {editor === undefined ? (
-          <span className="min-w-0 truncate">{row.name}</span>
+          <NameText text={row.name} secondary={row.secondary} />
         ) : (
           <span className="pointer-events-auto visible flex min-w-0 flex-1">
             <InlineNameEditor {...editor} />
@@ -273,7 +276,7 @@ function TwoLineContent({
       </IconTarget>
       <span className="grid min-w-0 flex-1 leading-tight">
         {editor === undefined ? (
-          <span className="truncate text-name">{row.name}</span>
+          <NameText text={row.name} secondary={row.secondary} className="text-name" />
         ) : (
           <span className="pointer-events-auto visible flex min-w-0 text-name">
             <InlineNameEditor {...editor} />

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { NO_BROWSER_MENU } from "./browser-menu-guard.ts";
 import { Button } from "./button.tsx";
+import { BUTTON_ROW_MARK } from "./button-rows.ts";
 import { cn } from "./cn.ts";
 import { Input } from "./form.tsx";
 import { IconButton } from "./icon-button.tsx";
@@ -124,6 +125,7 @@ export function PathBar(props: PathBarProps) {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a right click opens the app's path menu; the crumbs and buttons inside are the controls.
     <div
+      {...BUTTON_ROW_MARK}
       className={barClass(props.active)}
       // The browser's context menu never opens over the path row (owner decision 2026-12-20).
       {...NO_BROWSER_MENU}

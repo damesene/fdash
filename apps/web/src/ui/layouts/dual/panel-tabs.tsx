@@ -1,5 +1,5 @@
 import type { RootDto } from "@fdash-app/contracts";
-import { type MenuAnchor, TabStrip } from "@fdash-app/ui-kit";
+import { buttonArea, type MenuAnchor, TabStrip } from "@fdash-app/ui-kit";
 import { canCloseTab, type PanelIndex, type PanelState, type WorkspaceState } from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -49,7 +49,7 @@ export function PanelTabs(props: PanelTabsProps) {
       ? highlight.tabId
       : null;
   return (
-    <div ref={setStrip} className="flex min-w-0">
+    <div ref={setStrip} {...buttonArea(props.index)} className="flex min-w-0">
       <TabStrip
         label={t("panel.tabs", { panel: panelName })}
         tabs={stripTabs(props.panel.tabs, props.roots, t("panel.roots"), (tabId) =>

@@ -20,12 +20,12 @@ export {
   type ButtonVariant,
   buttonVariants,
 } from "./button.tsx";
+export { buttonArea, buttonsOfPanel } from "./button-rows.ts";
 export { type Choice, type ChoiceAction, ChoiceList, type ChoiceListProps } from "./choice-list.tsx";
 export { clicksAfterDrag } from "./clicks-after-drag.ts";
 export { cn } from "./cn.ts";
 export { CornerPanel, type CornerPanelProps, KEY_PANEL_SELECTOR } from "./corner-panel.tsx";
 export { type CountBadge, CountBadges } from "./count-badges.tsx";
-export { CoveredArea, type CoveredAreaProps } from "./covered-area.tsx";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./data-table.tsx";
 export {
   ACTION_BAR_RESERVED_PX,
@@ -152,5 +152,5 @@ export {
   type UiRootProps,
   usePortalContainer,
 } from "./ui-root.tsx";
-export { ViewerFrame, type ViewerFrameProps } from "./viewer-frame.tsx";
+export { focusFrameHeader, ViewerFrame, type ViewerFrameProps } from "./viewer-frame.tsx";
 export { TITLE_BAR_INSETS } from "./window-region.ts";

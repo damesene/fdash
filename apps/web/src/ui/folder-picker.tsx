@@ -66,7 +66,11 @@ function FolderButtons({
   onOpen,
 }: {
   readonly label: string;
-  readonly folders: readonly { readonly path: VfsPathDto; readonly name: string }[];
+  readonly folders: readonly {
+    readonly path: VfsPathDto;
+    readonly name: string;
+    readonly secondary?: string | undefined;
+  }[];
   readonly onOpen: (path: VfsPathDto) => void;
 }) {
   if (folders.length === 0) return null;
@@ -76,6 +80,7 @@ function FolderButtons({
         choices={folders.map((folder) => ({
           id: JSON.stringify(folder.path),
           label: folder.name,
+          secondary: folder.secondary,
           onSelect: () => onOpen(folder.path),
         }))}
       />
@@ -97,7 +102,11 @@ function Start(props: FolderPickerProps & { readonly onOpen: (path: VfsPathDto) 
       />
       <FolderButtons
         label={t("picker.roots")}
-        folders={props.roots.map((root) => ({ path: root.path, name: root.label }))}
+        folders={props.roots.map((root) => ({
+          path: root.path,
+          name: root.label,
+          secondary: root.volumeName,
+        }))}
         onOpen={props.onOpen}
       />
       {props.groups.map((group) => (

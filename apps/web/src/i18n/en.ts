@@ -642,7 +642,7 @@ export const EN = {
     search: "Search commands or keys",
     /** How focus leaves the file lists (m6-accessibility item 9). */
     tabHelp:
-      "In the file lists Tab switches between the two panels, as in Total Commander. To reach other controls, use their shortcuts (Alt+L for the path, Alt+J for the jobs), click them, or press Tab in a dialog. With one panel shown, Tab moves to the next control.",
+      'In file lists and viewers Tab and Shift+Tab switch between the two panels, as in Total Commander. "Focus the buttons" (Alt+F10) goes to the panel\'s tabs and the row under them: the arrow keys walk through the buttons, Enter presses one, Escape goes back. With one panel shown, Tab moves to the next control.',
     add: "Add shortcut",
     recording: "Press keys…",
     keys: "Keys",
@@ -702,7 +702,7 @@ export const EN = {
     protocol: "fdash answered something unexpected; reload the page.",
   },
   commands: {
-    panel: { focusOther: "Switch panel", swap: "Swap panels" },
+    panel: { focusOther: "Switch panel", focusButtons: "Focus the buttons", swap: "Swap panels" },
     entry: {
       open: "Open",
       openInNewTab: "Open in new tab",
@@ -721,8 +721,6 @@ export const EN = {
       switch: "Open with another viewer",
       close: "Close viewer",
       back: "Back to the list",
-      fullWindow: "Full window",
-      inPanel: "Back to the panel",
       attach: "Attach back",
     },
     page: {

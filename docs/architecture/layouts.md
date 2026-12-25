@@ -110,8 +110,8 @@ Overlay (`display_override` in the manifest; Electron later with `titleBarStyle:
 `titleBarOverlay`): its height and insets come from `--fd-header-height` and
 `--fd-titlebar-start|end|top` in `theme.css` (`env(titlebar-area-*)`, zero without the overlay).
 Under the overlay the header is one line (`--fd-header-line-width`) taller than the title bar area
-(`HEADER_HEIGHT` in `window-region.ts`, shared with the header of a viewer over the window, which covers the app's
-and is the title bar then, with the same free sides, `TITLE_BAR_INSETS`, drag region and colour), because the OS paints the
+(`HEADER_HEIGHT` in `window-region.ts`, shared with the header of a viewer in a window of its own, which is
+the title bar there, with the same free sides, `TITLE_BAR_INSETS`, drag region and colour), because the OS paints the
 box of its buttons over the whole area and would cover the header's bottom line;
 it is a drag region and every ui-kit control in it is not (`window-region.ts`). The OS window
 buttons are never drawn in HTML. The header sits inside the drag layer, so its tabs are drop
@@ -230,8 +230,8 @@ on a desktop, "Jobs" on a phone, always there) runs `jobs.toggle`.
 **A list that is not on screen** keeps its place: ui-kit `useListPlace` stores the row at the top of a
 tab's list when it goes away (`ListPlacesProvider`, above the layouts, while the page lives) and brings it
 back, whichever component draws it then. A cursor that moved meanwhile comes into view. While a viewer is
-a panel's active tab, the panel keeps the listing of the tab it was opened from (`usePanelViews`), so live
-events reach that list and closing the viewer requests nothing.
+a panel's active tab, the panel keeps the listing of the tab it was opened from, or of the one it covers when the
+other panel shows that already (`usePanelViews`), so live events reach that list and closing the viewer requests nothing.
 
 **Coming back to the window** (the same in every layout, in a browser and in the desktop app): the
 core reports no changes other programs make to files, so the listings and roots shown are loaded

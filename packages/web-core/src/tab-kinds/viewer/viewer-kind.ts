@@ -5,6 +5,7 @@ import {
   VfsPathSchema,
   type ViewState,
 } from "@fdash-app/contracts";
+import { FOCUS_CHORDS } from "../../keymap/chord.ts";
 import { crumbsOf } from "../../navigation/crumbs.ts";
 import { isRecord } from "../../workspace/is-record.ts";
 import { decodePlace } from "../stored-place.ts";
@@ -62,12 +63,17 @@ export const VIEWER_KIND: TabKind<ViewerData> = {
   icon: () => "file",
   folder: ({ path }) => ({ ...path, segments: path.segments.slice(0, -1) }),
   openPaths: ({ path }) => [path],
+  openedFromTab: true,
   opener: ({ opener }) => opener,
   leaveCommand: "viewer.close",
   detached: { merge: ({ opener }, reported) => ({ ...reported, opener }) },
-  // Escape closes, and the key that opened the viewer goes back and leaves it open (plan 3.3).
+  // Escape closes, and the key that opened the viewer goes back and leaves it open (plan 3.3). Tab switches panels as in a
+  // list (owner decision 2026-12-25), where the user's keys for that have it; other keys for it a page hands back anyway.
   keys: (chordsOf) =>
     new Map([
+      ...chordsOf("panel.focusOther")
+        .filter((chord) => FOCUS_CHORDS.has(chord))
+        .map((chord) => [chord, "panel.focusOther"] as const),
       ...chordsOf("entry.view").map((chord) => [chord, "viewer.back"] as const),
       ["Escape", "viewer.close"],
     ]),

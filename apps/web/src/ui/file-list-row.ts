@@ -36,6 +36,7 @@ export function toFileListRow(
   return {
     id: nameKey(row.name),
     name: row.displayName,
+    secondary: row.secondary,
     ext: extensionOf(row),
     size,
     modified,

@@ -94,6 +94,30 @@ test("Shift+F10 opens the menu of the focused tab and of the path bar (item 8)",
   await app.menus.expectOpen("Path");
 });
 
+test("Alt+F10 goes to the panel's buttons: arrows walk them, Enter presses, Escape goes back", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  const keys = new KeyboardAccess(page);
+  await openWork(app);
+  await app.left.list.focus();
+  await app.press("Alt+F10");
+  await app.left.expectTabFocused("src");
+  // Past the strip's own buttons the path row follows.
+  await keys.tabTo(app.left.crumb("Roots"), 12, "ArrowRight");
+  await app.press("Escape");
+  await app.left.expectFocused();
+  await app.press("Alt+F10");
+  await keys.tabTo(app.left.crumb("Roots"), 12, "ArrowRight");
+  await app.press("Enter");
+  await app.left.expectFolder("Roots");
+  await app.left.list.focus();
+  await app.press("Alt+F10");
+  await app.left.expectTabFocused("Roots");
+  await app.press("Shift+Tab");
+  await app.right.expectFocused();
+});
+
 test("a click on an action bar item's handle moves it with a menu (item 10)", async ({ page }) => {
   const app = new FdashApp(page);
   await app.open();

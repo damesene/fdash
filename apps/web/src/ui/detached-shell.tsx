@@ -99,8 +99,7 @@ export function DetachedShell({ owner, store, notice, platform, deviceSettings }
     // A plugin's page has no window of its own.
     pageOf: () => undefined,
     run: (_tabId, id) => run(id),
-    isEnabled: (_tabId, id) => isEnabled(id),
-    fullWindow: true,
+    commandOn: (_tabId, id) => registry.get(id),
   };
   const pages = useTabPages({
     store,
@@ -108,7 +107,7 @@ export function DetachedShell({ owner, store, notice, platform, deviceSettings }
     shown: [tab],
     keymap,
     viewers: view,
-    fullWindow: true,
+    commandOn: view.commandOn,
     runOnTab: view.run,
     shell: null,
     onNotice: post,

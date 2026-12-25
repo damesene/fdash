@@ -11,8 +11,10 @@ import {
   type ListingNarrowing,
   narrowView,
   openerOf,
+  otherPanel,
   type Row,
   rootRows,
+  successorIn,
   type TabState,
   viewEntries,
   type WorkspaceState,
@@ -181,13 +183,16 @@ export function usePanelView(
 
 /**
  * The tab whose folder a panel keeps loaded: its active one, or, while that lists nothing (a viewer),
- * the one it was opened from. So live events reach that list, and going back to it loads nothing.
+ * the one it was opened from, or the one it covers when the other panel shows that already. So live
+ * events reach that list, and going back to it loads nothing.
  */
 function listedTab(workspace: WorkspaceState, panel: 0 | 1): TabState {
   const tab = activeTab(workspace, panel);
   if (folderData(tab) !== undefined) return tab;
-  const opener = openerOf(tab);
-  return (opener === null ? undefined : findTab(workspace, opener)) ?? tab;
+  const openerId = openerOf(tab);
+  const opener = openerId === null ? undefined : findTab(workspace, openerId);
+  if (opener !== undefined && opener !== activeTab(workspace, otherPanel(panel))) return opener;
+  return successorIn(workspace.panels[panel], tab) ?? tab;
 }
 
 /**

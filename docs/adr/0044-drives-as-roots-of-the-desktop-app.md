@@ -18,7 +18,8 @@ whose server is off.
 - **Only the desktop core** adds roots, after the configured ones: on Windows a root for each drive letter, on Linux
   one for the whole tree (`filesystem`, `/`), where every disk is mounted anyway. `desktop.drives: false` in
   `fdash.yaml` switches them off. A server passes no drives, whatever its file says.
-- **The id is the letter**: `C:\Users` is `/c/Users`. The label is the letter and the name of the volume.
+- **The id is the letter**: `C:\Users` is `/c/Users`. The label is the letter. The name of the volume is a field of its own
+  (`volumeName`, amendment 2026-12-25).
 - **Every letter is a known root, always**; only the list of roots tells which drives are there. So a stored path
   resolves without the drive, its calls fail with `IO_ERROR` and the reason `rootMissing`, which the app says in
   words, and they work again as soon as the drive is back.
@@ -60,6 +61,19 @@ compared by identity, and a move between the two is a rename. Three things chang
   two roots the nearest folders above the two items that are there decide whether a move is a rename, not the roots.
 - The folder of a root that is missing is no `NOT_FOUND` any more. The clean-up after a killed worker took that for "the
   partial file is gone" and forgot files on a drive that was only unplugged.
+
+## Amendment 2026-12-25: the volume name is a description
+
+Owner decision. The label was `D: data`, so tabs, paths and titles carried a name that is only a description, and in the
+list of drives nobody could tell it from the name.
+
+- The label of a root is `D:`. The volume name is the optional field `volumeName` of the root in the HTTP API, left out
+  when the volume has none. Configured roots, mounts and the one root on Linux have none.
+- Every list of roots (the overview in a panel, the places, the folder picker) shows it after the name in the muted colour
+  and cuts it first when there is no room. A row is read as "D:, data".
+- Tabs, path rows, window titles, dialogs and messages have the label alone. Lists are sorted by the label; the filter
+  also finds the volume name.
+- Plugins see root ids, never labels, so nothing changes for them.
 
 ## Alternatives considered
 

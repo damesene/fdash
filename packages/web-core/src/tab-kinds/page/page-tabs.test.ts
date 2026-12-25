@@ -86,6 +86,31 @@ describe("a plugin's page in a tab", () => {
     expect(shell.names()).toEqual([["a", "p1", "c"], ["b"]]);
   });
 
+  it("shows again what it covered when it is closed, not merely the tab beside it", () => {
+    const shell = app();
+    const defaults = DEFAULT_TAB_DEFAULTS;
+    shell.dispatch({ type: "openTab", panel: 1, id: "d", location: null, defaults, background: true });
+    shell.open();
+    expect(shell.names()[1]).toEqual(["b", "d", "p1"]);
+    void shell.run("page.close");
+    expect(shell.state.panels.map((panel) => panel.activeTabId)).toEqual(["a", "b"]);
+  });
+
+  it("shows what it covered also after a reload when the tab it came from is closed", () => {
+    const shell = app();
+    const defaults = DEFAULT_TAB_DEFAULTS;
+    shell.dispatch({ type: "openTab", panel: 1, id: "d", location: null, defaults, background: true });
+    shell.open();
+    shell.dispatch({ type: "closeTab", tabId: "a" });
+    const stored: unknown = JSON.parse(JSON.stringify(encodeWorkspaceLayout(shell.state, defaults)));
+    let id = 0;
+    const back = restoreWorkspace(stored, { panels: ["l", "r"], newTabId: () => `n${++id}` })?.workspace;
+    if (back === undefined) throw new Error("Nothing was restored");
+    const [, right] = back.panels;
+    const closed = workspaceReducer(back, { type: "closeTab", tabId: right.activeTabId });
+    expect(closed.panels[1].activeTabId).toBe(right.tabs[0]?.id);
+  });
+
   it("says that the panel is full, and opens nothing", () => {
     const shell = app();
     for (let index = 1; index < MAX_TABS_PER_PANEL; index += 1) {
@@ -118,10 +143,16 @@ describe("a plugin's page in a tab", () => {
     expect([activeTab(shell.state).id, shell.names()[1]]).toEqual(["a", ["b"]]);
   });
 
-  it("keeps Escape and F3, which a viewer hands back", () => {
+  it("keeps Tab, Escape and F3, which a viewer hands back", () => {
     const shell = app();
     shell.open();
     const keys = pageKeys(activeTab(shell.state), buildKeymap(DEFAULT_DESKTOP_KEYMAP));
+    // Forms move on with Tab (owner decision 2026-12-25); Alt+F10 still leads out of the page.
+    expect([keys.has("Tab"), keys.has("Shift+Tab"), keys.get("Alt+F10")]).toEqual([
+      false,
+      false,
+      "panel.focusButtons",
+    ]);
     expect([keys.has("Escape"), keys.has("F3"), keys.get("F5") !== undefined]).toEqual([false, false, true]);
   });
 

@@ -223,3 +223,8 @@ amendment holds.
     later (step 7 of the plan has the numbers), which is not worth the setting and the states it adds. Point 1 and what
     section 3 says of warm pages stay as the design, should slow devices show a need. The owner had asked for the setting
     (2026-12-22), so they are told of the numbers.
+12. **A viewer opens in the inactive panel** (owner decision 2026-12-25), as a plugin's page does, and in the single layout
+    behind the tab it came from. When it goes, its panel shows the tab it covered. One function decides the place for
+    both (`openBeside`).
+13. **A viewer has one form in the app's window: its panel** (owner decision 2026-12-25). There is no form over the whole
+    window; a window of its own is for more room. Its header has no X, as its tab has one.

@@ -9,6 +9,7 @@ pub(crate) fn to_root_dto(root: &Root) -> RootDto {
     RootDto {
         path: to_path_dto(&root.path),
         label: root.label.clone(),
+        volume_name: root.volume_name.clone(),
         capabilities: capabilities_to_dto(&root.capabilities),
     }
 }
@@ -81,6 +82,7 @@ mod tests {
             })
             .unwrap(),
             label: "a.zip".into(),
+            volume_name: None,
             capabilities: RootCapabilities {
                 writable: false,
                 case_sensitive: true,
@@ -95,6 +97,29 @@ mod tests {
             r#"{"rootId":"media","mount":{"source":{"rootId":"media","segments":["a.zip"]},"providerId":"acme-zip.zip"},"segments":[]}"#
         );
         assert_eq!(RootDto::parse(dto.to_json()), Ok(dto));
+    }
+
+    #[test]
+    fn tells_the_name_of_a_drives_volume_beside_its_label() {
+        let mut root = Root {
+            path: path("/d"),
+            label: "D:".into(),
+            volume_name: None,
+            capabilities: RootCapabilities {
+                writable: true,
+                case_sensitive: false,
+                supports_symlinks: false,
+                supports_posix_permissions: false,
+                name_rules: None,
+            },
+        };
+        assert!(!to_root_dto(&root).to_json_text().contains("volumeName"));
+        root.volume_name = Some("data".into());
+        let text = to_root_dto(&root).to_json_text();
+        assert!(
+            text.contains(r#""label":"D:","volumeName":"data""#),
+            "{text}"
+        );
     }
 
     #[test]

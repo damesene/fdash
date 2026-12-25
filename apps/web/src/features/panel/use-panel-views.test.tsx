@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
 import type { EntryDto } from "@fdash-app/contracts";
-import { activeTab, type CoreClient, leaveViewer, nameCollator, openViewer } from "@fdash-app/web-core";
+import {
+  activeTab,
+  type CoreClient,
+  type Layout,
+  leaveViewer,
+  nameCollator,
+  openViewer,
+} from "@fdash-app/web-core";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderHookWithApp } from "../../test-support/render.tsx";
@@ -19,8 +26,11 @@ const entry = (name: string): EntryDto => ({
   isHidden: false,
 });
 
-/** The left panel lists `docs`, whose files and requests the test sees. */
-async function shownFolder() {
+/**
+ * The left panel lists `docs`, whose files and requests the test sees; the viewer opens over that list
+ * in the single layout, and over the right panel's in the dual one.
+ */
+async function shownFolder(layout: Layout) {
   const disk = { names: ["a.txt"], listings: 0 };
   const client: Partial<CoreClient> = {
     listRoots: async () => ({ ok: true, value: { roots: [] } }),
@@ -44,9 +54,11 @@ async function shownFolder() {
     dispatch: store.dispatch,
     newTabId: store.newTabId,
     noteTabMove: () => undefined,
+    layout,
   });
   return {
     disk,
+    store,
     result,
     queryClient,
     names,
@@ -62,7 +74,7 @@ type PanelRows = ReturnType<ReturnType<typeof usePanelViews>["rowsOfTab"]>;
 
 describe("the list a viewer was opened from", () => {
   it("is there again without a request when the viewer is closed", async () => {
-    const it = await shownFolder();
+    const it = await shownFolder("single");
     const before = it.disk.listings;
     it.view();
     // The viewer's tab lists nothing: commands on files have nothing to act on.
@@ -75,12 +87,38 @@ describe("the list a viewer was opened from", () => {
   });
 
   it("follows what happens in its folder meanwhile", async () => {
-    const it = await shownFolder();
+    const it = await shownFolder("single");
     it.view();
     it.disk.names = ["a.txt", "b.txt"];
     await act(() => it.queryClient.invalidateQueries({ queryKey: listingsQueryKey }));
     await waitFor(() =>
       expect(it.names(it.result.current.rowsOfTab(it.list))).toEqual(["..", "a.txt", "b.txt"]),
     );
+  });
+
+  it("stays listed beside the viewer, and the list the viewer covers is kept up to date", async () => {
+    const it = await shownFolder("dual");
+    const music = { rootId: "media", segments: ["music"] };
+    const covered = activeTab(it.store.getState(), 1).id;
+    act(() => {
+      it.store.dispatch({ type: "activateTab", tabId: covered });
+      it.store.dispatch({ type: "navigate", location: music });
+      it.store.dispatch({ type: "activateTab", tabId: it.list });
+    });
+    await waitFor(() => expect(it.names(it.result.current.views[1].rows)).toEqual(["..", "a.txt"]));
+    it.view();
+    expect(it.names(it.result.current.views[0].rows)).toEqual(["..", "a.txt"]);
+    expect(it.result.current.views[1].rows).toEqual([]);
+    it.disk.names = ["a.txt", "b.txt"];
+    await act(() => it.queryClient.invalidateQueries({ queryKey: listingsQueryKey }));
+    await waitFor(() =>
+      expect(it.names(it.result.current.rowsOfTab(covered))).toEqual(["..", "a.txt", "b.txt"]),
+    );
+    const before = it.disk.listings;
+    it.close();
+    expect(activeTab(it.store.getState(), 1).id).toBe(covered);
+    expect(it.names(it.result.current.views[1].rows)).toEqual(["..", "a.txt", "b.txt"]);
+    await waitFor(() => expect(it.queryClient.isFetching()).toBe(0));
+    expect(it.disk.listings).toBe(before);
   });
 });
