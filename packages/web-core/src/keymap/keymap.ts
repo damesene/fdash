@@ -85,7 +85,7 @@ export interface Keymap {
 
 /**
  * The keymap of a window that has only some commands: the keys of the others are the browser's there (F5 loads the
- * window again). `chordsOf` still knows them, as a kind of tab may use the key of a command for something else.
+ * window again; in the desktop app, which has no menu, it does nothing). `chordsOf` still knows them, as a kind of tab may use the key of a command for something else.
  */
 export function keymapOf(keymap: Keymap, has: (commandId: string) => boolean): Keymap {
   const bound = new Map([...keymap.bound].filter(([, commandId]) => has(commandId)));
