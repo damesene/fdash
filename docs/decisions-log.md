@@ -1028,3 +1028,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: The caches of cargo in CI hold only the crates of others. Reason: ours compile again after every checkout because of the file times, and they were most of 3.2 GB; keeping old times instead could let cargo take a stale build for a new one.
 - 2026-12-25: The debug builds of CI have only the lines in their debug information (`CARGO_PROFILE_DEV_DEBUG`). Reason: panics keep their places, and builds, links and caches get smaller.
 - 2026-12-25: `cargo-deny` runs in every CI run in a job of its own. Reason: an advisory appears without a change of the content, so no record may stand for it.
+- 2026-12-25: The two stages of the image that run cargo have a registry cache each. Reason: they run at the same time and cargo locks a file outside the folder, so one stopped with "File exists" when both unpacked the same crate.

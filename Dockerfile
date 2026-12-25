@@ -37,7 +37,8 @@ COPY packages/fdash-plugin-sdk ./packages/fdash-plugin-sdk
 COPY tooling/rust ./tooling/rust
 COPY tooling/rust-plugins ./tooling/rust-plugins
 COPY plugins ./plugins
-RUN --mount=type=cache,id=fdash-cargo-registry,target=/usr/local/cargo/registry \
+# Not the registry of the stage above: both run at the same time, and the lock of cargo lies outside this folder.
+RUN --mount=type=cache,id=fdash-cargo-registry-plugins,target=/usr/local/cargo/registry \
     node tooling/rust-plugins/build-plugins.mjs \
  && node tooling/rust-plugins/licence-texts.mjs
 
