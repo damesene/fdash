@@ -14,7 +14,7 @@ pub struct HttpRequest {
     /// An absolute `http:` or `https:` URL.
     pub url: String,
     pub headers: Vec<(String, String)>,
-    /// A text body; streamed request bodies are not supported yet.
+    /// Always text.
     pub body: Option<String>,
     pub timeout: Duration,
     pub signal: CancelSignal,

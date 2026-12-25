@@ -238,18 +238,12 @@ export const HttpHeaderSchema = z.object({
   value: z.string(),
 });
 
-/** JSON form of {@link HttpBody}. */
-export const HttpBodySchema = z.discriminatedUnion("tag", [
-  z.object({ tag: z.literal("text"), val: z.string() }),
-  z.object({ tag: z.literal("stream"), val: StreamIdSchema }),
-]);
-
 /** JSON form of {@link HttpRequest}. */
 export const HttpRequestSchema = z.object({
   method: z.string(),
   url: z.string(),
   headers: z.array(HttpHeaderSchema),
-  body: HttpBodySchema.optional(),
+  body: z.string().optional(),
   timeoutMs: z.int().min(0).max(4294967295).optional(),
 });
 

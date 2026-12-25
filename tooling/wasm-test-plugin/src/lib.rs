@@ -32,7 +32,7 @@ use fdash::plugin::types::{
     PluginError, Report, ReportColumn, TransferOp, VfsPath,
 };
 use fdash::plugin::log::{self, LogLevel};
-use fdash::plugin::http::{self, HttpBody, HttpRequest};
+use fdash::plugin::http::{self, HttpRequest};
 use fdash::plugin::{bytes, files, outputs, settings, source};
 use serde_json::{Value, json};
 use std::cell::Cell;
@@ -432,7 +432,7 @@ async fn functions(call: &CallInfo, selection: &[VfsPath], url: &str) -> Result<
         method: "POST".into(),
         url: url.into(),
         headers: vec![],
-        body: Some(HttpBody::Text("echo".into())),
+        body: Some("echo".into()),
         timeout_ms: Some(10_000),
     };
     let mut text = Vec::new();

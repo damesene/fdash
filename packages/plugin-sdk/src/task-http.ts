@@ -45,7 +45,7 @@ export function httpOf(host: Host, call: number): TaskHttp {
         method: request.method ?? "GET",
         url: request.url,
         headers: [...(request.headers ?? [])],
-        ...(request.body === undefined ? {} : { body: { tag: "text", val: request.body } }),
+        ...(request.body === undefined ? {} : { body: request.body }),
         ...(request.timeoutMs === undefined ? {} : { timeoutMs: request.timeoutMs }),
       });
       const body = () => readIn(host, response.body);

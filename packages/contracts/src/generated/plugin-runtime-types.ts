@@ -250,13 +250,12 @@ export interface HttpHeader {
   value: string;
 }
 
-export type HttpBody = { tag: "text"; val: string } | { tag: "stream"; val: StreamId };
-
 export interface HttpRequest {
   method: string;
   url: string;
   headers: HttpHeader[];
-  body?: HttpBody | undefined;
+  /** Always text. */
+  body?: string | undefined;
   timeoutMs?: number | undefined;
 }
 

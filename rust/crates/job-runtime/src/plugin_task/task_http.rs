@@ -6,7 +6,7 @@ use std::time::Duration;
 use fdash_adapters::plugins::{PluginProcess, runtime_error, send_bytes};
 use fdash_application::ports::{self, CancelSignal, HttpClient};
 use fdash_contracts::plugin_runtime::{
-    ErrorCode, HttpBody, HttpHeader, HttpRequest, HttpResponse, PluginError,
+    ErrorCode, HttpHeader, HttpRequest, HttpResponse, PluginError,
 };
 use fdash_contracts::{RefusedUrl, WireText, allowed_url};
 use fdash_domain::DomainErrorCode;
@@ -37,14 +37,6 @@ pub(super) fn serve_http_fetch(
                 }
             },
         )?;
-    let body = match &request.body {
-        None => None,
-        Some(HttpBody::Text(body)) => Some(text(&body.val)),
-        Some(HttpBody::Stream(_)) => {
-            let message = "Streamed request bodies are not supported yet";
-            return Err(runtime_error(ErrorCode::Unsupported, message));
-        }
-    };
     let headers = request.headers.iter();
     let timeout = request.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS);
     let response = http.fetch(ports::HttpRequest {
@@ -53,7 +45,7 @@ pub(super) fn serve_http_fetch(
         headers: headers
             .map(|header| (text(&header.name), text(&header.value)))
             .collect(),
-        body,
+        body: request.body.as_ref().map(text),
         timeout: Duration::from_millis(timeout.min(MAX_TIMEOUT_MS)),
         signal: signal.clone(),
     });

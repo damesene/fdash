@@ -48,7 +48,6 @@ describe("generated plugin runtime types", () => {
     expectTypeOf<z.infer<typeof schemas.QuestionSchema>>().toEqualTypeOf<types.Question>();
     expectTypeOf<z.infer<typeof schemas.AnswerSchema>>().toEqualTypeOf<types.Answer>();
     expectTypeOf<z.infer<typeof schemas.HttpHeaderSchema>>().toEqualTypeOf<types.HttpHeader>();
-    expectTypeOf<z.infer<typeof schemas.HttpBodySchema>>().toEqualTypeOf<types.HttpBody>();
     expectTypeOf<z.infer<typeof schemas.HttpRequestSchema>>().toEqualTypeOf<types.HttpRequest>();
     expectTypeOf<z.infer<typeof schemas.HttpResponseSchema>>().toEqualTypeOf<types.HttpResponse>();
     expectTypeOf<z.infer<typeof schemas.RunContextSchema>>().toEqualTypeOf<types.RunContext>();

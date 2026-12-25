@@ -144,7 +144,7 @@ export interface HostHttp {
  * Requests fail with a `PluginError` (a rejected promise, or an error thrown by a plugin).
  */
 export interface HostBytes {
-  /** Opens an outgoing stream for the call `call` (a `vfs.read` result, an output, a request body). */
+  /** Opens an outgoing stream for the call `call` (a `vfs.read` result, an output). */
   open(call: CallId): Promise<StreamId>;
   /** The next chunk of an incoming stream, at most `max-bytes`; empty at the end. */
   read(stream: StreamId, maxBytes: number): Promise<Uint8Array>;

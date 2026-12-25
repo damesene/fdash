@@ -214,7 +214,6 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("pluginRuntime.FormRequestSchema", &plugin_runtime::FORM_REQUEST_SCHEMA, rewrite::<plugin_runtime::FormRequest>),
     ("pluginRuntime.HelloReplySchema", &plugin_runtime::HELLO_REPLY_SCHEMA, rewrite::<plugin_runtime::HelloReply>),
     ("pluginRuntime.HostHelloSchema", &plugin_runtime::HOST_HELLO_SCHEMA, rewrite::<plugin_runtime::HostHello>),
-    ("pluginRuntime.HttpBodySchema", &plugin_runtime::HTTP_BODY_SCHEMA, rewrite::<plugin_runtime::HttpBody>),
     ("pluginRuntime.HttpFetchParamsSchema", &plugin_runtime::HTTP_FETCH_PARAMS_SCHEMA, rewrite::<plugin_runtime::HttpFetchParams>),
     ("pluginRuntime.HttpFetchResultSchema", &plugin_runtime::HTTP_FETCH_RESULT_SCHEMA, rewrite::<plugin_runtime::HttpFetchResult>),
     ("pluginRuntime.HttpHeaderSchema", &plugin_runtime::HTTP_HEADER_SCHEMA, rewrite::<plugin_runtime::HttpHeader>),

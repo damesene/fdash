@@ -36,7 +36,7 @@ describe("a plugin's HTTP request", { timeout: 60_000 }, () => {
       method: body === undefined ? "GET" : "POST",
       url,
       headers: list.map(([name, value]) => ({ name, value })),
-      ...(body === undefined ? {} : { body: { tag: "text", val: body } }),
+      ...(body === undefined ? {} : { body }),
       // A length that is wrong keeps Node's `fetch` waiting.
       timeoutMs: 1000,
     }));
