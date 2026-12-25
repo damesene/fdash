@@ -24,7 +24,7 @@ export const OTHER_X_BUTTONS: Readonly<Record<string, string>> = {
   "apps/web/src/ui/action-bar-dialog.tsx":
     "a plugin command's Remove at the end of its row in the action bar settings, a button of its own beside the name",
   "packages/ui-kit/src/viewer-frame.tsx":
-    "the viewer's Close, a full-size button in its own header beside the title; it covers no text",
+    "the Close of a plugin page in a tab, a full-size button in its own header beside the title; it covers no text",
 };
 
 const X_ICON = /<Icon\s+name="(?:dismiss|discard|remove)"/g;

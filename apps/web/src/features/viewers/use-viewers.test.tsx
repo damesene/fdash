@@ -42,7 +42,6 @@ function setup(
   const saveDefaultViewers = vi.fn();
   const download = vi.fn();
   const store = new WorkspaceStore();
-  const opened = vi.fn();
   const getSettings = async () => ({
     ok: true as const,
     value: { revision: 1, settings: { ...DEFAULT_SETTINGS, defaultViewers }, syncedAt: 0 },
@@ -64,7 +63,6 @@ function setup(
           noteTabMove: () => undefined,
           layout: "dual",
         }),
-        viewerWindow: { control: undefined, opened },
       }),
     {
       getSettings,
@@ -78,18 +76,17 @@ function setup(
     input = next;
     hook.rerender();
   };
-  return { hook, store, opened, shown, saveDefaultViewers, download, turnTo };
+  return { hook, store, shown, saveDefaultViewers, download, turnTo };
 }
 
 describe("useViewers", () => {
   it("opens the default viewer: a third-party one before a built-in one on a tie", async () => {
-    const { hook, store, opened, shown } = setup();
+    const { hook, store, shown } = setup();
     const from = activeTab(store.getState()).id;
     expect(hook.result.current.controls.count(FILE)).toBe(2);
     expect(hook.result.current.controls.hasOther(FILE, "logs.text")).toBe(true);
     await act(async () => hook.result.current.controls.view(FILE));
     expect(shown()).toEqual({ viewerId: "logs.text", path: PATH, opener: from, state: null });
-    expect(opened).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a viewer for the mouse open when the input turns to touch, and offers it no more", () => {

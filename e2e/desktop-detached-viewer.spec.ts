@@ -39,7 +39,7 @@ test("a viewer moves to a new window with its place in the file, and back", asyn
 
   const window = await DetachedWindow.open(app, page, LARGE);
   await window.viewers.expectOpen(LARGE, TEXT_VIEWER);
-  await window.viewers.expectFullWindow(LARGE, true);
+  await window.viewers.expectFillsWindow(LARGE);
   await expect(window.page).toHaveTitle(`${LARGE} - fdash`);
   await app.tabMoves.expectNames(app.right.tabs, ["Roots"]);
   await app.viewers.expectClosed(LARGE);
@@ -52,6 +52,20 @@ test("a viewer moves to a new window with its place in the file, and back", asyn
   await app.tabMoves.expectNames(app.left.tabs, ["texts"]);
   await app.viewers.expectOpen(LARGE, TEXT_VIEWER);
   await place.expectAt(left);
+});
+
+test("the header moves a viewer to a new window, whose own has only the way back; neither has an X", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  await view(app, HELLO);
+  await app.viewers.expectHeaderButtons(HELLO, ["Move to a new window"]);
+  const window = await DetachedWindow.openFromHeader(app, page, HELLO);
+  await window.viewers.expectOpen(HELLO, TEXT_VIEWER);
+  await window.viewers.expectHeaderButtons(HELLO, ["Attach back"]);
+  await window.attachBack(HELLO);
+  await window.expectClosed();
+  await app.viewers.expectOpen(HELLO, TEXT_VIEWER);
 });
 
 test("Escape closes the window and its tab; F3 does nothing there", async ({ page }) => {

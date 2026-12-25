@@ -35,3 +35,4 @@ export {
   splitFromOffset,
   splitLabel,
 } from "./split.ts";
+export { tabsOnScreen } from "./tabs-on-screen.ts";

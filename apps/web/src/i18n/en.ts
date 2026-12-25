@@ -721,8 +721,6 @@ export const EN = {
       switch: "Open with another viewer",
       close: "Close viewer",
       back: "Back to the list",
-      fullWindow: "Full window",
-      inPanel: "Back to the panel",
       attach: "Attach back",
     },
     page: {

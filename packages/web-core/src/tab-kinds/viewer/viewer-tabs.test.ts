@@ -427,8 +427,8 @@ describe("the stored workspace", () => {
 });
 
 describe("the commands and keys of a viewer", () => {
-  const enabled = (it: ReturnType<typeof app>, viewers: Partial<{ count: number; full: boolean }> = {}) => {
-    const { count = 1, full } = viewers;
+  const enabled = (it: ReturnType<typeof app>, viewers: { readonly count?: number } = {}) => {
+    const { count = 1 } = viewers;
     const at = fakeBrowseContext({
       ...it.context(),
       viewers: {
@@ -436,7 +436,6 @@ describe("the commands and keys of a viewer", () => {
         hasOther: () => count > 1,
         view: () => undefined,
         chooseViewer: (asked: ViewedFile, tabId?: string) => void it.notes.push([asked.name, tabId]),
-        ...(full === undefined ? {} : { fullWindow: { on: full, set: (on) => void it.notes.push(on) } }),
       },
     });
     const commands = VIEWER_TAB_COMMANDS.filter((command) => command.isEnabled?.(at) === true);
@@ -448,25 +447,17 @@ describe("the commands and keys of a viewer", () => {
 
   it("run only while a viewer is the active tab", () => {
     const it = app();
-    expect(enabled(it, { count: 2, full: false }).ids).toEqual([]);
+    expect(enabled(it, { count: 2 }).ids).toEqual([]);
     it.open("a.txt");
     expect(enabled(it).ids).toEqual(["viewer.close", "viewer.back"]);
-    expect(enabled(it, { count: 2, full: false }).ids).toEqual([
-      "viewer.close",
-      "viewer.back",
-      "viewer.switch",
-      "viewer.fullWindow",
-    ]);
-    expect(enabled(it, { full: true }).ids).toContain("viewer.inPanel");
+    expect(enabled(it, { count: 2 }).ids).toEqual(["viewer.close", "viewer.back", "viewer.switch"]);
   });
 
-  it("ask for another viewer of this tab, and take the window and give it back", () => {
+  it("ask for another viewer of this tab", () => {
     const it = app();
     it.open("a.txt");
     void enabled(it, { count: 2 }).run("viewer.switch");
-    void enabled(it, { full: false }).run("viewer.fullWindow");
-    void enabled(it, { full: true }).run("viewer.inPanel");
-    expect(it.notes).toEqual([["a.txt", "v1"], true, false]);
+    expect(it.notes).toEqual([["a.txt", "v1"]]);
   });
 
   it("follow the user's key for View, and Escape closes", () => {

@@ -71,9 +71,7 @@ import {
   Lock,
   LockOpen,
   type LucideIcon,
-  Maximize2,
   MessageCircleQuestion,
-  Minimize2,
   Pencil,
   Pin,
   Play,
@@ -117,10 +115,8 @@ const ICONS = {
   moveTo: FolderInput,
   viewFile: FileSearch,
   openWith: AppWindow,
-  // A file's tab, and a viewer over the whole window or back in its panel
+  // A file's tab
   file: File,
-  fullWindow: Maximize2,
-  leaveFullWindow: Minimize2,
   info: Info,
   // An error in the status line
   error: CircleAlert,

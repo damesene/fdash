@@ -28,7 +28,6 @@ import { createFormatters } from "../panel/format.ts";
 import { usePanelViews } from "../panel/use-panel-view.ts";
 import { useTabsFollowRows } from "../panel/use-tabs-follow-rows.ts";
 import { useTabDefaultsSync } from "../settings/use-tab-defaults-sync.ts";
-import { useViewerWindow } from "../viewers/use-viewer-window.ts";
 import { useDetachedWindows } from "../windows/use-detached-windows.ts";
 import { useWorkspace } from "../workspace/workspace-store.ts";
 import type { ShellInputs } from "./shell-inputs.ts";
@@ -68,13 +67,7 @@ export function useShell(inputs: ShellInputs) {
   const pageSizes = useRef<[number, number]>([20, 20]);
   const tabDefaults = useTabDefaultsSync(store, settings, settingsQuery.data !== undefined);
   const surface = useLayoutSurface(shownTabId(workspace));
-  const viewerWindow = useViewerWindow({
-    layout: layout ?? "dual",
-    workspace,
-    shape,
-    corner: useJobCorner(jobs, data.jobsLoaded, platform.now),
-  });
-  const { corner } = viewerWindow;
+  const corner = useJobCorner(jobs, data.jobsLoaded, platform.now);
   const menus = useShellMenus(store, rowsRef);
   const [questions, setQuestions] = useState<QuestionState>(INITIAL_QUESTION_STATE);
   const hasDraft = clipboardDrafts(jobs).length > 0;
@@ -131,7 +124,6 @@ export function useShell(inputs: ShellInputs) {
     },
     beforeRun: signals.clearMessages,
     input: shape.input,
-    viewerWindow,
   });
   const { registry, run } = shell;
   const keymap = useKeymap(settings.keymap, registry);
@@ -218,7 +210,6 @@ export function useShell(inputs: ShellInputs) {
     panels,
     commandContext,
     shownSelection,
-    viewerWindow,
     rowsOfTab,
   };
 }

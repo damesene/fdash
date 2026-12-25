@@ -28,7 +28,6 @@ function pageOf(tabId: string, shown = true, page = "text"): FramePage {
     shown,
     url: `/assets/${page}/index.html`,
     label: tabId,
-    overWindow: false,
     onFocus: () => undefined,
     onFiles: () => undefined,
     host: {

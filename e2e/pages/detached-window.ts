@@ -3,7 +3,7 @@ import { FdashApp } from "./fdash-app.ts";
 import type { Viewers } from "./viewers.ts";
 
 /**
- * A viewer in a window of its own (ADR-0038): the tab menu's "Move to a new window" opens it, "Attach
+ * A viewer in a window of its own (ADR-0038): "Move to a new window" in the tab menu or its header opens it, "Attach
  * back" in its header gives the tab back. It has the viewer and a line for messages, nothing else.
  */
 export class DetachedWindow {
@@ -22,6 +22,13 @@ export class DetachedWindow {
   static async open(app: FdashApp, mainPage: Page, name: string): Promise<DetachedWindow> {
     const opened = mainPage.waitForEvent("popup");
     await DetachedWindow.ask(app, name);
+    return new DetachedWindow(await opened);
+  }
+
+  /** Moves the viewer on `name` to a window with the button in its header. */
+  static async openFromHeader(app: FdashApp, mainPage: Page, name: string): Promise<DetachedWindow> {
+    const opened = mainPage.waitForEvent("popup");
+    await app.viewers.viewer(name).getByRole("button", { name: "Move to a new window", exact: true }).click();
     return new DetachedWindow(await opened);
   }
 

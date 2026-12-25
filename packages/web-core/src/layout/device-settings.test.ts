@@ -19,7 +19,6 @@ describe("device settings", () => {
       split: 50,
       touchDrop: "ask",
       lastTouchDrop: "copy",
-      viewerFullWindow: false,
       modules: {},
     });
   });
@@ -35,11 +34,10 @@ describe("device settings", () => {
       split: 62.5,
       touchDrop: "move",
       lastTouchDrop: "move",
-      viewerFullWindow: true,
       modules: { "some-module.someSetting": false },
     };
     const stored = JSON.parse(JSON.stringify(encodeDeviceSettings(settings))) as unknown;
-    expect(stored).toEqual({ schemaVersion: 8, ...settings });
+    expect(stored).toEqual({ schemaVersion: 9, ...settings });
     expect(decodeDeviceSettings(stored)).toEqual(settings);
   });
 
@@ -47,7 +45,7 @@ describe("device settings", () => {
     expect(decodeDeviceSettings(undefined)).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings("dual")).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings({ layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
-    expect(decodeDeviceSettings({ schemaVersion: 9, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings({ schemaVersion: 10, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(
       decodeDeviceSettings({ schemaVersion: 3, layout: "dual", mouseSelection: "left", split: 140 }),
     ).toEqual({ ...DEFAULT_DEVICE_SETTINGS, layout: "dual" });
@@ -55,8 +53,8 @@ describe("device settings", () => {
       ...DEFAULT_DEVICE_SETTINGS,
       layout: "dual",
     });
-    // Version 7 had no full window for viewers: they open in their panel.
-    expect(decodeDeviceSettings({ schemaVersion: 7, viewerFullWindow: "yes" })).toEqual(
+    // Version 8 knew viewers over the whole window.
+    expect(decodeDeviceSettings({ schemaVersion: 8, viewerFullWindow: true })).toEqual(
       DEFAULT_DEVICE_SETTINGS,
     );
     expect(decodeDeviceSettings({ schemaVersion: 2, layout: "dual", input: "stylus" })).toEqual({
@@ -78,7 +76,6 @@ describe("device settings", () => {
       split: 50,
       touchDrop: "ask",
       lastTouchDrop: "copy",
-      viewerFullWindow: false,
       modules: {},
     });
   });
@@ -102,7 +99,6 @@ describe("device settings", () => {
       split: 50,
       touchDrop: "ask",
       lastTouchDrop: "copy",
-      viewerFullWindow: false,
       modules: {},
     });
   });
@@ -127,7 +123,6 @@ describe("device settings", () => {
       split: 40,
       touchDrop: "ask",
       lastTouchDrop: "copy",
-      viewerFullWindow: false,
       modules: {},
     });
     expect(decodeDeviceSettings({ schemaVersion: 4, touchDrop: "always", lastTouchDrop: "link" })).toEqual(
@@ -158,7 +153,6 @@ describe("device settings", () => {
       split: 55,
       touchDrop: "move",
       lastTouchDrop: "move",
-      viewerFullWindow: false,
       modules: {},
     });
     expect(decodeDeviceSettings({ schemaVersion: 5, rightButton: "both" })).toEqual(DEFAULT_DEVICE_SETTINGS);

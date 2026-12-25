@@ -25,8 +25,7 @@ describe("a page that takes files", () => {
       viewerOf: () => undefined,
       pageOf: () => undefined,
       run: () => undefined,
-      isEnabled: () => true,
-      fullWindow: false,
+      commandOn: () => undefined,
     };
     renderWithApp(
       <DropStateContext.Provider value={{ zones, highlight: null, dragging: true }}>
@@ -39,7 +38,6 @@ describe("a page that takes files", () => {
               focusToken={0}
               name="Organizer"
               close={{ id: "page.close", label: "viewers.close" }}
-              tools={[]}
               missing={undefined}
               icon="plugin"
               takesFiles

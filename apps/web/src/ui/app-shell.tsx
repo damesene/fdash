@@ -1,5 +1,5 @@
-import { Banner, CoveredArea, UiRoot } from "@fdash-app/ui-kit";
-import { activeTab, HIDDEN_FRAMES } from "@fdash-app/web-core";
+import { Banner, UiRoot } from "@fdash-app/ui-kit";
+import { HIDDEN_FRAMES, tabsOnScreen } from "@fdash-app/web-core";
 import { FrameCovers } from "../features/frames/frame-covers.tsx";
 import { FrameDeskProvider } from "../features/frames/frame-desk-context.ts";
 import { FrameLayer } from "../features/frames/frame-layer.tsx";
@@ -9,7 +9,6 @@ import type { ShellInputs } from "../features/shell/shell-inputs.ts";
 import { useShell } from "../features/shell/use-shell.ts";
 import { useTabPages } from "../features/viewers/use-tab-pages.ts";
 import { commandsOnTab, ViewersProvider, type ViewersView } from "../features/viewers/viewers-context.ts";
-import { contentOf } from "../tab-kinds/tab-contents.ts";
 import { appMenuAttention, standingMessages } from "./app-shell-parts.ts";
 import { pathRowEndWithHome } from "./go-home-button.tsx";
 import { jobsModel } from "./job-items.ts";
@@ -46,11 +45,8 @@ export function AppShell({
   const { collator, signals, modules, views, tabDefaults, surface, corner, menus, questions } = shellState;
   const { setQuestions, hasDraft, formatters, actionBar, picker, notices, clipboard, dialogs } = shellState;
   const { files, inlineEditor, shell, registry, run, keymap, longPress, listEvents, hold, drag } = shellState;
-  const { panels, commandContext, shownSelection, viewerWindow, rowsOfTab } = shellState;
+  const { panels, commandContext, shownSelection, rowsOfTab } = shellState;
   const { desk, isAttended } = useFrameDesk(store);
-  const { covered } = viewerWindow;
-  const shownTab = activeTab(workspace);
-  const { Window: Covering } = contentOf(shownTab);
   const onTab = commandsOnTab({ store, registry, context: shell.context, run });
   const pageTasks = usePageTasks({
     jobs: data.knownJobs,
@@ -61,10 +57,9 @@ export function AppShell({
   const framePages = useTabPages({
     store,
     workspace,
-    shown: viewerWindow.onScreen,
+    shown: tabsOnScreen(layout ?? "dual", workspace),
     keymap,
     viewers: shell.viewers,
-    fullWindow: covered,
     runOnTab: onTab.run,
     shell: {
       ...shell,
@@ -80,7 +75,6 @@ export function AppShell({
     loaded: shell.plugins.loaded,
     viewerOf: shell.viewers.viewerOf,
     pageOf: shell.viewers.pageOf,
-    fullWindow: covered,
   };
   const Composition = layout === undefined ? null : LAYOUTS[layout];
 
@@ -94,7 +88,7 @@ export function AppShell({
     >
       <FrameDeskProvider value={desk}>
         <ViewersProvider value={viewersView}>
-          <CoveredArea covered={covered} className="flex h-full min-h-0 flex-col *:shrink-0">
+          <div className="flex h-full min-h-0 flex-col *:shrink-0">
             {Composition === null ? null : (
               <Composition
                 header={{
@@ -172,10 +166,9 @@ export function AppShell({
                 }}
               />
             )}
-          </CoveredArea>
+          </div>
           {/* A box that is always there: what comes into it stays before all that is portalled into the root. */}
           <div className="contents">
-            {covered && Covering !== null ? <Covering tab={shownTab} /> : null}
             <FrameLayer
               desk={desk}
               pages={framePages}

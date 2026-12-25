@@ -29,7 +29,6 @@ import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
 import type { SettingsPatch } from "../settings/use-settings.ts";
 import { useRestartActions, useRestartState } from "../system/use-restart.ts";
-import type { ViewerWindow } from "../viewers/use-viewer-window.ts";
 import { useViewers } from "../viewers/use-viewers.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import { coreCommandRegistry } from "./core-commands.ts";
@@ -66,8 +65,6 @@ export interface ShellContextDeps extends Omit<JobContextDeps, "plugins"> {
   readonly beforeRun: () => void;
   /** The input `decideInput` decided: commands read it, plugin commands are told it (`pointer`). */
   readonly input: InputMode;
-  /** The form a viewer opens in. */
-  readonly viewerWindow: Pick<ViewerWindow, "control" | "opened">;
 }
 
 /**
@@ -142,7 +139,6 @@ export function useShellContext(deps: ShellContextDeps) {
     download,
     store,
     openContext: () => ({ ...contextRef.current(), layout: deps.layout }),
-    viewerWindow: deps.viewerWindow,
   });
 
   const context = (): AppContext => ({

@@ -226,3 +226,5 @@ amendment holds.
 12. **A viewer opens in the inactive panel** (owner decision 2026-12-25), as a plugin's page does, and in the single layout
     behind the tab it came from. When it goes, its panel shows the tab it covered. One function decides the place for
     both (`openBeside`).
+13. **A viewer has one form in the app's window: its panel** (owner decision 2026-12-25). There is no form over the whole
+    window; a window of its own is for more room. Its header has no X, as its tab has one.

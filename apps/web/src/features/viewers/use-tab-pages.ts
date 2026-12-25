@@ -31,8 +31,6 @@ export interface TabPagesDeps {
   readonly shown: readonly TabState[];
   readonly keymap: Keymap;
   readonly viewers: Pick<ViewersView, "viewerOf" | "pageOf">;
-  /** The active viewer covers the window. */
-  readonly fullWindow: boolean;
   readonly runOnTab: ViewersView["run"];
   /** The folders, dialogs and jobs around the pages; `null` in a window of its own, which has none. */
   readonly shell: {
@@ -106,7 +104,6 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
     return {
       key: { tabId, page: `${page.id}@${page.pluginVersion}` },
       shown: deps.shown.includes(tab),
-      overWindow: deps.fullWindow,
       url: client.pluginAssetUrl(page.pluginId, page.pluginVersion, page.page),
       label: name,
       onFocus: () => store.dispatch({ type: "activateTab", tabId }),

@@ -19,8 +19,6 @@ export interface FramePage {
   readonly key: FrameKey;
   /** The tab is on screen. */
   readonly shown: boolean;
-  /** Its view covers the window. */
-  readonly overWindow: boolean;
   /** The page's URL without the theme, which the layer adds. */
   readonly url: string;
   /** The accessible name of the page. */
@@ -153,7 +151,6 @@ function DrawnFrame({ frame, page, desk, rects, cover, dropOver, platform, theme
       label={page.label}
       rect={rects.get(tabId) ?? NOWHERE}
       hidden={hidden}
-      overWindow={page.overWindow}
       dropOver={dropOver}
       id={frameElementId(tabId)}
       {...(cover === "pointer" || cover === "all" ? { shield: cover } : {})}

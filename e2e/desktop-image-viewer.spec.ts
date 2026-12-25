@@ -17,15 +17,8 @@ const IMAGE_VIEWER = "Image viewer";
 const LARGE_SCREENS = "Image size on large screens";
 const SMALL_SCREENS = "Image size on small screens";
 
-/** The device opens viewers over the whole window from now on: a picture there is wider than in a panel. */
-async function rememberFullWindow(app: FdashApp): Promise<void> {
-  writeMediaFiles();
-  await app.left.goTo("/work/media");
-  await app.left.cursorTo("a-red.png");
-  await app.left.list.press("F3");
-  await app.viewers.setFullWindow("a-red.png", true);
-  await app.viewers.close("a-red.png");
-}
+/** A window so wide that a picture in a panel has the room of a large screen (more than 1024 pixels). */
+const WIDE = { width: 2580, height: 900 };
 
 /** Saves the image size the viewer takes where the picture has the room of a small screen. */
 async function chooseSmallScreens(page: Page, app: FdashApp, size: string): Promise<void> {
@@ -61,6 +54,7 @@ test("an image whose read fails offers Retry and is shown once the server answer
 
 test("F3 shows an image fitted, steps through the folder's images and zooms", async ({ page }) => {
   writeMediaFiles();
+  await page.setViewportSize(WIDE);
   const app = new FdashApp(page);
   await app.open();
   await app.left.goTo("/work/media");
@@ -69,8 +63,6 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await app.viewers.expectOpen("a-red.png", "Image viewer");
   const viewer = new ImageViewerPage(page);
   await viewer.expectOpen();
-  // Over the whole window, as wide as the pictures' sizes below expect.
-  await app.viewers.setFullWindow("a-red.png", true);
   await viewer.press("Home");
   await viewer.expectImage("a-red.png", 320, 200);
   // A small image is never enlarged to fit.
@@ -147,9 +139,9 @@ test("shows a large image's placeholder, then its rendition, and the original on
   page,
 }) => {
   writePhotoFiles();
+  await page.setViewportSize(WIDE);
   const app = new FdashApp(page);
   await app.open();
-  await rememberFullWindow(app);
   await app.left.goTo("/work/photos");
   const viewer = new ImageViewerPage(page);
   const reads = viewer.recordReads();
@@ -160,7 +152,7 @@ test("shows a large image's placeholder, then its rendition, and the original on
   await viewer.expectPlaceholder("p1.png");
   await renditions.release();
   // The rendition: 2048 pixels long, the size fdash makes nearest above the fitted picture (the
-  // photo fills the 1280 pixel wide window, more than 1024).
+  // photo fills the panel, more than 1024 pixels wide).
   await viewer.expectDrawn("p1.png", 2048, 788);
   await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
   // The next image's rendition is fetched ahead; no original is read while the rendition is enough.
@@ -186,6 +178,7 @@ test("shows a large image's placeholder, then its rendition, and the original on
 // ADR-0034, 2026-12-23: the image viewer's settings choose the rendition's size; Auto by default.
 test("the image size setting chooses the rendition the viewer shows", async ({ page }) => {
   writePhotoFiles();
+  await page.setViewportSize(WIDE);
   const app = new FdashApp(page);
   await app.open();
   await app.openSettings();
@@ -198,7 +191,6 @@ test("the image size setting chooses the rendition the viewer shows", async ({ p
   await plugins.close();
   await app.settings.cancel();
 
-  await rememberFullWindow(app);
   await app.left.goTo("/work/photos");
   await app.left.cursorTo("p1.png");
   await app.left.list.press("F3");

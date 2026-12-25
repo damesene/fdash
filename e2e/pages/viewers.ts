@@ -1,5 +1,4 @@
 import { expect, type FrameLocator, type Locator, type Page, type Route } from "@playwright/test";
-import { expectCovered } from "./covered.ts";
 
 /** An element whose computed custom properties are read (the e2e code has no DOM types). */
 interface ThemedElement {
@@ -23,21 +22,6 @@ function rootTokenOf(element: ThemedElement, name: string): string {
   return view === null ? "" : view.getComputedStyle(root).getPropertyValue(name).trim();
 }
 
-/** An element that is asked where the focus is. */
-interface FocusedElement {
-  contains(other: unknown): boolean;
-  readonly ownerDocument: {
-    readonly body: unknown;
-    readonly activeElement: { readonly tagName: string } | null;
-  };
-}
-
-/** The focus is in the element, in a viewer's page, or left the document (the browser's own controls). */
-function holdsFocus(element: FocusedElement): boolean {
-  const { activeElement, body } = element.ownerDocument;
-  return activeElement === body || activeElement?.tagName === "IFRAME" || element.contains(activeElement);
-}
-
 /** A document with the mark of `markPage`, which a load would take away. */
 interface MarkedElement {
   readonly ownerDocument: { fdashMarked?: boolean };
@@ -45,7 +29,7 @@ interface MarkedElement {
 
 /**
  * Viewers of plugins (M5 L5, brief 8.7): a viewer is a tab (ADR-0038). It is drawn as a region named
- * after the file, in its panel or over the window ("Full window"); over it (not inside) lies its page
+ * after the file, in its panel or alone in a window of its own; over it (not inside) lies its page
  * in a frame named after the file and the viewer. "Open <name> with" lists the viewers of a file and
  * Download, with "Always use for .ext" when a viewer opens it.
  */
@@ -62,13 +46,14 @@ export class Viewers {
 
   /**
    * The open viewer whatever file it shows now (a page that steps through its folder renames it,
-   * OQ-12): the region with the viewer's Close button.
+   * OQ-12): the region with a heading and the place of a page.
    */
   get shown(): Locator {
     return (
       this.#page
         .getByRole("region")
-        .filter({ has: this.#page.getByRole("button", { name: "Close viewer", exact: true }) })
+        .filter({ has: this.#page.getByRole("heading") })
+        .filter({ has: this.#page.getByRole("group") })
         // Not the panel around it.
         .filter({ hasNot: this.#page.getByRole("region") })
     );
@@ -121,22 +106,22 @@ export class Viewers {
     await expect.poll(() => this.#pageNames(this.shownFrameElement)).not.toContain(name);
   }
 
-  /** Shows the open viewer over the window, or in its panel again; the device remembers it. */
-  async setFullWindow(fileName: string, on: boolean): Promise<void> {
-    const name = on ? "Full window" : "Back to the panel";
-    await this.viewer(fileName).getByRole("button", { name, exact: true }).click();
-    await this.expectFullWindow(fileName, on);
-  }
-
-  /** Something of the app (a tab) cannot be reached behind the viewer over the window. */
-  async expectCovers(target: Locator): Promise<void> {
-    await expectCovered(target);
-  }
-
-  /** The viewer covers the window, or stays in its panel. */
-  async expectFullWindow(fileName: string, on: boolean): Promise<void> {
+  /** The viewer is as wide as the window. */
+  async expectFillsWindow(fileName: string): Promise<void> {
     const width = await this.#windowWidth();
-    await expect.poll(async () => (await this.viewer(fileName).boundingBox())?.width === width).toBe(on);
+    await expect.poll(async () => (await this.viewer(fileName).boundingBox())?.width).toBe(width);
+  }
+
+  /** The buttons of the viewer's header, the last at its end with no gap after it. */
+  async expectHeaderButtons(fileName: string, names: readonly string[]): Promise<void> {
+    const buttons = this.viewer(fileName).getByRole("button");
+    const labels = async () =>
+      Promise.all((await buttons.all()).map((button) => button.getAttribute("aria-label")));
+    await expect.poll(labels).toEqual(names);
+    const last = await (await this.#headerEnd(fileName)).boundingBox();
+    const header = await this.viewer(fileName).boundingBox();
+    if (last === null || header === null) throw new Error("The viewer is not shown");
+    expect(header.x + header.width - (last.x + last.width)).toBeLessThanOrEqual(16);
   }
 
   /** Asked of the page, as Playwright knows no viewport size for a window of the desktop app. */
@@ -331,30 +316,26 @@ export class Viewers {
     return this.viewer(fileName).getByRole("heading", { name: fileName, exact: true });
   }
 
-  /** A key pressed with the focus on the viewer's Close button, so outside its page. */
-  async pressInHeader(fileName: string, key: string): Promise<void> {
-    const close = this.viewer(fileName).getByRole("button", { name: "Close viewer", exact: true });
-    await close.focus();
-    await close.press(key);
+  /** The last button of the viewer's header, beside its page; its heading where it has none (touch). */
+  async #headerEnd(fileName: string): Promise<Locator> {
+    await expect(this.header(fileName)).toBeVisible();
+    const buttons = await this.viewer(fileName).getByRole("button").all();
+    return buttons.at(-1) ?? this.header(fileName);
   }
 
-  /** Tab past the page's last control goes to the viewer's Close button, not behind it. */
+  /** A key pressed with the focus on the viewer's header, so outside its page. */
+  async pressInHeader(fileName: string, key: string): Promise<void> {
+    const control = await this.#headerEnd(fileName);
+    await control.focus();
+    await control.press(key);
+  }
+
+  /** Tab past the page's last control goes to the viewer's header, not behind it. */
   async leavePageWithTab(fileName: string): Promise<void> {
-    const close = this.viewer(fileName).getByRole("button", { name: "Close viewer", exact: true });
     await expect(async () => {
       await this.#page.keyboard.press("Tab");
-      await expect(close).toBeFocused({ timeout: 500 });
+      await expect(await this.#headerEnd(fileName)).toBeFocused({ timeout: 500 });
     }).toPass({ timeout: 10_000 });
-  }
-
-  /** The key, pressed again and again from the header, never takes the focus out of the viewer. */
-  async expectFocusStays(fileName: string, key: string, times: number): Promise<void> {
-    const viewer = this.viewer(fileName);
-    await viewer.getByRole("button", { name: "Close viewer", exact: true }).focus();
-    for (let press = 0; press < times; press += 1) {
-      await this.#page.keyboard.press(key);
-      expect(await viewer.evaluate(holdsFocus), `after ${key} ${String(press + 1)}`).toBe(true);
-    }
   }
 
   /** No dialog is open over the viewer (none of the app's commands ran). */
@@ -362,8 +343,13 @@ export class Viewers {
     await expect(this.#page.getByRole("dialog")).toHaveCount(0);
   }
 
+  /** Closes the viewer with the X of its tab, which only the strip has. */
   async close(fileName: string): Promise<void> {
-    await this.viewer(fileName).getByRole("button", { name: "Close viewer", exact: true }).click();
+    await this.#page
+      // Hidden from assistive technology (a tab list holds only tabs, m6-accessibility item 18).
+      .getByRole("button", { name: `Close ${fileName}`, exact: true, includeHidden: true })
+      .filter({ visible: true })
+      .click();
     await this.expectClosed(fileName);
   }
 

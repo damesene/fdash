@@ -11,7 +11,7 @@ const fileOf = (data: ViewerData) => ({ path: data.path, name: viewedName(data) 
 /** The commands of the active tab when it is a viewer. */
 export const VIEWER_TAB_COMMANDS: readonly Command<BrowseContext>[] = [
   {
-    // Escape, Back and the header's Close. A locked viewer is left, not closed.
+    // Escape and Back. A locked viewer is left, not closed.
     id: "viewer.close",
     titleKey: "commands.viewer.close",
     icon: "dismiss",
@@ -38,19 +38,5 @@ export const VIEWER_TAB_COMMANDS: readonly Command<BrowseContext>[] = [
       const data = shown(context);
       if (data !== undefined) context.viewers?.chooseViewer(fileOf(data), activeTab(context.workspace).id);
     },
-  },
-  {
-    id: "viewer.fullWindow",
-    titleKey: "commands.viewer.fullWindow",
-    icon: "fullWindow",
-    isEnabled: (context) => shown(context) !== undefined && context.viewers?.fullWindow?.on === false,
-    run: (context) => context.viewers?.fullWindow?.set(true),
-  },
-  {
-    id: "viewer.inPanel",
-    titleKey: "commands.viewer.inPanel",
-    icon: "leaveFullWindow",
-    isEnabled: (context) => shown(context) !== undefined && context.viewers?.fullWindow?.on === true,
-    run: (context) => context.viewers?.fullWindow?.set(false),
   },
 ];

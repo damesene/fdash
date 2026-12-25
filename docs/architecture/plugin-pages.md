@@ -40,15 +40,16 @@ Web side:
   (decisions-log). File types resolve the same way (`resolveFileType`).
 - A viewer is a tab (ADR-0038): the kind `viewer` (web-core `tab-kinds/viewer/`), whose data are the viewer, the file
   it shows now and the tab it came from. `viewer-tabs.ts` holds the rules: `openViewer` (a new tab beside the one it came
-  from, or the tab that shows the file with that viewer already), `leaveViewer` (`close` for Escape, Close and Back, `keep` for
-  the key of View; a locked viewer is only left), `switchViewer` and `followShownFile`. `viewer-form.ts` decides whether
-  the active viewer covers the window (`coversWindow`) and which tabs are on screen (`tabsOnScreen`); the choice is the
-  device setting `viewerFullWindow`, applied by `useViewerWindow` once a viewer was opened, so a start shows the tabs.
+  from, or the tab that shows the file with that viewer already), `leaveViewer` (`close` for Escape and Back, `keep` for
+  the key of View; a locked viewer is only left), `switchViewer` and `followShownFile`. Which tabs are on screen
+  says `tabsOnScreen` (web-core `layout/`).
+- The header of a viewer has the buttons of `VIEWER_HEADER_COMMANDS` that can run (`ViewersView.commandOn`): another viewer,
+  a window of its own, back from it. No X: its tab has one (owner decision 2026-12-25). A plugin's own page has one (`page.close`).
 - Where a viewer or a plugin's page opens is one function, `openBeside` (`tab-kinds/open-beside.ts`; owner decision
   2026-12-25): at the end of the panel opposite the tab it came from, so that stays in view, or right behind it in the
   single layout. A full panel is said and nothing opens. When such a tab goes, its panel shows the tab it covered
   (`successorIn`, from the panel's `shownBefore`, which `shown-before.ts` keeps after every action).
-- Commands `entry.view` (F3), `entry.openWith`, `viewer.switch` and `viewer.fullWindow` / `viewer.inPanel` reach the app
+- Commands `entry.view` (F3), `entry.openWith`, `viewer.switch` reach the app
   through `ViewerControls` in the command context (`useViewers` in `features/viewers`); they act on
   exactly one file. The file menu lists View and Open with; the phone has them in More.
 - Opening a file (`entry.open`: Enter, a double-click, a tap; owner decision 2026-12-22) is
@@ -80,10 +81,7 @@ Web side:
   and would lie over what glides, so whoever needs it calls `useFrameCover`: `"pointer"` while something is dragged or a
   floating panel is open (`FrameCovers`), `"all"` under a drawer, `"hidden"` while the phone's pages glide.
 - What a viewer's tab draws is `apps/web/src/tab-kinds/viewer/`: the ui-kit `ViewerFrame`, a region with a header and the
-  slot of its page, in its panel or over the window (`form`). Over the window it is drawn beside the layout, which
-  `CoveredArea` makes `inert`; floating parts of the layout (`CornerPanel`, the jobs)
-  are not drawn, as they are portalled out of the `inert` part, and come back as they were. Asking for the jobs from
-  there shows the layout again. `useTabPages` says what each page loads and what its calls do. The page is in
+  slot of its page, in its panel or alone in a window of its own (`form`). `useTabPages` says what each page loads and what its calls do. The page is in
   `<iframe sandbox="allow-scripts">`, its URL from `CoreClient.pluginAssetUrl` plus the theme in
   the fragment (contracts `frameThemeFragment`, the `FRAME_THEME_TOKENS` read on the UI root
   through `Platform.themeTokens` when the viewer opens; the URL stays the same afterwards). The

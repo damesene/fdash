@@ -25,6 +25,7 @@ async function openTexts(app: FdashApp): Promise<void> {
 }
 
 async function view(app: FdashApp, file: string, viewer: string): Promise<void> {
+  await app.left.expectFocused();
   await app.left.cursorTo(file);
   await app.left.list.press("F3");
   await app.viewers.expectOpen(file, viewer);
@@ -280,7 +281,7 @@ test("the keys of file operations do nothing while a viewer is the active tab", 
   await app.viewers.expectOpen(HELLO, TEXT_VIEWER);
 });
 
-test("Tab goes from the header into the page and out of it to Close again", async ({ page }) => {
+test("Tab goes from the header into the page and out of it to the header again", async ({ page }) => {
   const app = new FdashApp(page);
   await openTexts(app);
   await view(app, HELLO, TEXT_VIEWER);
@@ -289,36 +290,12 @@ test("Tab goes from the header into the page and out of it to Close again", asyn
   await app.viewers.leavePageWithTab(HELLO);
 });
 
-test("Full window covers the tabs, and the device opens the next viewer the same way", async ({ page }) => {
-  const app = new FdashApp(page);
-  await openTexts(app);
-  await view(app, HELLO, TEXT_VIEWER);
-  await app.viewers.expectFullWindow(HELLO, false);
-  await expect(app.viewers.textOf(HELLO)).toContainText("Hello from fdash");
-  await app.viewers.markPage();
-  await app.viewers.setFullWindow(HELLO, true);
-  await app.viewers.expectPageFills();
-  await app.viewers.expectSamePage();
-  await app.viewers.expectCovers(app.left.tab("texts"));
-  await app.viewers.pressInHeader(HELLO, "Escape");
-  await app.viewers.expectClosed(HELLO);
-
-  await view(app, LOG, LOG_VIEWER);
-  await app.viewers.expectFullWindow(LOG, true);
-  await app.viewers.setFullWindow(LOG, false);
-  await expectBeside(app, LOG);
-});
-
 // The viewer opens when the probe of the file's content answered; meanwhile the user goes on.
 test("a dialog opened while the file is probed stays in front of the viewer and keeps the focus", async ({
   page,
 }) => {
   const app = new FdashApp(page);
   await openTexts(app);
-  await view(app, HELLO, TEXT_VIEWER);
-  await app.viewers.setFullWindow(HELLO, true);
-  await app.viewers.close(HELLO);
-
   const probe = await app.traffic.holdRequests("/fs/hints");
   await app.left.cursorTo(LOG);
   await app.left.list.press("F3");
@@ -331,41 +308,4 @@ test("a dialog opened while the file is probed stays in front of the viewer and 
   await app.fileDialog.expectFieldAndButtonsInView("New folder");
   await app.fileDialog.cancel("New folder");
   await app.viewers.expectOpen(LOG, LOG_VIEWER);
-});
-
-/** A pinned jobs panel, and a viewer opened over the whole window after it. */
-async function viewOverPinnedJobs(app: FdashApp): Promise<void> {
-  await openTexts(app);
-  await view(app, HELLO, TEXT_VIEWER);
-  await app.viewers.setFullWindow(HELLO, true);
-  await app.viewers.close(HELLO);
-  await app.jobs.open();
-  await app.jobs.togglePin();
-  await view(app, HELLO, TEXT_VIEWER);
-}
-
-/** Neither the focus nor Escape reaches the jobs panel, which is back once the viewer is closed. */
-async function expectJobsOutOfReach(app: FdashApp): Promise<void> {
-  await expect(app.jobs.region).toHaveCount(0);
-  await app.viewers.expectFocusStays(HELLO, "Shift+Tab", 6);
-  await app.viewers.pressInHeader(HELLO, "Escape");
-  await app.viewers.expectClosed(HELLO);
-  await expect(app.jobs.region).toBeVisible();
-}
-
-// The jobs panel is drawn beside the layout, so what covers the layout must cover the panel too.
-test("a pinned jobs panel is out of reach behind a full window viewer", async ({ page }) => {
-  const app = new FdashApp(page);
-  await viewOverPinnedJobs(app);
-  await expectJobsOutOfReach(app);
-});
-
-test("a pinned jobs panel stays out of reach after the layout changed under the viewer", async ({ page }) => {
-  const app = new FdashApp(page);
-  await viewOverPinnedJobs(app);
-  await page.setViewportSize({ width: 420, height: 800 });
-  await app.viewers.expectPageFills();
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await app.viewers.expectFullWindow(HELLO, true);
-  await expectJobsOutOfReach(app);
 });

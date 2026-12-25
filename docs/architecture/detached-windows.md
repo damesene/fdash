@@ -2,8 +2,8 @@
 
 Part of the [architecture overview](../architecture.md).
 
-A viewer's tab can move to a window of its own ("Move to a new window" in the tab menu, `tab.detach`) and back ("Attach
-back" in the window's header, `viewer.attach`). The page is loaded again in the other window and gets its view state.
+A viewer's tab can move to a window of its own ("Move to a new window" in the tab menu and
+in the viewer's header, `tab.detach`) and back ("Attach back" in the window's header, `viewer.attach`, its only button). The page is loaded again in the other window and gets its view state.
 
 - **Who may.** The kind says whether its tabs can have a window and what the app keeps of what that window reports
   (`TabKind.detached`): only `viewer`. The input decides whether windows are offered at all (`offersWindows`, not on

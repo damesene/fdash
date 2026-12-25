@@ -15,11 +15,10 @@ export type AllowList = Readonly<Record<string, string>>;
 
 /** Files that may know which layout is shown. Layout compositions are not listed: they need not. */
 export const LAYOUT_ALLOW_LIST: AllowList = {
-  "apps/web/src/ui/app-shell.tsx": "the selection point: shows the composition `LAYOUTS` maps the layout to",
+  "apps/web/src/ui/app-shell.tsx":
+    "the selection point: shows the composition `LAYOUTS` maps the layout to, and hands the layout to web-core, which says which tabs are on screen",
   "apps/web/src/features/shell/use-shell.ts":
     "runs the layout policy (`useLayout`) and hands the layout to the command context and to back handling (web-core decides what it changes)",
-  "apps/web/src/features/viewers/use-viewer-window.ts":
-    "hands the layout to web-core, which decides whether a viewer may cover the window and which tabs are on screen",
   "apps/web/src/ui/layouts/layouts.ts": "the map from layout to composition",
   "apps/web/src/ui/detached-shell.tsx":
     "the root of a window with one tab: runs the policy for the input, theme and measured element; it has one composition and reads no layout",

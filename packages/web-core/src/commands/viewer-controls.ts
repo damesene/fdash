@@ -37,6 +37,4 @@ export interface ViewerControls {
    * replaces the viewer in that tab, else it opens a tab.
    */
   chooseViewer(file: ViewedFile, tabId?: string): void;
-  /** The viewer over the whole window; absent where that is not offered (the single layout). */
-  readonly fullWindow?: { readonly on: boolean; readonly set: (on: boolean) => void };
 }
