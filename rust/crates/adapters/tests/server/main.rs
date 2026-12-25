@@ -13,6 +13,7 @@ mod job_database;
 mod job_repository;
 mod memory_plan_store;
 mod node_state;
+mod page_tasks;
 mod plugin_data;
 mod plugin_settings;
 mod plugin_state;

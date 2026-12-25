@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use async_trait::async_trait;
 use fdash_application::plugins::ReportTable;
 use fdash_application::ports::{
-    JobListFilter, JobLogEntry, JobRepository, LeftFiles, LogLevel, Logger, RecordedStepPage,
-    RecordedStepPageRequest,
+    EndedPageTask, FinishedJobFilter, JobListFilter, JobLogEntry, JobRepository, LeftFiles,
+    LogLevel, Logger, RecordedStepPage, RecordedStepPageRequest,
 };
 use fdash_domain::{DomainError, DomainErrorCode, IntendedStep, Job, JobId, JobStep};
 use fdash_json::WireText;
@@ -15,7 +15,7 @@ use rusqlite::{OptionalExtension as _, params};
 
 use super::copied_steps::copy_steps_part;
 use super::database::{SqliteDatabase, SqliteError};
-use super::job_list::{UnknownJob, known_kinds, list_jobs};
+use super::job_list::{UnknownJob, ended_page_tasks, list_finished_jobs, list_jobs, prune_jobs};
 use super::job_row::{find_job, integer, named, save_job};
 use super::left_files::{
     clear_unsearched, forget_left_files, mark_unsearched, read_left_files, read_unsearched,
@@ -49,6 +49,18 @@ impl SqliteJobRepository {
             logger,
             warned: Mutex::default(),
         }
+    }
+
+    /// The jobs of a list without the unknown ones.
+    fn known(&self, rows: Vec<Result<Job, UnknownJob>>) -> Vec<Job> {
+        let known = rows.into_iter().filter_map(|row| match row {
+            Ok(job) => Some(job),
+            Err(unknown) => {
+                self.warn_once(unknown);
+                None
+            }
+        });
+        known.collect()
     }
 
     fn warn_once(&self, job: UnknownJob) {
@@ -117,14 +129,24 @@ impl JobRepository for SqliteJobRepository {
         let list = self
             .database
             .run(move |connection| list_jobs(connection, &filter));
-        let mut jobs = Vec::new();
-        for row in list.await.map_err(unusable)? {
-            match row {
-                Ok(job) => jobs.push(job),
-                Err(unknown) => self.warn_once(unknown),
-            }
-        }
-        Ok(jobs)
+        Ok(self.known(list.await.map_err(unusable)?))
+    }
+
+    async fn list_finished(&self, filter: FinishedJobFilter) -> Result<Vec<Job>, DomainError> {
+        let list = self
+            .database
+            .run(move |connection| list_finished_jobs(connection, &filter));
+        Ok(self.known(list.await.map_err(unusable)?))
+    }
+
+    async fn ended_page_tasks(
+        &self,
+        finished_before: i64,
+    ) -> Result<Vec<EndedPageTask>, DomainError> {
+        let read = self
+            .database
+            .run(move |connection| ended_page_tasks(connection, finished_before));
+        read.await.map_err(unusable)
     }
 
     async fn save_steps(&self, job_id: &JobId, steps: &[JobStep]) -> Result<(), DomainError> {
@@ -303,14 +325,9 @@ impl JobRepository for SqliteJobRepository {
     }
 
     async fn prune(&self, finished_before: i64) -> Result<usize, DomainError> {
-        let prune = self.database.run(move |connection| {
-            let kinds = known_kinds();
-            let sql = format!(
-                "DELETE FROM jobs WHERE status IN ('succeeded', 'failed', 'cancelled')
-                   AND kind IN ({kinds}) AND finished_at < ?1"
-            );
-            connection.execute(&sql, [finished_before])
-        });
+        let prune = self
+            .database
+            .run(move |connection| prune_jobs(connection, finished_before));
         prune.await.map_err(unusable)
     }
 }

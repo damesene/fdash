@@ -64,6 +64,13 @@ impl PlanStore for InMemoryPlanStore {
         Ok(held.stored.clone())
     }
 
+    async fn holds(&self, id: &PlanId, owner_id: &UserId) -> bool {
+        let elapsed = self.clock.elapsed();
+        lock(&self.plans)
+            .get(id)
+            .is_some_and(|held| held.owner_id == *owner_id && elapsed - held.last_access <= TTL_MS)
+    }
+
     async fn delete(&self, id: &PlanId, owner_id: &UserId) {
         lock(&self.plans).retain(|key, held| key != id || held.owner_id != *owner_id);
     }

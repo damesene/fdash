@@ -137,7 +137,9 @@ Web side:
 - **Tasks of a page** (ADR-0045, capability `frame.tasks`): the frame call `task.start` reaches the shell
   (`usePageTasks`), which posts `startPluginTask` and remembers the tab that asked. The core's use case
   `start_plugin_task` marks the job as quiet; `listedJobs` (web-core `jobs/page-tasks.ts`) is the one place that
-  leaves out quiet jobs that ended well, and the core's maintenance removes them ten minutes after their end.
+  leaves out quiet jobs that ended well, and the core's maintenance removes them ten minutes after their end
+  (`JobRepository::ended_page_tasks`), those whose plan is gone too. `ListJobs` limits quiet jobs apart from the
+  user's (`FinishedJobs`: 500 own, 100 with something to look at, 100 spent).
   `pageTaskStep` decides when the preview of the plan opens by itself. `FrameJobs` (`plugins/frame-jobs.ts`)
   makes the message `job.changed` from all jobs, only those of the page's plugin, only when one changed.
 - **Data of a page** (ADR-0046, capability `frame.kv`): the frame calls `kv.*` go to the routes under `/plugins/:id/kv`

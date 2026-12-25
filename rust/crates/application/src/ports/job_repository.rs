@@ -4,8 +4,8 @@ use std::fmt;
 
 use async_trait::async_trait;
 use fdash_domain::{
-    DomainError, IntendedStep, Job, JobId, JobStatus, JobStep, RecordedStep, StepRef, UserId,
-    VfsPath,
+    DomainError, IntendedStep, Job, JobId, JobStatus, JobStep, PlanId, RecordedStep, StepRef,
+    UserId, VfsPath,
 };
 use fdash_json::WireText;
 
@@ -27,6 +27,42 @@ pub struct JobListFilter {
     pub statuses: Option<Vec<JobStatus>>,
     /// Newest first; at most this many.
     pub limit: Option<usize>,
+}
+
+/// The parts of a user's finished jobs that a list limits on their own (ADR-0045): tasks that the pages of
+/// plugins started are many, and must not push the jobs of the user out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FinishedJobs {
+    /// What the user started, newest first.
+    Own,
+    /// Tasks of pages with something to look at: they failed, or left a plan or a report. The last one
+    /// that ended comes first.
+    PageTasks,
+    /// Tasks of pages that left nothing (`Job::is_spent`), the last one that ended first.
+    SpentPageTasks,
+}
+
+impl FinishedJobs {
+    pub const ALL: [Self; 3] = [Self::Own, Self::PageTasks, Self::SpentPageTasks];
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FinishedJobFilter {
+    pub owner: UserId,
+    pub part: FinishedJobs,
+    /// Only jobs in one of these.
+    pub statuses: Vec<JobStatus>,
+    /// At most this many.
+    pub limit: usize,
+}
+
+/// A page's task that ended well and left no report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndedPageTask {
+    pub id: JobId,
+    pub owner_id: UserId,
+    /// The plan it proposed, which may have expired since.
+    pub plan_id: Option<PlanId>,
 }
 
 /// Where a page of recorded steps starts and how long it is (keyset paging, F-07).
@@ -79,6 +115,17 @@ pub trait JobRepository: fmt::Debug + Send + Sync {
     async fn get(&self, id: &JobId) -> Result<Job, DomainError>;
 
     async fn list(&self, filter: JobListFilter) -> Result<Vec<Job>, DomainError>;
+
+    /// One part of a user's finished jobs.
+    async fn list_finished(&self, filter: FinishedJobFilter) -> Result<Vec<Job>, DomainError>;
+
+    /// The tasks of pages, of every user, that succeeded or were cancelled before `finished_before`
+    /// (milliseconds since the epoch) and left no report. For maintenance: it reads neither their plans
+    /// nor their inputs.
+    async fn ended_page_tasks(
+        &self,
+        finished_before: i64,
+    ) -> Result<Vec<EndedPageTask>, DomainError>;
 
     /// Records ended steps of a job in one batch; each replaces what was recorded of its ref.
     async fn save_steps(&self, job_id: &JobId, steps: &[JobStep]) -> Result<(), DomainError>;
