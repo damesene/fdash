@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use fdash_application::ports::{PluginKvScope, PluginKvStore};
-use fdash_domain::{DomainError, DomainErrorCode};
+use fdash_domain::DomainError;
 use fdash_json::{Json, WireText};
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 
@@ -50,7 +50,7 @@ impl PluginKvStore for SqlitePluginKvStore {
         });
         let text = read.await.map_err(unusable)?;
         let value = text.map(|text| Json::parse(&text)).transpose();
-        value.map_err(|error| unusable(SqliteError(error.to_string())))
+        value.map_err(|error| unusable(SqliteError::new(error.to_string())))
     }
 
     async fn set(
@@ -197,6 +197,41 @@ fn names_of(scope: &PluginKvScope) -> (String, String) {
 }
 
 fn unusable(error: SqliteError) -> DomainError {
-    let message = "The plugin data could not be used";
-    DomainError::new(DomainErrorCode::IoError, message).with_details([("reason", error.0.into())])
+    error.into_domain("The plugin data could not be used")
+}
+
+#[cfg(test)]
+mod tests {
+    use fdash_domain::DomainErrorCode as Code;
+    use tokio::runtime::Builder;
+
+    use super::*;
+
+    #[test]
+    fn a_full_disk_and_a_held_database_are_told() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("fdash.db");
+        let database = Arc::new(SqliteDatabase::open(&file).unwrap());
+        let store = SqlitePluginKvStore::new(Arc::clone(&database));
+        let runtime = Builder::new_current_thread().build().unwrap();
+        let refused = |setting: &'static str| {
+            runtime.block_on(async {
+                let set = database.run(move |connection| connection.execute_batch(setting));
+                set.await.unwrap();
+                let (scope, key) = (PluginKvScope::Global, "a".into());
+                let value = "x".repeat(1_000_000).as_str().into();
+                let written = store.set("p", &scope, &key, value, u64::MAX);
+                written.await.unwrap_err()
+            })
+        };
+        let full = refused("PRAGMA max_page_count = 1");
+        assert_eq!(full.code, Code::NoSpace);
+
+        let other = Connection::open(&file).unwrap();
+        other.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let held = refused("PRAGMA busy_timeout = 0");
+        assert_eq!(held.code, Code::IoError);
+        let reason = held.details.unwrap().get("reason").cloned();
+        assert_eq!(reason, Some("EBUSY".into()));
+    }
 }

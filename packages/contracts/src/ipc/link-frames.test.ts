@@ -10,6 +10,7 @@ import {
   LINK_WINDOW_BYTES,
   LinkFrameDecoder,
   LinkFrameEncoder,
+  MAX_ABORT_REASON,
   MAX_LINK_DATA_BYTES,
   MAX_LINK_MESSAGE_BYTES,
   MAX_STREAM_ID,
@@ -32,7 +33,7 @@ function decode(chunks: Iterable<Uint8Array>): Event[] {
     message: (bytes, last) => join(["message"], bytes, last),
     data: (stream, bytes) => events.push(["data", stream, [...bytes]]),
     end: (stream) => events.push(["end", stream]),
-    abort: (stream) => events.push(["abort", stream]),
+    abort: (stream, reason) => events.push(["abort", stream, reason]),
     credit: (stream, bytes) => events.push(["credit", stream, bytes]),
     close: () => events.push(["close"]),
     invalid: (reason) => events.push(["invalid", reason]),
@@ -87,6 +88,7 @@ describe("LinkFrameEncoder", () => {
       [LINK_DATA, 1, 0],
       [LINK_DATA, 1, MAX_LINK_DATA_BYTES + 1],
       [LINK_END, 1, 1],
+      [LINK_ABORT, 1, MAX_ABORT_REASON + 1],
       [LINK_CREDIT, 1, 0],
       [LINK_CREDIT, 1, LINK_WINDOW_BYTES + 1],
     ] as const) {
@@ -103,13 +105,15 @@ describe("LinkFrameDecoder", () => {
       [LINK_CREDIT, 7, LINK_WINDOW_BYTES],
       [LINK_END, 7, 0],
       [LINK_ABORT, MAX_STREAM_ID, 0],
+      [LINK_ABORT, 7, MAX_ABORT_REASON],
       [LINK_MESSAGE, 0, "[]"],
     );
     const expected = [
       ["message", bytesOf('{"text":"z"}')],
       ["credit", 7, LINK_WINDOW_BYTES],
       ["end", 7],
-      ["abort", MAX_STREAM_ID],
+      ["abort", MAX_STREAM_ID, 0],
+      ["abort", 7, MAX_ABORT_REASON],
       ["message", bytesOf("[]")],
     ];
     for (let size = 1; size <= bytes.length; size += 1) {

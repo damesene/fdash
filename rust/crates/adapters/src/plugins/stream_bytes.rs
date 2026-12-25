@@ -7,18 +7,28 @@ use fdash_application::ports::{
 use fdash_domain::{DomainError, DomainErrorCode};
 use futures_util::{StreamExt as _, stream};
 
+use super::mapping::to_runtime_error;
+
 /// Copies bytes into a stream toward a plugin process (a `source.read` result), as fast as the plugin
-/// reads. After a failure the stream is dropped, so the plugin's read fails instead of seeing a short
-/// file.
+/// reads. After a failure the stream is aborted with the reason, so the plugin's read fails instead of seeing a
+/// short file.
 pub(super) async fn pump(mut source: ByteSource, mut stream: Box<dyn OutgoingStream>) {
     while let Some(chunk) = source.next().await {
-        let Ok(chunk) = chunk else { return };
+        let chunk = match chunk {
+            Ok(chunk) => chunk,
+            Err(error) => return stream.fail(reason_of(&error)),
+        };
         if stream.write(chunk).await.is_err() {
             return;
         }
     }
     // The plugin's process may be gone; then nobody reads.
     let _ended = stream.end().await;
+}
+
+/// What plugin code hears of the error when its stream fails.
+fn reason_of(error: &DomainError) -> u8 {
+    to_runtime_error(error).code.stream_reason()
 }
 
 /// The bytes a plugin process writes into a stream (a `vfs.read` result). The plugin aborting the
@@ -84,7 +94,7 @@ impl ByteReader for StreamReader {
 const CHUNK: usize = 64 * 1024;
 
 /// Sends bytes from a thread of a job, as fast as the other side reads, and ends the stream. After a
-/// failure or a cancel the stream is aborted, so the other side does not take a part for the whole. `sent`
+/// failure or a cancel the stream is aborted with the reason, so the other side does not take a part for the whole. `sent`
 /// hears how many bytes were read, before they are sent.
 pub fn send_bytes(
     data: &mut dyn ByteReader,
@@ -96,10 +106,18 @@ pub fn send_bytes(
     loop {
         if signal.is_cancelled() {
             let message = "The job was cancelled";
-            return Err(DomainError::new(DomainErrorCode::Cancelled, message));
+            let error = DomainError::new(DomainErrorCode::Cancelled, message);
+            stream.fail(reason_of(&error));
+            return Err(error);
         }
         let mut buffer = vec![0; CHUNK];
-        let length = data.read(&mut buffer)?;
+        let length = match data.read(&mut buffer) {
+            Ok(length) => length,
+            Err(error) => {
+                stream.fail(reason_of(&error));
+                return Err(error);
+            }
+        };
         if length == 0 {
             return stream.end_blocking().map_err(closed);
         }
@@ -115,6 +133,7 @@ mod tests {
         BytesReader, CancelSource, LinkEvent, MessageTransport as _, byte_source,
     };
     use fdash_application::testing::{InMemoryTransport, run, transport_pair};
+    use fdash_contracts::plugin_runtime::ErrorCode;
 
     use super::*;
 
@@ -151,6 +170,40 @@ mod tests {
         ];
         let expected = [Ok("P".into()), Err(failure.with_details(details))];
         assert_eq!(received, expected);
+    }
+
+    /// A file that cannot be read.
+    #[derive(Debug)]
+    struct Failing(DomainError);
+
+    impl ByteReader for Failing {
+        fn read(&mut self, _: &mut [u8]) -> Result<usize, DomainError> {
+            Err(self.0.clone())
+        }
+    }
+
+    #[test]
+    fn a_plugin_hears_why_a_stream_failed() {
+        let [(from, _), (_, mut to)] = transport_pair();
+        let changed = DomainError::new(DomainErrorCode::IoError, "It shrank")
+            .with_details([("reason", "changed".into())]);
+        let mut heard = |send: &dyn Fn(Box<dyn OutgoingStream>)| {
+            send(from.open_stream());
+            let Some(LinkEvent::Stream(mut stream)) = to.blocking_recv() else {
+                panic!("no stream");
+            };
+            stream.next_blocking()
+        };
+        let expected = Some(Err(StreamError::Failed(ErrorCode::Changed.stream_reason())));
+        let source = || stream::iter([Err(changed.clone())]).boxed();
+        assert_eq!(heard(&|stream| run(pump(source(), stream))), expected);
+
+        let signal = CancelSource::new().signal();
+        let send = |stream| {
+            let mut data = Failing(changed.clone());
+            send_bytes(&mut data, stream, &signal, |_| {}).unwrap_err();
+        };
+        assert_eq!(heard(&send), expected);
     }
 
     /// What a thread of a job reads of the bytes that another one sends.

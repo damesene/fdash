@@ -16,6 +16,8 @@ pub(super) struct StreamFrame {
     pub(super) kind: LinkFrameKind,
     pub(super) stream: u32,
     pub(super) payload: Bytes,
+    /// Why the stream failed, of the frame that aborts it; 0 says nothing.
+    pub(super) reason: u8,
     /// Hears that the frame was written; dropped when it cannot be.
     pub(super) written: oneshot::Sender<()>,
 }
@@ -175,7 +177,11 @@ impl LinkWriter {
             Next::Credit(stream, bytes) => (LinkFrameKind::Credit, *stream, *bytes, &[][..]),
             Next::Frame(frame) => {
                 let payload = &frame.payload[..];
-                (frame.kind, frame.stream, payload.len(), payload)
+                let length = match frame.kind {
+                    LinkFrameKind::Abort => frame.reason.into(),
+                    _ => payload.len(),
+                };
+                (frame.kind, frame.stream, length, payload)
             }
         };
         let header = queue.encoder.header(kind, stream, length);
@@ -266,6 +272,7 @@ mod tests {
             kind,
             stream,
             payload,
+            reason: 0,
             written,
         };
         (frame, done)

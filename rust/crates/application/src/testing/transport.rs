@@ -159,6 +159,11 @@ impl OutgoingStream for MemoryOutgoing {
         self.chunks = None;
         Ok(())
     }
+
+    fn fail(mut self: Box<Self>, reason: u8) {
+        self.push(Err(StreamError::Failed(reason)));
+        self.chunks = None;
+    }
 }
 
 impl Drop for MemoryOutgoing {

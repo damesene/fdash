@@ -191,7 +191,9 @@ fn frame_events(input: &Json) -> Json {
                     bytes: part,
                 } => vec!["data".into(), number(stream), bytes(part)],
                 LinkFrameEvent::End { stream } => vec!["end".into(), number(stream)],
-                LinkFrameEvent::Abort { stream } => vec!["abort".into(), number(stream)],
+                LinkFrameEvent::Abort { stream, reason } => {
+                    vec!["abort".into(), number(stream), number(reason.into())]
+                }
                 LinkFrameEvent::Credit { stream, bytes } => {
                     vec!["credit".into(), number(stream), number(bytes)]
                 }

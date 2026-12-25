@@ -57,11 +57,14 @@ export async function addPlugin(
       : [{ server: "server.js" }, "tooling/conformance/plugins/tasks/server.js"];
   await copyFile(join(REPOSITORY, made.code ?? current), join(folder, entry.server));
   const command = (name: string) => ({ id: `${id}.${name}`, title: name, placements: ["palette"] });
+  // The one operation of both is started by the command `make`.
+  const makes = commands.includes("make");
+  const operations = makes ? [{ id: "make", title: "Make", output: "directory" }] : [];
   const manifest = {
     ...{ id, name: id, version: "1.0.0", api: `^${made.api ?? PLUGIN_API_VERSION}`, entry },
-    capabilities: { requires: [], uses },
+    capabilities: { requires: [], uses: makes ? [...uses, "operation.streams"] : uses },
     permissions: { fs, network },
-    contributes: { commands: commands.map(command) },
+    contributes: { commands: commands.map(command), operations },
   };
   await writeFile(join(folder, "manifest.json"), JSON.stringify(manifest));
 }

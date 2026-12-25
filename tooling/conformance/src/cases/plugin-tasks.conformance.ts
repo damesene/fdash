@@ -1,4 +1,4 @@
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, truncate, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { JobSchema, PlanSchema } from "@fdash-app/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -7,11 +7,20 @@ import { EventClient } from "../harness/events.ts";
 import { addPlugin, carryOut, copyInto, PLUGIN_RUNTIMES, reportOf, runCommand } from "../harness/plugins.ts";
 import { change, inMedia, jobIn, refusal } from "../harness/requests.ts";
 
+const MEBIBYTE = 1024 * 1024;
+
 describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (runtime) => {
   const core = useTestedCore({
     plugins: true,
     roots: [{ id: "media" }, { id: "films", readOnly: true }],
-    prepare: ({ plugins }) => addPlugin(plugins, "twin", runtime, { uses: ["frame.tasks"] }),
+    prepare: ({ plugins }) =>
+      addPlugin(plugins, "twin", runtime, {
+        commands: [
+          ...["sizes", "plan", "ask", "reread", "crash", "hang"].map((task) => `start-${task}`),
+          "make",
+        ],
+        uses: ["frame.tasks"],
+      }),
   });
   const startByCommand = async (task: string, ...files: string[]) =>
     (
@@ -69,6 +78,19 @@ describe.each(PLUGIN_RUNTIMES)("a plugin's task in %s", { timeout: 60_000 }, (ru
     expect((await change(core(), "POST", `/jobs/${id}/answer`, answer)).status).toBe(200);
     await jobIn(core(), id, "succeeded", "failed");
     expect((await reportOf(core(), id)).rows).toEqual([{ choice: "b" }]);
+  });
+
+  it("hears that a file is no longer what it began to read", async () => {
+    const file = join(core().media, "shrinks");
+    // More than a plugin may have unread, so that fdash has not read all of it at the question.
+    await writeFile(file, Buffer.alloc(8 * MEBIBYTE));
+    const { id } = await startByCommand("reread", "shrinks");
+    const { question } = await jobIn(core(), id, "waitingInput", "failed");
+    await truncate(file, 3 * MEBIBYTE);
+    const answer = { questionId: question?.questionId, choice: "on" };
+    expect((await change(core(), "POST", `/jobs/${id}/answer`, answer)).status).toBe(200);
+    await jobIn(core(), id, "succeeded", "failed");
+    expect((await reportOf(core(), id)).rows).toEqual([{ answer: "changed" }]);
   });
 
   it("is started by a page of the plugin as a quiet job", async () => {

@@ -25,6 +25,7 @@ interface types {
   type time-ms = s64;
 
   /// Why a call failed. Expected failures are values: every request returns `result<_, plugin-error>`.
+  /// This list cannot grow within a line of the plugin API: a component is linked with exactly these values.
   enum error-code {
     not-found,
     already-exists,
@@ -35,6 +36,12 @@ interface types {
     cancelled,
     timeout,
     io-error,
+    /// No room is left on the disk, or a quota is used up.
+    no-space,
+    /// Another program holds the item. The same call may succeed later.
+    busy,
+    /// The file is not what it was when the plugin looked at it or began to read it.
+    changed,
     plugin-error,
   }
 

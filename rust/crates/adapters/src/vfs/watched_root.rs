@@ -1,6 +1,7 @@
 //! Decides which calls to a root the heartbeat of a job watches (ADR-0040, 2).
 
 use std::ffi::OsStr;
+use std::io;
 use std::path::Path;
 #[cfg(feature = "disk-faults")]
 use std::path::PathBuf;
@@ -54,7 +55,29 @@ impl WatchedRoot {
     }
 
     /// Makes a call to an item in `folder`, or to list it.
-    pub(crate) fn call<T>(&self, disk_use: DiskUse, folder: &Path, call: impl FnOnce() -> T) -> T {
+    pub(crate) fn call<T, E: From<io::Error>>(
+        &self,
+        disk_use: DiskUse,
+        folder: &Path,
+        call: impl FnOnce() -> Result<T, E>,
+    ) -> Result<T, E> {
+        #[cfg(feature = "disk-faults")]
+        let call = || {
+            if let Some((faults, root)) = self.faults.get() {
+                faults.refuse(disk_use, &root.join(folder))?;
+            }
+            call()
+        };
+        self.call_each(disk_use, folder, call)
+    }
+
+    /// Makes calls to items in `folder` as one, whose failures `call` answers in its own way.
+    pub(crate) fn call_each<T>(
+        &self,
+        disk_use: DiskUse,
+        folder: &Path,
+        call: impl FnOnce() -> T,
+    ) -> T {
         let awake = self
             .disk()
             .answers(disk_use, folder, self.started.elapsed());
@@ -85,8 +108,8 @@ impl WatchedRoot {
         disk_use: DiskUse,
         folder: &Path,
         name: &OsStr,
-        call: impl FnOnce() -> T,
-    ) -> T {
+        call: impl FnOnce() -> io::Result<T>,
+    ) -> io::Result<T> {
         #[cfg(feature = "disk-faults")]
         let call = || {
             if let Some((faults, root)) = self.faults.get() {
@@ -132,7 +155,7 @@ mod tests {
     fn a_call_is_watched_once_its_disk_is_awake() {
         let watch = Arc::new(FileCallWatch::default());
         let root = WatchedRoot::new(Arc::clone(&watch));
-        let look = || root.call(DiskUse::Metadata, Path::new("a"), || watch.running());
+        let look = || root.call_each(DiskUse::Metadata, Path::new("a"), || watch.running());
         assert_eq!(look(), None);
         let first = look();
         let second = look();
@@ -145,7 +168,7 @@ mod tests {
         let watch = Arc::new(FileCallWatch::default());
         let root = WatchedRoot::new(Arc::clone(&watch));
         root.made(Path::new("a"));
-        let running = root.call(DiskUse::Listing, Path::new("a"), || watch.running());
+        let running = root.call_each(DiskUse::Listing, Path::new("a"), || watch.running());
         assert!(running.is_some());
     }
 

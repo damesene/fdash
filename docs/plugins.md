@@ -374,9 +374,35 @@ through long lists in portions. Server code must not import Node I/O modules (`n
 under the permission model, and a later fdash may run plugins elsewhere. The SDK uses no Node or
 DOM types.
 
-Expected failures are thrown as `pluginError(code, message)`; fdash shows the message. Codes:
-`notFound`, `alreadyExists`, `notADirectory`, `permissionDenied`, `invalidInput`, `unsupported`,
-`cancelled`, `timeout`, `ioError`, `pluginError`. Any other exception counts as a plugin failure.
+### Errors
+
+Expected failures are thrown as `pluginError(code, message)`; fdash shows the message. Any other exception counts as a
+plugin failure. A call to fdash that fails throws an error with one of the same codes, also in the middle of a file
+that is read. Nothing has to be caught: an error that goes on ends the command or the job and is shown.
+
+| Code               | What happened                                                                | What to do                                                              |
+| ------------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `notFound`         | the item, root or mount is not there (any more)                              | leave the item out and go on, or list the folder again                  |
+| `alreadyExists`    | something else has this name                                                 | choose another name                                                     |
+| `notADirectory`    | a folder was needed, this is something else                                  | treat it as a file, or leave it out                                     |
+| `permissionDenied` | no right to it, outside of what the plugin may use, or a read-only disk      | do not try again; say which item it was                                 |
+| `invalidInput`     | the arguments of the call are wrong                                          | a mistake in the plugin, or in what the user gave it: say what is wrong |
+| `unsupported`      | this fdash, disk or file cannot do that                                      | do without it                                                           |
+| `cancelled`        | the user cancelled, or nobody waits any more                                 | stop, and let the error go on                                           |
+| `timeout`          | no answer in time                                                            | try once more at most                                                   |
+| `noSpace`          | the disk is full or a quota is used up                                       | stop: the next write fails too; say how much is needed, if you know     |
+| `busy`             | another program holds the item (Windows more often than Linux)               | go on with the others and try it again at the end, then name it         |
+| `changed`          | the file is not what it was when the plugin looked at it or began to read it | throw away what was read; ask for its `stat` again and begin anew, once |
+| `ioError`          | any other failure of a disk, a connection or a stream                        | leave the item out and name it, or let the error go on                  |
+| `pluginError`      | a failure of the plugin itself, or of fdash with no better code              | let it go on                                                            |
+
+**Treat a code you do not know as `ioError`.** `errorCodeOf(error)` of the SDK does it: it answers the code of an
+error, `ioError` for a code it does not know and `undefined` for an exception that is no such error. A component meets
+no unknown code, because one built with another list does not load.
+
+- `changed` comes from a read with a `length` when the file ends before it, so give it the size that `stat` answered. A read
+  without a `length` goes to the end the file has then.
+- A full disk while the bytes of an output are written ends the job with that error; the plugin's `write` does not hear of it.
 
 ## Commands and actions
 
@@ -1035,8 +1061,8 @@ fdash may send a page a message of a new type at any time; that is an addition. 
 know. A page without the SDK must do the same: look at `type` and ignore every message it has no use for.
 For the types of the WIT it counts who sends them. What only your plugin sends (`plan`, `operation`, `task-result`) may
 get optional fields and new cases, and what only fdash sends (`task-request`, `http-response`) may get optional fields. Your
-component does not know them and runs on. What goes both ways (`entry`, `vfs-path`) does not change within a line, nor
-does the list `error-code`: a component built with another list does not load.
+component does not know them and runs on. What goes both ways gains no value or case within a line. The list
+`error-code` does not change at all: a component built with another list does not load.
 
 ## Not available yet
 

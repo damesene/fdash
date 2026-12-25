@@ -64,7 +64,7 @@ pub struct FsRenditionCache {
 impl FsRenditionCache {
     /// Opens (or creates) the cache in `options.dir`. It blocks: startup code.
     pub fn open(options: FsRenditionCacheOptions) -> Result<Self, SqliteError> {
-        let unusable = |error: io::Error| SqliteError(error_code(&error).to_owned());
+        let unusable = |error: io::Error| SqliteError::new(error_code(&error));
         fs::create_dir_all(&options.dir).map_err(unusable)?;
         let connection = connect(&options.dir.join("index.db"))?;
         prepare_index(&connection)?;
@@ -123,7 +123,7 @@ impl FsRenditionCache {
     fn warn(&self, message: &str, error: SqliteError) {
         self.options
             .logger
-            .warn(message, [("reason", error.0.into())]);
+            .warn(message, [("reason", error.message.into())]);
     }
 }
 
@@ -256,5 +256,6 @@ fn rendition_file(dir: &Path, key: &str, format: RenditionFormat) -> PathBuf {
 
 fn unusable(error: SqliteError) -> DomainError {
     let message = "The index of renditions could not be used";
-    DomainError::new(DomainErrorCode::IoError, message).with_details([("reason", error.0.into())])
+    DomainError::new(DomainErrorCode::IoError, message)
+        .with_details([("reason", error.message.into())])
 }

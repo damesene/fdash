@@ -281,8 +281,12 @@ impl Shared {
                     .data(stream, chunk.keep(bytes))
                     .map_err(|OverCredit| format!("Stream {stream} exceeds its credit"))?,
                 LinkFrameEvent::End { stream } => self.incoming.finish(stream, None),
-                LinkFrameEvent::Abort { stream } => {
-                    self.incoming.finish(stream, Some(StreamError::Aborted))
+                LinkFrameEvent::Abort { stream, reason } => {
+                    let error = match reason {
+                        0 => StreamError::Aborted,
+                        reason => StreamError::Failed(reason),
+                    };
+                    self.incoming.finish(stream, Some(error))
                 }
                 LinkFrameEvent::Credit { stream, bytes } => {
                     // The stream may have ended meanwhile.

@@ -15,7 +15,7 @@
  * | {@link LINK_MESSAGE} (1)   | 0      | 1 to {@link MAX_LINK_MESSAGE_BYTES}       | JSON in UTF-8    |
  * | {@link LINK_DATA} (2)      | id     | 1 to {@link MAX_LINK_DATA_BYTES}          | bytes of a stream |
  * | {@link LINK_END} (3)       | id     | 0                                         | none             |
- * | {@link LINK_ABORT} (4)     | id     | 0                                         | none             |
+ * | {@link LINK_ABORT} (4)     | id     | why, 0 to {@link MAX_ABORT_REASON}        | none             |
  * | {@link LINK_CREDIT} (5)    | id     | granted bytes, 1 to {@link LINK_WINDOW_BYTES} | none         |
  * | {@link LINK_CLOSE} (6)     | 0      | 0                                         | none             |
  *
@@ -36,6 +36,8 @@
  *   and every stream 2 KiB until its end has come and its reader is gone.
  * - The sender puts a message before all waiting frames of streams, so it waits for the frames under way
  *   only. Messages keep their order among themselves, and so do the frames of a stream.
+ * - The number in {@link LINK_ABORT} says why the stream failed, 0 when the sender does not say. What the others mean is up
+ *   to those who use the link: from the core to a plugin, 1 is the first value of `error-code` in the WIT.
  * - Each direction has its own stream ids: from 1 to {@link MAX_STREAM_ID} in order, then again from 1
  *   ({@link nextStreamId}). The first frame with a new id opens the stream. The message that names a
  *   stream may come before or after that frame.
@@ -57,6 +59,8 @@ export const LINK_DATA = 2;
 export const LINK_END = 3;
 /** The sender failed the stream. */
 export const LINK_ABORT = 4;
+/** The highest number that {@link LINK_ABORT} may give as the reason. */
+export const MAX_ABORT_REASON = 255;
 /** The receiver of a stream took bytes; as many more may be sent. */
 export const LINK_CREDIT = 5;
 /** The sender sends nothing more. */
@@ -89,7 +93,7 @@ function problemOf(kind: number, stream: number, length: number): string | undef
   const id =
     kind === LINK_MESSAGE || kind === LINK_CLOSE ? stream === 0 : stream >= 1 && stream <= MAX_STREAM_ID;
   if (!id) return `Frame of kind ${kind} with stream id ${stream}`;
-  const least = most === 0 ? 0 : 1;
+  const least = most === 0 || kind === LINK_ABORT ? 0 : 1;
   if (length < least || length > most) return `Frame of kind ${kind} with length ${length}`;
   return undefined;
 }
@@ -98,7 +102,7 @@ const MOST_BYTES: Readonly<Record<number, number>> = {
   [LINK_MESSAGE]: MAX_LINK_MESSAGE_BYTES,
   [LINK_DATA]: MAX_LINK_DATA_BYTES,
   [LINK_END]: 0,
-  [LINK_ABORT]: 0,
+  [LINK_ABORT]: MAX_ABORT_REASON,
   [LINK_CREDIT]: LINK_WINDOW_BYTES,
   [LINK_CLOSE]: 0,
 };
@@ -108,7 +112,7 @@ export class LinkFrameEncoder {
   #sequence = 0;
 
   /**
-   * The next header; `length` is the granted number of bytes for {@link LINK_CREDIT}. Throws for fields outside
+   * The next header; `length` is the granted number of bytes for {@link LINK_CREDIT} and the reason for {@link LINK_ABORT}. Throws for fields outside
    * the format: a bug of the sender, never input from a peer.
    */
   header(kind: number, stream: number, length: number): Uint8Array {
@@ -136,7 +140,8 @@ export interface LinkFrameSink {
   message(bytes: Uint8Array, last: boolean): void;
   data(stream: number, bytes: Uint8Array): void;
   end(stream: number): void;
-  abort(stream: number): void;
+  /** `reason` is 0 when the sender does not say why. */
+  abort(stream: number, reason: number): void;
   credit(stream: number, bytes: number): void;
   /** The peer sends nothing more. Nothing follows. */
   close(): void;
@@ -205,7 +210,7 @@ export class LinkFrameDecoder {
     }
     this.#sequence = nextSequence(sequence);
     if (kind === LINK_END) this.#sink.end(stream);
-    else if (kind === LINK_ABORT) this.#sink.abort(stream);
+    else if (kind === LINK_ABORT) this.#sink.abort(stream, length);
     else if (kind === LINK_CREDIT) this.#sink.credit(stream, length);
     else if (kind === LINK_CLOSE) {
       this.#ended = true;

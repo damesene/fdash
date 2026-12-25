@@ -7,6 +7,7 @@ mod plugin_process;
 pub mod rpc_codes;
 mod runtime_method;
 mod runtime_paths;
+mod stream_reason;
 
 pub use command_categories::{CategorySource, CategoryWarning, command_category_warnings};
 pub use manifest::{newer_manifest_version, parse_plugin_manifest};

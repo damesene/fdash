@@ -91,7 +91,7 @@ impl LocalVfs {
         let stats = self.disk.call(DiskUse::Metadata, &place.key, look);
         let stats = stats.map_err(|error| fs_error(&error, path))?;
         let link = (stats.kind == ItemKind::Link).then(|| Symlink {
-            target: self.disk.call(DiskUse::Metadata, &place.key, || {
+            target: self.disk.call_each(DiskUse::Metadata, &place.key, || {
                 self.link_target(&root, path)
             }),
         });
@@ -157,7 +157,7 @@ impl Listed<'_> {
             let (disk, key) = (&self.vfs.disk, &self.place.key);
             for part in rest.chunks(WATCHED_ITEMS) {
                 let look = || self.look_up_side_by_side(part);
-                entries.extend(disk.call(DiskUse::Metadata, key, look)?);
+                entries.extend(disk.call_each(DiskUse::Metadata, key, look)?);
             }
         }
         Ok(entries)

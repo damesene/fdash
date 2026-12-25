@@ -100,7 +100,7 @@ and the output of `pnpm exec tsc -b`, so the step `rust` of `pnpm check` waits f
 calls `assert_built` (`tests/support/node_build.rs`) first, which says when the build is missing, older than its sources or has type
 errors. That code counts as an input of `pnpm check:rust` (`NODE_INPUTS` in `tooling/rust/check.mjs`).
 
-The job workers of a conformance case with a bad disk (one that hangs, sleeps, is another device or holds the worker at a
+The job workers of a conformance case with a bad disk (one that hangs, sleeps, refuses calls with an error, is another device or holds the worker at a
 rename) are an executable of their own with the cargo feature `disk-faults` (`adapters/src/vfs/disk_faults.rs`). It gets
 its parameters in `FDASH_TEST_DISK`; without the feature it refuses them and the test fails. The suite builds it into
 `rust/target/disk-faults`, so no release or other test finds it (`rust-disk-faults.test.ts` guards the feature), and
@@ -239,7 +239,7 @@ its sandboxed frame to the server and back. Its tables (`e2e/page-api/`) name ev
 ### Killed jobs and bad disks
 
 `pnpm test:conformance --faults` runs the cases of `src/fault-cases/` instead: job workers whose disk
-hangs, sleeps or is slow in one call, and servers and workers that are really killed in the middle of a file job, which then is
+hangs, sleeps, is slow in one call or refuses with an error (full, read-only, held), and servers and workers that are really killed in the middle of a file job, which then is
 resumed or retried. They take longer, so CI runs them in a job of their own, on Linux and Windows, as it does the suite itself.
 
 - `useTestedCore({ workerDisk: true })` runs the workers from a folder of the test, where each reads at its start

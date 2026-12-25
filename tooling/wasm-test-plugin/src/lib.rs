@@ -13,6 +13,7 @@ wit_bindgen::generate!({
             include fdash:plugin/base@0.6.0;
             export fdash:plugin/commands@0.6.0;
             export fdash:plugin/tasks@0.6.0;
+            export fdash:plugin/operations@0.6.0;
         }
     "#,
     path: "../../packages/contracts/wit",
@@ -23,13 +24,14 @@ wit_bindgen::generate!({
 use exports::fdash::plugin::{
     commands::{self, Action, CommandRequest, Message, MessageLevel, TaskStart},
     lifecycle::{self, Activation, HelloReply, HostHello},
+    operations::{self, OperationRequest},
     tasks::{self, TaskRequest, TaskResult},
 };
 use fdash::plugin::job::{self, Choice, ProgressUpdate, Question};
 use fdash::plugin::kv::{self, KvScope};
 use fdash::plugin::types::{
     CallInfo, ColumnKind, ConflictPolicy, ErrorCode, MkdirOp, MountStep, Operation, PathSegment, Plan,
-    PluginError, Report, ReportColumn, TransferOp, VfsPath,
+    PluginError, PluginOperationOp, Report, ReportColumn, TransferOp, VfsPath,
 };
 use fdash::plugin::log::{self, LogLevel};
 use fdash::plugin::http::{self, HttpRequest};
@@ -192,6 +194,23 @@ fn name_of(path: &VfsPath) -> String {
     }
 }
 
+/// A folder in which the operation of this plugin makes another.
+fn operation_plan(request: CommandRequest) -> Result<Plan, PluginError> {
+    let mut folder = request.cwd.ok_or_else(|| error(ErrorCode::InvalidInput, "no folder shown"))?;
+    folder.segments.push(PathSegment::Text("from-operation".into()));
+    let operation = PluginOperationOp {
+        operation_id: "make".into(),
+        input: "null".into(),
+        inputs: request.selection,
+        declared_outputs: vec![folder],
+    };
+    Ok(Plan {
+        title: "Make".into(),
+        operations: vec![Operation::PluginOperation(operation)],
+        conflict_policy: ConflictPolicy::Ask,
+    })
+}
+
 fn mkdir_plan(title: &str, path: VfsPath) -> Plan {
     Plan {
         title: title.to_string(),
@@ -266,6 +285,7 @@ impl commands::Guest for Plugin {
                 path.segments.push(PathSegment::Text("from-plugin".into()));
                 Ok(Action::SubmitPlan(mkdir_plan("Create from-plugin", path)))
             }
+            "make" => Ok(Action::SubmitPlan(operation_plan(request)?)),
             _ => match name.strip_prefix("task-").or_else(|| name.strip_prefix("start-")) {
                 Some(task) => {
                     let selection: Vec<Value> = request.selection.iter().map(path_json).collect();
@@ -282,7 +302,10 @@ impl commands::Guest for Plugin {
 }
 
 async fn read_all(call: &CallInfo, path: &VfsPath) -> Result<u64, PluginError> {
-    let stream = files::read(call.id, path.clone(), None, None).await?;
+    read_to_end(files::read(call.id, path.clone(), None, None).await?).await
+}
+
+async fn read_to_end(stream: u32) -> Result<u64, PluginError> {
     let mut size = 0u64;
     loop {
         let chunk = bytes::read(stream, 65_536).await?;
@@ -326,6 +349,36 @@ async fn folders(call: &CallInfo, selection: &[VfsPath]) -> Result<TaskResult, P
     Ok(report(None, &[("writable", "Writable", ColumnKind::Text)], Value::Array(rows)))
 }
 
+fn answers(answers: impl IntoIterator<Item = String>) -> TaskResult {
+    let rows = answers.into_iter().map(|answer| json!({ "answer": answer })).collect();
+    report(None, &[("answer", "Answer", ColumnKind::Text)], Value::Array(rows))
+}
+
+/// The code of the error that each file ends with when it is read.
+async fn codes(call: &CallInfo, selection: &[VfsPath]) -> TaskResult {
+    let mut rows = vec![];
+    for path in selection {
+        rows.push(told(read_all(call, path).await, |_| "read".into()));
+    }
+    answers(rows)
+}
+
+/// Reads a file up to the size it has now, asks after the first piece and goes on.
+async fn reread(call: &CallInfo, path: &VfsPath) -> Result<TaskResult, PluginError> {
+    let size = files::stat(call.id, path.clone()).await?.size;
+    let stream = files::read(call.id, path.clone(), Some(0), size).await?;
+    bytes::read(stream, 65_536).await?;
+    let question = Question {
+        title: "Wait".into(),
+        message: "Go on?".into(),
+        choices: vec![Choice { id: "on".into(), label: "Go on".into() }],
+        default_choice: None,
+        form: None,
+    };
+    job::ask(call.id, question).await?;
+    Ok(answers([told(read_to_end(stream).await, |_| "read".into())]))
+}
+
 async fn ask(call: &CallInfo) -> Result<TaskResult, PluginError> {
     let question = Question {
         title: "Pick".into(),
@@ -360,6 +413,10 @@ fn code_name(code: ErrorCode) -> &'static str {
         ErrorCode::InvalidInput => "invalidInput",
         ErrorCode::NotFound => "notFound",
         ErrorCode::Unsupported => "unsupported",
+        ErrorCode::IoError => "ioError",
+        ErrorCode::NoSpace => "noSpace",
+        ErrorCode::Busy => "busy",
+        ErrorCode::Changed => "changed",
         _ => "another error",
     }
 }
@@ -482,6 +539,11 @@ impl tasks::Guest for Plugin {
                 Ok(TaskResult { plan: Some(mkdir_plan("Create from-task", path)), report: None })
             }
             "functions" => functions(&call, &selection, input["url"].as_str().unwrap_or_default()).await,
+            "codes" => Ok(codes(&call, &selection).await),
+            "reread" => {
+                let path = selection.first().ok_or_else(|| error(ErrorCode::InvalidInput, "nothing selected"))?;
+                reread(&call, path).await
+            }
             "ask" => ask(&call).await,
             "clean-up" => {
                 let answered = ask(&call).await;
@@ -506,6 +568,15 @@ impl tasks::Guest for Plugin {
             }
             _ => Err(error(ErrorCode::NotFound, "unknown task")),
         }
+    }
+}
+
+impl operations::Guest for Plugin {
+    async fn run(call: CallInfo, request: OperationRequest) -> Result<(), PluginError> {
+        let folder = request.outputs.into_iter().next();
+        let mut inside = folder.ok_or_else(|| error(ErrorCode::InvalidInput, "no output"))?;
+        inside.segments.push(PathSegment::Text("inside".into()));
+        outputs::mkdir(call.id, inside).await
     }
 }
 

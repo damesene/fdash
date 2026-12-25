@@ -22,7 +22,14 @@ export type MountId = number;
 /** Milliseconds since the Unix epoch; negative before 1970. */
 export type TimeMs = number;
 
-/** Why a call failed. Expected failures are values: every request returns `result<_, plugin-error>`. */
+/**
+ * Why a call failed. Expected failures are values: every request returns `result<_, plugin-error>`.
+ * This list cannot grow within a line of the plugin API: a component is linked with exactly these values.
+ *
+ * - `noSpace`: No room is left on the disk, or a quota is used up.
+ * - `busy`: Another program holds the item. The same call may succeed later.
+ * - `changed`: The file is not what it was when the plugin looked at it or began to read it.
+ */
 export type ErrorCode =
   | "notFound"
   | "alreadyExists"
@@ -33,6 +40,9 @@ export type ErrorCode =
   | "cancelled"
   | "timeout"
   | "ioError"
+  | "noSpace"
+  | "busy"
+  | "changed"
   | "pluginError";
 
 export interface PluginError {

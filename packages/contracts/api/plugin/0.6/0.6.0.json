@@ -52,7 +52,7 @@
       "wit types.json": "type string",
       "wit types.stream-id": "type u32",
       "wit types.call-id": "type u32",
-      "wit types.error-code": "enum { not-found, already-exists, not-a-directory, permission-denied, invalid-input, unsupported, cancelled, timeout, io-error, plugin-error }",
+      "wit types.error-code": "enum { not-found, already-exists, not-a-directory, permission-denied, invalid-input, unsupported, cancelled, timeout, io-error, no-space, busy, changed, plugin-error }",
       "wit types.plugin-error": "record { code: error-code, message: string, details: option<json> }",
       "js PluginModule.create": "create(host: PluginHostImports, runtime: PluginRuntimeServices): PluginGuestExports",
       "js PluginRuntimeServices.signal": "signal(call: CallId): PluginAbortSignal",

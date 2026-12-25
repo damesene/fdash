@@ -353,10 +353,13 @@ ErrorCode = ERROR_CODE_SCHEMA {
     Cancelled = "cancelled",
     Timeout = "timeout",
     IoError = "ioError",
+    NoSpace = "noSpace",
+    Busy = "busy",
+    Changed = "changed",
     PluginError = "pluginError",
 });
 
-pub static ERROR_CODE_SCHEMA: Schema = Schema::Values(&[Literal::Text("notFound"), Literal::Text("alreadyExists"), Literal::Text("notADirectory"), Literal::Text("permissionDenied"), Literal::Text("invalidInput"), Literal::Text("unsupported"), Literal::Text("cancelled"), Literal::Text("timeout"), Literal::Text("ioError"), Literal::Text("pluginError")]);
+pub static ERROR_CODE_SCHEMA: Schema = Schema::Values(&[Literal::Text("notFound"), Literal::Text("alreadyExists"), Literal::Text("notADirectory"), Literal::Text("permissionDenied"), Literal::Text("invalidInput"), Literal::Text("unsupported"), Literal::Text("cancelled"), Literal::Text("timeout"), Literal::Text("ioError"), Literal::Text("noSpace"), Literal::Text("busy"), Literal::Text("changed"), Literal::Text("pluginError")]);
 
 /// `FileContentSchema`.
 #[derive(Debug, Clone, PartialEq)]

@@ -3,8 +3,8 @@
 
 use crate::generated::{
     LINK_ABORT, LINK_CLOSE, LINK_CREDIT, LINK_DATA, LINK_END, LINK_FRAME_HEADER_BYTES,
-    LINK_FRAME_MARK, LINK_MESSAGE, LINK_WINDOW_BYTES, MAX_LINK_DATA_BYTES, MAX_LINK_MESSAGE_BYTES,
-    MAX_STREAM_ID,
+    LINK_FRAME_MARK, LINK_MESSAGE, LINK_WINDOW_BYTES, MAX_ABORT_REASON, MAX_LINK_DATA_BYTES,
+    MAX_LINK_MESSAGE_BYTES, MAX_STREAM_ID,
 };
 
 /// Mark, kind, sequence, stream and length.
@@ -55,7 +55,7 @@ impl LinkFrameKind {
             Self::Message => (LINK_MESSAGE, MAX_LINK_MESSAGE_BYTES),
             Self::Data => (LINK_DATA, MAX_LINK_DATA_BYTES),
             Self::End => (LINK_END, 0),
-            Self::Abort => (LINK_ABORT, 0),
+            Self::Abort => (LINK_ABORT, MAX_ABORT_REASON),
             Self::Credit => (LINK_CREDIT, LINK_WINDOW_BYTES),
             Self::Close => (LINK_CLOSE, 0),
         }
@@ -78,7 +78,8 @@ impl LinkFrameKind {
         if !expected {
             return Err(format!("Frame of kind {number} with stream id {stream}"));
         }
-        if !(most.min(1)..=most).contains(&u64::from(length)) {
+        let least = if self == Self::Abort { 0 } else { most.min(1) };
+        if !(least..=most).contains(&u64::from(length)) {
             return Err(format!("Frame of kind {number} with length {length}"));
         }
         Ok(())
@@ -92,8 +93,8 @@ pub struct LinkFrameEncoder {
 }
 
 impl LinkFrameEncoder {
-    /// The next header; `length` is the granted number of bytes for [`LinkFrameKind::Credit`]. Fails for
-    /// fields outside the format: a bug of the sender, never input from a peer.
+    /// The next header; `length` is the granted number of bytes for [`LinkFrameKind::Credit`]
+    /// and the reason for [`LinkFrameKind::Abort`]. Fails for fields outside the format: a bug of the sender, never input from a peer.
     pub fn header(
         &mut self,
         kind: LinkFrameKind,
@@ -130,6 +131,8 @@ pub enum LinkFrameEvent<'a> {
     },
     Abort {
         stream: u32,
+        /// 0 when the sender does not say why.
+        reason: u8,
     },
     Credit {
         stream: u32,
@@ -248,7 +251,10 @@ impl LinkFrameDecoder {
                 return Ok(None);
             }
             LinkFrameKind::End => LinkFrameEvent::End { stream },
-            LinkFrameKind::Abort => LinkFrameEvent::Abort { stream },
+            LinkFrameKind::Abort => LinkFrameEvent::Abort {
+                stream,
+                reason: u8::try_from(length).unwrap_or_default(),
+            },
             LinkFrameKind::Credit => LinkFrameEvent::Credit {
                 stream,
                 bytes: length,
