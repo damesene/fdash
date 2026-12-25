@@ -1,0 +1,72 @@
+# ADR-0048: The APIs are guarded by fingerprints and by a case for every part
+
+- **Status:** Proposed
+- **Date:** 2026-12-25
+
+## Context
+
+Two APIs have users outside of this repository: the plugin API (`PLUGIN_API_VERSION`, ADR-0020) and the HTTP and
+WebSocket API (`API_VERSION`, ADR-0015). Both have a version, and rules for when it rises. Nothing checked them: a
+renamed field passed every test that was changed with it, and nobody could say which routes had a test at all.
+
+The owner's goal: we must know when an API changes, every part of it must have a test of its behaviour, and support for
+a version must be easy to drop.
+
+## Decision
+
+1. **A fingerprint is a committed file with the shape of an API**, readable in a diff, one per version, in one folder
+   per supported line: `packages/contracts/api/plugin/0.6/0.6.0.json`, `api/http/6/6.1.0.json`. It is made from the
+   sources (zod schemas as JSON Schema, the WIT, the TypeScript interfaces of a JavaScript plugin). Texts are left out.
+2. **A test compares** the sources with the last released fingerprint and with the one of the current version. It says
+   what changed, whether that is breaking or an addition, the version needed and the command `pnpm api:update`.
+3. **Direction decides.** What others send may take more and demand nothing new; what others receive may gain fields but
+   no new values. Whatever the comparison does not know to be safe is breaking.
+4. **"Released" is written in the file** (`released: "v0.9.0"`), set by `pnpm api:update --release <tag>`. The update
+   never changes such a file. The release refuses a tag while the current versions are not marked, so the mark cannot be
+   forgotten. Until then the file of a version may be rewritten, but it is still compared with the last released one.
+5. **To drop a version** of the plugin API, delete its folder and its entry in `PLUGIN_API_VERSIONS`. A test fails while
+   the two disagree. What exists for one version only belongs into its folder.
+6. **A complete run of the conformance suite proves the coverage.** The harness notes the routes that answered with
+   success, the events a case waited for, the messages of clients, and the functions that really ran between fdash and
+   the plugins of the suite. A run of all cases fails with the parts nobody used. A run of chosen cases says nothing.
+   Exceptions stand in one list with their reasons, and an exception that is used fails as well.
+7. **The page API is covered in a browser** (`e2e/desktop-page-api.spec.ts`), where its other half is. A table with an
+   entry for every call and message is checked by its type, so `pnpm check` fails without a case for a new one,
+   although the cases run only with the end-to-end tests.
+
+## Before 1.0
+
+Decided by the owner (2026-12-25): migrations are required from 1.0 on, and nothing is migrated before. Still to
+do for 1.0, in this order:
+
+1. **Saved data of each release.** The release keeps a data folder written by that version (settings, plugin data, the
+   database with jobs in every state) in the repository, one folder per version, as the fingerprints are.
+2. **Migrations** (ADR-0018) start from the format of 1.0. A test opens each saved folder with the current core and
+   checks that what a user had is there.
+3. **A backup before a migration**, so that a failed one, or going back to the older version, loses nothing.
+4. **The oldest supported version of the data** in one constant. To drop one, delete its folder and its migration, and
+   raise the constant; a test compares them, as in decision 5. An older folder is refused with a message that names
+   the version to go through.
+5. **Built plugins of older versions.** From the first release on, a small plugin built with the SDK of that version, in
+   JavaScript and as a component, lies in the folder of its line (`api/plugin/<line>/`). The conformance suite runs every one of
+   them, which shows that a supported version really works, not only that its shape is unchanged.
+
+## Alternatives considered
+
+- **The diff of git instead of a file.** It needs the tag of the last release, which a shallow clone does not have, and
+  shows a change of sources, not of the API.
+- **Git tags to know what is released.** CI clones without them, and a test would then pass silently or not work offline.
+- **A general tool that compares schemas.** They compare OpenAPI or JSON Schema documents, and each covers one of the
+  three sources here; the rules of ADR-0015 and ADR-0020 would be on top. None was tried. If the comparison grows
+  beyond its few rules, an OpenAPI document and such a tool for the HTTP part are worth a trial.
+- **Searching the tests for the names of routes.** It missed routes whose address is put together, and counted a request
+  that is only refused.
+
+## Consequences
+
+- Every change of an API shows in the review as a change of a readable file.
+- A new route, event or function needs a case in the same change, or the check fails.
+- The coverage says that a part was used with success in a case, not that the case is good. That stays with the review.
+- A new error code or a new value in an answer counts as breaking and raises the major version of the HTTP API. Earlier
+  such changes raised only the minor. For the web app that costs a reload.
+- An API module that is removed changes the fingerprint, so `check:module-removal` leaves that test out.

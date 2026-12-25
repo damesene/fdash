@@ -164,7 +164,7 @@ HTTP and WebSocket. It is the specification of what is visible from outside: a r
 needs what they need ("Plugins in Rust": `renditions` needs clang).
 
 `pnpm check` runs the suite in its step `conformance` (`pnpm check:conformance` alone), without the plugin made from the
-template, which takes minutes. The step answers at once while nothing the server is made of changed since its last pass. CI
+template, which takes minutes (`--without-template`). The step answers at once while nothing the server is made of changed since its last pass. CI
 runs every case.
 
 `--node <executable>` runs the plugins on another Node than the suite: for a new version of
@@ -197,6 +197,8 @@ What the cases prove about real plugin processes:
 | `builtin-renditions`  | The renditions plugin as it ships; worker threads for no plugin, whatever it is called                                                                                                                   |
 | `plugin-package`      | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
 | `bundled-host`        | A JavaScript plugin in the shipped bundle of the plugin host, and a WebAssembly one beside it                                                                                                            |
+| `plugin-host-functions` | The store by prefix, the log, a file read only in part |
+| `plugin-changes`      | A small package installed, replaced and removed, each at the restart, and each cancelled |
 | `movie-organizer`     | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
 | `plugin-pages`        | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
 
@@ -204,6 +206,18 @@ A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the 
 without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.
 
 A case never imports the code of the core.
+
+### Every part of the API has a case
+
+A run of all cases, also without the template, notes what they really used and fails with the parts of the API that none
+did: a route that answered with success, an event a case waited for, a message of a client, a function that a plugin
+called in fdash or fdash in a plugin (ADR-0048). A run of chosen cases notes nothing. So a new route, event or function of
+the WIT needs a case; `src/api-coverage/uncovered.ts` lists the few exceptions with their reasons. The plugins of
+the suite say what they call through `harness/recorded-plugin.js`, which stands before their own code.
+
+The calls and messages of a plugin's page need a browser: `e2e/desktop-page-api.spec.ts` has a case for each, from a page in
+its sandboxed frame to the server and back. Its tables (`e2e/page-api/`) name every one by type, so `tsc -b`, and with it
+`pnpm check`, fails without a case for a new one; the cases themselves run with the end-to-end tests.
 
 ### Killed jobs and bad disks
 
