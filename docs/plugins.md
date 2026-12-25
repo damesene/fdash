@@ -980,7 +980,7 @@ Plugins are built with Vite (ADR-0035), like fdash's built-in plugins:
   and the SDK's page files copied next to the page.
 
 `npm run build` runs both. `npm run package` (`scripts/package-plugin.mjs`)
-checks that every file the manifest names exists and that the `api` range begins at the API version of the SDK, and writes `<id>-<version>.fdplug` with
+checks the manifest as the harness does and that every file it names exists, and writes `<id>-<version>.fdplug` with
 `manifest.json`, `dist/`, `icons/`, `assets/`, `README.md` and `LICENSE`; sources and tests stay
 out. Install it on the plugins page as described [above](#from-zero-to-an-installed-plugin).
 Install refuses a package whose manifest is invalid, whose `api` range fdash does not implement,
@@ -1001,7 +1001,7 @@ is installed already.
 - **`api` in the manifest** is the range of API versions your plugin works with. fdash refuses a plugin whose range
   contains none of the versions it implements (`PLUGIN_API_VERSIONS`: 0.6.0), at install and at start. The range
   starts at the API version your SDK names: `^0.6.0`, or `^0.6.2` with an SDK made for 0.6.2. The harness and the
-  package script refuse another start. A plugin with pages only is protected by its range alone, as it has no server
+  package script refuse another start and a pre-release, which the API never has. A plugin with pages only is protected by its range alone, as it has no server
   code that could report a version.
 - **An SDK** only helps to develop against one version of the API, which it names (`PLUGIN_API_VERSION` in
   `@fdash-app/plugin-sdk/server` and in the crate `fdash-plugin-sdk`). Its own version counts its own changes and

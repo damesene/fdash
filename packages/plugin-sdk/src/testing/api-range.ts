@@ -5,9 +5,13 @@ type Version = readonly [major: number, minor: number, patch: number];
 /**
  * What is wrong with a manifest's `api` range (of the grammar the manifest schema accepts) for a plugin built with
  * this SDK, or `undefined`. fdash refuses the plugin on a version older than the one its SDK is made for, so within that
- * line the range must begin there. Versions are compared without their pre-release part.
+ * line the range must begin there. The API has released versions only, so a range with
+ * a pre-release is refused: fdash would not match it as its author expects.
  */
 export function apiRangeProblem(range: string, apiVersion: string = PLUGIN_API_VERSION): string | undefined {
+  const preRelease = /[\d.]+-[0-9A-Za-z.-]+/.exec(range)?.[0];
+  if (preRelease !== undefined)
+    return `api: the range '${range}' names the pre-release ${preRelease}; the plugin API has released versions only`;
   const built = versionOf(apiVersion);
   const sets = range.split("||").map((set) => boundsOf(set.trim().split(/ +/)));
   const includes = (from: Version, before: Version) =>
@@ -52,10 +56,7 @@ function lineOf(version: Version): Version {
 }
 
 function versionOf(text: string): Version {
-  const [major = 0, minor = 0, patch = 0] = text
-    .replace(/[-+].*$/, "")
-    .split(".")
-    .map(Number);
+  const [major = 0, minor = 0, patch = 0] = text.split(".").map(Number);
   return [major, minor, patch];
 }
 

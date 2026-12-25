@@ -1,15 +1,15 @@
 // Packs the built plugin into `<id>-<version>.fdplug`, the zip archive fdash installs
 // ("Plugins…", "Install plugin…"): one folder `<id>/` with `manifest.json`, the build output in
 // `dist/` and the optional `icons/`, `assets/`, `README.md` and `LICENSE`. Sources, tests and
-// build configuration stay out. Checks first that every file the manifest names is in the package and that its
-// `api` range begins at the plugin API version of the SDK.
+// build configuration stay out. Checks first the manifest as fdash does, that its `api` range begins at
+// the plugin API version of the SDK, and that every file the manifest names is in the package.
 //
 // Usage: node scripts/package-plugin.mjs [output folder]   (run `npm run build` before)
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { crc32, deflateRaw } from "node:zlib";
-import { apiRangeProblem } from "@fdash-app/plugin-sdk/testing";
+import { manifestProblem } from "@fdash-app/plugin-sdk/testing";
 
 const deflate = promisify(deflateRaw);
 const root = resolve(import.meta.dirname, "..");
@@ -19,6 +19,11 @@ const SKIPPED = /(\.tsbuildinfo|\.map)$/;
 const DOS_DATE = ((2025 - 1980) << 9) | (1 << 5) | 1;
 
 const manifest = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
+const problem = manifestProblem(manifest);
+if (problem !== undefined) {
+  process.stderr.write(`${problem}\n`);
+  process.exit(1);
+}
 const files = (await Promise.all(INCLUDED.map((name) => listFiles(join(root, name))))).flat();
 const inPackage = new Set(files.map((file) => relative(root, file).split("\\").join("/")));
 const named = [
@@ -37,12 +42,6 @@ if (missing.length > 0) {
   process.stderr.write(
     `The package would miss files the manifest names (build first?): ${missing.join(", ")}\n`,
   );
-  process.exit(1);
-}
-
-const rangeProblem = apiRangeProblem(manifest.api);
-if (rangeProblem !== undefined) {
-  process.stderr.write(`manifest.json: ${rangeProblem}\n`);
   process.exit(1);
 }
 

@@ -3,13 +3,10 @@ import {
   PLUGIN_CAPABILITIES,
   type PluginManifest,
   type PluginModule,
-  parsePluginManifest,
   type pluginRuntime,
-  renamedManifestField,
 } from "@fdash-app/contracts";
 import { utf8Text } from "../utf8.ts";
 import { PLUGIN_API_VERSION } from "../version.ts";
-import { apiRangeProblem } from "./api-range.ts";
 import { FakeFiles, type FakeFileTree } from "./fake-files.ts";
 import {
   type FakeHostRecord,
@@ -21,6 +18,7 @@ import {
 } from "./fake-host.ts";
 import { FakeStreams } from "./fake-streams.ts";
 import { type HarnessMount, mountOf } from "./harness-mount.ts";
+import { checkedManifest } from "./manifest-check.ts";
 
 type JsonValue = pluginRuntime.JsonValue;
 type VfsPath = pluginRuntime.VfsPath;
@@ -297,16 +295,7 @@ export function createPluginHarness(plugin: PluginModule, options: PluginHarness
 }
 
 function parsed(raw: unknown): PluginManifest {
-  const renamed = renamedManifestField(raw);
-  if (renamed !== undefined) throw new Error(`The manifest is not valid:\n${renamed}`);
-  const result = parsePluginManifest(raw);
-  if (result.success) {
-    const problem = apiRangeProblem(result.data.api);
-    if (problem !== undefined) throw new Error(`The manifest does not fit this SDK:\n${problem}`);
-    return result.data;
-  }
-  const problems = result.error.issues.map(
-    (issue) => `${issue.path.join(".") || "(manifest)"}: ${issue.message}`,
-  );
-  throw new Error(`The manifest is not valid:\n${problems.join("\n")}`);
+  const checked = checkedManifest(raw);
+  if ("problem" in checked) throw new Error(checked.problem);
+  return checked.manifest;
 }

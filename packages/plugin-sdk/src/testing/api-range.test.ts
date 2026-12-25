@@ -28,6 +28,13 @@ describe("apiRangeProblem", () => {
     expect(apiRangeProblem(range, version)).toContain(`includes versions before ${version}`);
   });
 
+  it.each(["0.6.2-rc.1", "^0.6.2 || ^0.7.0-beta", ">=0.6.2 <0.7.0-0"])(
+    "refuses the pre-release in %s",
+    (range) => {
+      expect(apiRangeProblem(range, "0.6.2")).toContain("the plugin API has released versions only");
+    },
+  );
+
   it.each([
     ["^0.5.0", "0.6.0"],
     ["^0.6.1", "0.6.0"],
