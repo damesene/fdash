@@ -130,11 +130,13 @@ publish.
    changelog or with lines left under "Unreleased", one without the mark, and one when a file that
    an earlier release marked is gone or marked anew. To take a mark back, see "Taking a mark back".
 4. Preview the notes if you like: `pnpm release:notes v0.9.0`.
-5. Move `main` to the commit ([Branches](#branches)), tag it and push the tag:
+5. Move `main` to the commit ([Branches](#branches)) and wait until its CI run is green: on `main` everything runs and is
+   built from nothing, also what the run on `dev` left out (docs/testing.md "CI"). Then tag it and push the tag:
 
    ```sh
    git fetch origin
    git push origin origin/dev:main
+   gh run watch "$(gh run list --workflow ci.yml --branch main --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status
    git tag -a v0.9.0 -m "fdash 0.9.0" origin/main
    git push origin v0.9.0
    ```
@@ -201,8 +203,8 @@ The desktop app (`apps/desktop`, ADR-0006) has its own version, set in one place
    `apps/desktop/package.json`. When a version of the plugin API or the HTTP API is in no release yet, the
    desktop release is the first with it: run `pnpm api:update --release desktop-v0.1.0`, which writes nothing otherwise.
    Commit, push, wait for CI.
-2. Move `main` to the commit ([Branches](#branches)), then tag it and push the tag:
-   `git tag -a desktop-v0.1.0 -m "fdash desktop 0.1.0" origin/main && git push origin desktop-v0.1.0`.
+2. Move `main` to the commit ([Branches](#branches)) and wait until its CI run is green, as for the server. Then tag it and push
+   the tag: `git tag -a desktop-v0.1.0 -m "fdash desktop 0.1.0" origin/main && git push origin desktop-v0.1.0`.
 3. The workflow's `desktop-build` job checks the tag and builds on two runners, unsigned:
    Linux (AppImage and deb) and Windows (NSIS, **experimental**: for a tag `continue-on-error`,
    a failed Windows build is left out of the draft). Each build installs the workspace and runs
@@ -222,6 +224,7 @@ each runner builds its own architecture).
 
 A push to `dev`, or to a branch `ci/<name>`, that touches the core, the app or its packaging is a dry run: the same job on
 both systems, with the files as workflow artifacts and no release. In a dry run a failure on Windows fails the run.
+On Windows it takes the compiled crates of others and `cargo-about` from a cache; what a tag builds is always built from nothing.
 
 To build locally, after `pnpm install` and with the Rust toolchain and its target `wasm32-unknown-unknown` (`cargo-about` is built into `.test-tmp/cargo-about` the
 first time):

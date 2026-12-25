@@ -1,0 +1,15 @@
+name: Take the built core
+description: >-
+  The core and the plugins in Rust that the job `core-linux` or `core-windows` of this run built. FDASH_BUILT tells the
+  scripts that build them (tooling/rust/cargo.mjs) to take these files, so no job needs cargo for them.
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: core-${{ runner.os }}
+        path: .test-tmp/core
+    - shell: bash
+      run: |
+        tar -xf .test-tmp/core/core.tar
+        echo "FDASH_BUILT=1" >> "$GITHUB_ENV"

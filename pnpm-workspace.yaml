@@ -6,6 +6,7 @@ packages:
   - tooling/architecture
   - tooling/api-guard
   - tooling/wit-codegen
+  - tooling/ci
   - tooling/release
   - tooling/bench
   - tooling/conformance

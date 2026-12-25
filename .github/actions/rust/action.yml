@@ -1,17 +1,41 @@
 name: Set up Rust
-description: The Rust toolchain with the target of the plugins, and what the job "Rust" built (its cache, only read here), to build the Rust core and the plugins in Rust. Needs RUSTUP_TOOLCHAIN and CARGO_DENY_VERSION as in that job, whose cache key names them.
+description: >-
+  The Rust toolchain of RUSTUP_TOOLCHAIN with the target of the plugins and, for a job that names a cache, the crates of
+  others as an earlier run compiled them. ./.github/actions/rust-save writes that cache.
+inputs:
+  cache:
+    description: The name of the cache, one for each way of compiling (docs/testing.md "Caches of CI"); none without it
+    default: ""
+  folder:
+    description: Cargo's folder of the profile, for example rust/target/debug
+    default: rust/target/debug
+  fresh:
+    description: '"true" builds from nothing'
+    default: "false"
+  components:
+    description: More components of the toolchain, with a comma between them
+    default: ""
+outputs:
+  hit:
+    description: '"true" when the cache of exactly these crates was there'
+    value: ${{ steps.crates.outputs.cache-hit }}
 runs:
   using: composite
   steps:
     - name: Install Rust
       shell: bash
-      run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
-    - uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      env:
+        COMPONENTS: ${{ inputs.components }}
+      run: >-
+        rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+        ${COMPONENTS:+--component "$COMPONENTS"}
+    - id: crates
+      if: inputs.cache != '' && inputs.fresh != 'true'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: |
           ~/.cargo/registry/cache
           ~/.cargo/registry/index
-          .test-tmp/cargo-deny
-          rust/target
-        key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock', 'plugins/Cargo.lock', 'tooling/rust-plugins/component/Cargo.lock') }}
-        restore-keys: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-
+          ${{ inputs.folder }}
+        key: crates-${{ inputs.cache }}-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml') }}
+        restore-keys: crates-${{ inputs.cache }}-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-

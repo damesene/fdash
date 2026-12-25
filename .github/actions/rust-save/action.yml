@@ -1,0 +1,36 @@
+name: Save the compiled crates of others
+description: >-
+  After a build with ./.github/actions/rust, with the same `cache` and `folder`. Our own crates are taken out: cargo goes
+  by file times and a checkout makes every file new, so they would compile again anyway, and they are most of the size.
+inputs:
+  cache:
+    description: As in ./.github/actions/rust
+    required: true
+  folder:
+    description: As in ./.github/actions/rust
+    default: rust/target/debug
+  profile:
+    description: Cargo's name of the profile
+    default: dev
+  hit:
+    description: The output of ./.github/actions/rust; nothing is saved when the cache was there
+    default: ""
+runs:
+  using: composite
+  steps:
+    - if: github.event_name != 'pull_request' && inputs.hit != 'true'
+      shell: bash
+      env:
+        PROFILE: ${{ inputs.profile }}
+        FOLDER: ${{ inputs.folder }}
+      run: >-
+        cargo clean --workspace --manifest-path rust/Cargo.toml --profile "$PROFILE"
+        --target-dir "$(dirname "$FOLDER")"
+    - if: github.event_name != 'pull_request' && inputs.hit != 'true'
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: |
+          ~/.cargo/registry/cache
+          ~/.cargo/registry/index
+          ${{ inputs.folder }}
+        key: crates-${{ inputs.cache }}-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml') }}

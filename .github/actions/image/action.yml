@@ -1,0 +1,12 @@
+name: Image of the runner
+description: Names the image this job runs on, with its version. What passed or was built on another one does not count.
+outputs:
+  id:
+    description: <system>-<version of the image>
+    value: ${{ steps.image.outputs.id }}
+runs:
+  using: composite
+  steps:
+    - id: image
+      shell: bash
+      run: echo "id=${ImageOS:?}-${ImageVersion:?}" >> "$GITHUB_OUTPUT"
