@@ -141,7 +141,10 @@ async fn read_head(
         return Ok(head);
     }
     let end = u64::try_from(length).unwrap_or(u64::MAX);
-    let options = ReadOptions::between(0, end);
+    let options = ReadOptions {
+        at_most: true,
+        ..ReadOptions::between(0, end)
+    };
     let mut data = provider.read(path, options).await?.data;
     while head.len() < length
         && let Some(chunk) = data.next().await
