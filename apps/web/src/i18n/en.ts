@@ -306,6 +306,9 @@ export const EN = {
     fileUrlFailed: "The viewer could not read the file: {{message}}",
     pageFailed: "The viewer did not load: the server may have restarted or the connection dropped.",
     retry: "Retry",
+    /** The name of a viewer's page: focus goes straight into it, so it says the file too. */
+    pageName: "{{file}}, {{viewer}}",
+    missing: "The plugin that showed this file is not there or is disabled.",
   },
   plugins: {
     taskStarted: "Started: {{label}}",
@@ -696,7 +699,13 @@ export const EN = {
     },
     folder: { create: "New folder" },
     file: { upload: "Upload" },
-    viewer: { switch: "Open with another viewer", close: "Close viewer" },
+    viewer: {
+      switch: "Open with another viewer",
+      close: "Close viewer",
+      back: "Back to the list",
+      fullWindow: "Full window",
+      inPanel: "Back to the panel",
+    },
     clipboard: {
       copy: "Copy to clipboard",
       cut: "Cut to clipboard",

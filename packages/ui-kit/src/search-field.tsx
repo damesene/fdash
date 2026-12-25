@@ -15,6 +15,8 @@ export interface SearchFieldProps {
    * changes (more text typed elsewhere was added to it).
    */
   readonly focusToken: number;
+  /** The field got the focus, so the request of `focusToken` is served. */
+  readonly onFocus: () => void;
   readonly onChange: (value: string) => void;
   /** Escape in the field, or its X. */
   readonly onClose: () => void;
@@ -69,6 +71,7 @@ export function SearchField(props: SearchFieldProps) {
         autoComplete="off"
         spellCheck={false}
         className="flex-1 border-transparent bg-transparent [&::-webkit-search-cancel-button]:appearance-none"
+        onFocus={props.onFocus}
         onChange={(event) => props.onChange(event.target.value)}
         onKeyDown={onKeyDown}
       />

@@ -210,6 +210,20 @@ describe("connect", () => {
     ]);
   });
 
+  it("follows a change of the keys, and tells listeners about the language and settings", async () => {
+    const page = fakeWindow();
+    const connecting = connect(page.view);
+    page.fromParent(INIT);
+    const connected = await connecting;
+    const seen: unknown[] = [];
+    connected.onContext((context) => seen.push(context));
+    page.fromParent({ type: "context.changed", locale: "en", appKeys: ["Alt+V", "F4"] });
+    page.fromParent({ type: "context.changed", locale: "en", appKeys: ["F4"], settings: { size: "auto" } });
+    expect(seen).toEqual([{ locale: "en" }, { locale: "en", settings: { size: "auto" } }]);
+    expect(page.key("F4")).toBe(true);
+    expect(page.key("Escape")).toBe(false);
+  });
+
   it("tells listeners about another file and the focus", async () => {
     const page = fakeWindow();
     const connecting = connect(page.view);

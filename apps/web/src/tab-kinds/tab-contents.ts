@@ -5,8 +5,12 @@
 import type { TabState } from "@fdash-app/web-core";
 import { FOLDER_CONTENT } from "./folder/index.ts";
 import type { TabContent } from "./tab-content.ts";
+import { VIEWER_CONTENT } from "./viewer/index.ts";
 
-export const TAB_CONTENTS: Readonly<Record<string, TabContent>> = { folder: FOLDER_CONTENT };
+export const TAB_CONTENTS: Readonly<Record<string, TabContent>> = {
+  folder: FOLDER_CONTENT,
+  viewer: VIEWER_CONTENT,
+};
 
 export function contentOf(tab: TabState): TabContent {
   const content = TAB_CONTENTS[tab.kindId];

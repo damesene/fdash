@@ -25,6 +25,7 @@ export { clicksAfterDrag } from "./clicks-after-drag.ts";
 export { cn } from "./cn.ts";
 export { CornerPanel, type CornerPanelProps, KEY_PANEL_SELECTOR } from "./corner-panel.tsx";
 export { type CountBadge, CountBadges } from "./count-badges.tsx";
+export { CoveredArea, type CoveredAreaProps } from "./covered-area.tsx";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./data-table.tsx";
 export {
   ACTION_BAR_RESERVED_PX,
@@ -66,6 +67,7 @@ export {
   type RowLeading,
 } from "./file-row.tsx";
 export { type FileIconType, FileTypeIcon } from "./file-type-icon.tsx";
+export { focusIsFree } from "./focus-return.ts";
 export {
   Checkbox,
   type CheckboxProps,

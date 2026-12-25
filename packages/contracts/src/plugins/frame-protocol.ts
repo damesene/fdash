@@ -128,8 +128,8 @@ export const FRAME_RPC = {
   /**
    * The page's own plugin's settings for the user (capability `frame.settings`): the values of
    * the fields that are not secret, as the plugins page shows them (a field never saved has its
-   * default); secrets never reach a page. A page reads them when it starts; a change takes effect
-   * the next time the page opens.
+   * default); secrets never reach a page. A page reads them when it starts and hears of a change
+   * by `context.changed`.
    */
   "settings.get": { params: z.strictObject({}), result: FormValuesSchema },
 } as const;
@@ -183,6 +183,17 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     capabilities: z.array(z.string().min(1)).optional(),
   }),
   z.object({ type: z.literal("theme"), theme: FrameThemeSchema }),
+  /**
+   * What `init` said has changed while the page lives on (a tab may stay open for hours): the language,
+   * the keys fdash owns and, for a page that uses `frame.settings`, its plugin's settings (absent:
+   * unchanged). A page built with an SDK that does not know the message drops it.
+   */
+  z.object({
+    type: z.literal("context.changed"),
+    locale: z.string().min(2),
+    appKeys: z.array(KeyChordSchema),
+    settings: FormValuesSchema.optional(),
+  }),
   z.object({ type: z.literal("file.show"), file: FrameFileSchema }),
   z.object({
     type: z.literal("event"),

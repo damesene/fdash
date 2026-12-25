@@ -1,5 +1,7 @@
 import { MAX_TABS_PER_PANEL, TabSetSchema } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
+import { openViewer } from "../../tab-kinds/viewer/index.ts";
+import { fakeBrowseContext } from "../../testing/index.ts";
 import { workspaceReducer } from "../../workspace/workspace.ts";
 import { createWorkspace, DEFAULT_TAB_DEFAULTS } from "../../workspace/workspace-state.ts";
 import { addTabSet, openTabSet, tabSetOf } from "./tab-set-content.ts";
@@ -16,6 +18,25 @@ describe("tab sets", () => {
       { type: "openTab", panel: 1, id: "r2", location: music, defaults: DEFAULT_TAB_DEFAULTS } as const,
     ].reduce(workspaceReducer, createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] }));
     expect(tabSetOf(workspace)).toEqual({ panels: [[movies], [music]] });
+  });
+
+  it("leaves viewers out of a set, which belong to a file and not to a place of work", () => {
+    let state = workspaceReducer(createWorkspace({ panels: ["left", "right"], tabs: ["l1", "r1"] }), {
+      type: "navigate",
+      location: movies,
+    });
+    const file = { rootId: "media", segments: ["Movies", "poster.png"] };
+    openViewer(
+      {
+        ...fakeBrowseContext({ workspace: state }),
+        dispatch: (action) => {
+          state = workspaceReducer(state, action);
+        },
+      },
+      { viewerId: "image.image", path: file, opener: "l1" },
+    );
+    expect(state.panels[0].tabs).toHaveLength(2);
+    expect(tabSetOf(state)).toEqual({ panels: [[movies], []] });
   });
 
   it("opens a set as new tabs with fresh ids", () => {

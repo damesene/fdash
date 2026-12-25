@@ -21,7 +21,7 @@ const VIEW_MODES: readonly ViewMode[] = ["details", "compact"];
 export const FOLDER_CODEC: TabDataCodec<FolderData> = {
   version: 1,
   encode: (folder) => ({ location: folder.location, cursor: folder.cursor, ...viewOptions(folder) }),
-  decode: (version, raw, defaults) => {
+  decode: (version, raw, { defaults }) => {
     if (version !== FOLDER_CODEC.version || !isRecord(raw)) return undefined;
     const location = raw.location === null ? null : VfsPathSchema.safeParse(raw.location);
     if (location !== null && !location.success) return undefined;

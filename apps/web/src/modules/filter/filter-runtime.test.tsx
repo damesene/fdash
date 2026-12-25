@@ -153,6 +153,8 @@ describe("the filter in the shell", () => {
     const input = screen.getByRole("searchbox", { name: "Filter names" });
     expect(input).toHaveProperty("value", "re");
     expect(input.ownerDocument.activeElement).toBe(input);
+    // Served once: drawn again (its tab was left for a viewer), it leaves the focus where it is.
+    expect(runtime.getSnapshot().focus).toBeNull();
     fireEvent.change(input, { target: { value: "rea" } });
     expect(runtime.getSnapshot().filters[tabId]?.query).toBe("rea");
     fireEvent.keyDown(input, { key: "ArrowDown" });

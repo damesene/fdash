@@ -3,13 +3,14 @@ import { type FrameRect, PluginFrame, usePortalContainer } from "@fdash-app/ui-k
 import {
   FRAME_THEME_TOKENS,
   type FrameKey,
+  type KeeperLimits,
   type LiveFrame,
   type Platform,
   sameFrameKey,
 } from "@fdash-app/web-core";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DeskState, FrameDesk } from "./frame-desk.ts";
-import { useDeskState } from "./frame-desk-context.ts";
+import { frameElementId, useDeskState } from "./frame-desk-context.ts";
 import { type FrameHostOptions, useFrameHost } from "./use-frame-host.ts";
 
 /** The page of an open tab: what its frame loads and what answers it. */
@@ -17,16 +18,22 @@ export interface FramePage {
   readonly key: FrameKey;
   /** The tab is on screen. */
   readonly shown: boolean;
+  /** Its view covers the window. */
+  readonly overWindow: boolean;
   /** The page's URL without the theme, which the layer adds. */
   readonly url: string;
   /** The accessible name of the page. */
   readonly label: string;
   readonly host: Omit<FrameHostOptions, "platform" | "onFocusLeave" | "themeKey">;
+  /** The page got the focus. */
+  readonly onFocus: () => void;
 }
 
 export interface FrameLayerProps {
   readonly desk: FrameDesk;
   readonly pages: readonly FramePage[];
+  /** How many pages stay loaded behind the shown ones (`HIDDEN_FRAMES`). */
+  readonly limits: KeeperLimits;
   readonly platform: Pick<Platform, "connectFrame" | "themeTokens">;
   /** Changes when the app's theme changes: the pages get the new values. */
   readonly themeKey: string;
@@ -36,7 +43,7 @@ export interface FrameLayerProps {
  * The one place of the window with plugin frames (ADR-0038). It is a sibling of the layouts, so a
  * change of the layout, of a tab's panel or of the order of tabs never moves a frame.
  */
-export function FrameLayer({ desk, pages, platform, themeKey }: FrameLayerProps) {
+export function FrameLayer({ desk, pages, limits, platform, themeKey }: FrameLayerProps) {
   const state = useDeskState(desk);
   const signature = JSON.stringify(pages.map(({ key, shown }) => [key, shown]));
   // biome-ignore lint/correctness/useExhaustiveDependencies: `signature` stands for `pages`, which is rebuilt on every render.
@@ -45,8 +52,9 @@ export function FrameLayer({ desk, pages, platform, themeKey }: FrameLayerProps)
     desk.keep(
       pages.filter((page) => page.shown).map((page) => page.key),
       open,
+      limits,
     );
-  }, [desk, signature]);
+  }, [desk, signature, limits]);
   return state.keeper.frames.map((frame) => {
     const page = pages.find((candidate) => sameFrameKey(candidate.key, frame.key));
     return page === undefined ? null : (
@@ -56,6 +64,7 @@ export function FrameLayer({ desk, pages, platform, themeKey }: FrameLayerProps)
         page={page}
         desk={desk}
         rects={state.rects}
+        cover={state.cover}
         platform={platform}
         themeKey={themeKey}
       />
@@ -65,13 +74,14 @@ export function FrameLayer({ desk, pages, platform, themeKey }: FrameLayerProps)
 
 const NOWHERE: FrameRect = { x: 0, y: 0, width: 0, height: 0 };
 
-interface DrawnFrameProps extends Omit<FrameLayerProps, "pages"> {
+interface DrawnFrameProps extends Omit<FrameLayerProps, "pages" | "limits"> {
   readonly frame: LiveFrame;
   readonly page: FramePage;
   readonly rects: DeskState["rects"];
+  readonly cover: DeskState["cover"];
 }
 
-function DrawnFrame({ frame, page, desk, rects, platform, themeKey }: DrawnFrameProps) {
+function DrawnFrame({ frame, page, desk, rects, cover, platform, themeKey }: DrawnFrameProps) {
   const { tabId } = frame.key;
   // The theme travels in the page URL's fragment, read once: the page is styled from its first
   // paint (m6-plan item 17); later changes reach it as messages, so the URL never changes.
@@ -85,13 +95,20 @@ function DrawnFrame({ frame, page, desk, rects, platform, themeKey }: DrawnFrame
     themeKey,
     onFocusLeave: () => desk.leaveFocus(tabId),
   });
-  // A frame is made when its tab is shown: its page takes the focus.
+  const element = useRef<HTMLIFrameElement | null>(null);
   const made = useCallback(
-    (element: HTMLIFrameElement | null) => {
-      frameRef(element);
-      element?.focus();
+    (frame: HTMLIFrameElement | null) => {
+      element.current = frame;
+      frameRef(frame);
     },
     [frameRef],
+  );
+  const hidden = !frame.visible || cover === "hidden";
+  const reachable = !hidden && cover !== "all";
+  // A page never takes the focus by itself, only when its view asked for it (`FrameDesk.focusPage`).
+  useEffect(
+    () => (reachable ? desk.onFocusPage(tabId, () => element.current?.focus()) : undefined),
+    [desk, tabId, reachable],
   );
   useEffect(() => desk.setFailed(frame, failed), [desk, frame, failed]);
   return (
@@ -100,8 +117,15 @@ function DrawnFrame({ frame, page, desk, rects, platform, themeKey }: DrawnFrame
       src={src}
       label={page.label}
       rect={rects.get(tabId) ?? NOWHERE}
-      hidden={!frame.visible}
-      onFocus={focusEntered}
+      hidden={hidden}
+      overWindow={page.overWindow}
+      id={frameElementId(tabId)}
+      {...(cover === "pointer" || cover === "all" ? { shield: cover } : {})}
+      onTabOut={() => desk.leaveFocus(tabId)}
+      onFocus={() => {
+        page.onFocus();
+        focusEntered();
+      }}
     />
   );
 }

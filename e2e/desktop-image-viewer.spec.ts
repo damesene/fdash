@@ -14,6 +14,16 @@ const IMAGES = "3";
 const IMAGE_VIEWER = "Image viewer";
 const LARGE_SCREENS = "Image size on large screens";
 
+/** The device opens viewers over the whole window from now on: a picture there is wider than in a panel. */
+async function rememberFullWindow(app: FdashApp): Promise<void> {
+  writeMediaFiles();
+  await app.left.goTo("/work/media");
+  await app.left.cursorTo("a-red.png");
+  await app.left.list.press("F3");
+  await app.viewers.setFullWindow("a-red.png", true);
+  await app.viewers.close("a-red.png");
+}
+
 // m6-plan item 16: an image that cannot be read now offers Retry, which shows it once it can.
 test("an image whose read fails offers Retry and is shown once the server answers again", async ({
   page,
@@ -44,6 +54,9 @@ test("F3 shows an image fitted, steps through the folder's images and zooms", as
   await app.viewers.expectOpen("a-red.png", "Image viewer");
   const viewer = new ImageViewerPage(page);
   await viewer.expectOpen();
+  // Over the whole window, as wide as the pictures' sizes below expect.
+  await app.viewers.setFullWindow("a-red.png", true);
+  await viewer.press("Home");
   await viewer.expectImage("a-red.png", 320, 200);
   // A small image is never enlarged to fit.
   await expect(viewer.zoom).toHaveText("Fit · 100 %");
@@ -97,6 +110,7 @@ test("shows a large image's placeholder, then its rendition, and the original on
   writePhotoFiles();
   const app = new FdashApp(page);
   await app.open();
+  await rememberFullWindow(app);
   await app.left.goTo("/work/photos");
   const viewer = new ImageViewerPage(page);
   const reads = viewer.recordReads();
@@ -145,6 +159,7 @@ test("the image size setting chooses the rendition the viewer shows", async ({ p
   await plugins.close();
   await app.settings.cancel();
 
+  await rememberFullWindow(app);
   await app.left.goTo("/work/photos");
   await app.left.cursorTo("p1.png");
   await app.left.list.press("F3");

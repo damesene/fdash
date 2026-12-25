@@ -2,8 +2,6 @@ import { expect, type FrameLocator, type Locator, type Page, type Request } from
 import { Touch } from "./touch.ts";
 import { Viewers } from "./viewers.ts";
 
-const TITLE = "Image viewer";
-
 /**
  * The built-in image viewer's page (M5 L7) inside the open viewer, whatever image it shows (the
  * viewer is renamed after each one, OQ-12): the picture named after the file shown, the Position
@@ -22,7 +20,7 @@ export class ImageViewerPage {
 
   /** The open viewer is the image viewer. */
   async expectOpen(): Promise<void> {
-    await expect(this.#element).toHaveAttribute("title", TITLE);
+    await expect(this.#element).toHaveAttribute("title", /, Image viewer$/);
   }
 
   image(name: string): Locator {

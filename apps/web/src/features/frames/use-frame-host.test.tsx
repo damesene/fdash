@@ -48,15 +48,24 @@ function setup() {
         };
       },
     },
-    start: { pluginId: "acme", slot: "viewer", locale: "en", appKeys: [] },
+    start: { pluginId: "acme", slot: "viewer" },
+    context: { locale: "en", appKeys: [] },
     readsFiles: false,
     calls: {} as FrameHostOptions["calls"],
     onKey: () => undefined,
     onFocusLeave: () => undefined,
     themeKey: "light",
   };
-  render(<Page options={options} onFailed={(value) => failed.push(value)} />);
-  return { ready: () => receive({ type: "ready", protocolVersion: FRAME_PROTOCOL_VERSION }), posted, failed };
+  const page = (changed: Partial<FrameHostOptions> = {}) => (
+    <Page options={{ ...options, ...changed }} onFailed={(value) => failed.push(value)} />
+  );
+  const { rerender } = render(page());
+  return {
+    change: (changed: Partial<FrameHostOptions>) => rerender(page(changed)),
+    ready: () => receive({ type: "ready", protocolVersion: FRAME_PROTOCOL_VERSION }),
+    posted,
+    failed,
+  };
 }
 
 // The page is never hidden: its theme comes in its URL (m6-plan item 17). A page that does not
@@ -84,5 +93,19 @@ describe("useFrameHost", () => {
     expect(page.failed.at(-1)).toBe(true);
     act(() => page.ready());
     expect(page.failed.at(-1)).toBe(false);
+  });
+
+  // A page lives as long as its tab: loading it again would lose the user's place in it.
+  it("tells an open page about another language, keys or settings, and starts it only once", () => {
+    const page = setup();
+    act(() => page.ready());
+    const context = { locale: "cs", appKeys: ["Escape"], settings: { wrap: true } };
+    page.change({ context, start: { pluginId: "acme", slot: "viewer" } });
+    page.change({ context: { ...context } });
+    expect(page.posted.map((message) => (message as { type: string }).type)).toEqual([
+      "init",
+      "context.changed",
+    ]);
+    expect(page.posted.at(-1)).toEqual({ type: "context.changed", ...context });
   });
 });

@@ -4,6 +4,7 @@
  * a folder go to `reduceFolder`.
  */
 import { type FolderAction, reduceFolder, withFolder } from "../tab-kinds/folder/index.ts";
+import { openerOf } from "../tab-kinds/tab-questions.ts";
 import { copyTab, moveTab } from "./tab-move.ts";
 import { replaceTabs, restoreTabs } from "./tab-replace.ts";
 import {
@@ -14,6 +15,7 @@ import {
   type PanelState,
   panelOf,
   replacedPanel,
+  successorIn,
   type TabState,
   type WorkspaceAction,
   type WorkspaceState,
@@ -42,20 +44,24 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         activeTabId: tab.id,
       }));
     }
-    case "closeTab": {
-      const panelIndex = panelOf(state, action.tabId);
-      if (panelIndex === undefined) return state;
-      return updatePanel(state, panelIndex, (panel) => {
-        const index = panel.tabs.findIndex((tab) => tab.id === action.tabId);
-        if (panel.tabs[index]?.locked === true) return panel;
-        if (panel.tabs.length <= 1) return replacedPanel(state, panel, action.replacement) ?? panel;
-        const tabs = panel.tabs.filter((tab) => tab.id !== action.tabId);
-        if (panel.activeTabId !== action.tabId) return { ...panel, tabs };
-        // The neighbour to the right takes over, or the one to the left at the end.
-        const next = tabs[Math.min(index, tabs.length - 1)];
-        return next === undefined ? panel : { ...panel, tabs, activeTabId: next.id };
+    case "addTab": {
+      const { panel, index } = action.slot;
+      if (panelOf(state, action.id) !== undefined || !canOpenTab(state, panel)) return state;
+      const tab: TabState = { id: action.id, ...action.kind, locked: false };
+      return updatePanel({ ...state, activePanel: panel }, panel, (current) => {
+        const tabs = [...current.tabs.slice(0, index), tab, ...current.tabs.slice(index)];
+        return { ...current, tabs, activeTabId: tab.id };
       });
     }
+    case "setTabKind": {
+      const panelIndex = panelOf(state, action.tabId);
+      if (panelIndex === undefined) return state;
+      return updatePanel(state, panelIndex, (panel) =>
+        updateTab(panel, action.tabId, (tab) => ({ ...tab, ...action.kind })),
+      );
+    }
+    case "closeTab":
+      return closeTab(state, action);
     case "closeOtherTabs": {
       const panelIndex = panelOf(state, action.tabId);
       if (panelIndex === undefined) return state;
@@ -127,6 +133,32 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
     case "leaveMounts":
       return reduceFolders(state, action);
   }
+}
+
+/**
+ * Closes a tab. When it was the one shown, the tab it was opened from takes over, also one in the
+ * other panel if the user was here; else a neighbour does.
+ */
+function closeTab(
+  state: WorkspaceState,
+  action: Extract<WorkspaceAction, { readonly type: "closeTab" }>,
+): WorkspaceState {
+  const panelIndex = panelOf(state, action.tabId);
+  if (panelIndex === undefined) return state;
+  const before = state.panels[panelIndex];
+  const index = before.tabs.findIndex((tab) => tab.id === action.tabId);
+  const gone = before.tabs[index];
+  if (gone === undefined || gone.locked) return state;
+  const closed = updatePanel(state, panelIndex, (panel) => {
+    if (panel.tabs.length <= 1) return replacedPanel(state, panel, action.replacement) ?? panel;
+    const tabs = panel.tabs.filter((tab) => tab !== gone);
+    if (panel.activeTabId !== gone.id) return { ...panel, tabs };
+    const next = successorIn(tabs, index, gone);
+    return next === undefined ? panel : { ...panel, tabs, activeTabId: next.id };
+  });
+  if (closed === state || state.activePanel !== panelIndex || before.activeTabId !== gone.id) return closed;
+  const opener = openerOf(gone);
+  return opener === null ? closed : workspaceReducer(closed, { type: "activateTab", tabId: opener });
 }
 
 /** A folder action on the tabs it acts on: every tab, the one it names, or the active one. */

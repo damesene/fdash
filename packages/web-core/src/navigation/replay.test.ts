@@ -99,4 +99,14 @@ describe("replayActions", () => {
       { type: "openTab", panel: 0, id: "new", location: work, defaults: DEFAULT_TAB_DEFAULTS, cursor: "src" },
     ]);
   });
+
+  it("shows the tab that has the folder already rather than another new one", () => {
+    const locked = apply(moved, { type: "setLocked", tabId: "a", locked: true });
+    const asked = apply(locked, ...replayActions(locked, change, "undo", context));
+    expect(asked.panels[0].tabs.map((tab) => tab.id)).toEqual(["a", "new"]);
+    expect(replayActions(asked, change, "undo", context)).toEqual([
+      { type: "activateTab", tabId: "a" },
+      { type: "activateTab", tabId: "new" },
+    ]);
+  });
 });

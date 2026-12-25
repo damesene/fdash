@@ -101,6 +101,8 @@ export class FilterRuntime implements ModuleInstance, FilterInputSource {
     if (panel !== undefined) this.#host.focusList(panel);
   }
 
+  readonly focusTaken = (): void => this.#update(this.#snapshot.filters, null);
+
   /** The input's text changed. */
   readonly setQuery = (tabId: string, query: string): void => {
     const tab = findTab(this.#host.store.getState(), tabId);

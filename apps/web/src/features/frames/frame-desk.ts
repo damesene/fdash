@@ -14,7 +14,17 @@ export interface DeskState {
   readonly rects: ReadonlyMap<string, FrameRect>;
   /** Frames whose page did not start (ids of `LiveFrame`). */
   readonly failed: ReadonlySet<number>;
+  /** What lies or moves over the pages now, the strongest of all (`FrameCover`). */
+  readonly cover: FrameCover | null;
 }
+
+/**
+ * What a part of the app needs of the pages while it is over them, weakest first: `pointer`, a drag
+ * that must not lose the pointer to a page; `all`, a drawer, so the focus stays out too; `hidden`, the
+ * pages of the phone glide and a frame cannot follow them.
+ */
+export type FrameCover = "pointer" | "all" | "hidden";
+const COVERS: readonly FrameCover[] = ["hidden", "all", "pointer"];
 
 const sameRect = (a: FrameRect | undefined, b: FrameRect) =>
   a !== undefined && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
@@ -25,14 +35,14 @@ const sameRect = (a: FrameRect | undefined, b: FrameRect) =>
  * (`keepFrames`) at the slots' places. One per window.
  */
 export class FrameDesk {
-  readonly #limits: KeeperLimits;
+  #limits: KeeperLimits = { hidden: 0 };
   readonly #listeners = new Set<() => void>();
   readonly #focusLeave = new Map<string, () => void>();
-  #state: DeskState = { keeper: NO_FRAMES, rects: new Map(), failed: new Set() };
-
-  constructor(limits: KeeperLimits) {
-    this.#limits = limits;
-  }
+  readonly #focusPage = new Map<string, () => void>();
+  readonly #covers = new Map<object, FrameCover>();
+  /** The tab whose page gets the focus once it can take it. */
+  #focusWanted: string | null = null;
+  #state: DeskState = { keeper: NO_FRAMES, rects: new Map(), failed: new Set(), cover: null };
 
   readonly getState = (): DeskState => this.#state;
 
@@ -41,12 +51,13 @@ export class FrameDesk {
     return () => this.#listeners.delete(listener);
   };
 
-  /** The tabs with a page: those on screen and all open ones. */
-  keep(shown: readonly FrameKey[], open: readonly FrameKey[]): void {
+  /** The tabs with a page: those on screen and all open ones, and how many stay loaded behind them. */
+  keep(shown: readonly FrameKey[], open: readonly FrameKey[], limits: KeeperLimits): void {
+    this.#limits = limits;
     const keeper = keepFrames(this.#state.keeper, { type: "tabs", shown, open }, this.#limits);
     const tabs = new Set([...shown, ...open].map((key) => key.tabId));
     const rects = new Map([...this.#state.rects].filter(([tabId]) => tabs.has(tabId)));
-    this.#set({ keeper, rects, failed: this.#stillLive(keeper) });
+    this.#set({ ...this.#state, keeper, rects, failed: this.#stillLive(keeper) });
   }
 
   /** Loads the tab's page again. */
@@ -79,6 +90,34 @@ export class FrameDesk {
 
   leaveFocus(tabId: string): void {
     this.#focusLeave.get(tabId)?.();
+  }
+
+  /** Gives the page of a tab the focus, now or once it is loaded and in sight. */
+  focusPage(tabId: string): void {
+    this.#focusWanted = tabId;
+    this.#focusPage.get(tabId)?.();
+  }
+
+  /** The page of a tab can take the focus now, by `focus`; it takes it if it was asked to meanwhile. */
+  onFocusPage(tabId: string, focus: () => void): () => void {
+    const take = () => {
+      this.#focusWanted = null;
+      focus();
+    };
+    this.#focusPage.set(tabId, take);
+    if (this.#focusWanted === tabId) take();
+    return () => {
+      if (this.#focusPage.get(tabId) === take) this.#focusPage.delete(tabId);
+    };
+  }
+
+  /** `owner` lies over the pages in this way, or no longer (`null`). */
+  cover(owner: object, cover: FrameCover | null): void {
+    if (cover === null) this.#covers.delete(owner);
+    else this.#covers.set(owner, cover);
+    const all = [...this.#covers.values()];
+    const strongest = COVERS.find((each) => all.includes(each)) ?? null;
+    if (strongest !== this.#state.cover) this.#set({ ...this.#state, cover: strongest });
   }
 
   #stillLive(keeper: KeeperState): ReadonlySet<number> {

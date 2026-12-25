@@ -24,11 +24,12 @@ describe("localDeviceSettings", () => {
       split: 40,
       touchDrop: "copy",
       lastTouchDrop: "move",
+      viewerFullWindow: true,
       modules: { "some-module.someSetting": false },
     } as const;
     localDeviceSettings(storage).save(encodeDeviceSettings(settings));
     expect(JSON.parse(storage.items.get(DEVICE_SETTINGS_KEY) ?? "")).toEqual({
-      schemaVersion: 7,
+      schemaVersion: 8,
       ...settings,
     });
     expect(decodeDeviceSettings(localDeviceSettings(storage).load())).toEqual(settings);

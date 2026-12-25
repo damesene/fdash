@@ -19,6 +19,7 @@ describe("device settings", () => {
       split: 50,
       touchDrop: "ask",
       lastTouchDrop: "copy",
+      viewerFullWindow: false,
       modules: {},
     });
   });
@@ -34,10 +35,11 @@ describe("device settings", () => {
       split: 62.5,
       touchDrop: "move",
       lastTouchDrop: "move",
+      viewerFullWindow: true,
       modules: { "some-module.someSetting": false },
     };
     const stored = JSON.parse(JSON.stringify(encodeDeviceSettings(settings))) as unknown;
-    expect(stored).toEqual({ schemaVersion: 7, ...settings });
+    expect(stored).toEqual({ schemaVersion: 8, ...settings });
     expect(decodeDeviceSettings(stored)).toEqual(settings);
   });
 
@@ -45,7 +47,7 @@ describe("device settings", () => {
     expect(decodeDeviceSettings(undefined)).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings("dual")).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(decodeDeviceSettings({ layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
-    expect(decodeDeviceSettings({ schemaVersion: 8, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
+    expect(decodeDeviceSettings({ schemaVersion: 9, layout: "dual" })).toEqual(DEFAULT_DEVICE_SETTINGS);
     expect(
       decodeDeviceSettings({ schemaVersion: 3, layout: "dual", mouseSelection: "left", split: 140 }),
     ).toEqual({ ...DEFAULT_DEVICE_SETTINGS, layout: "dual" });
@@ -53,6 +55,10 @@ describe("device settings", () => {
       ...DEFAULT_DEVICE_SETTINGS,
       layout: "dual",
     });
+    // Version 7 had no full window for viewers: they open in their panel.
+    expect(decodeDeviceSettings({ schemaVersion: 7, viewerFullWindow: "yes" })).toEqual(
+      DEFAULT_DEVICE_SETTINGS,
+    );
     expect(decodeDeviceSettings({ schemaVersion: 2, layout: "dual", input: "stylus" })).toEqual({
       ...DEFAULT_DEVICE_SETTINGS,
       layout: "dual",
@@ -72,6 +78,7 @@ describe("device settings", () => {
       split: 50,
       touchDrop: "ask",
       lastTouchDrop: "copy",
+      viewerFullWindow: false,
       modules: {},
     });
   });
@@ -95,6 +102,7 @@ describe("device settings", () => {
       split: 50,
       touchDrop: "ask",
       lastTouchDrop: "copy",
+      viewerFullWindow: false,
       modules: {},
     });
   });
@@ -119,6 +127,7 @@ describe("device settings", () => {
       split: 40,
       touchDrop: "ask",
       lastTouchDrop: "copy",
+      viewerFullWindow: false,
       modules: {},
     });
     expect(decodeDeviceSettings({ schemaVersion: 4, touchDrop: "always", lastTouchDrop: "link" })).toEqual(
@@ -149,6 +158,7 @@ describe("device settings", () => {
       split: 55,
       touchDrop: "move",
       lastTouchDrop: "move",
+      viewerFullWindow: false,
       modules: {},
     });
     expect(decodeDeviceSettings({ schemaVersion: 5, rightButton: "both" })).toEqual(DEFAULT_DEVICE_SETTINGS);
@@ -162,11 +172,11 @@ describe("device settings", () => {
   it("keep the modules' boolean values under their names, also of modules not known here", () => {
     expect(
       decodeDeviceSettings({
-        schemaVersion: 7,
+        schemaVersion: 8,
         modules: { "gone.shown": false, "a.b": "yes", nodot: true, "x.y": true },
       }).modules,
     ).toEqual({ "gone.shown": false, "x.y": true });
-    expect(decodeDeviceSettings({ schemaVersion: 7, modules: [true] }).modules).toEqual({});
+    expect(decodeDeviceSettings({ schemaVersion: 8, modules: [true] }).modules).toEqual({});
   });
 
   it("give the mouse policy its two settings", () => {

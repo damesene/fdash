@@ -8,7 +8,6 @@ export {
   type KeyInput,
   keyName,
 } from "./chord.ts";
-export { FULL_WINDOW_KEYS } from "./full-window-keys.ts";
 export { type KeyPressAction, keyPressAction } from "./key-press.ts";
 export {
   allowedInTextInput,
@@ -18,6 +17,7 @@ export {
   type KeymapBindings,
   knownOverrides,
 } from "./keymap.ts";
+export { pageKeys } from "./page-keys.ts";
 export * from "./reserved-chords.ts";
 export * from "./shortcut-editor.ts";
 export * from "./shortcut-groups.ts";

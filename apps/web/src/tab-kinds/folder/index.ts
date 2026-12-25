@@ -10,4 +10,6 @@ export const FOLDER_CONTENT: TabContent = {
   PathRow: FolderPathRow,
   Page: FolderPage,
   Neighbour: FolderNeighbour,
+  Window: null,
+  actionBar: true,
 };

@@ -127,7 +127,7 @@ const enabled = (at: Everything) =>
   COMMANDS.filter((command) => command.isEnabled?.(at) !== false).map((command) => command.id);
 
 describe("a tab that lists nothing", () => {
-  it("leaves only commands for tabs, panels and places enabled", () => {
+  it("leaves only commands for the app, tabs, panels, jobs and places enabled", () => {
     // A new command shows up here: it belongs on this list only if it does not touch the tab's folder.
     expect(enabled(context(0)).sort()).toEqual([
       "app.about",

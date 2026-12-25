@@ -9,7 +9,8 @@ import { errorText } from "../errors/error-text.ts";
 import type { PostMessage } from "../shell/use-status-messages.ts";
 import { problemTexts, refusedFields } from "./form-items.ts";
 
-const settingsKey = (pluginId: string) => ["plugins", pluginId, "settings"] as const;
+/** The settings of a plugin as the core answers them, once something has read them. */
+export const pluginSettingsKey = (pluginId: string) => ["plugins", pluginId, "settings"] as const;
 
 /**
  * A plugin's settings page (brief 8.8, M5-3): the settings as the core answers them (secrets only
@@ -21,7 +22,7 @@ export function usePluginSettings(plugin: PluginDto, t: TFunction, notify: PostM
   const client = useCoreClient();
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: settingsKey(plugin.id),
+    queryKey: pluginSettingsKey(plugin.id),
     queryFn: () => callValue(client.getPluginSettings({ params: { id: plugin.id } })),
   });
   const loaded = query.data;
@@ -46,7 +47,7 @@ export function usePluginSettings(plugin: PluginDto, t: TFunction, notify: PostM
     });
     setSaving(false);
     if (saved.ok) {
-      queryClient.setQueryData(settingsKey(plugin.id), saved.value);
+      queryClient.setQueryData(pluginSettingsKey(plugin.id), saved.value);
       setEdits({});
       notify(t("pluginSettings.saved", { name: plugin.name }));
       onSaved();
@@ -55,7 +56,7 @@ export function usePluginSettings(plugin: PluginDto, t: TFunction, notify: PostM
     const refused = refusedFields(saved.error);
     if (refused !== undefined) return setProblems(refused);
     if (saved.error.kind === "api" && saved.error.code === "CONFLICT") {
-      await queryClient.invalidateQueries({ queryKey: settingsKey(plugin.id) });
+      await queryClient.invalidateQueries({ queryKey: pluginSettingsKey(plugin.id) });
       return setError(t("pluginSettings.changedElsewhere"));
     }
     setError(t("pluginSettings.failed", { message: errorText(t, saved.error) }));

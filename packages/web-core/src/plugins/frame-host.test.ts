@@ -1,6 +1,7 @@
 import type { HostToFrame } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
-import { type FrameCalls, FrameHost } from "./frame-host.ts";
+import type { FrameCalls } from "./frame-calls.ts";
+import { FrameHost } from "./frame-host.ts";
 
 const PATH = { rootId: "media", segments: ["a.txt"] };
 const TOKEN = "page-token-0123456789abcdef";
@@ -335,6 +336,30 @@ describe("FrameHost", () => {
       },
       { type: "rpc.result", id: 5, result: null },
     ]);
+  });
+
+  it("tells an open page about another language, other keys and settings, and takes the new keys", () => {
+    const { host, posted, keys, ready } = setup();
+    ready();
+    const context = { locale: "cs", appKeys: ["F4"] };
+    host.contextChanged(context);
+    host.contextChanged({ ...context, settings: { size: "auto" } });
+    expect(posted).toEqual([
+      { type: "context.changed", locale: "cs", appKeys: ["F4"] },
+      { type: "context.changed", locale: "cs", appKeys: ["F4"], settings: { size: "auto" } },
+    ]);
+    for (const code of ["F3", "F4"]) {
+      host.receive({ type: "key", token: TOKEN, code, ctrl: false, alt: false, shift: false, meta: false });
+    }
+    expect(keys).toEqual(["F4"]);
+  });
+
+  it("starts a page with what changed while it loaded", () => {
+    const { host, posted } = setup();
+    host.contextChanged({ locale: "cs", appKeys: ["F4"] });
+    expect(posted).toEqual([]);
+    host.receive({ type: "ready", protocolVersion: 2 });
+    expect(posted[0]).toMatchObject({ type: "init", locale: "cs", appKeys: ["F4"] });
   });
 
   it("forwards only the keys the app announced, and hands focus back", () => {

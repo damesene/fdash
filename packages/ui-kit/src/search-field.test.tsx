@@ -13,6 +13,7 @@ function renderField(focusToken = 0) {
     focusToken,
     onChange: vi.fn(),
     onClose: vi.fn(),
+    onFocus: vi.fn(),
     onEnter: vi.fn(),
     onArrow: vi.fn(),
   };

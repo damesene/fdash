@@ -4,6 +4,8 @@ import type { KindTab, TabKind } from "../tab-kind.ts";
 import { FOLDER_CODEC } from "./folder-codec.ts";
 import { type FolderData, newFolderData, type TabDefaults, viewOptions } from "./folder-data.ts";
 
+const NO_KEYS: ReadonlyMap<string, string> = new Map();
+
 /** A tab that lists a folder, or the roots overview. */
 export const FOLDER_KIND: TabKind<FolderData> = {
   id: "folder",
@@ -17,6 +19,9 @@ export const FOLDER_KIND: TabKind<FolderData> = {
   icon: ({ location }) => (location === null ? "roots" : "folder"),
   folder: ({ location }) => location,
   openPaths: ({ location }) => (location === null ? [] : [location]),
+  opener: () => null,
+  keys: () => NO_KEYS,
+  leaveCommand: null,
   copy: (folder) => newFolderData(folder.location, viewOptions(folder), folder.cursor),
 };
 

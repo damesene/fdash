@@ -4,9 +4,8 @@
  */
 import type { VfsPathDto } from "@fdash-app/contracts";
 import type { TabLocation } from "../workspace/tab-location.ts";
-import type { TabDefaults } from "./folder/folder-data.ts";
 import { kindOf, TAB_KINDS } from "./registry.ts";
-import type { KindTab, TabIcon, TabNames } from "./tab-kind.ts";
+import type { DecodeContext, KindTab, TabIcon, TabNames, TabPlace } from "./tab-kind.ts";
 
 /**
  * The folder a tab belongs to (`null`: the roots overview): the one it lists, or for a tab of another
@@ -36,6 +35,24 @@ export function belongsInTabSets(tab: KindTab): boolean {
   return kindOf(tab).inTabSets;
 }
 
+/** The id of the tab this one was opened from, or `null`; that tab may be gone. */
+export function openerOf(tab: KindTab): string | null {
+  return kindOf(tab).opener(tab.kindData);
+}
+
+/** The keys that mean something else while the tab is active: chord to command id. */
+export function tabKeys(
+  tab: KindTab,
+  chordsOf: (commandId: string) => readonly string[],
+): ReadonlyMap<string, string> {
+  return kindOf(tab).keys(chordsOf);
+}
+
+/** The command that leaves the tab (Escape, Back), or `null`. */
+export function leaveCommand(tab: KindTab): string | null {
+  return kindOf(tab).leaveCommand;
+}
+
 /** What a copy of the tab in the other panel starts with. */
 export function copiedKind(tab: KindTab): KindTab {
   return { kindId: tab.kindId, kindData: kindOf(tab).copy(tab.kindData) };
@@ -49,14 +66,14 @@ export interface StoredKind {
   readonly data: unknown;
 }
 
-export function encodeKind(tab: KindTab): StoredKind {
+export function encodeKind(tab: KindTab, placeOf: (tabId: string) => TabPlace | null): StoredKind {
   const { codec } = kindOf(tab);
-  return { kind: tab.kindId, dataVersion: codec.version, data: codec.encode(tab.kindData) };
+  return { kind: tab.kindId, dataVersion: codec.version, data: codec.encode(tab.kindData, placeOf) };
 }
 
 /** Reads {@link StoredKind} back; `undefined`: a kind this version does not have, or damaged data. */
-export function decodeKind(stored: Record<string, unknown>, defaults: TabDefaults): KindTab | undefined {
+export function decodeKind(stored: Record<string, unknown>, context: DecodeContext): KindTab | undefined {
   if (typeof stored.kind !== "string") return undefined;
-  const kindData = TAB_KINDS.get(stored.kind)?.codec.decode(stored.dataVersion, stored.data, defaults);
+  const kindData = TAB_KINDS.get(stored.kind)?.codec.decode(stored.dataVersion, stored.data, context);
   return kindData === undefined ? undefined : { kindId: stored.kind, kindData };
 }

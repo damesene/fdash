@@ -73,7 +73,9 @@ apps/web/src/ui/
 What a tab draws is its kind's (ADR-0038): `apps/web/src/tab-kinds/tab-contents.ts` lists a `TabContent` per kind
 (`Panel` for the dual layout, `PathRow`, `Page` and `Neighbour` for the single one), under the ids of web-core's
 `TAB_KINDS` (`tab-contents.test.ts`). The layouts keep the frame: the panel and its outline, the module's footer, the
-pager, the strip. `folder/` draws the path bar and the file list.
+pager, the strip. `folder/` draws the path bar and the file list, `viewer/` the
+header and the place of a plugin's page. A content may also have a `Window` form over everything (drawn by `AppShell`) and says with
+`actionBar` whether the phone's action bar, which acts on files, stays under it.
 
 What a bar or menu offers is data from web-core (`functionKeyItems`, `actionBarItems`,
 `menuEntries`), and clicks run commands by id. The header holds no commands of its own (owner
@@ -108,7 +110,7 @@ Overlay (`display_override` in the manifest; Electron later with `titleBarStyle:
 `titleBarOverlay`): its height and insets come from `--fd-header-height` and
 `--fd-titlebar-start|end|top` in `theme.css` (`env(titlebar-area-*)`, zero without the overlay).
 Under the overlay the header is one line (`--fd-header-line-width`) taller than the title bar area
-(`HEADER_HEIGHT` in `window-region.ts`, shared with the viewer's header, which covers the app's
+(`HEADER_HEIGHT` in `window-region.ts`, shared with the header of a viewer over the window, which covers the app's
 and is the title bar then, with the same free sides, `TITLE_BAR_INSETS`, drag region and colour), because the OS paints the
 box of its buttons over the whole area and would cover the header's bottom line;
 it is a drag region and every ui-kit control in it is not (`window-region.ts`). The OS window

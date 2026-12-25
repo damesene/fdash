@@ -4,10 +4,16 @@
  * the active tab's folder, replays Back and Forward, and opens the folder of the address the page
  * was loaded with (a reload, a shared link). It is also the only source of back entries, so
  * selection mode, dialogs and folders share one history (brief 11.12).
+ *
+ * A tab that Back leaves (`leaveCommand` of its kind: a viewer) has the timeline's one leave entry
+ * while it is the active tab. The entry is added only when the user makes such a tab the active one,
+ * never at the start and never by Back itself: browsers may pass over entries a page added without a
+ * user's action, and two locked viewers would hand Back to each other forever.
  */
 import { ROOTS_TEXT } from "@fdash-app/contracts";
 import { navigateIn } from "../commands/navigation.ts";
 import type { NavigationHistory, NavigationHistoryEntry } from "../ports/navigation-history.ts";
+import { leaveCommand } from "../tab-kinds/tab-questions.ts";
 import {
   activeTab,
   folderOf,
@@ -21,6 +27,7 @@ import { addressNamesFolder, addressOf, pathTextOfAddress } from "./folder-addre
 import { encodeHistoryEntry } from "./history-entry.ts";
 import { folderChanges, replayActions } from "./replay.ts";
 import {
+  LEAVE_ENTRY,
   popped,
   pushBackEntry,
   recordNavigation,
@@ -74,6 +81,9 @@ export class NavigationController implements BackEntries {
   #resolving = false;
   #moved = false;
   #nextBackId = 1;
+  /** The active tab has the leave entry. */
+  #leaves = false;
+  #runLeave: (commandId: string) => void = () => undefined;
   readonly #backHandlers = new Map<string, () => void>();
 
   constructor(options: NavigationControllerOptions) {
@@ -85,10 +95,11 @@ export class NavigationController implements BackEntries {
 
   /**
    * Starts following the workspace and the history; the first start also opens the loaded
-   * address's folder in the active panel (`onUnresolved` hears why it could not). Returns a
-   * function that stops following.
+   * address's folder in the active panel (`onUnresolved` hears why it could not). `runLeave` runs
+   * the command that leaves the active tab (Back). Returns a function that stops following.
    */
-  start(onUnresolved: (error: unknown) => void): () => void {
+  start(onUnresolved: (error: unknown) => void, runLeave: (commandId: string) => void): () => void {
+    this.#runLeave = runLeave;
     this.#state();
     if (!this.#opened) {
       this.#opened = true;
@@ -97,6 +108,8 @@ export class NavigationController implements BackEntries {
     this.#previous = this.#workspace.getState();
     const stopWorkspace = this.#workspace.subscribe(this.#changed);
     const stopHistory = this.#history.onPop(this.#popped);
+    // After a reload the browser may still show the entry of the viewer that is open.
+    if (this.#state().entry.backEntry === LEAVE_ENTRY) this.#holdLeave();
     this.#showActiveFolder();
     return () => {
       stopWorkspace();
@@ -182,15 +195,39 @@ export class NavigationController implements BackEntries {
     const before = this.#previous;
     this.#previous = next;
     if (this.#replaying) return;
+    this.#dropLeave();
     for (const navigation of folderChanges(before, next, this.#history.loadId)) {
       this.#moved = true;
       this.#step(recordNavigation(this.#state(), navigation, folderOf(activeTab(next))));
     }
+    if (activeTab(before).id !== activeTab(next).id) this.#holdLeave();
     this.#showActiveFolder();
   };
 
+  /** Adds the leave entry for an active tab that Back leaves. */
+  #holdLeave(): void {
+    if (this.#leaves || leaveCommand(activeTab(this.#workspace.getState())) === null) return;
+    this.#leaves = true;
+    this.#step(pushBackEntry(this.#state(), LEAVE_ENTRY));
+  }
+
+  /** Takes the leave entry away once the active tab is one Back does not leave. */
+  #dropLeave(): void {
+    if (!this.#leaves || leaveCommand(activeTab(this.#workspace.getState())) !== null) return;
+    this.#leaves = false;
+    this.#step(removeBackEntry(this.#state(), LEAVE_ENTRY));
+  }
+
+  /** Back used the leave entry. */
+  #leave(): void {
+    this.#leaves = false;
+    const command = leaveCommand(activeTab(this.#workspace.getState()));
+    if (command !== null) this.#replay(() => this.#runLeave(command));
+  }
+
   readonly #popped = (entry: NavigationHistoryEntry): void => {
     this.#step(popped(this.#state(), entry));
+    this.#dropLeave();
     this.#showActiveFolder();
   };
 
@@ -217,6 +254,10 @@ export class NavigationController implements BackEntries {
           this.#history.go(effect.delta);
           break;
         case "runBack": {
+          if (effect.id === LEAVE_ENTRY) {
+            this.#leave();
+            break;
+          }
           const handler = this.#backHandlers.get(effect.id);
           this.#backHandlers.delete(effect.id);
           if (handler !== undefined) this.#replay(handler);

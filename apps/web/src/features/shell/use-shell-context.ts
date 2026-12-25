@@ -3,7 +3,6 @@ import {
   activeTab,
   type ClipboardActions,
   folderOf,
-  followShownFile,
   type InputMode,
   isWritableLocation,
   type Layout,
@@ -12,6 +11,7 @@ import {
   type Row,
   restartAttention,
   type TabDefaults,
+  type TabMoveNote,
 } from "@fdash-app/web-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useCallback, useMemo, useRef } from "react";
@@ -26,6 +26,7 @@ import { pluginsQueryKey } from "../plugins/plugin-keys.ts";
 import { usePlugins } from "../plugins/use-plugins.ts";
 import type { SettingsPatch } from "../settings/use-settings.ts";
 import { useRestartActions, useRestartState } from "../system/use-restart.ts";
+import type { ViewerWindow } from "../viewers/use-viewer-window.ts";
 import { useViewers } from "../viewers/use-viewers.ts";
 import type { WorkspaceStore } from "../workspace/workspace-store.ts";
 import { coreCommandRegistry } from "./core-commands.ts";
@@ -62,6 +63,8 @@ export interface ShellContextDeps extends Omit<JobContextDeps, "plugins"> {
   readonly beforeRun: () => void;
   /** The input `decideInput` decided: commands read it, plugin commands are told it (`pointer`). */
   readonly input: InputMode;
+  /** The form a viewer opens in. */
+  readonly viewerWindow: Pick<ViewerWindow, "control" | "opened">;
 }
 
 /**
@@ -119,22 +122,23 @@ export function useShellContext(deps: ShellContextDeps) {
     openFolder: openFolderHere,
     pointer: deps.input,
   });
+  const { post } = deps.status;
+  const noteTabMove = useCallback(
+    (note: TabMoveNote) => {
+      const { text, kind } = tabMoveText(t, note);
+      post(text, kind);
+    },
+    [t, post],
+  );
   const viewers = useViewers({
     t,
     plugins: plugins.list,
     input: deps.input,
     saveDefaultViewers: (defaultViewers, done) => deps.saveSettingsPatch({ defaultViewers }, done),
     download,
-    onShowing: (path) =>
-      followShownFile(
-        {
-          workspace: store.getState(),
-          dispatch: store.dispatch,
-          rowsOf: (panel) => deps.rowsRef.current[panel],
-        },
-        path,
-      ),
-    setNotice: deps.status.post,
+    store,
+    noteTabMove,
+    viewerWindow: deps.viewerWindow,
   });
 
   const context = (): AppContext => ({
@@ -160,10 +164,7 @@ export function useShellContext(deps: ShellContextDeps) {
           ? t("panel.rootsReloaded")
           : t("panel.reloaded", { path: formatPathText(location) }),
       ),
-    noteTabMove: (note) => {
-      const { text, kind } = tabMoveText(t, note);
-      deps.status.post(text, kind);
-    },
+    noteTabMove,
     isWritable,
     requestAction: files.request,
     askTarget: ({ mode, items }) =>

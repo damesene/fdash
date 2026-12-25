@@ -57,7 +57,8 @@ const BAR =
   // reaches the tab strip or the list, never a crumb through them.
   "flex min-w-0 items-center gap-1 overflow-hidden border-b border-border px-2 coarse:h-pathbar coarse:gap-(--fd-control-gap)";
 
-function barClass(active: boolean | undefined): string {
+/** The classes of the row at the top of a panel, joined to the active tab above it by its colour. */
+export function barClass(active: boolean | undefined): string {
   return cn(BAR, active === true ? "bg-pathbar-active-bg" : "bg-pathbar-bg");
 }
 

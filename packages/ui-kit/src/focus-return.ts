@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { startOnPrimary } from "./dialog-primary.ts";
-import { usePortalContainer } from "./ui-root.tsx";
 
 /** The return target of an overlay that closed in this task (see `useFocusReturn`). */
 let handedOver: Element | null = null;
@@ -23,23 +22,14 @@ function giveBack(target: Element | null, closing: EventTarget | null): void {
 }
 
 /**
- * The same return for a view that is no dialog (a region over the window): when the calling
- * component goes away, focus goes back to the element that had it before, a task later, so what
- * the closing action focuses wins. The owner moves the focus in; this only remembers.
+ * Whether a view that appears may take the focus: nothing has it, or what has it is out of reach or a
+ * plugin's page (a page that was just left still has it while its view is replaced). A control the user
+ * is on (a tab pressed with the mouse, a dialog) keeps it.
  */
-export function useFocusBack(): void {
-  const container = usePortalContainer();
-  // Read while rendering: once the view is in the page, what it covers may be inert and has lost
-  // the focus.
-  const [before] = useState(() => container?.ownerDocument.activeElement ?? null);
-  useEffect(() => {
-    const lost = before === null || !before.isConnected || before === before.ownerDocument.body;
-    const target = lost ? (handedOver ?? before) : before;
-    return () => {
-      handOver(target);
-      setTimeout(() => giveBack(target, null));
-    };
-  }, [before]);
+export function focusIsFree(element: Element): boolean {
+  const now = element.ownerDocument.activeElement;
+  if (now === null || now === element.ownerDocument.body || !now.isConnected) return true;
+  return now.tagName === "IFRAME" || now.closest("[inert]") !== null;
 }
 
 interface AutoFocusHandlers {

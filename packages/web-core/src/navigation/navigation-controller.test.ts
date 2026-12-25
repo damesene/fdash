@@ -59,7 +59,10 @@ function setup(
     workspace,
     resolve: options.resolve ?? (() => Promise.resolve({ ok: false, error: "unexpected" })),
   });
-  const stop = controller.start((error) => unresolved.push(error));
+  const stop = controller.start(
+    (error) => unresolved.push(error),
+    () => undefined,
+  );
   const go = (location: TabLocation) => workspace.dispatch({ type: "navigate", location });
   const shownTab = () => activeTab(workspace.getState());
   const shown = () => folderIn(shownTab());

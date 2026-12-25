@@ -26,6 +26,7 @@ export function FilterFooter({ source, tabId }: FilterFooterProps) {
       closeLabel={t("commands.filter.close")}
       value={filter.query}
       focusToken={snapshot.focus?.tabId === tabId ? snapshot.focus.token : -1}
+      onFocus={source.focusTaken}
       onChange={(query) => source.setQuery(tabId, query)}
       onClose={() => source.closeByCommand(tabId)}
       onEnter={() => source.enter(tabId)}

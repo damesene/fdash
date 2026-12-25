@@ -71,21 +71,23 @@ test("a name being edited keeps its field and the typed text", async ({ page }) 
 
 test("the focus coming back from a viewer's page loads nothing", async ({ page }) => {
   const { app, focus } = await openSrc(page);
+  await app.right.goTo("/work/src");
+  await app.right.expectFolder("src");
   await app.left.cursorTo("a.txt");
   await app.left.list.press("F3");
   // The browser itself moves the focus into the frame and back (nothing simulated here).
   await app.viewers.expectOpen("a.txt", "Text viewer");
   await expect(app.viewers.textOf("a.txt")).toHaveText("A");
+  await app.viewers.expectPageFocused("a.txt", "Text viewer");
   const listings = await app.traffic.countRequests("/fs/list");
   rmSync(join(SRC, "c.txt"));
-  await app.viewers.pressInPage("a.txt", "Text viewer", "Escape");
-  await app.viewers.expectClosed("a.txt");
-  await expect(app.left.list).toBeFocused();
+  await app.right.click("b.txt");
+  await expect(app.right.list).toBeFocused();
   await waitFrames(page, 3);
   expect(listings.count()).toBe(0);
   // The same page does reload when the window was left.
   await focus.lose();
   await focus.regain();
-  await expect(app.left.row("c.txt")).toBeHidden();
+  await expect(app.right.row("c.txt")).toBeHidden();
   expect(listings.count()).toBeGreaterThan(0);
 });
