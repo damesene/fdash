@@ -6,6 +6,7 @@
   "description": "Builds the built-in plugins in Rust and tests them in the core's executable (docs/testing.md).",
   "type": "module",
   "dependencies": {
+    "@fdash-app/bench": "workspace:*",
     "@fdash-app/contracts": "workspace:*",
     "@fdash-app/plugin-sdk": "workspace:*"
   }

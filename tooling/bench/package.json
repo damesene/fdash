@@ -20,10 +20,16 @@
       "@fdash-app/source": "./src/zip-fixture.ts",
       "types": "./dist/zip-fixture.d.ts",
       "default": "./dist/zip-fixture.js"
+    },
+    "./vips": {
+      "@fdash-app/source": "./src/vips.ts",
+      "types": "./dist/vips.d.ts",
+      "default": "./dist/vips.js"
     }
   },
   "dependencies": {
     "@fdash-app/contracts": "workspace:*",
+    "wasm-vips": "0.0.20",
     "zod": "4.6.7"
   }
 }

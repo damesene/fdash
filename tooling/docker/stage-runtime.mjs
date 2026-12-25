@@ -7,8 +7,7 @@
 // "Runtime bundles"):
 // - the core's executable, and one bundled ES module per process of Node at the path tsc gives it
 //   (tooling/docker/bundle-runtime.mjs): the plugin host and the desktop app's main process;
-// - what stays files: the WebAssembly bindings generator the plugin host loads at run time, the
-//   static web bundle and the built-in plugins (manifest, built `dist/`, icons; no sources);
+// - what stays files: the static web bundle and the built-in plugins (manifest, built `dist/`, icons; no sources);
 // - the licence texts, those of the bundled npm packages in THIRD-PARTY-LICENSES.md (ADR-0030).
 //
 // `--without-source-maps` leaves those of the web bundle out (the desktop app; docs/releasing.md "Source map

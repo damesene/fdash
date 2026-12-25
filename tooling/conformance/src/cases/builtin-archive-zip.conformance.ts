@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { writeZip } from "@fdash-app/bench/zip-fixture";
 import { DirectoryListingSchema, formatPathText, RootSchema, type VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
-import { addBuiltinPlugin, PLUGIN_FORMS } from "../harness/builtin-plugin.ts";
+import { addBuiltinPlugin } from "../harness/builtin-plugin.ts";
 import { useTestedCore } from "../harness/core.ts";
 import { carryOut, copyInto, runCommand } from "../harness/plugins.ts";
 import { change, inMedia, stopped, submit } from "../harness/requests.ts";
@@ -22,12 +22,12 @@ function withWrongCrc(zip: Buffer): Buffer {
 
 const entry = (name: string, content: Buffer) => ({ name, read: () => Promise.resolve(content) });
 
-describe.each(PLUGIN_FORMS)("the zip plugin of fdash in %s", { timeout: 60_000 }, (form) => {
+describe("the zip plugin of fdash", { timeout: 60_000 }, () => {
   const core = useTestedCore({
     plugins: true,
     shipped: true,
     async prepare({ plugins, media }) {
-      await addBuiltinPlugin(plugins, "archive-zip", form);
+      await addBuiltinPlugin(plugins, "archive-zip");
       await writeZip(join(media, "inner.zip"), [entry("deep/large.bin", LARGE)]);
       const inner = await readFile(join(media, "inner.zip"));
       await writeZip(join(media, "outer.zip"), [

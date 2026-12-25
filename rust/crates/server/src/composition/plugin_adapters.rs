@@ -9,8 +9,7 @@ use fdash_adapters::plugins::package::{
 };
 use fdash_adapters::plugins::{
     ChildPluginHostPool, CompiledPlugins, FsPluginAssetReader, FsPluginDiscovery, HostOwner,
-    PluginHostPoolOptions, RotatingUrlSigner, TrustedWorkerPlugin, WasmPlugins, WasmProgram,
-    kill_leftover_hosts, plugin_package_digest,
+    PluginHostPoolOptions, RotatingUrlSigner, WasmPlugins, WasmProgram, kill_leftover_hosts,
 };
 use fdash_adapters::process::{SandboxHello, WorkerPluginOptions};
 use fdash_adapters::server::JsonPluginStateRepository;
@@ -27,11 +26,6 @@ use fdash_contracts::{
 };
 use fdash_wasm_host::compatibility;
 
-/// Capabilities the core grants per process, never to every plugin: `wasm.threads` only to a trusted
-/// built-in plugin's host (ADR-0034).
-const GRANTED_PER_PROCESS: &[&str] = &["wasm.threads"];
-/// The built-in plugin whose host may start worker threads (`wasm-vips`, ADR-0034).
-const RENDITIONS_PLUGIN: &str = "renditions";
 /// The shortest wait for a host's first answer: loading a plugin takes longer than a call to it.
 const SHORTEST_HANDSHAKE: Duration = Duration::from_secs(10);
 /// Where compiled WebAssembly plugins stand in the configuration folder. Nothing in it outlives a start.
@@ -90,7 +84,7 @@ fn offer() -> PluginHostOffer {
     };
     let offered = PLUGIN_CAPABILITIES
         .iter()
-        .filter(|name| !GRANTED_PER_PROCESS.contains(name) && !is_withdrawn(name));
+        .filter(|name| !is_withdrawn(name));
     let texts = |names: Vec<&&str>| names.into_iter().map(|name| (*name).to_owned()).collect();
     PluginHostOffer {
         sdk_versions: texts(PLUGIN_SDK_VERSIONS.iter().collect()),
@@ -153,7 +147,6 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
         store,
         handshake_timeout: call_timeout.max(SHORTEST_HANDSHAKE),
         stop_grace: STOP_GRACE,
-        trusted_worker_plugins: trusted_worker_plugins(builtin_dir),
         owner,
     });
     let installed_dir = state_dir.join("plugins");
@@ -235,24 +228,12 @@ fn end_leftover_hosts(owner: HostOwner, programs: Vec<String>, logger: Arc<dyn L
     });
 }
 
-/// The built-in renditions plugin with the digest of its package as shipped in the application folder,
-/// taken at startup. The pool computes the digest again at each activation, so a package changed or
-/// installed elsewhere under the same id does not match. Empty when the plugin is not there.
-fn trusted_worker_plugins(builtin_dir: &Path) -> Vec<TrustedWorkerPlugin> {
-    let digest = plugin_package_digest(&builtin_dir.join(RENDITIONS_PLUGIN));
-    let trusted = digest.map(|sha256| TrustedWorkerPlugin {
-        plugin_id: RENDITIONS_PLUGIN.to_owned(),
-        sha256,
-    });
-    trusted.into_iter().collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::offer;
 
     #[test]
-    fn every_capability_is_offered_but_the_withdrawn_and_those_granted_per_process() {
+    fn every_capability_is_offered_but_the_withdrawn() {
         let offered = offer().capabilities;
         let is_missing = |name: &&&str| !offered.iter().any(|known| known == **name);
         let missing: Vec<_> = fdash_contracts::PLUGIN_CAPABILITIES
@@ -260,7 +241,7 @@ mod tests {
             .filter(is_missing)
             .collect();
         // A new capability of the contract is offered without a change here.
-        assert_eq!(missing, [&"frame.v1", &"wasm.threads"]);
+        assert_eq!(missing, [&"frame.v1"]);
         for name in ["renditions", "frame.v2", "columns", "forms"] {
             assert!(offered.iter().any(|known| known == name), "{name}");
         }

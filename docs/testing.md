@@ -39,19 +39,19 @@ behaviour it checks is POSIX-only by design is skipped there with `skipIf(proces
 "win32")`, its reason in a comment and its row in windows-support.md "Tests skipped on
 Windows"; never to hide a failure.
 
-| Suite        | What it covers                                                         | Needs                        |
-| ------------ | ---------------------------------------------------------------------- | ---------------------------- |
-| `unit`       | contracts, web-core, plugin-sdk, the rules of the repository           | nothing                      |
-| `web`        | apps/web and ui-kit in a simulated DOM                                 | happy-dom                    |
-| `node`       | plugin host, desktop main process and plugins in one process           | temp dirs                    |
-| `process`    | files named `*.process.test.ts`: real plugin host processes            | `tsc -b` first               |
-| `perf`       | tests with a time limit, serially (see "Timing tests")                 | `tsc -b`, cargo              |
-| startup      | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium             |
-| conformance  | `pnpm test:conformance`: the core as a black box (see below)           | `tsc -b`, cargo              |
-| bench        | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first               |
-| `rust`       | `pnpm check:rust`: the crates of the core (see "Rust workspace")       | `tsc -b`, cargo              |
-| rust-plugins | `pnpm test:rust-plugins`: plugins in Rust in the core (see below)      | Rust, its WebAssembly target |
-| image        | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image             |
+| Suite        | What it covers                                                         | Needs                       |
+| ------------ | ---------------------------------------------------------------------- | --------------------------- |
+| `unit`       | contracts, web-core, plugin-sdk, the rules of the repository           | nothing                     |
+| `web`        | apps/web and ui-kit in a simulated DOM                                 | happy-dom                   |
+| `node`       | plugin host, desktop main process and plugins in one process           | temp dirs                   |
+| `process`    | files named `*.process.test.ts`: real plugin host processes            | `tsc -b` first              |
+| `perf`       | tests with a time limit, serially (see "Timing tests")                 | `tsc -b`, cargo             |
+| startup      | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium            |
+| conformance  | `pnpm test:conformance`: the core as a black box (see below)           | `tsc -b`, as `rust-plugins` |
+| bench        | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first              |
+| `rust`       | `pnpm check:rust`: the crates of the core (see "Rust workspace")       | `tsc -b`, cargo             |
+| rust-plugins | `pnpm test:rust-plugins`: plugins in Rust in the core (see below)      | Rust for WebAssembly, clang |
+| image        | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image            |
 
 The `unit`, `web` and `node` suites run without per-file isolation (`isolate: false`): the files
 of one Vitest worker share modules and the simulated DOM, which saves most of the import and DOM
@@ -110,23 +110,29 @@ names it with `FDASH_WORKER_ENTRY`.
 
 `pnpm test:rust-plugins [plugin...]` (`tooling/rust-plugins/check.mjs`) checks the built-in plugins in Rust: format,
 clippy and tests of their crates and of `packages/fdash-plugin-sdk`, then it builds them and the core and runs
-`tooling/rust-plugins/tests/*.component.ts`. Without names it checks all of them. It needs the Rust of `plugins/rust-toolchain.toml`, which rustup installs by itself, and
+`tooling/rust-plugins/tests/**/*.component.ts`. Without names it checks all of them. It needs the Rust of `plugins/rust-toolchain.toml`, which rustup installs by itself, and
 for `renditions` clang 16 or newer (`apt install clang llvm` on Debian 13 and Ubuntu 24.04, or `node tooling/rust-plugins/build-plugins.mjs --fetch-clang`).
 `pnpm check` does not run it: run it after a change of a plugin in Rust, its SDK or the WebAssembly host. CI has the job
 "Plugins in Rust".
 
 The tests run a component as it is built, in the debug executable of the core: `componentPlugin(id)` compiles it as the
 server does, starts the plugin's process and is a `PluginModule`, so whatever tests a JavaScript plugin takes it too.
-`<plugin>.component.ts` runs the unchanged tests of the JavaScript form; `archive-zip-format` and `renditions` run those of
-its parts too, through a component that only the tests use. The others give both forms the same input: files that
-change or fail, damaged ones, several calls at once, little memory. `builtin.component.ts` compares the handshake of every
-plugin that ships in Rust with its manifest. The JavaScript form stays until both are measured (ADR-0042).
+`<plugin>.component.ts` holds the tests of the first form of each plugin in JavaScript, unchanged; `zip/` and `renditions/` those of
+its parts, which run in Node as plain WebAssembly modules that only the tests use (`parts-module.ts`, the crate
+`tooling/rust-plugins/parts`: JSON in and out). The others cover files that change or fail, damaged ones, several calls at
+once and little memory. What the JavaScript form made of damaged archives and pictures was recorded before it was removed,
+with the archives and pictures themselves (`tests/recorded`), and the plugins must answer the same. A recorded answer is
+changed only together with a deliberate change of what the plugin does. The commit names that change, and its review reads
+the difference between the old answer and the new one. `builtin.component.ts` compares the handshake of every plugin
+with its manifest.
 
 ## Conformance suite
 
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
 HTTP and WebSocket. It is the specification of what is visible from outside: a rule seen there gets a case. It builds
-`fdash-server` with cargo first and needs the output of `tsc -b`.
+`fdash-server` and the built-in plugins that the chosen cases start first, and needs the output of `tsc -b`. A plugin
+`<id>` is started only by `builtin-<id>.conformance.ts`, so `pnpm test:conformance intruder` builds none and the whole suite
+needs what they need ("Plugins in Rust": `renditions` needs clang).
 
 `pnpm check` runs the suite in its step `conformance` (`pnpm check:conformance` alone), without the plugin made from the
 template, which takes minutes. The step answers at once while nothing the server is made of changed since its last pass. CI
@@ -158,10 +164,10 @@ What the cases prove about real plugin processes:
 | `intruder`            | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
 | `plugin-tasks`        | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds)                                                                                        |
 | `plugin-isolation`    | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
-| `builtin-archive-zip` | The zip plugin in both forms: an archive in an archive, read whole, in part and copied out by a job; unpacked; a wrong CRC leaves no file                                                                |
-| `builtin-renditions`  | The renditions plugin in both forms; worker threads for the JavaScript one alone, and only while its package is unchanged                                                                                |
+| `builtin-archive-zip` | The zip plugin as it ships: an archive in an archive, read whole, in part and copied out by a job; unpacked; a wrong CRC leaves no file                                                                  |
+| `builtin-renditions`  | The renditions plugin as it ships; worker threads for no plugin, whatever it is called                                                                                                                   |
 | `plugin-package`      | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
-| `bundled-host`        | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                                                                                                                           |
+| `bundled-host`        | A JavaScript plugin in the shipped bundle of the plugin host, and a WebAssembly one beside it                                                                                                            |
 | `movie-organizer`     | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
 | `plugin-pages`        | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
 
@@ -285,7 +291,7 @@ tests, all without network access:
 | `tooling/conformance/src/cases/movie-organizer.conformance.ts`                          | The movie organizer (brief 8.11): a fake plugin scans in a sandbox of a real worker, reads its settings, looks movies up with `http.fetch` at a loopback fake database, returns a plan and a report; the preview, a deselection and the job follow                                                            |
 | `tooling/conformance/src/cases/mounts.conformance.ts`, `folder-download.conformance.ts` | A fake archive plugin (brief 8.12): browse, copy out, unpack and pack through the real plugin host and worker                                                                                                                                                                                                 |
 | `tooling/conformance/src/cases/plugin-package.conformance.ts`                           | The published SDK and the plugin template (m5-plan item 22, ADR-0035): `pnpm pack` of contracts and SDK, the template copied out and installed from the tarballs offline, type-checked, tested, built and packed; the `.fdash-plugin` staged, confirmed and applied and its command run in a real plugin host |
-| `apps/plugin-host/src/builtin-plugins.test.ts`                                          | Every built-in plugin with server code, from its JavaScript source, in the real `PluginProcess` against a fake host: the handshake matches its manifest in every run context and for both deployments, activation touches no host import                                                                      |
+| `tooling/rust-plugins/tests/builtin.component.ts`                                       | Every built-in plugin with server code, as it is built, in the core's executable against a fake host: the handshake matches its manifest in every run context and for both deployments, activation touches no host import                                                                                     |
 | `rust/crates/adapters/src/plugins/builtin_manifests.rs`                                 | Every built-in manifest loads; every command's when clauses read no deployment key and show the command alike for `host: "server"` and `host: "desktop"`                                                                                                                                                      |
 
 `host: "desktop"` exists only as a when clause key so far: the plugin runtime interface (WIT
@@ -379,7 +385,7 @@ outside the repository that is not empty (`tooling/release/src/output-folder.ts`
 
 The tests run the unbundled `tsc` output; what ships is bundled (docs/architecture.md "Runtime
 bundles"). `tooling/conformance/src/cases/bundled-host.conformance.ts` bundles the plugin host and
-runs a JavaScript and a WebAssembly plugin in it, able to read only the bundle and the plugin;
+runs a JavaScript plugin in it, able to read only the bundle and the plugin (and a WebAssembly one in the core);
 `check-image.sh` covers the core and the bundled plugin host, and `pnpm test:e2e:desktop` with
 `FDASH_DESKTOP_EXECUTABLE` the packaged desktop app.
 

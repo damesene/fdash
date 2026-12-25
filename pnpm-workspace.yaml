@@ -23,14 +23,6 @@ minimumReleaseAgeExclude:
 # runs pdf.js in the browser only, so the native addon is never installed.
 overrides:
   "pdfjs-dist>@napi-rs/canvas": "-"
-  # The Wasm plugin loader (apps/plugin-host) uses only the bindings generator that jco-transpile
-  # vendors as a WebAssembly component (ADR-0037). Its optimiser (binaryen), minifier (a native
-  # addon), WASI shims and component runtime are never loaded, so they are not installed.
-  "@bytecodealliance/jco-transpile>binaryen": "-"
-  "@bytecodealliance/jco-transpile>oxc-minify": "-"
-  "@bytecodealliance/jco-transpile>@bytecodealliance/preview2-shim": "-"
-  "@bytecodealliance/jco-transpile>@bytecodealliance/preview3-shim": "-"
-  "@bytecodealliance/jco-transpile>@bytecodealliance/jco-cm-runtime": "-"
   # electron-builder 26.18 (app-builder-lib, and node-gyp through @electron/rebuild) still asks for
   # tar 7, which has a high advisory (UnpackSync never completes after a failing entry, patched in
   # 8.0.0). Only the desktop packaging uses it, at build time; tar 8 keeps the API it calls. Drop

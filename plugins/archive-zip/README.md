@@ -36,13 +36,11 @@ and More list them in an "Archive" submenu (owner decision 2026-12-21).
 
 ## Code
 
-| Folder or file       | Role                                                                                      |
-| -------------------- | ----------------------------------------------------------------------------------------- |
-| `plugin/`            | The plugin: provider (`mounts.rs`), operations (`unpack.rs`, `pack.rs`) and commands      |
-| `format/`            | Zip reader and writer, a crate without a call to the host                                 |
-| `testing/`           | The format as a component of its own, for the tests of both forms only                    |
-| `src/`               | The form in TypeScript, kept until both are measured; the modules have the same split     |
-| `src/server.test.ts` | The plugin against a fake host, run against both forms: browse, copy out, unpack and pack |
+| Folder or file | Role                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------ |
+| `plugin/`      | The plugin: provider (`mounts.rs`), operations (`unpack.rs`, `pack.rs`) and commands |
+| `format/`      | Zip reader and writer, a crate without a call to the host                            |
+| `testing/`     | The format behind a JSON interface, for `tooling/rust-plugins/tests/zip` only        |
 
-Build: `pnpm --filter @fdash-app/plugin-archive-zip build` (the component `dist/server.wasm`); tests of the Rust form:
+Build: `pnpm --filter @fdash-app/plugin-archive-zip build` (the component `dist/server.wasm`); tests:
 `pnpm test:rust-plugins archive-zip` (docs/testing.md "Plugins in Rust").

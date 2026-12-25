@@ -138,6 +138,7 @@ export default tseslint.config(
       "**/*.test.ts",
       "**/*.test.tsx",
       "e2e/**/*.spec.ts",
+      "**/*.component.ts",
       // Test support and in-memory fakes mirror whole ports for tests; they are not shipped.
       "**/test-support/**",
       "**/src/testing/**",

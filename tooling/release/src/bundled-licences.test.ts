@@ -28,13 +28,18 @@ describe("licences of the bundled packages", () => {
       { name: "zod", version: "4.0.0", license: "MIT" },
       { LICENSE: "zod text\n" },
     );
-    const jco = await npmPackage(
-      { name: "@b/jco", version: "1.0.0", license: "Apache-2.0" },
-      { "LICENSE.md": "jco text", NOTICE: "jco notice", "license-checker.js": "code", "README.md": "readme" },
+    const pack = await npmPackage(
+      { name: "@b/pack", version: "1.0.0", license: "Apache-2.0" },
+      {
+        "LICENSE.md": "pack text",
+        NOTICE: "pack notice",
+        "license-checker.js": "code",
+        "README.md": "readme",
+      },
     );
-    const text = await bundledLicences([zod, jco, zod]);
-    expect(text.match(/^## .*$/gm)).toEqual(["## @b/jco - 1.0.0 (Apache-2.0)", "## zod - 4.0.0 (MIT)"]);
-    expect(text).toContain("jco text\n\njco notice");
+    const text = await bundledLicences([zod, pack, zod]);
+    expect(text.match(/^## .*$/gm)).toEqual(["## @b/pack - 1.0.0 (Apache-2.0)", "## zod - 4.0.0 (MIT)"]);
+    expect(text).toContain("pack text\n\npack notice");
     expect(text).toContain("zod text");
     expect(text).not.toContain("readme");
   });

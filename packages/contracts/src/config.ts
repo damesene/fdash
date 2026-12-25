@@ -57,8 +57,8 @@ export const DEFAULT_PLUGIN_MAX_HEAP_MEGABYTES = 256;
 export const DEFAULT_PLUGIN_MAX_WASM_MEGABYTES = 512;
 /**
  * Resident set above which a plugin host is started afresh between calls (ADR-0034 follow-up d):
- * the renditions plugin's `wasm-vips` peaks at about 230 to 350 MB, so twice that is a leak or
- * a codec's linear memory that never shrinks.
+ * the largest plugin measured (the renditions plugin with libvips) peaked at about 230 to 350 MB, so
+ * twice that is a leak or a codec's linear memory that never shrinks.
  */
 export const DEFAULT_PLUGIN_RECYCLE_ABOVE_MEGABYTES = 600;
 const PLUGINS_DEFAULTS = {

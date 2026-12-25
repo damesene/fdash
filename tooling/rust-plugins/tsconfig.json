@@ -14,6 +14,7 @@
   "references": [
     { "path": "../../packages/contracts" },
     { "path": "../../packages/plugin-sdk" },
-    { "path": "../../apps/plugin-host" }
+    { "path": "../../apps/plugin-host" },
+    { "path": "../bench" }
   ]
 }

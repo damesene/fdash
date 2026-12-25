@@ -1,82 +1,22 @@
 import { createHash } from "node:crypto";
 import type { PathSegment, PluginModule, VfsPath } from "@fdash-app/plugin-sdk/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import javascript from "../../../plugins/archive-zip/src/server.ts";
-import {
-  caller,
-  fakeHost,
-  path,
-  runtime,
-  text,
-} from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
-import { utf8 } from "../../../plugins/archive-zip/src/zip/test-support/node-apis.ts";
-import {
-  buildZip,
-  extraField,
-  noise,
-} from "../../../plugins/archive-zip/src/zip/test-support/zip-fixture.ts";
 import { componentPlugin } from "./component-plugin.ts";
 import { sequence } from "./damage.ts";
+import { recordedAnswers, recordedInput } from "./recorded-answers.ts";
 import { endProcesses } from "./server-process.ts";
+import { caller, fakeHost, path, runtime, text } from "./support/fake-host.ts";
 
-/** Damaged and hostile archives: the plugin in Rust shows, reads, unpacks and refuses the same as the one in JavaScript. */
+/**
+ * Damaged and hostile archives: what the plugin shows, reads, unpacks and refuses is what its first form in JavaScript
+ * did (`recorded-answers.ts`). The archives are recorded too, because their packed bytes depend on the zlib of Node:
+ * folders and files of one name, names outside the archive, ZIP64 and other encodings (0, 1), names not every disk takes
+ * (2), an unknown compression (3), and entries that claim 2^53 - 1 and 2^62 bytes (4, 5).
+ */
 const ROUNDS = 400;
-const TEXT = utf8("some text that compresses, some text that compresses. ".repeat(40));
-
-const ARCHIVES: readonly Uint8Array[] = [
-  buildZip([
-    { name: "docs/" },
-    { name: "docs/readme.txt", data: TEXT, method: 8 },
-    { name: "docs/readme.txt", data: utf8("twice") },
-    { name: "docs", data: utf8("a file and a folder") },
-    { name: "../up.txt", data: utf8("x") },
-    { name: "/absolute/./a//b.txt", data: utf8("y"), method: 8 },
-    { name: "back\\slash.txt", data: utf8("z") },
-  ]),
-  buildZip(
-    [
-      { name: Uint8Array.of(0x82, 0xe1, 0x2e, 0x74), data: noise(5000), method: 8, zip64: true },
-      { name: Uint8Array.of(0xff, 0xfe, 0x2e, 0x74), data: utf8("invalid"), flags: 0x0800 },
-      { name: "time.txt", data: TEXT, method: 8, extra: extraField(0x5455, Uint8Array.of(1, 0, 0, 0, 0x60)) },
-      { name: "wrong.bin", data: utf8("crc"), crc32: 1 },
-    ],
-    { zip64End: true, comment: utf8("PK\u0005\u0006 a comment") },
-  ),
-  // Names that are not for every disk, or for none.
-  buildZip([
-    { name: "nul\0name.txt", data: utf8("n") },
-    { name: "folder\0/file.txt", data: utf8("n") },
-    { name: Uint8Array.of(0x82, 0, 0x2e, 0x74), data: utf8("n") },
-    { name: "C:/drive.txt", data: utf8("c") },
-    { name: "c:relative.txt", data: utf8("c") },
-    { name: "deep/C:/drive.txt", data: utf8("d") },
-    { name: "con.txt", data: utf8("reserved") },
-    { name: "Case.txt", data: utf8("one") },
-    { name: "case.txt", data: utf8("other") },
-    { name: "a/".repeat(1001), data: utf8("deep") },
-    { name: "l".repeat(4097), data: utf8("long") },
-  ]),
-  buildZip([
-    { name: "sound.txt", data: TEXT, method: 8 },
-    { name: "strange.bin", data: utf8("lzma"), method: 14 },
-  ]),
-  // Together more than any number of the core, and one alone.
-  claiming(2 ** 53 - 1),
-  claiming(2n ** 62n),
-];
-
-/** Two files that claim to have so many bytes once they are unpacked. */
-function claiming(size: number | bigint): Uint8Array {
-  const zip = buildZip([
-    { name: "one.txt", data: TEXT, method: 8, zip64: true },
-    { name: "two.txt", data: TEXT, method: 8, zip64: true },
-  ]);
-  const field = Buffer.from([1, 0, 24, 0]);
-  const bytes = Buffer.from(zip.buffer);
-  for (let at = bytes.indexOf(field); at >= 0; at = bytes.indexOf(field, at + 1))
-    bytes.writeBigUInt64LE(BigInt(size), at + field.length);
-  return zip;
-}
+const ARCHIVES: readonly Uint8Array[] = await Promise.all(
+  [0, 1, 2, 3, 4, 5].map((at) => recordedInput(`archive-${at}.zip`)),
+);
 
 function damaged(round: number): Uint8Array {
   const next = sequence(round);
@@ -169,21 +109,36 @@ async function seen(
   return result;
 }
 
+/** With its keys in order. */
+const sorted = (value: unknown): string =>
+  JSON.stringify(value, (_key, part: unknown) =>
+    typeof part === "object" && part !== null && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).sort(([one], [other]) => (one < other ? -1 : 1)))
+      : part,
+  );
+
+/** What is compared: the answer, or of one with a thousand folders in each other (20 MB) its start and its hash. */
+function readable(found: unknown): unknown {
+  const json = sorted(found);
+  if (json.length < 20_000) return JSON.parse(json);
+  const sha256 = createHash("sha256").update(json).digest("hex");
+  return { start: json.slice(0, 2000), length: json.length, sha256 };
+}
+
 describe("a damaged archive", { timeout: 120_000 }, () => {
-  const one = patientHost();
-  const other = patientHost();
-  const first = javascript.create(one.host, runtime);
-  let second: ReturnType<PluginModule["create"]>;
+  const fake = patientHost();
+  let plugin: ReturnType<PluginModule["create"]>;
   beforeAll(() => {
-    second = componentPlugin("archive-zip").create(other.host, runtime);
+    plugin = componentPlugin("archive-zip").create(fake.host, runtime);
   });
-  it("is the same to both plugins", async () => {
+  it("is what it was to the plugin in JavaScript", async () => {
+    const before = await recordedAnswers("archive-zip-answers.json");
     let opened = 0;
     for (let round = 0; round < ROUNDS; round++) {
       const zip = round < ARCHIVES.length ? (ARCHIVES[round] as Uint8Array) : damaged(round);
-      const expected = await seen(one, first, zip);
-      expect(await seen(other, second, zip), `round ${round}`).toEqual(expected);
-      if ("value" in (expected.open as object)) opened++;
+      const found = await seen(fake, plugin, zip);
+      expect(readable(found), `round ${round}`).toEqual(before(round));
+      if ("value" in (found.open as object)) opened++;
     }
     // Neither all refused nor all sound: the rounds reach past the first check.
     expect(opened).toBeGreaterThan(ROUNDS / 4);

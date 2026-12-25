@@ -24,7 +24,6 @@ pub fn permission_args(permissions: Option<&ProcessPermissions>) -> Vec<String> 
     let switches = [
         (permissions.allow_network, "--allow-net"),
         (permissions.allow_child_process, "--allow-child-process"),
-        (permissions.allow_workers, "--allow-worker"),
     ];
     let switches = switches
         .into_iter()

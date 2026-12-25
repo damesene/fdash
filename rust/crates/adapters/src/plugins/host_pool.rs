@@ -4,7 +4,6 @@ mod options;
 mod table;
 
 use std::ffi::OsStr;
-use std::path::PathBuf;
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
@@ -23,24 +22,20 @@ use tokio::time::timeout;
 
 use super::compiled_plugins::CompileFor;
 use super::leftover_hosts::HostOwner;
-use super::plugin_package_digest;
 use super::plugin_process::{Imports, PluginProcess};
 use super::wasm_program::plugin_program;
 
 use table::{Host, Shared};
 
-pub use options::{PluginHostPoolOptions, TrustedWorkerPlugin};
+pub use options::PluginHostPoolOptions;
 
-/// The capability a host started with `--allow-worker` offers in addition (ADR-0034).
-const WASM_THREADS: &str = "wasm.threads";
 /// How long a killed host may take to be gone.
 const KILLED_GRACE: Duration = Duration::from_secs(3);
 
 /// One plugin host process per plugin (brief 8.4), started through `ProcessLauncher` with the Node
 /// permission model (ADR-0003): read access to the host code and the plugin's folder, no writes, no
 /// network (whatever the manifest lists: a plugin's HTTP goes through the core, M5-1), no child
-/// processes, and no workers except for a trusted built-in plugin whose package digest the core
-/// recorded (ADR-0034). Process mechanics only; lifecycle policy is the application's
+/// processes and no worker threads. Process mechanics only; lifecycle policy is the application's
 /// `PluginHostCoordinator`. Its calls need a tokio runtime.
 #[derive(Debug)]
 pub struct ChildPluginHostPool {
@@ -62,29 +57,19 @@ impl ChildPluginHostPool {
 
     /// Ends the plugin's running host, if any, and starts the one of activation `run`. Fails when the plugin was
     /// stopped or activated again since then.
-    async fn replace(
-        &self,
-        spec: &PluginHostSpec,
-        may_start_workers: bool,
-        run: u64,
-    ) -> Result<Host, DomainError> {
+    async fn replace(&self, spec: &PluginHostSpec, run: u64) -> Result<Host, DomainError> {
         loop {
             if let Some(old) = self.host(&spec.plugin_id) {
                 self.end_now(&spec.plugin_id, &old).await;
             }
-            if let Some(host) = self.start(spec, may_start_workers, run)? {
+            if let Some(host) = self.start(spec, run)? {
                 return Ok(host);
             }
         }
     }
 
     /// `None` while the plugin has a host.
-    fn start(
-        &self,
-        spec: &PluginHostSpec,
-        may_start_workers: bool,
-        run: u64,
-    ) -> Result<Option<Host>, DomainError> {
+    fn start(&self, spec: &PluginHostSpec, run: u64) -> Result<Option<Host>, DomainError> {
         // Held until the host is in the table: no other activation comes between, and a host that ends at once
         // waits here to be taken out.
         let mut hosts = self.shared.hosts();
@@ -95,10 +80,7 @@ impl ChildPluginHostPool {
         if hosts.by_plugin.contains_key(&spec.plugin_id) {
             return Ok(None);
         }
-        let started = self
-            .options
-            .launcher
-            .spawn(&self.process_spec(spec, may_start_workers));
+        let started = self.options.launcher.spawn(&self.process_spec(spec)?);
         let started = started.map_err(|error| {
             let message = "The plugin host could not be started";
             DomainError::new(DomainErrorCode::PluginError, message).with_details([
@@ -131,7 +113,7 @@ impl ChildPluginHostPool {
         }
     }
 
-    fn process_spec(&self, spec: &PluginHostSpec, may_start_workers: bool) -> ProcessSpec {
+    fn process_spec(&self, spec: &PluginHostSpec) -> Result<ProcessSpec, DomainError> {
         let options = &self.options;
         let mut args = plugin_args(&spec.plugin_id, &spec.location, &spec.server_entry);
         args.extend(options.owner.as_ref().map(HostOwner::argument));
@@ -139,36 +121,15 @@ impl ChildPluginHostPool {
         let node = || Program::Node {
             entry: options.host_entry.clone(),
             runtime_args: options.runtime_args.clone(),
-            permissions: Some(plugin_permissions(
-                &options.host_read_paths,
-                &spec.location,
-                may_start_workers,
-            )),
+            permissions: Some(plugin_permissions(&options.host_read_paths, &spec.location)),
         };
-        let (program, args) = plugin_program(wasm, &spec.server_entry, args, node);
-        ProcessSpec {
+        let (program, args) = plugin_program(wasm, &spec.server_entry, args, node)?;
+        Ok(ProcessSpec {
             program,
             args,
             env: Vec::new(),
             same_group: false,
-        }
-    }
-
-    /// Whether the plugin is a trusted built-in whose package is exactly the one recorded at startup.
-    async fn may_start_workers(&self, spec: &PluginHostSpec) -> bool {
-        let mut trusted = self.options.trusted_worker_plugins.iter();
-        let Some(trusted) = trusted.find(|trusted| trusted.plugin_id == spec.plugin_id) else {
-            return false;
-        };
-        let location = PathBuf::from(&spec.location);
-        let digest = spawn_blocking(move || plugin_package_digest(&location)).await;
-        let is_same = matches!(digest, Ok(Ok(digest)) if digest == trusted.sha256);
-        if !is_same {
-            let message = "A plugin's package differs from the one shipped with fdash; it gets no worker threads";
-            let fields = [("pluginId", spec.plugin_id.as_str().into())];
-            self.options.logger.warn(message, fields);
-        }
-        is_same
+        })
     }
 
     /// Waits for a host asked to stop; SIGTERM, then SIGKILL, each after the grace period.
@@ -209,15 +170,10 @@ fn stopped(plugin_id: &str, message: &str) -> DomainError {
 }
 
 /// What a plugin process may do: read fdash's code and the plugin's folder.
-pub fn plugin_permissions(
-    read_paths: &[String],
-    location: &str,
-    allow_workers: bool,
-) -> ProcessPermissions {
+pub fn plugin_permissions(read_paths: &[String], location: &str) -> ProcessPermissions {
     let own = std::iter::once(location.to_owned());
     ProcessPermissions {
         fs_read: read_paths.iter().cloned().chain(own).collect(),
-        allow_workers,
         ..ProcessPermissions::default()
     }
 }
@@ -243,18 +199,15 @@ impl PluginHostPool for ChildPluginHostPool {
 
     async fn activate(&self, spec: &PluginHostSpec) -> Result<PluginHelloAnswer, DomainError> {
         let run = self.shared.begin(&spec.plugin_id);
-        let has_threads = self.may_start_workers(spec).await;
         let compiled = self.compiled(spec, CompileFor::Use).await?;
-        let host = self.replace(spec, has_threads, run).await?;
+        let host = self.replace(spec, run).await?;
         if let Some(compiled) = compiled {
             host.process.name_compiled(&compiled);
         }
-        let mut hello = self.options.hello.clone();
-        if has_threads {
-            hello.capabilities.push(WASM_THREADS.to_owned());
-        }
         let limit = self.options.handshake_timeout;
-        let answer = host.process.handshake(&hello, RunContext::Host, limit);
+        let answer = host
+            .process
+            .handshake(&self.options.hello, RunContext::Host, limit);
         let answer = answer.await;
         if let Err(error) = &answer {
             let details = error.details.as_ref();

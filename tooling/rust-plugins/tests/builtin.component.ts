@@ -15,8 +15,8 @@ import { endProcesses } from "./server-process.ts";
 /**
  * Every built-in plugin in Rust as it is built, against a host that serves nothing: in every run context it
  * answers the handshake as its manifest declares, needs only capabilities fdash knows, and activates and
- * deactivates without an import (brief 14.1 item 9). The same of the JavaScript ones: apps/plugin-host
- * `builtin-plugins.test.ts`.
+ * deactivates without an import (brief 14.1 item 9). The handshake says nothing of the deployment but the build,
+ * so a plugin must answer the server and the desktop app alike (OQ-13).
  */
 const PLUGINS = new URL("../../../plugins/", import.meta.url);
 
@@ -28,18 +28,23 @@ const manifests = readdirSync(PLUGINS, { withFileTypes: true })
     if (!manifest.success) throw new Error(`plugins/${name}/manifest.json: ${manifest.error.message}`);
     return manifest.data;
   });
+const DEPLOYMENTS = ["server", "desktop"];
+const CONTEXTS = ["host", "task", "sandbox"] as const;
 const inRust = manifests.filter(({ entry }) => entry.runtime === "wasm");
 
 afterAll(endProcesses);
 
-it("covers the plugins in Rust", () => {
+it("covers every built-in plugin with server code", () => {
   expect(inRust.map(({ id }) => id)).toEqual(["archive-zip", "checksum", "renditions"]);
+  const withServerCode = manifests.filter(({ entry }) => entry.server !== undefined);
+  expect(withServerCode).toEqual(inRust);
+  for (const { entry } of inRust) expect(entry.server).toBe("dist/server.wasm");
 });
 
 describe.each(inRust)("$id", ({ id, activation, capabilities }) => {
-  it.each(["host", "task", "sandbox"] as const)(
-    "answers the handshake as its manifest declares (%s)",
-    async (context) => {
+  it.each(DEPLOYMENTS.flatMap((deployment) => CONTEXTS.map((context) => [deployment, context] as const)))(
+    "answers the handshake as its manifest declares (%s, %s)",
+    async (deployment, context) => {
       const imports: string[] = [];
       const host = new Proxy(
         {},
@@ -50,7 +55,7 @@ describe.each(inRust)("$id", ({ id, activation, capabilities }) => {
           },
         },
       );
-      const plugin = componentPlugin(id, undefined, context);
+      const plugin = componentPlugin(id, undefined, context, `${deployment}-test`);
       const [imported, runtime] = [host, {}] as unknown as Parameters<PluginModule["create"]>;
       const exports = plugin.create(imported, runtime);
       const reply = await exports.lifecycle.hello({} as never);

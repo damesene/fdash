@@ -173,12 +173,10 @@ touch input over CDP.
   stays its own file at the path `tsc` gives it, because the core starts the plugin
   host by path and grants plugin
   processes read access to the application folder (`hostReadPaths`). Files stay files where code
-  reads them at run time: the web build, the built-in plugins and their WebAssembly modules, the
-  Electron preload and jco's bindings generator, copied next to the plugin host's bundle
-  (`dist/vendor/jco-transpile`), where a bundle finds it through its own version of
-  `apps/plugin-host/src/wasm/jco-vendor.ts`. Development, tests and `pnpm dev` run the unbundled
-  code (`pnpm dev`: the core from cargo's debug build, `tooling/dev`); the conformance case `bundled-host` runs a JavaScript and a WebAssembly plugin in the
-  bundled host with nothing else readable, `check-image.sh` covers the core and the bundled host in the image,
+  reads them at run time: the web build, the built-in plugins and their WebAssembly modules and the
+  Electron preload. Development, tests and `pnpm dev` run the unbundled
+  code (`pnpm dev`: the core from cargo's debug build, `tooling/dev`); the conformance case `bundled-host` runs a JavaScript plugin in the bundled host
+  with nothing else readable, and a WebAssembly one beside it, `check-image.sh` covers the core and the bundled host in the image,
   and the desktop end-to-end test runs against a packaged app. A process of Node ships only the npm
   packages it uses: every import of its entry is in its bundle and loaded at each start, so
   `runtime-bundles.process.test.ts` lists what each one may hold. Sizes, startup and memory:

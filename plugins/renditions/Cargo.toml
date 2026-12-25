@@ -9,17 +9,19 @@ publish.workspace = true
 crate-type = ["cdylib"]
 
 [features]
-# Not the plugin but its parts, for the tests that both forms of it share.
-testing = ["dep:wit-bindgen"]
+# Not the plugin but its parts, for their tests in JavaScript.
+testing = ["dep:fdash-plugin-parts", "dep:serde", "dep:serde_json"]
 
 [dependencies]
 base64.workspace = true
 fast_image_resize.workspace = true
+fdash-plugin-parts = { workspace = true, optional = true }
 fdash-plugin-sdk.workspace = true
 libwebp-sys.workspace = true
 png.workspace = true
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 thumbhash.workspace = true
-wit-bindgen = { workspace = true, optional = true }
 zune-core.workspace = true
 zune-jpeg.workspace = true
 

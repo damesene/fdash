@@ -1,11 +1,10 @@
 import type { PluginModule } from "@fdash-app/contracts";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import javascript from "../../../plugins/archive-zip/src/server.ts";
-import { caller, fakeHost, runtime, text } from "../../../plugins/archive-zip/src/test-support/fake-host.ts";
-import { buildZip, concat, noise } from "../../../plugins/archive-zip/src/zip/test-support/zip-fixture.ts";
 import { boundedStreams, fail } from "./bounded-streams.ts";
 import { componentPlugin } from "./component-plugin.ts";
 import { endProcesses } from "./server-process.ts";
+import { caller, fakeHost, runtime, text } from "./support/fake-host.ts";
+import { buildZip, concat, noise } from "./support/zip-fixture.ts";
 
 /**
  * What an archive needs while one of its files is being read (ADR-0042): streams longer than every
@@ -13,10 +12,8 @@ import { endProcesses } from "./server-process.ts";
  */
 const MIB = 1 << 20;
 
-describe.each([
-  ["JavaScript", javascript],
-  ["Rust", componentPlugin("archive-zip")],
-] as const)("the zip plugin in %s", { timeout: 30_000 }, (_name, plugin: PluginModule) => {
+describe("the zip plugin", { timeout: 30_000 }, () => {
+  const plugin = componentPlugin("archive-zip");
   const large = noise(32 * MIB);
   const inner = buildZip([{ name: "large.bin", data: large }]);
   const outer = buildZip([

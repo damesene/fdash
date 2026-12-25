@@ -193,7 +193,7 @@ Additional rules:
   Knip, Vitest, the Rust workspace and the conformance suite. Must pass before every commit; keep it under 2 minutes.
   `tooling/check/run-check.mjs` runs the steps concurrently (ESLint, Vitest and Rust after `tsc -b`, conformance after
   Rust, the timing tests last and alone), prefixes their output with the step name and ends with a table of step times.
-  It needs cargo.
+  It needs cargo, with the target `wasm32-unknown-unknown` and clang for the plugins in Rust (see `test:rust-plugins`).
 - `pnpm check:rust`: the step `rust` of `pnpm check` alone: `cargo fmt --check`, clippy, `cargo test`; it
   answers at once while no Rust input changed since its last pass (docs/testing.md "Rust workspace").
 - `pnpm check:conformance`: the step `conformance` alone: the conformance suite without the plugin made from the
@@ -229,8 +229,8 @@ Additional rules:
   lock; docs/benchmarks.md. Not in
   `pnpm check`; `--smoke` runs in the process suite; `--compare a.json b.json` compares two results and
   `--matrix` compares cores in alternating rounds.
-- `pnpm test:conformance`: the cases of `tooling/conformance` over HTTP and WebSocket against a started core, which it
-  builds with cargo first (needs `tsc -b`; docs/testing.md "Conformance suite"). `--faults` runs those with killed jobs
+- `pnpm test:conformance`: the cases of `tooling/conformance` over HTTP and WebSocket against a started core. It
+  builds the core and the plugins that the chosen cases start first (needs `tsc -b`; docs/testing.md "Conformance suite"). `--faults` runs those with killed jobs
   and bad disks instead. CI runs every case.
 - `pnpm dev`: the core (built by cargo, again on every change) and the web dev server together.
 - `pnpm gen:rust-contracts`: regenerate the Rust types, schema tables and vectors from the zod contracts;

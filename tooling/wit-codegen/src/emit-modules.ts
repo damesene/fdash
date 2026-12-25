@@ -7,7 +7,6 @@ export function emitIndex(): string {
   return [
     GENERATED_HEADER,
     "/** The plugin runtime interface (ADR-0023), exported by `@fdash-app/contracts` as `pluginRuntime`. */",
-    'export * from "./plugin-runtime-component.ts";',
     'export * from "./plugin-runtime-guest-methods.ts";',
     'export * from "./plugin-runtime-host-methods.ts";',
     'export type * from "./plugin-runtime-interfaces.ts";',

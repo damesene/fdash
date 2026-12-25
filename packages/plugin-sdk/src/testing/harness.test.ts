@@ -283,7 +283,7 @@ describe("plugin test harness", () => {
 
 describe("renditions", () => {
   const thumbs = definePlugin({
-    uses: ["renditions", "wasm.threads"],
+    uses: ["renditions", "frame.renditions"],
     renditions: {
       async image(source, ask, ctx) {
         const head = await source.read(1, 2);
@@ -291,7 +291,10 @@ describe("renditions", () => {
           format: ask.formats[0] ?? "png",
           width: ask.maxEdge,
           height: 1,
-          placeholder: { format: "thumbhash", value: ctx.offered("wasm.threads") ? "threads" : "single" },
+          placeholder: {
+            format: "thumbhash",
+            value: ctx.offered("frame.renditions") ? "offered" : "missing",
+          },
           bytes: Uint8Array.from([...head, source.size]),
         };
       },
@@ -309,16 +312,16 @@ describe("renditions", () => {
       format: "jpeg",
       width: 64,
       height: 1,
-      placeholder: { format: "thumbhash", value: "single" },
+      placeholder: { format: "thumbhash", value: "missing" },
       bytes: Uint8Array.from([8, 7, 4]),
     });
     await expect(harness.render("other", new Uint8Array(1))).rejects.toThrow(/Unknown rendition/);
   });
 
   it("tells the plugin which capabilities the handshake offered", async () => {
-    const harness = createPluginHarness(thumbs, { capabilities: ["renditions", "wasm.threads"] });
+    const harness = createPluginHarness(thumbs, { capabilities: ["renditions", "frame.renditions"] });
     await harness.hello();
-    expect((await harness.render("image", new Uint8Array(3))).placeholder?.value).toBe("threads");
+    expect((await harness.render("image", new Uint8Array(3))).placeholder?.value).toBe("offered");
   });
 });
 

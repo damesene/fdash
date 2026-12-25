@@ -8,8 +8,6 @@
     { "path": "apps/plugin-host" },
     { "path": "apps/web" },
     { "path": "apps/desktop" },
-    { "path": "plugins/checksum" },
-    { "path": "plugins/archive-zip" },
     { "path": "plugins/text-viewer" },
     { "path": "plugins/image-viewer" },
     { "path": "plugins/pdf-viewer" },

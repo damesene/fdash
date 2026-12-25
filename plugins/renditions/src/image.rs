@@ -1,4 +1,4 @@
-//! The `image` rendition (`render-image.ts`): what is read and refused, and which bytes are decoded.
+//! The `image` rendition: what is read and refused, and which bytes are decoded.
 
 use crate::header::{self, Format, Header};
 

@@ -1,0 +1,1660 @@
+{
+  "answers": [
+    {
+      "[]": {
+        "entries": [
+          {
+            "childCount": 1,
+            "kind": "directory",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "docs"
+            }
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "back\\slash.txt"
+            },
+            "size": 1
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"back\\\\slash.txt\"}]": {
+        "value": "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"},{\"tag\":\"text\",\"val\":\"readme.txt\"}]": {
+        "value": "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"}]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "readme.txt"
+            },
+            "size": 5
+          }
+        ]
+      },
+      "files": [
+        ["out/back\\slash.txt", "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"],
+        ["out/docs/readme.txt", "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"],
+        ["text:out/text:docs", "dir"]
+      ],
+      "open": {},
+      "unpack": {}
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "value": "7 f1234d75178d892a133a410355a5a990cf75d2f33eba25d575943d4df632f3a4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "value": "5000 e290b22bd54aa35b41cd0568dd7deae8b9fc45fcef0aa438fc3f8b7da60c9d4a"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (CRC mismatch)"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "childCount": 1,
+            "kind": "directory",
+            "name": {
+              "tag": "text",
+              "val": "deep"
+            }
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "con.txt"
+            },
+            "size": 8
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "Case.txt"
+            },
+            "size": 3
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "case.txt"
+            },
+            "size": 5
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"Case.txt\"}]": {
+        "value": "3 7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"
+      },
+      "[{\"tag\":\"text\",\"val\":\"case.txt\"}]": {
+        "value": "5 d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa"
+      },
+      "[{\"tag\":\"text\",\"val\":\"con.txt\"}]": {
+        "value": "8 c0d03c1239e01842d73cf046314bdc7de6e5d3280afc9776262f78be40a95bab"
+      },
+      "[{\"tag\":\"text\",\"val\":\"deep\"},{\"tag\":\"text\",\"val\":\"C:\"},{\"tag\":\"text\",\"val\":\"drive.txt\"}]": {
+        "value": "1 18ac3e7343f016890c510e93f935261169d9e3f565436429830faf0934f4f8e4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"deep\"},{\"tag\":\"text\",\"val\":\"C:\"}]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "drive.txt"
+            },
+            "size": 1
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"deep\"}]": {
+        "entries": [
+          {
+            "childCount": 1,
+            "kind": "directory",
+            "name": {
+              "tag": "text",
+              "val": "C:"
+            }
+          }
+        ]
+      },
+      "files": [
+        ["out/Case.txt", "3 7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed"],
+        ["out/case.txt", "5 d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa"],
+        ["out/con.txt", "8 c0d03c1239e01842d73cf046314bdc7de6e5d3280afc9776262f78be40a95bab"],
+        ["out/deep/C:/drive.txt", "1 18ac3e7343f016890c510e93f935261169d9e3f565436429830faf0934f4f8e4"],
+        ["text:out/text:deep", "dir"],
+        ["text:out/text:deep/text:C:", "dir"]
+      ],
+      "open": {},
+      "unpack": {}
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "sound.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "strange.bin"
+            },
+            "size": 4
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"sound.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"strange.bin\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "unsupported",
+        "message": "Compression method 14 is not supported"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "one.txt"
+            },
+            "size": 9007199254740991
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "two.txt"
+            },
+            "size": 9007199254740991
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"one.txt\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"two.txt\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (data or size)"
+      }
+    },
+    {
+      "open": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: a size or offset is too large"
+      },
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: a size or offset is too large"
+      }
+    },
+    {
+      "open": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: no ZIP64 end of central directory record"
+      },
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: no ZIP64 end of central directory record"
+      }
+    },
+    {
+      "open": {
+        "code": "invalidInput",
+        "message": "Not a zip archive: no end of central directory record"
+      },
+      "unpack": {
+        "code": "invalidInput",
+        "message": "Not a zip archive: no end of central directory record"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "sound.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "strange.b\nn"
+            },
+            "size": 4
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"sound.txt\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"strange.b\\nn\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "unsupported",
+        "message": "Compression method 14 is not supported"
+      }
+    },
+    {
+      "open": {
+        "code": "invalidInput",
+        "message": "The zip archive is truncated"
+      },
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The zip archive is truncated"
+      }
+    },
+    {
+      "open": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: a central directory record is cut short"
+      },
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: a central directory record is cut short"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "sound.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "strange.bin"
+            },
+            "size": 4
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"sound.txt\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"strange.bin\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "unsupported",
+        "message": "Compression method 14 is not supported"
+      }
+    },
+    {
+      "open": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: ZIP64 values without a ZIP64 end of central directory record"
+      },
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: ZIP64 values without a ZIP64 end of central directory record"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "value": "7 f1234d75178d892a133a410355a5a990cf75d2f33eba25d575943d4df632f3a4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (CRC mismatch)"
+      }
+    },
+    {
+      "start": "{\"[]\":{\"entries\":[{\"childCount\":1,\"kind\":\"directory\",\"name\":{\"tag\":\"text\",\"val\":\"deep\"}},{\"kind\":\"file\",\"mtimeMs\":315532800000,\"name\":{\"tag\":\"text\",\"val\":\"con.txt\"},\"size\":8},{\"kind\":\"file\",\"mtimeMs\":315532800000,\"name\":{\"tag\":\"text\",\"val\":\"Case.txt\"},\"size\":3},{\"kind\":\"file\",\"mtimeMs\":315532800000,\"name\":{\"tag\":\"text\",\"val\":\"case.txt\"},\"size\":5},{\"childCount\":1,\"kind\":\"directory\",\"name\":{\"tag\":\"text\",\"val\":\"a\"}}]},\"[{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"Case.txt\\\"}]\":{\"value\":\"3 7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed\"},\"[{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"t",
+      "length": 20130428,
+      "sha256": "ad40087e9c6f0b05b81aa3def2224bb20b36f79372eb446ccb40a87b43df1caa"
+    },
+    {
+      "open": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: bad central directory record"
+      },
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: bad central directory record"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "value": "7 f1234d75178d892a133a410355a5a990cf75d2f33eba25d575943d4df632f3a4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "value": "5000 e290b22bd54aa35b41cd0568dd7deae8b9fc45fcef0aa438fc3f8b7da60c9d4a"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (data or size)"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4u8Q=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4u8Q==\"}]": {
+        "value": "7 f1234d75178d892a133a410355a5a990cf75d2f33eba25d575943d4df632f3a4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (CRC mismatch)"
+      }
+    },
+    {
+      "open": {
+        "code": "invalidInput",
+        "message": "Multi-disk zip archives are not supported"
+      },
+      "unpack": {
+        "code": "invalidInput",
+        "message": "Multi-disk zip archives are not supported"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "childCount": 2,
+            "kind": "directory",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "docs"
+            }
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "back\\slash.txt"
+            },
+            "size": 1
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"back\\\\slash.txt\"}]": {
+        "value": "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"},{\"tag\":\"text\",\"val\":\"readme.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"},{\"tag\":\"text\",\"val\":\"re dme.txt\"}]": {
+        "value": "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"}]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "readme.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "re dme.txt"
+            },
+            "size": 5
+          }
+        ]
+      },
+      "files": [
+        ["out/back\\slash.txt", "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"],
+        ["out/docs/readme.txt", "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"],
+        ["out/docs/re dme.txt", "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"],
+        ["text:out/text:docs", "dir"]
+      ],
+      "open": {},
+      "unpack": {}
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "childCount": 2,
+            "kind": "directory",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "docs"
+            }
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "back\\slash.txt"
+            },
+            "size": 1
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"back\\\\slash.txt\"}]": {
+        "value": "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"},{\"tag\":\"text\",\"val\":\"readme.txt\"}]": {
+        "value": "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"},{\"tag\":\"text\",\"val\":\"readme.t t\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"}]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "readme.t t"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "readme.txt"
+            },
+            "size": 5
+          }
+        ]
+      },
+      "files": [
+        ["out/back\\slash.txt", "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"],
+        ["out/docs/readme.txt", "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"],
+        ["out/docs/readme.t t", "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"],
+        ["text:out/text:docs", "dir"]
+      ],
+      "open": {},
+      "unpack": {}
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "é\u0001.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "value": "7 f1234d75178d892a133a410355a5a990cf75d2f33eba25d575943d4df632f3a4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"é\\u0001.t\"}]": {
+        "value": "5000 e290b22bd54aa35b41cd0568dd7deae8b9fc45fcef0aa438fc3f8b7da60c9d4a"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (data or size)"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "childCount": 2,
+            "kind": "directory",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "docs"
+            }
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "back\\slash.txt"
+            },
+            "size": 1
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"back\\\\slash.txt\"}]": {
+        "value": "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"},{\"tag\":\"text\",\"val\":\"readme.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"},{\"tag\":\"text\",\"val\":\"readme.Çxt\"}]": {
+        "value": "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"}]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "readme.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "readme.Çxt"
+            },
+            "size": 5
+          }
+        ]
+      },
+      "files": [
+        ["out/back\\slash.txt", "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"],
+        ["out/docs/readme.txt", "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"],
+        ["out/docs/readme.Çxt", "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"],
+        ["text:out/text:docs", "dir"]
+      ],
+      "open": {},
+      "unpack": {}
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "value": "5000 e290b22bd54aa35b41cd0568dd7deae8b9fc45fcef0aa438fc3f8b7da60c9d4a"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: an entry's local header is missing"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: an entry's local header is missing"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 336614400000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "value": "7 f1234d75178d892a133a410355a5a990cf75d2f33eba25d575943d4df632f3a4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "value": "5000 e290b22bd54aa35b41cd0568dd7deae8b9fc45fcef0aa438fc3f8b7da60c9d4a"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (CRC mismatch)"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "value": "7 f1234d75178d892a133a410355a5a990cf75d2f33eba25d575943d4df632f3a4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (CRC mismatch)"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 312940800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "value": "7 f1234d75178d892a133a410355a5a990cf75d2f33eba25d575943d4df632f3a4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "value": "5000 e290b22bd54aa35b41cd0568dd7deae8b9fc45fcef0aa438fc3f8b7da60c9d4a"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (stored sizes differ)"
+      }
+    },
+    {
+      "start": "{\"[]\":{\"entries\":[{\"childCount\":1,\"kind\":\"directory\",\"name\":{\"tag\":\"text\",\"val\":\"deep\"}},{\"kind\":\"file\",\"mtimeMs\":315532800000,\"name\":{\"tag\":\"text\",\"val\":\"con.txt\"},\"size\":8},{\"kind\":\"file\",\"mtimeMs\":315532800000,\"name\":{\"tag\":\"text\",\"val\":\"Case.txt\"},\"size\":3},{\"kind\":\"file\",\"mtimeMs\":315532800000,\"name\":{\"tag\":\"text\",\"val\":\"case.txt\"},\"size\":5},{\"childCount\":1,\"kind\":\"directory\",\"name\":{\"tag\":\"text\",\"val\":\"a\"}}]},\"[{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"Case.txt\\\"}]\":{\"value\":\"3 7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed\"},\"[{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"t",
+      "length": 20132408,
+      "sha256": "55c3f96277f67a053eb0a5c87cd9fd12e4f5990208982d9f1def481c61ac5ce9"
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "childCount": 1,
+            "kind": "directory",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "docs"
+            }
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "back\\slash.txt"
+            },
+            "size": 1
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"back\\\\slash.txt\"}]": {
+        "value": "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"},{\"tag\":\"text\",\"val\":\"readme.txt\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"}]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "readme.txt"
+            },
+            "size": 5
+          }
+        ]
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (CRC mismatch)"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "value": "7 f1234d75178d892a133a410355a5a990cf75d2f33eba25d575943d4df632f3a4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (CRC mismatch)"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "childCount": 1,
+            "kind": "directory",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "docs"
+            }
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "back\\sla h.txt"
+            },
+            "size": 1
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"back\\\\sla h.txt\"}]": {
+        "value": "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"},{\"tag\":\"text\",\"val\":\"readme.txt\"}]": {
+        "value": "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"}]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "readme.txt"
+            },
+            "size": 5
+          }
+        ]
+      },
+      "files": [
+        ["out/back\\sla h.txt", "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"],
+        ["out/docs/readme.txt", "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"],
+        ["text:out/text:docs", "dir"]
+      ],
+      "open": {},
+      "unpack": {}
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "value": "5000 e290b22bd54aa35b41cd0568dd7deae8b9fc45fcef0aa438fc3f8b7da60c9d4a"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (CRC mismatch)"
+      }
+    },
+    {
+      "start": "{\"[]\":{\"entries\":[{\"childCount\":1,\"kind\":\"directory\",\"name\":{\"tag\":\"text\",\"val\":\"deep\"}},{\"kind\":\"file\",\"mtimeMs\":315532800000,\"name\":{\"tag\":\"text\",\"val\":\"con.txt\"},\"size\":8},{\"kind\":\"file\",\"mtimeMs\":315532800000,\"name\":{\"tag\":\"text\",\"val\":\"Case.txt\"},\"size\":3},{\"kind\":\"file\",\"mtimeMs\":315532800000,\"name\":{\"tag\":\"text\",\"val\":\"case.txt\"},\"size\":5},{\"childCount\":1,\"kind\":\"directory\",\"name\":{\"tag\":\"text\",\"val\":\"a\"}}]},\"[{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"Case.txt\\\"}]\":{\"value\":\"3 7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed\"},\"[{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\\u0001a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a\\\"},{\\\"tag\\\":\\\"text\\\",\\\"val\\\":\\\"a",
+      "length": 20141438,
+      "sha256": "799d6b0a3804f7a43ebe34870efd04dbab64d96413c0f570ef076089afaab28d"
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "sound.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315629280000,
+            "name": {
+              "tag": "text",
+              "val": "strange.bin"
+            },
+            "size": 4
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"sound.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"strange.bin\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "unsupported",
+        "message": "Compression method 14 is not supported"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "sound.ûxt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "strange.bin"
+            },
+            "size": 4
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"sound.ûxt\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"strange.bin\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "unsupported",
+        "message": "Compression method 14 is not supported"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "childCount": 1,
+            "kind": "directory",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "docs"
+            }
+          },
+          {
+            "childCount": 1,
+            "kind": "directory",
+            "name": {
+              "tag": "text",
+              "val": ".Ç"
+            }
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "back\\slash.txt"
+            },
+            "size": 1
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\".Ç\"},{\"tag\":\"text\",\"val\":\"up.txt\"}]": {
+        "value": "1 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+      },
+      "[{\"tag\":\"text\",\"val\":\".Ç\"}]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "up.txt"
+            },
+            "size": 1
+          }
+        ]
+      },
+      "[{\"tag\":\"text\",\"val\":\"back\\\\slash.txt\"}]": {
+        "value": "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"},{\"tag\":\"text\",\"val\":\"readme.txt\"}]": {
+        "value": "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"
+      },
+      "[{\"tag\":\"text\",\"val\":\"docs\"}]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "readme.txt"
+            },
+            "size": 5
+          }
+        ]
+      },
+      "files": [
+        ["out/.Ç/up.txt", "1 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"],
+        ["out/back\\slash.txt", "1 594e519ae499312b29433b7dd8a97ff068defcba9755b6d5d00e84c524d67b06"],
+        ["out/docs/readme.txt", "5 dc8ffdbf2736dbdf39508017ac594e0d069f3eee9b0f29ece256aa7d831f9ef6"],
+        ["text:out/text:.Ç", "dir"],
+        ["text:out/text:docs", "dir"]
+      ],
+      "open": {},
+      "unpack": {}
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éßÇt"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.txt"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "value": "7 f1234d75178d892a133a410355a5a990cf75d2f33eba25d575943d4df632f3a4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.txt\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éßÇt\"}]": {
+        "value": "5000 e290b22bd54aa35b41cd0568dd7deae8b9fc45fcef0aa438fc3f8b7da60c9d4a"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (CRC mismatch)"
+      }
+    },
+    {
+      "open": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: the central directory cannot hold 2 entries"
+      },
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The zip archive is corrupt: the central directory cannot hold 2 entries"
+      }
+    },
+    {
+      "[]": {
+        "entries": [
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "éß.t"
+            },
+            "size": 5000
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "bytes",
+              "val": "//4udA=="
+            },
+            "size": 7
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 1610612736000,
+            "name": {
+              "tag": "text",
+              "val": "time.t▒t"
+            },
+            "size": 2160
+          },
+          {
+            "kind": "file",
+            "mtimeMs": 315532800000,
+            "name": {
+              "tag": "text",
+              "val": "wrong.bin"
+            },
+            "size": 3
+          }
+        ]
+      },
+      "[{\"tag\":\"bytes\",\"val\":\"//4udA==\"}]": {
+        "value": "7 f1234d75178d892a133a410355a5a990cf75d2f33eba25d575943d4df632f3a4"
+      },
+      "[{\"tag\":\"text\",\"val\":\"time.t▒t\"}]": {
+        "value": "2160 458b47adcfa5517f63df9b7eba010f6ccddf7b20477e26dbdbfd39cd218c6124"
+      },
+      "[{\"tag\":\"text\",\"val\":\"wrong.bin\"}]": {
+        "message": "aborted"
+      },
+      "[{\"tag\":\"text\",\"val\":\"éß.t\"}]": {
+        "message": "aborted"
+      },
+      "open": {},
+      "unpack": {
+        "code": "invalidInput",
+        "message": "The entry is corrupt (CRC mismatch)"
+      }
+    }
+  ],
+  "rounds": [
+    0, 1, 2, 3, 4, 5, 0, 6, 7, 3, 7, 5, 0, 1, 2, 8, 4, 7, 0, 9, 7, 3, 4, 5, 7, 1, 2, 7, 4, 5, 7, 7, 2, 3, 4,
+    10, 7, 1, 2, 11, 4, 5, 0, 12, 2, 7, 10, 5, 7, 1, 7, 9, 9, 5, 7, 13, 14, 15, 4, 5, 7, 16, 2, 3, 7, 5, 0, 1,
+    2, 9, 7, 5, 0, 17, 2, 3, 18, 5, 19, 16, 2, 3, 9, 7, 20, 21, 2, 7, 7, 5, 7, 1, 2, 3, 4, 9, 0, 13, 7, 3, 9,
+    7, 9, 13, 2, 3, 4, 7, 7, 1, 2, 11, 9, 15, 22, 7, 2, 7, 10, 5, 9, 1, 2, 3, 10, 7, 0, 7, 7, 11, 4, 7, 0, 23,
+    2, 7, 10, 5, 9, 13, 2, 7, 4, 7, 0, 24, 2, 3, 4, 5, 0, 25, 7, 11, 7, 5, 7, 18, 2, 3, 7, 5, 0, 10, 2, 3, 18,
+    5, 0, 10, 7, 3, 9, 5, 7, 1, 2, 3, 4, 5, 0, 7, 2, 7, 4, 7, 0, 1, 2, 3, 7, 5, 0, 7, 2, 3, 4, 7, 0, 26, 2, 3,
+    4, 7, 9, 7, 2, 3, 4, 5, 0, 13, 2, 3, 9, 5, 0, 13, 2, 11, 9, 5, 18, 1, 2, 7, 4, 5, 10, 27, 2, 3, 9, 5, 9,
+    15, 28, 7, 4, 5, 29, 30, 2, 9, 4, 5, 15, 7, 2, 3, 4, 5, 7, 1, 2, 3, 7, 7, 7, 13, 2, 3, 4, 5, 31, 7, 7, 7,
+    4, 5, 0, 32, 33, 34, 4, 5, 15, 10, 2, 7, 4, 5, 0, 13, 2, 3, 4, 5, 7, 1, 2, 7, 4, 10, 7, 1, 2, 3, 4, 5, 0,
+    7, 7, 3, 7, 5, 0, 13, 2, 7, 7, 7, 0, 1, 2, 35, 4, 5, 7, 32, 2, 11, 7, 7, 9, 1, 2, 3, 4, 5, 36, 1, 2, 7,
+    18, 5, 9, 37, 2, 3, 4, 5, 0, 1, 7, 7, 4, 5, 7, 1, 2, 38, 4, 5, 0, 1, 2, 11, 4, 5, 10, 5, 7, 7, 4, 5, 15,
+    39, 2, 10, 7, 15, 7, 1, 7, 11, 4, 7, 7, 7, 2, 15, 4, 5, 0, 1, 2, 9, 7, 18, 7, 9, 2, 11, 15, 5, 15, 7, 7, 3
+  ]
+}
