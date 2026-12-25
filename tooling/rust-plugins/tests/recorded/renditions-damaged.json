@@ -1,12 +1,4 @@
 {
-  "headers": [
-    [2368, "d58db952437f08fdf63429771b52ee9e5aaf00c51d2d1aa944b9bc38e2f077b2"],
-    [2210, "33859a26e83a947f825004d89feb052b729f42088a2f3a80ecb22a5c98d422ef"],
-    [1350, "14063b473f68710552952c1723f9b317b61c487f2fa6411b93022dd86b488bf8"],
-    [1184, "c2ae43bd1d134cb414d8e44bddb4c73193c1b26e0d4e9d61fdf8946e9d5e4e24"],
-    [1136, "c0d297050ba97c8ddd9b6eb8c16bd6de26f8714ab594313356b9aacce08c2906"],
-    [1403, "0e46d0af1f8ece6d1e5b3e8a6a575f2e40989a5e7e5ccffbfcbd07365fd20320"]
-  ],
   "whole": {
     "baseline.jpg": "64x43 of 300x200",
     "progressive.jpg": "64x43 of 300x200",
@@ -417,14 +409,5 @@
     "64x43 of 300x200",
     "invalidInput",
     "64x43 of 300x200"
-  ],
-  "sums": {
-    "baseline.jpg": "7b4dd44c16ffa6e1ebe659962efd197acde0101f5f0c755f878c5b75c2045107",
-    "progressive.jpg": "07ca388c0ec66535ab973616eb511d44a90bb557b4d4b9106ce72f6e9005a066",
-    "rgb.png": "93460292dc9b42b5240914d533b0fb5ef0c7e395a5b95db9f1c5a2833b96f639",
-    "alpha.png": "14aeb84452d1ee3a4794e8339ef1f6bced611f8a06b2cbf8c7af196617ba5d94",
-    "interlaced.png": "76654d63938cca0fba9d06316fd7063ffffb711b98be36387f249ddf359a7c73",
-    "lossy.webp": "e3aa874fba23032797684f5c41a47297f76c124fc7a670673676d91dc34b7ea1",
-    "lossless.webp": "990a2b7b719c5c26be62c4cc55102497c277c7d822abf0a8f533a14cf7943739"
-  }
+  ]
 }

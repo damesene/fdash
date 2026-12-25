@@ -1,18 +1,19 @@
-import { createHash } from "node:crypto";
 import { createPluginHarness, type PluginHarness } from "@fdash-app/plugin-sdk/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { fail } from "./bounded-streams.ts";
 import { componentPlugin } from "./component-plugin.ts";
 import { damage } from "./damage.ts";
 import recorded from "./recorded/renditions-damaged.json" with { type: "json" };
+import { recordedAnswers, recordedInput } from "./recorded-answers.ts";
 import { readImageHeader } from "./renditions/parts.ts";
 import { exif, jpeg, png, webp } from "./renditions/test-images.ts";
-import { type Pictures, pictures } from "./renditions-pictures.ts";
 import { endProcesses } from "./server-process.ts";
 
 /**
- * Damaged and hostile pictures: the plugin reads from a header what its first form in JavaScript did, recorded before
- * that one was removed, and no picture ends its process.
+ * Damaged and hostile pictures, against what the first form of the plugin in JavaScript made of them
+ * (`recorded-answers.ts`). Of a damaged header the code that reads headers, called alone, tells exactly the same. A
+ * damaged picture is drawn or refused by other decoders than then, so a part of them may end the other way; none ends
+ * the process.
  */
 const HEADERS = 20_000;
 const ROUNDS = 400;
@@ -28,7 +29,8 @@ const outcome = async (h: PluginHarness, picture: Uint8Array) => {
 
 const drawn = (result: string) => result.includes(" of ");
 
-it("reads the same from damaged headers", () => {
+it("reads the same from damaged headers", async () => {
+  const before = await recordedAnswers<string>("damaged-headers.json");
   const heads = [
     jpeg(4000, 3000, [exif(6, jpeg(160, 120))]),
     jpeg(300, 200, [exif(3)]),
@@ -37,33 +39,25 @@ it("reads the same from damaged headers", () => {
     webp("VP8L", 1000, 700),
     webp("VP8X", 1000, 700),
   ];
-  const hashes = heads.map(() => createHash("sha256"));
-  const found = heads.map(() => 0);
   for (let round = 0; round < HEADERS; round++) {
     const kind = round % heads.length;
     const header = readImageHeader(damage(heads[kind] ?? fail("no picture"), round));
-    if (header !== undefined) found[kind] = (found[kind] ?? 0) + 1;
     const { offset, length } = header?.exifThumbnail ?? {};
     const line = header && [header.format, header.width, header.height, header.orientation, offset, length];
-    hashes[kind]?.update(`${line?.join(" ") ?? "none"}\n`);
+    expect(line?.join(" ") ?? "none", `picture ${kind}, round ${round}`).toBe(before(round));
   }
-  expect(hashes.map((hash, kind) => [found[kind], hash.digest("hex")])).toEqual(recorded.headers);
 });
 
 describe("the renditions plugin", { timeout: 170_000 }, () => {
-  let made: Pictures;
-  beforeAll(async () => {
-    made = await pictures();
-  });
   afterAll(endProcesses);
 
   it("refuses or draws every damaged picture and goes on", async () => {
     const h = createPluginHarness(componentPlugin("renditions"), { capabilities: ["renditions"] });
     await h.hello();
-    const all = Object.entries(made);
-    const sum = (picture: Uint8Array) => createHash("sha256").update(picture).digest("hex");
-    // What was recorded is of these pictures; another version of libvips may write others.
-    expect(Object.fromEntries(all.map(([name, picture]) => [name, sum(picture)]))).toEqual(recorded.sums);
+    const names = Object.keys(recorded.whole);
+    const all = await Promise.all(
+      names.map(async (name) => [name, await recordedInput(`pictures/${name}`)] as const),
+    );
     let other = 0;
     for (let round = 0; round < ROUNDS; round++) {
       const [name, picture] = all[round % all.length] ?? fail("no picture");

@@ -39,19 +39,19 @@ behaviour it checks is POSIX-only by design is skipped there with `skipIf(proces
 "win32")`, its reason in a comment and its row in windows-support.md "Tests skipped on
 Windows"; never to hide a failure.
 
-| Suite        | What it covers                                                         | Needs                        |
-| ------------ | ---------------------------------------------------------------------- | ---------------------------- |
-| `unit`       | contracts, web-core, plugin-sdk, the rules of the repository           | nothing                      |
-| `web`        | apps/web and ui-kit in a simulated DOM                                 | happy-dom                    |
-| `node`       | plugin host, desktop main process and plugins in one process           | temp dirs                    |
-| `process`    | files named `*.process.test.ts`: real plugin host processes            | `tsc -b` first               |
-| `perf`       | tests with a time limit, serially (see "Timing tests")                 | `tsc -b`, cargo              |
-| startup      | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium             |
-| conformance  | `pnpm test:conformance`: the core as a black box (see below)           | `tsc -b`, cargo              |
-| bench        | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first               |
-| `rust`       | `pnpm check:rust`: the crates of the core (see "Rust workspace")       | `tsc -b`, cargo              |
-| rust-plugins | `pnpm test:rust-plugins`: plugins in Rust in the core (see below)      | Rust, its WebAssembly target |
-| image        | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image             |
+| Suite        | What it covers                                                         | Needs                       |
+| ------------ | ---------------------------------------------------------------------- | --------------------------- |
+| `unit`       | contracts, web-core, plugin-sdk, the rules of the repository           | nothing                     |
+| `web`        | apps/web and ui-kit in a simulated DOM                                 | happy-dom                   |
+| `node`       | plugin host, desktop main process and plugins in one process           | temp dirs                   |
+| `process`    | files named `*.process.test.ts`: real plugin host processes            | `tsc -b` first              |
+| `perf`       | tests with a time limit, serially (see "Timing tests")                 | `tsc -b`, cargo             |
+| startup      | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium            |
+| conformance  | `pnpm test:conformance`: the core as a black box (see below)           | `tsc -b`, as `rust-plugins` |
+| bench        | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first              |
+| `rust`       | `pnpm check:rust`: the crates of the core (see "Rust workspace")       | `tsc -b`, cargo             |
+| rust-plugins | `pnpm test:rust-plugins`: plugins in Rust in the core (see below)      | Rust for WebAssembly, clang |
+| image        | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image            |
 
 The `unit`, `web` and `node` suites run without per-file isolation (`isolate: false`): the files
 of one Vitest worker share modules and the simulated DOM, which saves most of the import and DOM
@@ -120,16 +120,19 @@ server does, starts the plugin's process and is a `PluginModule`, so whatever te
 `<plugin>.component.ts` holds the tests of the first form of each plugin in JavaScript, unchanged; `zip/` and `renditions/` those of
 its parts, which run in Node as plain WebAssembly modules that only the tests use (`parts-module.ts`, the crate
 `tooling/rust-plugins/parts`: JSON in and out). The others cover files that change or fail, damaged ones, several calls at
-once and little memory. What the JavaScript form made of damaged archives and pictures was recorded before it was removed
-(`tests/recorded`), and the plugins must answer the same. `builtin.component.ts` compares the handshake of every plugin
+once and little memory. What the JavaScript form made of damaged archives and pictures was recorded before it was removed,
+with the archives and pictures themselves (`tests/recorded`), and the plugins must answer the same. A recorded answer is
+changed only together with a deliberate change of what the plugin does. The commit names that change, and its review reads
+the difference between the old answer and the new one. `builtin.component.ts` compares the handshake of every plugin
 with its manifest.
 
 ## Conformance suite
 
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
 HTTP and WebSocket. It is the specification of what is visible from outside: a rule seen there gets a case. It builds
-`fdash-server` and the built-in plugins in Rust ("Plugins in Rust": `renditions` needs clang) first and needs the output of
-`tsc -b`.
+`fdash-server` and the built-in plugins that the chosen cases start first, and needs the output of `tsc -b`. A plugin
+`<id>` is started only by `builtin-<id>.conformance.ts`, so `pnpm test:conformance intruder` builds none and the whole suite
+needs what they need ("Plugins in Rust": `renditions` needs clang).
 
 `pnpm check` runs the suite in its step `conformance` (`pnpm check:conformance` alone), without the plugin made from the
 template, which takes minutes. The step answers at once while nothing the server is made of changed since its last pass. CI

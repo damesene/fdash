@@ -1,24 +1,21 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import type { PathSegment, PluginModule, VfsPath } from "@fdash-app/plugin-sdk/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { componentPlugin } from "./component-plugin.ts";
 import { sequence } from "./damage.ts";
-import recorded from "./recorded/archive-zip-damaged.json" with { type: "json" };
+import { recordedAnswers, recordedInput } from "./recorded-answers.ts";
 import { endProcesses } from "./server-process.ts";
 import { caller, fakeHost, path, runtime, text } from "./support/fake-host.ts";
 
 /**
  * Damaged and hostile archives: what the plugin shows, reads, unpacks and refuses is what its first form in JavaScript
- * did, recorded (one hash per round) before that one was removed. The archives are recorded too, because their packed
- * bytes depend on the zlib of Node: folders and files of one name, names outside the archive, ZIP64 and other encodings
- * (0, 1), names not every disk takes (2), an unknown compression (3), and entries that claim 2^53 - 1 and 2^62 bytes (4, 5).
+ * did (`recorded-answers.ts`). The archives are recorded too, because their packed bytes depend on the zlib of Node:
+ * folders and files of one name, names outside the archive, ZIP64 and other encodings (0, 1), names not every disk takes
+ * (2), an unknown compression (3), and entries that claim 2^53 - 1 and 2^62 bytes (4, 5).
  */
 const ROUNDS = 400;
 const ARCHIVES: readonly Uint8Array[] = await Promise.all(
-  [0, 1, 2, 3, 4, 5].map(async (at) =>
-    Uint8Array.from(await readFile(new URL(`recorded/archive-${at}.zip`, import.meta.url))),
-  ),
+  [0, 1, 2, 3, 4, 5].map((at) => recordedInput(`archive-${at}.zip`)),
 );
 
 function damaged(round: number): Uint8Array {
@@ -112,13 +109,21 @@ async function seen(
   return result;
 }
 
-/** The recorded hash is of the JSON with its keys in order. */
+/** With its keys in order. */
 const sorted = (value: unknown): string =>
   JSON.stringify(value, (_key, part: unknown) =>
     typeof part === "object" && part !== null && !Array.isArray(part)
       ? Object.fromEntries(Object.entries(part).sort(([one], [other]) => (one < other ? -1 : 1)))
       : part,
   );
+
+/** What is compared: the answer, or of one with a thousand folders in each other (20 MB) its start and its hash. */
+function readable(found: unknown): unknown {
+  const json = sorted(found);
+  if (json.length < 20_000) return JSON.parse(json);
+  const sha256 = createHash("sha256").update(json).digest("hex");
+  return { start: json.slice(0, 2000), length: json.length, sha256 };
+}
 
 describe("a damaged archive", { timeout: 120_000 }, () => {
   const fake = patientHost();
@@ -127,13 +132,12 @@ describe("a damaged archive", { timeout: 120_000 }, () => {
     plugin = componentPlugin("archive-zip").create(fake.host, runtime);
   });
   it("is what it was to the plugin in JavaScript", async () => {
+    const before = await recordedAnswers("archive-zip-answers.json");
     let opened = 0;
     for (let round = 0; round < ROUNDS; round++) {
       const zip = round < ARCHIVES.length ? (ARCHIVES[round] as Uint8Array) : damaged(round);
       const found = await seen(fake, plugin, zip);
-      const json = sorted(found);
-      const hash = createHash("sha256").update(json).digest("hex").slice(0, 16);
-      expect(hash, `round ${round}: ${json.slice(0, 2000)}`).toBe(recorded[round]);
+      expect(readable(found), `round ${round}`).toEqual(before(round));
       if ("value" in (found.open as object)) opened++;
     }
     // Neither all refused nor all sound: the rounds reach past the first check.
