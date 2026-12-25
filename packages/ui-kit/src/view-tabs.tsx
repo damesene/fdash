@@ -29,7 +29,7 @@ export interface ViewTabsProps {
 export function ViewTabs({ label, tabs, shown, onSelect, children }: ViewTabsProps) {
   const id = useId();
   return (
-    <div className="grid min-w-0 gap-3">
+    <div className="grid min-w-0">
       <RovingFocus.Root asChild orientation="horizontal" loop>
         <div role="tablist" aria-label={label} className="flex min-w-0 gap-1 border-b border-border">
           {tabs.map((tab) => {

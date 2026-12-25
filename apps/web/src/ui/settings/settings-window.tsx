@@ -145,7 +145,14 @@ export function SettingsWindow(props: SettingsWindowProps) {
           content: <FileTypesPage input={props.input} sections={modules.fileTypesSections()} />,
         };
       case "about":
-        return { ...page, content: <AboutContent desktopVersion={props.desktopVersion} /> };
+        return {
+          ...page,
+          content: (
+            <div className="pt-4">
+              <AboutContent desktopVersion={props.desktopVersion} />
+            </div>
+          ),
+        };
       case "plugins":
         return {
           ...page,
