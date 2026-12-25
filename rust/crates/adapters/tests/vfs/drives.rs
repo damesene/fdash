@@ -297,31 +297,67 @@ async fn tells_the_number_of_the_disk_that_is_in_a_drive_now() {
     assert_eq!(roots.disk(&id("home")).await, None);
 }
 
-/// A sleeping hard disk or a dead share: the question is asked once, and the job is made with what is known.
-#[tokio::test]
-async fn does_not_ask_a_drive_for_its_disk_that_still_owes_an_answer() {
-    let folder = TestFolder::new();
-    let (answer, answers) = channel::<Volume>();
+/// A drive that answers with the number sent to it, one question after the other.
+fn numbered_drive(folder: &TestFolder) -> (Arc<SystemDrives>, PathBuf, Receiver<()>, Sender<u64>) {
+    let (answer, answers) = channel::<u64>();
     let (asked, asks) = channel();
     let (answers, asked) = (Mutex::new(answers), Mutex::new(asked));
     let ask = move |_: &Path| {
         asked.lock().unwrap().send(()).unwrap();
-        Ok(answers.lock().unwrap().recv().ok())
+        let disk = answers.lock().unwrap().recv().ok();
+        Ok(Some(Volume {
+            disk,
+            ..Volume::default()
+        }))
     };
-    let there = vec![id("z")];
-    let places = vec![place("z", folder.path("z"))];
-    let roots = open(&[], SystemDrives::with(places, move || there.clone(), ask));
-    assert_eq!(roots.disk(&id("z")).await, None);
-    assert_eq!(roots.disk(&id("z")).await, None);
+    let path = folder.path("z");
+    let places = vec![place("z", path.clone())];
+    let drives = SystemDrives::with(places, || vec![id("z")], ask);
+    (Arc::new(drives), path, asks, answer)
+}
+
+/// A sleeping hard disk or a dead share: the job is made without a number, and the drive is asked once.
+#[tokio::test]
+async fn tells_no_disk_of_a_drive_that_does_not_answer() {
+    let folder = TestFolder::new();
+    let (drives, path, asks, answer) = numbered_drive(&folder);
+    assert_eq!(drives.disk(&path).await, None);
+    assert_eq!(drives.disk(&path).await, None);
     assert_eq!(asks.try_iter().count(), 1);
-    let numbered = Volume {
-        disk: Some(7),
-        ..volume("Archive")
-    };
-    answer.send(numbered).unwrap();
-    while labels(&roots).await != ["/z Z: Archive"] {}
-    // It is asked again and silent again; the last answer counts.
-    assert_eq!(roots.disk(&id("z")).await, Some(7));
+    drop(answer);
+}
+
+/// A card reader keeps its letter. The number of the card before would protect the wrong one.
+#[tokio::test]
+async fn never_tells_the_disk_that_was_in_the_drive_before() {
+    let folder = TestFolder::new();
+    let (drives, path, asks, answer) = numbered_drive(&folder);
+    answer.send(1).unwrap();
+    assert_eq!(drives.disk(&path).await, Some(1));
+    // It is late for a listing once, with the first card in it.
+    assert_eq!(drives.present().await[0].volume.disk, Some(1));
+    assert_eq!(asks.try_iter().count(), 2);
+    // The second card comes, and the drive does not answer.
+    assert_eq!(drives.disk(&path).await, None);
+
+    // The open question is answered with the first card: it is waited for, and the drive is asked again.
+    let asking = Arc::clone(&drives);
+    let place = path.clone();
+    let disk = tokio::spawn(async move { asking.disk(&place).await });
+    tokio::task::yield_now().await;
+    answer.send(1).unwrap();
+    answer.send(2).unwrap();
+    assert_eq!(disk.await.unwrap(), Some(2));
+
+    // Quick again: the next listing that asks it notes so, and the one after waits for its answer.
+    for number in [3, 4] {
+        answer.send(number).unwrap();
+        drives.present().await;
+        answer.send(number).unwrap();
+        assert_eq!(drives.disk(&path).await, Some(number));
+    }
+    answer.send(5).unwrap();
+    assert_eq!(drives.present().await[0].volume.disk, Some(5));
 }
 
 /// The number the server remembers and the one the worker compares with it are one. Only the drive of

@@ -25,8 +25,8 @@ whose server is off.
 - **No polling.** `RootRegistry.list` asks the system each time. The app already lists the roots and the
   shown folders again when its window gets the focus back.
 - **A drive is asked on a thread of its own**, and all together have 1 s. One that is late is shown with what was known
-  before, at first its letter, and is not asked again until it has answered. No later listing waits for it, so its answer
-  shows in the one after: until then a changed disk has the name of the one before. An empty drive is not shown. The
+  before, at first its letter, and is not asked again until it has answered. No listing waits for it until it was quick
+  again, so its answer shows in the one after: until then a changed disk has the name of the one before. An empty drive is not shown. The
   start asks none.
 - **Nothing is written to a drive** to find out what it can do, unlike to a configured writable root: the system tells
   whether it is read-only and can hold links, the rest is what Windows usually does.
@@ -38,15 +38,16 @@ whose server is off.
   number of the disk in each drive its plan touches (`Job.disks`, stored in `plan_json`), and its worker gets it with the root.
   The worker compares it each time it opens the folder of the root, so before every call on files, and refuses with
   `IO_ERROR` and the reason `otherDisk`. This also covers a disk that is changed while the job runs. The server compares
-  nothing: a drive that needs seconds to wake up delays only its own job.
+  nothing when a job starts: a drive that needs seconds to wake up delays only its own job.
   - The refused job is `Failed`. Retry starts it again for the same disk, with the steps it had already done, so connecting
-    the right disk and pressing Retry goes on. That is also so after a Resume or an answer with the wrong disk.
+    the right disk and pressing Retry goes on. That is also so after a Resume or an answer with the wrong disk. A Retry with the
+    wrong disk still in the drive is refused with `otherDisk` at once: the server would look there for what is left to do.
   - The number is the serial number of the volume in what Windows tells about an open folder, for the server and the worker.
     Only drives on Windows have one: device numbers on Linux and in Docker change with a mount and would refuse healthy jobs.
     A configured root that is a whole drive has it too, one that is a folder on a drive has not.
   - The server asks for it when the plan is confirmed, not when it is made: a disk changed while the preview is open is
-    not noticed. A drive that still owes an answer, or was late once, is not waited for; its last known number counts. If
-    none is known, the job is not protected.
+    not noticed. A drive has 1 s to answer a question asked for this job. If it does not, the job is not protected: an
+    earlier answer never counts, since another card may be in the reader by now.
   - Some virtual drives may have a new number at each mount: their jobs are refused after a new mount and have to be made
     again. Two cloned disks have one number and are not told apart.
 - The port is `Drives` (application), its adapter `SystemDrives`; the system calls are in `fdash-os`.

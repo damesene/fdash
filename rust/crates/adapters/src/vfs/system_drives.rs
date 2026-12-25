@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::io;
-use std::iter;
 use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -12,12 +11,13 @@ use async_trait::async_trait;
 use fdash_application::ports::{Drive, DrivePlace, Drives, Volume};
 use fdash_domain::{DomainError, RootId};
 use futures_util::future::join_all;
+use tokio::sync::OwnedMutexGuard;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
 use crate::system::run_blocking;
 
-/// How long the drives may take to say what is on them, all together.
+/// How long the drives may take to say what is on them, all together for a listing.
 const ANSWER_LIMIT: Duration = Duration::from_secs(1);
 
 /// The ids of the drives there are; asks no drive.
@@ -25,8 +25,11 @@ type Connected = Box<dyn Fn() -> Vec<RootId> + Send + Sync>;
 /// Asks what is on the drive at a path; none when nothing is in it.
 type Ask = Arc<dyn Fn(&Path) -> io::Result<Option<Volume>> + Send + Sync>;
 
+/// Runs until the drive answers; tells the number of its disk.
+type Question = JoinHandle<Result<Option<u64>, DomainError>>;
+
 /// Asks the system for its drives, and each drive on a thread of its own what is on it. A drive that
-/// hangs is not asked again before it answered, and one that was late is not waited for again while it is there.
+/// hangs is not asked again before it answered, and no listing waits for one that was late the last time.
 pub struct SystemDrives {
     places: Vec<DrivePlace>,
     connected: Connected,
@@ -37,8 +40,9 @@ pub struct SystemDrives {
 #[derive(Debug, Default)]
 struct Known {
     answer: Answer,
-    is_asked: bool,
-    /// It kept a listing waiting once. From then on its last answer is shown.
+    /// Taken while it owes an answer: one question at a time.
+    turn: Arc<tokio::sync::Mutex<()>>,
+    /// It was late for the last listing that asked it. Until it is quick again its last answer is shown.
     is_slow: bool,
 }
 
@@ -114,44 +118,46 @@ impl SystemDrives {
         }
     }
 
-    /// Asks a drive, unless it still owes an answer. Returns what to wait for.
-    fn ask(&self, place: &DrivePlace) -> Option<JoinHandle<Result<(), DomainError>>> {
-        let was_slow = {
-            let mut known = lock(&self.known);
-            let known = known.entry(place.id.clone()).or_default();
-            if known.is_asked {
-                return None;
-            }
-            known.is_asked = true;
-            known.is_slow
-        };
+    /// Asks a drive that owes no answer, which `turn` proves. Tells the number of its disk.
+    fn ask(&self, place: &DrivePlace, turn: OwnedMutexGuard<()>) -> Question {
         let (ask, known) = (Arc::clone(&self.ask), Arc::clone(&self.known));
         let (id, path) = (place.id.clone(), place.os_path.clone());
         // Spawned: the thread goes on when nobody waits any more.
-        let answered = tokio::spawn(run_blocking(move || {
+        tokio::spawn(run_blocking(move || {
             let answer = match ask(&path) {
                 Ok(Some(volume)) => Answer::Holds(volume),
                 Ok(None) => Answer::Empty,
                 // It is there, but locked or not formatted: opening it says so.
                 Err(_) => Answer::Holds(Volume::default()),
             };
-            let mut known = lock(&known);
-            let known = known.entry(id).or_default();
-            known.answer = answer;
-            known.is_asked = false;
-            Ok(())
-        }));
-        (!was_slow).then_some(answered)
+            let disk = match &answer {
+                Answer::Holds(volume) => volume.disk,
+                Answer::None | Answer::Empty => None,
+            };
+            lock(&known).entry(id).or_default().answer = answer;
+            drop(turn);
+            Ok(disk)
+        }))
     }
 
-    /// Asks these drives and waits for those that are not known to be late.
-    async fn ask_all(&self, places: impl Iterator<Item = &DrivePlace>) {
-        let answers: Vec<_> = places.filter_map(|place| self.ask(place)).collect();
-        if timeout(ANSWER_LIMIT, join_all(answers)).await.is_err() {
+    /// Asks a drive for a listing, unless it still owes an answer, and notes whether it is late. Returns
+    /// what to wait for.
+    fn ask_for_listing(&self, place: &DrivePlace) -> Option<JoinHandle<()>> {
+        let (turn, was_slow) = {
             let mut known = lock(&self.known);
-            let late = known.values_mut().filter(|known| known.is_asked);
-            late.for_each(|known| known.is_slow = true);
-        }
+            let known = known.entry(place.id.clone()).or_default();
+            (
+                Arc::clone(&known.turn).try_lock_owned().ok()?,
+                known.is_slow,
+            )
+        };
+        let question = self.ask(place, turn);
+        let (known, id) = (Arc::clone(&self.known), place.id.clone());
+        let noted = tokio::spawn(async move {
+            let is_slow = timeout(ANSWER_LIMIT, question).await.is_err();
+            lock(&known).entry(id).or_default().is_slow = is_slow;
+        });
+        (!was_slow).then_some(noted)
     }
 }
 
@@ -164,12 +170,13 @@ impl Drives for SystemDrives {
     async fn present(&self) -> Vec<Drive> {
         let connected = (self.connected)();
         // Another drive may come to the place of one that is gone.
-        lock(&self.known).retain(|id, known| known.is_asked || connected.contains(id));
+        lock(&self.known)
+            .retain(|id, known| known.turn.try_lock().is_err() || connected.contains(id));
         let there = || {
             let places = self.places.iter();
             places.filter(|place| connected.contains(&place.id))
         };
-        self.ask_all(there()).await;
+        join_all(there().filter_map(|place| self.ask_for_listing(place))).await;
         let known = lock(&self.known);
         let drives = there().filter_map(|place| {
             let volume = match known.get(&place.id).map(|known| &known.answer) {
@@ -186,11 +193,10 @@ impl Drives for SystemDrives {
     async fn disk(&self, os_path: &Path) -> Option<u64> {
         let mut places = self.places.iter();
         let place = places.find(|place| is_same_place(&place.os_path, os_path))?;
-        self.ask_all(iter::once(place)).await;
-        match &lock(&self.known).get(&place.id)?.answer {
-            Answer::Holds(volume) => volume.disk,
-            Answer::None | Answer::Empty => None,
-        }
+        let turn = Arc::clone(&lock(&self.known).entry(place.id.clone()).or_default().turn);
+        // An open question may be about the disk before this one, so its answer is only waited for.
+        let answered = async { self.ask(place, turn.lock_owned().await).await };
+        timeout(ANSWER_LIMIT, answered).await.ok()?.ok()?.ok()?
     }
 }
 

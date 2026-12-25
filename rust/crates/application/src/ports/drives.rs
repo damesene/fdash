@@ -57,7 +57,7 @@ pub trait Drives: fmt::Debug + Send + Sync {
     /// nobody for long: it is told with what was known before.
     async fn present(&self) -> Vec<Drive>;
 
-    /// The number of the disk that is in the drive at `os_path`; none when that is no drive, or nothing is
-    /// known. One that does not answer in time is told with what was known before.
+    /// The number of the disk that is in the drive at `os_path`; none when that is no drive, or it
+    /// does not answer in time. Never what was known before: the disk may have been changed since.
     async fn disk(&self, os_path: &Path) -> Option<u64>;
 }

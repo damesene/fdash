@@ -21,7 +21,7 @@ pub trait RootRegistry: fmt::Debug + Send + Sync {
     /// The provider of a root that [`RootRegistry::root`] knows. Its calls fail while the root is not there.
     fn provider(&self, id: &RootId) -> Result<Arc<dyn VfsProvider>, DomainError>;
 
-    /// The number of the disk that is in a drive, as far as it is known; none for a root that is no drive.
+    /// The number of the disk that is in a drive now; none for a root that is no drive or does not answer.
     async fn disk(&self, id: &RootId) -> Option<u64>;
 
     /// True when moving from `a` to `b` can be a single rename (brief 7.5 "same device means a single
