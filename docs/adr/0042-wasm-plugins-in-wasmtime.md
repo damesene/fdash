@@ -1,7 +1,7 @@
 # ADR-0042: WebAssembly plugins run in wasmtime inside the Rust executable
 
 - **Status:** Accepted (owner 2026-12-24). The key of the cache check lives in the server's memory, on condition that the
-  timing shows a short compile (decision 5)
+  timing shows a short compile (decision 5); it does ("Measurement")
 - **Date:** 2026-12-24
 
 ## Context
@@ -11,8 +11,7 @@ wasmtime inside its executable, and our own plugins are to be rewritten in Rust.
 good; viewer pages stay HTML and JavaScript. Today a component runs in Node through jco (ADR-0037).
 
 The trial (`spikes/wasmtime` in the git history) ran the test component and Rust versions of `checksum` and `renditions` in wasmtime
-behind the unchanged core, on Windows and Linux. **Nothing was timed**: every statement about speed or memory in use is
-open until the measurement (below).
+behind the unchanged core, on Windows and Linux. **Nothing was timed** in the trial; the measurement came later (below).
 
 ## Decision
 
@@ -295,7 +294,11 @@ Besides the decisions above:
 
 ## Measurement
 
-`tooling/bench` compares three forms of the same plugin: JavaScript in Node, Wasm in Node (jco), Wasm in wasmtime
-(docs/benchmarks.md "Plugins as WebAssembly"). The cores are the builds of 2c384b34, of 119c80b8, the last one that runs
-components in Node, and of today. Until it has run these are open: time of the first compile and of later starts, memory per plugin,
-checksum and thumbnail speed. The condition of decision 5 (the key in memory) and the order of the rewrite depend on them.
+Done on 2026-12-25 with three forms of the same plugins: JavaScript in Node, Wasm in Node (jco) and Wasm in wasmtime
+([results, tables and limits](../benchmarks/plugins-2026-12-25.md)).
+
+- The three plugins at rest take 8.57 MiB instead of 133 on Windows, 17.6 instead of 169 on Linux. Hashing, thumbnails and
+  unpacking are faster than in JavaScript.
+- Packing a ZIP archive is slower (1.29x on Windows, 1.16x on Linux), and so is listing 50,000 entries again (1.26x and 1.10x). The causes were not looked for.
+- **The condition of decision 5 holds**: the longest first call, compiling included, took 113 ms on Windows and 105 ms on Linux. The key stays in the
+  server's memory.
