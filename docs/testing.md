@@ -145,14 +145,14 @@ the test with what changed, whether it is breaking or an addition, the version i
   field gone, a new value, another default, an unknown keyword, ...), and fails when one is not reported.
 - **Breaking or not** depends on who sends the value: a new required field breaks those who send it, a new value of
   a list breaks those who receive it. For a type of the WIT the functions that use it say who sends it (`wit-shape.ts`); one
-  that goes both ways, or that `bytes` uses (`error-code`), may not change within a line. What the check does not know to be safe is breaking. An event whose own version
+  that goes both ways may only gain optional fields, and one that `bytes` uses (`error-code`) may not change within a line. What the check does not know to be safe is breaking. An event whose own version
   (`WS_PAYLOAD_VERSIONS`) rises is an addition, as an older client then loads its state again.
 - **Released versions.** `released` in a file names the first release that has the version; the update refuses to
   change it from then on, and compares with the last released file. `pnpm api:update --release <tag>` sets it before a
   tag (docs/releasing.md) and keeps the WebAssembly test plugin beside the file (`0.6.0.wasm`).
 - **Components of supported versions.** `plugin-versions.conformance.ts` runs every kept component, and for a version
-  without a release the current one. When the version rises, build the test plugin again
-  (`tooling/wasm-test-plugin/build.sh`): `kept-components.test.ts` fails until then.
+  without a release the current one. After a change of the WIT or of the test plugin, build it again
+  (`tooling/wasm-test-plugin/build.sh`) and commit `plugin.wasm` with `plugin.wasm.json`: `kept-components.test.ts` fails until then.
 - **After an upgrade of zod or TypeScript** the same API may be written in another way. Where the check knows both ways,
   nothing fails. Where it reports a difference it has no rule for, run
   `pnpm api:update --notation`, which writes the last released files anew and keeps their mark, and read the diff before

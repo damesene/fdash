@@ -17,20 +17,21 @@ a version must be easy to drop.
 1. **A fingerprint is a committed file with the shape of an API**, readable in a diff, one per version, in one folder
    per supported line: `packages/contracts/api/plugin/0.6/0.6.0.json`, `api/http/6/6.1.0.json`. It is made from the
    sources (zod schemas as JSON Schema, the WIT, the entry of a JavaScript plugin). The TypeScript generated from the WIT is
-   not in it a second time: the WIT is the judge for both languages. Texts are left out.
+   not in it a second time: the WIT is the judge for both languages. How the WIT is written in JavaScript is in it for a
+   small fixed sample, so a change of that notation is seen too. Texts are left out.
 2. **A test compares** the sources with the last released fingerprint and with the one of the current version. It says
    what changed, whether that is breaking or an addition, the version needed and the command `pnpm api:update`.
 3. **Direction decides.** What others send may take more and demand nothing new; what others receive may gain fields but
    no new values. A part that an existing route or call gets (a query, a limit) is compared with nothing to send and no
    limit. For the WIT the direction follows from the functions that use a type: the parameters of a host
-   function and the answers of a guest function come from the plugin, the rest from fdash. A type that goes both ways, and
-   every type of the interface `bytes`, which is linked with types of the host, may not change at all, so `error-code` cannot grow within a line. A message from fdash to a page is judged on its own, as a page drops one it does not know. Whatever the
+   function and the answers of a guest function come from the plugin, the rest from fdash. A type that goes both ways is judged in
+   both, so it may gain optional fields only. An answer of a plugin's function that comes or goes breaks, as older plugins answer as before; what a function of fdash answers newly is an addition. Every type of the interface `bytes`, which is linked with types of the host, may not change at all, so `error-code` cannot grow within a line. A message from fdash to a page is judged on its own, as a page drops one it does not know. Whatever the
    comparison does not know to be safe is breaking, also a difference that none of its rules names: the two shapes are
    compared as a whole too. A test changes the committed files in many places and expects each change to be reported.
 4. **"Released" is written in the file** (`released: "v0.9.0"`), set by `pnpm api:update --release <tag>`. The update
    never changes such a file, except with `--notation`, which writes it as a new zod or TypeScript would and only when no
    rule finds a change. The release refuses a tag while the current versions are not marked, so the mark cannot be
-   forgotten, and it refuses one when a file that the last releases marked is gone or names another release. Until then the file of a version may be rewritten, but it is still compared with the last released one.
+   forgotten, and it refuses one when a file that the last releases marked is gone or names another release, or a component they kept (decision 8) is gone or another build. Until then the file of a version may be rewritten, but it is still compared with the last released one.
 5. **To drop a version** of the plugin API, delete its folder and its entry in `PLUGIN_API_VERSIONS`. A test fails while
    the two disagree. What exists for one version only belongs into its folder, as the component of decision 8.
 6. **A complete run of the conformance suite proves the coverage.** The harness notes the routes that answered with
@@ -48,9 +49,13 @@ a version must be easy to drop.
    although the cases run only with the end-to-end tests.
 8. **A component built for each released version is kept** beside its fingerprint (`api/plugin/0.6/0.6.0.wasm`), put there by
    `api:update --release`: the WebAssembly test plugin as it was. `plugin-versions.conformance.ts` runs those of all
-   supported versions, which shows that a supported version works, not only that its shape is unchanged. The
+   supported versions, which shows that a supported version works, not only that its shape is unchanged: the handshake, commands, tasks, plans, questions,
+   logging, stored data and every function that fdash offered then. Not shown for components of older versions, as the
+   test plugin does not have it or the case does not run it: mounts (`vfs`), columns, operations, renditions, and with
+   them `outputs` and `source` beyond their refusal in a task. The
    component of a version without a release is the current test plugin, so nothing is committed twice. A test fails when a
-   component is missing, left over or built for another version.
+   component is missing, left over or built for another version, and when the current one was not built from its sources
+   as they are: `build.sh` writes the hashes of its inputs beside it (`plugin.wasm.json`), and `api:update --release` keeps no outdated one.
 
 ## Before 1.0
 
