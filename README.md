@@ -20,10 +20,12 @@ approved plan is [`docs/brief.md`](docs/brief.md), the progress
   stops the server. Every change is planned first, so conflicts and names the target cannot store
   are asked about before anything is written.
 - **Thumbnails and viewers:** list thumbnails for JPEG, PNG and WebP (made by the built-in
-  `renditions` plugin, cached, switchable), image, text and PDF viewers, ZIP archives opened as
+  `renditions` plugin, cached, switchable), image, text and PDF viewers beside
+  the list or in a window of their own, ZIP archives opened as
   folders, checksums.
-- **Plugins:** installed and updated at runtime without rebuilding; each runs in its own process
-  under Node's permission model, its pages in sandboxed frames. See [`docs/plugins.md`](docs/plugins.md).
+- **Plugins:** installed and updated at runtime without rebuilding; each runs in a process of its
+  own, a WebAssembly plugin in a sandbox and a JavaScript one under Node's permission model, its pages in sandboxed
+  frames. See [`docs/plugins.md`](docs/plugins.md).
 - **Installable web app** (PWA) with bookmarks, tab sets, light and dark themes and settings that
   follow you between devices.
 
@@ -43,7 +45,7 @@ the image yourself, see [Building the image yourself](#building-the-image-yourse
 proxy: download it from the GitHub release `desktop-v0.1.0` (Linux AppImage and deb,
 Windows installer marked experimental; on macOS use the web app). The Linux files need glibc 2.34 or
 newer (Ubuntu 22.04, Debian 12). It keeps its data in the OS's application
-data folder (`fdash`) and starts with your home folder as its only root; more roots go into
+data folder (`fdash`) and starts with your home folder and every drive of the machine as roots; more roots go into
 `core/fdash.yaml` there, in the format described under [Configuration](#configuration). It runs
 on an Electron beta (46) and has no auto-update yet.
 
@@ -71,7 +73,8 @@ reverse proxy that authenticates users, for example Caddy or Traefik with
   must carry a custom header and an `Origin` that matches it (CSRF protection).
 - fdash only serves the folders configured as roots; read-only roots cannot be changed through it.
 - The container drops root before fdash starts and runs as `PUID`/`PGID` (or as the `--user` you
-  give it). Plugins run in separate processes with Node's permission model.
+  give it). Plugins run in separate processes, as WebAssembly in a sandbox or as JavaScript with
+  Node's permission model.
 
 ## Quick start
 
@@ -321,7 +324,7 @@ What a version changes is in the [changelog](CHANGELOG.md), breaking changes fir
 Before 1.0, stored data is not guaranteed to be migrated: when a new version changes a stored
 format, fdash may move the older file aside (`*.old` next to it, for example
 `users/owner/bookmarks.json.old`), log a warning and start that part empty; your files and roots are
-never touched. Personal settings and the job database (`fdash.db`) are migrated in place so far;
+never touched. The open tabs and the settings of a device are kept in the browser and may start with defaults too. Personal settings and the job database (`fdash.db`) are migrated in place so far;
 jobs that were running continue as interrupted jobs you can resume. An older version refuses a job
 database a newer one has changed, so to go back, restore the backup instead of only starting the
 older image. From 1.0 on, every stored format is migrated at startup.
