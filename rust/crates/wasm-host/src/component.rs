@@ -18,12 +18,12 @@ use crate::peer::{Answer, GuestCall, Peer, failure};
 use crate::pending::{MAX_CALL_BYTES, PendingCalls};
 use crate::streams::Streams;
 
-/// `fdash:plugin/kv@0.5.0` for `kv`.
+/// `fdash:plugin/kv@0.6.0` for `kv`.
 pub(crate) fn instance_name(interface: &str) -> String {
     format!("{PLUGIN_RUNTIME_PACKAGE}/{interface}@{PLUGIN_RUNTIME_VERSION}")
 }
 
-/// `kv` for `fdash:plugin/kv@0.5.0`; `None` for another package or version.
+/// `kv` for `fdash:plugin/kv@0.6.0`; `None` for another package or version.
 pub(crate) fn interface_name(instance: &str) -> Option<&str> {
     let (interface, version) = in_package(instance)?.split_once('@')?;
     (version == PLUGIN_RUNTIME_VERSION).then_some(interface)

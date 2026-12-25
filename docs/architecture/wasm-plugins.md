@@ -2,7 +2,7 @@
 
 Part of the [architecture overview](../architecture.md).
 
-A plugin with `entry.runtime: "wasm"` names a `.wasm` component built against `fdash:plugin@0.5.0` for
+A plugin with `entry.runtime: "wasm"` names a `.wasm` component built against `fdash:plugin@0.6.0` for
 `wasm32-unknown-unknown`. The core runs it in wasmtime (below), never in Node: `apps/plugin-host` is for plugins in
 JavaScript alone. Until 2026-12-25 it ran components too, through jco (ADR-0037). The core's side, the package, the
 handshake and the messages are the same for both kinds. The functions of the WIT are `async func` (ADR-0023,

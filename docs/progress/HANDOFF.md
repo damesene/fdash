@@ -37,7 +37,7 @@ below is done, fold what still matters into STATUS.md and delete this file.
 - M0 to M5 are done. M6 is reviewed (`m6-review.md`, findings M6-1 to M6-35, "Fix round" table) and
   not closed yet.
 - Versions: root (server line) 0.9.0, desktop 0.1.0 (`apps/desktop/package.json`), API 5.6.0, SDK
-  0.5.0, WIT `fdash:plugin@0.5.0`.
+  0.6.0, WIT `fdash:plugin@0.6.0`.
 - Done since the M6 review:
   - **M6 review fixes** and **B1 to B7** with the web start measurement (`m6-review.md`,
     `m6-change-amplification.md`). Not done: M6-9 (shared stream route table, later), parts of
