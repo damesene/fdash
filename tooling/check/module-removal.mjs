@@ -146,14 +146,12 @@ const removed = removeModule();
 console.log(`Removed the module "${name}" in ${copy}:\n  ${removed.join("\n  ")}`);
 const [pnpm, ...pnpmArgs] = pnpmCommand();
 // Without the data of a module the HTTP API is another one, whose version rises when the module really goes (ADR-0048).
-const withoutFingerprints = ["--exclude", "tooling/api-guard/src/fingerprints.test.ts"];
+// Deleted in the copy: `--exclude` of the command line does not reach Vitest's projects.
+rmSync(join(copy, "tooling/api-guard/src/fingerprints.test.ts"));
 const steps = [
   [pnpm, [...pnpmArgs, "exec", "tsc", "-b"]],
   [pnpm, [...pnpmArgs, "exec", "depcruise", "apps", "packages", "--config", "dependency-cruiser.config.mjs"]],
-  [
-    pnpm,
-    [...pnpmArgs, "exec", "vitest", "run", "--project", "unit", "--project", "web", ...withoutFingerprints],
-  ],
+  [pnpm, [...pnpmArgs, "exec", "vitest", "run", "--project", "unit", "--project", "web"]],
 ];
 let code = 0;
 for (const [command, args] of steps) {
