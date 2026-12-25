@@ -102,7 +102,7 @@ export function SettingItem(props: SettingItemProps) {
               id={id}
               aria-describedby={about}
               aria-label={t("settings.homeFolderChoose", { folder })}
-              className="w-full justify-between border-control-border bg-list-bg font-normal"
+              className="w-full justify-between border-control-border bg-list-bg font-normal coarse:h-(--fd-hit-area)"
               onClick={() => folders?.choose(row, onChange)}
             >
               <span className="min-w-0 truncate">{folder}</span>

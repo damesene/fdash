@@ -24,7 +24,7 @@ export interface SettingRowProps {
   readonly note?: ReactNode;
   /** A word after the name of a setting that differs here ("Phone"). */
   readonly mark?: string | undefined;
-  /** The button that puts the setting back; its place stays empty until there is something to put back. */
+  /** The button that puts the setting back; until there is something to put back the texts have its place. */
   readonly reset?: { readonly label: string; readonly onReset: () => void } | undefined;
   /** Why the value is not saved, with a button that tries again when that can help. */
   readonly problem?:
@@ -71,7 +71,7 @@ export function SettingRow({ controls = "one", children, ...row }: SettingRowPro
         : { role: "group", "aria-labelledby": `${id}-label`, "aria-describedby": describedBy })}
     >
       <div className={cn("grid items-center gap-x-2", COLUMNS[controls])}>
-        <div className="min-w-0">
+        <div className={cn("min-w-0", row.reset === undefined && "col-span-2")}>
           <div className="flex min-w-0 items-center gap-2">
             {single ? (
               <label htmlFor={id} className="min-w-0 wrap-anywhere">
@@ -90,13 +90,13 @@ export function SettingRow({ controls = "one", children, ...row }: SettingRowPro
             </div>
           )}
         </div>
-        <div className="flex justify-center">
-          {row.reset === undefined ? null : (
+        {row.reset === undefined ? null : (
+          <div className="flex justify-center">
             <IconButton label={row.reset.label} variant="ghost" onClick={row.reset.onReset}>
               <Icon name="undo" />
             </IconButton>
-          )}
-        </div>
+          </div>
+        )}
         <div
           className={cn(
             "flex min-w-0 items-center justify-end gap-1",

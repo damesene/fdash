@@ -73,9 +73,11 @@ describe("ShortcutsPage", () => {
         only={new Map([["entry.rename", { start: 0, end: 6 }]])}
       />,
     );
-    expect(within(screen.getByRole("region", { name: "Files" })).getAllByRole("group")).toHaveLength(1);
+    expect(
+      within(screen.getByRole("region", { name: "Keyboard shortcuts › Files" })).getAllByRole("group"),
+    ).toHaveLength(1);
     expect(screen.getByRole("group", { name: "Rename" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Clipboard" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /Clipboard/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Reset all" })).toBeNull();
   });
 

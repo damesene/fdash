@@ -71,7 +71,10 @@ function ShortcutList({ commands, keymap, onSave, only }: ShortcutsPageProps) {
         .map(({ group, rows }) => ({ group, rows: rows.filter((row) => shown(row.commandId)) }))
         .filter(({ rows }) => rows.length > 0)
         .map(({ group, rows }) => (
-          <SettingSection key={group} title={t(`shortcuts.groups.${group}`)}>
+          <SettingSection
+            key={group}
+            title={`${only === undefined ? "" : `${t("shortcuts.title")} › `}${t(`shortcuts.groups.${group}`)}`}
+          >
             {rows.map((row) => (
               <ShortcutRow
                 key={row.commandId}

@@ -61,6 +61,7 @@ About fdash
   the reason, and is not saved. A key is saved with its own button. A failure stands at its row with "Try again". The strip below says "Saved".
 - **Search** over names, explanations, choices, sections and plugins, in the app's language, without accents. The results are the rows themselves, under their category; the categories show counts. Pages and commands are found by title.
 - **Plugins:** 48 px each: name, version, one line, an update or a state if there is one, the switch, a way in. Uninstall only on the page of an installed plugin.
+  A quiet label "Built in" stands after the version of every built-in plugin (owner 2026-12-26), part of what a screen reader says and found by the search; other plugins have none, their source is on their page.
   Those with an update come first, in an order that does not change while the page is open. The restart stands in the strip below, not above the list.
 - **Keyboard:** the focus starts in the search on a mouse, on the heading on touch. Ctrl+F goes to the search, up and down through the categories, Escape first clears the search, then closes. Back on a phone goes one step.
 - **Screen readers:** a dialog with a navigation (`aria-current`), headings, the switch as a radio group "Values for", rows with their explanation and "Changed for the phone, everywhere Compact", "Saved" said politely.
