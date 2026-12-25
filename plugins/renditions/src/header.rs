@@ -1,4 +1,4 @@
-//! The header of an image from its first bytes, without decoding pixels (`image-header.ts`).
+//! The header of an image from its first bytes, without decoding pixels.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {

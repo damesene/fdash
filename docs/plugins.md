@@ -676,7 +676,8 @@ with…" lists the others.
 Server code may be a WebAssembly component instead of JavaScript (OQ-6, ADR-0037), written in Rust
 or any language that builds components. fdash runs it in the same plugin host and job sandboxes,
 with the same handshake, capabilities, calls, limits and crash handling as a JavaScript plugin;
-the rest of fdash cannot tell them apart. Pages stay HTML and JavaScript.
+the rest of fdash cannot tell them apart. Pages stay HTML and JavaScript. fdash's own plugins with server code are
+such components (`plugins/`); the example in JavaScript is `templates/plugin`.
 
 **The interface** is the WIT package `fdash:plugin@0.5.0` in `packages/contracts/wit` of the fdash
 repository, the same definition the SDK's TypeScript types are generated from. A component imports
