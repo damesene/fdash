@@ -208,7 +208,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_full_disk_and_a_held_database_are_told() {
+    fn a_full_disk_a_read_only_and_a_held_database_are_told() {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("fdash.db");
         let database = Arc::new(SqliteDatabase::open(&file).unwrap());
@@ -227,9 +227,12 @@ mod tests {
         let full = refused("PRAGMA max_page_count = 1");
         assert_eq!(full.code, Code::NoSpace);
 
+        let read_only = refused("PRAGMA query_only = 1");
+        assert_eq!(read_only.code, Code::PermissionDenied);
+
         let other = Connection::open(&file).unwrap();
         other.execute_batch("BEGIN IMMEDIATE").unwrap();
-        let held = refused("PRAGMA busy_timeout = 0");
+        let held = refused("PRAGMA query_only = 0; PRAGMA busy_timeout = 0");
         assert_eq!(held.code, Code::IoError);
         let reason = held.details.unwrap().get("reason").cloned();
         assert_eq!(reason, Some("EBUSY".into()));

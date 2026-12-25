@@ -380,21 +380,21 @@ Expected failures are thrown as `pluginError(code, message)`; fdash shows the me
 plugin failure. A call to fdash that fails throws an error with one of the same codes, also in the middle of a file
 that is read. Nothing has to be caught: an error that goes on ends the command or the job and is shown.
 
-| Code               | What happened                                                                | What to do                                                              |
-| ------------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `notFound`         | the item, root or mount is not there (any more)                              | leave the item out and go on, or list the folder again                  |
-| `alreadyExists`    | something else has this name                                                 | choose another name                                                     |
-| `notADirectory`    | a folder was needed, this is something else                                  | treat it as a file, or leave it out                                     |
-| `permissionDenied` | no right to it, outside of what the plugin may use, or a read-only disk      | do not try again; say which item it was                                 |
-| `invalidInput`     | the arguments of the call are wrong                                          | a mistake in the plugin, or in what the user gave it: say what is wrong |
-| `unsupported`      | this fdash, disk or file cannot do that                                      | do without it                                                           |
-| `cancelled`        | the user cancelled, or nobody waits any more                                 | stop, and let the error go on                                           |
-| `timeout`          | no answer in time                                                            | try once more at most                                                   |
-| `noSpace`          | the disk is full or a quota is used up                                       | stop: the next write fails too; say how much is needed, if you know     |
-| `busy`             | another program holds the item (Windows more often than Linux)               | go on with the others and try it again at the end, then name it         |
-| `changed`          | the file is not what it was when the plugin looked at it or began to read it | throw away what was read; ask for its `stat` again and begin anew, once |
-| `ioError`          | any other failure of a disk, a connection or a stream                        | leave the item out and name it, or let the error go on                  |
-| `pluginError`      | a failure of the plugin itself, or of fdash with no better code              | let it go on                                                            |
+| Code               | What happened                                                                                                                    | What to do                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `notFound`         | the item, root or mount is not there (any more)                                                                                  | leave the item out and go on, or list the folder again                  |
+| `alreadyExists`    | something else has this name                                                                                                     | choose another name                                                     |
+| `notADirectory`    | a folder was needed, this is something else                                                                                      | treat it as a file, or leave it out                                     |
+| `permissionDenied` | no right to it, outside of what the plugin may use, a read-only disk or plugin store; on Windows also a file about to be deleted | do not try again; say which item it was                                 |
+| `invalidInput`     | the arguments of the call are wrong                                                                                              | a mistake in the plugin, or in what the user gave it: say what is wrong |
+| `unsupported`      | this fdash, disk or file cannot do that                                                                                          | do without it                                                           |
+| `cancelled`        | the user cancelled, or nobody waits any more                                                                                     | stop, and let the error go on                                           |
+| `timeout`          | no answer in time                                                                                                                | try once more at most                                                   |
+| `noSpace`          | the disk is full or a quota is used up                                                                                           | stop: the next write fails too; say how much is needed, if you know     |
+| `busy`             | another program holds the item (Windows more often than Linux)                                                                   | go on with the others and try it again at the end, then name it         |
+| `changed`          | the file or archive is not what it was when it was opened                                                                        | throw away what was read; ask for its `stat` again and begin anew, once |
+| `ioError`          | any other failure of a disk, a connection or a stream                                                                            | leave the item out and name it, or let the error go on                  |
+| `pluginError`      | a failure of the plugin itself, or of fdash with no better code                                                                  | let it go on                                                            |
 
 **Treat a code you do not know as `ioError`.** `errorCodeOf(error)` of the SDK does it: it answers the code of an
 error, `ioError` for a code it does not know and `undefined` for an exception that is no such error. A component meets
