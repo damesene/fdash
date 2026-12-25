@@ -1,10 +1,10 @@
 //! The operation `unpack`: every entry of the archive (its one input) below the directory output, folders first, each
 //! file streamed from the archive into its partial file. Unsafe names (`..`, absolute paths) are skipped with a
-//! warning; an encrypted archive is refused before anything is written.
+//! warning; an archive that is encrypted or compressed in an unknown way is refused before anything is written.
 
-use fdash_zip_format::{CHUNK, EntryReader, NodeId, NodeKind, Range, ReadAt, Tree, read_index};
+use fdash_zip_format::{CHUNK, EntryReader, FormatError, NodeId, NodeKind, Range, ReadAt, Tree};
 
-use crate::mounts::{archive_failure, copy};
+use crate::mounts::{copy, read_tree};
 use crate::names::from_segment;
 use fdash_plugin_sdk::failure;
 use fdash_plugin_sdk::job::{self, ProgressPhase, ProgressUpdate};
@@ -52,41 +52,42 @@ pub(crate) async fn run(call: u32, request: OperationRequest) -> Result<(), Plug
     };
     let archive = Archive { call, path };
     let size = files::stat(call, archive.path.clone()).await?.size;
-    let mut tree = Tree::default();
-    read_index(&archive, size.unwrap_or(0), CHUNK, |record| {
-        tree.add(record);
-    })
-    .await
-    .map_err(archive_failure)?;
+    let tree = read_tree(&archive, size.unwrap_or(0)).await?;
     if tree.has_encrypted_files() {
         return Err(failure(
             ErrorCode::Unsupported,
             "Encrypted zip archives are not supported",
         ));
     }
+    let (items, bytes) =
+        count_files(&tree).map_err(|error| failure(ErrorCode::Unsupported, error.0))?;
     if tree.skipped() > 0 {
         let skipped = tree.skipped();
         let message = format!("Skipped {skipped} entries with unsafe or conflicting names");
         log::write(LogLevel::Warn, &message, None);
     }
-    let (items, bytes) = count_files(&tree);
     start_progress(call, items, bytes);
     write_all(&archive, &tree, output).await
 }
 
-fn count_files(tree: &Tree) -> (u64, u64) {
-    let (mut items, mut bytes) = (0, 0);
+/// The largest number the core takes; an archive may claim more for its files together.
+const MAX_BYTES: u64 = (1 << 53) - 1;
+
+/// The files and their bytes; fails for the first one, in the order they are written, that cannot be read.
+fn count_files(tree: &Tree) -> Result<(u64, u64), FormatError> {
+    let (mut items, mut bytes) = (0, 0_u64);
     let mut waiting = vec![Tree::ROOT];
     while let Some(node) = waiting.pop().and_then(|id| tree.node(id)) {
         match &node.kind {
             NodeKind::File { data, .. } => {
+                data.check_method()?;
                 items += 1;
-                bytes += data.uncompressed_size;
+                bytes = bytes.saturating_add(data.uncompressed_size).min(MAX_BYTES);
             }
-            NodeKind::Directory { children, .. } => waiting.extend(children),
+            NodeKind::Directory { children, .. } => waiting.extend(children.iter().rev()),
         }
     }
-    (items, bytes)
+    Ok((items, bytes))
 }
 
 /// `target` follows the folder that is being written; the stack holds what is left of it and of those above it.

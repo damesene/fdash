@@ -24,9 +24,13 @@ and More list them in an "Archive" submenu (owner decision 2026-12-21).
 - Stored and deflate entries; ZIP64 sizes, offsets and entry counts (read and write).
 - Names in UTF-8 (flag or Info-ZIP Unicode path field) or CP437.
 - CRC-32 is checked on every full read.
-- Encrypted archives (ZipCrypto or AES) are refused before anything is written. Entries with
-  unsafe names (`..`, absolute paths) are skipped with a warning. Other compression methods
-  (bzip2, LZMA, zstd) fail the read or the unpack step with an error.
+- Encrypted archives (ZipCrypto or AES) and archives with another compression method (bzip2, LZMA, zstd)
+  are refused before anything is written; the message names the method. Such an archive still opens as a folder, and
+  its other files can be copied out.
+- Entries with unsafe names (`..`, absolute paths, NUL, more than 1,000 folders, a part over 4,096 bytes)
+  are skipped with a warning.
+- An archive of a million files opens. The entries of all open archives share 352 MiB of memory; one that does not fit is
+  refused.
 - Not supported yet: multi-volume archives, adding to an existing archive, symbolic links
   (skipped with a warning when packing), Unix permissions.
 

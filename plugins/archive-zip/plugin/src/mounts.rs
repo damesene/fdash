@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use fdash_zip_format::{
-    CHUNK, Data, EntryReader, Error, Node, NodeId, NodeKind, Range, ReadAt, Segment, Tree,
+    Budget, CHUNK, Data, EntryReader, Error, Node, NodeId, NodeKind, Range, ReadAt, Segment, Tree,
     read_index,
 };
 
@@ -22,8 +22,13 @@ struct Mount {
     tree: Tree,
 }
 
+/// What the entries of all open archives may take. The rest of the 512 MiB a plugin gets by default is for growing
+/// lists, which are copied, and for what is being read.
+const TREE_BYTES: usize = 352 << 20;
+
 thread_local! {
     static MOUNTS: RefCell<HashMap<u32, Mount>> = RefCell::default();
+    static BUDGET: Budget = Budget::new(TREE_BYTES);
 }
 
 /// The archive of a mount, read for a call.
@@ -48,6 +53,17 @@ pub(crate) fn archive_failure(error: Error<PluginError>) -> PluginError {
     }
 }
 
+/// The entries of the archive of `size` bytes.
+pub(crate) async fn read_tree<R: ReadAt<Error = PluginError>>(
+    archive: &R,
+    size: u64,
+) -> Result<Tree, PluginError> {
+    let mut tree = BUDGET.with(Tree::new);
+    let read = read_index(archive, size, CHUNK, |record| tree.add(record));
+    read.await.map_err(archive_failure)?;
+    Ok(tree)
+}
+
 pub(crate) async fn open(call: u32, request: MountRequest) -> Result<(), PluginError> {
     if request.provider_id != "zip" {
         return Err(failure(
@@ -59,15 +75,9 @@ pub(crate) async fn open(call: u32, request: MountRequest) -> Result<(), PluginE
         call,
         mount: request.mount,
     };
-    let mut tree = Tree::default();
-    read_index(&source, request.source_size, CHUNK, |record| {
-        tree.add(record);
-    })
-    .await
-    .map_err(archive_failure)?;
     let mount = Mount {
+        tree: read_tree(&source, request.source_size).await?,
         name: request.source_name,
-        tree,
     };
     MOUNTS.with_borrow_mut(|mounts| mounts.insert(request.mount, mount));
     Ok(())

@@ -38,12 +38,45 @@ const ARCHIVES: readonly Uint8Array[] = [
       { name: Uint8Array.of(0x82, 0xe1, 0x2e, 0x74), data: noise(5000), method: 8, zip64: true },
       { name: Uint8Array.of(0xff, 0xfe, 0x2e, 0x74), data: utf8("invalid"), flags: 0x0800 },
       { name: "time.txt", data: TEXT, method: 8, extra: extraField(0x5455, Uint8Array.of(1, 0, 0, 0, 0x60)) },
-      { name: "strange.bin", data: utf8("lzma"), method: 14 },
       { name: "wrong.bin", data: utf8("crc"), crc32: 1 },
     ],
     { zip64End: true, comment: utf8("PK\u0005\u0006 a comment") },
   ),
+  // Names that are not for every disk, or for none.
+  buildZip([
+    { name: "nul\0name.txt", data: utf8("n") },
+    { name: "folder\0/file.txt", data: utf8("n") },
+    { name: Uint8Array.of(0x82, 0, 0x2e, 0x74), data: utf8("n") },
+    { name: "C:/drive.txt", data: utf8("c") },
+    { name: "c:relative.txt", data: utf8("c") },
+    { name: "deep/C:/drive.txt", data: utf8("d") },
+    { name: "con.txt", data: utf8("reserved") },
+    { name: "Case.txt", data: utf8("one") },
+    { name: "case.txt", data: utf8("other") },
+    { name: "a/".repeat(1001), data: utf8("deep") },
+    { name: "l".repeat(4097), data: utf8("long") },
+  ]),
+  buildZip([
+    { name: "sound.txt", data: TEXT, method: 8 },
+    { name: "strange.bin", data: utf8("lzma"), method: 14 },
+  ]),
+  // Together more than any number of the core, and one alone.
+  claiming(2 ** 53 - 1),
+  claiming(2n ** 62n),
 ];
+
+/** Two files that claim to have so many bytes once they are unpacked. */
+function claiming(size: number | bigint): Uint8Array {
+  const zip = buildZip([
+    { name: "one.txt", data: TEXT, method: 8, zip64: true },
+    { name: "two.txt", data: TEXT, method: 8, zip64: true },
+  ]);
+  const field = Buffer.from([1, 0, 24, 0]);
+  const bytes = Buffer.from(zip.buffer);
+  for (let at = bytes.indexOf(field); at >= 0; at = bytes.indexOf(field, at + 1))
+    bytes.writeBigUInt64LE(BigInt(size), at + field.length);
+  return zip;
+}
 
 function damaged(round: number): Uint8Array {
   const next = sequence(round);

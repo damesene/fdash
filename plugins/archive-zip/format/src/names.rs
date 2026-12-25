@@ -8,13 +8,18 @@ use crate::segment::Segment;
 /// General purpose flag bit 11: the name and comment are UTF-8.
 pub(crate) const FLAG_UTF8: u16 = 0x0800;
 
+/// The deepest path and the longest name in it that are taken: a name of 65,535 bytes could stand for 32,768 folders,
+/// and fdash knows no longer names.
+const MAX_SEGMENTS: usize = 1000;
+const MAX_SEGMENT_BYTES: usize = 4096;
+
 /// An entry name split into path segments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecodedName {
     pub segments: Vec<Segment>,
     /// The name ends with `/`.
     pub is_directory: bool,
-    /// Absolute, drive-relative, empty or containing `..`: never extract it.
+    /// Absolute, drive-relative, empty, too long, too deep, or containing `..` or NUL: never extract it.
     pub is_unsafe: bool,
 }
 
@@ -36,13 +41,13 @@ pub fn decode_entry_name(raw: &[u8], flags: u16, unicode: Option<UnicodePath<'_>
     let bytes = unicode.map_or(raw, |path| path.name);
     let cp437 = flags & FLAG_UTF8 == 0 && str::from_utf8(bytes).is_err();
 
-    let mut is_unsafe = bytes.first() == Some(&b'/');
+    let mut is_unsafe = bytes.first() == Some(&b'/') || bytes.contains(&0);
     let mut segments = Vec::new();
     for part in bytes.split(|byte| *byte == b'/') {
         match part {
             b"" | b"." => continue,
             b".." => is_unsafe = true,
-            _ => {}
+            _ => is_unsafe |= part.len() > MAX_SEGMENT_BYTES,
         }
         segments.push(if cp437 {
             Segment::Text(decode_cp437(part).into())
@@ -50,6 +55,7 @@ pub fn decode_entry_name(raw: &[u8], flags: u16, unicode: Option<UnicodePath<'_>
             Segment::from_bytes(part)
         });
     }
+    is_unsafe |= segments.len() > MAX_SEGMENTS;
     is_unsafe |= match segments.first() {
         None => true,
         Some(Segment::Text(first)) => {

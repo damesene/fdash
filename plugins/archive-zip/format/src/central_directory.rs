@@ -19,12 +19,12 @@ const S_IFLNK: u32 = 0o120_000;
 const S_IFDIR: u32 = 0o040_000;
 
 /// Reads the central directory of an archive of `size` bytes: the tail of the archive, the ZIP64 end records when
-/// present, then the records in chunks of `chunk` bytes, each given to `found`. Never reads entry data.
+/// present, then the records in chunks of `chunk` bytes, each given to `found`, whose error ends it. Never reads entry data.
 pub async fn read_index<R: ReadAt>(
     read: &R,
     size: u64,
     chunk: u64,
-    mut found: impl FnMut(Record),
+    mut found: impl FnMut(Record) -> Result<(), FormatError>,
 ) -> Result<(), Error<R::Error>> {
     let location = locate_central_directory(read, size).await?;
     let end = location.offset + location.size;
@@ -47,7 +47,7 @@ pub async fn read_index<R: ReadAt>(
             )
             .into());
         }
-        found(read_record(&mut cursor, &header, size).await?);
+        found(read_record(&mut cursor, &header, size).await?)?;
         count += 1;
     }
     if count < location.entry_count {

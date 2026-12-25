@@ -1,18 +1,14 @@
 //! The uncompressed data of one entry, piece by piece.
 
-use std::borrow::Cow;
-
 use crc32fast::Hasher;
 
 use crate::bytes::{ReadAt, read_exact, u16_at, u32_at};
 use crate::compression::{Inflate, Inflated};
-use crate::entry::Data;
+use crate::entry::{Data, METHOD_DEFLATE};
 use crate::error::{Error, FormatError};
 
 const LOCAL_SIGNATURE: u32 = 0x0403_4b50;
 const LOCAL_HEADER_SIZE: u64 = 30;
-pub(crate) const METHOD_STORED: u16 = 0;
-pub(crate) const METHOD_DEFLATE: u16 = 8;
 
 /// A part of an entry's uncompressed data; both default to all.
 #[derive(Debug, Clone, Copy, Default)]
@@ -114,13 +110,7 @@ impl<R: ReadAt> EntryReader<R> {
         if entry.encrypted {
             return Err(FormatError::new("Encrypted entries are not supported").into());
         }
-        if entry.method != METHOD_STORED && entry.method != METHOD_DEFLATE {
-            return Err(FormatError(Cow::Owned(format!(
-                "Compression method {} is not supported",
-                entry.method
-            )))
-            .into());
-        }
+        entry.check_method()?;
         if matches!(self.check, Check::Part { left: 0, .. }) {
             return Ok(None);
         }

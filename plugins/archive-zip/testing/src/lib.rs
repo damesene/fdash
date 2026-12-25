@@ -156,6 +156,7 @@ impl Guest for Testing {
         let chunk = chunk.unwrap_or(zip::CHUNK);
         ready(zip::read_index(&Reader(reader), size, chunk, |record| {
             records.push(from_record(record));
+            Ok(())
         }))
         .map_err(failure)?;
         Ok(records)
@@ -177,9 +178,9 @@ impl Guest for Testing {
     }
 
     fn tree_new(records: Vec<ZipRecord>) -> u32 {
-        let mut tree = zip::Tree::default();
+        let mut tree = zip::Tree::new(&zip::Budget::new(usize::MAX));
         for record in records {
-            tree.add(to_record(record));
+            tree.add(to_record(record)).unwrap();
         }
         TREES.with(|trees| trees.add(tree))
     }
