@@ -1,4 +1,5 @@
 import {
+  checkPageData,
   checkTaskInput,
   checkViewState,
   type ErrorBody,
@@ -184,6 +185,18 @@ export class FrameAnswers {
           ? calls.cancelTask(jobId)
           : failure("NOT_FOUND", "This plugin has no such task");
       }
+      case "kv.get":
+        return calls.data.get(params.key as string);
+      case "kv.set": {
+        const value = checkPageData(params.value);
+        return value.ok
+          ? calls.data.set(params.key as string, value.value)
+          : failure("VALIDATION_ERROR", value.problem);
+      }
+      case "kv.delete":
+        return calls.data.delete(params.key as string);
+      case "kv.list":
+        return calls.data.list(params.prefix as string | undefined);
     }
   }
 }

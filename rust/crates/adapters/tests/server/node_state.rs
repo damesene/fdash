@@ -164,7 +164,9 @@ fn reads_the_jobs_of_the_node_core_and_stores_them_the_same_way() {
         for scope in [&user, &PluginKvScope::Global] {
             for key in from.list("checksum", scope, None).await.unwrap() {
                 let value = from.get("checksum", scope, &key).await.unwrap().unwrap();
-                to.set("checksum", scope, &key, value).await.unwrap();
+                to.set("checksum", scope, &key, value, u64::MAX)
+                    .await
+                    .unwrap();
             }
         }
     });

@@ -134,3 +134,23 @@ describe("frameCalls tasks (ADR-0045)", () => {
     expect(await withTasks(refused).startTask({ taskId: "scan", input: null })).toEqual({ ok: false, error });
   });
 });
+
+describe("frameCalls data (ADR-0046)", () => {
+  it("reach the store of the page's own plugin, also from a window of its own", async () => {
+    const getPluginData = vi.fn(async () => ({ ok: true as const, value: { value: 1 } }));
+    const setPluginData = vi.fn(async () => ({ ok: true as const, value: undefined }));
+    const { data } = frameCalls({
+      client: { getPluginData, setPluginData } as unknown as CoreClient,
+      pluginId: "board",
+      file: () => undefined,
+      shell: { refusal: "Attach the tab back" },
+      showMessage: () => undefined,
+      showing: () => undefined,
+      saveState: () => undefined,
+    });
+    expect(await data.get("a")).toEqual({ ok: true, value: { value: 1 } });
+    expect(getPluginData).toHaveBeenCalledWith({ params: { id: "board" }, query: { key: "a" } });
+    expect(await data.set("a", [1])).toEqual({ ok: true, value: null });
+    expect(setPluginData).toHaveBeenCalledWith({ params: { id: "board" }, body: { key: "a", value: [1] } });
+  });
+});

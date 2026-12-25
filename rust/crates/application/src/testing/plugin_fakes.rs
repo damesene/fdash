@@ -137,9 +137,24 @@ impl PluginKvStore for InMemoryPluginKvStore {
         scope: &PluginKvScope,
         key: &WireText,
         value: Json,
-    ) -> Result<(), DomainError> {
+        max_total_bytes: u64,
+    ) -> Result<bool, DomainError> {
+        let size =
+            |key: &WireText, value: &Json| key.to_string_lossy().len() + value.to_text().len();
+        let new = size(key, &value);
+        let old = self.look(plugin_id, scope, |values| {
+            values.get(key).map_or(0, |value| size(key, value))
+        });
+        let total: usize = {
+            let plugins = lock(&self.0);
+            let scopes = plugins.get(plugin_id).into_iter().flat_map(HashMap::values);
+            scopes.flatten().map(|(key, value)| size(key, value)).sum()
+        };
+        if new > old && (total - old + new) as u64 > max_total_bytes {
+            return Ok(false);
+        }
         self.look(plugin_id, scope, |values| values.insert(key.clone(), value));
-        Ok(())
+        Ok(true)
     }
 
     async fn delete(

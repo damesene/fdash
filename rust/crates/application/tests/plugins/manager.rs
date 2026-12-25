@@ -369,7 +369,7 @@ fn lists_pending_changes_and_applies_them_at_the_next_start() {
     assert_eq!(refused.code, DomainErrorCode::Conflict);
 
     let (scope, key) = (PluginKvScope::Global, "k".into());
-    run(kv.set("viewer", &scope, &key, Json::Null)).unwrap();
+    run(kv.set("viewer", &scope, &key, Json::Null, 100)).unwrap();
     let manager = start();
     assert_eq!(run(kv.get("viewer", &scope, &key)), Ok(None));
     assert_eq!(state.records(), []);

@@ -37,6 +37,7 @@ mod pending_plans;
 mod plan_checks;
 mod plugin_columns;
 mod plugin_commands;
+mod plugin_data;
 mod plugin_forms;
 mod plugin_packages;
 mod plugin_pages;
@@ -80,6 +81,7 @@ pub use pending_plans::{DiscardPlan, GetPlan};
 pub(crate) use plan_checks::{PlanChecks, check_plan};
 pub use plugin_columns::{ComputePluginColumn, MAX_COLUMN_BATCH, PluginColumnValue};
 pub use plugin_commands::{GetJobReport, InvokePluginCommand, PluginCommandOutcome};
+pub use plugin_data::{PageStoreRequest, UsePluginData};
 pub use plugin_forms::{CancelPluginForm, PluginFormView, SubmitPluginForm};
 pub use plugin_packages::{
     CancelPluginChange, ConfirmPluginInstall, PluginChange, RemovePlugin, StagePluginInstall,

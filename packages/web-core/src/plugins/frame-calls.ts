@@ -43,4 +43,12 @@ export interface FrameCalls {
   startTask(task: FrameTask): Promise<FrameCallResult>;
   /** Asks a job to stop that the host knows as a task of the page's plugin. */
   cancelTask(jobId: string): Promise<FrameCallResult>;
+  /** What the page's plugin stored for the user (`frame.kv`); the core knows whether the plugin may. */
+  readonly data: {
+    get(key: string): Promise<FrameCallResult>;
+    /** The value was checked before this is reached. */
+    set(key: string, value: JsonValue): Promise<FrameCallResult>;
+    delete(key: string): Promise<FrameCallResult>;
+    list(prefix: string | undefined): Promise<FrameCallResult>;
+  };
 }

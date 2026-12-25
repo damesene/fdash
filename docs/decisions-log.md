@@ -973,3 +973,5 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: A task that a plugin's page started leaves the jobs list when it ended well and left no plan and no report; failed ones stay (ADR-0045, Proposed). Reason: a page may start dozens, and a task cannot change files, so nothing that did is hidden.
 - 2026-12-25: The plan of a page's task opens its preview at once only while that page is on screen in the window that started it; else it waits on the job's card. Reason: a dialog must not cover what the user went on to.
 - 2026-12-25: Input of a page's task is at most 4 MiB. Reason: it may name thousands of files, and it is stored with the job.
+- 2026-12-25: All data of a plugin in its store is at most 64 MiB, over every user and scope, keys included; a write that grows it further is refused, a smaller one and a delete never (ADR-0046, Proposed). Reason: one plugin must not fill the database, and a full one must be able to tidy up.
+- 2026-12-25: A page's call without its capability in the manifest is refused by the core with `PERMISSION_DENIED`, a plugin that is off with `PLUGIN_ERROR`. Reason: a missing right is not a failure of the plugin.

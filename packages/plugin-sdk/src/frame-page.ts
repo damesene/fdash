@@ -24,6 +24,7 @@ import {
   type Result,
 } from "./page-api.ts";
 import { PageJobs } from "./page-jobs.ts";
+import { pageStore } from "./page-store.ts";
 import { StateSaver } from "./state-saver.ts";
 
 /**
@@ -273,6 +274,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         offered("task.cancel");
         await call("task.cancel", { jobId });
       },
+      kv: pageStore(call, offered),
       onJob: (listener) => jobs.listen(listener),
       onFile: (listener) => fileListeners.push(listener),
       onFilesDropped: (listener) => {

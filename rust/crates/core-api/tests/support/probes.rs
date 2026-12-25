@@ -255,6 +255,11 @@ fn plugin_probe(name: RouteName) -> Probe {
         RouteName::StartPluginTask => probe
             .params(&format!(r#"{{"id":"{PLUGIN}","taskId":"scan"}}"#))
             .body(r#"{"input":{"folder":"a"}}"#),
+        RouteName::GetPluginData | RouteName::DeletePluginData => {
+            probe.params(&plugin).query(r#"{"key":"a"}"#)
+        }
+        RouteName::SetPluginData => probe.params(&plugin).body(r#"{"key":"a","value":1}"#),
+        RouteName::ListPluginData => probe.params(&plugin).query("{}"),
         RouteName::SubmitPluginForm => probe
             .params(&format!(r#"{{"id":"{PLUGIN}","formId":"form-1"}}"#))
             .body(r#"{"values":{}}"#),

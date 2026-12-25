@@ -3,16 +3,19 @@
 use std::sync::Arc;
 
 use fdash_application::plugins::{
-    MAX_PLUGIN_KEY_UNITS, MAX_PLUGIN_VALUE_BYTES, PluginStore, PluginStoreAccess,
-    PluginStoreCaller, PluginStoreRequest, StoreScope,
+    MAX_PLUGIN_KEY_UNITS, MAX_PLUGIN_STORE_BYTES, MAX_PLUGIN_VALUE_BYTES, PluginStore,
+    PluginStoreAccess, PluginStoreCaller, PluginStoreRequest, StoreScope,
 };
-use fdash_application::ports::{PluginSettingsChange, PluginSettingsRepository};
+use fdash_application::ports::{
+    PluginKvScope, PluginKvStore as _, PluginSettingsChange, PluginSettingsRepository,
+};
 use fdash_application::testing::{InMemoryPluginKvStore, InMemoryPluginSettingsRepository, run};
 use fdash_domain::{DomainError, DomainErrorCode, PluginId, UserId, UserIdentity};
 use fdash_json::Json;
 
 struct Setup {
     store: PluginStore,
+    kv: Arc<InMemoryPluginKvStore>,
     settings: Arc<InMemoryPluginSettingsRepository>,
 }
 
@@ -20,8 +23,12 @@ impl Setup {
     fn new() -> Self {
         let settings = Arc::new(InMemoryPluginSettingsRepository::default());
         let kv = Arc::new(InMemoryPluginKvStore::default());
-        let store = PluginStore::new(kv, settings.clone());
-        Self { store, settings }
+        let store = PluginStore::new(kv.clone(), settings.clone());
+        Self {
+            store,
+            kv,
+            settings,
+        }
     }
 
     fn ask(
@@ -112,6 +119,29 @@ fn refuses_empty_and_long_keys_and_values_over_the_limit() {
     let largest = "é".repeat(MAX_PLUGIN_VALUE_BYTES / 2 - 1);
     assert_eq!(code("big", largest.clone().into()), None);
     assert_eq!(code("big", format!("{largest}k").into()), refused);
+}
+
+#[test]
+fn all_data_of_a_plugin_has_a_limit_whatever_the_scope() {
+    let setup = Setup::new();
+    // All but four bytes, with the key and the quotes.
+    let most = usize::try_from(MAX_PLUGIN_STORE_BYTES).unwrap() - 4 - 3;
+    let (key, value) = ("k".into(), "x".repeat(most).into());
+    let filled = setup
+        .kv
+        .set("checksum", &PluginKvScope::Global, &key, value, u64::MAX);
+    assert_eq!(run(filled), Ok(true));
+    let own = |value| setup.ask(&owner(), set(StoreScope::User, "k", value));
+    let full = own(r#""xy""#).unwrap_err();
+    assert_eq!(full.code, DomainErrorCode::ValidationError);
+    assert_eq!(
+        full.message,
+        "A plugin may store at most 67108864 bytes in all"
+    );
+    assert_eq!(own(r#""x""#), Ok(None));
+    let other = caller("other", UserIdentity::owner().id);
+    let other = setup.ask(&other, set(StoreScope::User, "k", r#""xy""#));
+    assert_eq!(other, Ok(None));
 }
 
 #[test]

@@ -12,6 +12,10 @@ pub const FRAME_CALL_CAPABILITIES: &[(&str, &str)] = &[
     ("state.save", "frame.state"),
     ("task.start", "frame.tasks"),
     ("task.cancel", "frame.tasks"),
+    ("kv.get", "frame.kv"),
+    ("kv.set", "frame.kv"),
+    ("kv.delete", "frame.kv"),
+    ("kv.list", "frame.kv"),
 ];
 
 pub const FRAME_PROTOCOL_VERSION: u64 = 2;
@@ -29,6 +33,10 @@ pub const FRAME_RPC_METHODS: &[&str] = &[
     "state.save",
     "task.start",
     "task.cancel",
+    "kv.get",
+    "kv.set",
+    "kv.delete",
+    "kv.list",
 ];
 
 /// `FrameFileSchema`.
@@ -187,9 +195,13 @@ FrameToHostRpcCallMethod = FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA {
     StateSave = "state.save",
     TaskStart = "task.start",
     TaskCancel = "task.cancel",
+    KvGet = "kv.get",
+    KvSet = "kv.set",
+    KvDelete = "kv.delete",
+    KvList = "kv.list",
 });
 
-pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get"), Literal::Text("state.save"), Literal::Text("task.start"), Literal::Text("task.cancel")]);
+pub static FRAME_TO_HOST_RPC_CALL_METHOD_SCHEMA: Schema = Schema::Values(&[Literal::Text("listDirectory"), Literal::Text("stat"), Literal::Text("file.url"), Literal::Text("invokeCommand"), Literal::Text("openPath"), Literal::Text("showMessage"), Literal::Text("viewer.showing"), Literal::Text("rendition.url"), Literal::Text("settings.get"), Literal::Text("state.save"), Literal::Text("task.start"), Literal::Text("task.cancel"), Literal::Text("kv.get"), Literal::Text("kv.set"), Literal::Text("kv.delete"), Literal::Text("kv.list")]);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameToHostKey {

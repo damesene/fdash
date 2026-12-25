@@ -48,6 +48,11 @@ probe!(StartPluginTask, |it, owner| {
     let task = "scan".to_owned();
     Seen::of(it.execute(owner, PLUGIN, task, Json::Null, None).await)
 });
+probe!(UsePluginData, |it, owner| {
+    let key = "a".into();
+    let read = it.execute(owner, PLUGIN, PageStoreRequest::Get { key });
+    Seen::of(read.await)
+});
 probe!(ComputePluginColumn, |it, owner| {
     let paths = [test_path(FILE)];
     Seen::of(it.execute(owner, PLUGIN, COLUMN, &paths).await)

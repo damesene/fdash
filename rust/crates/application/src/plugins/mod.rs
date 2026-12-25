@@ -37,7 +37,9 @@ pub use manifest::{
 };
 pub use pending_forms::{NewForm, PendingForm, PendingForms};
 pub use shutdown::{PluginShutdownDeps, StoppingPluginDirectory, stop_plugin_work};
-pub use store::{MAX_PLUGIN_KEY_UNITS, MAX_PLUGIN_VALUE_BYTES, PluginStore};
+pub use store::{
+    MAX_PLUGIN_KEY_UNITS, MAX_PLUGIN_STORE_BYTES, MAX_PLUGIN_VALUE_BYTES, PluginStore,
+};
 pub use support::{
     JobPluginDirectory, PluginDirectory, PluginStoreAccess, PluginStoreCaller, PluginStoreRequest,
     PluginTaskSupport, StoreScope,

@@ -306,6 +306,7 @@ never reused.
 | `frame.tab`            | `contributes.pages`: pages in tabs          |
 | `frame.drop`           | `page.onFilesDropped` in a page in a tab    |
 | `frame.tasks`          | `page.startTask()`, `page.onJob()`          |
+| `frame.kv`             | `page.kv` in a page                         |
 
 ### Renditions
 
@@ -362,7 +363,8 @@ Every handler gets a context: `ctx.call` (`{ id, caller: { userId, displayName }
 fdash 1.x), `ctx.signal` (`aborted`, `onAbort(listener)`: the call is no longer needed),
 `ctx.log.write(level, message, fields?)` (structured, never file content or secrets),
 `ctx.kv.get/set/delete/list(scope, ...)` with the scopes `global` (the whole instance) and `user`
-(the caller; a key has 1 to 256 UTF-16 units, a value at most 64 KiB as JSON), and `ctx.settings()`. Many parallel calls of the host count into the memory fdash
+(the caller; a key has 1 to 256 UTF-16 units, a value at most 64 KiB as JSON, all data of the plugin together at most 64 MiB, or `set` fails with
+`invalidInput`), and `ctx.settings()`. Many parallel calls of the host count into the memory fdash
 keeps for the plugin until they are answered (at most 256 MiB, then the plugin is ended), so work
 through long lists in portions. Server code must not import Node I/O modules (`node:fs`,
 `node:net`, `node:child_process`, ...), read environment variables or use native addons: they fail
@@ -806,6 +808,26 @@ await page.cancelTask(jobId);
   `ctx.kv`, not in the job.
 - `startTask` rejects with a `FrameCallError`: `PERMISSION_DENIED` when the manifest does not list `frame.tasks`,
   `UNSUPPORTED` in a viewer moved to a window of its own, `VALIDATION_ERROR` for an input over the limits.
+
+### Data of a page
+
+`page.kv` (SDK 0.6, capability `frame.kv`) is the scope `user` of `t.kv`: how a page gets what a task found, and keeps
+what is too large for its state. It works in viewers as well.
+
+```ts
+await page.kv.set(`choices/${id}`, { keep: true });
+const found = await page.kv.get(`found/${id}`); // undefined when there is nothing
+const keys = await page.kv.list("found/"); // sorted
+await page.kv.delete(`found/${id}`);
+```
+
+- Keys have at most 256 characters and values 64 KiB as JSON (`PAGE_DATA_MAX_BYTES`), nested at most 32 levels deep in a
+  value from a page. All data of a plugin together have at most 64 MiB, whoever wrote them; `set` rejects with
+  `VALIDATION_ERROR` beyond that, so delete what you no longer need.
+- fdash does not tell the page of a change. Let a task write, and read when `onJob` says that it ended. When a page and a
+  task write the same key the last one wins, so give each its own keys.
+- A page never reaches the scope `global` nor secret settings. It does reach everything in the scope `user`, so do not
+  keep a token there: declare a secret setting.
 
 ## WebAssembly plugins
 

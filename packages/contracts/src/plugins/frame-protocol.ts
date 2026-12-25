@@ -4,6 +4,7 @@ import { DirectoryListingSchema, EntrySchema } from "../entries.ts";
 import { PixelSizeSchema, PlaceholderSchema } from "../http/rendition-routes.ts";
 import { JobProgressSchema, JobStatusSchema } from "../jobs.ts";
 import { KeyChordSchema } from "./manifest.ts";
+import { PageDataKeySchema } from "./page-data.ts";
 import { FormValuesSchema } from "./plugin-settings-dto.ts";
 import { ViewStateSchema } from "./view-state.ts";
 
@@ -182,6 +183,22 @@ export const FRAME_RPC = {
   },
   /** Asks a task of the page's own plugin to stop (`NOT_FOUND` for any other job); `job.changed` says when it did. */
   "task.cancel": { params: z.strictObject({ jobId: IdSchema }), result: z.null() },
+  /**
+   * What the page's own plugin stored for the user, the scope `user` of `t.kv` (capability `frame.kv`, ADR-0046);
+   * `value` is absent when there is nothing under the key. A page reaches neither the scope `global` nor secrets.
+   */
+  "kv.get": {
+    params: z.strictObject({ key: PageDataKeySchema }),
+    result: z.strictObject({ value: z.unknown().optional() }),
+  },
+  /** Any JSON of at most `PAGE_DATA_MAX_BYTES` (`checkPageData`); all data of a plugin together have a limit too. */
+  "kv.set": { params: z.strictObject({ key: PageDataKeySchema, value: z.unknown() }), result: z.null() },
+  "kv.delete": { params: z.strictObject({ key: PageDataKeySchema }), result: z.null() },
+  /** The keys, sorted, only those that start with `prefix` when there is one. */
+  "kv.list": {
+    params: z.strictObject({ prefix: z.string().max(256).optional() }),
+    result: z.strictObject({ keys: z.array(z.string()) }),
+  },
 } as const;
 
 export type FrameRpcMethod = keyof typeof FRAME_RPC;
@@ -199,6 +216,10 @@ export const FRAME_CALL_CAPABILITIES = {
   "state.save": "frame.state",
   "task.start": "frame.tasks",
   "task.cancel": "frame.tasks",
+  "kv.get": "frame.kv",
+  "kv.set": "frame.kv",
+  "kv.delete": "frame.kv",
+  "kv.list": "frame.kv",
 } as const satisfies Partial<Record<FrameRpcMethod, string>>;
 
 export const HostToFrameSchema = z.discriminatedUnion("type", [

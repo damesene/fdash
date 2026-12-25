@@ -176,6 +176,7 @@ fn seed_plugin(core: &TestCore) {
     };
     let greeting = FormField::from(FormFieldKind::Text(TextField::default()));
     let mut plugin = test_plugin(test_manifest(PLUGIN));
+    plugin.capabilities = vec!["frame.tasks".to_owned(), "frame.kv".to_owned()];
     plugin.pending = Some(PluginPendingChange::Remove);
     plugin.commands.push(PluginCommandDeclaration {
         id: COMMAND.into(),

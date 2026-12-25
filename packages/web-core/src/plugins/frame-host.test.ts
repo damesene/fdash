@@ -1,5 +1,5 @@
 import type { HostToFrame } from "@fdash-app/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FrameCalls } from "./frame-calls.ts";
 import { FrameHost } from "./frame-host.ts";
 
@@ -55,6 +55,12 @@ function setup(
     saveState: answer("saveState", null),
     startTask: answer("startTask", { jobId: "job-1" }),
     cancelTask: answer("cancelTask", null),
+    data: {
+      get: answer("data.get", { value: 1 }),
+      set: answer("data.set", null),
+      delete: answer("data.delete", null),
+      list: answer("data.list", { keys: ["a"] }),
+    },
     rendition: async (_path, edge, withFacts) => {
       called.push("rendition");
       edges.push(edge);
@@ -124,6 +130,7 @@ describe("FrameHost", () => {
           "frame.settings",
           "frame.state",
           "frame.tasks",
+          "frame.kv",
         ],
       },
     ]);
@@ -747,5 +754,30 @@ describe("FrameHost, tasks of the page's plugin (ADR-0045)", () => {
       { error: { code: "PERMISSION_DENIED" } },
     ]);
     expect(called).toEqual([]);
+  });
+});
+
+describe("FrameHost, what the page's plugin stored (ADR-0046)", () => {
+  it("reads and changes entries, and asks for none that the store would not take", async () => {
+    const page = setup(true, "tab");
+    page.host.receive({ type: "ready", protocolVersion: 2 });
+    page.posted.length = 0;
+    const ask = async (method: string, params: unknown) => {
+      page.posted.length = 0;
+      page.host.receive({ type: "rpc.call", token: TOKEN, id: 1, method, params });
+      await vi.waitFor(() => expect(page.posted).toHaveLength(1));
+      return page.posted[0];
+    };
+    expect(await ask("kv.get", { key: "a" })).toMatchObject({ result: { value: 1 } });
+    expect(await ask("kv.set", { key: "a", value: [1] })).toMatchObject({ result: null });
+    expect(await ask("kv.list", { prefix: "a" })).toMatchObject({ result: { keys: ["a"] } });
+    expect(await ask("kv.delete", { key: "a" })).toMatchObject({ result: null });
+    const asked = ["data.get", "data.set", "data.list", "data.delete"];
+    expect(page.called).toEqual(asked);
+    const refused = { error: { code: "VALIDATION_ERROR" } };
+    expect(await ask("kv.set", { key: "a", value: "x".repeat(64 * 1024) })).toMatchObject(refused);
+    expect(await ask("kv.set", { key: "", value: 1 })).toMatchObject(refused);
+    expect(await ask("kv.get", { key: "a", scope: "global" })).toMatchObject(refused);
+    expect(page.called).toEqual(asked);
   });
 });

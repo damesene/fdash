@@ -76,9 +76,14 @@ pub(crate) fn seeded(access: FixedAccessPolicy) -> PluginCore {
 fn plugin() -> PluginManifestInfo {
     let mut manifest = test_manifest(PLUGIN);
     manifest.permissions.fs = PluginFileAccess::Read;
-    manifest.capabilities.uses = ["operation.download", "renditions", "frame.tasks"]
-        .map(str::to_owned)
-        .into();
+    manifest.capabilities.uses = [
+        "operation.download",
+        "renditions",
+        "frame.tasks",
+        "frame.kv",
+    ]
+    .map(str::to_owned)
+    .into();
     let greeting = FormFieldKind::Text(TextField::default());
     manifest.contributes = PluginContributions {
         commands: vec![ManifestCommand {
