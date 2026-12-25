@@ -7,7 +7,6 @@
     reason = "a test starts the executable and fails with a panic"
 )]
 
-use std::fs;
 use std::io::{Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
@@ -19,13 +18,15 @@ use tempfile::TempDir;
 #[path = "../../adapters/tests/support/empty_files.rs"]
 mod empty_files;
 
-use empty_files::empty_files;
+use empty_files::{empty_files, read_plainly};
 
-/// Brief section 16, M1: 10,000 entries through HTTP.
+/// Brief section 16, M1: 10,000 entries through HTTP. In quiet 13 ms on Linux and 31 ms on Windows; one
+/// more look at every file for each answer already takes about 900 ms on both.
 const MAX_LISTING: Duration = Duration::from_millis(500);
 /// Longest time of 100,000 entries relative to reading the folder and each file's data with the
-/// standard library, one after the other and in the same run.
-const MAX_LISTING_SLOWDOWN: f64 = 4.0;
+/// standard library, one after the other and in the same run. In quiet 1.3 on Linux and 0.15 on Windows;
+/// one more look at every file makes it 91 and 5.
+const MAX_LISTING_SLOWDOWN: f64 = 3.0;
 /// Long enough for a loaded machine; no test waits for it when it passes.
 const PATIENCE: Duration = Duration::from_secs(20);
 
@@ -108,17 +109,7 @@ fn lists_10_000_entries_through_http_in_under_500_ms() {
 fn lists_100_000_entries_nearly_as_fast_as_reading_the_folder() {
     let folder = empty_files(100_000);
     let server = Server::start(folder.parent().expect("a folder"));
-    let bare = || {
-        let begin = Instant::now();
-        let files = fs::read_dir(&folder).expect("the folder");
-        let sizes = files.map(|file| {
-            let path = file.expect("a file").path();
-            fs::symlink_metadata(path).expect("its data").len()
-        });
-        assert_eq!(sizes.sum::<u64>(), 0);
-        begin.elapsed()
-    };
-    let times = (0..3).map(|_| (bare(), server.list(100_000)));
+    let times = (0..3).map(|_| (read_plainly(&folder), server.list(100_000)));
     let fastest = times.reduce(|(a, b), (c, d)| (a.min(c), b.min(d)));
     let (bare, http) = fastest.expect("a run");
     let slowdown = http.as_secs_f64() / bare.as_secs_f64();

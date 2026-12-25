@@ -33,4 +33,9 @@ under Electron all have this link.
 - **Printing in a child.** After `parent_link` or `connectToParent` its stdin is empty and its stdout is its stderr.
 - **The end.** Closing sends what was sent before, then a `close` frame, then ends the pipe. A child ends with its link.
 - **Measuring.** `cargo run --release -p fdash-adapters --example link_speed -- <link_peer>` shows start time, message
-  times and throughput; by hand only, on a quiet machine.
+  times and throughput; by hand only, on a quiet machine. The timing tests (`tests/link/timing.rs`) hold 1 GiB
+  against a bare pipe.
+- **What the bounds cost** (2026-12-25, quiet machine, medians of 5 runs; before the memory of a link was
+  bounded, `link_memory.rs`, and after). 1 GiB to the parent: 276 against 530 ms on Linux, 462 against 541 ms on Windows; to the
+  child 258 against 364 ms and 172 against 172 ms. That is still about 2 GB/s, more than the disks give it, so nothing was
+  done about it. A message there and back stays at 0.2 ms and 0.03 ms.

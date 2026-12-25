@@ -5,6 +5,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 /// A folder of `count` empty files, made once and then kept under `.test-tmp/fixtures/`. Tests must
 /// only read it. A mark beside it says that it is complete; an interrupted one is made again.
@@ -28,4 +29,17 @@ pub(crate) fn empty_files(count: usize) -> PathBuf {
     }
     fs::write(mark, count.to_string()).expect("a file");
     folder
+}
+
+/// How long the standard library takes to read the folder and each file's data, one after the other.
+/// The time of a listing is measured against it, so that a limit holds on every system and machine.
+pub(crate) fn read_plainly(folder: &Path) -> Duration {
+    let begin = Instant::now();
+    let files = fs::read_dir(folder).expect("the folder");
+    let sizes = files.map(|file| {
+        let path = file.expect("a file").path();
+        fs::symlink_metadata(path).expect("its data").len()
+    });
+    assert_eq!(sizes.sum::<u64>(), 0);
+    begin.elapsed()
 }

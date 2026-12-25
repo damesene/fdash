@@ -9,7 +9,9 @@ use fdash_domain::{JobStep, JobStepStatus, StepRef};
 use crate::job_database::{JobDatabase, id, name, path, plan_job};
 use crate::run;
 
-const MAX_RECORDING: Duration = Duration::from_secs(5);
+/// In quiet 74 ms on Linux and 88 ms on Windows, about 4 µs a step. A transaction for each step instead
+/// of one for a batch takes 1.5 s and more. The Node test wrote a smaller table made for it (27 to 31 ms).
+const MAX_RECORDING: Duration = Duration::from_secs(1);
 const STEPS: u64 = 20_000;
 /// As many as a job reports at once.
 const BATCH: usize = 500;

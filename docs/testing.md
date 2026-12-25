@@ -329,7 +329,9 @@ runs do not write thousands of files each time; delete the folder to rebuild the
 The timing tests of the Rust core stand in modules or files named `timing` and are `#[ignore]`d, so
 `cargo test` skips them. `tooling/rust/perf.mjs`, the second part of `pnpm test:perf`, runs them one at
 a time in the cargo profile `timing` (the release build without its slow link step) and shows the
-measured values. Like `pnpm check:rust` it answers at once while no Rust input changed, unless it gets
+measured values. Where it can be, a limit is relative to the plain way in the same run (a bare pipe of the kind a link has, the
+folder read with the standard library), and the reason of its number stands beside it, with the values of a quiet machine
+(2026-12-25) and of a copy made slower on purpose. Like `pnpm check:rust` it answers at once while no Rust input changed, unless it gets
 `--always` (CI), and fails without cargo.
 
 ## Startup measurement

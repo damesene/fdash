@@ -14,7 +14,12 @@ use crate::folder::list;
 #[path = "../support/empty_files.rs"]
 mod empty_files;
 
+/// Brief section 16, M1, with HTTP on top; far more than it takes.
 const MAX_LISTING: Duration = Duration::from_millis(500);
+/// Longest time relative to a plain reading of the folder. In quiet about 0.7 on Linux and 0.1 on
+/// Windows, where a listing reads the data of many files at once; one more look at every file by its
+/// path, three times over, makes it 8 and 10. No fixed time notices that on both systems.
+const MAX_SLOWDOWN: f64 = 3.0;
 
 #[test]
 #[ignore = "a timing test: `pnpm test:perf` runs it alone"]
@@ -35,7 +40,9 @@ fn lists_10_000_entries_quickly() {
         calls: Arc::default(),
         expected_disk: None,
     });
+    let mut plain = Duration::MAX;
     let mut times = [(); 5].map(|()| {
+        plain = plain.min(empty_files::read_plainly(&os_path));
         let begin = Instant::now();
         let entries = list(&vfs, "/media/listing-10000");
         let time = begin.elapsed();
@@ -43,6 +50,9 @@ fn lists_10_000_entries_quickly() {
         time
     });
     times.sort();
-    eprintln!("10,000 entries from the root: {times:.1?}");
-    assert!(times[2] < MAX_LISTING, "{times:.1?}");
+    let slowdown = times[0].as_secs_f64() / plain.as_secs_f64();
+    let measured = format!("{times:.1?}, plain {plain:.1?}: {slowdown:.2} times");
+    eprintln!("10,000 entries from the root: {measured}");
+    assert!(times[2] < MAX_LISTING, "{measured}");
+    assert!(slowdown < MAX_SLOWDOWN, "{measured}");
 }
