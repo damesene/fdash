@@ -22,4 +22,5 @@ mod pooled;
 mod probes;
 mod reading;
 mod renaming;
+mod timing;
 mod upload_job;

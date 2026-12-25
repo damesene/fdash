@@ -104,13 +104,13 @@ put more work into every plugin and the core and do not cure nested archives wit
 ### Our plugins in Rust
 
 - **Sources** lie where the plugin lies, `plugins/<id>/`, in a Cargo workspace of their own, `plugins/Cargo.toml`: other
-  target, other profile, no crate of the core. Until the core has the wasmtime host they stay in `spikes/wasmtime`.
+  target, other profile, no crate of the core.
 - **`packages/fdash-plugin-sdk`**, a crate under Apache-2.0 like the SDK in TypeScript, is what a plugin is written with:
   the bindings of the WIT (so no plugin names `wit-bindgen`), errors, incoming and outgoing streams that are cancelled or
   fail when they are dropped too early, pages of a listing, the files and outputs of an operation, and work that goes on
-  after the answer. `archive-zip` holds the first version in its folder `sdk`, 190 lines.
-- **Built, not committed.** One command builds every plugin or the named ones (`plugin-build/build-plugins.mjs`). It needs
-  Rust, and `rust-toolchain.toml` names the WebAssembly target, so rustup adds it. `wasm-tools` is not needed: a program of
+  after the answer.
+- **Built, not committed.** One command builds every plugin or the named ones (`tooling/rust-plugins/build-plugins.mjs`). It needs
+  Rust, and `plugins/rust-toolchain.toml` pins its version and names the WebAssembly target, so rustup adds both. `wasm-tools` is not needed: a program of
   25 lines with the crate `wit-component` makes the component. A component is made again only when its sources, the WIT, the
   build, the compilers or the settings have changed, as `pnpm check:rust` does.
 - **clang** is needed by `renditions` alone; the others build without it, and its own build then says what to install. Or
@@ -144,6 +144,21 @@ crate for zip archives fits: a plugin reads by awaiting ranges, and lists names 
   core does the first two with it as well, and packs and unpacks through jobs (tried on Windows).
 - Packing, reading and unpacking a file of 600 MiB fits into 4 MiB of the component's memory. Only the list of
   entries grows with the archive, as in JavaScript.
+- That list has a limit, which JavaScript has not: a name of 65,535 bytes can stand for 32,768 folders, so an archive of 1 MB
+  could fill the memory of the plugin, end it and with it every open archive. The entries of all open archives may take
+  352 MiB together, counted as 200 bytes a file and 400 a folder with their names; beyond it an archive is refused
+  (`invalidInput`, "too many entries"). Measured on 2026-12-25 as the least memory with which the plugin opens an archive:
+  154 MB for a million files in 1,000 folders (81 MB of names and records), 266 MB for 1.77 million short names in one
+  folder (156 bytes each), 274 MB for 0.92 million folders in each other (312 each), and 341 MB for the most costly one
+  found, 0.6 million folders with one file each. All within the 512 MB a plugin gets; with a smaller
+  `plugins.maxWasmMegabytes` such an archive can still end the plugin.
+- Names with a NUL, with more than 1,000 folders or a part over 4,096 bytes (the longest name fdash takes) are left out and
+  counted like those with `..`, in both forms. Before, a NUL made the whole folder unreadable. A compression method that
+  cannot be read is refused before anything is unpacked, in both forms.
+- Known and left as they are: entries whose data overlaps are each read as they stand, so a small archive can unpack into
+  far more bytes than it has. Names equal but for case are two files; on a disk that does not tell them apart the
+  second meets the first, and "overwrite" replaces it. A file that vanishes, or grows past the 4 GiB its header has room
+  for, while it is packed fails the job.
 - The component has 0.46 MB. `zlib-rs` instead of `miniz_oxide` made five files of 14.7 MB together 3 % larger, not smaller.
 - It behaves differently in four rare cases. The interface has no clock, so a packed item without a time gets 1980-01-01,
   not the present. A name over 65,535 bytes fails instead of making a broken archive. An output the conflict policy skips
@@ -166,6 +181,13 @@ Linux the process could give up file and network access before it loads the plug
 The host, the compiler and the cache are in the Rust core (docs/architecture/wasm-plugins.md, "In the Rust core").
 Besides the decisions above:
 
+- `checksum` ships in Rust since 2026-12-25 (`plugins/checksum`, 0.22 MB). Its JavaScript form stays buildable until the
+  measurement (`tooling/rust-plugins/build-javascript.mjs`).
+- `renditions` ships in Rust since the same day (`plugins/renditions` 1.2.0, 1.27 MB). It needs no worker threads, so no
+  plugin that ships is started with `--allow-worker` any more, and it holds no LGPL component. wasm-vips and the
+  Squoosh codecs are in its JavaScript form only.
+- `archive-zip` ships in Rust since the same day (`plugins/archive-zip` 1.5.0, 0.46 MB), so no built-in plugin runs in Node any
+  more. Node stays for plugins in JavaScript.
 - The executable as shipped grew from 17.3 to 30.6 MB on Windows (17,336,320 to 30,594,560 bytes) and has 28.0 MB on Linux
   (27,951,744 bytes). `tooling/release` refuses one above 33 MB. The whole staged runtime with the Windows executable has
   58.8 MB, of 62 MB allowed.
@@ -225,15 +247,22 @@ Besides the decisions above:
 
 - **Pictures.** `zune-jpeg`, `png`, `image-webp` and `fast_image_resize` build for Wasm. No format is lost: JPEG
   (progressive, grey, all orientations), PNG (palette, 1 and 16 bit, alpha, interlaced) and WebP (lossy, lossless,
-  alpha, the first picture of an animation) all came out. **One thing gets worse:** CMYK photos come out with wrong
-  colours, because these crates convert without a colour profile; `moxcms` could fix it (not tried).
+  alpha, the first picture of an animation) all came out. **One thing gets worse:** CMYK photos are
+  converted plainly, without their colour profile: the hues are right, but the colours are more saturated than in print.
+  That stays for 0.9 (2026-12-25); a conversion with the profile, for example with `moxcms` (not tried), is a later option.
+  One without Adobe's marker is refused, because its inks would be read inverted and give a negative.
+- **Pictures made to do harm.** Running out of memory traps, so it is a crash of the plugin for the core, and the third in
+  ten minutes switches off all thumbnails. So every decoder must find the size that the header said and that was checked
+  (`FF 00` before a marker made our reader and `zune-jpeg` see two different pictures), and an edge over 65,535 is refused.
+- **Kept from the JavaScript form:** the EXIF orientation of PNG and WebP counts too. **Better than it:** the size of the
+  original is then the upright one, a cut interlaced PNG is drawn coarsely instead of being refused.
 - **The WebP encoder: Google's libwebp 1.6.0 (owner 2026-12-24).** It is C, compiled into the component
   through the crate `libwebp-sys`. Where nothing had to be resized its files have the size and the dB of today's (one PNG
   with alpha came out 2 % larger); where something had, the resizer makes the difference, not the encoder. The component is 1.22 MB, against 1.56 MB with `zenwebp`; the SIMD
   code is 0.19 MB of it and gives the same files. It decodes WebP too, at a reduced size, which saves the most memory.
   - Licences: libwebp BSD-3-Clause with a patent grant. The crate declares MIT but ships no licence text, neither in
     the package nor in its repository. The owner accepts the declaration: our notices name the crate and its authors with
-    the standard MIT text and say that the package ships none (`spikes/wasmtime/renditions/THIRD-PARTY-NOTICES.md`).
+    the standard MIT text and say that the package ships none (`plugins/renditions/THIRD-PARTY-NOTICES.md`).
     Nothing is vendored. `libwebp-sys2` (BSD-3-Clause, with its text, libwebp 1.5.0) stays the way out.
     The two headers that turn SSE2 into WebAssembly SIMD are Emscripten's (MIT or NCSA).
   - Building needs `clang` with the WebAssembly target and `llvm-ar`, no C library and no WASI: six small headers and 80 lines
@@ -261,6 +290,9 @@ Besides the decisions above:
   large JPEG renditions are made narrow row by row, opaque pictures get no alpha copy and the file is dropped once it is
   decoded: about 140 lines more in the plugin, besides 200 for libwebp. Progressive JPEG has no such way. The EXIF thumbnail was already used
   where it is large enough. Reading the file in pieces would save up to 64 MB more and is not worth its code yet.
+- **Still open: a plan that is too large for a message looks like a broken plugin.** The web app shows only "A plugin
+  failed", because it never shows the core's text, and the refusal counts as a failure of the plugin, so a few in a short
+  time disable it. A reason of its own would change five places for a rare case (2026-12-25).
 - wasmtime has SIMD for components and no threads. The resizer and libwebp use SIMD, `zune-jpeg` has none for Wasm.
 
 ## Measurement

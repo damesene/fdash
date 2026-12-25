@@ -28,22 +28,12 @@ export const REQUIRED_TEXTS: readonly RequiredText[] = [
   { path: "apps/web/dist/THIRD-PARTY-LICENSES.md", contains: "## react - " },
   { path: "apps/web/dist/licenses/thumbhash/LICENSE", contains: "Evan Wallace" },
   { path: "plugins/image-viewer/dist/ui/licenses/thumbhash/LICENSE", contains: "Evan Wallace" },
-  // The renditions plugin: wasm-vips with its LGPL-3.0 parts, the Squoosh codecs, the helpers.
-  // The LGPL source offer is a link to the upstream release of the shipped wasm-vips version (owner
-  // 2026-12-23): bumping wasm-vips without updating the notice fails here.
-  {
-    path: "plugins/renditions/THIRD-PARTY-NOTICES.md",
-    contains: "https://github.com/kleisauke/wasm-vips/releases/tag/v0.0.20",
-  },
-  { path: "plugins/renditions/dist/licenses/wasm-vips/LICENSE", contains: "MIT" },
-  { path: "plugins/renditions/dist/licenses/wasm-vips/THIRD-PARTY-NOTICES.md", contains: "libvips" },
-  {
-    path: "plugins/renditions/dist/licenses/wasm-vips/LGPL-3.0.txt",
-    contains: "GNU LESSER GENERAL PUBLIC LICENSE",
-  },
-  { path: "plugins/renditions/dist/licenses/wasm-vips/GPL-3.0.txt", contains: "GNU GENERAL PUBLIC LICENSE" },
-  { path: "plugins/renditions/dist/licenses/wasm-feature-detect/LICENSE", contains: "Apache License" },
-  { path: "plugins/renditions/dist/licenses/thumbhash/LICENSE", contains: "Evan Wallace" },
+  // What the renditions plugin holds besides its crates (staged-shape.ts asks for their texts): libwebp, whose
+  // crate ships no text, and headers of Emscripten.
+  { path: "plugins/renditions/THIRD-PARTY-NOTICES.md", contains: "libwebp-sys" },
+  { path: "plugins/renditions/dist/licenses/libwebp-COPYING", contains: "Google" },
+  { path: "plugins/renditions/dist/licenses/libwebp-PATENTS", contains: "Additional IP Rights Grant" },
+  { path: "plugins/renditions/dist/licenses/emscripten-LICENSE", contains: "Emscripten" },
   // The core: the texts of its crates and of Rust's own library.
   { path: "THIRD-PARTY-LICENSES-RUST.md", contains: "- tokio " },
   { path: "THIRD-PARTY-LICENSES-RUST.md", contains: "- rusqlite " },

@@ -60,6 +60,8 @@ const CpuReportSchema = z.object({
  */
 const RuntimeSchema = z.enum(["bundle", "tsc", "command", "attached", "rust-release"]);
 
+const PluginFormSchema = z.enum(["javascript", "wasm"]);
+
 const EventReportSchema = z.object({
   count: z.int(),
   bytes: z.int(),
@@ -115,6 +117,11 @@ export const BenchResultSchema = z.object({
     env: z.record(z.string(), z.string()).optional(),
     /** Missing in results written before the field existed, such as the 2026-12-23 baseline (`tsc`). */
     runtime: RuntimeSchema.optional(),
+    /**
+     * The form of the server code of each built-in plugin that has some, by its id. Missing in results written before the
+     * field existed (plugins were JavaScript then) and for a core that was already running.
+     */
+    plugins: z.record(z.string(), PluginFormSchema).optional(),
     baseUrl: z.string(),
     commit: z.string().optional(),
   }),
@@ -124,6 +131,8 @@ export const BenchResultSchema = z.object({
 });
 
 export type Runtime = z.infer<typeof RuntimeSchema>;
+/** The forms of the plugins by their id. */
+export type PluginForms = Readonly<Record<string, z.infer<typeof PluginFormSchema>>>;
 export type Metric = z.infer<typeof MetricSchema>;
 export type MemorySnapshot = z.infer<typeof MemorySnapshotSchema>;
 export type MemoryReport = z.infer<typeof MemoryReportSchema>;

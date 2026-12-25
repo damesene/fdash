@@ -7,15 +7,15 @@ import {
 } from "@fdash-app/plugin-sdk/server";
 import { rangedReader } from "./archive-reader.ts";
 import { readZipIndex } from "./zip/central-directory.ts";
-import { readEntry } from "./zip/entry-reader.ts";
+import { METHOD_DEFLATE, METHOD_STORED, readEntry } from "./zip/entry-reader.ts";
 import { ZipTree } from "./zip/tree.ts";
 import { zipCall, zipErrors } from "./zip-folder.ts";
 
 /**
  * The `unpack` operation: every entry of the archive (its single input) below the directory
  * output, folders first, each file streamed from the archive through fdash into its partial file.
- * Unsafe names (`..`, absolute paths) are skipped with a warning; an encrypted archive is refused
- * before anything is written.
+ * Unsafe names (`..`, absolute paths) are skipped with a warning; an archive that is encrypted or
+ * compressed in an unknown way is refused before anything is written.
  */
 export const unpack: OperationHandler = async (_input, ctx) => {
   const [archive] = ctx.request.inputs;
@@ -30,10 +30,10 @@ export const unpack: OperationHandler = async (_input, ctx) => {
   if (index.entries.some((entry) => entry.encrypted && !entry.isDirectory)) {
     throw pluginError("unsupported", "Encrypted zip archives are not supported");
   }
+  const files = countFiles(tree, []);
   if (tree.skipped > 0) {
     ctx.log.write("warn", `Skipped ${tree.skipped} entries with unsafe or conflicting names`);
   }
-  const files = countFiles(tree, []);
   ctx.progress({
     phase: "working",
     itemsTotal: files.items,
@@ -73,6 +73,9 @@ function countFiles(tree: ZipTree, inside: readonly PathSegment[]): { items: num
       items += below.items;
       bytes += below.bytes;
     } else {
+      const { method } = child.entry;
+      if (method !== METHOD_STORED && method !== METHOD_DEFLATE)
+        throw pluginError("unsupported", `Compression method ${method} is not supported`);
       items += 1;
       bytes += child.entry.uncompressedSize;
     }

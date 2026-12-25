@@ -1,0 +1,6 @@
+# The toolchain of the plugins in Rust and of what makes components of them; rustup adds all this by itself on the first
+# build. CI and the images name the same version for the core too (tooling/architecture/src/rust-toolchain.test.ts).
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]

@@ -1,6 +1,7 @@
 //! Counterpart of `packages/application/src/renditions/`.
 
 mod cached_facts;
+mod fatal_files;
 mod file_roles;
 mod renderer;
 mod token;

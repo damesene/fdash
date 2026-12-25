@@ -6,7 +6,7 @@ export interface ZipEntry {
   readonly index: number;
   readonly rawName: Uint8Array;
   readonly segments: readonly PathSegment[];
-  /** Absolute, drive-relative, empty or containing `..`: skip it with a warning. */
+  /** Absolute, drive-relative, empty, too long, too deep, or containing `..` or NUL: skip it with a warning. */
   readonly unsafe: boolean;
   readonly isDirectory: boolean;
   /** A Unix symbolic link (its data is the link target). */

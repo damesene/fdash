@@ -37,6 +37,12 @@ const common = {
   parameters: (sizes: BenchContext["sizes"]) => ({ files: sizes.packFiles, fileBytes: sizes.packFileBytes }),
 } as const;
 
+/**
+ * An archive of its own for every repetition: the core keeps the last one open as a folder, and closes it with an error
+ * when another file stands under its name.
+ */
+const packedZip = (index: number) => `${index}-${FIXTURES.packedZip}`;
+
 /** What a folder in an archive holds, as the plugin lists it. */
 function listInside(context: BenchContext, archive: string, folder: string) {
   const inside: VfsPathDto = {
@@ -79,8 +85,7 @@ export const archiveScenarios: readonly Scenario[] = [
     id: "zip-pack",
     title: "Packing a folder of 5,000 files of 64 KiB into a ZIP archive",
     prepare: writeSource,
-    before: (context) => removePath(onDisk(context, FIXTURES.packedZip)),
-    async run(context) {
+    async run(context, index) {
       const started = performance.now();
       const form = await pluginCommand(context, PLUGIN, PACK, [
         vfsPath(context.roots.a, FIXTURES.packSource),
@@ -88,20 +93,20 @@ export const archiveScenarios: readonly Scenario[] = [
       if (form.type !== "form") throw new Error(`${PACK} answered '${form.type}', not a form`);
       const answered = await context.api.call("submitPluginForm", {
         params: { id: PLUGIN, formId: form.form.id },
-        body: { values: { name: FIXTURES.packedZip } },
+        body: { values: { name: packedZip(index) } },
       });
       if (answered.type !== "plan") throw new Error(`${PACK} answered '${answered.type}', not a plan`);
       await runToEnd(context, answered.plan.id);
       const ms = performance.now() - started;
       return { ms, mibPerSecond: mibPerSecond(packedBytes(context), ms) };
     },
-    async check(context) {
-      const { value } = await listInside(context, FIXTURES.packedZip, FIXTURES.packSource);
+    async check(context, index) {
+      const { value } = await listInside(context, packedZip(index), FIXTURES.packSource);
       const whole = value.entries.filter(({ size }) => size === context.sizes.packFileBytes).length;
       if (whole !== context.sizes.packFiles)
         throw new Error(`the archive holds ${whole} whole files, expected ${context.sizes.packFiles}`);
     },
-    cleanup: (context) => removePath(onDisk(context, FIXTURES.packedZip)),
+    after: (context, index) => removePath(onDisk(context, packedZip(index))),
   },
   {
     ...common,

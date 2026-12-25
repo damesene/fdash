@@ -1,9 +1,11 @@
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { MemoryField } from "./memory-measures.ts";
 import { parseCommand } from "./options.ts";
+import { pluginForms } from "./plugin-forms.ts";
 import { classifyRole } from "./process-tree.ts";
-import { renderComparison } from "./report.ts";
+import { renderComparison, renderSummary } from "./report.ts";
 import { memoryOf } from "./resource-monitor.ts";
 import { type BenchResult, RESULT_SCHEMA_VERSION, type Runtime } from "./result-schema.ts";
 import { metricsOf } from "./runner.ts";
@@ -171,6 +173,24 @@ describe("renderComparison", () => {
     );
   });
 
+  it("says when the plugins of the two had other forms, also when one does not tell", () => {
+    const ran = (plugins: BenchResult["core"]["plugins"]) => {
+      const one = result("rust", 100, 1024);
+      return plugins === undefined ? one : { ...one, core: { ...one.core, plugins } };
+    };
+    const wasm = ran({ checksum: "wasm", renditions: "javascript" });
+    const before = ran({ checksum: "javascript", renditions: "javascript" });
+    expect(renderComparison(before, wasm)).toContain(
+      "Different forms of plugins: A has checksum, renditions in JavaScript. " +
+        "B has checksum in WebAssembly; renditions in JavaScript.",
+    );
+    expect(renderComparison(ran(undefined), wasm)).toContain(
+      "A has plugins whose form the result does not name",
+    );
+    expect(renderComparison(wasm, wasm)).not.toContain("forms of plugins");
+    expect(renderSummary(wasm)).toContain("Plugins: checksum in WebAssembly; renditions in JavaScript.");
+  });
+
   it("never sets the memory of Linux against that of Windows", () => {
     const linux = result("node", 100, 102_400);
     const windows = result("node", 100, 51_200, { field: "privateWorkingSetKiB" });
@@ -179,4 +199,17 @@ describe("renderComparison", () => {
     expect(table).toContain("| list-small | peak PSS (MiB) | 100 | - | - |");
     expect(table).toContain("| list-small | peak private working set (MiB) | - | 50.0 | - |");
   });
+});
+
+it("reads the form of the plugins a core will run from their manifests", async () => {
+  const repo = fileURLToPath(new URL("../../../", import.meta.url));
+  const start = { kind: "start" as const, command: [], cwd: repo, port: 1, extraEnv: {} };
+  const forms = await pluginForms(start);
+  expect(forms).toMatchObject({ checksum: "wasm" });
+  // A plugin of pages alone runs no code in the core.
+  expect(forms).not.toHaveProperty("text-viewer");
+  const folder = join(repo, "tooling/conformance/plugins");
+  const chosen = await pluginForms({ ...start, extraEnv: { FDASH_BUILTIN_PLUGINS_DIR: folder } });
+  expect(chosen).toMatchObject({ tasks: "javascript" });
+  expect(await pluginForms({ kind: "attach", origin: "http://h:1", pid: undefined })).toBeUndefined();
 });

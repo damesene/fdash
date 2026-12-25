@@ -1,10 +1,11 @@
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { JobDto } from "@fdash-app/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useTestedCore } from "../harness/core.ts";
 import { addPlugin, carryOut, copyInto, reportOf, runCommand } from "../harness/plugins.ts";
-import { change, inMedia, jobIn, succeeded } from "../harness/requests.ts";
+import { change, getJob, inMedia, jobIn, succeeded } from "../harness/requests.ts";
+import { until } from "../harness/until.ts";
 
 const TASKS = ["hash", "plan", "ask", "kv", "crash", "hang", "escape"];
 const commands = TASKS.map((task) => `task-${task}`);
@@ -71,5 +72,28 @@ describe("a WebAssembly plugin's task", { timeout: 60_000 }, () => {
   it("reads nothing it was not given", async () => {
     for (const job of [await start("escape"), await start("hash", ["a.txt"], "blind")])
       expect((await ended(job)).error).toMatchObject({ details: { reason: "permissionDenied" } });
+  });
+});
+
+describe("a cancelled job of a WebAssembly plugin", { timeout: 60_000 }, () => {
+  const core = useTestedCore({
+    plugins: true,
+    // Far beyond the case: a job that ends was not killed.
+    settings: { jobs: { cancelGraceSeconds: 3_600 } },
+    prepare: ({ plugins }) => addPlugin(plugins, "component", "wasm", { commands }),
+  });
+
+  it("ends by itself in the middle of a large file", async () => {
+    const file = await open(join(core().media, "large.bin"), "w");
+    // Holes on Linux; NTFS takes the space.
+    await file.truncate(process.platform === "win32" ? 2 ** 32 : 2 ** 36);
+    await file.close();
+    const { job } = await runCommand(core(), "task", "component.task-hash", [inMedia("large.bin")]);
+    await until(
+      () => getJob(core(), job.id),
+      ({ progress }) => progress?.itemsTotal === 1,
+    );
+    expect((await change(core(), "POST", `/jobs/${job.id}/cancel`)).status).toBe(200);
+    expect((await jobIn(core(), job.id, "cancelled", "succeeded", "failed")).status).toBe("cancelled");
   });
 });

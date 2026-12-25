@@ -1,26 +1,30 @@
 # Third-party notices
 
-The renditions plugin is licensed under the AGPL-3.0-or-later (ADR-0030). Its build bundles or
-ships the following components, each under its own licence; the texts are in `dist/licenses/`
-(`dist/licenses/wasm-vips/` also holds the LGPL-3.0 and GPL-3.0 texts that cover libvips, glib,
-libexif and libheif).
+The renditions plugin is licensed under the AGPL-3.0-or-later (ADR-0030). `dist/server.wasm` is built from Rust crates,
+whose licence texts are in `dist/licenses/rust-crates.md`, and from the components below: those that are no crate, and a
+crate that ships no text of its own.
 
-| Component                               | Version | Licence                                                                                                                                                          | Where                                |
-| --------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `wasm-vips` (libvips and its libraries) | 0.0.20  | MIT wrapper; libvips, glib, libexif, libheif LGPL-3.0 (via "or later"); others BSD, MIT, zlib, libpng (list in `dist/licenses/wasm-vips/THIRD-PARTY-NOTICES.md`) | `dist/vendor/wasm-vips/`, unmodified |
-| `@jsquash/jpeg` (MozJPEG)               | 1.6.0   | Apache-2.0; codec: IJG, BSD-3-Clause, zlib                                                                                                                       | bundled                              |
-| `@jsquash/png` (Rust `png` crate)       | 3.1.1   | Apache-2.0; codec: BSD-3-Clause text as shipped                                                                                                                  | bundled                              |
-| `@jsquash/webp` (libwebp)               | 1.5.0   | Apache-2.0; codec: BSD-3-Clause                                                                                                                                  | bundled                              |
-| `@jsquash/resize` (Rust `resize` crate) | 2.1.1   | Apache-2.0; codec: MIT                                                                                                                                           | bundled                              |
-| `wasm-feature-detect`                   | 1.10.1  | Apache-2.0                                                                                                                                                       | bundled                              |
-| `thumbhash`                             | 0.1.1   | MIT (declared in its `package.json`; the package ships no text, so `dist/licenses/thumbhash/` holds the project's), https://github.com/evanw/thumbhash           | bundled                              |
+| Component                                 | Version | Licence                                      | Text                                                             |
+| ----------------------------------------- | ------- | -------------------------------------------- | ---------------------------------------------------------------- |
+| libwebp (Google)                          | 1.6.0   | BSD-3-Clause with an additional patent grant | `dist/licenses/libwebp-COPYING`, `dist/licenses/libwebp-PATENTS` |
+| `libwebp-sys` (Rust crate around it)      | 0.14.5  | MIT, as declared in its `Cargo.toml`         | below                                                            |
+| `emmintrin.h`, `xmmintrin.h` (Emscripten) | 6.0.0   | MIT or NCSA                                  | `dist/licenses/emscripten-LICENSE`                               |
 
-The LGPL components of `wasm-vips` (libvips, glib, libexif, libheif) are shipped as the unmodified
-WebAssembly module and loader published by the `wasm-vips` project, version 0.0.20, as separate
-files in `dist/vendor/wasm-vips/` that the plugin loads at run time; they are not bundled into
-`server.js`. Their corresponding source and build scripts are published by that project at
-https://github.com/kleisauke/wasm-vips/releases/tag/v0.0.20 (tag `v0.0.20`, commit
-`43f66c1e5a2f1dba561bc1aec558cb79ebf0045e`,
-https://github.com/kleisauke/wasm-vips/tree/43f66c1e5a2f1dba561bc1aec558cb79ebf0045e). The files
-can be replaced by another build; fdash then no longer recognises the package as the one it
-shipped, so it grants no worker threads and the plugin uses the Squoosh codecs (ADR-0034).
+## libwebp-sys
+
+https://github.com/NoXF/libwebp-sys, by XianYou <xianyou.cyq@alibaba-inc.com> and Kornel Lesiński <kornel@geekhood.net>, the authors
+named in its `Cargo.toml`. The package declares the MIT licence but ships no licence text and no copyright line,
+neither in the package nor in its repository. This is the standard MIT text:
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+> documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+> rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+> persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+> Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+> WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+> COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+> OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

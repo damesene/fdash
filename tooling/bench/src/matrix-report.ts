@@ -1,5 +1,6 @@
 import type { ComparedCore } from "./cores.ts";
-import type { Cell, MatrixTable, Row } from "./matrix-table.ts";
+import type { Cell, MatrixRun, MatrixTable, Row } from "./matrix-table.ts";
+import { formsText } from "./plugin-forms.ts";
 import { formatNumber, mainMeasure } from "./report.ts";
 import type { BenchResult } from "./result-schema.ts";
 
@@ -13,6 +14,15 @@ export interface MatrixReport extends MatrixTable {
   readonly rustBinary: { readonly path: string; readonly bytes: number; readonly sha256: string } | undefined;
   /** Of the first run that has one: they share the machine. */
   readonly sample: BenchResult | undefined;
+  /** By core: the form of its plugins, as a sentence. */
+  readonly plugins: Readonly<Record<string, string>>;
+}
+
+/** The plugins of the cores by their id, from their first runs that have a result. */
+export function pluginsOf(runs: readonly MatrixRun[]): Record<string, string> {
+  const plugins: Record<string, string> = {};
+  for (const { core, result } of runs) if (result !== undefined) plugins[core] ??= formsText(result.core);
+  return plugins;
 }
 
 /** A median with its spread and, for the cores after the first, its ratio to the first core's. */
@@ -70,7 +80,10 @@ export function renderMatrix(report: MatrixReport): string {
     "",
     "Each figure is the median of all samples of all rounds, with the lowest and the highest in brackets, and",
     `the ratio to ${cores[0]?.title ?? "the first"} (below 1: less).${memory === undefined ? "" : ` Memory is the ${memory} of every process of the core.`}`,
-    "`checksum-big-file` measures plugin code, which runs in Node under every core.",
+    "`checksum-big-file`, `thumbnails`, `plugin-start-*` and `zip-*` measure the code of plugins, whose form is part of what",
+    "was compared:",
+    "",
+    ...cores.map(({ id, title }) => `- ${title}: ${report.plugins[id] ?? "it has no result"}.`),
     "",
     "## Start of the executable",
     "",

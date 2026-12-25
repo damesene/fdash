@@ -39,17 +39,18 @@ behaviour it checks is POSIX-only by design is skipped there with `skipIf(proces
 "win32")`, its reason in a comment and its row in windows-support.md "Tests skipped on
 Windows"; never to hide a failure.
 
-| Suite       | What it covers                                                         | Needs             |
-| ----------- | ---------------------------------------------------------------------- | ----------------- |
-| `unit`      | domain, application, contracts, core-api, web-core, plugin-sdk, rules  | nothing           |
-| `web`       | apps/web and ui-kit in a simulated DOM                                 | happy-dom         |
-| `node`      | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite |
-| `process`   | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first    |
-| `perf`      | files named `*.perf.test.ts`, serially (see "Timing tests")            | `tsc -b` first    |
-| startup     | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium  |
-| conformance | `pnpm test:conformance`: the same cases against each core (see below)  | `tsc -b` first    |
-| bench       | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first    |
-| image       | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image  |
+| Suite        | What it covers                                                         | Needs                        |
+| ------------ | ---------------------------------------------------------------------- | ---------------------------- |
+| `unit`       | domain, application, contracts, core-api, web-core, plugin-sdk, rules  | nothing                      |
+| `web`        | apps/web and ui-kit in a simulated DOM                                 | happy-dom                    |
+| `node`       | adapters-node, job-runtime, server, worker and plugins in one process  | temp dirs, SQLite            |
+| `process`    | files named `*.process.test.ts`: real worker and plugin host processes | `tsc -b` first               |
+| `perf`       | tests with a time limit, of both cores, serially (see "Timing tests")  | `tsc -b`, cargo              |
+| startup      | `pnpm measure:startup`: cold starts of a core as it ships (see below)  | builds, Chromium             |
+| conformance  | `pnpm test:conformance`: the same cases against each core (see below)  | `tsc -b` first               |
+| bench        | `pnpm bench:core`: the core benchmark ([benchmarks.md](benchmarks.md)) | `tsc -b` first               |
+| rust-plugins | `pnpm test:rust-plugins`: plugins in Rust in the core (see below)      | Rust, its WebAssembly target |
+| image        | `tooling/docker/check-image.sh <image>`: the built Docker image        | Docker, an image             |
 
 The `unit`, `web` and `node` suites run without per-file isolation (`isolate: false`): the files
 of one Vitest worker share modules and the simulated DOM, which saves most of the import and DOM
@@ -123,6 +124,22 @@ the worker makes synchronous calls on a fast disk and asynchronous ones on a slo
 only one kind of call. There the option `synchronousFileCalls` decides only whether the heartbeat watches the
 file calls.
 
+## Plugins in Rust
+
+`pnpm test:rust-plugins [plugin...]` (`tooling/rust-plugins/check.mjs`) checks the built-in plugins in Rust: format,
+clippy and tests of their crates and of `packages/fdash-plugin-sdk`, then it builds them and the core and runs
+`tooling/rust-plugins/tests/*.component.ts`. Without names it checks all of them. It needs the Rust of `plugins/rust-toolchain.toml`, which rustup installs by itself, and
+for `renditions` clang 16 or newer (`apt install clang llvm` on Debian 13 and Ubuntu 24.04, or `node tooling/rust-plugins/build-plugins.mjs --fetch-clang`).
+`pnpm check` does not run it: run it after a change of a plugin in Rust, its SDK or the WebAssembly host. CI has the job
+"Plugins in Rust".
+
+The tests run a component as it is built, in the debug executable of the core: `componentPlugin(id)` compiles it as the
+server does, starts the plugin's process and is a `PluginModule`, so whatever tests a JavaScript plugin takes it too.
+`<plugin>.component.ts` runs the unchanged tests of the JavaScript form; `archive-zip-format` and `renditions` run those of
+its parts too, through a component that only the tests use. The others give both forms the same input: files that
+change or fail, damaged ones, several calls at once, little memory. `builtin.component.ts` compares the handshake of every
+plugin that ships in Rust with its manifest. The JavaScript form stays until both are measured (ADR-0042).
+
 ## Conformance suite
 
 `pnpm test:conformance` runs the cases of `tooling/conformance/src/cases/` against a core it starts, only over
@@ -155,16 +172,17 @@ proposes it, because the routes of the core make only one kind of plan each.
 
 What the cases prove about real plugin processes:
 
-| Cases                | What they prove                                                                                                                                                                                          |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `intruder`           | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
-| `plugin-tasks`       | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds)                                                                                        |
-| `plugin-isolation`   | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
-| `builtin-renditions` | The shipped renditions plugin; worker threads for it alone, and only while its package is unchanged                                                                                                      |
-| `plugin-package`     | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
-| `bundled-host`       | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                                                                                                                           |
-| `movie-organizer`    | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
-| `plugin-pages`       | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
+| Cases                 | What they prove                                                                                                                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `intruder`            | A hostile plugin cannot read, write, connect, start or signal anything outside, in a host and a sandbox; one of WebAssembly gets no WASI, no path outside of the roots and no more memory than its limit |
+| `plugin-tasks`        | A task's report, plan and question; one that crashes fails alone, one that hangs ends when cancelled (both kinds)                                                                                        |
+| `plugin-isolation`    | A hanging plugin holds nothing up; three crashes disable one (JavaScript and WebAssembly)                                                                                                                |
+| `builtin-archive-zip` | The zip plugin in both forms: an archive in an archive, read whole, in part and copied out by a job; unpacked; a wrong CRC leaves no file                                                                |
+| `builtin-renditions`  | The renditions plugin in both forms; worker threads for the JavaScript one alone, and only while its package is unchanged                                                                                |
+| `plugin-package`      | The template with the packed SDK, built as an author does, installed over the API, run and removed                                                                                                       |
+| `bundled-host`        | A JavaScript and a WebAssembly plugin in the shipped bundle of the plugin host                                                                                                                           |
+| `movie-organizer`     | The reference scenario of the brief (8.11): settings, a task over HTTP, plan, preview, deselection, job                                                                                                  |
+| `plugin-pages`        | A page's files, reading one file with a token, refused tokens; the columns a plugin computes                                                                                                             |
 
 A new way out of a plugin's process goes into `plugins/intruder/probes.js`; the first case of `intruder` runs every probe
 without limits, so one that never works fails there. `plugin-package` needs pnpm's store or the registry.
@@ -292,7 +310,7 @@ tests, all without network access:
 | `apps/server/src/plugins/plugin-movie-organizer.process.test.ts`                            | The movie organizer (brief 8.11): a fake plugin (`test-support/movie-organizer-fixture.ts`) scans in a sandbox of a real worker, reads its settings, looks movies up with `http.fetch` at a loopback fake database, returns a plan and a report; the preview, a deselection and the job follow                                            |
 | `apps/server/src/plugins/plugin-mounts.process.test.ts`, `plugin-downloads.process.test.ts` | The fake archive plugin (brief 8.12, `test-support/archive-plugin-fixture.ts`): browse, copy out, unpack and pack through the real plugin host and job runtime                                                                                                                                                                            |
 | `apps/server/src/plugins/plugin-template.process.test.ts`                                   | The published SDK and the plugin template (m5-plan item 22, ADR-0035): `pnpm pack` of contracts and SDK, the template copied out and installed from the tarballs offline, type-checked, tested, built and packed; the `.fdash-plugin` staged, confirmed and applied by `FsPluginPackageManager` and its command run in a real plugin host |
-| `apps/plugin-host/src/builtin-plugins.test.ts`                                              | Every built-in plugin with server code, from source, in the real `PluginProcess` against a fake host: the handshake matches its manifest in every run context and for both deployments, activation touches no host import                                                                                                                 |
+| `apps/plugin-host/src/builtin-plugins.test.ts`                                              | Every built-in plugin with server code, from its JavaScript source, in the real `PluginProcess` against a fake host: the handshake matches its manifest in every run context and for both deployments, activation touches no host import                                                                                                  |
 | `packages/adapters-node/src/plugins/builtin-manifests.test.ts`                              | Every built-in manifest loads; every command's when clauses read no deployment key and show the command alike for `host: "server"` and `host: "desktop"`                                                                                                                                                                                  |
 
 `host: "desktop"` exists only as a when clause key so far: the plugin runtime interface (WIT
@@ -307,6 +325,14 @@ Tests that assert a time limit (for example the 10,000-entry listing under 500 m
 loosen a limit to make such a test pass. Large read-only fixtures (the 10,000 empty files) are built
 once under `.test-tmp/fixtures/` by `persistentEmptyFiles` and reused by later runs, so repeated
 runs do not write thousands of files each time; delete the folder to rebuild them.
+
+The timing tests of the Rust core stand in modules or files named `timing` and are `#[ignore]`d, so
+`cargo test` skips them. `tooling/rust/perf.mjs`, the second part of `pnpm test:perf`, runs them one at
+a time in the cargo profile `timing` (the release build without its slow link step) and shows the
+measured values. Where it can be, a limit is relative to the plain way in the same run (a bare pipe of the kind a link has, the
+folder read with the standard library), and the reason of its number stands beside it, with the values of a quiet machine
+(2026-12-25) and of a copy made slower on purpose. Like `pnpm check:rust` it answers at once while no Rust input changed, unless it gets
+`--always` (CI), and fails without cargo.
 
 ## Startup measurement
 
@@ -345,7 +371,7 @@ finding the cause. The 10,000 empty files are built once under `.test-tmp/startu
 `pnpm measure:plugin-memory` (`tooling/startup/measure-plugin-host-memory.mjs`, Linux only,
 after `tsc -b`; not a CI job) starts built plugin hosts as the server does and prints each host's
 RSS, PSS and private memory from `/proc` (ADR-0003 "Memory per plugin host": about 44 MiB PSS per
-active plugin). Build `plugins/checksum` and `plugins/archive-zip` first to include their bundles.
+active plugin). The built-in plugins run in the core, not in such a host.
 
 `pnpm bench:core` (`tooling/bench/`, not a CI job) is the black-box core benchmark: listings,
 copies, moves, deletes, checksums, downloads, uploads and many jobs through the HTTP and WebSocket
@@ -357,7 +383,7 @@ collide).
 `tooling/docker/check-image.sh <image>` (CI job "Docker image") checks the built image: its unpacked
 size against the budget of its platform (measured with `docker export`, because `docker image inspect` tells the
 compressed size on some Docker versions), that the licence texts are in the image (`LICENSE`,
-`THIRD-PARTY-NOTICES.md`, the texts of the crates, the web bundle's licence file, the renditions plugin's LGPL-3.0 text) and
+`THIRD-PARTY-NOTICES.md`, the texts of the crates, the web bundle's licence file, the text of the renditions plugin's libwebp) and
 nothing of the Node core,
 a healthy start with a read-only root filesystem,
 no-new-privileges and PUID/PGID (the owner of a file the server uploads and of a folder a job
@@ -371,8 +397,8 @@ with `node tooling/release/src/cli.ts check-stage <folder> --core-version <versi
 a licence text is missing, the web build's id (`apps/web/dist/build.json`) is not the core's
 version, or the tree is not a few hundred plain files (500 files or more, over 62 MB, any link,
 any `node_modules` folder, no core or one over 33 MB, no plugin host, a part of the Node core). Its rules
-(`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the LGPL
-source link names the bundled wasm-vips version.
+(`tooling/release/src/staged-tree.ts`, `staged-shape.ts`) have unit tests, including that the
+notices of the renditions plugin name the version of libwebp's crate that is built.
 
 The staging and packaging scripts empty only their own output folders (`apps/desktop/stage`,
 `apps/desktop/release`, `apps/web/dist`, `.test-tmp`), never one that a link leads elsewhere, and refuse a target
@@ -399,7 +425,8 @@ Windows job (as the desktop app's smoke start there, docs/progress/windows-suppo
 locally after changing apps/desktop, the core's side of its link or the desktop adapters. `desktop-plugins.spec.ts` runs plugins (a
 command, thumbnails, the download of a folder), uploads files and installs a plugin with a restart of the core.
 `desktop-core-lifecycle.spec.ts` looks at the system's processes: the core opens no port, a crashed one is started again under
-the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: plugins run on the Node it brings, and its own executable does not act as Node when asked to.
+the same page, and nothing is left when the app is killed. `desktop-package.spec.ts` runs only against a packaged app: a plugin in JavaScript
+runs on the Node it brings, a plugin of fdash starts none, and its own executable does not act as Node when asked to.
 Electron runs with `--no-sandbox` because the machine's Chromium sandbox helper is not installed.
 From the repository the app runs cargo's debug build of the core, which the command makes first.
 

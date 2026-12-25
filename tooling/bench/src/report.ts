@@ -1,4 +1,5 @@
 import { MEMORY_MEASURES, type MemoryField } from "./memory-measures.ts";
+import { formsText } from "./plugin-forms.ts";
 import type { BenchResult, MemorySnapshot, Runtime, ScenarioResult } from "./result-schema.ts";
 
 /** A number for a table: integers above 100, one decimal below. */
@@ -57,7 +58,7 @@ export function renderSummary(result: BenchResult): string {
   const lines = [
     `# fdash core benchmark: ${core.label} ${core.build}${core.commit === undefined ? "" : ` (${core.commit})`}`,
     "",
-    `Measured: ${runtimeOf(result)}.`,
+    `Measured: ${runtimeOf(result)}. Plugins: ${formsText(core)}.`,
     "",
     `${result.mode} run, ${result.startedAt} to ${result.finishedAt}. ${machine.cpuModel}, ${machine.cores} cores, ` +
       `${formatNumber(machine.memoryMiB)} MiB RAM, ${machine.os} (${machine.kernel}), Node ${machine.node}. ` +
@@ -104,6 +105,8 @@ function differences(a: BenchResult, b: BenchResult): string[] {
   const lines: string[] = [];
   if (a.core.runtime !== b.core.runtime)
     lines.push("", `Different runtimes: A measured ${runtimeOf(a)}, B measured ${runtimeOf(b)}.`);
+  if (formsText(a.core) !== formsText(b.core))
+    lines.push("", `Different forms of plugins: A has ${formsText(a.core)}. B has ${formsText(b.core)}.`);
   const [x, y] = [mainMeasure(a), mainMeasure(b)];
   if (x !== undefined && y !== undefined && x !== y)
     lines.push(

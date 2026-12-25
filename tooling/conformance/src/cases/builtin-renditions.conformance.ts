@@ -1,7 +1,8 @@
 import { appendFile, cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { addRenditionsPlugin, makePicture } from "../harness/builtin-renditions.ts";
+import { addBuiltinPlugin, PLUGIN_FORMS } from "../harness/builtin-plugin.ts";
+import { makePicture } from "../harness/builtin-renditions.ts";
 import { type CoreFolders, type TestedCore, useTestedCore } from "../harness/core.ts";
 import { hintOf, readRendition } from "../harness/renditions.ts";
 import { refusal } from "../harness/requests.ts";
@@ -23,12 +24,12 @@ async function rendered(core: TestedCore, name: string, edge: number) {
 
 const WEBP = { type: "image/webp", signature: "WEBP" };
 
-describe("the renditions plugin of fdash", { timeout: 60_000 }, () => {
+describe.each(PLUGIN_FORMS)("the renditions plugin of fdash in %s", { timeout: 60_000 }, (form) => {
   const core = useTestedCore({
     plugins: true,
     shipped: true,
     async prepare({ plugins, media }) {
-      await addRenditionsPlugin(plugins);
+      await addBuiltinPlugin(plugins, "renditions", form);
       const photo = await makePicture(1600, 1200, ".jpg");
       await writeFile(join(media, "photo.jpg"), photo);
       await writeFile(join(media, "drawing.png"), await makePicture(300, 600, ".png"));
@@ -109,14 +110,14 @@ describe("worker threads", { timeout: 60_000 }, () => {
     const core = useTestedCore({
       plugins: true,
       async prepare({ plugins, media }) {
-        await addRenditionsPlugin(plugins);
+        await addBuiltinPlugin(plugins, "renditions", "JavaScript");
         await writeFile(join(media, "photo.jpg"), await makePicture(1600, 1200, ".jpg"));
         folder = join(plugins, "renditions");
       },
     });
     beforeAll(() => appendFile(join(folder, "dist/server.js"), "\n// changed\n"));
 
-    it("the plugin of fdash makes small pictures too", async () => {
+    it("the plugin of fdash in JavaScript makes small pictures too", async () => {
       expect(await rendered(core(), "photo.jpg", 128)).toMatchObject({ ...WEBP, size: "128x96" });
     });
   });

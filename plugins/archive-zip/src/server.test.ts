@@ -141,6 +141,26 @@ describe("zip plugin: operations", () => {
     expect(fake.file("out", "a.txt")).toBeUndefined();
   });
 
+  it("names the compression method it cannot read before writing anything", async () => {
+    const fake = fakeHost({
+      "strange.zip": buildZip([{ name: "a.txt" }, { name: "b/c.txt", data: utf8("x"), method: 14 }]),
+      out: "dir",
+    });
+    await expect(
+      operations(plugin.create(fake.host, runtime)).run(
+        { id: 1, caller },
+        {
+          operationId: "unpack",
+          input: null,
+          inputs: [path("strange.zip")],
+          outputs: [path("out")],
+          outputKind: "directory",
+        },
+      ),
+    ).rejects.toMatchObject({ code: "unsupported", message: "Compression method 14 is not supported" });
+    expect(fake.file("out", "a.txt")).toBeUndefined();
+  });
+
   it("packs files and folders into a new archive that reads back", async () => {
     const fake = fakeHost({
       "one.txt": utf8("first"),

@@ -15,6 +15,11 @@
       "@fdash-app/source": "./src/free-port.ts",
       "types": "./dist/free-port.d.ts",
       "default": "./dist/free-port.js"
+    },
+    "./zip-fixture": {
+      "@fdash-app/source": "./src/zip-fixture.ts",
+      "types": "./dist/zip-fixture.d.ts",
+      "default": "./dist/zip-fixture.js"
     }
   },
   "dependencies": {

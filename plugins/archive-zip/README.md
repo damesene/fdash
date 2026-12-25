@@ -1,7 +1,7 @@
 # Zip archives (built-in plugin `archive-zip`)
 
-Opens `.zip` files as read-only folders and packs and unpacks them. It uses only the plugin SDK
-(`@fdash-app/plugin-sdk/server`) and runs in a plugin process like any external plugin.
+Opens `.zip` files as read-only folders and packs and unpacks them. It is written in Rust with
+`packages/fdash-plugin-sdk`, uses only that SDK and runs in a plugin process like any external plugin (ADR-0042).
 
 ## What it does
 
@@ -24,22 +24,25 @@ and More list them in an "Archive" submenu (owner decision 2026-12-21).
 - Stored and deflate entries; ZIP64 sizes, offsets and entry counts (read and write).
 - Names in UTF-8 (flag or Info-ZIP Unicode path field) or CP437.
 - CRC-32 is checked on every full read.
-- Encrypted archives (ZipCrypto or AES) are refused before anything is written. Entries with
-  unsafe names (`..`, absolute paths) are skipped with a warning. Other compression methods
-  (bzip2, LZMA, zstd) fail the read or the unpack step with an error.
+- Encrypted archives (ZipCrypto or AES) and archives with another compression method (bzip2, LZMA, zstd)
+  are refused before anything is written; the message names the method. Such an archive still opens as a folder, and
+  its other files can be copied out.
+- Entries with unsafe names (`..`, absolute paths, NUL, more than 1,000 folders, a part over 4,096 bytes)
+  are skipped with a warning.
+- An archive of a million files opens. The entries of all open archives share 352 MiB of memory; one that does not fit is
+  refused.
 - Not supported yet: multi-volume archives, adding to an existing archive, symbolic links
   (skipped with a warning when packing), Unix permissions.
 
 ## Code
 
-| File                 | Role                                                              |
-| -------------------- | ----------------------------------------------------------------- |
-| `src/server.ts`      | `definePlugin`: provider, operations and commands                 |
-| `src/zip/`           | Zip reader and writer (no Node built-ins, Web streams only)       |
-| `src/zip-folder.ts`  | An archive as a `MountedFolder`                                   |
-| `src/unpack.ts`      | Operation `unpack`                                                |
-| `src/pack.ts`        | Operation `pack`                                                  |
-| `src/commands.ts`    | Commands that build the plans                                     |
-| `src/server.test.ts` | The plugin against a fake host: browse, copy out, unpack and pack |
+| Folder or file       | Role                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| `plugin/`            | The plugin: provider (`mounts.rs`), operations (`unpack.rs`, `pack.rs`) and commands      |
+| `format/`            | Zip reader and writer, a crate without a call to the host                                 |
+| `testing/`           | The format as a component of its own, for the tests of both forms only                    |
+| `src/`               | The form in TypeScript, kept until both are measured; the modules have the same split     |
+| `src/server.test.ts` | The plugin against a fake host, run against both forms: browse, copy out, unpack and pack |
 
-Build: `pnpm --filter @fdash-app/plugin-archive-zip build` (Vite bundle `dist/server.js`).
+Build: `pnpm --filter @fdash-app/plugin-archive-zip build` (the component `dist/server.wasm`); tests of the Rust form:
+`pnpm test:rust-plugins archive-zip` (docs/testing.md "Plugins in Rust").

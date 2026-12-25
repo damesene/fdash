@@ -57,12 +57,19 @@ jobs:
   perf:
     name: Timing tests (serial)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The Rust core is built with optimisations, which no other job leaves in the cache.
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+      CARGO_INCREMENTAL: 0
+      CARGO_DENY_VERSION: 0.22.3
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
-      - run: pnpm run test:perf
+      - uses: ./.github/actions/rust
+      # The argument reaches the last command, the timing tests of the Rust core.
+      - run: pnpm run test:perf --always
 
   conformance:
     name: Conformance (${{ matrix.core }} core, ${{ matrix.worker }} worker${{ matrix.oldest && ', oldest Node' || '' }})
@@ -88,8 +95,10 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
       - run: pnpm run typecheck
+      # Plugins are in Rust too, whatever the core.
       - uses: ./.github/actions/rust
-        if: matrix.core == 'rust' || matrix.worker == 'rust'
+      - name: Build the plugins in Rust, with a pinned clang where the runner has none
+        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
       - name: Get the oldest Node for plugins
         if: matrix.oldest
         run: |
@@ -181,8 +190,10 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/chromium
+      # Plugins are in Rust too, whatever the core.
       - uses: ./.github/actions/rust
-        if: matrix.core == 'rust'
+      - name: Build the plugins in Rust, with a pinned clang where the runner has none
+        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
       # In a step of its own, so a build without a cache does not count as the start of the server.
       - name: Build the Rust core
         if: matrix.core == 'rust'
@@ -281,6 +292,11 @@ jobs:
       - name: Tests (process)
         if: ${{ !cancelled() }}
         run: pnpm exec vitest run --project process $VITEST_REPORTERS
+      - uses: ./.github/actions/rust
+        if: ${{ !cancelled() }}
+      - name: Build the plugins in Rust, with a pinned clang where the runner has none
+        if: ${{ !cancelled() }}
+        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
       # Smoke start of the desktop app built from the repository: Electron starts
       # the core in a process of its own, the page lists a folder and a copy job runs in a worker
       # (e2e/electron, docs/testing.md "Desktop app"). Windows runners have a desktop session, so
@@ -288,8 +304,6 @@ jobs:
       - name: Build the desktop app
         if: ${{ !cancelled() }}
         run: pnpm build
-      - uses: ./.github/actions/rust
-        if: ${{ !cancelled() }}
       # In a step of its own, so the time of a build without a cache is seen as such.
       - name: Build the Rust core
         if: ${{ !cancelled() }}
@@ -343,10 +357,15 @@ jobs:
             ~/.cargo/registry/index
             .test-tmp/cargo-deny
             rust/target
-          key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock') }}
+          key: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('rust/Cargo.lock', 'plugins/Cargo.lock', 'tooling/rust-plugins/component/Cargo.lock') }}
           restore-keys: rust-${{ runner.os }}-${{ env.RUSTUP_TOOLCHAIN }}-
       - name: Format, lints and tests
         run: node tooling/rust/check.mjs --always
+      - name: Fetch the crates of the plugins too, for the cache that other jobs read
+        run: |
+          for workspace in plugins tooling/rust-plugins/component; do
+            cargo fetch --locked --manifest-path "$workspace/Cargo.toml"
+          done
       # The answer is the same on every system, because deny.toml names the targets.
       - name: Licences, advisories and sources of the crates
         if: runner.os == 'Linux'
@@ -354,10 +373,48 @@ jobs:
           cargo install --locked --root .test-tmp/cargo-deny "cargo-deny@$CARGO_DENY_VERSION"
           .test-tmp/cargo-deny/bin/cargo-deny --manifest-path rust/Cargo.toml check
 
+  rust-plugins:
+    name: Plugins in Rust
+    # Built and run in the core's executable (docs/testing.md "Plugins in Rust"). A component is the same on every
+    # system, and the Rust core's own tests run one on Windows.
+    runs-on: ubuntu-latest
+    # Without a cache the Rust core is built from nothing.
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+      CARGO_INCREMENTAL: 0
+      CARGO_DENY_VERSION: 0.22.3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/rust
+      - run: rustup component add clippy rustfmt
+      - name: Build the plugins in Rust, with a pinned clang where the runner has none
+        run: node tooling/rust-plugins/build-plugins.mjs --fetch-clang
+      - run: pnpm run test:rust-plugins
+      - name: Licences, advisories and sources of the crates
+        run: |
+          cargo install --locked --root .test-tmp/cargo-deny "cargo-deny@$CARGO_DENY_VERSION"
+          .test-tmp/cargo-deny/bin/cargo-deny --manifest-path plugins/Cargo.toml check
+
   ci:
     name: CI
     if: always()
-    needs: [static, types, test, perf, conformance, conformance-faults, startup, e2e, docker, windows, rust]
+    needs:
+      [
+        static,
+        types,
+        test,
+        perf,
+        conformance,
+        conformance-faults,
+        startup,
+        e2e,
+        docker,
+        windows,
+        rust,
+        rust-plugins,
+      ]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed

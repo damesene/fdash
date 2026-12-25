@@ -7,8 +7,9 @@ export type CoreStart = Omit<Extract<TargetSpec, { kind: "start" }>, "kind" | "p
 
 /**
  * The Rust core with some of the plugins as WebAssembly: run by Node (jco), and by another program in
- * Node's place (wasmtime). Beside `rust`, whose plugins are JavaScript, they tell the gain of the
- * rewrite from the gain of the runtime. Not in a comparison unless asked for.
+ * Node's place (wasmtime). Beside `rust` with the JavaScript forms of the same plugins (`--javascript-plugins`), they
+ * tell the gain of the rewrite from the gain of the runtime; without that option its plugins are those that ship, some
+ * of them WebAssembly. Not in a comparison unless asked for.
  */
 export const WASM_CORE_IDS = ["rust-wasm-node", "rust-wasm-host"] as const;
 
@@ -16,6 +17,8 @@ export const WASM_CORE_IDS = ["rust-wasm-node", "rust-wasm-host"] as const;
 export interface WasmPlugins {
   /** Plugin packages, a folder per id, that take the place of the built-in ones of the same id. */
   readonly plugins: string | undefined;
+  /** The same as JavaScript, for the cores that run no WebAssembly. */
+  readonly javascript: string | undefined;
   /** Started like Node for every plugin process. */
   readonly host: string | undefined;
   /** Where that program keeps compiled plugins; emptied before a start that is to be the first. */
@@ -78,7 +81,8 @@ export function comparedCore(
   });
   const runtime = "rust-release";
   const withWasm = (host?: string): CoreStart => {
-    if (wasm?.plugins === undefined) throw new Error(`the core '${id}' needs --wasm-plugins`);
+    if (wasm?.plugins === undefined && wasm?.javascript === undefined)
+      throw new Error(`the core '${id}' needs --wasm-plugins or --javascript-plugins`);
     const start = rust(true);
     const extraEnv = { ...start.extraEnv, FDASH_BUILTIN_PLUGINS_DIR: wasmPluginsFolder(bundle) };
     return { ...start, extraEnv: host === undefined ? extraEnv : { ...extraEnv, FDASH_NODE: host } };

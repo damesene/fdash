@@ -81,7 +81,7 @@ echo "Image $IMAGE ($arch): $size_mb MB unpacked (budget $IMAGE_BUDGET_MB MB)"
 docker history --format '{{.Size}}\t{{.CreatedBy}}' "$IMAGE" | grep -v '^0B' | cut -c1-110
 [ "$size_mb" -le "$IMAGE_BUDGET_MB" ] || fail "image is $size_mb MB, over the budget of $IMAGE_BUDGET_MB MB"
 for text in /app/LICENSE /app/THIRD-PARTY-NOTICES.md /app/apps/web/dist/THIRD-PARTY-LICENSES.md \
-  /app/plugins/renditions/dist/licenses/wasm-vips/LGPL-3.0.txt \
+  /app/plugins/renditions/dist/licenses/libwebp-COPYING \
   /app/THIRD-PARTY-LICENSES-RUST.md /app/licenses/rust-standard-library.html; do
   docker run --rm --entrypoint test "$IMAGE" -s "$text" || fail "the image has no $text"
 done

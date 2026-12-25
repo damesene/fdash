@@ -113,14 +113,16 @@ describe("the cores of a comparison", () => {
   });
 
   it("run the same Rust core with WebAssembly plugins, in Node and in another program", () => {
-    const wasm = { plugins: "/wasm", host: "/host", cache: "/cache" };
+    const wasm = { plugins: undefined, javascript: "/js", host: "/host", cache: "/cache" };
     const plain = comparedCore("rust", "/app", "/fdash").start;
     const node = comparedCore("rust-wasm-node", "/app", "/fdash", wasm).start;
     const host = comparedCore("rust-wasm-host", "/app", "/fdash", wasm).start;
     const env = { ...plain.extraEnv, FDASH_BUILTIN_PLUGINS_DIR: "/app-wasm-plugins" };
     expect(node).toEqual({ ...plain, extraEnv: env });
     expect(host).toEqual({ ...plain, extraEnv: { ...env, FDASH_NODE: "/host" }, compiledPlugins: "/cache" });
-    expect(() => comparedCore("rust-wasm-node", "/app", "/fdash")).toThrow(/needs --wasm-plugins/);
+    expect(() => comparedCore("rust-wasm-node", "/app", "/fdash")).toThrow(
+      /needs --wasm-plugins or --javascript-plugins/,
+    );
     expect(() => comparedCore("rust-wasm-host", "/app", "/fdash", { ...wasm, host: undefined })).toThrow(
       /needs --wasm-host/,
     );

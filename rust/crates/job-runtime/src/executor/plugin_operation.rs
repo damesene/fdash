@@ -1,16 +1,19 @@
 //! Counterpart of `packages/job-runtime/src/executor/plugin-operation.ts`.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use fdash_application::ports::{BlockingVfs, CancelSignal};
 use fdash_domain::{
-    DomainError, DomainErrorCode, EntryKind, EntryName, OutputKind, PluginOperation, StepRef,
-    VfsPath,
+    DomainError, DomainErrorCode, Entry, EntryKind, EntryName, IntendedStep, OutputKind,
+    PluginOperation, StepIntent, StepRef, VfsPath,
 };
 
-use super::execution_state::{ExecutionState, StepPaths, error_at, provider_of};
+use super::conflict_resolver::{Decision, Destination, Taking};
+use super::earlier_attempts::Ended;
+use super::execution_state::{ExecutionState, SkipReason, StepPaths, error_at, provider_of};
 use super::plugin_output::{NewOutput, begin_output};
+use super::simple_operations::new_file;
 use super::types::{ExecutionInput, InputTotals, OperationIo, OutputSink};
 
 /// A plugin operation step (brief 8.1, ADR-0003): the plugin's code runs in a sandbox of the
@@ -43,7 +46,7 @@ pub(super) fn run_plugin_operation(
         kind,
         shared: Mutex::new(Shared {
             state: &mut *state,
-            folders: HashSet::new(),
+            folders: HashMap::new(),
             created: Vec::new(),
             has_totals: false,
         }),
@@ -87,8 +90,8 @@ pub(super) struct OutputScope<'s, 'a> {
 #[derive(Debug)]
 pub(super) struct Shared<'s, 'a> {
     pub(super) state: &'s mut ExecutionState<'a>,
-    /// Folders that exist (checked or created).
-    folders: HashSet<VfsPath>,
+    /// Where each folder the plugin named is (checked or created), `None` for one the user skips.
+    folders: HashMap<VfsPath, Option<VfsPath>>,
     /// Folders this operation created, in creation order.
     created: Vec<VfsPath>,
     has_totals: bool,
@@ -144,36 +147,105 @@ impl<'s, 'a> OutputScope<'s, 'a> {
         Err(outside_outputs(path))
     }
 
-    /// Creates `folder` and its missing parents up to (and including) its output.
+    /// Creates `folder` and its missing parents up to (and including) its output, and answers where it
+    /// is: a name the target cannot store is asked about, a file in its way is a conflict as for a copied
+    /// folder, and what is below follows the decision. `None` when it or a folder above it is skipped.
     fn ensure_folder(
         &self,
         shared: &mut Shared<'_, '_>,
         folder: &VfsPath,
-    ) -> Result<(), DomainError> {
-        if shared.folders.contains(folder) {
-            return Ok(());
+    ) -> Result<Option<VfsPath>, DomainError> {
+        if let Some(known) = shared.folders.get(folder) {
+            return Ok(known.clone());
         }
-        let is_output = self.operation.declared_outputs.contains(folder);
-        if !is_output && let Some(parent) = folder.parent() {
-            self.ensure_folder(shared, &parent)?;
-        }
-        match shared.state.stat(folder) {
-            Ok(existing) if existing.kind != EntryKind::Directory => {
-                let message = "A file is in the way of a folder";
-                return Err(error_at(DomainErrorCode::AlreadyExists, message, folder));
-            }
-            Ok(_) => {}
-            Err(error) if error.code == DomainErrorCode::NotFound => {
-                // A folder the target cannot store fails before anything is written into it (G45).
-                shared.state.check_name(folder)?;
-                shared.state.provider(folder)?.mkdir(folder, None)?;
-                shared.created.push(folder.clone());
-            }
-            Err(error) => return Err(error),
-        }
-        shared.folders.insert(folder.clone());
-        Ok(())
+        let place = if self.operation.declared_outputs.contains(folder) {
+            // The scan checked its name.
+            make_output(shared, folder)?;
+            Some(folder.clone())
+        } else {
+            self.make_folder(shared, folder)?
+        };
+        shared.folders.insert(folder.clone(), place.clone());
+        Ok(place)
     }
+
+    /// Makes a folder below an output. What was decided about its name, or about a file in its way, is
+    /// recorded as a step of the folder, so a resumed job does not ask again.
+    fn make_folder(
+        &self,
+        shared: &mut Shared<'_, '_>,
+        folder: &VfsPath,
+    ) -> Result<Option<VfsPath>, DomainError> {
+        let (Some(parent), Some(name)) = (folder.parent(), folder.name()) else {
+            return Err(outside_outputs(folder));
+        };
+        let Some(parent) = self.ensure_folder(shared, &parent)? else {
+            return Ok(None);
+        };
+        let state = &mut *shared.state;
+        let step_ref = StepRef::new(self.index, &self.scope_of(folder, true)?);
+        if state.ended_before(&step_ref) == Some(Ended::Skipped) {
+            state.items_skipped += 1;
+            return Ok(None);
+        }
+        let asked = parent.child(name);
+        let begun = state.begun_before(&step_ref);
+        let recorded = begun.and_then(|begun| begun.target.name());
+        let recorded = recorded.map(|name| parent.child(name));
+        let target = match &recorded {
+            Some(recorded) => Some(recorded.clone()),
+            None => state.target_name(folder, &asked)?,
+        };
+        let now = self.input.clock.now();
+        let folder_at = |path: &VfsPath| Entry {
+            kind: EntryKind::Directory,
+            ..new_file(path, None, now)
+        };
+        let decision = match &target {
+            Some(target) => state.decide(&folder_at(target), target, Taking::Content)?,
+            None => Decision::Skip(SkipReason::Chosen),
+        };
+        let Destination { to, existing, .. } = match decision {
+            Decision::Write(destination) => destination,
+            Decision::Skip(reason) => {
+                let started = state.start_step(self.index, &step_ref, Some(folder), None);
+                state.skip_step(&started, StepPaths::only_target(&asked), reason);
+                return Ok(None);
+            }
+        };
+        if to != asked && recorded.as_ref() != Some(&to) {
+            state.intend(&[IntendedStep {
+                operation_index: self.index,
+                step_ref,
+                source: folder.clone(),
+                target: to.clone(),
+                intent: StepIntent::new(&folder_at(&to), None, now),
+            }])?;
+        }
+        if existing.is_none() {
+            create(shared, &to)?;
+        }
+        Ok(Some(to))
+    }
+}
+
+/// A directory output, which the plan names: a file in its way is no question.
+fn make_output(shared: &mut Shared<'_, '_>, output: &VfsPath) -> Result<(), DomainError> {
+    match shared.state.stat(output) {
+        Ok(existing) if existing.kind != EntryKind::Directory => {
+            let message = "A file is in the way of a folder";
+            Err(error_at(DomainErrorCode::AlreadyExists, message, output))
+        }
+        Ok(_) => Ok(()),
+        Err(error) if error.code == DomainErrorCode::NotFound => create(shared, output),
+        Err(error) => Err(error),
+    }
+}
+
+fn create(shared: &mut Shared<'_, '_>, folder: &VfsPath) -> Result<(), DomainError> {
+    shared.state.provider(folder)?.mkdir(folder, None)?;
+    shared.created.push(folder.clone());
+    Ok(())
 }
 
 impl OperationIo for OutputScope<'_, '_> {
@@ -192,7 +264,8 @@ impl OperationIo for OutputScope<'_, '_> {
 
     fn mkdir(&self, path: &VfsPath) -> Result<(), DomainError> {
         self.scope_of(path, true)?;
-        self.ensure_folder(&mut self.lock(), path)
+        self.ensure_folder(&mut self.lock(), path)?;
+        Ok(())
     }
 
     fn begin(
@@ -205,13 +278,17 @@ impl OperationIo for OutputScope<'_, '_> {
             index: self.index,
             step_ref: StepRef::new(self.index, &relative),
             path: path.clone(),
+            to: path.clone(),
             mtime_ms: mtime_ms.unwrap_or_else(|| self.input.clock.now()),
         };
         let sink = begin_output(self, output, |shared| {
-            let folder = path.parent();
+            let folder = path.parent().zip(path.name());
             match folder.filter(|_| self.kind == OutputKind::Directory) {
-                Some(folder) => self.ensure_folder(shared, &folder),
-                None => Ok(()),
+                Some((folder, name)) => {
+                    let folder = self.ensure_folder(shared, &folder)?;
+                    Ok(folder.map(|folder| folder.child(name)))
+                }
+                None => Ok(Some(path.clone())),
             }
         })?;
         Ok(sink.map(|sink| -> Box<dyn OutputSink + '_> { Box::new(sink) }))

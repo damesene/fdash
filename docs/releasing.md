@@ -35,7 +35,7 @@ Published only when the owner publishes a release, never when the draft is creat
 - GHCR `ghcr.io/fdash-app/fdash`
 
 Each for `linux/amd64` and `linux/arm64`, with SBOM and provenance attestations. It is what
-`docker build .` makes. The Node in it, that of the base image, runs plugin hosts and the health check.
+`docker build .` makes. The Node in it, that of the base image, runs plugins in JavaScript and the health check.
 
 `.github/workflows/image.yml` builds each platform on a GitHub runner of that kind (`ubuntu-24.04-arm` for arm64,
 [free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)) and
@@ -76,38 +76,27 @@ publish.
    does not run `ci.yml`).
 2. Update the README where it describes the state of the project (it becomes the Docker Hub
    overview).
-3. Check that the LGPL source links still answer (GPLv3 section 6(d), which LGPL-3.0 applies to the
-   wasm-vips binaries the renditions plugin ships, requires them while the release is offered):
-
-   ```sh
-   curl -sfIL https://github.com/kleisauke/wasm-vips/releases/tag/v0.0.20 >/dev/null && echo ok
-   curl -sfIL https://github.com/kleisauke/wasm-vips/tree/43f66c1e5a2f1dba561bc1aec558cb79ebf0045e >/dev/null && echo ok
-   ```
-
-   When wasm-vips is upgraded, update the version, tag and commit in `THIRD-PARTY-NOTICES.md` and
-   `plugins/renditions/THIRD-PARTY-NOTICES.md` (`tooling/release/src/staged-tree.test.ts` fails
-   while the release link names another version than `plugins/renditions/package.json`).
-4. Set `version` in the root `package.json` (for example `0.9.0`, or `0.9.1-rc.1` for a
+3. Set `version` in the root `package.json` (for example `0.9.0`, or `0.9.1-rc.1` for a
    pre-release) and commit: `chore: release 0.9.0`.
-5. Preview the notes if you like: `pnpm release:notes v0.9.0 --to HEAD`.
-6. Tag and push the tag:
+4. Preview the notes if you like: `pnpm release:notes v0.9.0 --to HEAD`.
+5. Tag and push the tag:
 
    ```sh
    git tag -a v0.9.0 -m "fdash 0.9.0"
    git push origin v0.9.0
    ```
 
-7. The **Release** workflow builds the image for amd64 and arm64, runs `tooling/docker/check-image.sh` on both
+6. The **Release** workflow builds the image for amd64 and arm64, runs `tooling/docker/check-image.sh` on both
    (size budget, licence texts, hardened start, jobs, a plugin, PUID/PGID, `--user`, clean stop; the image's
    staging already checked the build id and the licence texts with `release check-stage`) and then creates a **draft**
    release `fdash 0.9.0` (marked pre-release when the version has a `-`). If the image check
    fails, no draft appears: fix, delete the tag (`git push origin :v0.9.0`, `git tag -d v0.9.0`)
    and tag again.
-8. Review the draft on GitHub (Releases). Its notes list the commits since the previous tag of the
+7. Review the draft on GitHub (Releases). Its notes list the commits since the previous tag of the
    same line (a final release skips pre-releases, so `v0.9.0` lists everything since `v0.8.0`)
    grouped into Features, Fixes and Other changes, then the API version and the image names. Edit
    them: they are a draft written from commit subjects.
-9. **Publish** the release. That starts the `publish-image` job: it checks the tag against
+8. **Publish** the release. That starts the `publish-image` job: it checks the tag against
    `package.json` again, builds and checks amd64 and arm64 again, publishes them in both registries with the
    tags above and syncs the Docker Hub overview. When one platform fails, no tag appears: run the failed jobs again.
 
@@ -124,7 +113,9 @@ tooling/docker/check-image.sh fdash:arm64
 
 `pnpm build:rust` builds the same executable for this machine, on Windows with the C runtime linked in,
 into `rust/target/ship/release`. The licence texts of its crates come from `cargo-about` 0.9.3 with
-`rust/about.toml`; the image build and the packaging of the desktop app run it.
+`rust/about.toml`; the image build and the packaging of the desktop app run it. They also build the plugins in Rust
+(Dockerfile stage `plugins-build`) and put the licence texts of their crates into `plugins/<id>/dist/licenses/rust-crates.md`
+(`tooling/rust-plugins/licence-texts.mjs` with `plugins/about.toml`).
 
 ## Verifying the published image
 
@@ -166,7 +157,7 @@ each runner builds its own architecture).
 A push to `dev`, or to a branch `ci/<name>`, that touches the core, the app or its packaging is a dry run: the same job on
 both systems, with the files as workflow artifacts and no release. In a dry run a failure on Windows fails the run.
 
-To build locally, after `pnpm install` and with the Rust toolchain (`cargo-about` is built into `.test-tmp/cargo-about` the
+To build locally, after `pnpm install` and with the Rust toolchain and its target `wasm32-unknown-unknown` (`cargo-about` is built into `.test-tmp/cargo-about` the
 first time):
 
 ```sh
@@ -209,7 +200,7 @@ Measured on 2026-12-24, in MB of 1,000,000 bytes. "Before" is the last build wit
 | Image unpacked, amd64      | 287.1        | 301.0 | 320    | `tooling/docker/check-image.sh`       |
 | Image unpacked, arm64      | not measured | 321   | 340    | the same                              |
 
-The Node for plugins makes most of the difference (ADR-0041): 153.9 MB unpacked on Linux and 100.7 MB on Windows. The
+The Node for plugins in JavaScript makes most of the difference (ADR-0041): 153.9 MB unpacked on Linux and 100.7 MB on Windows. The
 installer is that of the runs 51632910940 and 51640048615 on GitHub. A 7z archive is not released; it is
 what a machine can measure on which no part of an installer may run, as electron-builder does to make the uninstaller.
 

@@ -19,7 +19,6 @@ macro_rules! use_case {
     };
 }
 
-mod bounded_cache;
 mod catalog;
 mod create_upload_job;
 mod deps;

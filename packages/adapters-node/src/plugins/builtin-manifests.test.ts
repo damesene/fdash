@@ -17,7 +17,7 @@ const plugins = fileURLToPath(new URL("../../../../plugins/", import.meta.url));
 
 describe("built-in plugin manifests", () => {
   const ids = readdirSync(plugins, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .map((entry) => entry.name);
 
   it.each(ids)("%s loads and reads only known context keys", (id) => {
@@ -81,7 +81,7 @@ const DEPLOYMENTS = {
 
 describe("built-in plugin commands on every deployment (brief 14.1 items 7 and 9)", () => {
   const commands = readdirSync(plugins, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .flatMap((entry) => {
       const manifest = manifestFromJson(
         JSON.parse(readFileSync(join(plugins, entry.name, "manifest.json"), "utf8")),
