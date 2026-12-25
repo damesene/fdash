@@ -105,3 +105,4 @@ pub use upload_job::{
     create_upload_job, upload_folders, upload_interrupted, upload_label,
 };
 pub use vfs_path::{MAX_MOUNT_DEPTH, MountSpec, RootKey, VfsPath};
+// Trial of the CI: a small change of the core.
