@@ -9,6 +9,7 @@ import {
   filterEnter,
   filterNarrowing,
   findTab,
+  folderData,
   folderOf,
   type ListingNarrowing,
   NO_FILTERS,
@@ -110,8 +111,9 @@ export class FilterRuntime implements ModuleInstance, FilterInputSource {
     const state = this.#host.store.getState();
     const tab = findTab(state, tabId);
     const panel = panelOf(state, tabId);
-    if (tab === undefined || panel === undefined) return;
-    const row = cursorRow(this.#host.rowsOf(panel), tab.cursor);
+    const folder = tab === undefined ? undefined : folderData(tab);
+    if (folder === undefined || panel === undefined) return;
+    const row = cursorRow(this.#host.rowsOf(panel), folder.cursor);
     const does = filterEnter(this.#host.input(), row, this.#snapshot.filters[tabId]?.query ?? "");
     if (does === "nothing") return;
     this.#toList(panel);
@@ -141,7 +143,8 @@ export class FilterRuntime implements ModuleInstance, FilterInputSource {
   /** New filters after the query of `tab` changed; an unset cursor is on the first entry shown. */
   #queryTo(tab: TabState, filters: FilterState, focusTabId: string | undefined): void {
     this.#update(filters, focusTabId);
-    if (queryLeavesParentRow(tab, filters[tab.id]?.query ?? "")) {
+    const folder = folderData(tab);
+    if (folder !== undefined && queryLeavesParentRow(folder, filters[tab.id]?.query ?? "")) {
       this.#host.store.dispatch({ type: "setCursor", name: null, tabId: tab.id });
     }
   }

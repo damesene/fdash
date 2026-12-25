@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
+
 import {
+  activeFolder,
   activeTab,
   backEndsSelection,
   createWorkspace,
@@ -7,6 +9,7 @@ import {
   type WorkspaceState,
   workspaceReducer,
 } from "@fdash-app/web-core";
+import { folderIn } from "@fdash-app/web-core/testing";
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { useSelectionBack } from "./use-selection-back.ts";
@@ -44,7 +47,8 @@ const base = workspaceReducer(createWorkspace({ panels: ["l", "r"], tabs: ["a", 
 });
 const selecting: WorkspaceState = workspaceReducer(base, { type: "select", names: ["src"], mode: "replace" });
 /** What the app shell passes: whether back ends selection in this layout and workspace. */
-const wanted = (layout: Layout, workspace: WorkspaceState) => backEndsSelection(layout, activeTab(workspace));
+const wanted = (layout: Layout, workspace: WorkspaceState) =>
+  backEndsSelection(layout, activeFolder(workspace));
 
 describe("useSelectionBack", () => {
   it("adds a back entry in selection mode that clears the selection when used (W-11)", () => {
@@ -66,7 +70,7 @@ describe("useSelectionBack", () => {
     );
     expect(fake.liveBackEntries()).toHaveLength(1);
     rerender({ workspace: base });
-    expect(activeTab(base).selection).toEqual([]);
+    expect(folderIn(activeTab(base)).selection).toEqual([]);
     expect(fake.liveBackEntries()).toHaveLength(0);
   });
 

@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
+
 import type { ListPointerEvent } from "@fdash-app/ui-kit";
 import { activeTab, entryRows, type MouseSelection, RIGHT_HOLD_MENU_MS, type Row } from "@fdash-app/web-core";
+import { folderIn } from "@fdash-app/web-core/testing";
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceStore } from "../features/workspace/workspace-store.ts";
@@ -46,8 +48,8 @@ function setup(mouseSelection: MouseSelection = "totalCommander") {
       },
     }),
   );
-  const selection = () => activeTab(store.getState()).selection;
-  const cursor = () => activeTab(store.getState()).cursor;
+  const selection = () => folderIn(activeTab(store.getState())).selection;
+  const cursor = () => folderIn(activeTab(store.getState())).cursor;
   return { store, run, vibrations, result, selection, cursor, menus };
 }
 

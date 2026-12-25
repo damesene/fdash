@@ -23,7 +23,8 @@
  * `entry.openInNewTab` after the intent's actions put the cursor there).
  */
 import { MOUSE_HOLD_SLOP_PX, RIGHT_HOLD_MENU_MS } from "../gestures/gesture-constants.ts";
-import { folderOf, sameName, type TabState, type WorkspaceAction } from "../workspace/workspace-state.ts";
+import type { FolderData } from "../tab-kinds/folder/index.ts";
+import { sameName, type WorkspaceAction } from "../workspace/workspace-state.ts";
 import { clickRow } from "./interaction.ts";
 import { isFolder, type Row, rangeNames } from "./listing-view.ts";
 
@@ -110,13 +111,13 @@ export interface PointerStep {
 
 const NOTHING: PointerStep = { state: IDLE_POINTER, intent: null };
 
-const isMarked = (tab: TabState, row: Row) => tab.selection.some((name) => sameName(name, row.name));
+const isMarked = (folder: FolderData, row: Row) => folder.selection.some((name) => sameName(name, row.name));
 const cursorTo = (row: Row): WorkspaceAction => ({ type: "setCursor", name: row.name });
 const actions = (list: readonly WorkspaceAction[]): PointerIntent => ({ kind: "actions", actions: list });
 
 /** What the context menu acts on when opened on `row` (and for Shift+F10 on the cursor row). */
-export function menuScopeFor(tab: TabState, row: Row | undefined): MenuScope {
-  return row === undefined || tab.selection.length === 0 || isMarked(tab, row) ? "selection" : "cursor";
+export function menuScopeFor(folder: FolderData, row: Row | undefined): MenuScope {
+  return row === undefined || folder.selection.length === 0 || isMarked(folder, row) ? "selection" : "cursor";
 }
 
 /**
@@ -125,7 +126,7 @@ export function menuScopeFor(tab: TabState, row: Row | undefined): MenuScope {
  */
 export function leftClick(
   mode: MouseSelection,
-  tab: TabState,
+  folder: FolderData,
   rows: readonly Row[],
   index: number,
   modifiers: { readonly toggle: boolean; readonly range: boolean },
@@ -133,7 +134,7 @@ export function leftClick(
   const row = rows[index];
   if (row === undefined) return [];
   if (mode === "totalCommander" && !modifiers.toggle && !modifiers.range) return [cursorTo(row)];
-  return clickRow(tab, rows, index, modifiers);
+  return clickRow(folder, rows, index, modifiers);
 }
 
 /**
@@ -147,7 +148,7 @@ function rightPressOpensMenu(rightButton: RightButton, ctrl: boolean): boolean {
 /** A button went down in the list. */
 export function pointerDown(
   mouse: MouseSettings,
-  tab: TabState,
+  folder: FolderData,
   rows: readonly Row[],
   press: ListPointer,
 ): PointerStep {
@@ -155,7 +156,7 @@ export function pointerDown(
   if (press.button !== MOUSE_BUTTON.right || row === undefined || press.index === null) return NOTHING;
   if (mouse.selection === "standard") {
     const select: WorkspaceAction[] =
-      folderOf(tab) !== null && !isMarked(tab, row)
+      folder.location !== null && !isMarked(folder, row)
         ? [{ type: "select", names: [row.name], mode: "replace" }]
         : [];
     return { state: IDLE_POINTER, intent: actions([...select, cursorTo(row)]) };
@@ -169,7 +170,7 @@ export function pointerDown(
         actions: [cursorTo(row)],
         x: press.x,
         y: press.y,
-        scope: menuScopeFor(tab, row),
+        scope: menuScopeFor(folder, row),
       },
     };
   }
@@ -178,7 +179,7 @@ export function pointerDown(
     x: press.x,
     y: press.y,
     time: press.time,
-    paint: isMarked(tab, row) ? "remove" : "add",
+    paint: isMarked(folder, row) ? "remove" : "add",
     painted: null,
     moved: false,
     menuShown: false,
@@ -192,7 +193,7 @@ export function pointerDown(
  */
 export function pointerMove(
   state: PointerState,
-  tab: TabState,
+  folder: FolderData,
   rows: readonly Row[],
   move: ListPointer,
 ): PointerStep {
@@ -202,7 +203,7 @@ export function pointerMove(
   const row = move.index === null ? undefined : rows[move.index];
   const from = rows[right.painted ?? right.index];
   const onNewRow = move.index !== null && move.index !== (right.painted ?? right.index);
-  if (row === undefined || from === undefined || folderOf(tab) === null || !onNewRow) {
+  if (row === undefined || from === undefined || folder.location === null || !onNewRow) {
     return { state: { right: { ...right, moved } }, intent: null };
   }
   const names = rangeNames(rows, from.name, row.name);
@@ -218,7 +219,7 @@ export function pointerMove(
  */
 export function holdTick(
   state: PointerState,
-  tab: TabState,
+  folder: FolderData,
   rows: readonly Row[],
   time: number,
 ): PointerStep {
@@ -230,7 +231,7 @@ export function holdTick(
   if (row === undefined) return NOTHING;
   return {
     state: { right: { ...right, menuShown: true } },
-    intent: { kind: "menu", actions: [], x: right.x, y: right.y, scope: menuScopeFor(tab, row) },
+    intent: { kind: "menu", actions: [], x: right.x, y: right.y, scope: menuScopeFor(folder, row) },
   };
 }
 
@@ -238,7 +239,7 @@ export function holdTick(
 export function pointerUp(
   mode: MouseSelection,
   state: PointerState,
-  tab: TabState,
+  folder: FolderData,
   rows: readonly Row[],
   release: ListPointer,
 ): PointerStep {
@@ -253,16 +254,16 @@ export function pointerUp(
     if (row === undefined) return NOTHING;
     return {
       state: IDLE_POINTER,
-      intent: { kind: "menu", actions: [], x: release.x, y: release.y, scope: menuScopeFor(tab, row) },
+      intent: { kind: "menu", actions: [], x: release.x, y: release.y, scope: menuScopeFor(folder, row) },
     };
   }
   // A late timer: the press was held long enough, so this release ends a hold.
-  const held = holdTick(state, tab, rows, release.time);
+  const held = holdTick(state, folder, rows, release.time);
   if (held.intent !== null) return { state: IDLE_POINTER, intent: held.intent };
   const { right } = state;
   if (right === null || right.menuShown || right.painted !== null) return NOTHING;
   const pressed = rows[right.index];
-  if (pressed === undefined || folderOf(tab) === null) return NOTHING;
+  if (pressed === undefined || folder.location === null) return NOTHING;
   return {
     state: IDLE_POINTER,
     intent: actions([{ type: "select", names: [pressed.name], mode: "toggle" }, cursorTo(pressed)]),

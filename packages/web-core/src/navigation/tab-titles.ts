@@ -1,5 +1,5 @@
-import { kindOf } from "../tab-kinds/registry.ts";
 import type { TabNames } from "../tab-kinds/tab-kind.ts";
+import { tabNamePath } from "../tab-kinds/tab-questions.ts";
 import type { TabState } from "../workspace/workspace-state.ts";
 
 /** The separator of a tab's long form, as the path row draws it before every folder. */
@@ -31,7 +31,7 @@ export interface TabTitle {
 
 /** A tab's name alone, whatever other tabs are open (the window's title, the tab menu). */
 export function tabName(tab: TabState, names: TabNames): string {
-  return kindOf(tab).namePath(tab, names).at(-1) ?? "";
+  return tabNamePath(tab, names).at(-1) ?? "";
 }
 
 /**
@@ -40,7 +40,7 @@ export function tabName(tab: TabState, names: TabNames): string {
  * row; the joined text is only for display. Tabs open on the same folder keep the short name.
  */
 export function tabTitles(tabs: readonly TabState[], names: TabNames): readonly TabTitle[] {
-  const chains = tabs.map((tab) => kindOf(tab).namePath(tab, names));
+  const chains = tabs.map((tab) => tabNamePath(tab, names));
   return chains.map((chain, index) => {
     const name = chain.at(-1) ?? "";
     const rivals = chains.filter(

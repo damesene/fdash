@@ -1,6 +1,8 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { HISTORY_LIMIT, workspaceReducer } from "./workspace.ts";
+import { HISTORY_LIMIT } from "../tab-kinds/folder/index.ts";
+import { folderIn } from "../testing/index.ts";
+import { workspaceReducer } from "./workspace.ts";
 import {
   activeTab,
   createWorkspace,
@@ -28,7 +30,7 @@ describe("tabs", () => {
     const state = apply(initial, { type: "openTab", panel: 1, id: "r2", location: movies, defaults });
     expect(state.activePanel).toBe(1);
     expect(state.panels[1].tabs.map((tab) => tab.id)).toEqual(["r1", "r2"]);
-    expect(activeTab(state)).toMatchObject({ id: "r2", location: movies, sort: defaults.sort });
+    expect(activeTab(state)).toMatchObject({ id: "r2", kindData: { location: movies, sort: defaults.sort } });
     expect(state.panels[0]).toBe(initial.panels[0]);
   });
 
@@ -60,7 +62,7 @@ describe("tabs", () => {
     });
     expect(replaced.panels[0].tabs.map((tab) => tab.id)).toEqual(["n1"]);
     expect(replaced.panels[0].activeTabId).toBe("n1");
-    expect(activeTab(replaced, 0).location).toEqual(home);
+    expect(folderIn(activeTab(replaced, 0)).location).toEqual(home);
     // A replacement id in use is refused.
     expect(
       apply(initial, { type: "closeTab", tabId: "l1", replacement: { id: "r1", location: null, defaults } }),
@@ -101,8 +103,8 @@ describe("tabs", () => {
 
   it("swaps panel contents and keeps focus on the same side", () => {
     const state = apply(initial, { type: "navigate", location: movies }, { type: "swapPanels" });
-    expect(activeTab(state, 1).location).toEqual(movies);
-    expect(activeTab(state, 0).location).toBeNull();
+    expect(folderIn(activeTab(state, 1)).location).toEqual(movies);
+    expect(folderIn(activeTab(state, 0)).location).toBeNull();
     expect(state.panels.map((panel) => panel.id)).toEqual(["left", "right"]);
     expect(state.activePanel).toBe(0);
   });
@@ -116,8 +118,8 @@ describe("navigation and history", () => {
       { type: "select", names: ["a.mkv"], mode: "add" },
       { type: "navigate", location: root, cursor: "Movies" },
     );
-    expect(activeTab(state)).toMatchObject({ location: root, cursor: "Movies", selection: [] });
-    expect(activeTab(state).history.back).toEqual([null, movies]);
+    expect(activeTab(state)).toMatchObject({ kindData: { location: root, cursor: "Movies", selection: [] } });
+    expect(folderIn(activeTab(state)).history.back).toEqual([null, movies]);
   });
 
   it("goes back with the cursor on the folder left, and forward again", () => {
@@ -127,11 +129,11 @@ describe("navigation and history", () => {
       { type: "navigate", location: alien },
     );
     const back = apply(deep, { type: "back" });
-    expect(activeTab(back)).toMatchObject({ location: movies, cursor: "Alien" });
-    expect(activeTab(back).history.forward).toEqual([alien]);
+    expect(activeTab(back)).toMatchObject({ kindData: { location: movies, cursor: "Alien" } });
+    expect(folderIn(activeTab(back)).history.forward).toEqual([alien]);
     const forward = apply(back, { type: "forward" });
-    expect(activeTab(forward).location).toEqual(alien);
-    expect(activeTab(forward).history.forward).toEqual([]);
+    expect(folderIn(activeTab(forward)).location).toEqual(alien);
+    expect(folderIn(activeTab(forward)).history.forward).toEqual([]);
     expect(apply(initial, { type: "back" })).toBe(initial);
   });
 
@@ -143,7 +145,7 @@ describe("navigation and history", () => {
       { type: "back" },
       { type: "navigate", location: root },
     );
-    expect(activeTab(state).history.forward).toEqual([]);
+    expect(folderIn(activeTab(state)).history.forward).toEqual([]);
   });
 
   it("navigating to the shown folder changes nothing", () => {
@@ -169,11 +171,46 @@ describe("navigation and history", () => {
       location: { rootId: "media", segments: [`f${index}`] },
     }));
     const state = apply(initial, ...actions);
-    expect(activeTab(state).history.back).toHaveLength(HISTORY_LIMIT);
-    expect(activeTab(state).history.back.at(-1)).toEqual({
+    expect(folderIn(activeTab(state)).history.back).toHaveLength(HISTORY_LIMIT);
+    expect(folderIn(activeTab(state)).history.back.at(-1)).toEqual({
       rootId: "media",
       segments: [`f${HISTORY_LIMIT + 18}`],
     });
+  });
+});
+
+describe("a tab of another kind", () => {
+  it("is left alone by every folder action", () => {
+    const other: WorkspaceState = {
+      ...initial,
+      panels: [
+        {
+          ...initial.panels[0],
+          tabs: [{ id: "l1", kindId: "other", kindData: { selection: [] }, locked: false }],
+        },
+        initial.panels[1],
+      ],
+    };
+    const next = { ...DEFAULT_TAB_DEFAULTS, showHidden: true };
+    const actions: WorkspaceAction[] = [
+      { type: "navigate", location: movies },
+      { type: "back" },
+      { type: "forward" },
+      { type: "setCursor", name: "a" },
+      { type: "select", names: ["a"], mode: "replace", tabId: "l1" },
+      { type: "retainSelection", existing: [] },
+      { type: "setSort", sort: { key: "size", dir: "asc" } },
+      { type: "setViewMode", viewMode: "compact" },
+      { type: "setShowHidden", showHidden: true },
+      { type: "leaveMounts", roots: [movies] },
+    ];
+    for (const action of actions) expect(workspaceReducer(other, action)).toBe(other);
+    const applied = workspaceReducer(other, {
+      type: "applyTabDefaults",
+      previous: DEFAULT_TAB_DEFAULTS,
+      next,
+    });
+    expect(applied.panels[0]).toBe(other.panels[0]);
   });
 });
 
@@ -184,13 +221,13 @@ describe("selection", () => {
       { type: "select", names: ["b", "a", "b"], mode: "toggle" },
       { type: "select", names: ["c", "a"], mode: "add" },
     );
-    expect(activeTab(state).selection).toEqual(["a", "c"]);
-    expect(activeTab(apply(state, { type: "select", names: ["a"], mode: "remove" })).selection).toEqual([
-      "c",
-    ]);
-    expect(activeTab(apply(state, { type: "select", names: ["x", "x"], mode: "replace" })).selection).toEqual(
-      ["x"],
-    );
+    expect(folderIn(activeTab(state)).selection).toEqual(["a", "c"]);
+    expect(
+      folderIn(activeTab(apply(state, { type: "select", names: ["a"], mode: "remove" }))).selection,
+    ).toEqual(["c"]);
+    expect(
+      folderIn(activeTab(apply(state, { type: "select", names: ["x", "x"], mode: "replace" }))).selection,
+    ).toEqual(["x"]);
   });
 
   it("changes the selection of the tab named, not the active one, and ignores a tab gone", () => {
@@ -201,16 +238,16 @@ describe("selection", () => {
       { type: "select", names: ["b"], mode: "add" },
     );
     const cleared = apply(state, { type: "select", names: [], mode: "replace", tabId: "l1" });
-    expect(cleared.panels[0].tabs[0]?.selection).toEqual([]);
-    expect(activeTab(cleared).selection).toEqual(["b"]);
+    expect(folderIn(cleared.panels[0].tabs[0]).selection).toEqual([]);
+    expect(folderIn(activeTab(cleared)).selection).toEqual(["b"]);
     expect(apply(state, { type: "select", names: [], mode: "replace", tabId: "gone" })).toBe(state);
   });
 
   it("moves the cursor of the tab named, not the active one, and ignores a tab gone", () => {
     const state = apply(initial, { type: "setCursor", name: "a" }, { type: "focusPanel", panel: 1 });
     const moved = apply(state, { type: "setCursor", name: "z", tabId: "l1" });
-    expect(moved.panels[0].tabs[0]?.cursor).toBe("z");
-    expect(activeTab(moved).cursor).toBe(activeTab(state).cursor);
+    expect(folderIn(moved.panels[0].tabs[0]).cursor).toBe("z");
+    expect(folderIn(activeTab(moved)).cursor).toBe(folderIn(activeTab(state)).cursor);
     expect(apply(state, { type: "setCursor", name: "z", tabId: "gone" })).toBe(state);
   });
 
@@ -220,7 +257,7 @@ describe("selection", () => {
       { type: "select", names: ["a", "b", { bytes: "Yf8=" }], mode: "add" },
       { type: "retainSelection", existing: ["b", { bytes: "Yf8=" }] },
     );
-    expect(activeTab(state).selection).toEqual(["b", { bytes: "Yf8=" }]);
+    expect(folderIn(activeTab(state)).selection).toEqual(["b", { bytes: "Yf8=" }]);
   });
 
   it("selects byte names by exact bytes, apart from text names", () => {
@@ -229,20 +266,22 @@ describe("selection", () => {
       names: [{ bytes: "Yf8=" }, "a", { bytes: "Yf8=" }],
       mode: "toggle",
     });
-    expect(activeTab(state).selection).toEqual(["a"]);
+    expect(folderIn(activeTab(state)).selection).toEqual(["a"]);
   });
 
   it("gives tabs a changed view default unless the user changed that field in the tab", () => {
     const next = { sort: { key: "size", dir: "desc" }, viewMode: "compact", showHidden: true } as const;
     const applied = apply(initial, { type: "applyTabDefaults", previous: DEFAULT_TAB_DEFAULTS, next });
     for (const panel of applied.panels) {
-      for (const tab of panel.tabs) expect(tab).toMatchObject(next);
+      for (const tab of panel.tabs) expect(folderIn(tab)).toMatchObject(next);
     }
     expect(apply(applied, { type: "applyTabDefaults", previous: next, next })).toBe(applied);
     // The user sorted by date in the active tab before the defaults arrived: the sort stays.
     const sorted = apply(initial, { type: "setSort", sort: { key: "mtime", dir: "asc" } });
     const kept = apply(sorted, { type: "applyTabDefaults", previous: DEFAULT_TAB_DEFAULTS, next });
-    expect(activeTab(kept)).toMatchObject({ sort: { key: "mtime", dir: "asc" }, showHidden: true });
+    expect(activeTab(kept)).toMatchObject({
+      kindData: { sort: { key: "mtime", dir: "asc" }, showHidden: true },
+    });
   });
 
   it("returns the same object for no-op actions", () => {
@@ -305,9 +344,9 @@ describe("invariants", () => {
         for (const p of state.panels) {
           expect(p.tabs.length).toBeGreaterThanOrEqual(1);
           expect(p.tabs.some((tab) => tab.id === p.activeTabId)).toBe(true);
-          for (const tab of p.tabs) {
-            expect(new Set(tab.selection).size).toBe(tab.selection.length);
-            expect(tab.history.back.length).toBeLessThanOrEqual(HISTORY_LIMIT);
+          for (const folder of p.tabs.map(folderIn)) {
+            expect(new Set(folder.selection).size).toBe(folder.selection.length);
+            expect(folder.history.back.length).toBeLessThanOrEqual(HISTORY_LIMIT);
           }
         }
       }),

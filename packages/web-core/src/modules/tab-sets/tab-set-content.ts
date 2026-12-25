@@ -5,7 +5,7 @@
  * set appends its folders that the panel does not show yet.
  */
 import { MAX_TABS_PER_PANEL, type TabSetDto, type VfsPathDto } from "@fdash-app/contracts";
-import { kindOf } from "../../tab-kinds/registry.ts";
+import { belongsInTabSets } from "../../tab-kinds/tab-questions.ts";
 import {
   type PanelIndex,
   sameLocation,
@@ -21,7 +21,7 @@ export interface TabSetContent {
 
 /** The folders a panel's tabs give a set, in tab order: only tabs of kinds a set may hold. */
 function savedFolders(workspace: WorkspaceState, panel: PanelIndex): VfsPathDto[] {
-  return tabFolders(workspace.panels[panel].tabs.filter((tab) => kindOf(tab).inTabSets));
+  return tabFolders(workspace.panels[panel].tabs.filter(belongsInTabSets));
 }
 
 /** The folders of the open tabs, per panel and in tab order. */

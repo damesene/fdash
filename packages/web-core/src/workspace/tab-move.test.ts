@@ -1,6 +1,7 @@
 import { MAX_TABS_PER_PANEL } from "@fdash-app/contracts";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { folderIn } from "../testing/index.ts";
 import { insertionMarker, tabDropOutcome, tabSlotAt } from "./tab-move.ts";
 import { workspaceReducer } from "./workspace.ts";
 import {
@@ -100,7 +101,7 @@ describe("moveTab", () => {
     const moved = apply(one, { type: "moveTab", tabId: "l1", slot: { panel: 1, index: 1 }, replacement });
     expect(ids(moved, 0)).toEqual(["e1"]);
     expect(moved.panels[0].activeTabId).toBe("e1");
-    expect(moved.panels[0].tabs[0]?.location).toBeNull();
+    expect(folderIn(moved.panels[0].tabs[0]).location).toBeNull();
     expect(ids(moved, 1)).toEqual(["r1", "l1"]);
     // On the home folder when the replacement says so.
     const home = { ...replacement, location: movies };
@@ -110,7 +111,7 @@ describe("moveTab", () => {
       slot: { panel: 1, index: 1 },
       replacement: home,
     });
-    expect(toHome.panels[0].tabs[0]?.location).toEqual(movies);
+    expect(folderIn(toHome.panels[0].tabs[0]).location).toEqual(movies);
     // An id in use is refused.
     const taken = { ...replacement, id: "r1" };
     expect(
@@ -190,7 +191,10 @@ describe("copyTab", () => {
     expect(ids(state, 1)).toEqual(["r1", "c1", "r2"]);
     expect(state.panels[1].activeTabId).toBe("c1");
     expect(state.activePanel).toBe(0);
-    expect(state.panels[1].tabs[1]).toMatchObject({ location: null, cursor: "a", locked: false });
+    expect(state.panels[1].tabs[1]).toMatchObject({
+      locked: false,
+      kindData: { location: null, cursor: "a" },
+    });
     expect(apply(busy, { type: "copyTab", tabId: "l1", id: "r1", slot: { panel: 1, index: 0 } })).toBe(busy);
   });
 });

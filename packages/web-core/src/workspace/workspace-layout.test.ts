@@ -1,5 +1,6 @@
 import { MAX_TABS_PER_PANEL, type VfsPathDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
+import { folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "./workspace.ts";
 import {
   encodeWorkspaceLayout,
@@ -10,6 +11,7 @@ import {
 import {
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
+  folderOf,
   type TabDefaults,
   type WorkspaceState,
 } from "./workspace-state.ts";
@@ -50,7 +52,10 @@ function sample(): WorkspaceState {
 const strip = (state: WorkspaceState) =>
   state.panels.map((panel) => ({
     active: panel.tabs.findIndex((tab) => tab.id === panel.activeTabId),
-    tabs: panel.tabs.map(({ id: _id, history: _history, ...rest }) => rest),
+    tabs: panel.tabs.map((tab) => {
+      const { history: _history, ...folder } = folderIn(tab);
+      return { ...folder, locked: tab.locked };
+    }),
   }));
 
 describe("the stored workspace", () => {
@@ -70,8 +75,8 @@ describe("the stored workspace", () => {
     const stored = encodeWorkspaceLayout(state, defaults);
     expect(JSON.stringify(stored)).not.toContain('"history"');
     const tab = restoreWorkspace(stored, ids())?.workspace.panels[1].tabs[1];
-    expect(tab?.history).toEqual({ back: [], forward: [] });
-    expect(tab?.selection).toEqual([]);
+    expect(folderIn(tab).history).toEqual({ back: [], forward: [] });
+    expect(folderIn(tab).selection).toEqual([]);
   });
 
   it("keeps every tab and the active one: a panel never holds more than a tab set may (M4-4)", () => {
@@ -133,6 +138,48 @@ describe("the stored workspace", () => {
     }
   });
 
+  it("reads version 1, where every tab was a folder without a kind", () => {
+    const tab = { location: path("a"), cursor: "x.txt", locked: true, ...defaults };
+    const restored = restoreWorkspace(
+      {
+        schemaVersion: 1,
+        activePanel: 1,
+        tabDefaults: defaults,
+        panels: [
+          { activeTab: 0, tabs: [tab] },
+          {
+            activeTab: 1,
+            tabs: [
+              { ...tab, locked: false },
+              { ...tab, location: null },
+            ],
+          },
+        ],
+      },
+      ids(),
+    );
+    const [left, right] = restored?.workspace.panels ?? [];
+    expect(left?.tabs[0]?.locked).toBe(true);
+    expect(folderIn(left?.tabs[0])).toMatchObject({ location: path("a"), cursor: "x.txt", ...defaults });
+    expect(right?.tabs.map((shown) => [folderIn(shown).location, shown.locked])).toEqual([
+      [path("a"), false],
+      [null, true],
+    ]);
+    expect(right?.activeTabId).toBe("t3");
+  });
+
+  it("drops a tab of a kind this version does not have", () => {
+    const stored = encodeWorkspaceLayout(sample(), defaults);
+    const [left, right] = stored.panels;
+    const unknown = { kind: "hologram", dataVersion: 1, data: {}, locked: false };
+    const restored = restoreWorkspace(
+      { ...stored, panels: [{ tabs: [unknown, ...left.tabs], activeTab: 0 }, right] },
+      ids(),
+    );
+    expect(restored?.workspace.panels[0].tabs).toHaveLength(left.tabs.length);
+    expect(restored?.workspace.panels[0].activeTabId).toBe("t1");
+  });
+
   it("mends damaged parts: bad tabs are dropped, empty panels show the roots, fields take defaults", () => {
     const restored = restoreWorkspace(
       {
@@ -157,14 +204,11 @@ describe("the stored workspace", () => {
     expect(workspace?.activePanel).toBe(0);
     expect(workspace?.panels[0].tabs).toHaveLength(1);
     expect(workspace?.panels[0].tabs[0]).toMatchObject({
-      location: path("ok"),
-      cursor: null,
-      sort: DEFAULT_TAB_DEFAULTS.sort,
-      viewMode: "details",
+      kindData: { location: path("ok"), cursor: null, sort: DEFAULT_TAB_DEFAULTS.sort, viewMode: "details" },
       locked: false,
     });
     expect(workspace?.panels[0].activeTabId).toBe(workspace?.panels[0].tabs[0]?.id);
-    expect(workspace?.panels[1].tabs.map((tab) => tab.location)).toEqual([null]);
+    expect(workspace?.panels[1].tabs.map(folderOf)).toEqual([null]);
     expect(workspace?.panels[1].activeTabId).toBe(workspace?.panels[1].tabs[0]?.id);
   });
 });

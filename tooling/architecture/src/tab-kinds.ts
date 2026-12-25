@@ -1,54 +1,51 @@
 import ts from "typescript";
-import { isClientSource, namesTab } from "./tab-folder.ts";
 
 /**
- * Only the registry of tab kinds and a kind's own folder know kinds (ADR-0038 section 5): a tab's
- * `kind` is compared nowhere else, so a new kind is a folder and a registry entry, not a branch in the
- * shell. The rule fails on `kind` of a value that names a tab (`namesTab`) as a side of a comparison,
- * in a `switch`, as a key (`TITLES[tab.kind]`) or taken out of a tab by destructuring. Passing it on
- * (storing a tab) is fine.
+ * Only `tab-kinds/` knows kinds (ADR-0038 section 5): what kind a tab is (`kindId`) and what its kind
+ * keeps in it (`kindData`) are read nowhere else, so a new kind is a folder and a registry entry, not
+ * a branch in the shell. Other code asks (web-core `tab-kinds/tab-questions.ts`, or a kind's own entry
+ * such as `folderData`). The two names belong to tabs alone, so every read is found by name, whatever
+ * the tab is called: `props.tab.kindId`, `({ kindData }) => ...`, `tab["kindId"]`.
+ *
+ * That code outside does not import the registry or a kind's insides, and that one kind does not
+ * import another, are dependency-cruiser rules (`tab-kinds-entry-only`, `tab-kinds-isolated`).
  */
 
-const COMPARISONS: ReadonlySet<ts.SyntaxKind> = new Set([
-  ts.SyntaxKind.EqualsEqualsToken,
-  ts.SyntaxKind.EqualsEqualsEqualsToken,
-  ts.SyntaxKind.ExclamationEqualsToken,
-  ts.SyntaxKind.ExclamationEqualsEqualsToken,
-]);
+const SCANNED = ["packages/web-core/src/", "apps/web/src/"];
+const FIELDS: ReadonlySet<string> = new Set(["kindId", "kindData"]);
 
 /** The folder of kinds, per package: `tab-kinds/`. */
 const KINDS = /^(?:packages\/web-core|apps\/web)\/src\/tab-kinds\//;
 
-function isTabKind(node: ts.Expression): boolean {
-  return ts.isPropertyAccessExpression(node) && node.name.text === "kind" && namesTab(node.expression);
+/** Production code of the web client; tests may inspect a tab's insides. */
+function isClientSource(file: string): boolean {
+  return (
+    SCANNED.some((root) => file.startsWith(root)) &&
+    !/\.test\.tsx?$/.test(file) &&
+    !/\/(?:test-support|testing)\//.test(file)
+  );
 }
 
-function branchesOnKind(node: ts.Node): boolean {
-  if (ts.isBinaryExpression(node) && COMPARISONS.has(node.operatorToken.kind)) {
-    return isTabKind(node.left) || isTabKind(node.right);
+function readsKind(node: ts.Node): boolean {
+  if (ts.isPropertyAccessExpression(node)) return FIELDS.has(node.name.text);
+  if (ts.isElementAccessExpression(node)) {
+    return ts.isStringLiteralLike(node.argumentExpression) && FIELDS.has(node.argumentExpression.text);
   }
-  if (ts.isSwitchStatement(node)) return isTabKind(node.expression);
-  if (ts.isElementAccessExpression(node)) return isTabKind(node.argumentExpression);
-  if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name)) {
-    return (
-      node.initializer !== undefined &&
-      namesTab(node.initializer) &&
-      node.name.elements.some((element) => (element.propertyName ?? element.name).getText() === "kind")
-    );
-  }
-  return false;
+  return ts.isBindingElement(node) && FIELDS.has((node.propertyName ?? node.name).getText());
 }
 
-/** `file:line: ...` for each place outside `tab-kinds/` that branches on a tab's kind. */
+/** `file:line: ...` for each place outside `tab-kinds/` that reads a tab's kind or its data. */
 export function tabKindViolations(file: string, source: string): string[] {
   if (!isClientSource(file) || KINDS.test(file)) return [];
   const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind);
   const violations: string[] = [];
   const visit = (node: ts.Node): void => {
-    if (branchesOnKind(node)) {
+    if (readsKind(node)) {
       const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
-      violations.push(`${file}:${line}: branches on a tab's kind; ask the kind (kindOf(tab), ADR-0038)`);
+      violations.push(
+        `${file}:${line}: reads what a tab's kind owns; ask the tab (tab-questions.ts, ADR-0038)`,
+      );
     }
     ts.forEachChild(node, visit);
   };

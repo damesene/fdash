@@ -23,9 +23,10 @@ export {
   tabSlotAt,
 } from "./tab-move.ts";
 export { isWithin } from "./trail.ts";
-export { HISTORY_LIMIT, workspaceReducer } from "./workspace.ts";
+export { workspaceReducer } from "./workspace.ts";
 export * from "./workspace-layout.ts";
 export {
+  activeFolder,
   activeTab,
   allTabs,
   canCloseTab,
@@ -33,8 +34,11 @@ export {
   createWorkspace,
   DEFAULT_TAB_DEFAULTS,
   type EntryNameDto,
+  type FolderData,
   findTab,
+  folderData,
   folderOf,
+  listedFolder,
   type NewTab,
   type PanelIndex,
   type PanelState,

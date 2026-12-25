@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../commands/command-registry.ts";
 import { DISCARD_JOB_COMMAND, START_JOB_COMMAND } from "../jobs/start-job.ts";
 import { entryRows, nameCollator, rootRows, viewEntries } from "../listing/listing-view.ts";
-import { fakeBrowseContext } from "../testing/index.ts";
+import { fakeBrowseContext, folderIn } from "../testing/index.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
   createWorkspace,
@@ -94,7 +94,7 @@ function setup(location: TabLocation, jobs: readonly JobDto[]) {
       workspace,
       dispatch,
       rowsOf: () =>
-        workspace.panels[0].tabs[0]?.location === null
+        folderIn(workspace.panels[0].tabs[0]).location === null
           ? rootRows([])
           : viewEntries(entryRows(["a.txt", "b.txt"].map(entry)), {
               sort: { key: "name", dir: "asc" },

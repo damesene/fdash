@@ -17,6 +17,7 @@ import {
   dropOutcome,
   dropVerdict,
   type EntryNameDto,
+  folderData,
   type PanelIndex,
   scrollsAtEdges,
   type TouchDropPreference,
@@ -117,13 +118,17 @@ export function DragLayer(props: DragLayerProps) {
   const fileHighlight = useFileDrop(props.environment, zones, context, props.onUpload);
   const springLoad = useSpringLoad(props.now, (tabId) => latest.current.onSpringLoad(tabId));
 
-  /** The pressed panel's tab and rows, and the row index (`null`: no row). */
+  /** The pressed panel's tab, its folder and rows, and the row index (`null`: no row). */
   const pressed = () => {
     const at = latest.current.pressed.current;
     if (at === null) return null;
+    const tab = activeTab(latest.current.workspace, at.panel);
+    const folder = folderData(tab);
+    if (folder === undefined) return null;
     return {
       panel: at.panel,
-      tab: activeTab(latest.current.workspace, at.panel),
+      tabId: tab.id,
+      folder,
       rows: latest.current.views[at.panel].rows,
       index: at.index,
     };
@@ -134,7 +139,7 @@ export function DragLayer(props: DragLayerProps) {
     sensorOptions({
       canStart: (pointer) => {
         const at = pressed();
-        return at !== null && canStartDrag(at.tab, at.rows, at.index, pointer);
+        return at !== null && canStartDrag(at.folder, at.rows, at.index, pointer);
       },
       onFinger: (x, y) => finger.current(x, y),
     }),
@@ -205,11 +210,11 @@ export function DragLayer(props: DragLayerProps) {
 
   const start = (event: DragStartEvent) => {
     const at = pressed();
-    const payload = at === null ? null : dragPayload(at.tab, at.rows, at.index);
+    const payload = at === null ? null : dragPayload(at.folder, at.rows, at.index);
     if (at === null || payload === null) return;
     if (payload.single !== null) latest.current.onDragFrom({ panel: at.panel, name: payload.single });
     const activator = startOf(event.activatorEvent);
-    const selectionOf = payload.single === null ? at.tab.id : null;
+    const selectionOf = payload.single === null ? at.tabId : null;
     const next = { from: payload.from, items: payload.items, selectionOf, ...activator };
     live.current = { dragged: next, over: null, shift: activator.shift, cancelled: false };
     setDragged(next);

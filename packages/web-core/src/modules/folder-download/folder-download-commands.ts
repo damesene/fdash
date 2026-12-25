@@ -11,7 +11,7 @@ import { rows } from "../../commands/browse-context.ts";
 import { variant } from "../../commands/command-look.ts";
 import { isEntryRow } from "../../listing/listing-view.ts";
 import { targetRows } from "../../listing/target-rows.ts";
-import { activeTab, folderOf } from "../../workspace/workspace-state.ts";
+import { activeFolder } from "../../workspace/workspace-state.ts";
 import type { DownloadFormat } from "./download-formats.ts";
 
 /** What the commands need from the app's half of the module. */
@@ -29,10 +29,9 @@ export interface FolderDownloadControls {
  * are a folder or several items in a folder; none otherwise.
  */
 export function downloadSources(context: BrowseContext): readonly VfsPathDto[] {
-  if (folderOf(activeTab(context.workspace)) === null) return [];
-  const targets = targetRows(activeTab(context.workspace), rows(context), context.menuScope).filter(
-    isEntryRow,
-  );
+  const folder = activeFolder(context.workspace);
+  if (folder === undefined || folder.location === null) return [];
+  const targets = targetRows(folder, rows(context), context.menuScope).filter(isEntryRow);
   const packs = targets.length > 1 || targets.some((row) => row.kind === "directory");
   return packs ? targets.map((row) => row.path) : [];
 }

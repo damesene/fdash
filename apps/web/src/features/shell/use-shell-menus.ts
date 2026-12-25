@@ -1,6 +1,6 @@
 import type { MenuAnchor } from "@fdash-app/ui-kit";
 import {
-  activeTab,
+  activeFolder,
   cursorRow,
   type MenuScope,
   menuScopeFor,
@@ -34,10 +34,11 @@ export function useShellMenus(
   /** Shift+F10 and the ContextMenu key: the file menu at the active panel's cursor row. */
   const openContextMenu = () => {
     const state = store.getState();
-    const tab = activeTab(state);
-    const row = cursorRow(rowsRef.current[state.activePanel], tab.cursor);
+    const folder = activeFolder(state);
+    if (folder === undefined) return;
+    const row = cursorRow(rowsRef.current[state.activePanel], folder.cursor);
     const anchor = cursorAnchor(lists.current[state.activePanel]);
-    setMenu({ kind: "file", scope: menuScopeFor(tab, row), ...(anchor === null ? {} : { anchor }) });
+    setMenu({ kind: "file", scope: menuScopeFor(folder, row), ...(anchor === null ? {} : { anchor }) });
   };
 
   const openTabMenu = (anchor?: MenuAnchor) =>
@@ -47,7 +48,8 @@ export function useShellMenus(
 
   const showInfo = (scope: MenuScope) => {
     const state = store.getState();
-    setInfo(selectionInfo(activeTab(state), rowsRef.current[state.activePanel], scope));
+    const folder = activeFolder(state);
+    if (folder !== undefined) setInfo(selectionInfo(folder, rowsRef.current[state.activePanel], scope));
   };
 
   const listElement = (panel: PanelIndex) => (element: HTMLElement | null) => {

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { EntryDto } from "@fdash-app/contracts";
 import { type CoreClient, createTab, DEFAULT_TAB_DEFAULTS, nameCollator } from "@fdash-app/web-core";
+import { folderIn } from "@fdash-app/web-core/testing";
 import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { fakePlatform } from "../../test-support/fake-platform.ts";
@@ -37,12 +38,12 @@ async function shownFolder() {
   };
   let now = 0;
   const { platform, signalWindow } = fakePlatform({ now: () => now });
-  const tab = createTab("t", docs, DEFAULT_TAB_DEFAULTS);
+  const folder = folderIn(createTab("t", docs, DEFAULT_TAB_DEFAULTS));
   const collator = nameCollator("en");
   const views: PanelView[] = [];
   const { result, queryClient } = renderHookWithApp(() => {
     useReloadOnReturn(platform);
-    const view = usePanelView(tab, collator);
+    const view = usePanelView(folder, collator);
     views.push(view);
     return view;
   }, client);

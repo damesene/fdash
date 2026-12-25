@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { folderIn } from "../testing/index.ts";
 import { MemoryNavigationHistory } from "../testing/memory-navigation-history.ts";
 import { workspaceReducer } from "../workspace/workspace.ts";
 import {
@@ -59,13 +60,14 @@ function setup(
   });
   const stop = controller.start((error) => unresolved.push(error));
   const go = (location: TabLocation) => workspace.dispatch({ type: "navigate", location });
-  const shown = () => activeTab(workspace.getState());
+  const shownTab = () => activeTab(workspace.getState());
+  const shown = () => folderIn(shownTab());
   /** Entries of the history: their addresses, `*` marking the current one. */
   const addresses = () => {
     const { entries, index } = history.snapshot();
     return entries.map((entry, at) => (at === index ? `*${entry.address}` : entry.address));
   };
-  return { history, workspace, controller, stop, unresolved, go, shown, addresses };
+  return { history, workspace, controller, stop, unresolved, go, shown, shownTab, addresses };
 }
 
 describe("the navigation timeline", () => {
@@ -121,7 +123,7 @@ describe("the navigation timeline", () => {
     // The right panel's change is undone next: it becomes active, back on the roots overview.
     expect(app.workspace.getState().activePanel).toBe(1);
     expect(app.shown().location).toBeNull();
-    expect(activeTab(app.workspace.getState(), 0).location).toEqual(work);
+    expect(folderIn(activeTab(app.workspace.getState(), 0)).location).toEqual(work);
     expect(app.history.current().address).toBe("/");
     app.history.forward();
     app.history.settle();
@@ -141,10 +143,10 @@ describe("the navigation timeline", () => {
     app.go(work);
     app.go(src);
     app.workspace.dispatch({ type: "closeTab", tabId: "c" });
-    expect(app.shown().id).toBe("a");
+    expect(app.shownTab().id).toBe("a");
     app.history.back();
     app.history.settle();
-    expect(app.shown().id).toBe("a");
+    expect(app.shownTab().id).toBe("a");
     expect(app.shown().location).toEqual(work);
     // Replaying adds no entry: Forward still has the change.
     app.history.forward();
@@ -295,7 +297,7 @@ describe("loading an address", () => {
       (state, action) => workspaceReducer(state, action as WorkspaceAction),
       createWorkspace({ panels: ["l", "r"], tabs: ["x", "y"] }),
     );
-    expect(activeTab(restored).trail).toEqual(lib);
+    expect(folderIn(activeTab(restored)).trail).toEqual(lib);
     const history = new MemoryNavigationHistory({ entries: [{ address: "/?path=/work", state: null }] });
     const app = setup({
       history,

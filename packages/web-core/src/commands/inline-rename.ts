@@ -7,7 +7,7 @@
 import type { InputMode } from "../layout/layout-policy.ts";
 import { isEntryRow, isFolder } from "../listing/listing-view.ts";
 import { targetRows } from "../listing/target-rows.ts";
-import { activeTab, type EntryNameDto, type PanelIndex } from "../workspace/workspace-state.ts";
+import { activeFolder, activeTab, type EntryNameDto, type PanelIndex } from "../workspace/workspace-state.ts";
 import type { BrowseContext } from "./browse-context.ts";
 
 /** The entry an inline rename edits: the row of the active panel's tab, which gets the cursor. */
@@ -30,7 +30,9 @@ export function inlineRenameOf(context: BrowseContext): InlineRename | null {
   if (renameUi(context.input) === "dialog") return null;
   const panel = context.workspace.activePanel;
   const tab = activeTab(context.workspace);
-  const targets = targetRows(tab, context.rowsOf(panel) ?? [], context.menuScope).filter(isEntryRow);
+  const folder = activeFolder(context.workspace);
+  if (folder === undefined) return null;
+  const targets = targetRows(folder, context.rowsOf(panel) ?? [], context.menuScope).filter(isEntryRow);
   const [row] = targets;
   if (row === undefined || targets.length !== 1 || typeof row.name !== "string") return null;
   return { panel, tabId: tab.id, name: row.name, folder: isFolder(row) };

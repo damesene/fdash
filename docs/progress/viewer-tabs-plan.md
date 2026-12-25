@@ -1,6 +1,6 @@
 # Viewers as tabs: plan
 
-Plan, 2026-12-25, for ADR-0038 (tab kinds, a frame layer, detachable windows). No product code is written yet. The work
+Plan, 2026-12-25, for ADR-0038 (tab kinds, a frame layer, detachable windows). Steps 1 and 2 are built. The work
 is on branch `feat/viewer-tabs` and is not part of release 0.9.0. File names are those of commit `2b3a9293`. The code
 was read, nothing was run. What could not be known from reading is marked **(unverified)**.
 
@@ -153,15 +153,29 @@ the full shape; a field is added only in the step that first uses it.
 
 **Removed.** The icon and title rules in `strip-tabs.ts` and `all-tabs.ts`.
 
-**Check.** `tab-kinds.test.ts` in `tooling/architecture`: no comparison of a `kind` of a tab with a literal, and no kind
-id written, outside `tab-kinds/<kind>/`. It is proven to fail on a sample.
+**Check.** `tab-kinds.test.ts` in `tooling/architecture`: a tab's kind and data are read only in `tab-kinds/`. Two
+dependency-cruiser rules: other code imports only the entries of `tab-kinds/`, and one kind does not import another.
+
+**Two entries per kind.** `tab-kinds/<kind>/index.ts` is the model (data, codec, queries); the registry and the workspace
+model import it. `tab-kinds/<kind>/commands.ts` holds its commands; only the command lists import it. Commands import the
+workspace model, which imports the registry, so one entry for both would be a circular import.
+
+**Where the icon and title of a viewer come from.** From the context argument (`TabNames`), never from stored data. It
+gets `viewers`, the viewers of the plugins by id with name and icon, when step 5 needs it, and `pages` in step 8; `icon`
+then takes the context too. So an updated plugin shows its new icon at once, and a plugin that is gone falls back to the
+file's name and a plain icon. Only the file's name is in the data, as the kind needs it before any plugin is known.
 
 **Tests.** The registry refuses two kinds with one id. The codec and its round trip over the whole registry come with the
 stored form in step 2.
 
 ### Step 2: folder data moves into `data` (L, mechanical)
 
-**Goal.** A tab is `{ id, kind, data, locked }`. Still no change for the user.
+**Goal.** A tab is `{ id, kindId, kindData, locked }`. Still no change for the user.
+
+**As built.** `TabState` keeps its name and flat callers ask `folderData(tab)`, `activeFolder(...)` or `listedFolder(tab)`;
+the questions to any kind are in `tab-kinds/tab-questions.ts`. `openTab`, `NewTab` and `ReplacementTab` still take a
+folder; kind, slot and `opener` come with step 5. Version 1 of the stored layout is migrated, not moved aside. The sketch
+below is the first idea.
 
 ```ts
 export interface Tab<Data = unknown> {
@@ -191,7 +205,7 @@ shape unchanged. Then the shape. So the large commit only touches the model.
 
 **Removed.** The flat `TabState`; `Pick<TabState, "location">` types.
 
-**Check.** `tab-folder.ts` grows: `tab.data` is read only in the model and in the kinds' folders.
+**Check.** The one of step 1 covers `kindData` too and replaces `tab-folder.test.ts`.
 
 **Tests.** The existing reducer tests stay as they are apart from how a tab is built. That is the proof of "no change".
 
@@ -216,6 +230,11 @@ export const TAB_CONTENTS: Readonly<Record<string, TabContent>>; // the one list
 - New when key `hasListing` (`packages/contracts/src/when/when-keys.ts`, then `pnpm gen:rust-contracts`, as the Rust core checks
   the names). For a tab without a listing `inFolder`, `folderWritable` and `rootWritable` are false, so plugin commands
   and file commands are off with no change of their own.
+- **To belong to a folder is not to list one.** Commands ask `folderOf(activeTab) !== null` in their code, not a when key,
+  and a viewer will answer with its file's folder. Without a change, New folder, upload, paste, plugin commands without a
+  `when`, drops on the tab or panel, and parent, back and forward would act on a folder nobody sees. So they move to
+  `listedFolder(tab)`, which is `null` without a listing. `folderOf` stays for the address, history, a new tab, copying
+  the path, bookmarks of the place and the folders offered in pickers. All callers are gone through once in this step.
 - `navigateIn` treats a tab that is not a folder like a locked one: the folder opens in a new tab. Bookmarks, typed
   paths, Go home and Back all pass there already.
 - `resolveTransferTarget`: a tab without a listing opposite answers "ask", as the roots overview does.
@@ -225,7 +244,8 @@ export const TAB_CONTENTS: Readonly<Record<string, TabContent>>; // the one list
 same ids.
 
 **Tests.** A made-up kind without a listing (in tests only) next to a folder: no file command is enabled, F5 from the
-other panel asks for a target, typing opens no filter, drops are refused. This test guards every later kind.
+other panel asks for a target, typing opens no filter, drops on its panel and its tab are refused, New folder, upload, paste, parent, back, forward
+and a plugin command without `when` do nothing. This test guards every later kind.
 
 ### Step 4: the frame keeper and the frame layer (L)
 
@@ -269,6 +289,13 @@ export function keepFrames(
 - **Not a modal dialog any more.** A modal dialog makes everything outside it unreachable, the layer included. The full
   window viewer becomes a region named after the file; the shell under it is `inert`. It is used again in step 5.
 - The layer lies under menus and dialogs.
+- **The layer is a sibling of the layout**, not inside it. A change from the dual to the single layout replaces the whole
+  composition; the iframe must stay the same object. A component test proves it.
+- **A hidden frame keeps its last rectangle** and is only hidden. A size of zero would make pages lay out again, lose their
+  scroll position or draw nothing when they are shown again.
+- **Keys while the full window region is shown.** Without a modal dialog the shell's key handler hears keys pressed in the
+  viewer's header, and F8 there would delete the row behind it. While the region is shown only the viewer's keys run. One
+  web-core function decides which keys run, before the keymap is asked; no component checks it.
 
 **Removed.** `ViewerFrame`'s Radix dialog.
 
@@ -276,7 +303,7 @@ export function keepFrames(
 
 **Tests.** Keeper: unit and property tests (never above the limit, a shown frame is never dropped, no frame twice).
 Component test: the iframe element is the same object after tabs, order and slot change. E2e: `viewers.ts` finds a
-region instead of a dialog; the specs stay as they are.
+region instead of a dialog; the specs stay as they are. New: F8 with the focus on a header button deletes nothing.
 
 ### Step 5: the kind `viewer` (L, the visible change)
 
@@ -303,6 +330,16 @@ export function leaveViewer(context: BrowseContext, how: "close" | "keep"): void
   So Escape does not fight with `filter.close`, and a user's own key for View works both ways.
 - `frameAppKeys(keymap)` lists the chords a page hands back: those of the kind and of the tab commands (`tab.*`,
   `panel.focusOther` without its plain Tab, `jobs.toggle`). The page gets them when it loads.
+- **Live pages follow settings.** A page gets `appKeys`, settings and language only in `init`, and now lives for hours. A
+  new message `context.changed` (contracts and SDK, `page.onContext`) brings them when they change; the keys take effect in
+  the SDK by themselves. A reload of the frame would lose the page's place, so it is not used. The Rust core gets the
+  changed schema with `pnpm gen:rust-contracts`.
+- **Back.** There is at most one back entry for viewers, and it belongs to the **active** viewer tab. It is there exactly
+  while a viewer tab is active: it is set when one is activated and also after a reload, and taken away when a folder tab
+  is activated. Back on it does what Escape does for that tab. Today's back entries do not do this by themselves:
+  `recordNavigation` drops them on a folder change, the newest closes instead of the shown one, and after a reload none is
+  there. The timeline gets this as state of its own next to `backEntries`, unless a simpler model with the same behaviour
+  is found. It is designed and tested in web-core before the kind is added.
 - `followShownFile` puts the cursor of the **opener** on the file, if the opener shows that folder.
 - Commands: `viewer.back`, `viewer.close`, `viewer.switch`, `viewer.fullWindow`. They live in the kind's folder.
 - Content: a header row (icon, name, Open with, Full window, Close) and the slot. In a panel it is not the title bar;
@@ -315,7 +352,9 @@ export function leaveViewer(context: BrowseContext, how: "close" | "keep"): void
 
 **Checks.** Deleting `tab-kinds/viewer/` and its two registry lines still builds (`check:module-removal` learns kinds).
 
-**Tests.** Model: opener, close, full panel, the same file again, archives. E2e: two viewers and switching without a
+**Tests.** Back: a folder change in the other panel while a viewer is active; two viewers and Back on the one shown;
+Back right after a reload; a viewer left for a folder tab. A tab set whose folder is also that of a locked viewer opens that
+folder (`replaceTabs` compares with `folderData`). Model: opener, close, full panel, the same file again, archives. E2e: two viewers and switching without a
 reload (a counter in a test page keeps counting), Escape, F3, reload, moving a viewer to the other panel without a
 reload, a tab set without viewers, F8 in a viewer does nothing, phone paging past a viewer, focus. Rewritten:
 `viewers.ts` and the specs that say "closed" for Escape.

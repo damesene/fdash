@@ -8,6 +8,7 @@ import type { NewTabStart } from "../layout/device-settings.ts";
 import {
   activeTab,
   canOpenTab,
+  folderOf,
   type PanelIndex,
   type TabDefaults,
   type TabLocation,
@@ -107,7 +108,7 @@ export function snapToPage(
     case "tab":
       return [{ type: "activateTab", tabId: page.tabId }];
     case "newTab": {
-      const location = options.newTabStart === "homeRoot" ? options.home : activeTab(workspace).location;
+      const location = options.newTabStart === "homeRoot" ? options.home : folderOf(activeTab(workspace));
       return [
         {
           type: "openTab",

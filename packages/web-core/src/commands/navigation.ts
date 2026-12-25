@@ -1,6 +1,8 @@
+import { folderData, viewOptions } from "../tab-kinds/folder/index.ts";
 import {
   activeTab,
   archiveHolder,
+  DEFAULT_TAB_DEFAULTS,
   type EntryNameDto,
   folderOf,
   type PanelIndex,
@@ -24,13 +26,14 @@ export function navigateIn(
 ): void {
   const tab = activeTab(context.workspace, panel);
   context.dispatch({ type: "focusPanel", panel });
-  if (tab.locked) {
+  const folder = folderData(tab);
+  if (tab.locked || folder === undefined) {
     context.dispatch({
       type: "openTab",
       panel,
       id: context.newTabId(),
       location,
-      defaults: { sort: tab.sort, viewMode: tab.viewMode, showHidden: tab.showHidden },
+      defaults: folder === undefined ? DEFAULT_TAB_DEFAULTS : viewOptions(folder),
       cursor,
     });
     return;

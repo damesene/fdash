@@ -6,7 +6,7 @@ import { readSources } from "./read-sources.ts";
 import { repoPath } from "./repo-path.ts";
 import { tabKindViolations } from "./tab-kinds.ts";
 
-/** Nothing outside `tab-kinds/` branches on what kind a tab is (ADR-0038 section 5). */
+/** Nothing outside `tab-kinds/` reads what kind a tab is or what the kind keeps in it (ADR-0038). */
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 const sources = ["packages/web-core/src", "apps/web/src"].flatMap((root) =>
@@ -16,27 +16,31 @@ const sources = ["packages/web-core/src", "apps/web/src"].flatMap((root) =>
 );
 
 describe("tab kinds", () => {
-  it("are compared only in their own folders", async () => {
+  it("are known only in their own folders", async () => {
     expect(sources).toContain("packages/web-core/src/tab-kinds/registry.ts");
     expect(
       (await readSources(sources)).flatMap(({ file, source }) => tabKindViolations(file, source)),
     ).toEqual([]);
   });
 
-  it("fail the check when code branches on one, not on other kinds", () => {
-    const source = [
-      'const a = tab.kind === "viewer";',
-      'if ("folder" !== activeTab(workspace).kind) stop();',
-      'switch (findTab(workspace, id)?.kind) { case "folder": break; }',
-      "const b = TITLES[tab.kind];",
-      "const { kind } = tab;",
-      'const fine = [target.kind === "tab", row.kind === "file", { kind: tab.kind }, kindOf(tab)];',
-    ].join("\n");
+  it("fail the check however code reads them, not when it asks the tab", () => {
+    const reads = [
+      'const a = tab.kindId === "viewer";',
+      "const b = props.tab.kindId;",
+      "const c = tabs.filter((t) => LISTS.has(t.kindId));",
+      "const d = tabs.map(({ kindId }) => kindId);",
+      "const { kindData: folder } = props.shown;",
+      'switch (findTab(workspace, id)?.kindId) { case "folder": break; }',
+      "const e = workspace.panels[0].tabs[0]!.kindData;",
+      'const f = tab["kindId"];',
+    ];
+    const fine = 'const fine = [target.kind === "tab", query.data, folderOf(tab), { ...tab, locked: true }];';
+    const source = [...reads, fine].join("\n");
     const file = "apps/web/src/ui/x.tsx";
     expect(tabKindViolations(file, source).map((violation) => violation.split(": ")[0])).toEqual(
-      [1, 2, 3, 4, 5].map((line) => `${file}:${line}`),
+      reads.map((_read, index) => `${file}:${index + 1}`),
     );
-    expect(tabKindViolations("packages/web-core/src/workspace/workspace.ts", source)).toHaveLength(5);
+    expect(tabKindViolations("packages/web-core/src/workspace/workspace.ts", source)).toHaveLength(8);
     expect(tabKindViolations("packages/web-core/src/tab-kinds/viewer/x.ts", source)).toEqual([]);
     expect(tabKindViolations("apps/web/src/ui/x.test.tsx", source)).toEqual([]);
   });

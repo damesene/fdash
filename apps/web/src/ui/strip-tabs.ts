@@ -3,9 +3,9 @@ import type { MenuItem, TabStripTab } from "@fdash-app/ui-kit";
 import {
   type AllTabsEntry,
   allTabsEntries,
-  kindOf,
   type TabIcon,
   type TabState,
+  tabIcon,
   tabTitles,
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
@@ -27,7 +27,7 @@ export function stripTabs(
   const titles = tabTitles(tabs, { roots, rootsLabel });
   return tabs.map((tab, index) => {
     const title = titles[index] ?? { name: "", start: "", middle: "", title: "" };
-    const icon = STRIP_ICONS[kindOf(tab).icon(tab)];
+    const icon = STRIP_ICONS[tabIcon(tab)];
     return {
       id: tab.id,
       label: title.title,

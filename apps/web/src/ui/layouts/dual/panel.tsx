@@ -1,6 +1,6 @@
 import type { RootDto } from "@fdash-app/contracts";
 import { cn, MENU_BOUNDARY_MARK, type MenuAnchor } from "@fdash-app/ui-kit";
-import type { PanelIndex, PanelState, TabLocation } from "@fdash-app/web-core";
+import { folderData, type PanelIndex, type PanelState, type TabLocation } from "@fdash-app/web-core";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useListDraggable } from "../../../features/drag/drop-targets.tsx";
@@ -47,6 +47,7 @@ export function Panel(props: PanelProps) {
   const { t } = useTranslation();
   const tab = props.panel.tabs.find((candidate) => candidate.id === props.panel.activeTabId);
   if (tab === undefined) throw new Error("Workspace invariant broken: the active tab is not in its panel");
+  const folder = folderData(tab);
   const panelName = props.index === 0 ? t("panel.left") : t("panel.right");
   const { zones, highlight } = useDropState();
   const drag = useListDraggable(`list-${props.index}`);
@@ -66,18 +67,21 @@ export function Panel(props: PanelProps) {
       )}
       aria-label={panelName}
     >
-      <TabPathBar
-        tab={tab}
-        roots={props.roots}
-        label={t("panel.path", { panel: panelName })}
-        active={props.active}
-        editToken={props.editToken}
-        onNavigate={props.onNavigate}
-        onSubmitPath={props.onSubmitPath}
-        onPathDone={props.onPathDone}
-        onPathContextMenu={props.onPathMenu}
-        end={props.pathRowEnd}
-      />
+      {folder === undefined ? null : (
+        <TabPathBar
+          tabId={tab.id}
+          folder={folder}
+          roots={props.roots}
+          label={t("panel.path", { panel: panelName })}
+          active={props.active}
+          editToken={props.editToken}
+          onNavigate={props.onNavigate}
+          onSubmitPath={props.onSubmitPath}
+          onPathDone={props.onPathDone}
+          onPathContextMenu={props.onPathMenu}
+          end={props.pathRowEnd}
+        />
+      )}
       <div
         className="grid min-h-0 min-w-0"
         ref={(element) => {
@@ -87,25 +91,28 @@ export function Panel(props: PanelProps) {
         }}
         {...drag.listeners}
       >
-        <TabList
-          tab={tab}
-          view={props.view}
-          roots={props.roots}
-          formats={props.formats}
-          active={props.active}
-          focusToken={props.focusToken}
-          variant="details"
-          dropIndex={highlight?.kind === "row" && here(highlight) ? highlight.index : -1}
-          onRowClick={props.onRowClick}
-          onRowOpen={props.onRowOpen}
-          onSort={props.onSort}
-          onFocus={props.onFocus}
-          onPageSize={props.onPageSize}
-          onDownloadCurrent={props.onDownloadCurrent}
-          {...(props.onRowPress === undefined ? {} : { onRowPress: props.onRowPress })}
-          {...(props.onListPointer === undefined ? {} : { onListPointer: props.onListPointer })}
-          {...(props.onListElement === undefined ? {} : { onListElement: props.onListElement })}
-        />
+        {folder === undefined ? null : (
+          <TabList
+            tabId={tab.id}
+            folder={folder}
+            view={props.view}
+            roots={props.roots}
+            formats={props.formats}
+            active={props.active}
+            focusToken={props.focusToken}
+            variant="details"
+            dropIndex={highlight?.kind === "row" && here(highlight) ? highlight.index : -1}
+            onRowClick={props.onRowClick}
+            onRowOpen={props.onRowOpen}
+            onSort={props.onSort}
+            onFocus={props.onFocus}
+            onPageSize={props.onPageSize}
+            onDownloadCurrent={props.onDownloadCurrent}
+            {...(props.onRowPress === undefined ? {} : { onRowPress: props.onRowPress })}
+            {...(props.onListPointer === undefined ? {} : { onListPointer: props.onListPointer })}
+            {...(props.onListElement === undefined ? {} : { onListElement: props.onListElement })}
+          />
+        )}
       </div>
       <div className="min-w-0">{props.footer}</div>
     </section>
