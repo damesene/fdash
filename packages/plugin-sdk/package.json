@@ -1,6 +1,6 @@
 {
   "name": "@fdash-app/plugin-sdk",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "license": "Apache-2.0",
   "description": "SDK for fdash plugins: definePlugin for server code, connect and the page shell for iframe pages, a test harness, the Vite configuration of pages. Semver; 0.x is experimental.",
   "keywords": [

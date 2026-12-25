@@ -3,7 +3,7 @@
 A plugin adds commands, file types, viewers, archive formats and long-running tasks to fdash
 without changing fdash. It is a folder with a `manifest.json`, optional server code (one ES module
 built with `@fdash-app/plugin-sdk`, or a WebAssembly component) and optional HTML pages. This guide goes from an empty folder to an
-installed plugin and then describes every part. It matches SDK 0.5.0.
+installed plugin and then describes every part. It matches SDK 0.6.0.
 
 Plugins run in their own processes and never change files themselves: they return plans that fdash
 previews, checks and runs. Process isolation is not a security sandbox, so fdash installs only
@@ -36,7 +36,7 @@ plugins its owner trusts (brief 8.8).
 1. Copy `templates/plugin` from the fdash repository to a folder of your own. It holds a working
    plugin, "Word count": a command, a task that returns a report and a viewer page.
 2. In its `package.json`, set the SDK dependency to the version you build against:
-   `"@fdash-app/plugin-sdk": "^0.5.0"` (inside the fdash repository it reads `workspace:^`).
+   `"@fdash-app/plugin-sdk": "^0.6.0"` (inside the fdash repository it reads `workspace:^`).
 3. Choose a plugin id (lower case letters, digits and `-`, at most 64 characters) and replace
    `word-count` with it in `manifest.json`, in the command and viewer ids and in `src/`.
 4. Install and check: `npm install`, `npm test` (the contract test), `npm run typecheck`.
@@ -133,7 +133,7 @@ default; arrays default to empty.
 | `id`                                               | yes      | Plugin id: `^[a-z0-9][a-z0-9-]{0,63}$`. Also the folder name and the prefix of contribution ids. Built-in ids cannot be installed.                                                                                                                 |
 | `name`                                             | yes      | Name shown in fdash.                                                                                                                                                                                                                               |
 | `version`                                          | yes      | Semantic version of the plugin (`1.2.0`). An upgrade needs a different version.                                                                                                                                                                    |
-| `sdk`                                              | yes      | SDK versions the plugin works with, as an npm range (`^0.5.0`, `>=0.2.0 <0.6.0`). Checked at install and at every start.                                                                                                                           |
+| `sdk`                                              | yes      | SDK versions the plugin works with, as an npm range (`^0.6.0`, `>=0.2.0 <0.7.0`). Checked at install and at every start.                                                                                                                           |
 | `description`                                      |          | One or two sentences, shown on the plugins page and in the install dialog.                                                                                                                                                                         |
 | `entry`                                            |          | Server code.                                                                                                                                                                                                                                       |
 | `entry.server`                                     |          | The server module, relative (`dist/server.js`); `.js`, `.mjs` or `.wasm`. Without it the plugin is declarative only.                                                                                                                               |
@@ -684,7 +684,7 @@ with the same handshake, capabilities, calls, limits and crash handling as a Jav
 the rest of fdash cannot tell them apart. Pages stay HTML and JavaScript. fdash's own plugins with server code are
 such components (`plugins/`); the example in JavaScript is `templates/plugin`.
 
-**The interface** is the WIT package `fdash:plugin@0.5.0` in `packages/contracts/wit` of the fdash
+**The interface** is the WIT package `fdash:plugin@0.6.0` in `packages/contracts/wit` of the fdash
 repository, the same definition the SDK's TypeScript types are generated from. A component imports
 any of the host interfaces of the world `base` (`log`, `kv`, `settings`, `source`, `files`,
 `outputs`, `job`, `http`, `bytes`), exports `lifecycle` and the guest interfaces it contributes:
@@ -693,9 +693,9 @@ any of the host interfaces of the world `base` (`log`, `kv`, `settings`, `source
 package acme:word-count;
 
 world plugin {
-  include fdash:plugin/base@0.5.0;
-  export fdash:plugin/commands@0.5.0;
-  export fdash:plugin/tasks@0.5.0;
+  include fdash:plugin/base@0.6.0;
+  export fdash:plugin/commands@0.6.0;
+  export fdash:plugin/tasks@0.6.0;
 }
 ```
 
@@ -830,11 +830,11 @@ is installed already.
   are checked to have none (`plugin-pages.test.ts`).
 - **The SDK** follows semver and stays `0.x` and experimental (`PLUGIN_API_STABILITY`) until
   fdash 1.0: a minor version may change calls. Its version is the version of the plugin runtime
-  interface (`PLUGIN_API_VERSION`, 0.5.0).
+  interface (`PLUGIN_API_VERSION`, 0.6.0).
 - **`sdk` in the manifest** is the range of SDK versions your plugin works with. fdash implements
-  several SDK lines at once (`PLUGIN_SDK_VERSIONS`: 0.5.0, 0.4.0, 0.3.0, 0.2.0, 0.1.0) and refuses a
+  several SDK lines at once (`PLUGIN_SDK_VERSIONS`: 0.6.0, 0.5.0, 0.4.0, 0.3.0, 0.2.0, 0.1.0) and refuses a
   plugin whose range contains none of them, at install and at start. Build against the newest
-  SDK whose features you need and keep the range as wide as your tests allow (`^0.5.0`).
+  SDK whose features you need and keep the range as wide as your tests allow (`^0.6.0`).
 - **Capabilities** cover the rest: a feature of a newer fdash is a capability you list in `uses`
   and check before using; a plugin that `requires` it is not started on an older fdash, with a
   clear reason, instead of failing on a call.

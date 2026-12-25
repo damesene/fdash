@@ -7,7 +7,7 @@ const manifest = {
   id: "demo",
   name: "Demo",
   version: "1.0.0",
-  sdk: "^0.5.0",
+  sdk: "^0.6.0",
   capabilities: { requires: ["commands", "tasks"], uses: ["kv.user"] },
   permissions: { fs: "read", network: ["api.example.org"] },
   contributes: {
@@ -128,7 +128,7 @@ describe("plugin test harness", () => {
   it("runs the handshake and refuses a plugin whose required capability is not offered", async () => {
     const harness = createPluginHarness(plugin, { manifest });
     expect(await harness.hello("task")).toEqual({
-      sdkVersion: "0.5.0",
+      sdkVersion: "0.6.0",
       requires: ["commands", "tasks"],
       uses: ["kv.user"],
     });

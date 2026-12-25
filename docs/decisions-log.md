@@ -940,3 +940,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: The frame of a viewer's page is named after the file and the viewer. Reason: the focus goes straight into the page, so a screen reader would say only "Text viewer".
 - 2026-12-25: On a phone the action bar is hidden under a viewer. Reason: all it offers acts on files of a list that is not on screen.
 - 2026-12-25: `FULL_WINDOW_KEYS` is gone: over the window the keys are those of any viewer tab. Reason: a viewer is the active tab now, so the commands on files are off by themselves; one rule instead of two (ADR-0038).
+- 2026-12-25: SDK and WIT 0.6.0 for `page.onContext`; 0.5.0 stays implemented, built-in plugins and the template declare `^0.6.0` with a minor version bump each. Reason: a minor version may add calls (docs/plugins.md), and nothing is published (ADR-0023, amendment).
