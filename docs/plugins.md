@@ -1010,7 +1010,8 @@ is installed already.
   version or a newer one of the same line (same major; for `0.x`, same minor).
 - **A WebAssembly component** carries the API version it was built for in the names of its imports and exports. fdash
   reads them at install and refuses a component of another line or of a newer version, whatever the range says.
-  Build it again for each new line. (An older line that fdash may still implement one day is for JavaScript only.)
+  Within a line it keeps running without a new build. Build it again for each new line: fdash runs components of its
+  newest line only.
 
 - **Capabilities** are for what an fdash may lack or switch off although its API has it: list one in `uses`
   and check before using; a plugin that `requires` it is not started where it is missing, with a
@@ -1020,20 +1021,22 @@ is installed already.
 
 ### When the version of the API rises
 
-| Change                                                                               | Before 1.0 | From 1.0 |
-| ------------------------------------------------------------------------------------ | ---------- | -------- |
-| Breaking: something is removed, renamed, needs more, or a WIT type changes its shape | minor      | major    |
-| Addition: a new function, interface, message, capability or optional manifest field  | patch      | minor    |
-| Fix that a plugin can notice                                                         | patch      | patch    |
-| Anything a plugin cannot notice, a new version of fdash or of an SDK                 | none       | none     |
+| Change                                                                             | Before 1.0 | From 1.0 |
+| ---------------------------------------------------------------------------------- | ---------- | -------- |
+| Breaking: something is removed, renamed, needs more, or fdash sends a new value    | minor      | major    |
+| Addition: a new function, interface, message, capability, optional field or option | patch      | minor    |
+| Fix that a plugin can notice                                                       | patch      | patch    |
+| Anything a plugin cannot notice, a new version of fdash or of an SDK               | none       | none     |
 
 An addition raises only the patch before 1.0, because a new minor version is another line: every plugin with
 `^0.6.0` would be refused and every component would have to be built again for something it does not use. A plugin
 that needs the addition says so in its range (`^0.6.1`), and an fdash without it refuses the plugin at install.
 fdash may send a page a message of a new type at any time; that is an addition. The page part of the SDK drops what it does not
 know. A page without the SDK must do the same: look at `type` and ignore every message it has no use for.
-In WIT a new field of a record or a new case of a variant or an enum is a change of shape, so it is breaking: a
-component is bound to the exact layout.
+For the types of the WIT it counts who sends them. What only your plugin sends (`plan`, `operation`, `task-result`) may
+get optional fields and new cases, and what only fdash sends (`task-request`, `http-response`) may get optional fields. Your
+component does not know them and runs on. What goes both ways (`entry`, `vfs-path`) does not change within a line, nor
+does the list `error-code`: a component built with another list does not load.
 
 ## Not available yet
 

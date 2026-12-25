@@ -78,7 +78,8 @@ publish.
 3. Set `version` in the root `package.json` (for example `0.9.0`, or `0.9.1-rc.1` for a
    pre-release), run `pnpm api:update --release v0.9.0` and commit: `chore: release 0.9.0`. The command marks the
    versions of the plugin API and the HTTP API as released, after which their fingerprints never change
-   (docs/testing.md "Fingerprints of the APIs"); the workflow refuses a tag without the mark, and one when a file that
+   (docs/testing.md "Fingerprints of the APIs"), and keeps the WebAssembly test plugin beside that of the plugin API
+   (`0.6.0.wasm`): commit it too. The workflow refuses a tag without the mark, and one when a file that
    an earlier release marked is gone or marked anew. To take a mark back, see "Taking a mark back".
 4. Preview the notes if you like: `pnpm release:notes v0.9.0 --to HEAD`.
 5. Tag and push the tag:
@@ -109,7 +110,7 @@ step 8, or a release candidate, which promises nothing. Only when the API has to
 
 1. In the files of `packages/contracts/api/` that name this tag, write `"released": null` (or revert the commit when it
    did nothing else). A file that names an earlier release stays as it is.
-2. Change the API, `pnpm api:update`, and mark again with `--release` and the tag of the next try.
+2. Change the API, `pnpm api:update` (it also takes the kept component away), and mark again with `--release` and the tag of the next try.
 
 After publishing a final release a mark never goes; the check of the next tag finds it out.
 
