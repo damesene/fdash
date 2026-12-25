@@ -391,8 +391,18 @@ brief is in section 6.
 - **3.6 in part.** The page itself says that its file cannot be read, with Retry. A message of fdash with Show folder is
   not built.
 - **`check:module-removal`** did not learn kinds: viewers are core (ADR-0031), so removing them is no case to prove.
-- **A list loads again when its viewer is left**, as it does whenever a tab is shown again: nobody watches a folder that
-  is not on screen.
+- **Going back to the list** loads nothing and shows the same rows: the panel keeps the listing of the opener while a
+  viewer is its active tab, and every tab's list keeps its place while the page lives (review of step 5, M1 and M2).
+- **`context.changed` is the whole context**, not what changed (M3). There is no event for plugin settings saved in
+  another window, so an open page does not hear of those.
+- **Back closes viewers one by one** when it lands on another one; only after a locked one it does not.
+- **F5 in a page** goes to fdash, where Copy is off in a viewer, else the browser would load the whole app again.
+- **The focus waits for the page to start.** A page that was still loading had the focus and lost the keys pressed in
+  it, so Escape right after Enter did nothing now and then; until it starts, the keys go to fdash.
+- **Files dragged from the computer** over a page are refused by the frame's cover and by the SDK in the page.
+- **A restored viewer without a touch layout** says on a phone that it cannot be shown, and offers another viewer.
+- **Left for later steps** (review): a file that is renamed or deleted while it is viewed; stepping before the opener's
+  list was ever shown.
 - **A filter's field** no longer takes the focus when it is drawn again; the list has it after a viewer (`focusTaken`).
 - **Hidden frames** stay at 4 and 1. Measured once in headless Chromium on Windows, private memory of the renderer: 73 MB
   with a list, then 20 MB more for each of two texts (one of 566 KB) and 12 MB for each of two photos, all left hidden. Not

@@ -53,7 +53,7 @@ export function ViewerView({ tab, form, active, focusToken, onFocus }: ViewerVie
     if (focusToken === 0) return;
     if (!asked && !(active && focusIsFree(close))) return;
     if (missing) close.focus();
-    else desk.focusPage(tab.id);
+    else desk.focusPage(tab.id, close.ownerDocument.activeElement);
   }, [focusToken, missing]);
 
   if (data === undefined) return null;

@@ -943,3 +943,8 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: On a phone the action bar is hidden under a viewer. Reason: all it offers acts on files of a list that is not on screen.
 - 2026-12-25: `FULL_WINDOW_KEYS` is gone: over the window the keys are those of any viewer tab. Reason: a viewer is the active tab now, so the commands on files are off by themselves; one rule instead of two (ADR-0038).
 - 2026-12-25: SDK and WIT 0.6.0 for `page.onContext`; 0.5.0 stays implemented, built-in plugins and the template declare `^0.6.0` with a minor version bump each. Reason: a minor version may add calls (docs/plugins.md), and nothing is published (ADR-0023, amendment).
+- 2026-12-25: `context.changed` carries the whole context, and no capability announces it. Reason: a listener cannot tell "unchanged" from "unknown", and a page asks for nothing and cannot do otherwise on an older fdash (ADR-0020 is for what a page asks for).
+- 2026-12-25: A list's place is kept as the row at its top, per tab, in memory only. Reason: the layouts have rows of different heights, and after a reload the cursor shows where one was.
+- 2026-12-25: Back that closed a viewer and lands on another one can close that too. Reason: it ends, as each press closes a tab; between locked viewers it would not, so there it stays as it was.
+- 2026-12-25: The SDK refuses files dropped on a page that does not take them. Reason: fdash's cover comes too late when the pointer enters the window over the page.
+- 2026-12-25: A viewer's page gets the focus once it said `ready`, not while it loads. Reason: a loading page swallowed the keys; Escape pressed right after opening was lost about once in 15 tries.

@@ -31,7 +31,7 @@ function Page({ options, onFailed }: PageProps) {
   );
 }
 
-function setup() {
+function setup(from: Partial<FrameHostOptions> = {}) {
   let receive: (data: unknown) => void = () => undefined;
   const posted: unknown[] = [];
   const failed: boolean[] = [];
@@ -51,13 +51,15 @@ function setup() {
     start: { pluginId: "acme", slot: "viewer" },
     context: { locale: "en", appKeys: [] },
     readsFiles: false,
-    calls: {} as FrameHostOptions["calls"],
+    calls: {
+      settings: () => Promise.resolve({ ok: true, value: {} }),
+    } as unknown as FrameHostOptions["calls"],
     onKey: () => undefined,
     onFocusLeave: () => undefined,
     themeKey: "light",
   };
   const page = (changed: Partial<FrameHostOptions> = {}) => (
-    <Page options={{ ...options, ...changed }} onFailed={(value) => failed.push(value)} />
+    <Page options={{ ...options, ...from, ...changed }} onFailed={(value) => failed.push(value)} />
   );
   const { rerender } = render(page());
   return {
@@ -97,7 +99,7 @@ describe("useFrameHost", () => {
 
   // A page lives as long as its tab: loading it again would lose the user's place in it.
   it("tells an open page about another language, keys or settings, and starts it only once", () => {
-    const page = setup();
+    const page = setup({ settings: true });
     act(() => page.ready());
     const context = { locale: "cs", appKeys: ["Escape"], settings: { wrap: true } };
     page.change({ context, start: { pluginId: "acme", slot: "viewer" } });

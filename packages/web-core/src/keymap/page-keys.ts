@@ -3,8 +3,11 @@ import { tabKeys } from "../tab-kinds/tab-questions.ts";
 import type { TabState } from "../workspace/workspace-state.ts";
 import type { Keymap } from "./keymap.ts";
 
-/** What fdash still does while a page has the focus: tabs, the other panel, the jobs, the viewer. */
-const COMMANDS = /^(?:tab\.|viewer\.|panel\.focusOther$|jobs\.toggle$)/;
+/**
+ * What fdash still does while a page has the focus: tabs, the other panel, the jobs, the viewer. Copy
+ * has nothing to act on there, but its F5 left to the browser would load the whole app again.
+ */
+const COMMANDS = /^(?:tab\.|viewer\.|panel\.focusOther$|jobs\.toggle$|entry\.copy$)/;
 
 /** A key a page has no use for as text or to move the focus: with a modifier, or a function key. */
 const TAKEN_FROM_PAGES = /(?:^|\+)(?:Ctrl|Alt|Meta)\+|^(?:Shift\+)?F\d+$/;

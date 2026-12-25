@@ -28,7 +28,7 @@ function show(options: Partial<ViewersView> = {}, outside = false) {
   const page = { tabId: tab.id, page: "text" };
   desk.keep([page], [page], { hidden: 0 });
   const focused = vi.fn();
-  desk.onFocusPage(tab.id, focused);
+  desk.onFocusPage(tab.id, focused, () => true);
   const run = vi.fn();
   const view = {
     loaded: true,

@@ -30,7 +30,7 @@ function setup(
   slot: "viewer" | "sidePanel" = "viewer",
   renditionFrame?: { width: number; height: number; devicePixelRatio: number },
   rendition: unknown = RENDITION,
-  prefetchSettings = false,
+  usesSettings = false,
 ) {
   const posted: HostToFrame[] = [];
   const keys: string[] = [];
@@ -74,7 +74,7 @@ function setup(
     },
     readsFiles,
     ...(renditionFrame === undefined ? {} : { renditionFrame }),
-    prefetchSettings,
+    usesSettings,
     calls,
     post: (message) => posted.push(message),
     onKey: (chord) => keys.push(chord),
@@ -338,20 +338,39 @@ describe("FrameHost", () => {
     ]);
   });
 
-  it("tells an open page about another language, other keys and settings, and takes the new keys", () => {
-    const { host, posted, keys, ready } = setup();
+  it("tells an open page the whole context when a part of it changed, and takes the new keys", async () => {
+    const { host, posted, keys, ready, settle } = setup(true, "viewer", undefined, RENDITION, true);
     ready();
     const context = { locale: "cs", appKeys: ["F4"] };
+    // The app does not know the settings: they are read, so the page still hears all of it.
     host.contextChanged(context);
-    host.contextChanged({ ...context, settings: { size: "auto" } });
+    await settle();
+    host.contextChanged({ ...context, settings: { smallScreenSize: "large" } });
+    const told = { type: "context.changed", locale: "cs", appKeys: ["F4"] };
     expect(posted).toEqual([
-      { type: "context.changed", locale: "cs", appKeys: ["F4"] },
-      { type: "context.changed", locale: "cs", appKeys: ["F4"], settings: { size: "auto" } },
+      { ...told, settings: { smallScreenSize: "auto" } },
+      { ...told, settings: { smallScreenSize: "large" } },
     ]);
     for (const code of ["F3", "F4"]) {
       host.receive({ type: "key", token: TOKEN, code, ctrl: false, alt: false, shift: false, meta: false });
     }
     expect(keys).toEqual(["F4"]);
+  });
+
+  it("tells only the newest context, and no settings to a page that does not use them", async () => {
+    const using = setup(true, "viewer", undefined, RENDITION, true);
+    using.ready();
+    using.host.contextChanged({ locale: "cs", appKeys: ["F4"] });
+    using.host.contextChanged({ locale: "de", appKeys: ["F4"], settings: { smallScreenSize: "large" } });
+    await using.settle();
+    expect(using.posted).toEqual([
+      { type: "context.changed", locale: "de", appKeys: ["F4"], settings: { smallScreenSize: "large" } },
+    ]);
+    const other = setup();
+    other.ready();
+    other.host.contextChanged({ locale: "cs", appKeys: ["F4"], settings: { smallScreenSize: "large" } });
+    await other.settle();
+    expect(other.posted).toEqual([{ type: "context.changed", locale: "cs", appKeys: ["F4"] }]);
   });
 
   it("starts a page with what changed while it loaded", () => {

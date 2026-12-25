@@ -42,14 +42,15 @@ export const PAGE_START_LIMIT_MS = 15_000;
 
 /**
  * Connects a plugin page's frame to a web-core `FrameHost` (brief 8.7) while it is mounted; returns
- * the ref callback for the iframe and whether the page failed to start (Retry loads it again in a
- * new frame element, which gets a new host). One frame element keeps its host, as a page serves one
+ * the ref callback for the iframe, whether the page started (it hears keys now) and whether it failed to
+ * (Retry loads it again in a new frame element, which gets a new host). One frame element keeps its host, as a page serves one
  * host only. The page is shown at once: its theme comes in its URL and the SDK's
  * head script applies it before the first paint (m6-plan item 17).
  */
 export function useFrameHost(options: FrameHostOptions) {
   const [frame, setFrame] = useState<HTMLIFrameElement | null>(null);
   const [failed, setFailed] = useState(false);
+  const [started, setStarted] = useState(false);
   const latest = useRef(options);
   latest.current = options;
   const host = useRef<{ readonly host: FrameHost; readonly theme: () => Record<string, string> } | null>(
@@ -63,6 +64,7 @@ export function useFrameHost(options: FrameHostOptions) {
   useEffect(() => {
     if (frame === null) return;
     setFailed(false);
+    setStarted(false);
     const silent = setTimeout(() => setFailed(true), PAGE_START_LIMIT_MS);
     const { start, context, readsFiles, renditions = false, settings = false, calls } = latest.current;
     let created: FrameHost | null = null;
@@ -75,13 +77,14 @@ export function useFrameHost(options: FrameHostOptions) {
       start: { ...start, locale: context.locale, appKeys: context.appKeys, theme: theme() },
       readsFiles,
       ...(known ? { renditionFrame: size } : {}),
-      prefetchSettings: settings,
+      usesSettings: settings,
       calls,
       post: (message) => {
         connection.post(message);
         if (message.type === "init") {
           clearTimeout(silent);
           setFailed(false);
+          setStarted(true);
         }
       },
       onKey: (chord) => latest.current.onKey(chord),
@@ -110,5 +113,5 @@ export function useFrameHost(options: FrameHostOptions) {
 
   /** Tells the page it has the focus now (the frame element got it, m6-accessibility item 14). */
   const focusEntered = useCallback(() => host.current?.host.focusEntered(), []);
-  return { frameRef: setFrame, failed, focusEntered };
+  return { frameRef: setFrame, failed, started, focusEntered };
 }

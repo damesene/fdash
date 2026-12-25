@@ -1,0 +1,138 @@
+// @vitest-environment happy-dom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { listMetrics } from "./density.ts";
+import { FileList } from "./file-list.tsx";
+import type { ListPlace, ListPlaces } from "./list-place.ts";
+import { UiRoot } from "./ui-root.tsx";
+
+const { rowHeight, twoLineRowHeight } = listMetrics("fine", "compact");
+const VISIBLE = 10;
+
+// There is no layout here: every element is as high as ten rows.
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(VISIBLE * rowHeight);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const nothing = () => undefined;
+
+interface Shown {
+  readonly id: string;
+  readonly content?: string;
+  readonly rows?: number;
+  readonly cursor?: number;
+  readonly twoLine?: boolean;
+}
+
+/** An app that shows one list at a time, or none. */
+function app() {
+  const kept = new Map<string, ListPlace>();
+  const places: ListPlaces = { get: (id) => kept.get(id), set: (id, place) => void kept.set(id, place) };
+  const view = (shown: Shown | null) => (
+    <UiRoot input="fine" density="compact" theme="system">
+      {shown === null ? null : (
+        <FileList
+          label="Files"
+          rows={Array.from({ length: shown.rows ?? 100 }, (_, index) => ({
+            id: `row-${index}`,
+            name: `row ${index}`,
+            ext: "",
+            size: "",
+            modified: "",
+            kind: "file" as const,
+            icon: "file" as const,
+            selected: false,
+            hidden: false,
+          }))}
+          cursorIndex={shown.cursor ?? 0}
+          active
+          columns={{ name: "Name", ext: "Ext", size: "Size", mtime: "Modified" }}
+          sort={{ key: "name", dir: "asc" }}
+          focusToken={0}
+          variant={shown.twoLine === true ? "compact" : "details"}
+          onRowClick={nothing}
+          onRowOpen={nothing}
+          onSortClick={nothing}
+          onFocus={nothing}
+          onPageSize={nothing}
+          place={{ id: shown.id, content: shown.content ?? "folder", places }}
+        />
+      )}
+    </UiRoot>
+  );
+  const { rerender } = render(view(null));
+  const list = () => screen.getByRole("listbox", { name: "Files" });
+  return {
+    show: (shown: Shown | null) => rerender(view(shown)),
+    scrollTo: (row: number, shown: Shown) => {
+      list().scrollTop = row * rowHeight;
+      // The browser reports the scrolling, and the list is drawn again.
+      rerender(view(shown));
+    },
+    top: (height = rowHeight) => list().scrollTop / height,
+  };
+}
+
+describe("the place of a list", () => {
+  it("is back after something else was shown, with a cursor out of view left there", () => {
+    const it = app();
+    it.show({ id: "a" });
+    it.scrollTo(40.5, { id: "a" });
+    it.show(null);
+    it.show({ id: "a" });
+    expect(it.top()).toBe(40.5);
+  });
+
+  it("belongs to one list: another one in the same place starts at its own", () => {
+    const it = app();
+    it.show({ id: "a" });
+    it.scrollTo(40, { id: "a" });
+    it.show({ id: "b" });
+    expect(it.top()).toBe(0);
+    it.scrollTo(20, { id: "b" });
+    it.show({ id: "a" });
+    expect(it.top()).toBe(40);
+    it.show({ id: "b" });
+    expect(it.top()).toBe(20);
+  });
+
+  it("brings a cursor into view that moved meanwhile", () => {
+    const it = app();
+    it.show({ id: "a", cursor: 42 });
+    it.scrollTo(40, { id: "a", cursor: 42 });
+    it.show(null);
+    it.show({ id: "a", cursor: 45 });
+    expect(it.top()).toBe(40);
+    it.show(null);
+    it.show({ id: "a", cursor: 60 });
+    expect(it.top()).toBe(60 + 1 - VISIBLE);
+  });
+
+  it("waits for the rows, and is dropped when the tab shows another folder", () => {
+    const it = app();
+    it.show({ id: "a" });
+    it.scrollTo(40, { id: "a" });
+    it.show(null);
+    it.show({ id: "a", rows: 0, cursor: -1 });
+    it.show(null);
+    it.show({ id: "a", rows: 0, cursor: -1 });
+    it.show({ id: "a" });
+    expect(it.top()).toBe(40);
+    it.show(null);
+    it.show({ id: "a", content: "other folder" });
+    expect(it.top()).toBe(0);
+  });
+
+  it("is a row, not a distance: rows of another height show the same one", () => {
+    const it = app();
+    it.show({ id: "a" });
+    it.scrollTo(40, { id: "a" });
+    it.show(null);
+    it.show({ id: "a", twoLine: true });
+    expect(it.top(twoLineRowHeight)).toBe(40);
+  });
+});

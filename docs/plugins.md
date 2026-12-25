@@ -252,8 +252,8 @@ can replace or remove it. The plugin reads its stored values, secrets included, 
 A page reads its plugin's settings with `page.settings()` (capability `frame.settings` in
 `capabilities.uses`): the values of the fields that are not secret, as the settings page shows them
 (a field never saved has its default); secrets never reach a page. fdash reads them while the page
-loads, so the first call answers at once. Read them at start: a change takes effect the next time
-the page opens. It resolves `undefined` on an fdash without the capability.
+loads, so the first call answers at once. Read them at start, and take a change made while the page is
+open from `page.onContext`. It resolves `undefined` on an fdash without the capability.
 
 ### When clauses
 
@@ -546,7 +546,7 @@ const file = page.file; // { path, displayName, size?, mimeType? }
 const { url } = await page.fileUrl(file.path); // short-lived capability URL, supports Range (the first call answers at once)
 const response = await fetch(url);
 page.onFile((next) => show(next)); // fdash shows another file in this page
-page.onContext(({ locale, settings }) => apply(locale, settings)); // changed while the page is open
+page.onContext(({ locale, settings }) => apply(locale, settings)); // all of it, when a part changed
 page.onFocus(() => element.focus());
 page.giveBackFocus();
 await page.showing(otherPath); // viewer moved to another file of its folder
@@ -671,8 +671,14 @@ it) and `rendition.url` (capability `frame.renditions`, needs `permissions.fs`).
 (`--fd-fg`, `--fd-list-bg`, `--fd-font-sans`, ...) at start and on every change; give each a
 fallback so the page also works alone. The keys fdash owns (Escape closes a viewer, F3
 goes back to the list, tab switching) are forwarded by the SDK, which also follows when the user
-changes them. A viewer is a tab and may stay open for hours, so listen to `page.onContext` if the
-page depends on the language or on the plugin's settings. Mark the viewer `"mobile": true` only when it works with
+changes them. A viewer is a tab and may stay open for hours, so listen to `page.onContext` (SDK 0.6) if
+the page depends on the language or on the plugin's settings. The listener gets the whole context as it
+is now, whichever part changed, so it may repeat what the page knows; `settings` is absent for a plugin
+without `frame.settings` in `capabilities.uses`, and when fdash could not read them. Settings saved in
+another window or on another device are not announced: the page has them with the next change made in
+its own window, or when it is loaded again. No capability tells whether fdash calls the listener; an older
+one never does. The SDK also refuses files dropped on the page, which the browser would open in place of
+fdash; a page that takes them calls `preventDefault()` on `dragover` and `drop` itself. Mark the viewer `"mobile": true` only when it works with
 touch. Several viewers can open one file: the user chooses the default per type, and "Open
 with…" lists the others.
 

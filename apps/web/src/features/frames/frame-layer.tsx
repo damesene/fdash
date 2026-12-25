@@ -1,5 +1,5 @@
 import { frameThemeFragment } from "@fdash-app/contracts";
-import { type FrameRect, PluginFrame, usePortalContainer } from "@fdash-app/ui-kit";
+import { type FrameRect, focusIsFree, PluginFrame, usePortalContainer } from "@fdash-app/ui-kit";
 import {
   FRAME_THEME_TOKENS,
   type FrameKey,
@@ -89,7 +89,7 @@ function DrawnFrame({ frame, page, desk, rects, cover, platform, themeKey }: Dra
   const [src] = useState(
     () => `${page.url}${frameThemeFragment(platform.themeTokens(container, FRAME_THEME_TOKENS))}`,
   );
-  const { frameRef, failed, focusEntered } = useFrameHost({
+  const { frameRef, failed, started, focusEntered } = useFrameHost({
     ...page.host,
     platform,
     themeKey,
@@ -105,11 +105,17 @@ function DrawnFrame({ frame, page, desk, rects, cover, platform, themeKey }: Dra
   );
   const hidden = !frame.visible || cover === "hidden";
   const reachable = !hidden && cover !== "all";
-  // A page never takes the focus by itself, only when its view asked for it (`FrameDesk.focusPage`).
-  useEffect(
-    () => (reachable ? desk.onFocusPage(tabId, () => element.current?.focus()) : undefined),
-    [desk, tabId, reachable],
-  );
+  // A page never takes the focus by itself, only when its view asked for it (`FrameDesk.focusPage`), and
+  // not before it started: until then it would swallow the keys, Escape among them.
+  const enterable = reachable && started;
+  useEffect(() => {
+    if (!enterable) return undefined;
+    const mayTake = (from: Element | null) => {
+      const frame = element.current;
+      return frame !== null && (frame.ownerDocument.activeElement === from || focusIsFree(frame));
+    };
+    return desk.onFocusPage(tabId, () => element.current?.focus(), mayTake);
+  }, [desk, tabId, enterable]);
   useEffect(() => desk.setFailed(frame, failed), [desk, frame, failed]);
   return (
     <PluginFrame

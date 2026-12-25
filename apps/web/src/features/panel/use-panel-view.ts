@@ -5,10 +5,12 @@ import {
   type CoreClient,
   entryRows,
   type FolderData,
+  findTab,
   folderData,
   itemCount,
   type ListingNarrowing,
   narrowView,
+  openerOf,
   type Row,
   rootRows,
   type TabState,
@@ -172,6 +174,17 @@ export function usePanelView(
 }
 
 /**
+ * The tab whose folder a panel keeps loaded: its active one, or, while that lists nothing (a viewer),
+ * the one it was opened from. So live events reach that list, and going back to it loads nothing.
+ */
+function listedTab(workspace: WorkspaceState, panel: 0 | 1): TabState {
+  const tab = activeTab(workspace, panel);
+  if (folderData(tab) !== undefined) return tab;
+  const opener = openerOf(tab);
+  return (opener === null ? undefined : findTab(workspace, opener)) ?? tab;
+}
+
+/**
  * The views of both panels' active tabs, and a ref that always holds their rows (read by commands
  * and events after a render).
  */
@@ -182,25 +195,29 @@ export function usePanelViews(
 ): {
   readonly views: readonly [PanelView, PanelView];
   readonly rowsRef: RefObject<readonly [readonly Row[], readonly Row[]]>;
-  /** The rows a tab listed when it was last shown; `undefined` when it was not shown yet. */
+  /** The rows a tab lists, or listed when it was last shown; `undefined` when it was not shown yet. */
   readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
 } {
-  const tabs = [activeTab(workspace, 0), activeTab(workspace, 1)] as const;
-  const views = [
+  const tabs = [listedTab(workspace, 0), listedTab(workspace, 1)] as const;
+  const listed = [
     usePanelView(folderData(tabs[0]), collator, narrowingOf(tabs[0])),
     usePanelView(folderData(tabs[1]), collator, narrowingOf(tabs[1])),
+  ] as const;
+  const views = [
+    tabs[0] === activeTab(workspace, 0) ? listed[0] : NOTHING_LISTED,
+    tabs[1] === activeTab(workspace, 1) ? listed[1] : NOTHING_LISTED,
   ] as const;
   const rowsRef = useRef<readonly [readonly Row[], readonly Row[]]>([views[0].rows, views[1].rows]);
   rowsRef.current = [views[0].rows, views[1].rows];
   const lastRows = useRef<ReadonlyMap<string, readonly Row[]>>(new Map());
-  const first = views[0].rows;
-  const second = views[1].rows;
-  // After the render, so a tab that stopped listing (a viewer shows over it) keeps what it had.
+  const first = listed[0].rows;
+  const second = listed[1].rows;
+  // After the render, so a tab that is not shown keeps what it had.
   useEffect(() => {
     const open = new Set(allTabs(workspace).map((tab) => tab.id));
     const next = new Map([...lastRows.current].filter(([tabId]) => open.has(tabId)));
     for (const [panel, rows] of [first, second].entries())
-      next.set(activeTab(workspace, panel === 0 ? 0 : 1).id, rows);
+      next.set(listedTab(workspace, panel === 0 ? 0 : 1).id, rows);
     lastRows.current = next;
   }, [workspace, first, second]);
   const rowsOfTab = useCallback((tabId: string) => lastRows.current.get(tabId), []);

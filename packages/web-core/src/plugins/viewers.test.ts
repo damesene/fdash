@@ -1,7 +1,7 @@
 import type { PluginDto, PluginViewerDto } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { fileTypeTable } from "./file-types.ts";
-import { viewersFor } from "./viewers.ts";
+import { viewerById, viewersFor } from "./viewers.ts";
 
 function plugin(
   id: string,
@@ -45,6 +45,17 @@ const ids = (
   choices: Record<string, string> = {},
   input: "fine" | "coarse" = "fine",
 ) => viewersFor(plugins, { name, input, fileTypes: types, choices }).viewers.map((viewer) => viewer.id);
+
+describe("viewerById", () => {
+  it("finds the viewer of a tab, unless its plugin is off or its page does not fit the input", () => {
+    const plugins = [plugin("text", [{}, { mobile: false }]), plugin("off", [{}], { status: "disabled" })];
+    const found = (id: string, input: "fine" | "coarse") => viewerById(plugins, id, input)?.id;
+    expect(found("text.v1", "fine")).toBe("text.v1");
+    expect(found("text.v1", "coarse")).toBeUndefined();
+    expect(found("text.v0", "coarse")).toBe("text.v0");
+    expect(found("off.v0", "fine")).toBeUndefined();
+  });
+});
 
 describe("viewersFor", () => {
   it("puts the most specific match first: extension, then MIME type, then file type", () => {

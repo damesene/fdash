@@ -1,5 +1,7 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "./fixtures/test.ts";
-import { writeViewerFiles } from "./fixtures/work-root.ts";
+import { WORK_ROOT, writeViewerFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 
 /**
@@ -34,6 +36,25 @@ test("a viewer has a tab, no action bar, and its page is there again after a vis
   await app.single.tapTab(HELLO);
   await app.viewers.expectOpen(HELLO, TEXT_VIEWER);
   await app.viewers.expectSamePage();
+});
+
+test("the list is where it was scrolled to when Back closes a viewer", async ({ page }) => {
+  mkdirSync(join(WORK_ROOT, "long"));
+  for (let index = 100; index < 300; index += 1) writeFileSync(join(WORK_ROOT, "long", `${index}.txt`), "");
+  const app = new FdashApp(page);
+  await app.openSingle();
+  await app.single.goTo("/work/long");
+  await app.single.expectFolder("long");
+  await app.single.scrollListDown();
+  const before = await app.single.listScrollTop();
+  expect(before).toBeGreaterThan(0);
+  const { name } = await app.single.shownRow(3);
+  await app.single.tapRow(name);
+  await app.viewers.expectOpen(name, TEXT_VIEWER);
+  await page.goBack();
+  await app.viewers.expectClosed(name);
+  await app.single.expectFolder("long");
+  expect(await app.single.listScrollTop()).toBe(before);
 });
 
 test("the places drawer lies over a viewer's page", async ({ page }) => {

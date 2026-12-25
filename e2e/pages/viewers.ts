@@ -135,8 +135,13 @@ export class Viewers {
 
   /** The viewer covers the window, or stays in its panel. */
   async expectFullWindow(fileName: string, on: boolean): Promise<void> {
-    const width = this.#page.viewportSize()?.width ?? 0;
+    const width = await this.#windowWidth();
     await expect.poll(async () => (await this.viewer(fileName).boundingBox())?.width === width).toBe(on);
+  }
+
+  /** Asked of the page, as Playwright knows no viewport size for a window of the desktop app. */
+  #windowWidth(): Promise<number> {
+    return this.#page.evaluate<number>("innerWidth");
   }
 
   /** The test log viewer's page: its heading and its text region, named "Log". */
@@ -209,7 +214,8 @@ export class Viewers {
   }
 
   /** The viewer's page is as wide as the window. */
-  async expectPageFills(width: number): Promise<void> {
+  async expectPageFills(): Promise<void> {
+    const width = await this.#windowWidth();
     await expect.poll(async () => (await this.shownFrameElement.boundingBox())?.width).toBe(width);
   }
 
@@ -295,7 +301,7 @@ export class Viewers {
     const area = await this.#page.evaluate<{ x: number; right: number; bottom: number }>(
       "(({ x, right, bottom }) => ({ x, right, bottom }))(navigator.windowControlsOverlay.getTitlebarAreaRect())",
     );
-    const width = await this.#page.evaluate<number>("innerWidth");
+    const width = await this.#windowWidth();
     expect(area.right - area.x, "the OS buttons take a part of the window's width").toBeLessThan(width);
     const buttons = await this.viewer(fileName).getByRole("button").all();
     expect(buttons.length).toBeGreaterThan(0);

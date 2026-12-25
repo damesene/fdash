@@ -280,5 +280,7 @@ describe("the commands and keys of a viewer", () => {
     const keys = pageKeys(activeTab(it.state), keymap);
     for (const chord of ["Tab", "W", "F8", "Enter", "Ctrl+A", "Ctrl+C"]) expect(keys.has(chord)).toBe(false);
     expect(keys.get("Alt+W")).toBe("tab.close");
+    // Not for the page, but not for the browser either: it would load the app again.
+    expect(keys.get("F5")).toBe("entry.copy");
   });
 });

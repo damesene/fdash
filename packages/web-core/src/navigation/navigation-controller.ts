@@ -6,9 +6,11 @@
  * selection mode, dialogs and folders share one history (brief 11.12).
  *
  * A tab that Back leaves (`leaveCommand` of its kind: a viewer) has the timeline's one leave entry
- * while it is the active tab. The entry is added only when the user makes such a tab the active one,
- * never at the start and never by Back itself: browsers may pass over entries a page added without a
- * user's action, and two locked viewers would hand Back to each other forever.
+ * while it is the active tab. The entry is added when the user makes such a tab the active one, never
+ * at the start: browsers may pass over entries a page added without a user's action. Back itself adds
+ * one only when it closed a tab and shows such a tab now, so that viewers opened from each other close one
+ * by one; it never does after a locked one, which stays open: two would hand Back to each other forever.
+ * A browser that passes over that entry does what it would do without it.
  */
 import { ROOTS_TEXT } from "@fdash-app/contracts";
 import { navigateIn } from "../commands/navigation.ts";
@@ -16,6 +18,7 @@ import type { NavigationHistory, NavigationHistoryEntry } from "../ports/navigat
 import { leaveCommand } from "../tab-kinds/tab-questions.ts";
 import {
   activeTab,
+  findTab,
   folderOf,
   sameLocation,
   type TabDefaults,
@@ -221,8 +224,11 @@ export class NavigationController implements BackEntries {
   /** Back used the leave entry. */
   #leave(): void {
     this.#leaves = false;
-    const command = leaveCommand(activeTab(this.#workspace.getState()));
-    if (command !== null) this.#replay(() => this.#runLeave(command));
+    const tab = activeTab(this.#workspace.getState());
+    const command = leaveCommand(tab);
+    if (command === null) return;
+    this.#replay(() => this.#runLeave(command));
+    if (findTab(this.#workspace.getState(), tab.id) === undefined) this.#holdLeave();
   }
 
   readonly #popped = (entry: NavigationHistoryEntry): void => {

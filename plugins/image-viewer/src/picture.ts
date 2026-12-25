@@ -52,7 +52,7 @@ export class Picture {
   readonly #access: FileAccess;
   readonly #elements: PictureElements;
   readonly #store: RenditionStore;
-  readonly #settings: SizeSettings;
+  readonly #settings: () => SizeSettings;
   /** Whether this picture is still the one shown. */
   readonly #current: () => boolean;
   /**
@@ -73,7 +73,8 @@ export class Picture {
     readonly page: FramePage;
     readonly elements: PictureElements;
     readonly store: RenditionStore;
-    readonly settings: SizeSettings;
+    /** The size settings as they are now. */
+    readonly settings: () => SizeSettings;
     readonly current: () => boolean;
     readonly relayout: (rebase?: number) => void;
   }) {
@@ -132,10 +133,10 @@ export class Picture {
   async #offer(stage: Size): Promise<FrameRendition | undefined> {
     const { path } = this.shown;
     const first = await this.#page
-      .rendition(path, fittedSize(this.#settings, stage, devicePixelRatio, undefined))
+      .rendition(path, fittedSize(this.#settings(), stage, devicePixelRatio, undefined))
       .catch(() => undefined);
     if (first?.pixelSize === undefined || !this.#current()) return first;
-    const wanted = fittedSize(this.#settings, stage, devicePixelRatio, first.pixelSize);
+    const wanted = fittedSize(this.#settings(), stage, devicePixelRatio, first.pixelSize);
     if (!askAgain(wanted, first)) return first;
     const again = await this.#page.rendition(path, wanted).catch(() => undefined);
     return again === undefined ? first : { ...first, ...again };
@@ -150,7 +151,7 @@ export class Picture {
     if (this.#drawn !== "rendition" || rendition === undefined || this.#upgrading) return;
     const source = this.#sourceKnown ? this.#natural : undefined;
     const stage = stageSize(this.#elements.stage);
-    const fittedEdge = fitted ? fittedSize(this.#settings, stage, devicePixelRatio, source) : undefined;
+    const fittedEdge = fitted ? fittedSize(this.#settings(), stage, devicePixelRatio, source) : undefined;
     const needed = neededEdge({ scale, fitted: fittedEdge, devicePixelRatio, source });
     const next = upgradeFor({ needed, rendition, actual });
     if (next === "keep") return;

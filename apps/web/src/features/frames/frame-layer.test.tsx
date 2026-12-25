@@ -18,6 +18,7 @@ afterEach(() => {
 });
 
 const TOKEN = "fake-frame-token-0123456789";
+const READY = { type: "ready", protocolVersion: 2 };
 
 function pageOf(tabId: string, shown = true, page = "text"): FramePage {
   return {
@@ -83,15 +84,16 @@ const frames = () => screen.getAllByTestId("viewer-page");
 
 describe("the frame layer", () => {
   it("draws the page of a shown tab with the theme in its URL and leaves the focus alone", () => {
-    const { desk, view } = setup();
+    const { desk, receive, view } = setup();
     render(view([pageOf("a")], ["a"]));
     const [frame] = frames();
+    act(() => receive[0]?.(READY));
     expect(frame?.getAttribute("title")).toBe("a");
     // The theme rides in the fragment, so the page is styled from its first paint (m6-plan item 17).
     expect(frame?.getAttribute("src")).toBe("/assets/text/index.html#--fd-fg=%23111&--fd-list-bg=%23fff");
     const active = () => frame?.ownerDocument.activeElement;
     expect(active()).not.toBe(frame);
-    act(() => desk.focusPage("a"));
+    act(() => desk.focusPage("a", null));
     expect(active()).toBe(frame);
   });
 
@@ -144,7 +146,7 @@ describe("the frame layer", () => {
     const { posted, receive, view } = setup();
     const onLeave = vi.fn();
     render(view([pageOf("a")], ["a"], onLeave));
-    act(() => receive[0]?.({ type: "ready", protocolVersion: 2 }));
+    act(() => receive[0]?.(READY));
     const [frame] = frames();
     if (frame !== undefined) fireEvent.focus(frame);
     expect(posted).toEqual(["init", "focus.enter"]);
@@ -153,12 +155,45 @@ describe("the frame layer", () => {
   });
 
   it("gives a page the focus once it is in sight when it was asked for before", () => {
-    const { desk, view } = setup();
-    desk.focusPage("b");
+    const { desk, receive, view } = setup();
+    desk.focusPage("b", null);
     const { rerender } = render(view([pageOf("a"), pageOf("b", false)], ["a"]));
     rerender(view([pageOf("a", false), pageOf("b")], ["b"]));
+    act(() => receive[1]?.(READY));
     const [, second] = frames();
     expect(second?.ownerDocument.activeElement).toBe(second);
+  });
+
+  // A page that is still loading hears no key: Escape pressed at once would be lost.
+  it("gives a page the focus only once it started, unless the user went on to something else", () => {
+    const { desk, receive, view } = setup();
+    const before = (
+      <>
+        <input aria-label="Before" />
+        {view([pageOf("a")], ["a"])}
+      </>
+    );
+    render(before);
+    const active = () => frames()[0]?.ownerDocument.activeElement;
+    const start = screen.getByLabelText("Before");
+    act(() => start.focus());
+    act(() => desk.focusPage("a", start));
+    expect(active()).toBe(start);
+    act(() => receive[0]?.(READY));
+    expect(active()).toBe(frames()[0]);
+    cleanup();
+
+    const again = setup();
+    render(
+      <>
+        <input aria-label="Elsewhere" />
+        {again.view([pageOf("a")], ["a"])}
+      </>,
+    );
+    act(() => again.desk.focusPage("a", null));
+    act(() => screen.getByLabelText("Elsewhere").focus());
+    act(() => again.receive[0]?.(READY));
+    expect(active()).toBe(screen.getByLabelText("Elsewhere"));
   });
 
   it("follows the name of the page without loading it again", () => {

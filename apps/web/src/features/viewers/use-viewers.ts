@@ -154,8 +154,8 @@ export function useViewers(deps: ViewerDeps) {
     choose,
     download: downloadAsked,
     dismissQuestion: useCallback(() => setQuestion(null), []),
-    /** The viewer with an id; `undefined` when its plugin is not there or not enabled. */
-    viewerOf: useCallback((id: string) => viewerById(plugins, id), [plugins]),
+    /** The viewer with an id, when it can be shown here (web-core `viewerById`). */
+    viewerOf: useCallback((id: string) => viewerById(plugins, id, input), [plugins, input]),
     /** The theme the pages follow; a change is sent to the open pages. */
     themeKey: settings?.theme ?? "system",
   };

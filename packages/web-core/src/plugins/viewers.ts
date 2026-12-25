@@ -64,11 +64,23 @@ function viewerOption(plugin: PluginDto, viewer: PluginViewerDto): ViewerOption 
   };
 }
 
-/** The viewer with an id; `undefined` when its plugin is not there or not enabled. */
-export function viewerById(plugins: readonly PluginDto[], id: string): ViewerOption | undefined {
+/** Whether a viewer's page can be used with this input. */
+function fitsInput(viewer: PluginViewerDto, input: InputMode): boolean {
+  return viewer.mobile || !needsTouchLayout(input);
+}
+
+/**
+ * The viewer with an id, for a tab that shows it; `undefined` when its plugin is not there or not
+ * enabled, or its page does not support this input (a workspace restored on a phone).
+ */
+export function viewerById(
+  plugins: readonly PluginDto[],
+  id: string,
+  input: InputMode,
+): ViewerOption | undefined {
   for (const plugin of plugins) {
     const viewer = plugin.status === "enabled" ? plugin.viewers?.find((each) => each.id === id) : undefined;
-    if (viewer !== undefined) return viewerOption(plugin, viewer);
+    if (viewer !== undefined) return fitsInput(viewer, input) ? viewerOption(plugin, viewer) : undefined;
   }
   return undefined;
 }
@@ -107,7 +119,7 @@ export function viewersFor(plugins: readonly PluginDto[], query: ViewerQuery): V
     .filter((plugin) => plugin.status === "enabled")
     .flatMap((plugin) =>
       (plugin.viewers ?? []).flatMap((viewer, order) => {
-        if (needsTouchLayout(query.input) && !viewer.mobile) return [];
+        if (!fitsInput(viewer, query.input)) return [];
         // Content of another type rules out an extension match: of a viewer that declares types
         // without it, and of any viewer when the content contradicts the name (a wrong extension).
         const otherType =

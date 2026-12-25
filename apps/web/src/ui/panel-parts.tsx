@@ -28,6 +28,7 @@ import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
 import { useInlineEditor } from "../features/files/inline-editor-context.tsx";
 import { createFormatters, type Formatters } from "../features/panel/format.ts";
+import { useListPlaces } from "../features/panel/list-places-context.tsx";
 import { useRowDecorations } from "../features/panel/row-decorations-context.tsx";
 import type { PanelView } from "../features/panel/use-panel-view.ts";
 import { useContentProbe } from "../features/plugins/use-content-probe.ts";
@@ -113,6 +114,7 @@ export function TabList(props: TabListProps) {
   }, [cells, withColumns, withProbedIcons, leadingOf, folder.selection]);
   const cursorIndex = cursorIndexOf(view.rows, folder.cursor);
   const editor = useInlineEditor()(props.tabId, view.rows);
+  const places = useListPlaces();
   const { viewportRef, onListElement } = props;
   const listRef = useCallback(
     (element: HTMLDivElement | null) => {
@@ -168,6 +170,7 @@ export function TabList(props: TabListProps) {
         extraColumns={extraColumns}
         onVisibleRange={onVisibleRange}
         editor={editor}
+        {...(places === null ? {} : { place: { id: props.tabId, content: textOf(folder.location), places } })}
       />
     </>
   );
