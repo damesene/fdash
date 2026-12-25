@@ -7,6 +7,10 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ## Unreleased
 
+### Added
+
+- The server starts its output with the name fdash in large letters and its version. It goes to the standard error; the log on the standard output stays JSON, one object per line.
+
 ## 0.10.0 - 2026-12-25
 
 ### Added

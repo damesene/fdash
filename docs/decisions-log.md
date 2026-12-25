@@ -1038,3 +1038,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: The debug builds of CI have only the lines in their debug information (`CARGO_PROFILE_DEV_DEBUG`). Reason: panics keep their places, and builds, links and caches get smaller.
 - 2026-12-25: `cargo-deny` runs in every CI run in a job of its own. Reason: an advisory appears without a change of the content, so no record may stand for it.
 - 2026-12-25: The two stages of the image that run cargo have a registry cache each. Reason: they run at the same time and cargo locks a file outside the folder, so one stopped with "File exists" when both unpacked the same crate.
+- 2026-12-26: The banner of the server at its start (name and version) goes to the standard error. Reason: the log on the standard output is JSON, one object per line (brief), and log collectors read it so; `docker logs` shows both.
