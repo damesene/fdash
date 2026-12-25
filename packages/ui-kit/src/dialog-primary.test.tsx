@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button.tsx";
 import { Dialog } from "./dialog.tsx";
-import { HELD_KEY_GAP_MS } from "./dialog-primary.ts";
+import { HELD_KEY_GAP_MS } from "./held-enter.ts";
 import { Sheet } from "./sheet.tsx";
+import { UiRoot } from "./ui-root.tsx";
 
 afterEach(cleanup);
 
@@ -88,26 +89,57 @@ describe.each([
     expect(onPrimary).not.toHaveBeenCalled();
   });
 
-  it("takes a press the system calls a repeat because a macro key never let go, but not a held key", () => {
-    const onPrimary = vi.fn();
-    render(<Confirm onPrimary={onPrimary} />);
-    const view = screen.getByRole("dialog", { name: "Delete" });
-    let time = new Event("now").timeStamp;
-    const repeatAfter = (gap: number) => {
+  describe("in the app", () => {
+    let time = 0;
+    /** A key-down `gap` ms after the last one, on `target`. */
+    const press = (target: Element, gap: number, repeat: boolean, key = "Enter") => {
       time += gap;
-      const event = new KeyboardEvent("keydown", {
-        key: "Enter",
-        repeat: true,
-        bubbles: true,
-        cancelable: true,
-      });
+      const event = new KeyboardEvent("keydown", { key, repeat, bubbles: true, cancelable: true });
       Object.defineProperty(event, "timeStamp", { value: time });
-      fireEvent(view, event);
-      return onPrimary.mock.calls.length;
+      fireEvent(target, event);
     };
-    // Held since before the dialog opened, then down for the system although the user pressed anew.
-    expect([500, 30, 30, HELD_KEY_GAP_MS].map(repeatAfter)).toEqual([0, 0, 0, 0]);
-    expect([HELD_KEY_GAP_MS + 1, 30, HELD_KEY_GAP_MS + 1].map(repeatAfter)).toEqual([1, 1, 2]);
+    const app = (dialog: ReactNode) => (
+      <UiRoot input="fine" theme="light">
+        <input aria-label="List" />
+        {dialog}
+      </UiRoot>
+    );
+
+    it("takes no Enter held since before the view was there, however late it opens", () => {
+      const onPrimary = vi.fn();
+      const { rerender } = render(app(null));
+      const list = screen.getByRole("textbox", { name: "List" });
+      press(list, 5000, false);
+      for (const gap of [HELD_KEY_GAP_MS, 30, 30]) press(list, gap, true);
+      rerender(app(<Confirm onPrimary={onPrimary} />));
+      const view = screen.getByRole("dialog", { name: "Delete" });
+      for (const gap of [30, 30, HELD_KEY_GAP_MS]) press(view, gap, true);
+      expect(onPrimary).not.toHaveBeenCalled();
+    });
+
+    it("takes the press of a macro key that never let go at once, although the system calls it a repeat", () => {
+      const onPrimary = vi.fn();
+      const { rerender } = render(app(null));
+      const list = screen.getByRole("textbox", { name: "List" });
+      press(list, 5000, false);
+      press(list, 5000, false, "F8");
+      rerender(app(<Confirm onPrimary={onPrimary} />));
+      const view = screen.getByRole("dialog", { name: "Delete" });
+      press(view, 50, true);
+      expect(onPrimary).toHaveBeenCalledTimes(1);
+      press(view, 30, true);
+      expect(onPrimary).toHaveBeenCalledTimes(1);
+      press(view, HELD_KEY_GAP_MS + 1, true);
+      expect(onPrimary).toHaveBeenCalledTimes(2);
+    });
+
+    it("stops listening when the app goes away", () => {
+      const { container, unmount } = render(app(null));
+      const removed = vi.spyOn(container.ownerDocument, "removeEventListener");
+      unmount();
+      expect(removed).toHaveBeenCalledWith("keydown", expect.any(Function), true);
+      removed.mockRestore();
+    });
   });
 
   it("that opened unasked starts on itself and leaves Enter to the button", async () => {

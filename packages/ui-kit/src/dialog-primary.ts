@@ -1,4 +1,5 @@
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import type { KeyboardEvent } from "react";
+import { useIsHeldEnter } from "./held-enter.ts";
 
 /**
  * Enter and the primary action of a modal view (owner decision 2026-12-21): the main button of the
@@ -33,9 +34,6 @@ function primaryAction(view: Element): HTMLButtonElement | null {
   );
 }
 
-/** Longer than any keyboard waits before it repeats a key that is held down (at most 1 s on Windows). */
-export const HELD_KEY_GAP_MS = 1100;
-
 /**
  * Where focus starts when the view marks no element (`data-autofocus`): on the primary action when
  * the body has no control of its own, so Enter confirms (focus would otherwise land on the first
@@ -50,27 +48,9 @@ export function startOnPrimary(view: Element): HTMLButtonElement | null {
   return primary === null || primary.disabled ? null : primary;
 }
 
-/**
- * Tells the repeats of a held Enter from new presses. `event.repeat` alone cannot: a macro key that sends a
- * key-down without a key-up leaves the key down for the system, which then calls every later press a repeat. A
- * held key goes on without a gap, from before the view opened or from the last press in it.
- */
-function useHeldEnter(): (event: KeyboardEvent<HTMLElement>) => boolean {
-  const last = useRef(Number.NEGATIVE_INFINITY);
-  useEffect(() => {
-    // The clock of the events it is compared with.
-    last.current = new Event("open").timeStamp;
-  }, []);
-  return (event) => {
-    const gap = event.timeStamp - last.current;
-    last.current = event.timeStamp;
-    return event.repeat && gap <= HELD_KEY_GAP_MS;
-  };
-}
-
 /** The key handler of a modal view: what Enter does in it. */
 export function useEnterRunsPrimary(unasked = false): (event: KeyboardEvent<HTMLElement>) => void {
-  const isHeld = useHeldEnter();
+  const isHeld = useIsHeldEnter();
   return (event) => {
     if (event.key === "Enter") enterRunsPrimary(event, isHeld(event), unasked);
   };

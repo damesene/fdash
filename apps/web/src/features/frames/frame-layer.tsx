@@ -126,14 +126,14 @@ function DrawnFrame({ frame, page, desk, rects, cover, dropOver, platform, theme
       desk.onHasUser(tabId, () => {
         const frame = element.current;
         // An open dialog or menu hides everything else, also from a page that took the focus by itself. While
-        // the user is in another window, the page keeps the focus of this one.
-        return (
-          frame?.ownerDocument.hasFocus() === true &&
-          frame.ownerDocument.activeElement === frame &&
-          frame.closest("[inert], [aria-hidden=true]") === null
-        );
+        // the user is in another window, the page keeps the focus of this one. A browser may leave the focus on
+        // the body when a page is tapped, so a focus that nothing has counts too, for a page in sight.
+        if (frame === null || !reachable || !frame.ownerDocument.hasFocus()) return false;
+        const { activeElement, body } = frame.ownerDocument;
+        const inPage = activeElement === frame || activeElement === null || activeElement === body;
+        return inPage && frame.closest("[inert], [aria-hidden=true]") === null;
       }),
-    [desk, tabId],
+    [desk, tabId, reachable],
   );
   const takeFiles = useRef(page.onFiles);
   takeFiles.current = page.onFiles;
