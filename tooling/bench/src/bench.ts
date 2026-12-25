@@ -71,10 +71,8 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
       process.stdout.write("worker-start\n");
       scenarios.push(await runWorkerStart(options.target, options.repeats));
     }
-    const { instance, build: version } = await launch(options.target, join(options.workDir, "config-main"), [
-      rootA,
-      rootB,
-    ]);
+    const configDir = join(options.workDir, "config-main");
+    const { instance, build: version } = await launch(options.target, configDir, [rootA, rootB]);
     build = version;
     const events = await EventStream.open(instance.origin);
     apiVersion = events.apiVersion;
@@ -85,7 +83,7 @@ export async function runBench(options: BenchOptions, repo: string): Promise<Ben
       roots,
       sizes: options.sizes,
       pattern,
-      compiledPlugins: options.target.kind === "start" ? options.target.compiledPlugins : undefined,
+      compiledPlugins: options.target.kind === "start" ? join(configDir, "cache", "plugins") : undefined,
       jobTimeoutMs: options.mode === "smoke" ? 60_000 : 900_000,
     };
     try {

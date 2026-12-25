@@ -2,7 +2,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { releaseExecutable } from "../../rust/build-release.mjs";
 import type { BenchRoot, TargetSpec } from "./core-target.ts";
-import { CORE_IDS, type CoreStart, comparedCore, WASM_CORE_IDS, type WasmPlugins } from "./cores.ts";
+import { CORE_IDS, type CoreStart, comparedCore, WASM_CORE_ID, type WasmPlugins } from "./cores.ts";
 import type { Runtime } from "./result-schema.ts";
 
 /** Sizes of the scenarios' data. */
@@ -101,7 +101,7 @@ export interface MatrixOptions {
   readonly port: number;
   readonly cores: readonly string[];
   readonly rounds: number;
-  /** Plugins as WebAssembly, for the cores that run them (`WASM_CORE_IDS`). */
+  /** Plugins as WebAssembly, for the core that runs them (`WASM_CORE_ID`). */
   readonly wasm: WasmPlugins;
 }
 
@@ -117,7 +117,7 @@ export const USAGE = `Usage:
   pnpm bench:core --url http://host:port --root a=/dir --root b=/dir [--pid N] ...
   pnpm bench:core --compare a.json b.json
   pnpm bench:core --matrix [--cores ${CORE_IDS.join(",")}] [--rounds N] [--smoke] ...
-                  [--javascript-plugins dir] [--wasm-plugins dir] [--wasm-host file] [--wasm-cache dir]   for ${WASM_CORE_IDS.join(", ")}`;
+                  [--javascript-plugins dir] [--wasm-plugins dir]   for ${WASM_CORE_ID}`;
 
 function integer(value: string | undefined, fallback: number, name: string): number {
   if (value === undefined) return fallback;
@@ -165,8 +165,6 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
       "rust-binary": { type: "string" },
       "javascript-plugins": { type: "string" },
       "wasm-plugins": { type: "string" },
-      "wasm-host": { type: "string" },
-      "wasm-cache": { type: "string" },
       url: { type: "string" },
       pid: { type: "string" },
       root: { type: "string", multiple: true },
@@ -181,15 +179,10 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
   }
   const smoke = values.smoke === true;
   const matrix = values.matrix === true;
-  const wasmOptions = [
-    values["wasm-plugins"],
-    values["javascript-plugins"],
-    values["wasm-host"],
-    values["wasm-cache"],
-  ];
+  const wasmOptions = [values["wasm-plugins"], values["javascript-plugins"]];
   const matrixOnly = [values.cores, values.rounds, ...wasmOptions];
   if (!matrix && matrixOnly.some((value) => value !== undefined))
-    throw new Error("--cores, --rounds, --javascript-plugins and --wasm-* belong to --matrix");
+    throw new Error("--cores, --rounds, --javascript-plugins and --wasm-plugins belong to --matrix");
   if (matrix && [values.command, values.url, values.label].some((value) => value !== undefined))
     throw new Error("--matrix chooses the cores with --cores, not with --command, --url or --label");
   // The rounds repeat every scenario too.
@@ -245,11 +238,11 @@ export function parseCommand(argv: readonly string[], repo: string): Command {
   const cores = values.cores?.split(",") ?? CORE_IDS;
   // As many rounds as cores: each runs once at every place in the order.
   const rounds = integer(values.rounds, smoke ? 1 : cores.length, "rounds");
-  const [plugins, javascript, host, cache] = wasmOptions.map((value) =>
+  const [plugins, javascript] = wasmOptions.map((value) =>
     value === undefined ? undefined : resolve(value),
   );
   return {
     kind: "matrix",
-    options: { run: options, port, cores, rounds, wasm: { plugins, javascript, host, cache } },
+    options: { run: options, port, cores, rounds, wasm: { plugins, javascript } },
   };
 }
