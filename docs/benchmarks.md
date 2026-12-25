@@ -244,7 +244,7 @@ One more core, `rust-wasm`, compares the same plugins in two forms (ADR-0042): i
 | `--javascript-plugins <dir>` | Plugin packages, a folder per id, for all other cores: the JavaScript form of the plugins that ship in Rust |
 | `--wasm-plugins <dir>`       | The same for `rust-wasm`, in place of the built-in ones: a plugin in Rust that does not ship yet            |
 
-The JavaScript forms are no longer in the repository: `tooling/rust-plugins/build-javascript.mjs` of commit 7cc0d049 builds
+The JavaScript forms are no longer in the repository: `tooling/rust-plugins/build-javascript.mjs` of commit c9be773c builds
 them into its `node_modules/.cache/fdash-plugins/javascript`.
 
 ```sh
