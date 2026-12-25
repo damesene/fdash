@@ -45,9 +45,10 @@ export class FrameHost {
   constructor(deps: FrameHostDeps) {
     this.#deps = deps;
     this.#context = deps.start;
-    this.#jobs = new FrameJobs((job) => {
-      if (!this.#closed) deps.post({ type: "job.changed", job });
-    });
+    this.#jobs = new FrameJobs(
+      (job) => deps.post({ type: "job.changed", job }),
+      (jobId) => deps.calls.findJob(jobId),
+    );
     this.#answers = new FrameAnswers(deps, this.#jobs);
   }
 
@@ -56,16 +57,22 @@ export class FrameHost {
     return this.#started;
   }
 
-  /** Whether the host stopped answering (a second `ready`). */
+  /** Whether the host stopped answering (a second `ready`, or `close`). */
   get closed(): boolean {
     return this.#closed;
+  }
+
+  /** The page is gone or is another one now: it hears nothing more. */
+  close(): void {
+    this.#closed = true;
+    this.#jobs.close();
   }
 
   /** A message from the frame's window; anything that is not a valid frame message is ignored. */
   receive(data: unknown): void {
     if (this.#closed) return;
     if (this.#started && this.#foreign(data)) {
-      this.#closed = true;
+      this.close();
       return;
     }
     const parsed = FrameToHostSchema.safeParse(data);
@@ -75,7 +82,7 @@ export class FrameHost {
     switch (message.type) {
       case "ready": {
         if (this.#started) {
-          this.#closed = true;
+          this.close();
           return;
         }
         this.#started = true;

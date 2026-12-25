@@ -55,6 +55,10 @@ function setup(
     saveState: answer("saveState", null),
     startTask: answer("startTask", { jobId: "job-1" }),
     cancelTask: answer("cancelTask", null),
+    findJob: async (jobId) => {
+      called.push(`findJob ${jobId}`);
+      return "gone";
+    },
     data: {
       get: answer("data.get", { value: 1 }),
       set: answer("data.set", null),
@@ -720,6 +724,19 @@ describe("FrameHost, tasks of the page's plugin (ADR-0045)", () => {
       { type: "job.changed", job: JOB },
     ]);
     expect(called).toEqual(["startTask"]);
+  });
+
+  it("says that a job nobody knows any more has failed, but not to a page that was closed", async () => {
+    for (const closed of [false, true]) {
+      const { host, posted, called, settle } = tasksPage();
+      host.jobsChanged([JOB]);
+      posted.length = 0;
+      host.jobsChanged([]);
+      if (closed) host.close();
+      await settle();
+      expect(called).toEqual(["findJob job-1"]);
+      expect(posted).toMatchObject(closed ? [] : [{ type: "job.changed", job: { status: "failed" } }]);
+    }
   });
 
   it("refuses an input that is not JSON or too deep, before the core is asked", async () => {

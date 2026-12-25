@@ -135,6 +135,37 @@ describe("frameCalls tasks (ADR-0045)", () => {
   });
 });
 
+describe("frameCalls findJob", () => {
+  it("tells a job the core does not have from a core that was not reached", async () => {
+    const answers = [
+      { ok: false, error: { kind: "api", code: "NOT_FOUND", message: "No such job" } },
+      { ok: false, error: { kind: "api", code: "INTERNAL_ERROR", message: "Broken" } },
+      { ok: false, error: { kind: "network", message: "Offline" } },
+      {
+        ok: true,
+        value: { id: "j1", status: "succeeded", progress: {}, task: { pluginId: "board", taskName: "scan" } },
+      },
+    ];
+    const getJob = vi.fn(async () => answers.shift());
+    const { findJob } = frameCalls({
+      client: { getJob } as unknown as CoreClient,
+      pluginId: "board",
+      file: () => undefined,
+      shell: { refusal: "Attach the tab back" },
+      showMessage: () => undefined,
+      showing: () => undefined,
+      saveState: () => undefined,
+    });
+    expect([await findJob("j1"), await findJob("j1"), await findJob("j1")]).toEqual([
+      "gone",
+      "unknown",
+      "unknown",
+    ]);
+    expect(await findJob("j1")).toMatchObject({ jobId: "j1", kind: "task", status: "succeeded" });
+    expect(getJob).toHaveBeenCalledWith({ params: { id: "j1" } });
+  });
+});
+
 describe("frameCalls data (ADR-0046)", () => {
   it("reach the store of the page's own plugin, also from a window of its own", async () => {
     const getPluginData = vi.fn(async () => ({ ok: true as const, value: { value: 1 } }));

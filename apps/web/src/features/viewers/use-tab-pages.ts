@@ -1,4 +1,4 @@
-import type { JobDto, PluginSettingsResponseDto, VfsPathDto } from "@fdash-app/contracts";
+import type { FrameJob, JobDto, PluginSettingsResponseDto, VfsPathDto } from "@fdash-app/contracts";
 import {
   allTabs,
   frameJobs,
@@ -11,7 +11,7 @@ import {
   type WorkspaceState,
 } from "@fdash-app/web-core";
 import { useQueries } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useCoreClient } from "../core-client-context.tsx";
 import type { FramePage } from "../frames/frame-layer.tsx";
@@ -45,7 +45,7 @@ export interface TabPagesDeps {
     readonly openFolder: (path: VfsPathDto) => boolean;
     readonly rowsOfTab: (tabId: string) => readonly Row[] | undefined;
     readonly startTask: StartPageTask;
-    /** Every job the core has told of. */
+    /** Every job the core has told of; a new array for every list that came. */
     readonly jobs: readonly JobDto[];
   } | null;
   readonly onNotice: PostMessage;
@@ -62,6 +62,17 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
   const latest = useRef(deps);
   latest.current = deps;
   const { store, workspace, viewers, keymap, shell } = deps;
+
+  const jobs = shell?.jobs;
+  /** Of each plugin, the same array until the next list: the page's host takes every new one for a list that came. */
+  const jobsOf = useMemo(() => {
+    const byPlugin = new Map<string, readonly FrameJob[]>();
+    return (pluginId: string): readonly FrameJob[] => {
+      const known = byPlugin.get(pluginId) ?? frameJobs(jobs ?? [], pluginId);
+      byPlugin.set(pluginId, known);
+      return known;
+    };
+  }, [jobs]);
 
   const open = allTabs(workspace).flatMap((tab) => {
     const page = tabPage(tab, {
@@ -110,7 +121,7 @@ export function useTabPages(deps: TabPagesDeps): readonly FramePage[] {
         readsFiles: page.readsFiles,
         renditions: page.renditions,
         settings: page.settings,
-        ...(page.tasks ? { jobs: frameJobs(shell?.jobs ?? [], page.pluginId) } : {}),
+        ...(page.tasks ? { jobs: jobsOf(page.pluginId) } : {}),
         calls: frameCalls({
           ...calls,
           client,

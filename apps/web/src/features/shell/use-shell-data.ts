@@ -20,7 +20,7 @@ export function useShellData(platform: Platform) {
   useReloadOnReturn(platform);
   const settingsQuery = useSettings();
   const settings: UserSettingsDto = settingsQuery.data?.settings ?? DEFAULT_SETTINGS;
-  const { jobs: knownJobs, loaded: jobsLoaded } = useJobs();
+  const { jobs, loaded: jobsLoaded, updatedAt } = useJobs();
   return {
     settingsQuery,
     settings,
@@ -29,9 +29,13 @@ export function useShellData(platform: Platform) {
     roots: useRoots().data ?? [],
     connected: useCoreEvents(),
     /** The jobs the user sees. */
-    jobs: useMemo(() => listedJobs(knownJobs), [knownJobs]),
-    /** With the tasks of plugins' pages that ended: their pages hear of them (ADR-0045). */
-    knownJobs,
+    jobs: useMemo(() => listedJobs(jobs), [jobs]),
+    /**
+     * With the tasks of plugins' pages that ended: their pages hear of them (ADR-0045). A new array for every list
+     * that came, also one that says the same: a page's job missing from it is asked for (`FrameJobs`).
+     */
+    // biome-ignore lint/correctness/useExhaustiveDependencies: `updatedAt` says that a list came
+    knownJobs: useMemo(() => [...jobs], [jobs, updatedAt]),
     jobsLoaded,
     jobActions: useJobActions(),
   };

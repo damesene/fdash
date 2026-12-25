@@ -77,6 +77,6 @@ function patch(jobs: readonly JobDto[], id: string, change: (job: JobDto) => Job
 }
 
 /** A job that ended, so listings may have changed (they are reloaded then). */
-export function isFinished(job: JobDto): boolean {
+export function isFinished(job: Pick<JobDto, "status">): boolean {
   return job.status === "succeeded" || job.status === "failed" || job.status === "cancelled";
 }
