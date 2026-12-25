@@ -48,7 +48,7 @@ brief disagree, the brief wins and this file must be fixed.
 | `docs/progress/`         | `STATUS.md`, `open-questions.md`, milestone plans (`m1-plan.md`) and reviews (`m1-review.md`). |
 | `docs/releasing.md`      | How to release the server line (`v*`) and the desktop line (`desktop-v*`), owner steps.        |
 | `docs/plugins.md`        | The plugin author's guide (SDK, manifest, capabilities, page builds).                          |
-| `THIRD-PARTY-NOTICES.md` | Where the licence texts of shipped third-party code are, and the LGPL source links.            |
+| `THIRD-PARTY-NOTICES.md` | Where the licence texts of shipped third-party code are.                                       |
 
 ## Architectural principles
 
@@ -197,8 +197,9 @@ Additional rules:
   prefixes their output with the step name and ends with a table of step times.
 - `pnpm check:rust`: the step `rust` of `pnpm check` alone: `cargo fmt --check`, clippy, `cargo test`; it
   answers at once while no Rust input changed since its last pass (docs/testing.md "Rust workspace").
-- `pnpm test:rust-plugins`: lints and tests the plugins in Rust as built components (needs the target
-  `wasm32-unknown-unknown` and clang 16 or newer; docs/testing.md). Not in `pnpm check`; CI runs it.
+- `pnpm test:rust-plugins`: lints and tests the plugins in Rust as built components (docs/testing.md). Not in
+  `pnpm check`; CI runs it. It and `pnpm build` need Rust with the target `wasm32-unknown-unknown` and clang 16
+  or newer (`node tooling/rust-plugins/build-plugins.mjs --fetch-clang` puts a pinned one into `node_modules/.cache`).
 - `pnpm test:unit`, `test:web`, `test:node`, `test:process`, `test:perf`: one test suite
   (`docs/testing.md` "Test suites"); CI runs them as parallel jobs. Name a test that starts a
   process `*.process.test.ts`.
