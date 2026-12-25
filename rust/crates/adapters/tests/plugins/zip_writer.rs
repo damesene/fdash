@@ -15,11 +15,16 @@ pub(crate) struct Entry {
     declared_size: Option<u32>,
 }
 
-/// A stored entry.
+/// A stored entry with a text.
 pub(crate) fn entry(name: &str, content: &str) -> Entry {
+    file(name, content.into())
+}
+
+/// A stored entry.
+pub(crate) fn file(name: &str, content: Vec<u8>) -> Entry {
     Entry {
         name: name.to_owned(),
-        content: content.into(),
+        content,
         ..Entry::default()
     }
 }
