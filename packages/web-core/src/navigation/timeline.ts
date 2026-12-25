@@ -26,11 +26,16 @@ export const LEAVE_ENTRY = "leave";
 interface BackEntryRecord {
   readonly id: string;
   readonly index: number;
+  /**
+   * Added without a click or key of the user. The browser's Back may then pass over the entry below it (Chrome
+   * does, so that no page traps its user) and land further down: only this entry counts as used.
+   */
+  readonly unasked?: true;
 }
 
 type QueuedChange =
   | { readonly kind: "navigate"; readonly navigation: FolderNavigation; readonly shown: TabLocation }
-  | { readonly kind: "pushBack"; readonly id: string }
+  | { readonly kind: "pushBack"; readonly id: string; readonly unasked?: true }
   | { readonly kind: "removeBack"; readonly id: string };
 
 export interface TimelineState {
@@ -56,7 +61,7 @@ export interface TimelineState {
 export type TimelineEffect =
   | { readonly kind: "push"; readonly address: string; readonly entry: HistoryEntry }
   | { readonly kind: "replace"; readonly address: string; readonly entry: HistoryEntry }
-  | { readonly kind: "go"; readonly delta: -1 | 1 }
+  | { readonly kind: "go"; readonly delta: number }
   /** A back entry was used: run its handler (end selection mode, close the dialog). */
   | { readonly kind: "runBack"; readonly id: string }
   /** Back over a folder change: return its tab to `from` (`replayActions`). */
@@ -133,13 +138,14 @@ export function recordNavigation(
 /**
  * Adds a back entry `id` on top: Back then uses it instead of changing folders. One that is there
  * already stays, and one the browser still shows from before a reload is taken over; neither adds
- * a second entry.
+ * a second entry. `unasked`: no click or key of the user is behind it ({@link BackEntryRecord}).
  */
-export function pushBackEntry(state: TimelineState, id: string): TimelineStep {
-  if (state.pending > 0) return queued(state, { kind: "pushBack", id });
+export function pushBackEntry(state: TimelineState, id: string, unasked = false): TimelineStep {
+  const mark = unasked ? { unasked: true as const } : {};
+  if (state.pending > 0) return queued(state, { kind: "pushBack", id, ...mark });
   if (state.backEntries.some((record) => record.id === id)) return { state, effects: [] };
   if (state.entry.backEntry === id) {
-    const backEntries = [...state.backEntries, { id, index: state.current }];
+    const backEntries = [...state.backEntries, { id, index: state.current, ...mark }];
     return { state: { ...state, backEntries }, effects: [] };
   }
   const index = state.current + 1;
@@ -156,7 +162,7 @@ export function pushBackEntry(state: TimelineState, id: string): TimelineStep {
       last: index,
       entry,
       navigations,
-      backEntries: [...state.backEntries, { id, index }],
+      backEntries: [...state.backEntries, { id, index, ...mark }],
     },
     effects: [{ kind: "push", address: state.address, entry }],
   };
@@ -185,7 +191,8 @@ export function removeBackEntry(state: TimelineState, id: string): TimelineStep 
  * The browser shows another entry (`popstate`). Going back uses the back entries passed (their
  * handlers run, newest first) and undoes the folder changes passed, newest first; going forward
  * redoes them, oldest first. An entry that is a back entry no longer wanted is skipped in the same
- * direction (or, as the newest entry, turned back from), so one press is one visible step.
+ * direction (or, as the newest entry, turned back from), so one press is one visible step. The same when
+ * the browser passed over entries below one the app added unasked.
  */
 export function popped(
   state: TimelineState,
@@ -199,6 +206,19 @@ export function popped(
   }
   const from = state.current;
   const to = entry.index;
+  const top = state.backEntries.at(-1);
+  if (top?.unasked === true && top.index === from && to < from - 1) {
+    // The entries passed over were not meant: only the back entry is used, and the browser goes back up.
+    const below = from - 1;
+    const backEntries = state.backEntries.slice(0, -1);
+    return {
+      state: { ...state, current: below, backEntries, pending: pending + 1 },
+      effects: [
+        { kind: "runBack", id: top.id },
+        { kind: "go", delta: below - to },
+      ],
+    };
+  }
   const navigations = new Map(state.navigations);
   if (entry.navigation !== undefined) navigations.set(to, entry.navigation);
   const effects: TimelineEffect[] = [];
@@ -251,7 +271,7 @@ function settle(state: TimelineState, effects: TimelineEffect[]): TimelineStep {
       change.kind === "navigate"
         ? recordNavigation(next, change.navigation, change.shown)
         : change.kind === "pushBack"
-          ? pushBackEntry(next, change.id)
+          ? pushBackEntry(next, change.id, change.unasked)
           : removeBackEntry(next, change.id);
     next = step.state;
     all.push(...step.effects);

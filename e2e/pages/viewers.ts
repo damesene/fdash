@@ -220,12 +220,19 @@ export class Viewers {
   }
 
   async expectSamePage(): Promise<void> {
-    expect(
-      await this.shownFrameElement
-        .contentFrame()
-        .getByRole("main")
-        .evaluate((element: MarkedElement) => element.ownerDocument.fdashMarked),
-    ).toBe(true);
+    expect(await this.#isMarked()).toBe(true);
+  }
+
+  /** The page on screen was loaded since `markPage`. */
+  async expectOtherPage(): Promise<void> {
+    expect(await this.#isMarked()).toBe(false);
+  }
+
+  #isMarked(): Promise<boolean> {
+    return this.shownFrameElement
+      .contentFrame()
+      .getByRole("main")
+      .evaluate((element: MarkedElement) => element.ownerDocument.fdashMarked === true);
   }
 
   /** The text viewer's status line (size, encoding) and its note (an encoding fallback). */

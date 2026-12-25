@@ -121,6 +121,11 @@ export class FrameDesk {
     };
   }
 
+  /** The page of a tab got the focus: the user is there now, so no other page takes it from them later. */
+  pageFocused(tabId: string): void {
+    if (this.#focusWanted?.tabId !== tabId) this.#focusWanted = null;
+  }
+
   /** `owner` lies over the pages in this way, or no longer (`null`). */
   cover(owner: object, cover: FrameCover | null): void {
     if (cover === null) this.#covers.delete(owner);

@@ -1,6 +1,6 @@
 import { fitScale } from "@fdash-app/plugin-sdk/web";
 import { describe, expect, it } from "vitest";
-import { FIT, percent, pinchZoom, scaleOf, stepZoom } from "./zoom.ts";
+import { FIT, percent, pinchZoom, savedZoom, scaleOf, stepZoom } from "./zoom.ts";
 
 describe("zoom", () => {
   it("fits a large image into the stage and never enlarges a small one", () => {
@@ -26,5 +26,12 @@ describe("zoom", () => {
     expect(pinchZoom(0.1, 0.1)).toEqual({ kind: "scale", scale: 0.05 });
     expect(percent(0.5)).toBe("50 %");
     expect(percent(2 / 3)).toBe("67 %");
+  });
+
+  it("reads a saved zoom back, and fits the image for anything else", () => {
+    expect(savedZoom({ zoom: 2 })).toEqual({ kind: "scale", scale: 2 });
+    for (const state of [undefined, null, 2, [], { zoom: "2" }, { zoom: 900 }]) {
+      expect(savedZoom(state)).toBe(FIT);
+    }
   });
 });

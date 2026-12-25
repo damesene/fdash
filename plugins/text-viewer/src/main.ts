@@ -8,6 +8,7 @@ import {
   viewerChrome,
 } from "@fdash-app/plugin-sdk/web";
 import { CHUNK_BYTES, TextDecoding } from "./text-decoding.ts";
+import { type PlaceReader, TextPlace } from "./text-place.ts";
 
 /**
  * The text viewer's page (brief 8.7): reads the file fdash opened it on through a capability URL,
@@ -44,14 +45,15 @@ function size(bytes: number): string {
   return `${sizeFormat.format(value)} ${units[unit] ?? "B"}`;
 }
 
-class FileReader {
+class FileReader implements PlaceReader {
   readonly #access: FileAccess;
   readonly #chrome: ViewerChrome;
   readonly #decoding = new TextDecoding();
   #next = 0;
   #total: number | undefined;
   #done = false;
-  #busy = false;
+  /** The part on its way: who asks meanwhile waits for the same one. */
+  #reading: Promise<void> | undefined;
   /** A read failed: nothing more is read until Retry. */
   #failed = false;
   /** What the status line says after the last part shown. */
@@ -66,10 +68,24 @@ class FileReader {
     return this.#done;
   }
 
-  /** Reads and shows the next part, unless one is on its way or the file ended. */
+  get failed(): boolean {
+    return this.#failed;
+  }
+
+  get stopped(): boolean {
+    return this.#done || this.#failed;
+  }
+
+  /** Reads and shows the next part, unless the file ended or a read failed. */
   async readMore(): Promise<void> {
-    if (this.#busy || this.#done || this.#failed) return;
-    this.#busy = true;
+    if (this.stopped) return;
+    this.#reading ??= this.#readPart().finally(() => {
+      this.#reading = undefined;
+    });
+    await this.#reading;
+  }
+
+  async #readPart(): Promise<void> {
     try {
       const response = await this.#fetchRange(this.#next);
       if (response.status === 416) {
@@ -88,8 +104,6 @@ class FileReader {
       this.#show(part, last);
     } catch (error) {
       this.#fail(error);
-    } finally {
-      this.#busy = false;
     }
   }
 
@@ -145,8 +159,10 @@ async function start(): Promise<void> {
   const opened = await openViewer(window, { region: scroller, chrome, noFile: "No file to show." });
   if (opened === undefined) return;
   const reader = new FileReader(fileAccess(opened.page, opened.file.path), chrome);
-  chrome.onRetry(() => void reader.retry());
+  const place = new TextPlace(scroller, text, opened.page);
+  chrome.onRetry(() => void reader.retry().then(() => place.restore(reader)));
   await reader.readMore();
+  await place.restore(reader);
   // The next part is read when the end of the text comes into view.
   const observer = new IntersectionObserver((entries) => {
     if (entries.some((entry) => entry.isIntersecting)) {

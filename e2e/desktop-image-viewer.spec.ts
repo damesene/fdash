@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures/test.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
 import { ImageViewerPage } from "./pages/image-viewer.ts";
 import { PluginsPage } from "./pages/plugins-page.ts";
+import { ViewerPlace } from "./pages/viewer-place.ts";
 
 /**
  * The built-in image viewer with a keyboard and a mouse (M5 L7): F3 shows an image fitted to the
@@ -197,4 +198,27 @@ test("an image shown already follows a change of the size setting", async ({ pag
   await viewer.expectDrawn("p1.png", 2048, 788);
   // The server keeps the setting for the tests after this one.
   await chooseSmallScreens(page, app, "Auto (match the screen)");
+});
+
+// The scale is of the photo's own size, which the page learns only while it loads it.
+test("an image has the same zoom after a reload; the next image starts fitted", async ({ page }) => {
+  writePhotoFiles();
+  const app = new FdashApp(page);
+  await app.open();
+  await app.left.goTo("/work/photos");
+  await app.left.cursorTo("p1.png");
+  await app.left.list.press("F3");
+  const viewer = new ImageViewerPage(page);
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+  await viewer.button("Actual size").click();
+  await viewer.button("Zoom in").click();
+  await expect(viewer.zoom).toHaveText("150 %");
+  await new ViewerPlace(page).whenKept(/"zoom":1\.5/);
+  await app.history.reload();
+  await expect(viewer.zoom).toHaveText("150 %");
+  expect(await viewer.drawnWidth("p1.png")).toBe(PHOTO_SIZE.width * 1.5);
+  await viewer.button("Next image").click();
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
+  await app.history.reload();
+  await expect(viewer.zoom).toHaveText(/^Fit · \d+ %$/);
 });

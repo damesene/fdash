@@ -8,7 +8,7 @@ const ignore = () => undefined;
 /** A tab next to the shown one: rendered for paging, but out of reach (inert) until shown. */
 export function FolderNeighbour({ tab, name, model }: NeighbourProps) {
   const folder = folderData(tab);
-  const view = usePanelView(folder, model.collator, model.narrowing(tab));
+  const view = usePanelView(folder, model.collator, model.narrowing(tab), { beside: true });
   if (folder === undefined) return null;
   return (
     <section aria-label={name} className={PAGE}>

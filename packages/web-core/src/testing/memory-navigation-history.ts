@@ -35,7 +35,7 @@ export class MemoryNavigationHistory implements NavigationHistory {
     this.#entries[this.#index] = { address, state };
   }
 
-  go(delta: -1 | 1): void {
+  go(delta: number): void {
     this.#moves.push(delta);
   }
 

@@ -300,6 +300,7 @@ never reused.
 | `columns`              | column values (SDK 0.5)                     |
 | `renditions`           | rendition handlers (thumbnails, previews)   |
 | `frame.settings`       | `page.settings()` in a page                 |
+| `frame.state`          | `page.saveState(state)` in a viewer         |
 
 ### Renditions
 
@@ -655,6 +656,20 @@ fitted to the frame, at a pixel ratio of at most 2 (`MAX_RENDITION_PIXEL_RATIO`)
 (`SMALL_STAGE_CSS_EDGE`). When it knows the source's pixel size, the rendition in `init` is sized
 by it, and it answers the page's first `rendition` call for the file whatever size that asks.
 
+A viewer that is loaded again can be where it was (SDK 0.6): list `frame.state` in `capabilities.uses`
+and call `page.saveState(state)` at every change of the user's place (its page, its zoom), with any JSON
+of at most 16 KiB (`VIEW_STATE_MAX_BYTES`), nested at most 32 levels deep. Any other value throws a
+`FrameCallError` (`VALIDATION_ERROR`). The SDK sends at most one state every 300 ms, the last one always,
+and what waits at once when the page is hidden or goes; `null` forgets the state. For a state that takes
+time to work out pass a function: it is called only for a state that is sent. `page.state` is what was
+saved last, `undefined` when there is nothing. fdash loads a viewer again after a reload of the app, and
+when more viewers are open than it keeps loaded in the background. The state belongs to the viewer and to
+the file it shows: after `page.showing` of another file fdash has none, so save the new file's place
+then. fdash keeps it on the device with the tab, does not look into it, and hands it to a later version of
+your plugin as well, so check its shape. Do not save file content or secrets in it. On an fdash without
+the capability `saveState` does nothing. Save a place that holds in a window of another size: the text
+viewer saves the number of characters above the first line in view, not pixels.
+
 A page never waits forever: a call fdash has not answered within 20 s
 (`FRAME_CALL_TIMEOUT_MS`) rejects with a `FrameCallError` (`IO_ERROR`), and fdash shows the
 viewer with Retry when the page has not connected within 15 s (its files did not load). The page's frame is named after the file and the viewer's `title`. When a
@@ -666,7 +681,8 @@ viewers do, rather than leaving "Loading…" on screen. Give your own reads a ti
 The calls (`FRAME_RPC`): `listDirectory`, `stat` and `file.url` (need `permissions.fs`),
 `invokeCommand` (the plugin's own commands), `openPath`, `showMessage`, `viewer.showing`
 (capability `frame.viewer.showing`; `page.showing` resolves `false` when fdash does not offer
-it) and `rendition.url` (capability `frame.renditions`, needs `permissions.fs`). File content never travels in messages: read it from `fileUrl`, which stays valid for
+it), `rendition.url` (capability `frame.renditions`, needs `permissions.fs`) and `state.save` (capability
+`frame.state`, viewers only). File content never travels in messages: read it from `fileUrl`, which stays valid for
 `expiresInSeconds` (at most an hour). fdash passes its theme as `--fd-*` CSS custom properties
 (`--fd-fg`, `--fd-list-bg`, `--fd-font-sans`, ...) at start and on every change; give each a
 fallback so the page also works alone. The keys fdash owns (Escape closes a viewer, F3
@@ -678,7 +694,8 @@ without `frame.settings` in `capabilities.uses`, and when fdash could not read t
 another window or on another device are not announced: the page has them with the next change made in
 its own window, or when it is loaded again. No capability tells whether fdash calls the listener; an older
 one never does. The SDK also refuses files dropped on the page, which the browser would open in place of
-fdash; a page that takes them calls `preventDefault()` on `dragover` and `drop` itself. Mark the viewer `"mobile": true` only when it works with
+fdash; a page that takes them calls `preventDefault()` on `dragover` and `drop` itself. The SDK then
+leaves the event alone, so the page also sets `dataTransfer.dropEffect` in `dragover`. Mark the viewer `"mobile": true` only when it works with
 touch. Several viewers can open one file: the user chooses the default per type, and "Open
 with…" lists the others.
 
@@ -841,6 +858,10 @@ is installed already.
   several SDK lines at once (`PLUGIN_SDK_VERSIONS`: 0.6.0, 0.5.0, 0.4.0, 0.3.0, 0.2.0, 0.1.0) and refuses a
   plugin whose range contains none of them, at install and at start. Build against the newest
   SDK whose features you need and keep the range as wide as your tests allow (`^0.6.0`).
+- **A WebAssembly component** works only with the interface version it was built for: its imports and exports
+  carry that version, and fdash links its own. A component built for 0.5 with a range such as `>=0.5.0`
+  passes the check of the range and fails at start. Build it again for each new minor version, and let the
+  range name only that one.
 - **Capabilities** cover the rest: a feature of a newer fdash is a capability you list in `uses`
   and check before using; a plugin that `requires` it is not started on an older fdash, with a
   clear reason, instead of failing on a call.

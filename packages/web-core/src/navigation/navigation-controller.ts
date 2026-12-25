@@ -10,7 +10,7 @@
  * at the start: browsers may pass over entries a page added without a user's action. Back itself adds
  * one only when it closed a tab and shows such a tab now, so that viewers opened from each other close one
  * by one; it never does after a locked one, which stays open: two would hand Back to each other forever.
- * A browser that passes over that entry does what it would do without it.
+ * For such an entry the browser may pass over the one below it too; the timeline then goes back up.
  */
 import { ROOTS_TEXT } from "@fdash-app/contracts";
 import { navigateIn } from "../commands/navigation.ts";
@@ -112,7 +112,7 @@ export class NavigationController implements BackEntries {
     const stopWorkspace = this.#workspace.subscribe(this.#changed);
     const stopHistory = this.#history.onPop(this.#popped);
     // After a reload the browser may still show the entry of the viewer that is open.
-    if (this.#state().entry.backEntry === LEAVE_ENTRY) this.#holdLeave();
+    if (this.#state().entry.backEntry === LEAVE_ENTRY) this.#holdLeave(true);
     this.#showActiveFolder();
     return () => {
       stopWorkspace();
@@ -203,15 +203,15 @@ export class NavigationController implements BackEntries {
       this.#moved = true;
       this.#step(recordNavigation(this.#state(), navigation, folderOf(activeTab(next))));
     }
-    if (activeTab(before).id !== activeTab(next).id) this.#holdLeave();
+    if (activeTab(before).id !== activeTab(next).id) this.#holdLeave(false);
     this.#showActiveFolder();
   };
 
-  /** Adds the leave entry for an active tab that Back leaves. */
-  #holdLeave(): void {
+  /** Adds the leave entry for an active tab that Back leaves; `unasked`: without a click or key of the user. */
+  #holdLeave(unasked: boolean): void {
     if (this.#leaves || leaveCommand(activeTab(this.#workspace.getState())) === null) return;
     this.#leaves = true;
-    this.#step(pushBackEntry(this.#state(), LEAVE_ENTRY));
+    this.#step(pushBackEntry(this.#state(), LEAVE_ENTRY, unasked));
   }
 
   /** Takes the leave entry away once the active tab is one Back does not leave. */
@@ -228,7 +228,7 @@ export class NavigationController implements BackEntries {
     const command = leaveCommand(tab);
     if (command === null) return;
     this.#replay(() => this.#runLeave(command));
-    if (findTab(this.#workspace.getState(), tab.id) === undefined) this.#holdLeave();
+    if (findTab(this.#workspace.getState(), tab.id) === undefined) this.#holdLeave(true);
   }
 
   readonly #popped = (entry: NavigationHistoryEntry): void => {

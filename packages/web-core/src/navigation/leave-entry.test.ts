@@ -164,6 +164,25 @@ describe("Back in a tab that Back leaves", () => {
     expect(app.left).toEqual(["q", "p"]);
   });
 
+  it("closes only the tab when the browser passes over the folder change below the entry Back added", () => {
+    const base = workspaceWith([page("p"), page("q")], "p");
+    const [left, right] = base.panels;
+    const app = start({ ...base, panels: [{ ...left, tabs: left.tabs.slice(1) }, right] });
+    app.activate("b");
+    app.dispatch({ type: "navigate", location: src });
+    app.activate("q");
+    app.press("back");
+    const { at } = app.entries();
+    // Two entries at once, as Chrome does for an entry added without a click or key.
+    app.history.go(-2);
+    app.history.settle();
+    expect(app.left).toEqual(["q", "p"]);
+    expect(app.folder(1)).toEqual(src);
+    expect(app.entries().at).toBe(at - 1);
+    app.press("back");
+    expect(app.folder(1)).toBeNull();
+  });
+
   it("lets a dialog over the tab close first", () => {
     const app = start(workspaceWith([page("p")]));
     app.activate("p");

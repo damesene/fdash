@@ -30,12 +30,14 @@ function fakeWindow() {
   const style: Record<string, string> = {};
   let onMessage: (event: FrameMessageEvent) => void = () => undefined;
   let onKey: (event: FrameKeyEvent) => void = () => undefined;
+  const onGone = new Map<string, () => void>();
   const onDrag = new Map<string, (event: FrameDragEvent) => void>();
   const view: FrameWindow = {
     parent,
     addEventListener: (type: string, listener: never) => {
       if (type === "message") onMessage = listener;
       else if (type === "keydown") onKey = listener;
+      else if (type === "pagehide" || type === "visibilitychange") onGone.set(type, listener);
       else onDrag.set(type, listener);
     },
     document: {
@@ -86,6 +88,7 @@ function fakeWindow() {
     onMessage: (event: FrameMessageEvent) => onMessage(event),
     key,
     drag,
+    gone: (type: "pagehide" | "visibilitychange") => onGone.get(type)?.(),
   };
 }
 
@@ -390,5 +393,63 @@ describe("connect", () => {
       { type: "rpc.call", token: TOKEN, id: 0, method: "stat", params: { path: PATH } },
       { type: "key", token: TOKEN, code: "Escape", ctrl: false, alt: false, shift: false, meta: false },
     ]);
+  });
+
+  describe("the view state (capability frame.state)", () => {
+    const STATE = { page: 3, zoom: { kind: "width" } };
+    const saved = (page: ReturnType<typeof fakeWindow>) =>
+      page.sent.flatMap((message) =>
+        message.type === "rpc.call" && message.method === "state.save" ? [message.params] : [],
+      );
+    const connected = async (init: object = {}, timers: Partial<FrameWindow> = {}) => {
+      const page = fakeWindow();
+      const connecting = connect({ ...page.view, ...timers });
+      page.fromParent({ ...INIT, capabilities: ["frame.viewer.showing", "frame.state"], ...init });
+      return { page, frame: await connecting };
+    };
+
+    it("gives the page what it saved, and saves nothing fdash has already", async () => {
+      const { page, frame } = await connected({ state: STATE });
+      expect(frame.state).toEqual(STATE);
+      frame.saveState(STATE);
+      expect(saved(page)).toEqual([]);
+      frame.saveState({ ...STATE, page: 4 });
+      expect(saved(page)).toEqual([{ path: PATH, state: { ...STATE, page: 4 } }]);
+    });
+
+    it("sends what waits when the page goes or is out of sight, not after another file is shown", async () => {
+      const timers = { setTimeout: () => 0, clearTimeout: () => undefined };
+      const { page, frame } = await connected({}, timers);
+      for (const state of [1, 2]) frame.saveState(state);
+      page.gone("visibilitychange");
+      frame.saveState(3);
+      page.gone("pagehide");
+      expect(saved(page)).toEqual([1, 2, 3].map((state) => ({ path: PATH, state })));
+      frame.saveState(4);
+      const next = { rootId: "media", segments: ["b.txt"] };
+      void frame.showing(next);
+      page.gone("pagehide");
+      expect(saved(page)).toHaveLength(3);
+      frame.saveState(5);
+      page.gone("pagehide");
+      expect(saved(page).at(-1)).toEqual({ path: next, state: 5 });
+    });
+
+    it("refuses a state that is too large or not JSON, before it leaves the page", async () => {
+      const { page, frame } = await connected();
+      expect(() => frame.saveState("x".repeat(16 * 1024))).toThrow(FrameCallError);
+      expect(() => frame.saveState(Number.NaN)).toThrow(FrameCallError);
+      const cycle: Record<string, never> = {};
+      cycle.self = cycle as never;
+      expect(() => frame.saveState(cycle)).toThrow(FrameCallError);
+      expect(() => frame.saveState(() => cycle)).toThrow(FrameCallError);
+      expect(saved(page)).toEqual([]);
+    });
+
+    it("does nothing on an fdash that does not keep states", async () => {
+      const { page, frame } = await connected({ capabilities: [] });
+      frame.saveState(1);
+      expect([frame.state, saved(page)]).toEqual([undefined, []]);
+    });
   });
 });

@@ -1,4 +1,5 @@
 import {
+  checkViewState,
   type ErrorBody,
   FRAME_CALL_CAPABILITIES,
   FRAME_PROTOCOL_VERSION,
@@ -10,7 +11,9 @@ import {
   parseFrameRpcParams,
   physicalCode,
   preloadedRenditionFits,
+  type ViewState,
 } from "@fdash-app/contracts";
+import { StateSaver } from "./state-saver.ts";
 
 type Init = Extract<HostToFrame, { type: "init" }>;
 /** The file a viewer shows: its path, display name and, when known, size and MIME type. */
@@ -56,6 +59,7 @@ export interface FrameWindow {
   readonly parent: unknown;
   addEventListener(type: "message", listener: (event: FrameMessageEvent) => void): void;
   addEventListener(type: "keydown", listener: (event: FrameKeyEvent) => void, capture: boolean): void;
+  addEventListener(type: "pagehide" | "visibilitychange", listener: () => void): void;
   addEventListener(type: "dragover" | "drop", listener: (event: FrameDragEvent) => void): void;
   readonly document: {
     readonly documentElement: { readonly style: { setProperty(name: string, value: string): void } };
@@ -140,6 +144,20 @@ export interface FramePage {
    * them at start; a change made while the page is open comes to {@link onContext}.
    */
   settings(): Promise<Result<"settings.get"> | undefined>;
+  /**
+   * What a page of this viewer saved for {@link file} before it was loaded again (after a reload of
+   * fdash, say): `undefined` when there is nothing. An older version of the plugin may have saved it, so
+   * check its shape.
+   */
+  readonly state: ViewState | undefined;
+  /**
+   * Saves where the user is in the file shown now (its page, its zoom), any JSON of at most
+   * `VIEW_STATE_MAX_BYTES` (16 KiB); `null` forgets it. Call it at every change: the SDK sends at most one
+   * every 300 ms and the last one always. Pass a function for a state that takes time to work out: the
+   * SDK asks it only for a state it sends, also when the page is hidden by then. Does nothing on an fdash that does not offer it (capability
+   * `frame.state`). Throws a {@link FrameCallError} for a state that is too large or not JSON.
+   */
+  saveState(state: ViewState | (() => ViewState)): void;
   /** Called when fdash shows another file in this page. */
   onFile(listener: (file: FrameFile) => void): void;
   /**
@@ -176,6 +194,9 @@ export function connect(view: FrameWindow): Promise<FramePage> {
   const fileListeners: ((file: FrameFile) => void)[] = [];
   const contextListeners: ((context: FrameContext) => void)[] = [];
   const focusListeners: (() => void)[] = [];
+  let saver: StateSaver | undefined;
+  /** The page shows another file from now on. */
+  let shows: ((path: FrameFile["path"]) => void) | undefined;
   let nextId = 0;
   let appKeys = new Set<string>();
   // The channel's token from `init` (frame protocol 2): every later message carries it, so fdash
@@ -212,6 +233,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
           return;
         }
         case "file.show":
+          shows?.(message.file.path);
           for (const listener of fileListeners) listener(message.file);
           return;
         case "focus.enter":
@@ -259,6 +281,10 @@ export function connect(view: FrameWindow): Promise<FramePage> {
       },
       true,
     );
+    // The page is out of sight or goes: what waits is sent now.
+    for (const type of ["pagehide", "visibilitychange"] as const) {
+      view.addEventListener(type, () => saver?.flush());
+    }
     for (const type of ["dragover", "drop"] as const) view.addEventListener(type, refuseFiles);
     post({ type: "ready", protocolVersion: FRAME_PROTOCOL_VERSION });
   });
@@ -280,9 +306,25 @@ export function connect(view: FrameWindow): Promise<FramePage> {
           reject(new FrameCallError({ code: "IO_ERROR", message: `fdash did not answer ${method} in time` }));
         }, FRAME_CALL_TIMEOUT_MS);
         pending.set(id, { method, resolve: resolveCall as (value: unknown) => void, reject, timer });
-        post({ type: "rpc.call", token: pageToken, id, method, params: params as never });
+        post({ type: "rpc.call", token: pageToken, id, method, params });
       });
     const capabilities = init.capabilities ?? [];
+    /** The file the page shows now: a state is of that one. */
+    let shownPath = init.file?.path;
+    const states = new StateSaver(
+      view,
+      (state) => {
+        if (shownPath === undefined) return;
+        // Refused only when fdash is gone or cannot keep it: nothing the page could do about it.
+        call("state.save", { path: shownPath, state }).catch(() => undefined);
+      },
+      init.state,
+    );
+    shows = (path) => {
+      states.reset();
+      shownPath = path;
+    };
+    saver = states;
     // The content URL fdash sent with `init`, for the first `fileUrl` of the opened file (item 17).
     let preloaded =
       init.fileUrl === undefined || init.file === undefined
@@ -313,6 +355,7 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         return call("file.url", { path });
       },
       showing: async (path) => {
+        shows?.(path);
         if (!capabilities.includes(FRAME_CALL_CAPABILITIES["viewer.showing"])) return false;
         await call("viewer.showing", { path });
         return true;
@@ -331,12 +374,25 @@ export function connect(view: FrameWindow): Promise<FramePage> {
         if (!capabilities.includes(FRAME_CALL_CAPABILITIES["settings.get"])) return undefined;
         return call("settings.get", {});
       },
+      state: init.state,
+      saveState: (state) => {
+        const checked = typeof state === "function" ? () => usableState(state()) : usableState(state);
+        if (!capabilities.includes(FRAME_CALL_CAPABILITIES["state.save"])) return;
+        states.save(typeof checked === "function" ? checked : () => checked);
+      },
       onFile: (listener) => fileListeners.push(listener),
       onContext: (listener) => contextListeners.push(listener),
       onFocus: (listener) => focusListeners.push(listener),
       giveBackFocus: () => post({ type: "focus.leave", token: pageToken }),
     };
   }
+}
+
+/** The state as fdash takes it. */
+function usableState(state: ViewState): ViewState {
+  const checked = checkViewState(state);
+  if (!checked.ok) throw new FrameCallError({ code: "VALIDATION_ERROR", message: checked.problem });
+  return checked.state;
 }
 
 /** Files over a page that does nothing with them: the browser would leave fdash and open them. */

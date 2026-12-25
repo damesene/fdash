@@ -1,4 +1,4 @@
-import type { ErrorBody, VfsPathDto } from "@fdash-app/contracts";
+import type { ErrorBody, VfsPathDto, ViewState } from "@fdash-app/contracts";
 
 /** A frame call's answer: its result (validated against `FRAME_RPC` before it is sent) or an error. */
 export type FrameCallResult =
@@ -22,4 +22,6 @@ export interface FrameCalls {
   rendition(path: VfsPathDto, edge: number, facts?: boolean): Promise<FrameCallResult>;
   /** The page's plugin's settings for the user, secrets left out (`settings.get`). */
   settings(): Promise<FrameCallResult>;
+  /** Keeps where the user is in `path`, the file a viewer shows (the state was checked before this is reached). */
+  saveState(path: VfsPathDto, state: ViewState): Promise<FrameCallResult>;
 }

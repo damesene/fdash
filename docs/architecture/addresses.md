@@ -23,8 +23,10 @@ folder changes of all tabs.
   that, for whichever such tab is active: set when the user activates one, taken away when another tab is shown. After a reload the
   entry the browser still holds is taken over. A start sets none, and a Back press only when it closed
   a viewer and shows another one now, so they close one by one. Back on a locked viewer
-  uses it up until the user activates a viewer again (`leave-entry.test.ts`). Not checked by hand: a
-  browser may pass over an entry set without a click or key since; Back then does what it did without it.
+  uses it up until the user activates a viewer again (`leave-entry.test.ts`). An entry
+  set by Back itself has no click or key behind it, and a browser may then pass over the entry below it as well
+  (Chrome's rule against pages that trap Back). `popped` uses only the back entry then and goes up again
+  (`BackEntryRecord.unasked`), so no folder change is undone with it. Not checked by hand.
 - `web-core/navigation/replay.ts`: `folderChanges` (a tab present before and after with another
   folder; switching, opening, closing and swapping change none) and `replayActions` (activate the
   tab, then its own `back`/`forward` when that holds the folder, else `navigate`; a closed tab or

@@ -22,7 +22,7 @@ export interface NavigationHistory {
   /** Changes the current entry's address and state; the query and fragment stay as they are. */
   replace(address: string, state: unknown): void;
   /** Moves `delta` entries back (-1) or forward (1); the move is reported to `onPop` later. */
-  go(delta: -1 | 1): void;
+  go(delta: number): void;
   /** Calls `listener` whenever another entry is shown (the user's Back or Forward, or `go`). */
   onPop(listener: (entry: NavigationHistoryEntry) => void): () => void;
 }

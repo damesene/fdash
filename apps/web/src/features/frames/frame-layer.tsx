@@ -129,6 +129,7 @@ function DrawnFrame({ frame, page, desk, rects, cover, platform, themeKey }: Dra
       {...(cover === "pointer" || cover === "all" ? { shield: cover } : {})}
       onTabOut={() => desk.leaveFocus(tabId)}
       onFocus={() => {
+        desk.pageFocused(tabId);
         page.onFocus();
         focusEntered();
       }}

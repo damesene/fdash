@@ -4,6 +4,7 @@ import { DirectoryListingSchema, EntrySchema } from "../entries.ts";
 import { PixelSizeSchema, PlaceholderSchema } from "../http/rendition-routes.ts";
 import { KeyChordSchema } from "./manifest.ts";
 import { FormValuesSchema } from "./plugin-settings-dto.ts";
+import { ViewStateSchema } from "./view-state.ts";
 
 /**
  * DRAFT for M5: messages between fdash and a plugin page shown in a sandboxed iframe (viewer, side
@@ -132,6 +133,14 @@ export const FRAME_RPC = {
    * by `context.changed`.
    */
   "settings.get": { params: z.strictObject({}), result: FormValuesSchema },
+  /**
+   * A viewer saves where the user is in `path`, the file it shows (capability `frame.state`, ADR-0038), at most
+   * `VIEW_STATE_MAX_BYTES` (`VALIDATION_ERROR` beyond that; `checkViewState` is the check of `state`, as a
+   * schema of any JSON calls itself at every level); `null` forgets it. The page gets it as
+   * `init.state` when it is loaded again. It belongs to its file: fdash drops it when
+   * the viewer shows another one (`viewer.showing`), and takes none for a file it does not show.
+   */
+  "state.save": { params: z.strictObject({ path: VfsPathSchema, state: z.unknown() }), result: z.null() },
 } as const;
 
 export type FrameRpcMethod = keyof typeof FRAME_RPC;
@@ -146,6 +155,7 @@ export const FRAME_CALL_CAPABILITIES = {
   "viewer.showing": "frame.viewer.showing",
   "rendition.url": "frame.renditions",
   "settings.get": "frame.settings",
+  "state.save": "frame.state",
 } as const satisfies Partial<Record<FrameRpcMethod, string>>;
 
 export const HostToFrameSchema = z.discriminatedUnion("type", [
@@ -161,6 +171,8 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     /** Shortcuts owned by fdash (Escape, F3, tab switching); the SDK forwards them as `key`. */
     appKeys: z.array(KeyChordSchema),
     file: FrameFileSchema.optional(),
+    /** What a page of this viewer saved for `file` with `state.save` before it was loaded again. */
+    state: ViewStateSchema.optional(),
     /**
      * A capability URL of `file`, as `file.url` answers it, when fdash had it by `ready` (m6-plan
      * item 17): fdash asks for it while the frame loads, so a viewer fetches at once. Absent when
@@ -216,8 +228,8 @@ export const FrameToHostSchema = z.discriminatedUnion("type", [
     token: FrameTokenSchema,
     id: z.int().nonnegative(),
     method: z.enum(FRAME_RPC_METHODS),
-    /** Validated against `FRAME_RPC[method].params`. */
-    params: z.json(),
+    /** Validated against `FRAME_RPC[method].params`, and there alone: any page may send anything. */
+    params: z.unknown(),
   }),
   /** An app-owned shortcut pressed inside the iframe (physical key code plus modifiers). */
   z.object({

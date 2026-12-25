@@ -120,8 +120,21 @@ function chunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([length, body, crc]);
 }
 
-/** A PDF with one line of Helvetica text per page (A5 pages), with a correct cross-reference table. */
-function pdf(pages: readonly string[]): Buffer {
+/** A PDF of ten pages that differ in height, the first the lowest, in `/work/mixed`. */
+export function writeMixedPdf(): void {
+  const folder = join(WORK_ROOT, "mixed");
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
+  const heights = [200, 595, 900, 595, 1200, 595, 900, 595, 700, 300];
+  const pages = heights.map((height) => `A page ${String(height)} high`);
+  writeFileSync(join(folder, "mixed.pdf"), pdf(pages, heights));
+}
+
+/**
+ * A PDF with one line of Helvetica text per page (A5 pages, or of the given heights), with a correct
+ * cross-reference table.
+ */
+function pdf(pages: readonly string[], heights: readonly number[] = []): Buffer {
   const objects: string[] = [];
   const pageIds = pages.map((_, index) => 4 + index * 2);
   objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
@@ -129,9 +142,10 @@ function pdf(pages: readonly string[]): Buffer {
   objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
   pages.forEach((text, index) => {
     const id = pageIds[index] ?? 0;
-    const stream = `BT /F1 18 Tf 40 500 Td (${text}) Tj ET`;
+    const height = heights[index] ?? 595;
+    const stream = `BT /F1 18 Tf 40 ${String(height - 95)} Td (${text}) Tj ET`;
     objects[id] =
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 595] /Resources << /Font << /F1 3 0 R >> >> /Contents ${String(id + 1)} 0 R >>`;
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 ${String(height)}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${String(id + 1)} 0 R >>`;
     objects[id + 1] = `<< /Length ${String(stream.length)} >>\nstream\n${stream}\nendstream`;
   });
   let out = "%PDF-1.4\n";

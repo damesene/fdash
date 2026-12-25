@@ -38,7 +38,9 @@ test("a viewer has a tab, no action bar, and its page is there again after a vis
   await app.viewers.expectSamePage();
 });
 
-test("the list is where it was scrolled to when Back closes a viewer", async ({ page }) => {
+test("the list is where it was scrolled to and is not loaded again when Back closes a viewer", async ({
+  page,
+}) => {
   mkdirSync(join(WORK_ROOT, "long"));
   for (let index = 100; index < 300; index += 1) writeFileSync(join(WORK_ROOT, "long", `${index}.txt`), "");
   const app = new FdashApp(page);
@@ -49,12 +51,15 @@ test("the list is where it was scrolled to when Back closes a viewer", async ({ 
   const before = await app.single.listScrollTop();
   expect(before).toBeGreaterThan(0);
   const { name } = await app.single.shownRow(3);
+  const listings = await app.traffic.countRequests("/fs/list");
   await app.single.tapRow(name);
   await app.viewers.expectOpen(name, TEXT_VIEWER);
   await page.goBack();
   await app.viewers.expectClosed(name);
   await app.single.expectFolder("long");
   expect(await app.single.listScrollTop()).toBe(before);
+  // The list stays loaded beside the viewer, so neither opening nor closing it reads the folder again.
+  expect(listings.count()).toBe(0);
 });
 
 test("the places drawer lies over a viewer's page", async ({ page }) => {

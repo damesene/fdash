@@ -4,6 +4,8 @@ import { COMPUTER } from "./fixtures/run-folders.ts";
 import { expect, test } from "./fixtures/test.ts";
 import { WORK_ROOT, writeViewerFiles } from "./fixtures/work-root.ts";
 import { FdashApp } from "./pages/fdash-app.ts";
+import { ViewerFileDrag } from "./pages/viewer-file-drag.ts";
+import { ViewerPlace } from "./pages/viewer-place.ts";
 
 /**
  * Viewers as tabs of the dual layout (ADR-0038): a viewer opens behind the tab it came from, Escape
@@ -70,6 +72,7 @@ test("the list is where it was scrolled to after a viewer and after another tab"
 
   await app.tabMoves.newTabButton(app.left.tabStrip).click();
   await app.left.goTo("/work");
+  await app.left.expectFolder("work");
   await app.left.tab("long").click();
   await app.left.expectCursor(middle);
   expect(await app.left.rowBox(middle)).toEqual(before);
@@ -81,10 +84,13 @@ test("a file dropped from the computer on a viewer opens nothing", async ({ page
   await view(app, HELLO, TEXT_VIEWER);
   await expect(app.viewers.textOf(HELLO)).toContainText("Hello from fdash");
   await app.viewers.markPage();
+  const files = new ViewerFileDrag(page);
+  await files.watch();
   const address = page.url();
   mkdirSync(COMPUTER, { recursive: true });
   writeFileSync(join(COMPUTER, "dropped.txt"), "from the computer");
   await app.left.dropFromDisk(app.viewers.frameElement(HELLO, TEXT_VIEWER), [join(COMPUTER, "dropped.txt")]);
+  await files.expectRefused();
   await app.viewers.expectOpen(HELLO, TEXT_VIEWER);
   await app.viewers.expectSamePage();
   expect(page.url()).toBe(address);
@@ -134,6 +140,55 @@ test("a reload shows the viewer again with the focus in its page, and Back close
   await app.viewers.expectClosed(HELLO);
   await app.left.expectFolder("texts");
   await app.left.expectCursor(HELLO);
+});
+
+/** Far enough into `large.txt` that its second part has to be read first. */
+const FAR = /"offset":5\d{5}\b/;
+
+test("a key pressed in the text before it is where it was keeps the reader where they are", async ({
+  page,
+}) => {
+  const app = new FdashApp(page);
+  const place = new ViewerPlace(page);
+  await openTexts(app);
+  await view(app, "large.txt", TEXT_VIEWER);
+  await app.viewers.scrollUntilShown("large.txt", "Line 20000 of the large file");
+  await place.whenKept(FAR);
+  const reads = await app.traffic.holdRequests("/fs/cap");
+  await app.history.reload();
+  await reads.expectHeld();
+  await app.viewers.pressInPage("large.txt", TEXT_VIEWER, "Home");
+  await reads.release();
+  await expect(app.viewers.statusOf("large.txt")).toHaveText(/^256 KiB of/);
+  await place.expectAt(0);
+});
+
+test("the text viewer is where it was after a reload, and after its page was dropped", async ({ page }) => {
+  const app = new FdashApp(page);
+  const place = new ViewerPlace(page);
+  await openTexts(app);
+  const others = ["1.txt", "2.txt", "3.txt", "4.txt", "5.txt"];
+  for (const name of others) writeFileSync(join(WORK_ROOT, "texts", name), name);
+  await view(app, "large.txt", TEXT_VIEWER);
+  await app.viewers.scrollUntilShown("large.txt", "Line 20000 of the large file");
+  const left = await place.whenKept(FAR);
+  await app.history.reload();
+  await app.viewers.expectOpen("large.txt", TEXT_VIEWER);
+  await place.expectAt(left);
+
+  // More pages than stay loaded behind the one on screen: the first is dropped.
+  await app.viewers.markPage();
+  let shown = "large.txt";
+  for (const file of others) {
+    await app.viewers.pressInPage(shown, TEXT_VIEWER, "F3");
+    await app.left.expectFocused();
+    await view(app, file, TEXT_VIEWER);
+    shown = file;
+  }
+  await app.left.tab("large.txt").click();
+  await app.viewers.expectOpen("large.txt", TEXT_VIEWER);
+  await app.viewers.expectOtherPage();
+  await place.expectAt(left);
 });
 
 test("Back leaves a locked viewer open", async ({ page }) => {
