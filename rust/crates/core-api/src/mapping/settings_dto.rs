@@ -6,8 +6,9 @@ use fdash_application::{
     SortKey, Theme, UserSettings, UserSettingsPatch, ViewMode,
 };
 use fdash_contracts as dto;
-use fdash_domain::DomainError;
-use fdash_json::Record;
+use fdash_contracts::Contract as _;
+use fdash_domain::{DomainError, DomainErrorCode};
+use fdash_json::{Json, Record};
 
 use super::values::map_values;
 use crate::wire::{conflict_policy_from_dto, conflict_policy_to_dto, from_path_dto, to_path_dto};
@@ -39,10 +40,10 @@ setting!(sort_dir_to_dto, sort_dir_from_dto:
 /// Personal settings as `GET` and `PATCH /me/settings` answer them (brief 13).
 pub(crate) fn to_settings_response(
     settings: Revisioned<UserSettings>,
-) -> dto::UserSettingsResponse {
+) -> Result<dto::UserSettingsResponse, DomainError> {
     let Revisioned { revision, value } = settings;
     let viewers = value.default_viewers.iter();
-    dto::UserSettingsResponse {
+    Ok(dto::UserSettingsResponse {
         revision,
         settings: dto::UserSettingsDto {
             theme: theme_to_dto(value.theme),
@@ -67,14 +68,43 @@ pub(crate) fn to_settings_response(
                     Some((extension.clone(), viewer.as_str()?.to_owned()))
                 })
                 .collect(),
+            ..defaults()?
         },
-    }
+        sets: dto::UserSettingsResponseSets {
+            phone: dto::UserSettingsSetDto::parse(Json::Object(Record::default()))
+                .map_err(|_| not_stored())?,
+        },
+    })
+}
+
+fn defaults() -> Result<dto::UserSettingsDto, DomainError> {
+    let defaults = Json::parse(dto::USER_SETTINGS_DEFAULTS).map_err(|_| not_stored())?;
+    dto::UserSettingsDto::parse(defaults).map_err(|_| not_stored())
+}
+
+/// Sets and the settings of API 6.3.0 are answered and not stored yet (ADR-0053).
+pub(crate) fn not_stored() -> DomainError {
+    DomainError::new(
+        DomainErrorCode::Unsupported,
+        "This setting is not stored yet",
+    )
 }
 
 /// The settings a `PATCH /me/settings` body changes; `homeFolder: null` removes the home folder.
 pub(crate) fn to_settings_patch(
     body: dto::UserSettingsPatch,
 ) -> Result<UserSettingsPatch, DomainError> {
+    let is_new = body.layout.is_some()
+        || body.input.is_some()
+        || body.density.is_some()
+        || body.mouse_selection.is_some()
+        || body.right_button.is_some()
+        || body.new_tab_start.is_some()
+        || body.touch_drop.is_some()
+        || body.modules.is_some();
+    if is_new {
+        return Err(not_stored());
+    }
     let home_folder = match &body.home_folder {
         None => HomeFolderChange::Keep,
         Some(None) => HomeFolderChange::Remove,
@@ -87,24 +117,66 @@ pub(crate) fn to_settings_patch(
             .collect()
     };
     Ok(UserSettingsPatch {
-        theme: body.theme.map(theme_from_dto),
-        date_format: body.date_format.map(date_format_from_dto),
-        size_format: body.size_format.map(size_format_from_dto),
-        keymap: body.keymap,
-        default_conflict_policy: body.default_conflict_policy.map(conflict_policy_from_dto),
-        new_tab_location: body.new_tab_location.map(new_tab_from_dto),
-        default_view_mode: body.default_view_mode.map(view_mode_from_dto),
-        default_sort: body.default_sort.map(|sort| Sort {
-            key: sort_key_from_dto(sort.key),
-            dir: sort_dir_from_dto(sort.dir),
-        }),
-        show_hidden: body.show_hidden,
+        theme: body
+            .theme
+            .map(|value| value.ok_or_else(not_stored))
+            .transpose()?
+            .map(theme_from_dto),
+        date_format: body
+            .date_format
+            .map(|value| value.ok_or_else(not_stored))
+            .transpose()?
+            .map(date_format_from_dto),
+        size_format: body
+            .size_format
+            .map(|value| value.ok_or_else(not_stored))
+            .transpose()?
+            .map(size_format_from_dto),
+        keymap: body
+            .keymap
+            .map(|value| value.ok_or_else(not_stored))
+            .transpose()?,
+        default_conflict_policy: body
+            .default_conflict_policy
+            .map(|value| value.ok_or_else(not_stored))
+            .transpose()?
+            .map(conflict_policy_from_dto),
+        new_tab_location: body
+            .new_tab_location
+            .map(|value| value.ok_or_else(not_stored))
+            .transpose()?
+            .map(new_tab_from_dto),
+        default_view_mode: body
+            .default_view_mode
+            .map(|value| value.ok_or_else(not_stored))
+            .transpose()?
+            .map(view_mode_from_dto),
+        default_sort: body
+            .default_sort
+            .map(|value| value.ok_or_else(not_stored))
+            .transpose()?
+            .map(|sort| Sort {
+                key: sort_key_from_dto(sort.key),
+                dir: sort_dir_from_dto(sort.dir),
+            }),
+        show_hidden: body
+            .show_hidden
+            .map(|value| value.ok_or_else(not_stored))
+            .transpose()?,
         home_folder,
-        action_bar: body.action_bar.map(|order| ActionBarOrder {
-            browsing: order.browsing,
-            selection: order.selection,
-        }),
-        default_viewers: body.default_viewers.map(viewers),
+        action_bar: body
+            .action_bar
+            .map(|value| value.ok_or_else(not_stored))
+            .transpose()?
+            .map(|order| ActionBarOrder {
+                browsing: order.browsing,
+                selection: order.selection,
+            }),
+        default_viewers: body
+            .default_viewers
+            .map(|value| value.ok_or_else(not_stored))
+            .transpose()?
+            .map(viewers),
     })
 }
 

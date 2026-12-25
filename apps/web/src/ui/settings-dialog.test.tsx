@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { UserSettingsDto } from "@fdash-app/contracts";
+import { USER_SETTINGS_DEFAULTS, type UserSettingsDto } from "@fdash-app/contracts";
 import { DEFAULT_DEVICE_SETTINGS } from "@fdash-app/web-core";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,19 +10,7 @@ import { SettingsDialog } from "./settings-dialog.tsx";
 
 afterEach(cleanup);
 
-const settings: UserSettingsDto = {
-  theme: "system",
-  dateFormat: "locale",
-  sizeFormat: "binary",
-  keymap: {},
-  defaultConflictPolicy: "ask",
-  newTabLocation: "current",
-  defaultViewMode: "details",
-  defaultSort: { key: "name", dir: "asc" },
-  showHidden: false,
-  actionBar: { browsing: [], selection: [] },
-  defaultViewers: {},
-};
+const settings: UserSettingsDto = { ...USER_SETTINGS_DEFAULTS, newTabLocation: "current" };
 
 describe("SettingsDialog, this device (M4)", () => {
   it("saves the device's layout, input and swipe settings without a settings patch", () => {

@@ -4,5 +4,5 @@
  * `experimental` until fdash v1 (D3): until then a minor version may change calls. Capabilities
  * (`PLUGIN_CAPABILITIES`), checked at the handshake, are for what a host lacks or switches off although its API has it.
  */
-export const PLUGIN_API_VERSION = "0.6.0";
+export const PLUGIN_API_VERSION = "0.6.1";
 export const PLUGIN_API_STABILITY = "experimental";

@@ -3,7 +3,7 @@
 A plugin adds commands, file types, viewers, archive formats and long-running tasks to fdash
 without changing fdash. It is a folder with a `manifest.json`, optional server code (one ES module
 built with `@fdash-app/plugin-sdk`, or a WebAssembly component) and optional HTML pages. This guide goes from an empty folder to an
-installed plugin and then describes every part. It matches plugin API 0.6.0.
+installed plugin and then describes every part. It matches plugin API 0.6.1.
 
 Plugins run in their own processes and never change files themselves: they return plans that fdash
 previews, checks and runs. Process isolation is not a security sandbox, so fdash installs only
@@ -37,7 +37,7 @@ plugins its owner trusts (brief 8.8).
 1. Copy `templates/plugin` from the fdash repository to a folder of your own. It holds a working
    plugin, "Word count": a command, a task that returns a report and a viewer page.
 2. In its `package.json`, set the SDK dependency to the version you build against:
-   `"@fdash-app/plugin-sdk": "^0.6.0"` (inside the fdash repository it reads `workspace:^`).
+   `"@fdash-app/plugin-sdk": "^0.6.1"` (inside the fdash repository it reads `workspace:^`).
 3. Choose a plugin id (lower case letters, digits and `-`, at most 64 characters) and replace
    `word-count` with it in `manifest.json`, in the command and viewer ids and in `src/`.
 4. Install and check: `npm install`, `npm test` (the contract test), `npm run typecheck`.
@@ -303,6 +303,7 @@ never reused.
 | `columns`              | column values (plugin API 0.5)              |
 | `renditions`           | rendition handlers (thumbnails, previews)   |
 | `frame.settings`       | `page.settings()` in a page                 |
+| `frame.settings.set`   | frame call `settings.set`, not offered yet  |
 | `frame.state`          | `page.saveState(state)` in a page           |
 | `frame.tab`            | `contributes.pages`: pages in tabs          |
 | `frame.drop`           | `page.onFilesDropped` in a page in a tab    |
@@ -888,7 +889,7 @@ with the same handshake, capabilities, calls, limits and crash handling as a Jav
 the rest of fdash cannot tell them apart. Pages stay HTML and JavaScript. fdash's own plugins with server code are
 such components (`plugins/`); the example in JavaScript is `templates/plugin`.
 
-**The interface** is the WIT package `fdash:plugin@0.6.0` in `packages/contracts/wit` of the fdash
+**The interface** is the WIT package `fdash:plugin@0.6.1` in `packages/contracts/wit` of the fdash
 repository, the same definition the SDK's TypeScript types are generated from. A component imports
 any of the host interfaces of the world `base` (`log`, `kv`, `settings`, `source`, `files`,
 `outputs`, `job`, `http`, `bytes`), exports `lifecycle` and the guest interfaces it contributes:
@@ -897,9 +898,9 @@ any of the host interfaces of the world `base` (`log`, `kv`, `settings`, `source
 package acme:word-count;
 
 world plugin {
-  include fdash:plugin/base@0.6.0;
-  export fdash:plugin/commands@0.6.0;
-  export fdash:plugin/tasks@0.6.0;
+  include fdash:plugin/base@0.6.1;
+  export fdash:plugin/commands@0.6.1;
+  export fdash:plugin/tasks@0.6.1;
 }
 ```
 
@@ -1034,12 +1035,12 @@ is installed already.
   package's name carries it); the template's `package.json` has none, and fdash's built-in plugins
   are checked to have none (`plugin-pages.test.ts`).
 - **The plugin API** is what fdash guarantees to plugins: the server interface (`fdash:plugin`), the messages of
-  pages, the manifest's meaning. It has one version (`PLUGIN_API_VERSION`, 0.6.0) and is experimental
+  pages, the manifest's meaning. It has one version (`PLUGIN_API_VERSION`, 0.6.1) and is experimental
   (`PLUGIN_API_STABILITY`) until 1.0. The version of fdash says nothing about plugins: a change they can notice
   always raises the version of the API.
 - **`api` in the manifest** is the range of API versions your plugin works with. fdash refuses a plugin whose range
-  contains none of the versions it implements (`PLUGIN_API_VERSIONS`: 0.6.0), at install and at start. The range
-  starts at the API version your SDK names: `^0.6.0`, or `^0.6.2` with an SDK made for 0.6.2. The harness and the
+  contains none of the versions it implements (`PLUGIN_API_VERSIONS`: 0.6.1), at install and at start. The range
+  starts at the API version your SDK names: `^0.6.1`, or `^0.6.2` with an SDK made for 0.6.2. The harness and the
   package script refuse another start and a pre-release, which the API never has. A plugin with pages only is protected by its range alone, as it has no server
   code that could report a version.
 - **An SDK** only helps to develop against one version of the API, which it names (`PLUGIN_API_VERSION` in

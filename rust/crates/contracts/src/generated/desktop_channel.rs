@@ -96,6 +96,7 @@ pub struct DesktopClientMessageCallRequest {
     pub body: Option<Json>,
     pub base_revision: Option<u64>,
     pub idempotency_key: Option<WireText>,
+    pub device: Option<WireText>,
 }
 
 wire_object!(DesktopClientMessageCallRequest = DESKTOP_CLIENT_MESSAGE_CALL_REQUEST_SCHEMA, [], {
@@ -104,6 +105,7 @@ wire_object!(DesktopClientMessageCallRequest = DESKTOP_CLIENT_MESSAGE_CALL_REQUE
     optional body "body",
     optional base_revision "baseRevision",
     optional idempotency_key "idempotencyKey",
+    optional device "device",
 });
 
 pub static DESKTOP_CLIENT_MESSAGE_CALL_REQUEST_SCHEMA: Schema = Schema::Object { others: OtherFields::Dropped, fields: &[
@@ -112,6 +114,7 @@ pub static DESKTOP_CLIENT_MESSAGE_CALL_REQUEST_SCHEMA: Schema = Schema::Object {
     Field { name: "body", required: false, schema: &Schema::Unknown },
     Field { name: "baseRevision", required: false, schema: &Schema::Number { whole: true, checks: &[NumberCheck { bound: Bound::Min, limit: 0.0, inclusive: true }] } },
     Field { name: "idempotencyKey", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 200, message: None })] } },
+    Field { name: "device", required: false, schema: &Schema::Text { format: None, checks: &[TextCheck::Length(LengthCheck { bound: Bound::Max, limit: 200, message: None })] } },
 ] };
 
 #[derive(Debug, Clone, PartialEq)]

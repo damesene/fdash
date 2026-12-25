@@ -83,6 +83,9 @@ probe!(ReadPluginAsset, |it, owner| {
 probe!(CreateFileUrl, |it, owner| Seen::of(
     it.execute(owner, PLUGIN, &test_path(FILE)).await
 ));
+probe!(ListPluginSettings, |it, owner| {
+    Seen::count(it.execute(owner).await, Vec::len)
+});
 probe!(GetPluginSettings, |it, owner| Seen::of(
     it.execute(owner, PLUGIN).await
 ));

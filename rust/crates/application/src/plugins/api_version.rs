@@ -12,7 +12,7 @@ pub(super) fn runs_on(built: &str, host: &str) -> bool {
 const MAX_NAMED: usize = 10;
 const MAX_NAMED_CHARS: usize = 100;
 
-/// The names of what a component imports and exports: `fdash:plugin/kv@0.6.0`.
+/// The names of what a component imports and exports: `fdash:plugin/kv@0.6.1`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ComponentInterfaces {
     pub imports: Vec<String>,
@@ -31,7 +31,7 @@ pub struct ComponentApi<'a> {
 }
 
 impl ComponentApi<'_> {
-    /// `kv` for `fdash:plugin/kv@0.6.0`; `None` for another package and for a version that does not run here.
+    /// `kv` for `fdash:plugin/kv@0.6.1`; `None` for another package and for a version that does not run here.
     pub fn interface<'n>(&self, name: &'n str) -> Option<&'n str> {
         let (interface, version) = self.versioned(name)?;
         runs_on(version, self.version).then_some(interface)

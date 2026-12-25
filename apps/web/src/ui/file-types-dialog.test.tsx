@@ -60,7 +60,12 @@ function show(defaultViewers: Record<string, string> = {}) {
       listPlugins: async () => ({ ok: true, value: { plugins: [...PLUGINS], restartRequired: false } }),
       getSettings: async () => ({
         ok: true,
-        value: { revision: 1, settings: { ...DEFAULT_SETTINGS, defaultViewers }, syncedAt: 0 },
+        value: {
+          revision: 1,
+          settings: { ...DEFAULT_SETTINGS, defaultViewers },
+          sets: { phone: {} },
+          syncedAt: 0,
+        },
       }),
     },
   );

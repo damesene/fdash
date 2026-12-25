@@ -101,7 +101,9 @@ export class FrameHost {
           ...(start.state === undefined ? {} : { state: start.state }),
           ...(start.detached === undefined ? {} : { detached: start.detached }),
           ...this.#answers.ready(),
-          capabilities: [...new Set(Object.values(FRAME_CALL_CAPABILITIES))],
+          capabilities: [...new Set(Object.values(FRAME_CALL_CAPABILITIES))].filter(
+            (name) => name !== FRAME_CALL_CAPABILITIES["settings.set"],
+          ),
         });
         this.filesDropped(this.#dropped);
         this.#jobs.start();

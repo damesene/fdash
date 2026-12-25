@@ -111,6 +111,7 @@ describe("PluginsDialog (brief 8.8, 11.11)", () => {
           },
         },
         values: {},
+        sets: { phone: {} },
         secrets: { apiKey: false },
       },
     });
@@ -122,6 +123,7 @@ describe("PluginsDialog (brief 8.8, 11.11)", () => {
           revision: 5,
           schema: { type: "object", properties: {} },
           values: {},
+          sets: { phone: {} },
           secrets: { apiKey: true },
         },
       };

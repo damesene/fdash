@@ -41,6 +41,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("DesktopWindowControlsSchema", &DESKTOP_WINDOW_CONTROLS_SCHEMA, rewrite::<DesktopWindowControls>),
     ("DetachedTabSchema", &DETACHED_TAB_SCHEMA, rewrite::<DetachedTab>),
     ("DetachedToAppSchema", &DETACHED_TO_APP_SCHEMA, rewrite::<DetachedToApp>),
+    ("DeviceKindSchema", &DEVICE_KIND_SCHEMA, rewrite::<DeviceKind>),
     ("DirectoryListingSchema", &DIRECTORY_LISTING_SCHEMA, rewrite::<DirectoryListingDto>),
     ("DownloadFormatRefSchema", &DOWNLOAD_FORMAT_REF_SCHEMA, rewrite::<DownloadFormatRefDto>),
     ("DownloadPluginRequestSchema", &DOWNLOAD_PLUGIN_REQUEST_SCHEMA, rewrite::<DownloadPluginRequest>),
@@ -81,6 +82,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("JobStatusSchema", &JOB_STATUS_SCHEMA, rewrite::<JobStatusDto>),
     ("KeyChordSchema", &KEY_CHORD_SCHEMA, rewrite::<KeyChord>),
     ("ListPluginRepositoriesResponseSchema", &LIST_PLUGIN_REPOSITORIES_RESPONSE_SCHEMA, rewrite::<ListPluginRepositoriesResponse>),
+    ("ListPluginSettingsResponseSchema", &LIST_PLUGIN_SETTINGS_RESPONSE_SCHEMA, rewrite::<ListPluginSettingsResponseDto>),
     ("ListPluginsResponseSchema", &LIST_PLUGINS_RESPONSE_SCHEMA, rewrite::<ListPluginsResponse>),
     ("ListingCursorSchema", &LISTING_CURSOR_SCHEMA, rewrite::<ListingCursor>),
     ("MeResponseSchema", &ME_RESPONSE_SCHEMA, rewrite::<MeResponseDto>),
@@ -168,6 +170,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("RootSchema", &ROOT_SCHEMA, rewrite::<RootDto>),
     ("SaveUserDataRequestSchema", &SAVE_USER_DATA_REQUEST_SCHEMA, rewrite::<SaveUserDataRequest>),
     ("SetPluginDataRequestSchema", &SET_PLUGIN_DATA_REQUEST_SCHEMA, rewrite::<SetPluginDataRequest>),
+    ("SettingsSetQuery", &SETTINGS_SET_QUERY, rewrite::<SettingsSetQuery>),
     ("StagedPluginParams", &STAGED_PLUGIN_PARAMS, rewrite::<StagedPluginParams>),
     ("StagedPluginSchema", &STAGED_PLUGIN_SCHEMA, rewrite::<StagedPluginDto>),
     ("StartDraftRequestSchema", &START_DRAFT_REQUEST_SCHEMA, rewrite::<StartDraftRequest>),
@@ -190,6 +193,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("UserSettingsPatchSchema", &USER_SETTINGS_PATCH_SCHEMA, rewrite::<UserSettingsPatch>),
     ("UserSettingsResponseSchema", &USER_SETTINGS_RESPONSE_SCHEMA, rewrite::<UserSettingsResponse>),
     ("UserSettingsSchema", &USER_SETTINGS_SCHEMA, rewrite::<UserSettingsDto>),
+    ("UserSettingsSetSchema", &USER_SETTINGS_SET_SCHEMA, rewrite::<UserSettingsSetDto>),
     ("VfsPathSchema", &VFS_PATH_SCHEMA, rewrite::<VfsPathDto>),
     ("VfsPathTextSchema", &VFS_PATH_TEXT_SCHEMA, rewrite::<VfsPathText>),
     ("ViewStateSchema", &VIEW_STATE_SCHEMA, rewrite::<ViewState>),
@@ -312,6 +316,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
     ("pluginRuntime.WriteFileOpSchema", &plugin_runtime::WRITE_FILE_OP_SCHEMA, rewrite::<plugin_runtime::WriteFileOp>),
     ("data.BookmarksDataValue", &BOOKMARKS_DATA_VALUE, rewrite::<BookmarksDataValue>),
     ("data.FolderDownloadDataValue", &FOLDER_DOWNLOAD_DATA_VALUE, rewrite::<FolderDownloadDataValue>),
+    ("setting.thumbnails.shown", &THUMBNAILS_SHOWN_SETTING, rewrite::<ThumbnailsShownSetting>),
     ("route.ListRootsResponse", &LIST_ROOTS_RESPONSE, rewrite::<ListRootsResponse>),
     ("route.ListMountProvidersQuery", &LIST_MOUNT_PROVIDERS_QUERY, rewrite::<ListMountProvidersQuery>),
     ("route.ListMountProvidersResponse", &LIST_MOUNT_PROVIDERS_RESPONSE, rewrite::<ListMountProvidersResponse>),
@@ -334,6 +339,7 @@ pub(crate) const SCHEMAS: &[(&str, &Schema, Normalize)] = &[
 
 /// Patterns that are exported on their own, so perhaps in no schema.
 pub(crate) const PATTERNS: &[&Pattern] = &[
+    DEVICE_KIND_PATTERN,
     IDEMPOTENCY_KEY_PATTERN,
     PLUGIN_ID_PATTERN,
     PROVIDER_ID_PATTERN,

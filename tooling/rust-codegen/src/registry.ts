@@ -43,7 +43,12 @@ export class Registry {
     const exportedSchemas = entries.flatMap((entry) => ("schema" in entry ? [entry] : []));
     const known = new Set(exportedSchemas.map(({ schema }) => schema));
     this.values = entries.flatMap((entry) => ("value" in entry ? [entry] : []));
-    const all = [...exportedSchemas, ...userDataValues(this.values, known), ...routeParts(known)];
+    const all = [
+      ...exportedSchemas,
+      ...userDataValues(this.values, known),
+      ...moduleSettings(this.values, known),
+      ...routeParts(known),
+    ];
     this.files = new Map([...main.files, ...runtime.files]);
     const keys = new Map<ZodSchema, string>();
     for (const { key, schema } of all) if (!keys.has(schema)) keys.set(schema, key);
@@ -125,6 +130,17 @@ function userDataValues(values: readonly NamedValue[], known: ReadonlySet<ZodSch
     if (declared === undefined || !isZodSchema(schema) || known.has(schema)) return [];
     const type = typeName(`${declared.name}-value`);
     return [{ key: `data.${type}`, exportName: type, module: declared.module, type, schema }];
+  });
+}
+
+/** The schemas that the settings of modules write in place, beside the list of these settings. */
+function moduleSettings(values: readonly NamedValue[], known: ReadonlySet<ZodSchema>): NamedSchema[] {
+  const list = values.find(({ value }) => value === contracts.MODULE_SETTINGS);
+  if (list === undefined) throw new Error("MODULE_SETTINGS is not exported");
+  return Object.entries(contracts.MODULE_SETTINGS).flatMap(([key, { schema }]) => {
+    if (!isZodSchema(schema) || known.has(schema)) return [];
+    const type = typeName(`${key.replace(".", "-")}-setting`);
+    return [{ key: `setting.${key}`, exportName: type, module: list.module, type, schema }];
   });
 }
 

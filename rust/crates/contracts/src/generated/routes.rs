@@ -4,7 +4,7 @@
 use crate::http::{HttpMethod, RevisionRule, Route, Streaming};
 use crate::schema::{Bound, Field, LengthCheck, Literal, NumberCheck, OtherFields, Pattern, Schema, TextCheck};
 use fdash_json::WireText;
-use super::{common, entries, jobs, plans, plugin_dto, plugin_repository_dto, plugin_settings_dto, rendition_routes, route, settings, system, user_data_wire};
+use super::{common, device_kind, entries, jobs, plans, plugin_dto, plugin_repository_dto, plugin_settings_dto, rendition_routes, route, settings, system, user_data_wire};
 
 text_enum!(
 /// The name of a route.
@@ -59,6 +59,7 @@ RouteName {
     RemovePlugin = "removePlugin",
     CancelPluginChange = "cancelPluginChange",
     GetPluginSettings = "getPluginSettings",
+    ListPluginSettings = "listPluginSettings",
     UpdatePluginSettings = "updatePluginSettings",
     InvokePluginCommand = "invokePluginCommand",
     StartPluginTask = "startPluginTask",
@@ -131,7 +132,7 @@ pub static ROUTES: &[Route] = &[
         method: HttpMethod::Patch,
         path: "/me/settings",
         params: None,
-        query: None,
+        query: Some(&device_kind::SETTINGS_SET_QUERY),
         body: Some(&settings::USER_SETTINGS_PATCH_SCHEMA),
         response: Some(&settings::USER_SETTINGS_RESPONSE_SCHEMA),
         streaming: None,
@@ -785,11 +786,25 @@ pub static ROUTES: &[Route] = &[
         body_limit_bytes: None,
     },
     Route {
+        name: RouteName::ListPluginSettings,
+        method: HttpMethod::Get,
+        path: "/plugins/settings",
+        params: None,
+        query: None,
+        body: None,
+        response: Some(&plugin_settings_dto::LIST_PLUGIN_SETTINGS_RESPONSE_SCHEMA),
+        streaming: None,
+        mutating: false,
+        needs_identity: true,
+        revision: None,
+        body_limit_bytes: None,
+    },
+    Route {
         name: RouteName::UpdatePluginSettings,
         method: HttpMethod::Patch,
         path: "/plugins/:id/settings",
         params: Some(&plugin_dto::PLUGIN_ID_PARAMS),
-        query: None,
+        query: Some(&device_kind::SETTINGS_SET_QUERY),
         body: Some(&plugin_settings_dto::PLUGIN_SETTINGS_PATCH_SCHEMA),
         response: Some(&plugin_settings_dto::PLUGIN_SETTINGS_RESPONSE_SCHEMA),
         streaming: None,

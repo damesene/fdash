@@ -7,7 +7,7 @@ import type { z } from "zod";
 export const PLUGIN_API_PACKAGE = "fdash:plugin";
 
 /** Its version: the version of the plugin API, sent in the handshake (ADR-0020). */
-export const PLUGIN_API_VERSION = "0.6.0";
+export const PLUGIN_API_VERSION = "0.6.1";
 
 /** One method of the JSON-RPC transport. */
 export interface RuntimeMethod {

@@ -1,7 +1,7 @@
 [package]
 name = "fdash-plugin-sdk"
 # Its own version. The version of the plugin API it is made for is `PLUGIN_API_VERSION` (src/plugin.rs).
-version = "0.6.0"
+version = "0.6.1"
 edition = "2024"
 license = "Apache-2.0"
 description = "What a plugin of fdash in Rust is written with."

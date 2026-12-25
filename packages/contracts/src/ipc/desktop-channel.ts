@@ -21,6 +21,8 @@ export const DesktopClientMessageSchema = z.discriminatedUnion("type", [
       body: z.unknown().optional(),
       baseRevision: z.number().int().nonnegative().optional(),
       idempotencyKey: z.string().max(200).optional(),
+      /** The kind of device, as the header `DEVICE_KIND_HEADER` says it over HTTP. */
+      device: z.string().max(200).optional(),
     }),
   }),
   /** Opens an event connection (the WebSocket protocol of `ws.ts`, one per `id`). */

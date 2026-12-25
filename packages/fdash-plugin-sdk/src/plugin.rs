@@ -36,8 +36,8 @@ pub trait Plugin {
 }
 
 /// The version of the plugin API (`fdash:plugin`) this SDK is made for, not the version of the SDK. fdash runs the
-/// plugin from this version on, within its line (`^0.6.0`).
-pub const PLUGIN_API_VERSION: &str = "0.6.0";
+/// plugin from this version on, within its line (`^0.6.1`).
+pub const PLUGIN_API_VERSION: &str = "0.6.1";
 
 fn owned(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()

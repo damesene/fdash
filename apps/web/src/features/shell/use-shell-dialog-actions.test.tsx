@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { UserSettingsDto } from "@fdash-app/contracts";
+import { USER_SETTINGS_DEFAULTS, type UserSettingsDto } from "@fdash-app/contracts";
 import { DEFAULT_DEVICE_SETTINGS } from "@fdash-app/web-core";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type { TFunction } from "i18next";
@@ -11,19 +11,7 @@ afterEach(cleanup);
 
 type Options = Parameters<typeof useShellDialogActions>[0];
 
-const shown: UserSettingsDto = {
-  theme: "system",
-  dateFormat: "locale",
-  sizeFormat: "binary",
-  keymap: {},
-  defaultConflictPolicy: "ask",
-  newTabLocation: "current",
-  defaultViewMode: "details",
-  defaultSort: { key: "name", dir: "asc" },
-  showHidden: false,
-  actionBar: { browsing: [], selection: [] },
-  defaultViewers: {},
-};
+const shown: UserSettingsDto = { ...USER_SETTINGS_DEFAULTS, newTabLocation: "current" };
 const draft: SettingsDraft = {
   shown,
   user: { ...shown, theme: "dark", dateFormat: "iso", showHidden: true },
