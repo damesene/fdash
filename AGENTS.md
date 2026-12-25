@@ -34,6 +34,8 @@ brief disagree, the brief wins and this file must be fixed.
 9. Everything in the repository is written in English. Never use an em dash. (The owner prefers to be
    addressed in Czech in conversation.)
 10. Work on branch `dev`. Never merge into `main`, never force-push.
+11. Every change that users notice adds a line under "Unreleased" in the same change: in `CHANGELOG.md`, or in
+    `apps/desktop/CHANGELOG.md` when only the desktop app has it (docs/releasing.md "Changelog").
 
 ## Where things go
 
@@ -216,8 +218,9 @@ Additional rules:
   app exactly as the release workflow does (`tooling/desktop/package-desktop.mjs`, with the
   AppImage size budget); `stage`, `package` and `start` are its single steps and the start from
   source (docs/releasing.md "Desktop line").
-- `pnpm release:check-tag <tag>`, `pnpm release:notes <tag> [--to <ref>]`: check a release tag
-  against its version, preview the release notes (`tooling/release`, docs/releasing.md).
+- `pnpm release:prepare <tag>`, `pnpm release:check-tag <tag>`, `pnpm release:notes <tag>`: turn "Unreleased" into a
+  version, check a release tag against its version and changelog, preview the release notes (`tooling/release`,
+  docs/releasing.md).
 - `pnpm icons`: regenerate the app and PWA icons from the logo (`tooling/icon`).
 - `pnpm measure:plugin-memory`: resident memory of plugin host processes (needs `tsc -b`;
   docs/progress/m6-performance.md).

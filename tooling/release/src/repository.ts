@@ -1,9 +1,8 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { FingerprintMarks, KeptComponents } from "./lost-fingerprints.ts";
-import type { Commit } from "./release-notes.ts";
 
 /** The repository root, from this file's location (`tooling/release/src`). */
 const REPOSITORY_ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -26,6 +25,23 @@ export async function readPackageVersion(file = "package.json", root = REPOSITOR
     throw new Error(`${file} has no version`);
   return parsed.version;
 }
+
+/** Sets `version` in a `package.json` and leaves the rest of its text as it is. */
+export async function writePackageVersion(
+  version: string,
+  file: string,
+  root = REPOSITORY_ROOT,
+): Promise<void> {
+  const current = await readPackageVersion(file, root);
+  const text = await readFile(join(root, file), "utf8");
+  await writeFile(join(root, file), text.replace(`"version": "${current}"`, `"version": "${version}"`));
+}
+
+export const readRepositoryFile = (file: string, root = REPOSITORY_ROOT): Promise<string> =>
+  readFile(join(root, file), "utf8");
+
+export const writeRepositoryFile = (file: string, text: string, root = REPOSITORY_ROOT): Promise<void> =>
+  writeFile(join(root, file), text);
 
 export function apiVersionIn(source: string): string | undefined {
   return /^export const API_VERSION = "([^"]+)";$/m.exec(source)?.[1];
@@ -100,25 +116,4 @@ export async function listEarlierTags(root = REPOSITORY_ROOT): Promise<string[]>
 
 export async function listTags(root = REPOSITORY_ROOT): Promise<string[]> {
   return (await git(["tag", "--list"], root)).split("\n").filter((tag) => tag !== "");
-}
-
-const FIELD = "\u001f";
-const RECORD = "\u001e";
-
-/** Commits reachable from `to` and not from `from`, newest first, without merge commits. */
-export async function listCommits(
-  from: string | undefined,
-  to: string,
-  root = REPOSITORY_ROOT,
-): Promise<Commit[]> {
-  const range = from === undefined ? to : `${from}..${to}`;
-  const out = await git(["log", "--no-merges", `--format=%H${FIELD}%s${FIELD}%b${RECORD}`, range], root);
-  return out
-    .split(RECORD)
-    .map((record) => record.replace(/^\n/, ""))
-    .filter((record) => record !== "")
-    .map((record) => {
-      const [hash = "", subject = "", body = ""] = record.split(FIELD);
-      return { hash, subject, body };
-    });
 }

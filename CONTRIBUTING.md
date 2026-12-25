@@ -4,6 +4,7 @@ Thank you for your interest. Before you start:
 
 1. Read `AGENTS.md`: the rules for everyone working in this repository (architecture, tests,
    style). `pnpm check` must pass before every commit, and commits follow Conventional Commits.
+   A change that users notice adds a line to the changelog ([`docs/releasing.md`](docs/releasing.md#changelog)).
 2. Install [Rust](https://rustup.rs) besides Node and pnpm: the core is written in Rust, and `pnpm check`,
    `pnpm dev` and the end-to-end tests build it with cargo.
 3. Open an issue first for anything larger than a small fix, so the approach can be agreed.

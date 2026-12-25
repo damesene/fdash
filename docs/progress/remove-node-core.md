@@ -1,6 +1,6 @@
 # Removing the Node core
 
-Plan, 2026-12-24. All steps are done (2026-12-25; 0 to 10a in `86a3d77a`). The text below is the plan as it was
+Plan, 2026-12-24. All steps are done (2026-12-25; 0 to 10a in `aa8946d7`). The text below is the plan as it was
 written, with marks where a step is done. The owner decided that fdash goes with the Rust core and that the Node core leaves
 the repository before the first release; it stays in the git history (ADR-0021, last amendment). Paths, lines and counts are
 those of commit `2257e918`. What was not checked is marked **(unverified)**.
@@ -167,7 +167,7 @@ Every step passes `pnpm check` and is a commit of its own or a few. Steps with t
     `tooling/rust/check.mjs` the entry of `adapters-node`.
 - **The mark in the history.** "Stays in the git history" holds only if the commit is reachable. The Rust commits are squashed, so the
   removal is separate commits on top of `dev`, which is not rewritten. No tag: the hash of the last commit with both cores is
-  recorded in ADR-0043 by the first commit that deletes a part of the Node core (step 6). `85ccad80`, the squashed Rust
+  recorded in ADR-0043 by the first commit that deletes a part of the Node core (step 6). `c65a6685`, the squashed Rust
   core, has both. Only `f62fd08c` on `backup/dev-before-final-squash` can generate the domain vectors.
 - **Order inside 6 to 9** follows the imports: `desktop` uses `server`; `worker` uses `job-runtime`; that uses `adapters-node`; that uses
   `core-api/wire`; that uses `application` and `domain`.

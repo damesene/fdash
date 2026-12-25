@@ -1,17 +1,17 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { CHANGELOG_FILES, releaseChangelog, releaseSectionProblem, versionSection } from "./changelog.ts";
 import { changedComponentProblems, lastReleases, lostFingerprintProblems } from "./lost-fingerprints.ts";
 import { renderReleaseNotes } from "./release-notes.ts";
 import {
   parseReleaseTag,
-  previousTag,
+  type ReleaseTag,
   releaseTagProblem,
   unmarkedApiProblem,
   VERSION_FILES,
 } from "./release-tag.ts";
 import {
-  listCommits,
   listEarlierTags,
   listTags,
   readApiVersion,
@@ -20,6 +20,9 @@ import {
   readKeptComponents,
   readPackageVersion,
   readPluginApiVersion,
+  readRepositoryFile,
+  writePackageVersion,
+  writeRepositoryFile,
 } from "./repository.ts";
 import { entryProblems, executableProblems, megabytes, shapeProblems, stagedShape } from "./staged-shape.ts";
 import { stagedTreeProblems } from "./staged-tree.ts";
@@ -38,15 +41,45 @@ async function lostFingerprints(tag: string): Promise<string | undefined> {
   return problems.length === 0 ? undefined : problems.join("\n");
 }
 
+function fail(problem: string): never {
+  console.error(problem);
+  process.exit(1);
+}
+
+function parsedTag(tag: string): ReleaseTag {
+  return parseReleaseTag(tag) ?? fail(`${tag} is not a release tag (v<semver> or desktop-v<semver>)`);
+}
+
+/** Turns "Unreleased" of the line's changelog into the version of the tag and sets that version. */
+async function prepare({ tag, line, version }: ReleaseTag): Promise<void> {
+  const versions = { server: "", desktop: "", [line]: version.text };
+  const problem = releaseTagProblem(tag, versions);
+  if (problem !== undefined) fail(problem);
+  if ((await listTags()).includes(tag)) fail(`${tag} exists already: a released version never changes`);
+  const file = CHANGELOG_FILES[line];
+  const text = await readRepositoryFile(file);
+  const today = new Date().toISOString().slice(0, 10);
+  let changed: string;
+  try {
+    changed = releaseChangelog(file, text, version, today);
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  }
+  await writeRepositoryFile(file, changed);
+  await writePackageVersion(version.text, VERSION_FILES[line]);
+  console.log(`${VERSION_FILES[line]} and ${file} say ${version.text} of ${today}`);
+}
+
 /**
  * Release tooling for `.github/workflows/release.yml` (docs/releasing.md). Plain Node with no
  * dependencies, so the workflow runs it without installing the workspace:
  *
+ * - `prepare <tag>`: turns the section "Unreleased" of the line's changelog into that of the version, dated today, and
+ *   sets the version of the line (`changelog.ts`);
  * - `check-tag <tag>`: fails unless `<tag>` is `v<version>` of the root `package.json` or
- *   `desktop-v<version>` of `apps/desktop/package.json`, the versions of both APIs are marked as released, and the
+ *   `desktop-v<version>` of `apps/desktop/package.json` and the changelog has its section, the versions of both APIs are marked as released, and the
  *   fingerprints that the last releases marked and the components they kept are still there and the same (as far as the clone has their tags);
- * - `notes <tag> --image <name> ... [--to <revision>]`: prints the draft release notes for `<tag>`
- *   to stdout; `--to HEAD` previews them before the tag exists;
+ * - `notes <tag> --image <name> ...`: prints the draft release notes for `<tag>`, also before the tag exists;
  * - `check-stage <folder> --core-version <version>`: fails unless a staged runtime tree holds the
  *   licence texts, a web bundle built as `<version>` (`staged-tree.ts`), the core's executable and the
  *   plugin host, but nothing of the Node core, in a few hundred plain files without links or `node_modules`
@@ -56,15 +89,16 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     image: { type: "string", multiple: true },
-    to: { type: "string" },
     "core-version": { type: "string" },
   },
 });
 const [command, tag] = positionals;
 
-if (tag === undefined || (command !== "check-tag" && command !== "notes" && command !== "check-stage")) {
+const COMMANDS = ["prepare", "check-tag", "notes", "check-stage"];
+
+if (tag === undefined || command === undefined || !COMMANDS.includes(command)) {
   console.error(
-    "Usage: cli.ts check-tag <tag> | notes <tag> [--image <name>]... [--to <revision>] | check-stage <folder> --core-version <version>",
+    "Usage: cli.ts prepare <tag> | check-tag <tag> | notes <tag> [--image <name>]... | check-stage <folder> --core-version <version>",
   );
   process.exit(2);
 }
@@ -90,34 +124,34 @@ if (command === "check-stage") {
   console.log(
     `${tag} may ship: ${String(shape.files)} files, ${megabytes(shape.bytes)}, every licence text, web bundle built as ${coreVersion}`,
   );
+} else if (command === "prepare") {
+  await prepare(parsedTag(tag));
 } else if (command === "check-tag") {
+  const { line, version } = parsedTag(tag);
+  const changelog = CHANGELOG_FILES[line];
   const problem =
     releaseTagProblem(tag, {
       server: await readPackageVersion(VERSION_FILES.server),
       desktop: await readPackageVersion(VERSION_FILES.desktop),
     }) ??
+    releaseSectionProblem(changelog, await readRepositoryFile(changelog), version) ??
     unmarkedApiProblem(tag, {
       "plugin API": await readFingerprintRelease("plugin", await readPluginApiVersion()),
       "HTTP API": await readFingerprintRelease("http", await readApiVersion()),
     }) ??
     (await lostFingerprints(tag));
-  if (problem !== undefined) {
-    console.error(problem);
-    process.exit(1);
-  }
-  console.log(`${tag} matches its version`);
+  if (problem !== undefined) fail(problem);
+  console.log(`${tag} matches its version and its changelog`);
 } else {
-  const current = parseReleaseTag(tag);
-  if (current === undefined) {
-    console.error(`${tag} is not a release tag (v<semver> or desktop-v<semver>)`);
-    process.exit(1);
-  }
-  const previous = previousTag(current, await listTags());
+  const current = parsedTag(tag);
+  const changelog = CHANGELOG_FILES[current.line];
+  const text = await readRepositoryFile(changelog);
+  const problem = releaseSectionProblem(changelog, text, current.version);
+  if (problem !== undefined) fail(problem);
   const product = current.line === "server" ? "fdash" : "fdash desktop";
   const notes = renderReleaseNotes({
     title: `${product} ${current.version.text}`,
-    previousTag: previous?.tag,
-    commits: await listCommits(previous?.tag, values.to ?? tag),
+    changes: versionSection(text, current.version) ?? "",
     apiVersion: await readApiVersion(),
     images: (values.image ?? []).map((image) => `${image}:${current.version.text}`),
     ...(current.line === "desktop" ? { coreVersion: await readPackageVersion(VERSION_FILES.server) } : {}),

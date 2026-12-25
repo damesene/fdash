@@ -1,0 +1,25 @@
+# Changelog of the fdash desktop app
+
+What changes for people who use the desktop app. It has fdash itself inside, whose changes are in
+[the changelog of fdash](https://github.com/fdash-app/fdash/blob/main/CHANGELOG.md); the release notes name the version. The
+style is that of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 1.0, a new minor version (0.2.0) has new
+features and may break things, which "Breaking changes" then names first; a new patch version (0.1.1) only fixes.
+
+## Unreleased
+
+## 0.1.0 - 2026-12-25
+
+The first release of the desktop app, a preview: fdash on your own computer, without Docker, a server or a login.
+
+**Until 1.0, an update may set stored settings, tabs and jobs aside and start with defaults.** Your own files are not
+touched by that.
+
+**Known limits:** the app is built on a beta version of Electron. The files are not signed, so Windows warns about an
+unknown publisher (choose "More info", then "Run anyway"). The app does not update itself, and there is none for macOS.
+
+### Added
+
+- The panels, jobs, viewers, archives and plugins of fdash 0.9.0 for the files on your computer.
+- Your home folder and all drives are there from the start; on Linux the whole file system is one entry. More folders, folders for reading only and the switch that hides the drives are in the file `core/fdash.yaml` in the app's data folder.
+- For Linux (x64) an AppImage and a deb package (glibc 2.34 or newer, such as Ubuntu 22.04 or Debian 12).
+- For Windows (x64) an installer, which is experimental.

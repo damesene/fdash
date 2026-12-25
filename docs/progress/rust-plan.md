@@ -13,7 +13,7 @@ in a Linux container on it. Facts marked **(unverified)** were not.
 
 ## 1. Before the start
 
-`rust-core` was made from `dev` at 4045f603. Steps 1 to 3 of the foundation (section 9) do not depend on
+`rust-core` was made from `dev` at 9261cf64. Steps 1 to 3 of the foundation (section 9) do not depend on
 the points below and started on 2026-12-24. Its step 4 starts when:
 
 1. `perf/fs-calls` is in `dev` with green CI (section 10), and `dev` is merged into `rust-core`;
@@ -458,7 +458,7 @@ windows open, no listening port exists while the app runs, and the comparison is
 
 ## 10. Dependence on `perf/fs-calls`
 
-In `dev` since b2972540 and merged into `rust-core` on 2026-12-24. The plan takes these from it:
+In `dev` since 2ecf9f80 and merged into `rust-core` on 2026-12-24. The plan takes these from it:
 
 - ADR-0039 and its section in file-jobs.md: which calls are synchronous, hung disks, the 10 s limit;
 - `ReadOptions.now`, `OpenedContent.opened`, `ListOptions.childCounts`, and a `write` that answers
