@@ -49,8 +49,8 @@ Two things follow from tasks started by a page:
    browser may leave it there when a page is tapped), fdash's window has the focus, and no dialog, menu or drawer
    is open. This is asked again when the plan has been fetched. In any other case, also while another preview is
    open, the plan waits on the job's card as before and does not open later by itself. The card goes when the
-   preview is open, and the task's job goes with the
-   next maintenance (4) after the preview was answered. The user still confirms every plan.
+   preview is open, and the task's job goes with the next maintenance (4) after the preview was
+   answered. The user still confirms every plan.
 6. **A dialog the user did not ask for has to be read first.** That is a preview that opened by itself, and the form
    and the preview a command led to which the page ran, also the preview after its form was answered. The focus
    starts on the dialog, not on a control, and Enter answers it only on its button: a page can time a dialog under a
