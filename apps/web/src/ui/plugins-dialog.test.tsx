@@ -3,8 +3,10 @@ import type { PluginDto, RestartStateDto, StagedPluginDto } from "@fdash-app/con
 import type { CoreClient, UploadFile } from "@fdash-app/web-core";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { createFormatters } from "../features/panel/format.ts";
+import { DEFAULT_SETTINGS } from "../features/settings/use-settings.ts";
 import { renderWithApp } from "../test-support/render.tsx";
-import { PluginsDialog } from "./plugins-dialog.tsx";
+import { PluginsDialog, type PluginsPageModules } from "./plugins-dialog.tsx";
 
 afterEach(cleanup);
 
@@ -72,13 +74,21 @@ function core(plugins: PluginDto[], restart: RestartStateDto = idle) {
   return { calls, client };
 }
 
-function show(client: Partial<CoreClient>, files: readonly UploadFile[] = []) {
+const NO_MODULES: PluginsPageModules = {
+  pluginsTabs: () => [],
+  pluginsHeadings: () => null,
+  installedPlugin: () => null,
+};
+
+function show(client: Partial<CoreClient>, files: readonly UploadFile[] = [], modules = NO_MODULES) {
   const notices: string[] = [];
   renderWithApp(
     <PluginsDialog
       onClose={() => undefined}
       pickFiles={async () => files}
       notify={(text) => notices.push(text)}
+      modules={modules}
+      formats={createFormatters(DEFAULT_SETTINGS)}
     />,
     client,
   );

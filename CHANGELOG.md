@@ -7,6 +7,17 @@ break things, which "Breaking changes" then names first; a new patch version (0.
 
 ## Unreleased
 
+### Added
+
+- Install plugins inside fdash: "Available" on the plugins page lists the plugins of the fdash plugin repository. Search it, install a plugin or choose another version. Pre-releases show on demand, and a version that does not fit says why.
+- "Check for updates" on the plugins page finds newer versions of plugins that came from the repository. fdash asks the repository only when you open "Available" or check for updates, and nothing updates by itself.
+- Before an update, fdash names the permissions that the new version asks for in addition.
+
+### Changed
+
+- Installing a plugin over one of the same id from another source (your own package, or a repository) deletes its settings and stored data, unless you choose to keep them.
+- fdash 0.9 cannot read the list of plugin states (`plugins/state.json`) that this version writes. Back up `/config` if you may want to go back.
+
 ### Fixed
 
 - The page of a plugin no longer has a second X in its header. Close the page with the X of its tab or with Alt+W.

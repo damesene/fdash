@@ -1,6 +1,6 @@
 import type { PluginDto, StagedPluginDto } from "@fdash-app/contracts";
 import { Button, Checkbox, Modal } from "@fdash-app/ui-kit";
-import { permissionTexts, stagedTitle } from "@fdash-app/web-core";
+import { newPermissionTexts, permissionTexts, stagedTitle } from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { pluginText } from "./plugin-list-item.tsx";
@@ -8,18 +8,25 @@ import { pluginText } from "./plugin-list-item.tsx";
 /**
  * The install confirmation (brief 8.8, OQ-4): the checked package's name and version (or the
  * upgrade), what it may do, and the trust statement, including that the browser cannot hold its
- * pages to the network permissions. Nothing is installed before Install.
+ * pages to the network permissions. An update names what it asks for besides the installed version, a step back to
+ * an older version warns, and a plugin that is here from another source asks what becomes of its data (ADR-0047).
+ * Nothing is installed before Install.
  */
 export function PluginInstallDialog({
   staged,
+  installed,
   onConfirm,
   onCancel,
 }: {
   readonly staged: StagedPluginDto;
-  readonly onConfirm: () => void;
+  /** The installed plugin of the same id. */
+  readonly installed: PluginDto | undefined;
+  readonly onConfirm: (keepData: boolean) => void;
   readonly onCancel: () => void;
 }) {
   const { t } = useTranslation();
+  const [keepData, setKeepData] = useState(false);
+  const added = newPermissionTexts(staged, installed);
   return (
     <Modal
       title={pluginText(t, stagedTitle(staged))}
@@ -27,7 +34,7 @@ export function PluginInstallDialog({
       actions={
         <>
           <Button onClick={onCancel}>{t("plugins.install.cancel")}</Button>
-          <Button variant="primary" onClick={onConfirm}>
+          <Button variant="primary" onClick={() => onConfirm(keepData)}>
             {t("plugins.install.confirm")}
           </Button>
         </>
@@ -40,6 +47,25 @@ export function PluginInstallDialog({
           <li key={text.key}>{pluginText(t, text)}</li>
         ))}
       </ul>
+      {added.length === 0 ? null : (
+        <>
+          <h3 className="m-0 text-base font-semibold">{t("plugins.install.newPermissions")}</h3>
+          <ul className="mb-3 list-disc pl-5">
+            {added.map((text) => (
+              <li key={text.key}>{pluginText(t, text)}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {staged.downgrade === true ? (
+        <p className="mb-3 font-semibold">{t("plugins.install.downgrade")}</p>
+      ) : null}
+      {staged.otherSource === true ? (
+        <div className="mb-3">
+          <p className="m-0">{t("plugins.install.otherSource")}</p>
+          <Checkbox label={t("plugins.install.keepData")} checked={keepData} onCheckedChange={setKeepData} />
+        </div>
+      ) : null}
       <p className="m-0">{t("plugins.install.trust")}</p>
     </Modal>
   );

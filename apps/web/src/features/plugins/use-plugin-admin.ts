@@ -71,11 +71,18 @@ export function usePluginAdmin(t: TFunction, notify: PostMessage) {
       if (result.ok) setStaged(result.value);
       else failed(result.error);
     },
-    confirm: () => {
+    /** Asks to confirm a package that was staged in another way than `upload` (a module downloaded it). */
+    ask: (checked: StagedPluginDto) => {
+      setError(null);
+      setStaged(checked);
+    },
+    /** Installs the staged package; `keepData` keeps the data of the same plugin from another source. */
+    confirm: (keepData: boolean) => {
       const confirmed = staged;
       setStaged(null);
       if (confirmed === null) return;
-      void change(client.confirmPluginInstall({ params: { token: confirmed.token } }), () =>
+      const query = keepData ? { query: { keepData: "true" as const } } : {};
+      void change(client.confirmPluginInstall({ params: { token: confirmed.token }, ...query }), () =>
         notify(t("plugins.install.staged", { name: confirmed.plugin.name })),
       );
     },

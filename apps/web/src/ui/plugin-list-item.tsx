@@ -8,6 +8,7 @@ import {
   pluginStatusText,
 } from "@fdash-app/web-core";
 import type { TFunction } from "i18next";
+import type { ReactNode } from "react";
 import { reasonText } from "../features/errors/error-text.ts";
 
 export interface PluginListItemProps {
@@ -18,6 +19,8 @@ export interface PluginListItemProps {
   readonly onCancelChange: (id: string) => void;
   /** Opens the plugin's settings page. */
   readonly onSettings: (plugin: PluginDto) => void;
+  /** What modules add to the entry. */
+  readonly extra?: ReactNode;
 }
 
 export function pluginText(t: TFunction, text: PluginText): string {
@@ -60,6 +63,7 @@ export function PluginListItem({ t, ...props }: PluginListItemProps & { readonly
             .map((text) => pluginText(t, text))
             .join("; ")}
         </p>
+        {props.extra}
         <div className="flex flex-wrap gap-2 pt-1">
           {actions.settings ? (
             <Button size="sm" onClick={() => props.onSettings(plugin)}>

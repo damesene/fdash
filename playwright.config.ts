@@ -1,5 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
-import { CONFIG_DIR, E2E_PORT, SMOKE_ROOT, WORK_ROOT } from "./e2e/fixtures/run-folders.ts";
+import {
+  CONFIG_DIR,
+  E2E_PORT,
+  PLUGIN_REPOSITORY,
+  SMOKE_ROOT,
+  WORK_ROOT,
+} from "./e2e/fixtures/run-folders.ts";
 import { SERVER_CORE } from "./e2e/fixtures/server-core.ts";
 
 /** `pnpm test:e2e:parallel` builds once for all its parts and sets this. */
@@ -55,6 +61,7 @@ export default defineConfig({
       FDASH_ROOTS: `media=${SMOKE_ROOT},archive=${SMOKE_ROOT}:ro,work=${WORK_ROOT}:rw:windows`,
       FDASH_WEB_DIR: "apps/web/dist",
       FDASH_LOG_LEVEL: "warn",
+      FDASH_TEST_PLUGIN_REPOSITORY: PLUGIN_REPOSITORY,
       ...SERVER_CORE.env,
     },
   },

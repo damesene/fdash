@@ -152,5 +152,6 @@ export {
   type UiRootProps,
   usePortalContainer,
 } from "./ui-root.tsx";
+export { type ViewTab, ViewTabs, type ViewTabsProps } from "./view-tabs.tsx";
 export { focusFrameHeader, ViewerFrame, type ViewerFrameProps } from "./viewer-frame.tsx";
 export { TITLE_BAR_INSETS } from "./window-region.ts";

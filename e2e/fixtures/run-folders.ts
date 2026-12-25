@@ -7,6 +7,12 @@ import { resolve } from "node:path";
 // biome-ignore lint/style/noProcessEnv: the Playwright config and its workers read the port from here.
 export const E2E_PORT = Number(process.env.FDASH_E2E_PORT ?? 18081);
 
+/**
+ * The plugin repository the server knows, instead of the one of fdash: a file on this machine, which specs of plugin
+ * repositories serve themselves and which nobody serves otherwise. No spec asks a server on the internet.
+ */
+export const PLUGIN_REPOSITORY = `http://127.0.0.1:${E2E_PORT + 10_000}/fdash-plugins.json`;
+
 /** Everything one run writes, by port, so runs side by side never share a file. */
 const RUN = resolve(".test-tmp/e2e", String(E2E_PORT));
 

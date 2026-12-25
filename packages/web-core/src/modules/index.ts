@@ -21,6 +21,7 @@ export * from "./filter/index.ts";
 export * from "./folder-download/index.ts";
 export * from "./job-times/index.ts";
 export { moduleSetting, moduleSettingName, withModuleSetting } from "./module-settings.ts";
+export * from "./plugin-repositories/index.ts";
 export * from "./pull-to-refresh/index.ts";
 export {
   type ComposedModules,

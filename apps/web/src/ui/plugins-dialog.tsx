@@ -1,22 +1,31 @@
 import type { PluginDto } from "@fdash-app/contracts";
-import { Button, FormError, Modal } from "@fdash-app/ui-kit";
+import { Button, FormError, Modal, ViewTabs } from "@fdash-app/ui-kit";
 import type { UploadFile } from "@fdash-app/web-core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errorText } from "../features/errors/error-text.ts";
+import type { Formatters } from "../features/panel/format.ts";
 import { usePluginAdmin } from "../features/plugins/use-plugin-admin.ts";
 import type { PostMessage } from "../features/shell/use-status-messages.ts";
 import { useRestartActions, useRestartState } from "../features/system/use-restart.ts";
+import type { Modules } from "../modules/index.ts";
 import { PluginInstallDialog, PluginRemoveDialog } from "./plugin-change-dialogs.tsx";
 import { PluginListItem } from "./plugin-list-item.tsx";
 import { PluginSettingsDialog } from "./plugin-settings-dialog.tsx";
+
+/** What modules add to the plugins page. */
+export type PluginsPageModules = Pick<Modules, "pluginsTabs" | "pluginsHeadings" | "installedPlugin">;
 
 export interface PluginsDialogProps {
   readonly onClose: () => void;
   /** Lets the user choose the package to install (`Platform.pickFiles`). */
   readonly pickFiles: () => Promise<readonly UploadFile[]>;
   readonly notify: PostMessage;
+  readonly modules: PluginsPageModules;
+  readonly formats: Formatters;
 }
+
+const INSTALLED = "installed";
 
 /**
  * The plugins page of the settings (brief 8.4, 8.8, 11.11): above the list, while changes wait,
@@ -24,9 +33,10 @@ export interface PluginsDialogProps {
  * scheduled restart with its cancel); the installed plugins with their status, reason,
  * permissions and pending change; "Install plugin…" uploads a package and asks for the
  * confirmation, Remove asks whether to keep the plugin's data; "Settings…" opens a plugin's
- * settings page in its place.
+ * settings page in its place. Modules may add tabs beside the installed plugins; a package one of them had the core
+ * check goes through the same confirmation.
  */
-export function PluginsDialog({ onClose, pickFiles, notify }: PluginsDialogProps) {
+export function PluginsDialog({ onClose, pickFiles, notify, modules, formats }: PluginsDialogProps) {
   const { t } = useTranslation();
   const admin = usePluginAdmin(t, notify);
   const restart = useRestartState().data;
@@ -36,9 +46,16 @@ export function PluginsDialog({ onClose, pickFiles, notify }: PluginsDialogProps
   );
   const [removing, setRemoving] = useState<PluginDto | null>(null);
   const [configuring, setConfiguring] = useState<PluginDto | null>(null);
-  if (admin.staged !== null) {
+  const [tab, setTab] = useState(INSTALLED);
+  const { staged } = admin;
+  if (staged !== null) {
     return (
-      <PluginInstallDialog staged={admin.staged} onConfirm={admin.confirm} onCancel={admin.dismissStaged} />
+      <PluginInstallDialog
+        staged={staged}
+        installed={admin.plugins.find((plugin) => plugin.id === staged.plugin.id)}
+        onConfirm={admin.confirm}
+        onCancel={admin.dismissStaged}
+      />
     );
   }
   if (configuring !== null) {
@@ -62,6 +79,29 @@ export function PluginsDialog({ onClose, pickFiles, notify }: PluginsDialogProps
       if (file !== undefined) void admin.upload(file);
     });
   const shownError = admin.error ?? error;
+  const page = { plugins: admin.plugins, formats, onStaged: admin.ask };
+  const tabs = modules.pluginsTabs(page);
+  const installed = (
+    <>
+      {modules.pluginsHeadings(page)}
+      {admin.plugins.length === 0 && !admin.loading ? <p>{t("plugins.empty")}</p> : null}
+      <ul className="m-0 list-none p-0">
+        {admin.plugins.map((plugin) => (
+          <PluginListItem
+            key={plugin.id}
+            t={t}
+            plugin={plugin}
+            onEnable={admin.enable}
+            onDisable={admin.disable}
+            onRemove={setRemoving}
+            onCancelChange={admin.cancelChange}
+            onSettings={setConfiguring}
+            extra={modules.installedPlugin({ ...page, plugin })}
+          />
+        ))}
+      </ul>
+    </>
+  );
   return (
     <Modal
       title={t("plugins.title")}
@@ -94,21 +134,18 @@ export function PluginsDialog({ onClose, pickFiles, notify }: PluginsDialogProps
         </section>
       ) : null}
       {shownError === null ? null : <FormError>{shownError}</FormError>}
-      {admin.plugins.length === 0 && !admin.loading ? <p>{t("plugins.empty")}</p> : null}
-      <ul className="m-0 list-none p-0">
-        {admin.plugins.map((plugin) => (
-          <PluginListItem
-            key={plugin.id}
-            t={t}
-            plugin={plugin}
-            onEnable={admin.enable}
-            onDisable={admin.disable}
-            onRemove={setRemoving}
-            onCancelChange={admin.cancelChange}
-            onSettings={setConfiguring}
-          />
-        ))}
-      </ul>
+      {tabs.length === 0 ? (
+        installed
+      ) : (
+        <ViewTabs
+          label={t("plugins.title")}
+          tabs={[{ id: INSTALLED, label: t("plugins.installed") }, ...tabs]}
+          shown={tab}
+          onSelect={setTab}
+        >
+          {tabs.find((one) => one.id === tab)?.content ?? installed}
+        </ViewTabs>
+      )}
     </Modal>
   );
 }

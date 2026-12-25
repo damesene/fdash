@@ -34,12 +34,15 @@ import { iconOf } from "../ui/command-icon.ts";
 import { enabledWebModules } from "./registry.ts";
 import type {
   FolderGroup,
+  InstalledPluginProps,
   JobDetailProps,
   ListGestureListener,
   ListOverlayProps,
   ModuleHost,
   ModuleInstance,
   PlacesSectionProps,
+  PluginsPageProps,
+  PluginsTab,
   WebModule,
 } from "./web-module.ts";
 
@@ -98,6 +101,12 @@ export interface Modules {
   readonly overlays: () => ReactNode;
   /** What the modules add to the "File types" page. */
   readonly fileTypesSections: () => ReactNode;
+  /** The tabs the modules add to the plugins page. */
+  readonly pluginsTabs: (props: PluginsPageProps) => readonly PluginsTab[];
+  /** What the modules show above the installed plugins. */
+  readonly pluginsHeadings: (props: PluginsPageProps) => ReactNode;
+  /** What the modules add to the entry of an installed plugin. */
+  readonly installedPlugin: (props: InstalledPluginProps) => ReactNode;
   /** Whether a module has a menu or dialog open (an upload's question waits meanwhile). */
   readonly overlayOpen: () => boolean;
   /** The parts the modules add to a job row's second line, in module order. */
@@ -194,6 +203,9 @@ export function useModules(
     folderGroups: () => instances.flatMap((instance) => instance.folderGroups?.() ?? []),
     overlays: () => each((instance) => instance.overlay?.()),
     fileTypesSections: () => each((instance) => instance.fileTypesSection?.()),
+    pluginsTabs: (props) => instances.flatMap((instance) => instance.pluginsTab?.(props) ?? []),
+    pluginsHeadings: (props) => each((instance) => instance.pluginsHeading?.(props)),
+    installedPlugin: (props) => each((instance) => instance.installedPlugin?.(props)),
     overlayOpen: () => instances.some((instance) => (instance.overlay?.() ?? null) !== null),
     jobsHeading: () => each((instance) => instance.jobsHeading?.()),
     listGesture: {

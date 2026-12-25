@@ -7,12 +7,13 @@
  * the end of a path row, a section of the places view, folder groups of the folder picker,
  * overlays (menus and dialogs a module opens), details of a job's row in the jobs list, the
  * jobs list's heading row, the gestures on the shown list with an overlay over it (phone), a
- * section of the read-only "File types" page, a row decoration of the file lists (a visual in
+ * section of the read-only "File types" page, a tab of the plugins page with what goes above its installed plugins and
+ * into the entry of each, a row decoration of the file lists (a visual in
  * place of a row's icon), settings of this device (declared by the web-core half, read through
  * the decoration's props), and a start once the shell is up (members of the web
  * app manifest come from the web-core half, read when the app is built).
  */
-import type { JobDto, PluginDto, VfsPathDto } from "@fdash-app/contracts";
+import type { JobDto, PluginDto, StagedPluginDto, VfsPathDto } from "@fdash-app/contracts";
 import type { IconSource, RowLeading } from "@fdash-app/ui-kit";
 import type {
   Command,
@@ -157,6 +158,27 @@ export interface RowDecoratorProps {
   readonly report: (leadingFor: RowLeadingFor | undefined) => void;
 }
 
+/** What a module's parts of the plugins page get. */
+export interface PluginsPageProps {
+  /** The installed plugins, and those that wait for the restart. */
+  readonly plugins: readonly PluginDto[];
+  readonly formats: Formatters;
+  /** Takes a package the core has checked and staged: the page asks to confirm it, as after an upload. */
+  readonly onStaged: (staged: StagedPluginDto) => void;
+}
+
+/** A tab a module adds to the plugins page, beside "Installed". */
+export interface PluginsTab {
+  readonly id: string;
+  readonly label: string;
+  readonly content: ReactNode;
+}
+
+/** What a module's part of an installed plugin's entry gets. */
+export interface InstalledPluginProps extends PluginsPageProps {
+  readonly plugin: PluginDto;
+}
+
 /** A module running in the shell. */
 export interface ModuleInstance {
   /**
@@ -197,6 +219,12 @@ export interface ModuleInstance {
   readonly rowDecorator?: (props: RowDecoratorProps) => ReactNode;
   /** What the module adds to the "File types" page after the file types, read only (`null`: nothing). */
   readonly fileTypesSection?: () => ReactNode;
+  /** A tab of the plugins page; without any the page shows the installed plugins alone. */
+  readonly pluginsTab?: (props: PluginsPageProps) => PluginsTab;
+  /** What the module shows above the installed plugins. */
+  readonly pluginsHeading?: (props: PluginsPageProps) => ReactNode;
+  /** What the module adds to the entry of an installed plugin (`null`: nothing). */
+  readonly installedPlugin?: (props: InstalledPluginProps) => ReactNode;
   /**
    * Runs once the shell is up and the host's services are bound (each time the shell mounts; a
    * module that must act once per page load keeps its own flag).

@@ -7,6 +7,10 @@ features and may break things, which "Breaking changes" then names first; a new 
 
 ## Unreleased
 
+### Added
+
+- Install and update plugins from the fdash plugin repository inside the app: "Available" and "Check for updates" on the plugins page. The app asks the repository only then.
+
 ### Fixed
 
 - The page of a plugin no longer has a second X in its header. Close the page with the X of its tab or with Alt+W.

@@ -45,7 +45,10 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   single layout's pages, `useTouchGestures` `onGesture`/`onEnd`; `Modules.listGesture` hands them
   to every module), `listOverlay({ fetching })` (drawn over the shown list without moving it),
   `fileTypesSection()` (a read-only section of the "File types" page after the file types; folder
-  download lists its formats there, `DownloadFormatsCard`), `rowDecorator(props)` (a component
+  download lists its formats there, `DownloadFormatsCard`), `pluginsTab(page)` (a tab of the plugins page beside "Installed"; without one
+  the page has no tabs), `pluginsHeading(page)` (above the installed plugins) and `installedPlugin({ ...page, plugin })` (in the
+  entry of an installed plugin), where `page` has the plugins, the formatters and `onStaged`, which hands a staged package to the page's
+  confirmation, `rowDecorator(props)` (a component
   every file list renders with its rows, the blocks in view and the module's device settings; it
   draws nothing and reports through the bound `report` what to draw in place of rows' icons, ui-kit
   `FileListRow.leading`, the first module's decoration of a row wins; `Modules.rowDecorators`,
@@ -107,6 +110,11 @@ switched off or removed without touching the rest (AGENTS.md "Features are modul
   name dialog and the menu of the sets (overlays, the ui-kit `Menu` with a `MenuItem.action` per
   row), the section of the places view (a `ChoiceList` with the same rows), one folder picker group
   per set and the messages after opening (with the Undo action) or adding a set.
+- Plugin repositories (`plugin-repositories`, ADR-0047): web-core `modules/plugin-repositories/` holds what a repository's plugin offers
+  (`availablePlugins`: install, update, or replace one from elsewhere), what it says about an installed one (`installedOrigin`), the
+  versions to choose from (`versionChoices`) and the texts of problems; apps/web `modules/plugin-repositories/` holds the tab
+  "Available", the check for updates and the update in an installed plugin's entry. The server's half is not a module: the routes
+  `/plugin-repositories` are part of the core.
 - Job times (`job-times`): web-core `modules/job-times/` holds `jobTime` (when a job ran: ended,
   started or created, owner decision 2026-12-21); apps/web `modules/job-times/` adds it to each
   job row's second line through `jobDetail`, written short by `Formatters.shortDate`.

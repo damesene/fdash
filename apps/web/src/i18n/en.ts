@@ -349,6 +349,7 @@ export const EN = {
       "The plugin {{name}} was disabled after repeated crashes. Enable it in Settings, Plugins to try again.",
     open: "Plugins…",
     title: "Plugins",
+    installed: "Installed",
     empty: "No plugins installed",
     builtin: "Built in",
     version: "Version {{version}}",
@@ -392,6 +393,12 @@ export const EN = {
       confirm: "Install",
       cancel: "Cancel",
       staged: "{{name}} installs after a restart",
+      newPermissions: "New in this version: it may also",
+      downgrade:
+        "This version is older than the installed one. It may not be able to read what the newer one stored.",
+      otherSource:
+        "This plugin was installed from another source before. Its settings and stored data are deleted unless you keep them.",
+      keepData: "Keep its settings and stored data",
     },
     removal: {
       title: "Remove {{name}}?",

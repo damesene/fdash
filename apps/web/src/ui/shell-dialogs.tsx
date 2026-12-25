@@ -33,7 +33,7 @@ import { FileTypesDialog } from "./file-types-dialog.tsx";
 import { FolderPicker } from "./folder-picker.tsx";
 import { InfoSheet } from "./info-sheet.tsx";
 import { PlacesView } from "./places-view.tsx";
-import { PluginsDialog } from "./plugins-dialog.tsx";
+import { PluginsDialog, type PluginsPageModules } from "./plugins-dialog.tsx";
 import { SettingsDialog } from "./settings-dialog.tsx";
 import { ShortcutsDialog } from "./shortcuts-dialog.tsx";
 
@@ -54,7 +54,8 @@ export interface ShellDialogsProps {
   readonly picker: ReturnType<typeof useFolderPicker>;
   readonly roots: readonly RootDto[];
   /** What modules add to the places view and the folder picker, and the menus they have open. */
-  readonly modules: Pick<Modules, "placesSections" | "folderGroups" | "overlays" | "fileTypesSections">;
+  readonly modules: Pick<Modules, "placesSections" | "folderGroups" | "overlays" | "fileTypesSections"> &
+    PluginsPageModules;
   readonly onOpenFolder: (path: VfsPathDto) => void;
   /** The question which clipboard draft to add to. */
   readonly clipboard: Pick<ReturnType<typeof useClipboard>, "choice" | "answer">;
@@ -197,7 +198,13 @@ export function ShellDialogs(props: ShellDialogsProps) {
         <AboutDialog onClose={dialogs.closeAbout} desktopVersion={dialogs.desktopVersion} />
       ) : null}
       {dialogs.open === "plugins" ? (
-        <PluginsDialog onClose={dialogs.closePage} pickFiles={dialogs.pickFiles} notify={dialogs.notify} />
+        <PluginsDialog
+          onClose={dialogs.closePage}
+          pickFiles={dialogs.pickFiles}
+          notify={dialogs.notify}
+          modules={props.modules}
+          formats={props.formats}
+        />
       ) : null}
       {dialogs.open === "fileTypes" ? (
         <FileTypesDialog

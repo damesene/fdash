@@ -41,6 +41,23 @@ export function permissionTexts(permissions: PluginDto["permissions"]): readonly
   return texts.length === 0 ? [{ key: "plugins.permissions.none" }] : texts;
 }
 
+/**
+ * What a checked package asks for besides what its installed version may do already, for the confirmation of an
+ * update; nothing for a new plugin, whose permissions are all shown.
+ */
+export function newPermissionTexts(
+  staged: StagedPluginDto,
+  installed: PluginDto | undefined,
+): readonly PluginText[] {
+  if (staged.upgradeFrom === undefined || installed === undefined) return [];
+  const { fs, network } = staged.plugin.permissions;
+  const added = {
+    fs: installed.permissions.fs === "read" ? "none" : fs,
+    network: network.filter((host) => !installed.permissions.network.includes(host)),
+  } as const;
+  return added.fs === "none" && added.network.length === 0 ? [] : permissionTexts(added);
+}
+
 /** What the install confirmation asks about: a new plugin or an upgrade from the installed version. */
 export function stagedTitle(staged: StagedPluginDto): PluginText {
   const values = { name: staged.plugin.name, version: staged.plugin.version };

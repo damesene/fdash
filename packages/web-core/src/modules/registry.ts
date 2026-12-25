@@ -24,6 +24,7 @@ import { EDGE_SWIPE_MODULE } from "./edge-swipe/index.ts";
 import { FILTER_MODULE } from "./filter/index.ts";
 import { FOLDER_DOWNLOAD_MODULE } from "./folder-download/index.ts";
 import { JOB_TIMES_MODULE } from "./job-times/index.ts";
+import { PLUGIN_REPOSITORIES_MODULE } from "./plugin-repositories/index.ts";
 import { PULL_TO_REFRESH_MODULE } from "./pull-to-refresh/index.ts";
 import { RETRY_MODULE } from "./retry/index.ts";
 import { SHARE_TARGET_MODULE } from "./share-target/index.ts";
@@ -43,6 +44,7 @@ export const MODULE_REGISTRY: Readonly<Record<string, ModuleEntry>> = {
   "folder-download": { module: FOLDER_DOWNLOAD_MODULE, enabled: true },
   "share-target": { module: SHARE_TARGET_MODULE, enabled: true },
   thumbnails: { module: THUMBNAILS_MODULE, enabled: true },
+  "plugin-repositories": { module: PLUGIN_REPOSITORIES_MODULE, enabled: true },
 };
 
 /** What the enabled modules of a registry contribute together. */
