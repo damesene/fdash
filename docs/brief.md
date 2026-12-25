@@ -57,7 +57,7 @@ Still pending: any row added to STATUS "To confirm afterwards" after C-118. See 
 - Every file operation that can take time runs as a **background job in its own OS process**, independent of the UI, isolated from failures and cancellable at any time.
 - Extensible by **plugins** that can be installed and removed at runtime without rebuilding the app. Plugin code never runs inside the main server process and never mutates the filesystem directly.
 - Clean (hexagonal) architecture with **enforced** dependency rules.
-- **Priority is the web application.** A desktop application built with Electron is a future vision, not part of v1, but the architecture and the plugin system must already work unchanged in both deployments (section 14).
+- **Priority is the web application.** The desktop application built with Electron is not part of v1, but the architecture and the plugin system must work unchanged in both deployments (section 14).
 
 ---
 
@@ -150,6 +150,7 @@ fdash/
   apps/
     plugin-host/     Entry point of a plugin host process
     web/             React single-page app (UI layer and browser adapters), PWA
+    desktop/         Electron desktop app: main process and preload; it starts the core as a child process
   packages/
     contracts/       zod schemas for every wire format (HTTP, WebSocket, worker IPC, plugin RPC, plugin manifest, config)
     plugin-sdk/      Public semver-versioned API for plugin authors, entry points `server` and `web`
@@ -199,7 +200,7 @@ Additional rules:
 
 - No deep imports across packages. Each package exposes its public API through `src/index.ts` (and `plugin-sdk` through its `server` and `web` entry points and `testing`, its test harness for plugin authors, C-119). `fdash-job-runtime` never uses `fdash_adapters::server`, the persistence adapters, so that only the server can write state.
 - Optional features are modules (ADR-0031): `modules/<name>/` folders in `web-core`, `apps/web` and, for per-user data, `contracts`, reached by other code only through the module's `index.ts` and wired in by one line in each side's `modules/registry.ts` (section 11.1).
-- Code on either side of a process link uses only the `MessageTransport` port (ADR-0014); direct fork IPC calls outside the transport adapters fail an architecture test.
+- Code on either side of a process link uses only the `MessageTransport` port (ADR-0014); direct IPC calls outside the transport adapters fail an architecture test.
 - `contracts` knows nothing about the domain. Mapping between wire DTOs and domain types lives in `fdash-core-api` (OQ-3 A, owner 2026-12-22): its request handlers map API DTOs, and its `wire` codecs are shared by every boundary that crosses it (the core API, `fdash-job-runtime`, `fdash-adapters`).
 - Request handling that is not specific to one transport lives in `fdash-core-api` (OQ-3 A, owner 2026-12-22): validation against the contracts, identity resolution, idempotency keys, use case calls, DTO mapping, response validation and the mapping of errors to the contracts' error bodies. A transport (HTTP in `fdash-server`, the link of the desktop app) keeps only its framing: headers, CSRF, status codes, streaming bodies, WebSocket frames.
 - The runtime interfaces that plugins program against (plugin context, task context, actions) are defined as types in `contracts`. `plugin-sdk` re-exports them with helpers such as `definePlugin`; `apps/plugin-host` implements them, which is why it does not import `plugin-sdk`; the core has them as generated types.
@@ -208,7 +209,7 @@ Additional rules:
 
 ---
 
-## 5. Domain model (`@fdash-app/domain`)
+## 5. Domain model (`fdash-domain`)
 
 ### 5.1 Roots and paths
 
@@ -218,10 +219,10 @@ Additional rules:
   - `mount` is present when the location is inside a file opened as a folder: `{ source: VfsPath, providerId }` (see mounted roots below).
   - `segments` are `EntryName`s relative to the root or mount directory.
   - Instances are immutable and created only through factories (`VfsPath.root`, `fromSegments`, `mountRoot`, `parse`, `parseText`); helpers `rootPath`, `rootKey`, `mountDepth`, `pathText`, `mountChain`, `pathLineage` live in the domain.
-  - Wire and storage use the structured form (contracts `VfsPathSchema`; a segment on the wire is a string, or `{ bytes: base64 }` for a name that is not valid UTF-8). Mapping happens at the boundaries (`core-api/src/wire/path-dto.ts`, the core API's mappers; OQ-3 A).
+  - Wire and storage use the structured form (contracts `VfsPathSchema`; a segment on the wire is a string, or `{ bytes: base64 }` for a name that is not valid UTF-8). Mapping happens at the boundaries (`wire/path_dto.rs` in `fdash-core-api`, the core API's mappers; OQ-3 A).
   - **Text form for display and URLs only**, Unix-like with the root id as the first segment (owner decision 2026-12-20): `/media/Movies/Alien (1979)`, the root itself `/media`, inside a mount `/media/a.zip//acme-zip.zip:/dir/file`, nested `/media/a.zip//acme-zip.zip:/b.tar//acme-tar.tar:/x`. The roots overview is `/` where a text is needed (path bar, editing); it is not a path. Root ids cannot contain `/`, `%` or `:` (`^[a-z0-9][a-z0-9_-]{0,31}$`), so the first segment is unambiguous, and a root has no trailing `/`. In names, `%`, `/`, `:`, control characters and escaped bytes are percent-encoded (`encodeSegment`, `decodeSegment`), so the text is unambiguous for every name, including names with a colon or a slash. Only the canonical escape is accepted (an escape that spells valid UTF-8 must be written literally), so each path has exactly one text. HTTP query parameters use the text form (`VfsPathTextSchema`); request and response bodies use the structured form.
   - `rootKey(path)` identifies the tree a path lives in (the configured root id, or a canonical text for a mount). It is the key of maps (providers, capabilities, mount lifetimes); it is never parsed.
-- **EntryName** (A1): one segment. Names whose bytes are valid UTF-8 are Unicode strings, never normalised and compared exactly (case folding only by root capability, `pathKey`). Bytes that are not valid UTF-8 (possible on Linux) are kept reversibly as lone surrogates U+DC80 to U+DCFF ("surrogate escape", `entryNameFromBytes`, `entryNameToBytes`); valid UTF-8 never decodes to a lone surrogate, so every file can be listed, opened, copied and renamed. Validation is generic: empty, `.`, `..`, NUL and other lone surrogates are rejected; `/`, `\` and `:` are allowed in the domain because paths are structured. A provider rejects names its platform cannot store (`/` on POSIX, reserved names on Windows) with `INVALID_NAME`. `displayName` renders escaped bytes as `\xNN` for messages. Property tests (fast-check) cover byte round trips, text round trips and canonical escapes.
+- **EntryName** (A1): one segment. Names whose bytes are valid UTF-8 are Unicode strings, never normalised and compared exactly (case folding only by root capability, `pathKey`). Bytes that are not valid UTF-8 (possible on Linux) are kept reversibly as lone surrogates U+DC80 to U+DCFF ("surrogate escape", `entryNameFromBytes`, `entryNameToBytes`); valid UTF-8 never decodes to a lone surrogate, so every file can be listed, opened, copied and renamed. Validation is generic: empty, `.`, `..`, NUL and other lone surrogates are rejected; `/`, `\` and `:` are allowed in the domain because paths are structured. A provider rejects names its platform cannot store (`/` on POSIX, reserved names on Windows) with `INVALID_NAME`. `displayName` renders escaped bytes as `\xNN` for messages. Property tests (proptest) cover byte round trips, text round trips and canonical escapes.
 - **Mounted root** (temporary mount, owner decision A2): a file opened as a folder by a VFS provider contributed by a plugin, for example an archive. The mount is identified only by its source file and its provider (`<pluginId>.<providerId>`), so the same archive always gives the same path and a tab showing it recreates the mount after a restart. Mounts nest (an archive inside an archive: the source lies in another mount), up to 8 levels (`MAX_MOUNT_DEPTH`). A mounted root is read-only in v1, its label is the source file's name, and its capabilities come from the provider. The path bar builds its breadcrumb from the chain of sources (`media / a.zip / dir`).
 - **Mount lifetime** (application, pure state model keyed by `rootKey`): a mount stays open while a client shows it in a tab, a job reads from it, or a mount nested in it is open (including while a nested mount is being opened); without holders it closes after a grace period. Mounts live in memory only (section 10.4).
 - **The domain never sees OS paths.** Only VFS adapters translate a `VfsPath` into an OS path. This keeps the door open for Windows (desktop app) and remote providers.
@@ -311,7 +312,7 @@ A **JobStep** is one concrete unit of work (one file copied, one directory creat
 
 ---
 
-## 6. Application layer (`@fdash-app/application`)
+## 6. Application layer (`fdash-application`)
 
 ### 6.1 Ports
 
@@ -452,7 +453,7 @@ Both sides validate every message against the contracts. An invalid message is a
 
 | Context | Where it runs | Used for | Limits |
 |---|---|---|---|
-| Manifest | read by the server, no code | Static contributions: commands (with recommended keys), columns, settings schema, VFS providers, operations (with an optional download role, ADR-0033), file types with icons (OQ-7), the rendition role (ADR-0034), viewer and side panel pages, activation events | Validated by zod |
+| Manifest | read by the server, no code | Static contributions: commands (with recommended keys), columns, settings schema, VFS providers, operations (with an optional download role, ADR-0033), file types with icons (OQ-7), the rendition role (ADR-0034), viewer and side panel pages, activation events | Validated against the contracts |
 | Plugin host | own process per plugin, started lazily | Short calls: command handlers that return an action, column values, settings validation; browsing mounted archives (VFS provider list, stat, read) | Per-call timeout (default 5 s); restart with backoff; reads a mount's source only through the core |
 | Plugin task | plugin sandbox process started by the job worker, in its process group (`pluginTask` job, ADR-0024, which supersedes ADR-0010) | Long work: scanning, network lookups, analysis | Normal job controls (cancel, heartbeat, kill); read-only VFS: the worker serves the job owner's readable roots when the manifest asks for `fs: "read"`, plugin code never sees an OS path; network only through the worker's `http.fetch` within `permissions.network`; `kv` and settings through the server; output is a plan and/or a report |
 | Provider and operation code in a plan job | plugin sandbox process started by the job worker (`plan` job, ADR-0013) | Copying out of a mounted archive; `pluginOperation` steps (pack, unpack) | Normal job controls; read access to its own plugin directory only; reads the source or the step's inputs as streams served by the worker; writes only declared outputs through core streams |
@@ -550,7 +551,7 @@ Installing, upgrading and removing a plugin take effect only after a controlled 
 - **Disable** (no restart): cancel running tasks of the plugin, stop the host, hide its contributions in the UI.
 - **Enable** (no restart): show its contributions again; the host starts lazily.
 
-**Restart.** A restart is a controlled exit of the server process with an exit code that means "restart" (75). In Docker the container restart policy (`restart: unless-stopped`) starts it again. Restart is behind the `ApplicationLifecycle` port, so a future desktop shell can restart in its own way. Two modes:
+**Restart.** A restart is a controlled exit of the server process with an exit code that means "restart" (75). In Docker the container restart policy (`restart: unless-stopped`) starts it again. Restart is behind the `ApplicationLifecycle` port, so the desktop app can restart in its own way. Two modes:
 
 - **Restart now**: running jobs are cancelled in a controlled way and become `interrupted` (resumable after the restart), then the server exits.
 - **After jobs finish**: the server stops starting new jobs (queued jobs wait and are shown as waiting for the restart), and exits when the running jobs have finished. A scheduled restart can be cancelled; queued jobs then start normally.
@@ -984,7 +985,7 @@ These behaviours are acceptance criteria for M4. All thresholds are constants in
 - Core features must work without the service worker (desktop readiness).
 - The service worker never blocks a new version: it serves the app shell network first and falls back to the cache only offline. A client that sees an incompatible API version reloads (section 9, ADR-0015).
 - `share_target` in the manifest so files shared from other Android apps can be uploaded into a chosen folder. The share target is a feature module (OQ-9, ADR-0031): the manifest's `share_target` is generated at build time from the module's registry flag, so with the module off fdash is not offered as a share target.
-- `display_override: ["window-controls-overlay"]` (owner decision 2026-12-21, ADR-0028): an installed desktop app shows the header as its title bar next to the OS window buttons (the header keeps their insets free and its empty parts drag the window); `display: standalone` stays the fallback. A later Electron app does the same with `titleBarStyle: "hidden"` and `titleBarOverlay`, its colours following the theme.
+- `display_override: ["window-controls-overlay"]` (owner decision 2026-12-21, ADR-0028): an installed desktop app shows the header as its title bar next to the OS window buttons (the header keeps their insets free and its empty parts drag the window); `display: standalone` stays the fallback. The Electron app does the same with `titleBarStyle: "hidden"` and `titleBarOverlay`, its colours following the theme.
 
 ### 11.10 Accessibility and i18n
 
@@ -1098,7 +1099,7 @@ The rendition cache (ADR-0034) adds a key for its size limit (default 1 GiB); it
 
 ## 14. Desktop-app readiness (design constraint, not a v1 deliverable)
 
-The web application is the priority. A desktop application is a future vision. It is built with **Electron** for its windows. JavaScript plugins run on a Node of their own that the app brings. The core is a child process of the app without an open port (ADR-0041). Record this as ADR-0006 in M0, including the rejected alternatives (Tauri: Node core would run as a separate sidecar; Deno Desktop: experimental, Node compatibility of `fork` IPC and native modules unproven; React Native desktop and Avalonia: second UI or different language).
+The web application is the priority. The desktop application is built with **Electron** for its windows. JavaScript plugins run on a Node of their own that the app brings. The core is a child process of the app without an open port (ADR-0041). Record this as ADR-0006 in M0, including the rejected alternatives (Tauri: Node core would run as a separate sidecar; Deno Desktop: experimental, Node compatibility of `fork` IPC and native modules unproven; React Native desktop and Avalonia: second UI or different language).
 
 Owner decisions of 2026-12-21: an Electron spike on Electron 46 (Node 26), its result going into ADR-0006 (STATUS "Queue to the first release"), and a first Electron build released as a preview, `desktop-v0.1.0`, next to the server's `v0.9.0` (decisions-log 2026-12-21, section 13). The rest of this section still applies.
 
@@ -1106,7 +1107,7 @@ The desktop application uses the same executable, the plugin system, `contracts`
 
 Constraints that must hold from M0:
 
-1. The web UI talks to the core only through the `CoreClient` port. A future `IpcCoreClient` replaces `HttpWsCoreClient`.
+1. The web UI talks to the core only through the `CoreClient` port. The browser's client uses HTTP and WebSocket, the desktop app's a message port and the `fdash:` scheme.
 2. The core's composition and its transports are separate: HTTP and WebSocket for the server, the app's link for the desktop (`fdash-server desktop`).
 3. No Docker or Linux assumptions outside adapters and the Docker files: OS paths only in VFS adapters, process control only through `ProcessLauncher`, ownership and permissions only as optional capabilities.
 4. The local VFS adapter is written portably: names are joined only inside the adapters, relative to open directories, case sensitivity as a capability. Windows tests come later, but the code must not prevent them.
@@ -1125,12 +1126,12 @@ The same plugin package must work, without changes or rebuilds, on the Docker se
 3. **No direct I/O built-ins.** Plugin server code must not import `node:fs`, `node:child_process`, `node:net`, `node:http(s)`, `node:worker_threads` or similar. Pure computation built-ins (`node:crypto`, `node:path` for string handling of names, `node:util`) are allowed. The plugin template enforces this with a lint rule, and the Node.js permission model backs it up at runtime (section 8.8).
 4. **Pure JavaScript or WebAssembly only.** No native Node addons in plugins: their binary interface differs between Node.js and Electron and between operating systems. A plugin that needs heavy computation uses WebAssembly (for example compression in an archive plugin). Compiled-language plugins are WebAssembly components run by wasmtime, each in a process of its own like a JavaScript plugin; JavaScript is never compiled to WebAssembly (OQ-6). Near-native speed comes later through compute capabilities the core offers natively (hash, compress, decompress, image resize, text search), announced as versioned handshake capabilities (owner decision, decisions-log 2026-12-21).
 5. **Process launching is the core's job.** Plugin hosts and plugin task workers are started through `ProcessLauncher`. WebAssembly plugins run in the core's own executable, JavaScript plugins with the Node the core is given: the image's, or the one the desktop app brings. Plugins cannot tell the difference.
-6. **Plugin web assets are resolved, never hard-coded.** The web app obtains the URL of a plugin page from `CoreClient.pluginAssetUrl(pluginId, version, file)` and loads it into a sandboxed iframe. On the server this returns `/api/v1/plugins/<id>/<version>/assets/<file>`; in Electron it will return a custom protocol URL. Plugin pages never construct URLs to the core; they talk to fdash only through `postMessage`, wrapped by `@fdash-app/plugin-sdk/web` (8.7), so they do not depend on the web app's framework.
+6. **Plugin web assets are resolved, never hard-coded.** The web app obtains the URL of a plugin page from `CoreClient.pluginAssetUrl(pluginId, version, file)` and loads it into a sandboxed iframe. On the server this returns `/api/v1/plugins/<id>/<version>/assets/<file>`; in Electron the same path is served by the `fdash:` scheme. Plugin pages never construct URLs to the core; they talk to fdash only through `postMessage`, wrapped by `@fdash-app/plugin-sdk/web` (8.7), so they do not depend on the web app's framework.
 7. **Capabilities instead of assumptions.** The SDK exposes `ctx.platform`: `{ host: "server" | "desktop", capabilities: { openWithSystem, revealInOs, ... } }`, and the same values are available in `when` clauses (`host`, `canRevealInOs`, ...). A plugin that wants a desktop-only feature declares it with a `when` clause, so it is hidden on the web instead of failing. (Decided 2026-12-22, OQ-13: `ctx.platform` in the plugin runtime waits for the desktop work; until then `host` and the platform capabilities exist only as `when` clause keys.)
 8. **Same permissions everywhere.** Network allowlists, read-only VFS for tasks and plan-only mutations apply identically in both deployments.
 9. **Tested host-agnostic.** The SDK contract test suite runs every built-in plugin against a fake host in both `host: "server"` and `host: "desktop"` configurations from M5 onwards. (Until the runtime carries the deployment, OQ-13, these tests prove that built-in plugins answer both deployments alike and that no built-in `when` clause depends on the deployment.)
 
-Work expected later, not now: the Electron shell itself, an `IpcCoreClient`, Windows path and permission semantics, packaging, code signing, auto-update, native menus.
+Work expected later, not now: code signing, auto-update, native menus.
 
 ---
 
