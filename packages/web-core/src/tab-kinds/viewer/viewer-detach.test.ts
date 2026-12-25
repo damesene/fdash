@@ -98,6 +98,29 @@ describe("tabs in windows of their own", () => {
     expect(apply(full, { type: "attachTab", windowId: "w" }).panels[0].tabs).toHaveLength(MAX_TABS_PER_PANEL);
   });
 
+  it("are kept when they come back and both panels are full", () => {
+    const [left, right] = start.panels;
+    const full = (panel: typeof left, name: string) => ({
+      ...panel,
+      tabs: Array.from({ length: MAX_TABS_PER_PANEL }, (_, index) => ({
+        ...(panel.tabs[0] as (typeof panel.tabs)[number]),
+        id: `${name}${index}`,
+      })),
+      activeTabId: `${name}0`,
+    });
+    const [entry] = detached.detached;
+    const state: WorkspaceState = {
+      ...detached,
+      panels: [full(left, "l"), full(right, "r")],
+      detached: entry === undefined ? [] : [{ ...entry, tab: { ...entry.tab, locked: true } }],
+    };
+    expect(apply(state, { type: "attachAll" })).toBe(state);
+    expect(apply(state, { type: "closeDetached", windowId: "w" })).toBe(state);
+    const after = restored(state);
+    expect(after?.workspace.detached).toHaveLength(1);
+    expect(after?.returnedWindows).toEqual(["w"]);
+  });
+
   it("are not doubled by undoing a tab set, and stay when one is opened", () => {
     const undone = apply(detached, {
       type: "restoreTabs",

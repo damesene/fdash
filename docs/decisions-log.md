@@ -959,3 +959,4 @@ Significant decisions get an ADR in `adr/` instead.
 - 2026-12-25: A locked tab whose window is closed goes back to its panel. Reason: a lock means that the tab is not closed by accident.
 - 2026-12-25: "Move to a new window" is listed only where it can run, not shown disabled. Reason: folders cannot have a window yet and touch devices never, so it would be dead in most menus.
 - 2026-12-25: No warm page of a closed viewer is built. Reason: measured on an idle computer, it gains 5 to 6 ms for pdf and image and loses 6 to 8 ms for text, under the 100 ms set as the limit before (viewer-tabs-plan.md step 7).
+- 2026-12-25: A detached window that closes takes its tab with it only when the app's window is still there a second later. Reason: when the browser or the desktop app quits, the viewer's window may go first, and one tab too many is better than a lost one.

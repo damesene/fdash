@@ -63,7 +63,7 @@ export interface StoredWorkspaceLayout {
 
 /** What a stored workspace gives back. */
 export interface RestoredWorkspace {
-  /** The tabs that had windows of their own are tabs of their panels again. */
+  /** The tabs that had windows of their own are tabs of their panels again, as far as there is room. */
   readonly workspace: WorkspaceState;
   readonly tabDefaults: TabDefaults;
   /** Those windows, should they still be open (this one crashed): they are told to close. */
@@ -179,7 +179,7 @@ export function restoreWorkspace(
     detached,
   });
   return {
-    workspace: { ...workspace, detached: [] },
+    workspace,
     tabDefaults,
     returnedWindows: detached.map((entry) => entry.windowId),
   };

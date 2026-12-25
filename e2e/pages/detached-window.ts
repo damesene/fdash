@@ -25,6 +25,13 @@ export class DetachedWindow {
     return new DetachedWindow(await opened);
   }
 
+  /** The window's address opened by hand or by the browser's session restore: nobody has a tab for it. */
+  static async openWithoutTab(mainPage: Page, id: string): Promise<DetachedWindow> {
+    const page = await mainPage.context().newPage();
+    await page.goto(`/window.html${id}`);
+    return new DetachedWindow(page);
+  }
+
   /** Chooses the command without waiting for a window. */
   static async ask(app: FdashApp, name: string): Promise<void> {
     await app.left.openTabMenu(name);
@@ -41,6 +48,20 @@ export class DetachedWindow {
       if (!this.page.isClosed()) throw error;
     });
     await this.expectClosed();
+  }
+
+  /** Whether a key pressed in the header is left to the browser. */
+  async leavesToBrowser(fileName: string, key: string): Promise<boolean> {
+    await this.page.evaluate(
+      "addEventListener('keydown', (event) => { globalThis.keyTaken = event.defaultPrevented; })",
+    );
+    await this.viewers.pressInHeader(fileName, key);
+    return (await this.page.evaluate("globalThis.keyTaken")) === false;
+  }
+
+  /** The window has no tab and says so. */
+  async expectEmpty(): Promise<void> {
+    await expect(this.page.getByRole("status")).toContainText("This window has no tab any more");
   }
 
   async expectMessage(text: string): Promise<void> {

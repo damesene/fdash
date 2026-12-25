@@ -9,6 +9,7 @@ import {
   type DetachedWindowContext,
   type DeviceSettingsStore,
   HIDDEN_FRAMES,
+  keymapOf,
   type Platform,
   tabForWindow,
   viewerById,
@@ -29,6 +30,7 @@ import { DEFAULT_SETTINGS, useSettings } from "../features/settings/use-settings
 import { useStatusMessages } from "../features/shell/use-status-messages.ts";
 import { useViewerPages } from "../features/viewers/use-viewer-pages.ts";
 import { ViewersProvider, type ViewersView } from "../features/viewers/viewers-context.ts";
+import { DETACHED_NOTICES } from "../features/windows/detached-notices.ts";
 import { useWorkspace, type WorkspaceStore } from "../features/workspace/workspace-store.ts";
 import { contentOf } from "../tab-kinds/tab-contents.ts";
 import { statusLineMessages } from "./layouts/status-line-slot.tsx";
@@ -44,11 +46,7 @@ export interface DetachedShellProps {
   readonly deviceSettings: DeviceSettingsStore;
 }
 
-const NOTICES: Readonly<Record<DetachedNotice, string>> = {
-  full: "viewers.attachFull",
-  alone: "viewers.attachAlone",
-};
-/** The user's keys hold also for commands this window does not have: they do nothing then. */
+/** The user's keys hold also for commands this window does not have: a kind of tab asks for some (`keymapOf`). */
 const EVERY_COMMAND = { get: () => true };
 
 /**
@@ -73,7 +71,7 @@ export function DetachedShell({ owner, store, notice, platform, deviceSettings }
     return store.subscribe(() => owner.changed(tabForWindow(activeTab(store.getState()))));
   }, [owner, store]);
   useEffect(() => {
-    if (notice !== null) post(t(NOTICES[notice.notice]), "error");
+    if (notice !== null) post(t(DETACHED_NOTICES[notice.notice]), "error");
   }, [notice, post, t]);
 
   const registry = useMemo(() => {
@@ -90,7 +88,8 @@ export function DetachedShell({ owner, store, notice, platform, deviceSettings }
       }),
     [registry, owner, store],
   );
-  const keymap = useKeymap(settings.keymap, EVERY_COMMAND);
+  const everyKey = useKeymap(settings.keymap, EVERY_COMMAND);
+  const keymap = useMemo(() => keymapOf(everyKey, isEnabled), [everyKey, isEnabled]);
   useKeyboard({ platform, keymap, run, isEnabled, workspace, onType: () => undefined });
   // Only a window for a mouse gets here; a viewer that needs one stays when the pointer changes.
   const viewerOf = useCallback((id: string) => viewerById(plugins ?? [], id, DEFAULT_INPUT), [plugins]);

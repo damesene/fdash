@@ -10,6 +10,7 @@ import {
 import type { i18n } from "i18next";
 import { useEffect, useState } from "react";
 import { WorkspaceStore } from "../features/workspace/workspace-store.ts";
+import { DetachedNote } from "../ui/detached-note.tsx";
 import { DetachedShell } from "../ui/detached-shell.tsx";
 import { AppProviders } from "./app-providers.tsx";
 
@@ -17,7 +18,8 @@ export interface DetachedAppProps {
   readonly client: CoreClient;
   readonly platform: Platform;
   readonly deviceSettings: DeviceSettingsStore;
-  readonly link: WindowOwnerLink;
+  /** `undefined` for a window that no tab was given, as when its address was opened by hand. */
+  readonly link: WindowOwnerLink | undefined;
   readonly i18n: i18n;
 }
 
@@ -26,11 +28,14 @@ interface Shown {
   readonly store: WorkspaceStore;
 }
 
-/** The app in a window with one tab (ADR-0038): empty until the app's window sent the tab. */
+/** The app in a window with one tab (ADR-0038): empty until the app's window sent the tab, or says that none comes. */
 export function DetachedApp({ client, platform, deviceSettings, link, i18n }: DetachedAppProps) {
   const [shown, setShown] = useState<Shown | null>(null);
-  const [notice, setNotice] = useState<{ readonly notice: DetachedNotice } | null>(null);
+  const [notice, setNotice] = useState<{ readonly notice: DetachedNotice } | null>(
+    link === undefined ? { notice: "empty" } : null,
+  );
   useEffect(() => {
+    if (link === undefined) return undefined;
     const owner = new DetachedTabWindow({
       link,
       later: (action, delayMs) => {
@@ -49,6 +54,7 @@ export function DetachedApp({ client, platform, deviceSettings, link, i18n }: De
   }, [link]);
   return (
     <AppProviders client={client} i18n={i18n}>
+      {shown === null && notice !== null ? <DetachedNote notice={notice.notice} /> : null}
       {shown === null ? null : (
         <DetachedShell
           owner={shown.owner}

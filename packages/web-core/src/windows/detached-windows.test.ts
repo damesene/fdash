@@ -1,7 +1,7 @@
 import type { DetachedTab } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { MemoryWindowHost } from "../testing/memory-window-host.ts";
-import { DETACH_LIMIT_MS, DetachedWindows } from "./detached-windows.ts";
+import { CLOSED_AFTER_MS, DETACH_LIMIT_MS, DetachedWindows } from "./detached-windows.ts";
 
 const tabOf = (data: unknown): DetachedTab => ({ kind: "viewer", dataVersion: 2, data });
 
@@ -11,6 +11,7 @@ function app(returned?: readonly string[]) {
   const tabs = new Map([["t1", tabOf("here")]]);
   const said: unknown[][] = [];
   const timers = new Set<() => void>();
+  const delays: number[] = [];
   let room = true;
   let ids = 0;
   const windows = new DetachedWindows(
@@ -18,7 +19,7 @@ function app(returned?: readonly string[]) {
       host,
       newId: () => `w${++ids}`,
       later: (action, delayMs) => {
-        expect(delayMs).toBe(DETACH_LIMIT_MS);
+        delays.push(delayMs);
         timers.add(action);
         return () => timers.delete(action);
       },
@@ -50,7 +51,7 @@ function app(returned?: readonly string[]) {
   const noRoom = () => {
     room = false;
   };
-  return { host, tabs, said, timers, windows, shown, noRoom };
+  return { host, tabs, said, timers, delays, windows, shown, noRoom };
 }
 
 describe("DetachedWindows", () => {
@@ -126,8 +127,15 @@ describe("DetachedWindows", () => {
     full.host.say({ type: "attach", windowId: "w1", tab: tabOf("last") });
     expect(full.host.openWindows).toEqual(["w1"]);
     expect(full.host.posted.at(-1)).toEqual({ type: "full", windowId: "w1" });
-    full.host.closeByUser("w1");
-    expect(full.said.at(-1)).toEqual(["closed", "w1"]);
+  });
+
+  it("closes the tab with its window once the app has outlived it for a moment", () => {
+    const { host, said, timers, delays, shown } = app();
+    shown();
+    host.closeByUser("w1");
+    expect([said, delays]).toEqual([[], [DETACH_LIMIT_MS, CLOSED_AFTER_MS]]);
+    for (const pass of [...timers]) pass();
+    expect(said).toEqual([["closed", "w1"]]);
   });
 
   it("closes its windows with the app's and gives their tabs back", () => {
@@ -141,12 +149,32 @@ describe("DetachedWindows", () => {
     }
   });
 
-  it("does not bring back the tab of a window the user closed just before the app's window went", () => {
-    const { host, said, shown } = app();
+  it("takes the tab back when the app goes right after its window: the browser quits", () => {
+    const { host, said, timers, shown } = app();
     shown();
-    host.closeUnnoticed("w1");
+    host.closeByUser("w1");
+    expect([said, timers.size]).toEqual([[], 1]);
     host.leave();
-    expect(said).toEqual([["closed", "w1"], ["returned"]]);
+    expect([said, timers.size]).toEqual([[["returned"]], 0]);
+  });
+
+  it("says nothing of a tab the user closed before its window showed it", () => {
+    for (const end of ["limit", "closed"] as const) {
+      const { host, tabs, said, timers, windows } = app();
+      windows.detach("t1");
+      tabs.delete("t1");
+      if (end === "closed") host.closeByUser("w1");
+      else for (const action of [...timers]) action();
+      expect([said, host.openWindows]).toEqual([[], []]);
+    }
+  });
+
+  it("keeps the tab of a window that cannot show it, and closes the window", () => {
+    const { host, said, timers, windows } = app();
+    windows.detach("t1");
+    host.say({ type: "ready", windowId: "w1" });
+    host.say({ type: "attach", windowId: "w1", tab: tabOf("here") });
+    expect([said, host.openWindows, timers.size]).toEqual([[["stayed", "t1", "refused"]], [], 0]);
   });
 
   it("still opens windows after the browser brought the app's window back", () => {

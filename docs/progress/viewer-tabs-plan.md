@@ -529,7 +529,8 @@ export interface DetachedTab {
   status line says so.
 - **The detached window closes** (its Close button, Escape, the system's button): the tab is closed, a locked one goes back
   to its panel. The main window sees it by the window's handle (`closed`), so a reload of the detached window does not
-  count: it says `ready` again and gets the copy.
+  count: it says `ready` again and gets the copy. The tab is closed only when the main window is still there a second
+  later; when it goes too, the browser or the app is quitting, and the tab stays.
 - **Attach back** is a button in the header, as the window has no tab menu: `attach`, the tab goes back to its place, or to
   the end of a panel that changed meanwhile, and the window closes. A full panel says so and the window stays.
 - **The main window closes or reloads:** it closes its windows, and at its next start the tabs in `detached` are tabs again.

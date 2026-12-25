@@ -7,8 +7,6 @@ export interface OpenedWindow {
    * count. Not called after {@link close}.
    */
   onClosed(listener: () => void): void;
-  /** The window is gone, also when `onClosed` has not said so yet. */
-  isClosed(): boolean;
   close(): void;
 }
 

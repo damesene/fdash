@@ -50,9 +50,16 @@ describe("DetachedTabWindow", () => {
     expect([seen, pass()]).toEqual([["here"], undefined]);
   });
 
-  it("closes when nobody has a tab for it", () => {
+  it("says that nobody has a tab for it, and then closes", () => {
     const { seen, pass } = open();
-    expect([pass(), seen]).toEqual([TAB_LIMIT_MS, ["closed"]]);
+    expect([pass(), pass(), seen]).toEqual([OWNER_LIMIT_MS, TAB_LIMIT_MS, ["empty", "closed"]]);
+  });
+
+  it("still takes a tab that comes late", () => {
+    const { seen, say, pass } = open();
+    pass();
+    say({ type: "tab", windowId: "w1", tab: TAB });
+    expect([pass(), seen]).toEqual([undefined, ["empty", "here"]]);
   });
 
   it("closes at the word of a new app's window only when its own is gone", () => {

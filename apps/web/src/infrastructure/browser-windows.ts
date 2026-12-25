@@ -42,7 +42,6 @@ function openedWindow(opened: Window): OpenedWindow {
         listener();
       }, CLOSED_POLL_MS);
     },
-    isClosed: () => opened.closed,
     close() {
       window.clearInterval(timer);
       opened.close();
