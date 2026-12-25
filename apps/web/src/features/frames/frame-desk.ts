@@ -131,7 +131,7 @@ export class FrameDesk {
     if (this.#focusWanted?.tabId !== tabId) this.#focusWanted = null;
   }
 
-  /** How to ask whether the focus is in the page of a tab and nothing keeps it out, set by its frame. */
+  /** How to ask whether the focus is in the page of a tab, or nowhere, and nothing keeps it out, set by its frame. */
   onHasUser(tabId: string, ask: () => boolean): () => void {
     this.#hasUser.set(tabId, ask);
     return () => {
@@ -139,7 +139,10 @@ export class FrameDesk {
     };
   }
 
-  /** Whether the user is in the page of a tab now: the focus is in it and nothing lies over the pages. */
+  /**
+   * Whether the user can be in the page of a tab now: it is in sight, the focus is in it or nowhere, and nothing
+   * lies over the pages. Which of two such pages it is, `isAttended` says.
+   */
   hasUser(tabId: string): boolean {
     return this.#state.cover === null && this.#hasUser.get(tabId)?.() === true;
   }

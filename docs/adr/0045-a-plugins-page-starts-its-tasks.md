@@ -45,8 +45,9 @@ Two things follow from tasks started by a page:
    100 that left nothing. The app does not show the latter; they are there for a page whose window lost its
    connection while they ended.
 5. **The preview opens at once** when the task of a page proposes a plan, in the window that started the task, while
-   the user is in that page: its tab is the active one, the focus is in its frame, fdash's window has the focus,
-   and no dialog, menu or drawer is open. This is asked again when the plan has been fetched. In any other case, also while another preview is
+   the user is in that page: its tab is the active one and in sight, the focus is in its frame or on nothing (a
+   browser may leave it there when a page is tapped), fdash's window has the focus, and no dialog, menu or drawer
+   is open. This is asked again when the plan has been fetched. In any other case, also while another preview is
    open, the plan waits on the job's card as before and does not open later by itself. The card goes when the
    preview is open, and the task's job goes with the
    next maintenance (4) after the preview was answered. The user still confirms every plan.

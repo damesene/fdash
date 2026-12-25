@@ -808,8 +808,9 @@ await page.cancelTask(jobId);
 - The listener hears of all jobs of your plugin, also those another page or a command started, first as they are
   when the page connects and then at every change. Compare `jobId`. `kind` is `"task"`, or `"plan"` for the job that
   carries a plan of your plugin out; both have the same `planId`. Progress comes as often as the task reports it.
-- When the task answers a plan, its preview opens at once if the user is still in the page (the focus is in it) and
-  no other preview is open; else the plan waits on the job's card. Run takes nothing in the first second. Closing the preview sends the page nothing, so do not wait for a job of kind `"plan"`.
+- When the task answers a plan, its preview opens at once if the user is still in the page (its tab is active and
+  nothing else in fdash has the focus) and no other preview is open; else the plan waits on the job's card. Run takes
+  nothing in the first second. Closing the preview sends the page nothing, so do not wait for a job of kind `"plan"`.
 - Such a job shows on the jobs bar while it runs. It leaves the list when it ended well and has no plan or report
   left to look at, and stays when it failed (ADR-0045). fdash forgets it some minutes later, so keep results in
   `ctx.kv`, not in the job.
