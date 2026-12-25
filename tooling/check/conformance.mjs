@@ -6,9 +6,10 @@ import { spawnSync } from "node:child_process";
 import { unlessPassed } from "./unless-passed.mjs";
 
 const INPUTS = [
-  ...["rust", "apps/plugin-host", "packages/contracts", "plugins", "pnpm-lock.yaml"],
+  ...["rust", "apps/plugin-host", "packages/contracts", "packages/fdash-plugin-sdk", "packages/plugin-sdk"],
+  ...["plugins", "pnpm-lock.yaml", "vitest.config.ts", "vitest.conformance.config.ts"],
   ...["tooling/bench/src", "tooling/check", "tooling/conformance", "tooling/dev", "tooling/docker"],
-  ...["tooling/rust", "tooling/wasm-test-plugin"],
+  ...["tooling/release/src", "tooling/rust", "tooling/rust-plugins", "tooling/wasm-test-plugin"],
 ];
 const CLI = "tooling/conformance/src/cli.ts";
 const WITHOUT_TEMPLATE = ["--", "--exclude", "**/plugin-package.conformance.ts"];

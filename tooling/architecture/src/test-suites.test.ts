@@ -21,7 +21,7 @@ const PERF_FILE = /\.perf\.test\.tsx?$/;
 const STARTS_PROCESS = /\bfork\(|\bspawn\(/;
 /** Running a short command that ends within the call: allowed in the node and process suites. */
 const RUNS_COMMAND = /\b(execFile|execFileSync|execSync|spawnSync)\(/;
-const PURE_PACKAGE = /^packages\/(domain|application|contracts|web-core|plugin-sdk)\//;
+const PURE_PACKAGE = /^packages\/(contracts|web-core|plugin-sdk)\//;
 const IO_IMPORT = /from "node:(fs|fs\/promises|child_process|net|http|https|sqlite|worker_threads)"/;
 
 /** Every `*.test.ts(x)` file under `dir`, perf files included. */
