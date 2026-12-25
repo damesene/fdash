@@ -451,6 +451,9 @@ importers:
       '@fdash-app/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@fdash-app/release':
+        specifier: workspace:*
+        version: link:../release
       '@fdash-app/web-core':
         specifier: workspace:*
         version: link:../../packages/web-core

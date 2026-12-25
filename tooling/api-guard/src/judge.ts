@@ -32,13 +32,13 @@ export interface StoredFingerprint {
   readonly fingerprint: Fingerprint;
 }
 
-const listed = (changes: readonly Change[]) =>
+export const listed = (changes: readonly Change[]) =>
   changes.map(({ kind, text }) => `  ${kind}: ${text}`).join("\n");
 const worst = (changes: readonly Change[]) =>
   changes.some(({ kind }) => kind === "breaking") ? "breaking" : "addition";
 
 /** The fingerprint of the highest version that a release has. */
-function lastReleased(stored: readonly StoredFingerprint[]): Fingerprint | undefined {
+export function lastReleased(stored: readonly StoredFingerprint[]): Fingerprint | undefined {
   const released = stored.map(({ fingerprint }) => fingerprint).filter((each) => each.released !== null);
   return released.sort((a, b) => compareVersions(b.version, a.version))[0];
 }

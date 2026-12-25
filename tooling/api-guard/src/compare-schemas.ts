@@ -15,9 +15,9 @@ const NESTED = ["items", "propertyNames"];
 const UNIONS = ["anyOf", "oneOf"];
 const isUnion = (schema: JsonSchema) => UNIONS.some((keyword) => keyword in schema);
 
-const without = (schema: JsonSchema, keywords: readonly string[]): JsonSchema =>
+export const without = (schema: JsonSchema, keywords: readonly string[]): JsonSchema =>
   Object.fromEntries(Object.entries(schema).filter(([keyword]) => !keywords.includes(keyword)));
-const isSchema = (value: unknown): value is JsonSchema =>
+export const isSchema = (value: unknown): value is JsonSchema =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
 const quoted = (value: unknown) => JSON.stringify(value) ?? "nothing";
@@ -41,10 +41,11 @@ export class SchemaComparison {
   compare(before: JsonSchema, after: JsonSchema, direction: Direction, at: string): void {
     const [from, to] = [before.$ref, after.$ref];
     if (typeof from === "string" && typeof to === "string") {
+      // What stands beside the reference, such as a default, belongs to this place and not to the type.
+      this.#one(without(before, ["$ref"]), without(after, ["$ref"]), direction, at);
       const pair = `${direction} ${from} ${to}`;
       if (this.#seen.has(pair)) return;
       this.#seen.add(pair);
-      this.#one(without(before, ["$ref"]), without(after, ["$ref"]), direction, at);
       const [old, now] = [resolve({ $ref: from }, this.#before), resolve({ $ref: to }, this.#after)];
       this.#options(old, now, direction, `${typeName(to)} (fdash ${direction} it)`);
     } else this.#options(resolve(before, this.#before), resolve(after, this.#after), direction, at);
@@ -180,12 +181,12 @@ function resolve(schema: JsonSchema, types: Types): JsonSchema {
   return { ...resolve(found, types), ...without(schema, ["$ref"]) };
 }
 
-function valuesOf(schema: JsonSchema): readonly unknown[] | undefined {
+export function valuesOf(schema: JsonSchema): readonly unknown[] | undefined {
   if ("const" in schema) return [schema.const];
   return Array.isArray(schema.enum) ? schema.enum : undefined;
 }
 
-function optionsOf(schema: JsonSchema, types: Types): ReadonlyMap<string, JsonSchema> | undefined {
+export function optionsOf(schema: JsonSchema, types: Types): ReadonlyMap<string, JsonSchema> | undefined {
   // zod writes a union of plain types as a list of their names.
   if (Array.isArray(schema.type))
     return byTag(

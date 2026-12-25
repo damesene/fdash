@@ -6,7 +6,7 @@ import { REPOSITORY_ROOT, readWitSources } from "@fdash-app/wit-codegen";
 import { declarationFacts } from "./declaration-facts.ts";
 import type { CurrentApi } from "./judge.ts";
 import { SchemaReader } from "./schema-reader.ts";
-import { type ApiShape, shapeOf } from "./shape.ts";
+import { type ApiShape, type JsonSchema, shapeOf } from "./shape.ts";
 import { witFacts } from "./wit-facts.ts";
 
 /** What a JavaScript plugin exports and gets, whether it is made with the SDK or without. */
@@ -48,10 +48,13 @@ async function pluginApiShape(): Promise<ApiShape> {
     "page call state.save, state in bytes": { maximum: contracts.VIEW_STATE_MAX_BYTES },
     "page call kv.set, value in bytes": { maximum: contracts.PAGE_DATA_MAX_BYTES },
   };
-  const gives = { "page message": schemas.read(contracts.HostToFrameSchema) };
+  const gives: Record<string, JsonSchema> = {};
+  // Each on its own: a page drops a message it does not know (docs/plugins.md), so a new one is an addition.
+  for (const message of contracts.HostToFrameSchema.options)
+    gives[`message to a page ${message.shape.type.value}`] = schemas.read(message);
   for (const [name, { params, result }] of Object.entries(contracts.FRAME_RPC)) {
     Object.assign(takes, { [`page call ${name}`]: schemas.read(params) });
-    Object.assign(gives, { [`answer to the page call ${name}`]: schemas.read(result) });
+    gives[`answer to the page call ${name}`] = schemas.read(result);
   }
   return shapeOf({ facts: { ...facts, ...namesOfPlugins() }, demands, takes, gives, types: schemas.types });
 }

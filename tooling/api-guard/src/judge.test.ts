@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type CurrentApi, type Fingerprint, problemsOf, type StoredFingerprint } from "./judge.ts";
 import { type ApiShape, shapeOf } from "./shape.ts";
-import { updateOf } from "./update.ts";
+import { renotedOf, updateOf } from "./update.ts";
 import { lineOf, raised } from "./versions.ts";
 
 const text = { type: "string" };
@@ -113,6 +113,74 @@ describe("a released API", () => {
 
   it("does not go back to a lower version", () => {
     expect(problem(SHAPE, "0.5.9")).toContain("0.5.9, lower than 0.6.0, which v0.9.0 has");
+  });
+});
+
+describe("a part of something that was there", () => {
+  const route = (parts: ApiShape["takes"]) =>
+    shapeOf({ facts: { "GET /jobs": "a question" }, takes: { "page call kv.set": {}, ...parts } });
+  const from = (before: ApiShape, after: ApiShape) =>
+    problem(after, "0.6.0", [stored("0.6.0", "v0.9.0", before)]);
+  const query = (required: readonly string[]) => ({ "GET /jobs, query": request(required, "page") });
+  const limit = (maximum: number) => ({ "page call kv.set, value in bytes": { maximum } });
+
+  it("is something more to send, or a new limit, for those who use it", () => {
+    expect(from(route({}), route(query(["page"])))).toContain(
+      "breaking: GET /jobs, query.page: new required",
+    );
+    expect(from(route({}), route(query([])))).toContain("addition: GET /jobs, query.page: new optional");
+    expect(from(route({}), route(limit(5)))).toContain(
+      "breaking: page call kv.set, value in bytes: 'maximum'",
+    );
+    expect(from(route(limit(5)), route({}))).toContain(
+      "addition: page call kv.set, value in bytes: 'maximum'",
+    );
+    expect(from(route(query([])), route({}))).toContain("breaking: GET /jobs, query.page: the field is gone");
+  });
+
+  it("is an addition together with it", () => {
+    const more = {
+      "GET /new, query": request(["page"], "page"),
+      "page call count, value in bytes": { maximum: 5 },
+    };
+    const { facts, takes } = route(more);
+    const after = shapeOf({
+      facts: { ...facts, "GET /new": "a question" },
+      takes: { ...takes, "page call count": {} },
+    });
+    expect(from(route({}), after)).not.toContain("breaking");
+  });
+});
+
+describe("a difference that no rule knows", () => {
+  // Nobody refers to the type in a way that the rules follow.
+  const odd = (note: string) =>
+    shapeOf({ ...SHAPE, takes: { manifest: { patternProperties: { a: { note } } } } });
+  const same = (type: string) =>
+    shapeOf({
+      ...SHAPE,
+      gives: { answer: { $ref: `#/types/${type}` } },
+      types: { [type]: request(["id"], "id") },
+    });
+
+  it("is breaking, whatever it is", () => {
+    expect(problem(odd("new"), "0.6.0", [stored("0.6.0", "v0.9.0", odd("old"))])).toContain("breaking");
+  });
+
+  it("is none when only names of types or the order changed", () => {
+    expect(problem(same("Other"), "0.6.0", [stored("0.6.0", "v0.9.0", same("One"))])).toBe("");
+  });
+
+  it("may be written into a released file, but no change with a rule", () => {
+    const [released] = [stored("0.6.0", "v0.9.0", same("One"))];
+    expect(renotedOf(api("0.6.0", same("Other")), [released])).toEqual({
+      ...released.fingerprint,
+      shape: same("Other"),
+    });
+    expect(() => renotedOf(api("0.6.0"), [stored("0.6.0", "v0.9.0", odd("old"))])).toThrow(
+      "more than its notation",
+    );
+    expect(renotedOf(api("0.6.0"), [stored("0.6.0")])).toBeUndefined();
   });
 });
 

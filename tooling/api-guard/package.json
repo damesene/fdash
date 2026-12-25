@@ -7,6 +7,7 @@
   "type": "module",
   "dependencies": {
     "@fdash-app/contracts": "workspace:*",
+    "@fdash-app/release": "workspace:*",
     "@fdash-app/web-core": "workspace:*",
     "@fdash-app/wit-codegen": "workspace:*",
     "zod": "4.6.7"

@@ -542,8 +542,271 @@
       }
     },
     "gives": {
-      "page message": {
-        "$ref": "#/types/HostToFrame"
+      "message to a page init": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "init"
+          },
+          "protocolVersion": {
+            "type": "number",
+            "const": 2
+          },
+          "token": {
+            "$ref": "#/types/FrameToken"
+          },
+          "pluginId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "slot": {
+            "type": "string",
+            "enum": ["viewer", "tab"]
+          },
+          "theme": {
+            "$ref": "#/types/FrameTheme"
+          },
+          "locale": {
+            "type": "string",
+            "minLength": 2
+          },
+          "appKeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/KeyChord"
+            }
+          },
+          "file": {
+            "$ref": "#/types/FrameFile"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "$ref": "#/types/VfsPath"
+                },
+                "displayName": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "mimeType": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["file", "directory", "symlink", "other"]
+                }
+              },
+              "required": ["path", "displayName", "kind"]
+            }
+          },
+          "state": {
+            "$ref": "#/types/ViewState"
+          },
+          "detached": {
+            "type": "boolean",
+            "const": true
+          },
+          "fileUrl": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "minLength": 1
+              },
+              "expiresInSeconds": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 3600
+              }
+            },
+            "required": ["url", "expiresInSeconds"],
+            "additionalProperties": false
+          },
+          "rendition": {
+            "$ref": "#/types/FrameRendition"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": ["type", "protocolVersion", "token", "pluginId", "slot", "theme", "locale", "appKeys"]
+      },
+      "message to a page theme": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "theme"
+          },
+          "theme": {
+            "$ref": "#/types/FrameTheme"
+          }
+        },
+        "required": ["type", "theme"]
+      },
+      "message to a page context.changed": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "context.changed"
+          },
+          "locale": {
+            "type": "string",
+            "minLength": 2
+          },
+          "appKeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/types/KeyChord"
+            }
+          },
+          "settings": {
+            "$ref": "#/types/FormValues"
+          }
+        },
+        "required": ["type", "locale", "appKeys"]
+      },
+      "message to a page job.changed": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "job.changed"
+          },
+          "job": {
+            "$ref": "#/types/FrameJob"
+          }
+        },
+        "required": ["type", "job"]
+      },
+      "message to a page file.show": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "file.show"
+          },
+          "file": {
+            "$ref": "#/types/FrameFile"
+          }
+        },
+        "required": ["type", "file"]
+      },
+      "message to a page files.dropped": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "files.dropped"
+          },
+          "files": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "$ref": "#/types/VfsPath"
+                },
+                "displayName": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "mimeType": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["file", "directory", "symlink", "other"]
+                }
+              },
+              "required": ["path", "displayName", "kind"]
+            }
+          }
+        },
+        "required": ["type", "files"]
+      },
+      "message to a page event": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "event"
+          },
+          "name": {
+            "type": "string",
+            "enum": ["selection.changed"]
+          },
+          "payload": {
+            "$ref": "#/types/__schema0"
+          }
+        },
+        "required": ["type", "name", "payload"]
+      },
+      "message to a page rpc.result": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "rpc.result"
+          },
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "result": {
+            "$ref": "#/types/__schema0"
+          }
+        },
+        "required": ["type", "id", "result"]
+      },
+      "message to a page rpc.error": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "rpc.error"
+          },
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "error": {
+            "$ref": "#/types/ErrorBody"
+          }
+        },
+        "required": ["type", "id", "error"]
+      },
+      "message to a page focus.enter": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "focus.enter"
+          }
+        },
+        "required": ["type"]
       },
       "answer to the page call listDirectory": {
         "$ref": "#/types/DirectoryListing"
@@ -1516,276 +1779,6 @@
         "minLength": 22,
         "maxLength": 128
       },
-      "HostToFrame": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "const": "init"
-              },
-              "protocolVersion": {
-                "type": "number",
-                "const": 2
-              },
-              "token": {
-                "$ref": "#/types/FrameToken"
-              },
-              "pluginId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "slot": {
-                "type": "string",
-                "enum": ["viewer", "tab"]
-              },
-              "theme": {
-                "$ref": "#/types/FrameTheme"
-              },
-              "locale": {
-                "type": "string",
-                "minLength": 2
-              },
-              "appKeys": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/types/KeyChord"
-                }
-              },
-              "file": {
-                "$ref": "#/types/FrameFile"
-              },
-              "files": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "path": {
-                      "$ref": "#/types/VfsPath"
-                    },
-                    "displayName": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "size": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "mimeType": {
-                      "type": "string"
-                    },
-                    "kind": {
-                      "type": "string",
-                      "enum": ["file", "directory", "symlink", "other"]
-                    }
-                  },
-                  "required": ["path", "displayName", "kind"]
-                }
-              },
-              "state": {
-                "$ref": "#/types/ViewState"
-              },
-              "detached": {
-                "type": "boolean",
-                "const": true
-              },
-              "fileUrl": {
-                "type": "object",
-                "properties": {
-                  "url": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "expiresInSeconds": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 3600
-                  }
-                },
-                "required": ["url", "expiresInSeconds"],
-                "additionalProperties": false
-              },
-              "rendition": {
-                "$ref": "#/types/FrameRendition"
-              },
-              "capabilities": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              }
-            },
-            "required": ["type", "protocolVersion", "token", "pluginId", "slot", "theme", "locale", "appKeys"]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "const": "theme"
-              },
-              "theme": {
-                "$ref": "#/types/FrameTheme"
-              }
-            },
-            "required": ["type", "theme"]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "const": "context.changed"
-              },
-              "locale": {
-                "type": "string",
-                "minLength": 2
-              },
-              "appKeys": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/types/KeyChord"
-                }
-              },
-              "settings": {
-                "$ref": "#/types/FormValues"
-              }
-            },
-            "required": ["type", "locale", "appKeys"]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "const": "job.changed"
-              },
-              "job": {
-                "$ref": "#/types/FrameJob"
-              }
-            },
-            "required": ["type", "job"]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "const": "file.show"
-              },
-              "file": {
-                "$ref": "#/types/FrameFile"
-              }
-            },
-            "required": ["type", "file"]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "const": "files.dropped"
-              },
-              "files": {
-                "minItems": 1,
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "path": {
-                      "$ref": "#/types/VfsPath"
-                    },
-                    "displayName": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "size": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "mimeType": {
-                      "type": "string"
-                    },
-                    "kind": {
-                      "type": "string",
-                      "enum": ["file", "directory", "symlink", "other"]
-                    }
-                  },
-                  "required": ["path", "displayName", "kind"]
-                }
-              }
-            },
-            "required": ["type", "files"]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "const": "event"
-              },
-              "name": {
-                "type": "string",
-                "enum": ["selection.changed"]
-              },
-              "payload": {
-                "$ref": "#/types/__schema0"
-              }
-            },
-            "required": ["type", "name", "payload"]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "const": "rpc.result"
-              },
-              "id": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991
-              },
-              "result": {
-                "$ref": "#/types/__schema1"
-              }
-            },
-            "required": ["type", "id", "result"]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "const": "rpc.error"
-              },
-              "id": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991
-              },
-              "error": {
-                "$ref": "#/types/ErrorBody"
-              }
-            },
-            "required": ["type", "id", "error"]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "type": {
-                "type": "string",
-                "const": "focus.enter"
-              }
-            },
-            "required": ["type"]
-          }
-        ]
-      },
       "FrameTheme": {
         "type": "object",
         "propertyNames": {
@@ -2155,37 +2148,6 @@
             },
             "additionalProperties": {
               "$ref": "#/types/__schema0"
-            }
-          }
-        ]
-      },
-      "__schema1": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "number"
-          },
-          {
-            "type": "boolean"
-          },
-          {
-            "type": "null"
-          },
-          {
-            "type": "array",
-            "items": {
-              "$ref": "#/types/__schema1"
-            }
-          },
-          {
-            "type": "object",
-            "propertyNames": {
-              "type": "string"
-            },
-            "additionalProperties": {
-              "$ref": "#/types/__schema1"
             }
           }
         ]

@@ -145,6 +145,14 @@ describe("a named type", () => {
     expect(changes("gives", Outer, Outer, [{ Inner }, {}])).toEqual([]);
   });
 
+  it("may have another default in each place", () => {
+    const Inner = z.object({ value: z.string() });
+    const outer = (value: string) => z.object({ first: Inner, second: Inner.default({ value }) });
+    expect(changes("takes", outer("a"), outer("b"), [{ Inner }, { Inner }])).toEqual([
+      `breaking: it.second: 'default' was {"value":"a"} and is {"value":"b"}`,
+    ]);
+  });
+
   it("may contain itself", () => {
     const tree = (value: z.ZodType) => {
       const Tree: z.ZodType = z.object({

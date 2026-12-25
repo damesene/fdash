@@ -1,14 +1,25 @@
-import { type Direction, SchemaComparison } from "./compare-schemas.ts";
+import { SchemaComparison } from "./compare-schemas.ts";
+import { sameShape } from "./same-shape.ts";
 import type { ApiShape, Change, JsonSchema } from "./shape.ts";
 
-/** Every change between two shapes of an API, the breaking ones first. */
+/** Every change between two shapes of an API, the breaking ones first; one that no rule names is breaking as well. */
 export function compareShapes(before: ApiShape, after: ApiShape): readonly Change[] {
+  const changes = knownChanges(before, after);
+  if (changes.length > 0 || sameShape(before, after)) return changes;
+  return [{ kind: "breaking", text: UNCLASSIFIED }];
+}
+
+const UNCLASSIFIED =
+  "something that the comparison has no rule for (see the difference that pnpm api:update makes, and add the rule to compare-schemas.ts)";
+
+/** The changes that the rules find. */
+export function knownChanges(before: ApiShape, after: ApiShape): readonly Change[] {
   const schemas = new SchemaComparison(before.types, after.types);
   const changes = [
     ...texts(before.facts, after.facts, "addition"),
     ...texts(before.demands, after.demands, "breaking"),
-    ...named(schemas, before.takes, after.takes, "takes"),
-    ...named(schemas, before.gives, after.gives, "gives"),
+    ...taken(schemas, before, after),
+    ...given(schemas, before.gives, after.gives),
     ...events(before, after),
     ...schemas.changes,
   ];
@@ -32,21 +43,43 @@ const added = (before: object, after: object, kind: Change["kind"]): Change[] =>
     .filter((name) => !(name in before))
     .map((name) => ({ kind, text: `${name}: is new` }));
 
-/** What an API takes or gives by name; the schemas of a name are compared by `schemas`. */
-function named(
-  schemas: SchemaComparison,
-  before: Readonly<Record<string, JsonSchema>>,
-  after: Readonly<Record<string, JsonSchema>>,
-  direction: Direction,
-): Change[] {
+/** What an API gives by name; the schemas of a name are compared by `schemas`. */
+function given(schemas: SchemaComparison, before: ApiShape["gives"], after: ApiShape["gives"]): Change[] {
   const gone: Change[] = [];
   for (const [name, schema] of Object.entries(before)) {
     const now = after[name];
     if (now === undefined) gone.push({ kind: "breaking", text: `${name}: is gone` });
-    else schemas.compare(schema, now, direction, name);
+    else schemas.compare(schema, now, "gives", name);
   }
   return [...gone, ...added(before, after, "addition")];
 }
+
+/**
+ * What an API takes by name. `GET /jobs, query` is a part of `GET /jobs`: where that was there before, a new part is
+ * something more to send, or a new limit, for those who use it already.
+ */
+function taken(schemas: SchemaComparison, before: ApiShape, after: ApiShape): Change[] {
+  const changes: Change[] = [];
+  for (const name of new Set([...Object.keys(before.takes), ...Object.keys(after.takes)])) {
+    const [old, now] = [before.takes[name], after.takes[name]];
+    if (old !== undefined && now !== undefined) schemas.compare(old, now, "takes", name);
+    else if (hasOwner(before, name) && hasOwner(after, name))
+      schemas.compare(old ?? nothingLike(now), now ?? nothingLike(old), "takes", name);
+    else if (now === undefined) changes.push({ kind: "breaking", text: `${name}: is gone` });
+    else changes.push({ kind: "addition", text: `${name}: is new` });
+  }
+  return changes;
+}
+
+/** Whether the shape has what the part belongs to: a route, a call of pages, a key of the user data. */
+function hasOwner({ facts, takes }: ApiShape, name: string): boolean {
+  const [owner = "", part] = name.split(", ");
+  return part !== undefined && (owner in facts || owner in takes);
+}
+
+/** What a part that is not there says: no field to send, or no limit. */
+const nothingLike = (part: JsonSchema | undefined): JsonSchema =>
+  part !== undefined && "maximum" in part && !("type" in part) ? {} : { type: "object" };
 
 function events(before: ApiShape, after: ApiShape): Change[] {
   const changes = added(before.events, after.events, "addition");

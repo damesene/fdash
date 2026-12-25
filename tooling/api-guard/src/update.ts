@@ -1,8 +1,10 @@
-import { compareShapes } from "./compare-shapes.ts";
+import { compareShapes, knownChanges } from "./compare-shapes.ts";
 import {
   type CurrentApi,
   type Fingerprint,
+  lastReleased,
   leftOver,
+  listed,
   type StoredFingerprint,
   versionProblem,
 } from "./judge.ts";
@@ -12,6 +14,22 @@ export interface Update {
   readonly write?: Fingerprint;
   /** Versions whose fingerprints go: no release had them. */
   readonly remove: readonly string[];
+}
+
+/**
+ * The last released fingerprint written as the sources are now, when an upgrade of zod or TypeScript changed only the
+ * notation. Throws when a rule finds a change, as then more than the notation is another. A difference that no rule
+ * knows passes, so its author must have read it.
+ */
+export function renotedOf(api: CurrentApi, stored: readonly StoredFingerprint[]): Fingerprint | undefined {
+  const last = lastReleased(stored);
+  if (last === undefined) return undefined;
+  const changes = knownChanges(last.shape, api.shape);
+  if (changes.length > 0)
+    throw new Error(
+      `The ${api.title} changed since ${last.version} by more than its notation:\n${listed(changes)}\nIf nothing else was changed, schema-reader.ts has to write the new notation in the old way.`,
+    );
+  return { ...last, shape: api.shape };
 }
 
 /**
