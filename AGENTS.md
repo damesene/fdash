@@ -237,7 +237,8 @@ Additional rules:
   `pnpm check` fails while they are stale.
 - `pnpm format`: apply Biome formatting.
 - `pnpm gen:plugin-runtime`: regenerate the plugin runtime types and schemas from `packages/contracts/wit`
-  (ADR-0023); `pnpm check` fails while they are stale.
+  (ADR-0023); `pnpm check` fails while they are stale, or while a source names another version of the
+  interface than `PLUGIN_RUNTIME_VERSION` (`plugin-interface-version.test.ts`).
 
 ## Coding conventions
 
@@ -375,7 +376,13 @@ lists the approved split.
 - One place decides the layout: `AppShell` renders the composition that `LAYOUTS`
   (`apps/web/src/ui/layouts/layouts.ts`) maps the layout to. Each layout is a complete composition
   in its own folder under `ui/layouts/` with its own header, panels and bottom bar; a new layout is
-  a new composition plus one entry in `LAYOUTS`.
+  a new composition plus one entry in `LAYOUTS`. A window with one detached tab (`window.html`) is not a
+  layout: it has a root of its own, `ui/detached-shell.tsx`.
+- What a tab shows is a kind (folder, viewer, page; ADR-0038): `packages/web-core/src/tab-kinds/` holds its
+  logic, `apps/web/src/tab-kinds/` its view. Only these folders read a tab's `kindId` and `kindData`; other
+  code asks through their functions. A new kind is a new folder on both sides plus its registry line.
+- Plugin pages are drawn only in the frame layer (`apps/web/src/features/frames/`), beside the layout: an
+  iframe that moves in the document loads again.
 - No other component branches on the layout or on the input type to render differently: no
   `layout` props, no comparisons with `"single"`/`"dual"` or `"coarse"`/`"fine"`. Layout-dependent
   behaviour is decided in web-core (commands get the layout in their context); input changes
@@ -393,7 +400,8 @@ lists the approved split.
 - Mouse behaviour in file lists is the web-core pointer policy (`listing/pointer-policy.ts`, device
   setting "Mouse selection"), not conditions in components.
 - Enforced by `tooling/architecture/src/layout-selection.test.ts` (allow-lists with reasons) and
-  ESLint (literal `Menu` items in apps/web, proven in `menu-items.test.ts`).
+  ESLint (literal `Menu` items in apps/web, proven in `menu-items.test.ts`); `tab-kinds.test.ts` enforces
+  the tab kinds.
 
 ## Testing
 
