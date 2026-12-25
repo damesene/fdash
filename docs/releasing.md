@@ -274,6 +274,6 @@ auto-update, and builds for a second architecture per OS.
    A test build installed on Windows with the earlier id `io.github.damesene.fdash` is not replaced
    by a build with the new one, although both install into the same folder by default: uninstall it
    first (Settings, Apps). The uninstaller keeps the data folder, so settings and jobs stay.
-2. **Publish the npm packages** `@fdash-app/contracts` and then `@fdash-app/plugin-sdk`, same
-   version, from a clean checkout (`pnpm publish` in each package, ADR-0035). The release
+2. **Publish the npm packages** `@fdash-app/contracts` and then `@fdash-app/plugin-sdk`
+   from a clean checkout (`pnpm publish` in each package, ADR-0035). The release
    workflow does not publish to npm.

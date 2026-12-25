@@ -15,12 +15,13 @@ use std::time::Duration;
 use bytes::Bytes;
 use fdash_application::ports::{LinkEvent, MessageTransport, OutgoingStream};
 use fdash_application::testing::{InMemoryTransport, transport_pair};
+use fdash_contracts::plugin_runtime::PLUGIN_API_VERSION;
 use fdash_os::compiled_plugin::CacheKey;
 use fdash_wasm_host::{Ended, HostOptions, run};
 
 mod compiled;
 
-use compiled::{compiled, test_plugin};
+use compiled::{TEST_PLUGIN, compiled, test_plugin};
 
 /// A component that has nothing.
 const EMPTY: &[u8] = b"\0asm\x0d\0\x01\0";
@@ -31,6 +32,18 @@ const WASI: &[u8] =
 const FILE_NAME: &str = "plugin";
 const MEMORY: usize = 64 << 20;
 const PATIENCE: Duration = Duration::from_secs(60);
+
+/// The test plugin as if it had been built for another version (of the same length) of the plugin API.
+fn test_plugin_for(api_version: &str) -> &'static [u8] {
+    let (built, other) = ("@0.6.0", format!("@{api_version}"));
+    let mut component = TEST_PLUGIN.to_vec();
+    let named = TEST_PLUGIN.windows(built.len()).enumerate();
+    for (at, _) in named.filter(|(_, bytes)| *bytes == built.as_bytes()) {
+        let place = component.iter_mut().skip(at);
+        place.zip(other.bytes()).for_each(|(old, new)| *old = new);
+    }
+    component.leak()
+}
 
 /// The core's side of one plugin.
 struct Core {
@@ -68,6 +81,15 @@ impl Core {
         compiled: &[u8],
         link: impl FnOnce(InMemoryTransport) -> Arc<dyn MessageTransport>,
     ) -> Self {
+        Self::start_on(PLUGIN_API_VERSION, memory_bytes, compiled, link)
+    }
+
+    fn start_on(
+        api_version: &str,
+        memory_bytes: usize,
+        compiled: &[u8],
+        link: impl FnOnce(InMemoryTransport) -> Arc<dyn MessageTransport>,
+    ) -> Self {
         let [(core, mut events), (plugin, arriving)] = transport_pair();
         let (tell, said) = channel();
         thread::spawn(move || {
@@ -77,6 +99,7 @@ impl Core {
         });
         let options = HostOptions {
             plugin_id: "test".to_owned(),
+            api_version: api_version.to_owned(),
             memory_bytes,
         };
         let link = link(plugin);
@@ -110,11 +133,16 @@ impl Core {
 
     /// The test plugin after its handshake.
     fn ready() -> Self {
-        let core = Self::with(test_plugin());
+        Self::ready_on(PLUGIN_API_VERSION)
+    }
+
+    /// The test plugin after its handshake with a host of another version.
+    fn ready_on(api_version: &str) -> Self {
+        let core = Self::start_on(api_version, MEMORY, test_plugin(), |link| Arc::new(link));
         let hello = core.answer("lifecycle.hello", &hello("test"));
         assert_eq!(
             hello,
-            result(r#"{"sdkVersion":"0.1.0","requires":[],"uses":[]}"#)
+            result(r#"{"apiVersion":"0.6.0","requires":[],"uses":[]}"#)
         );
         core
     }
@@ -165,7 +193,7 @@ fn result(result: &str) -> String {
 
 fn hello(plugin: &str) -> String {
     format!(
-        r#"{{"hello":{{"hostVersion":"1","sdkVersions":["0.6.0"],"capabilities":[],"context":"host","pluginId":"{plugin}"}}}}"#
+        r#"{{"hello":{{"hostVersion":"1","apiVersions":["0.6.0"],"capabilities":[],"context":"host","pluginId":"{plugin}"}}}}"#
     )
 }
 
@@ -361,7 +389,7 @@ fn before_the_handshake_nothing_runs() {
         "{other}"
     );
     let own = core.answer("lifecycle.hello", &hello("test"));
-    assert!(own.contains("sdkVersion"), "{own}");
+    assert!(own.contains("apiVersion"), "{own}");
 }
 
 #[test]
@@ -378,6 +406,53 @@ fn a_file_that_cannot_run_here_is_named_in_the_answer() {
             && empty.contains("it exports none of them"),
         "{empty}"
     );
+}
+
+/// A fix or an addition of the plugin API raises its patch version: what was built before keeps running, with every
+/// kind of call: one with JSON, one that waits for the core and a stream, which is linked in a way of its own.
+#[test]
+fn a_component_built_for_an_older_patch_version_runs() {
+    let core = Core::ready_on("0.6.7");
+    let echo = core.answer("commands.invoke", &command("echo"));
+    assert!(echo.contains("selected 1"), "{echo}");
+    core.call("tasks.run", &task("kv", ""));
+    core.next_with("kv.get");
+    core.say(r#"{"jsonrpc":"2.0","id":1,"result":41}"#);
+    core.next_with("kv.set");
+    core.say(r#"{"jsonrpc":"2.0","id":2,"result":null}"#);
+    core.next_with(r#""rows":[{"runs":42}]"#);
+    core.call("tasks.run", &task("hash", FILE));
+    core.next_with("files.read");
+    let mut stream = core.link.open_stream();
+    let id = stream.id();
+    core.say(&format!(r#"{{"jsonrpc":"2.0","id":3,"result":{id}}}"#));
+    stream.write_blocking(Bytes::from_static(b"four")).unwrap();
+    stream.end_blocking().unwrap();
+    core.next_with(r#""rows":[{"name":"f","size":4}]"#);
+}
+
+#[test]
+fn a_component_built_for_a_newer_patch_or_another_line_is_refused() {
+    let newer = compiled(test_plugin_for("0.6.1"));
+    let older_line = compiled(test_plugin_for("0.5.0"));
+    for (api_version, compiled, name) in [
+        ("0.6.0", newer.as_slice(), "/kv@0.6.1"),
+        ("0.6.0", &older_line, "/kv@0.5.0"),
+        ("0.7.0", test_plugin(), "/kv@0.6.0"),
+    ] {
+        let core = Core::start_on(api_version, MEMORY, compiled, |link| Arc::new(link));
+        let answer = core.answer("lifecycle.hello", &hello("test"));
+        let reason = format!(
+            "built for another version of the plugin API; this fdash runs components for {api_version}"
+        );
+        assert!(
+            answer.contains(&reason) && answer.contains(name),
+            "{answer}"
+        );
+    }
+    let core = Core::start_on("0.6.1", MEMORY, &newer, |link| Arc::new(link));
+    let answer = core.answer("lifecycle.hello", &hello("test"));
+    assert!(answer.contains("apiVersion"), "{answer}");
 }
 
 #[test]

@@ -19,7 +19,10 @@ use fdash_domain::{DomainError, DomainErrorCode, PluginSource};
 use futures_util::{StreamExt as _, stream};
 
 use crate::folder::{Folder, run};
-use crate::zip_writer::{Entry, entry, zip};
+use crate::zip_writer::{Entry, entry, file, zip};
+
+/// The WebAssembly test plugin, built for the version 0.6.0 of the plugin API.
+const COMPONENT: &[u8] = include_bytes!("../../../../../tooling/wasm-test-plugin/plugin.wasm");
 
 /// A clock that can hold up who asks it for the time.
 #[derive(Debug, Default)]
@@ -58,6 +61,10 @@ fn setup_with(limits: PluginPackageLimits) -> Setup {
 }
 
 fn setup_at(limits: PluginPackageLimits, clock: Arc<dyn Clock>) -> Setup {
+    setup_for(&["0.1.0"], limits, clock)
+}
+
+fn setup_for(api_versions: &[&str], limits: PluginPackageLimits, clock: Arc<dyn Clock>) -> Setup {
     let folder = Folder::new();
     folder.make("builtin/checksum");
     let logger = Arc::new(RecordingLogger::default());
@@ -66,7 +73,7 @@ fn setup_at(limits: PluginPackageLimits, clock: Arc<dyn Clock>) -> Setup {
         builtin_dir: folder.file("builtin"),
         data_dir: folder.file("plugin-data"),
         offer: PluginHostOffer {
-            sdk_versions: vec!["0.1.0".to_owned()],
+            api_versions: api_versions.iter().map(|&version| version.into()).collect(),
             capabilities: Vec::new(),
         },
         clock,
@@ -86,7 +93,7 @@ fn setup_at(limits: PluginPackageLimits, clock: Arc<dyn Clock>) -> Setup {
 }
 
 fn manifest(id: &str, version: &str) -> String {
-    manifest_with(id, version, r#""sdk":"^0.1.0""#)
+    manifest_with(id, version, r#""api":"^0.1.0""#)
 }
 
 fn manifest_with(id: &str, version: &str, fields: &str) -> String {
@@ -98,7 +105,7 @@ fn manifest_with(id: &str, version: &str, fields: &str) -> String {
 fn package(entries: &[Entry]) -> PluginPackageUpload {
     let bytes = zip(entries);
     PluginPackageUpload {
-        file_name: "plugin.fdash-plugin".to_owned(),
+        file_name: "plugin.fdplug".to_owned(),
         size_bytes: bytes.len().try_into().ok(),
         data: byte_source(bytes),
     }
@@ -294,11 +301,11 @@ fn refuses_invalid_packages_and_leaves_nothing_staged() {
         vec![entry("README.md", "no manifest")],
         vec![top("{ not json")],
         vec![top(&manifest("Bad Id", "1.0.0"))],
-        vec![top(&manifest_with("movies", "1.0.0", r#""sdk":"^9.0.0""#))],
+        vec![top(&manifest_with("movies", "1.0.0", r#""api":"^9.0.0""#))],
         vec![top(&manifest_with(
             "movies",
             "1.0.0",
-            r#""sdk":"^0.1.0","entry":{"server":"server.js"}"#,
+            r#""api":"^0.1.0","entry":{"server":"server.js"}"#,
         ))],
         vec![entry("../manifest.json", &manifest("movies", "1.0.0"))],
     ];
@@ -311,6 +318,93 @@ fn refuses_invalid_packages_and_leaves_nothing_staged() {
         );
     }
     assert_eq!(setup.folder.names("plugins/.staging"), [""; 0]);
+}
+
+#[test]
+fn a_package_is_judged_by_its_content_and_not_by_its_name() {
+    let setup = setup();
+    for name in ["movies.zip", "movies", "movies.txt"] {
+        let upload = PluginPackageUpload {
+            file_name: name.to_owned(),
+            ..plugin("movies", "1.0.0")
+        };
+        let staged = run(setup.manager.stage_install(upload)).unwrap();
+        assert_eq!(staged.plugin_id, "movies", "{name}");
+    }
+    let upload = PluginPackageUpload {
+        file_name: "movies.fdplug".to_owned(),
+        size_bytes: None,
+        data: byte_source(b"no zip".to_vec()),
+    };
+    let refused = run(setup.manager.stage_install(upload));
+    assert_eq!(code(refused), DomainErrorCode::ValidationError);
+}
+
+/// The component as if it had been built for another version of the same length.
+fn component_for(api_version: &str) -> Vec<u8> {
+    let (built, other) = ("@0.6.0", format!("@{api_version}"));
+    let mut component = COMPONENT.to_vec();
+    let named = COMPONENT.windows(built.len()).enumerate();
+    for (at, _) in named.filter(|(_, bytes)| *bytes == built.as_bytes()) {
+        let place = component.iter_mut().skip(at);
+        place.zip(other.bytes()).for_each(|(old, new)| *old = new);
+    }
+    component
+}
+
+/// What the host would refuse at the start of the plugin is refused before it is installed, whatever the manifest
+/// promises, also for a line of versions that JavaScript plugins may still use.
+#[test]
+fn refuses_a_component_that_could_not_start_here() {
+    let stage = |api_versions: &[&str], component: Vec<u8>| {
+        let clock = Arc::new(FakeClock::new(1_000));
+        let setup = setup_for(api_versions, PLUGIN_PACKAGE_LIMITS, clock);
+        let fields = r#""api":">=0.5.0 <0.8.0","entry":{"server":"p.wasm","runtime":"wasm"}"#;
+        let upload = package(&[
+            entry("manifest.json", &manifest_with("rust", "1.0.0", fields)),
+            file("p.wasm", component),
+        ]);
+        let staged = run(setup.manager.stage_install(upload));
+        staged
+            .map(|staged| staged.plugin_id)
+            .map_err(|error| error.message)
+    };
+    let accepted = Ok("rust".to_owned());
+    assert_eq!(stage(&["0.6.0", "0.5.0"], component_for("0.6.0")), accepted);
+    assert_eq!(stage(&["0.6.3"], component_for("0.6.0")), accepted);
+    for (api_versions, component, reason) in [
+        (&["0.6.0", "0.5.0"][..], component_for("0.5.0"), "/kv@0.5.0"),
+        (&["0.6.0"], component_for("0.6.1"), "/kv@0.6.1"),
+        (&["0.7.0", "0.6.0"], component_for("0.6.0"), "/kv@0.6.0"),
+        (
+            &["0.6.0"],
+            b"\0asm\x0d\0\x01\0".to_vec(),
+            "must export fdash:plugin/lifecycle",
+        ),
+        // A core module, and no WebAssembly.
+        (
+            &["0.6.0"],
+            b"\0asm\x01\0\0\0".to_vec(),
+            "is not a WebAssembly component",
+        ),
+        (
+            &["0.6.0"],
+            b"export {}".to_vec(),
+            "is not a WebAssembly component",
+        ),
+        (
+            &["0.6.0"],
+            COMPONENT[..COMPONENT.len() / 2].to_vec(),
+            "is not a WebAssembly component",
+        ),
+    ] {
+        let refused = stage(api_versions, component).unwrap_err();
+        assert!(
+            refused.starts_with("The plugin cannot run on this fdash: ")
+                && refused.contains(reason),
+            "{refused}"
+        );
+    }
 }
 
 #[test]

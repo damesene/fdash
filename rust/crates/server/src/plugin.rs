@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use fdash_adapters::plugins::WasmPluginArgs;
 use fdash_adapters::process::connect_to_parent;
+use fdash_contracts::plugin_runtime::PLUGIN_API_VERSION;
 use fdash_wasm_host::{Ended, HostOptions, run};
 
 use crate::{EXIT_USAGE, fail};
@@ -37,6 +38,7 @@ pub(crate) fn run_plugin(args: &WasmPluginArgs) -> ExitCode {
     let megabytes = usize::try_from(args.max_megabytes).unwrap_or(usize::MAX);
     let options = HostOptions {
         plugin_id: args.plugin.plugin_id.clone(),
+        api_version: PLUGIN_API_VERSION.to_owned(),
         memory_bytes: megabytes.saturating_mul(1 << 20),
     };
     let reason = match run(options, read, Arc::clone(&link) as _, events) {

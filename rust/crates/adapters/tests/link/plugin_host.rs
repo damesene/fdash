@@ -47,7 +47,7 @@ fn the_plugin_host_answers_and_streams_bytes_both_ways() {
         let mut host = start(&asked);
         host.send(concat!(
             r#"{"jsonrpc":"2.0","id":1,"method":"lifecycle.hello","params":{"hello":{"hostVersion":"0.9.0","#,
-            r#""sdkVersions":["0.1.0"],"capabilities":["vfs.provider"],"context":"host","pluginId":"mirror"}}}"#
+            r#""apiVersions":["0.1.0"],"capabilities":["vfs.provider"],"context":"host","pluginId":"mirror"}}}"#
         ));
         let hello = host.message("id", 1).await;
         assert!(hello.get("result").is_some(), "{hello:?}");

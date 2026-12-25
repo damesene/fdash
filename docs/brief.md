@@ -39,6 +39,7 @@ Each change is also marked in place with its source in parentheses: an ADR, a `d
 29. 2026-12-25: viewers and plugin pages are tabs, a viewer's tab can move to a window of its own, the slot `sidePanel` is gone, and the viewer page kept ready is dropped after measuring it (ADR-0038): 8.1, 8.2, 8.6, 8.7, 11.4, 16, glossary.
 30. 2026-12-25: the desktop app shows the machine's drives (ADR-0044), `/` clears the selection and Escape keeps it, the filter's keys act on the cursor, the right panel's tabs start at its edge (decisions-log 2026-12-24), and lines left from the Node core corrected: 1.2, 4, 5.1, 5.5, 6, 7, 9, 11.4, 11.6, 11.9, 12, 14, 15.
 31. 2026-12-25: in the desktop app the main process and its windows are linked by Electron message ports (ADR-0014 amendment 2026-12-23): 7.1.
+32. 2026-12-25: a plugin depends on the version of the plugin API, not on that of an SDK or of fdash, and its package ends in `.fdplug` (ADR-0020 amendment 2026-12-25): 2, 4, 8.2, 8.4, 8.5, 8.9, 15.2.
 
 Still pending: any row added to STATUS "To confirm afterwards" after C-118. See `docs/progress/STATUS.md` and `docs/progress/open-questions.md`.
 
@@ -106,7 +107,7 @@ A file manager for one person or household administering their own server or NAS
 6. **Contracts are shared and validated.** Every wire format (HTTP, WebSocket, worker IPC, plugin RPC, plugin manifest, configuration) is a zod schema in `@fdash-app/contracts` and is validated on both sides. Storage formats (JSON state files, SQLite rows) belong to the adapters (`fdash-adapters`), not to `contracts` (owner decision, decisions-log 2026-12-19). The Rust types of the wire formats are generated from the zod schemas.
 7. **Commands, not handlers in components.** User actions are commands with ids, resolved and executed by frontend application logic, never implemented inside React components.
 8. **Layout is presentation, state is model.** Panels, tabs, selection and cursor live in a pure model. One panel or two panels is only a rendering decision.
-9. **Plugins depend only on the SDK.** The SDK is the only public extension API and is versioned with semver.
+9. **Plugins depend only on the plugin API.** It is the only guarantee fdash gives to plugins and has a version of its own (8.9); neither the version of an SDK nor that of fdash counts. An SDK helps to develop against one version of the API, and a plugin's code imports nothing else of fdash.
 10. **Fail loudly at boundaries.** Invalid external input is rejected with a typed error at the boundary. Inside the core, expected failures are values (`Result`), not exceptions.
 11. **Testable by construction.** Every use case must be testable with in-memory adapters, without processes, network or disk.
 
@@ -156,7 +157,7 @@ fdash/
     desktop/         Electron desktop app: main process and preload; it starts the core as a child process
   packages/
     contracts/       zod schemas for every wire format (HTTP, WebSocket, worker IPC, plugin RPC, plugin manifest, config)
-    plugin-sdk/      Public semver-versioned API for plugin authors, entry points `server` and `web`
+    plugin-sdk/      The SDK for plugin authors, made for one version of the plugin API, entry points `server` and `web`
     web-core/        Frontend model and logic without React: workspace, commands, keymap, target resolution, gestures config, CoreClient port
     ui-kit/          Presentational React components (props in, events out; no data fetching, no business logic)
     fdash-plugin-sdk/ The SDK for plugins written in Rust (a crate)
@@ -478,7 +479,7 @@ Both sides validate every message against the contracts. An invalid message is a
   README.md
 ```
 
-Distributed as a folder or as a `.fdash-plugin` zip archive uploaded in the UI. Plugins are built separately from fdash against a published `@fdash-app/plugin-sdk` version.
+Distributed as a folder or as a zip archive with the extension `.fdplug`, uploaded in the UI. Plugins are built separately from fdash against one version of the plugin API, usually with a published `@fdash-app/plugin-sdk`.
 
 Server code comes in two formats behind one interface (OQ-6), and the manifest names the runtime: WebAssembly components, run by wasmtime in a process of fdash's own executable, and JavaScript, run by Node in a process with its permission model. fdash's own server plugins (`checksum`, `renditions`, `archive-zip`) are written in Rust and run as WebAssembly; plugins of others may be either. JavaScript is never compiled to WebAssembly. Pages stay HTML and JavaScript.
 
@@ -489,7 +490,7 @@ Example manifest:
   "id": "movie-organizer",
   "name": "Movie Organizer",
   "version": "1.0.0",
-  "sdk": "^0.1.0",
+  "api": "^0.6.0",
   "description": "Moves loose movie files into properly named folders using online metadata.",
   "entry": { "server": "server.js" },
   "activation": ["onCommand:movie-organizer.organize", "onColumn:movie-organizer.year"],
@@ -546,7 +547,7 @@ The manifest schema lives in `contracts/src/plugins/manifest.ts`. Unknown fields
 
 Installing, upgrading and removing a plugin take effect only after a controlled restart of the application. Nothing is installed, swapped or unregistered while the server runs. Enabling and disabling take effect immediately. Plugins are still added and removed without rebuilding the application and still run in their own processes.
 
-- **Install (staging)**: upload, unpack to a temporary folder, validate the manifest, check the SDK range, reject ids that collide with built-in plugins, show requested permissions, ask the user to confirm, then move the package into a pending area (`/config/plugins/.pending/`). The plugin is listed with the pending change "install"; it becomes active at the next start. Emit `plugins.changed`.
+- **Install (staging)**: upload, unpack to a temporary folder, validate the manifest, check the range of API versions (for a WebAssembly component also the version it was built for), reject ids that collide with built-in plugins, show requested permissions, ask the user to confirm, then move the package into a pending area (`/config/plugins/.pending/`). The plugin is listed with the pending change "install"; it becomes active at the next start. Emit `plugins.changed`.
 - **Upgrade (staging)**: the same steps for a new version of an installed plugin; the old version keeps running until the restart. Pending change "upgrade to <version>".
 - **Remove (staging)**: marks the plugin for removal; it keeps working until the restart. Pending change "remove". Plugin data is kept unless the user chooses to delete it.
 - **Cancel a pending change**: discards the staged package or the removal mark.
@@ -612,7 +613,7 @@ export default definePlugin({
 });
 ```
 
-**Compatibility** (D3, ADR-0020). The SDK is `0.x` and marked `experimental` (`PLUGIN_API_STABILITY`) until fdash v1. At activation in a host, and at the start of every plugin task or operation sandbox, the host sends `hello { hostVersion, sdkVersions, capabilities }` and the plugin answers `helloReply { sdkVersion, requires, uses }`; a missing required capability stops the plugin with a clear message. Capabilities (`commands`, `columns`, `tasks`, `kv.global`, `kv.user`, `vfs.provider`, `operation.streams`, `frame.v1`) are append-only; new features arrive as new capabilities (for example `operation.download` for the download role, ADR-0033, and the rendition capability, ADR-0034). The runtime interface behind these calls is defined in WIT; the SDK's TypeScript types are generated from it and expose no Node types, so the protocol stays neutral to the core's language (OQ-6). Every call into plugin code carries the caller (`{ userId, displayName }`, always the owner in v1), and the key-value store has the scopes `global` and `user` (`kv.get`, `kv.set`, `kv.delete`, `kv.list` with `{ scope, key, value? }`). File content is never inline in plugin RPC: `vfs.read` and `source.read` return a binary `streamId` (ADR-0014).
+**Compatibility** (D3, ADR-0020). The plugin API is `0.x` and marked `experimental` (`PLUGIN_API_STABILITY`) until fdash v1. At activation in a host, and at the start of every plugin task or operation sandbox, the host sends `hello { hostVersion, apiVersions, capabilities }` and the plugin answers `helloReply { apiVersion, requires, uses }`; a missing required capability stops the plugin with a clear message. Capabilities (`commands`, `columns`, `tasks`, `kv.global`, `kv.user`, `vfs.provider`, `operation.streams`, `frame.v1`) are append-only; a new feature raises the API version (8.9), and a capability names what a host may lack or switch off (for example `operation.download` for the download role, ADR-0033, and the rendition capability, ADR-0034). The runtime interface behind these calls is defined in WIT; the SDK's TypeScript types are generated from it and expose no Node types, so the protocol stays neutral to the core's language (OQ-6). Every call into plugin code carries the caller (`{ userId, displayName }`, always the owner in v1), and the key-value store has the scopes `global` and `user` (`kv.get`, `kv.set`, `kv.delete`, `kv.list` with `{ scope, key, value? }`). File content is never inline in plugin RPC: `vfs.read` and `source.read` return a binary `streamId` (ADR-0014).
 
 - Command handlers must be short and return an **action**: `showMessage`, `openForm` (JSON Schema form; the result is passed to a follow-up handler), `startTask`, `submitPlan` (always previewed), `openPath`, `createDraft` (a plan template that waits on the jobs bar until Start, with capability `jobs.drafts`; ADR-0027), `none`.
 - Task results are `{ plan?, report? }`. A report is a table (`columns`, `rows`) rendered by the core.
@@ -658,8 +659,9 @@ A plugin that needs its own UI in a slot (`viewer` for F3, matched by MIME type 
 
 ### 8.9 Versioning
 
-- `@fdash-app/plugin-sdk` follows semver. The core supports one SDK major version at a time. Until fdash v1 the SDK is `0.x` and `experimental` (a minor version may change calls); optional host features are negotiated as capabilities in the handshake (8.5, ADR-0020).
-- The manifest's `sdk` range is checked at install and at startup; incompatible plugins are disabled with a clear reason.
+- The plugin API has a version of its own (semver; owner decision 2026-12-25, ADR-0020), and every change that affects plugins raises it. Until fdash v1 it is `0.x` and `experimental`: a breaking change raises the minor version, an addition or a fix that a plugin can notice raises the patch. What a host may lack or switch off is negotiated as capabilities in the handshake (8.5).
+- An SDK has its own version and says which API version it is made for.
+- The manifest's `api` range is checked at install and at startup; incompatible plugins are disabled with a clear reason.
 - CI runs all built-in plugins against the current SDK (contract tests).
 
 ### 8.10 Failure handling
@@ -1167,7 +1169,7 @@ Work expected later, not now: code signing, auto-update, native menus.
 | contracts | Schema round trips; when-clause parser and evaluator (ADR-0025); every schema converts losslessly to JSON Schema (C2); invalid IPC message leads to worker kill and job failure; path DTO round trips (property test, including names with invalid UTF-8) |
 | processes | In the crates and in the conformance suite: `MessageTransport` with real processes: JSON, connect, disconnect and exit events, abort, peer death; 1 GiB through a binary stream in each direction at most 3 times slower than a bare pipe (or under 500 ms) and under 30 s, with a negative control proving base64 in JSON would fail the limit (ADR-0014) |
 | access | Every use case under a deny-all `AccessPolicy` refuses or hides everything, and works under allow-all (A3) |
-| plugins | Staging a package (unpack, manifest and SDK range validation, permission confirmation) into the pending area without activating it; applying pending install, upgrade and removal at startup, including a failing change that does not stop the server; enable and disable without restart; SDK contract test for the movie-organizer flow with fakes; SDK contract test with a fake archive plugin that goes through browse, copy out, pack and unpack (8.12); a plugin operation cannot write outside its declared outputs and leaves no partial file after cancel or crash; the iframe protocol (messages validated both ways, app keys forwarded, focus hand-over); all built-in plugins against the current SDK in both `host: "server"` and `host: "desktop"` configurations; host crash and auto-disable; template lint rule rejects forbidden built-ins |
+| plugins | Staging a package (unpack, manifest and API range validation, permission confirmation) into the pending area without activating it; applying pending install, upgrade and removal at startup, including a failing change that does not stop the server; enable and disable without restart; SDK contract test for the movie-organizer flow with fakes; SDK contract test with a fake archive plugin that goes through browse, copy out, pack and unpack (8.12); a plugin operation cannot write outside its declared outputs and leaves no partial file after cancel or crash; the iframe protocol (messages validated both ways, app keys forwarded, focus hand-over); all built-in plugins against the current SDK in both `host: "server"` and `host: "desktop"` configurations; host crash and auto-disable; template lint rule rejects forbidden built-ins |
 | security | Path traversal (`..`, encoded variants, symlink escape), writes to read-only roots, upload size limit; CSRF header and `Origin` checks; user-owned records always carry `ownerId` and use cases filter by identity (tested with a fake provider returning two different users) |
 | web-core | Reducers, target resolution, when-clause context values, keymap conflicts, layout hysteresis, gesture classification |
 | end-to-end | Desktop (Chromium): keyboard navigation, selection, F5 copy with progress, cancel, conflict dialog. Mobile emulation (one Android phone profile in Chromium): swipe between tabs, swipe past last tab creates a tab, long-press selection, range selection, drag to tab and action dialog, clipboard paste |

@@ -90,7 +90,7 @@ impl FakePluginHostPool {
     /// The answer of a plugin that gets on with this host.
     pub fn accepted() -> PluginHelloAnswer {
         PluginHelloAnswer {
-            sdk_version: "0.1.0".to_owned(),
+            api_version: "0.1.0".to_owned(),
             requires: Vec::new(),
             uses: Vec::new(),
         }

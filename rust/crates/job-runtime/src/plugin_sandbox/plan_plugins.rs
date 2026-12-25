@@ -91,7 +91,7 @@ pub(super) fn run_plan_with_plugins(
     let launch = job.sandbox.clone().zip(job.hello.as_ref().map(|hello| {
         sandbox_hello(
             &hello.host_version,
-            &hello.sdk_versions,
+            &hello.api_versions,
             &hello.capabilities,
         )
     }));

@@ -65,7 +65,7 @@ pub(super) fn well_behaved(host: &Arc<FakeProcess>, message: &JsonObject) {
         "lifecycle.hello" => answer(
             host,
             message,
-            r#"{"sdkVersion":"0.1.0","requires":[],"uses":[]}"#,
+            r#"{"apiVersion":"0.1.0","requires":[],"uses":[]}"#,
         ),
         "lifecycle.activate" | "lifecycle.deactivate" => answer(host, message, "null"),
         "commands.invoke" => {
@@ -158,7 +158,7 @@ pub(super) fn options(
         host_read_paths: vec!["/app".to_owned()],
         hello: SandboxHello {
             host_version: "1.2.3".to_owned(),
-            sdk_versions: vec!["0.1.0".to_owned()],
+            api_versions: vec!["0.1.0".to_owned()],
             capabilities: vec!["commands".to_owned()],
         },
         logger,

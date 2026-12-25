@@ -1,14 +1,12 @@
 //! Whether a plugin's answer to the handshake fits this fdash (ADR-0020).
 
-use fdash_domain::SemanticVersion;
-
 use super::PluginHostOffer;
+use super::api_version::runs_on;
 use super::check_manifest::missing_capabilities;
 use crate::ports::PluginHelloAnswer;
 
 /// Why a plugin's handshake answer rules it out (ADR-0020, brief 8.5): a required capability is
-/// missing, or the plugin was built against an SDK line this fdash does not implement (same major; for
-/// `0.x`, same minor). The one rule for every plugin process: a plugin host (`PluginHostCoordinator`),
+/// missing, or the plugin was built for a version of the plugin API that does not run here ([`runs_on`]). The one rule for every plugin process: a plugin host (`PluginHostCoordinator`),
 /// a task's sandbox and an operation sandbox (job runtime), so a plugin refused by its host never runs
 /// code as a task or an operation either (M5-5).
 pub fn incompatibility(answer: &PluginHelloAnswer, offer: &PluginHostOffer) -> Option<String> {
@@ -16,17 +14,11 @@ pub fn incompatibility(answer: &PluginHelloAnswer, offer: &PluginHostOffer) -> O
         let refusal = format!("Requires capabilities this fdash does not offer: {missing}");
         return Some(refusal);
     }
-    let line = |version: &str| {
-        let version = SemanticVersion::parse(version)?;
-        let minor = (version.major == 0).then_some(version.minor);
-        Some((version.major, minor))
-    };
-    let built = line(&answer.sdk_version);
-    let mut implemented = offer.sdk_versions.iter();
-    let compatible = built.is_some() && implemented.any(|version| line(version) == built);
+    let built = &answer.api_version;
+    let mut implemented = offer.api_versions.iter();
+    let compatible = implemented.any(|version| runs_on(built, version));
     (!compatible).then(|| {
-        let versions = offer.sdk_versions.join(", ");
-        let built = &answer.sdk_version;
-        format!("Built against SDK {built}; this fdash implements {versions}")
+        let versions = offer.api_versions.join(", ");
+        format!("Built for plugin API {built}; this fdash implements {versions}")
     })
 }

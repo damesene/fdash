@@ -36,7 +36,7 @@ pub(crate) const FILE: &str = "/media/docs/a.txt";
 pub(crate) const OUT: &str = "/media/out";
 pub(crate) const PLUGIN: &str = "checksum";
 pub(crate) const COMMAND: &str = "checksum.sha256";
-pub(crate) const NEW_PACKAGE: &str = "new.fdash-plugin";
+pub(crate) const NEW_PACKAGE: &str = "new.fdplug";
 pub(crate) const STAGED_TOKEN: &str = "staged-token-0001";
 pub(crate) const OS_ROOT: &str = "/srv/media";
 

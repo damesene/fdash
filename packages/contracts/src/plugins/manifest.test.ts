@@ -3,9 +3,9 @@ import { z } from "zod";
 import {
   FormSchemaSchema,
   newerManifestVersion,
+  PluginApiRangeSchema,
   PluginManifestSchema,
   parsePluginManifest,
-  SdkRangeSchema,
 } from "./manifest.ts";
 
 /** The movie organizer of brief 8.2, plus the OQ-7 file type and viewer contributions. */
@@ -13,7 +13,7 @@ const movieOrganizer = {
   id: "movie-organizer",
   name: "Movie Organizer",
   version: "1.0.0",
-  sdk: "^0.1.0",
+  api: "^0.1.0",
   description: "Moves loose movie files into properly named folders using online metadata.",
   entry: { server: "server.js" },
   activation: ["onCommand:movie-organizer.organize", "onColumn:movie-organizer.year"],
@@ -75,12 +75,12 @@ describe("plugin manifest", () => {
     }
   });
 
-  it("accepts SDK ranges of the supported grammar only", () => {
+  it("accepts API ranges of the supported grammar only", () => {
     for (const range of ["^0.1.0", "~0.1.2", "0.1.0", ">=0.1.0 <0.3.0", "^0.1.0 || ^1.0.0", "*"]) {
-      expect(SdkRangeSchema.safeParse(range).success, range).toBe(true);
+      expect(PluginApiRangeSchema.safeParse(range).success, range).toBe(true);
     }
     for (const range of ["latest", "^0.1", "0.1.x", "", ">= 0.1.0", "workspace:*"]) {
-      expect(SdkRangeSchema.safeParse(range).success, range).toBe(false);
+      expect(PluginApiRangeSchema.safeParse(range).success, range).toBe(false);
     }
   });
 

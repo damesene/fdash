@@ -8,7 +8,7 @@ const timers = {
 };
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const caller = { userId: "owner", displayName: "Owner" };
-const hello = { hostVersion: "t", sdkVersions: ["0.1.0"], capabilities: [], context: "host", pluginId: "p" };
+const hello = { hostVersion: "t", apiVersions: ["0.1.0"], capabilities: [], context: "host", pluginId: "p" };
 
 type Handler = (method: string, params: Readonly<Record<string, unknown>>, call: IncomingCall) => unknown;
 
@@ -53,10 +53,10 @@ const copy = (message: unknown) => JSON.parse(JSON.stringify(message)) as unknow
 
 describe("RuntimePeer", () => {
   it("carries a request and its validated result", async () => {
-    const { corePeer } = pair(() => ({ sdkVersion: "0.1.0", requires: ["commands"], uses: [] }));
+    const { corePeer } = pair(() => ({ apiVersion: "0.1.0", requires: ["commands"], uses: [] }));
     expect(await corePeer.request("lifecycle.hello", { hello })).toEqual({
       ok: true,
-      value: { sdkVersion: "0.1.0", requires: ["commands"], uses: [] },
+      value: { apiVersion: "0.1.0", requires: ["commands"], uses: [] },
     });
   });
 
@@ -75,7 +75,7 @@ describe("RuntimePeer", () => {
   });
 
   it("fails a call whose result does not match the method", async () => {
-    const { corePeer } = pair(() => ({ sdkVersion: 5 }));
+    const { corePeer } = pair(() => ({ apiVersion: 5 }));
     const outcome = await corePeer.request("lifecycle.hello", { hello });
     expect(outcome).toEqual({
       ok: false,

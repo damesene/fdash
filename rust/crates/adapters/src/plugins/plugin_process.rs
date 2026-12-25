@@ -167,7 +167,7 @@ impl PluginProcess {
         let texts = |texts: &[String]| texts.iter().map(|text| text.as_str().into()).collect();
         let hello = HostHello {
             host_version: hello.host_version.as_str().into(),
-            sdk_versions: texts(&hello.sdk_versions),
+            api_versions: texts(&hello.api_versions),
             capabilities: texts(&hello.capabilities),
             context,
             plugin_id: self.plugin_id().into(),
@@ -194,7 +194,7 @@ impl PluginProcess {
                 .collect()
         };
         Ok(PluginHelloAnswer {
-            sdk_version: answer.sdk_version.to_string_lossy().into_owned(),
+            api_version: answer.api_version.to_string_lossy().into_owned(),
             requires: texts(answer.requires),
             uses: texts(answer.uses),
         })

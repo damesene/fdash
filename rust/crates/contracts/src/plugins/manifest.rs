@@ -7,7 +7,8 @@ use crate::generated::{MANIFEST_EXTENSION_PREFIX, PLUGIN_MANIFEST_VERSION, Plugi
 use crate::schema::Issue;
 
 /// Checks a manifest as read from `manifest.json`; unknown fields need the prefix `x-`. Readers look
-/// at [`newer_manifest_version`] first, so a manifest of a newer format gets a clear message.
+/// at [`newer_manifest_version`] first, so a manifest of another format gets a clear
+/// message.
 pub fn parse_plugin_manifest(raw: Json) -> Result<PluginManifest, Vec<Issue>> {
     let is_extension =
         |key: &crate::WireText| key.to_string_lossy().starts_with(MANIFEST_EXTENSION_PREFIX);

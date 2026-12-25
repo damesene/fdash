@@ -3,7 +3,7 @@
 A plugin adds commands, file types, viewers, archive formats and long-running tasks to fdash
 without changing fdash. It is a folder with a `manifest.json`, optional server code (one ES module
 built with `@fdash-app/plugin-sdk`, or a WebAssembly component) and optional HTML pages. This guide goes from an empty folder to an
-installed plugin and then describes every part. It matches SDK 0.6.0.
+installed plugin and then describes every part. It matches plugin API 0.6.0.
 
 Plugins run in their own processes and never change files themselves: they return plans that fdash
 previews, checks and runs. Process isolation is not a security sandbox, so fdash installs only
@@ -42,7 +42,7 @@ plugins its owner trusts (brief 8.8).
    `word-count` with it in `manifest.json`, in the command and viewer ids and in `src/`.
 4. Install and check: `npm install`, `npm test` (the contract test), `npm run typecheck`.
 5. Build and pack: `npm run build`, then `npm run package`, which writes
-   `<id>-<version>.fdash-plugin`.
+   `<id>-<version>.fdplug`.
 6. In fdash open the settings, then "Plugins…", choose "Install plugin…" and pick the file. fdash
    shows the permissions the manifest asks for and the trust statement; confirm with "Install",
    then restart fdash from the notice. The plugin is active after the restart.
@@ -117,7 +117,8 @@ plugins you trust**.
   LICENSE
 ```
 
-A `.fdash-plugin` file is a zip of this folder (the manifest may also sit at the top of the zip).
+A `.fdplug` file is a zip of this folder (the manifest may also sit at the top of the zip). fdash goes by the content:
+a file with another name, such as `.zip`, installs as well.
 fdash accepts at most 64 MiB, 10,000 entries and 256 MiB unpacked; no links, no encryption, no
 Zip64. Paths in the manifest are relative to the folder, use `/`, and may not contain `..`.
 
@@ -134,7 +135,7 @@ default; arrays default to empty.
 | `id`                                               | yes      | Plugin id: `^[a-z0-9][a-z0-9-]{0,63}$`. Also the folder name and the prefix of contribution ids. Built-in ids cannot be installed.                                                                                                                 |
 | `name`                                             | yes      | Name shown in fdash.                                                                                                                                                                                                                               |
 | `version`                                          | yes      | Semantic version of the plugin (`1.2.0`). An upgrade needs a different version.                                                                                                                                                                    |
-| `sdk`                                              | yes      | SDK versions the plugin works with, as an npm range (`^0.6.0`, `>=0.2.0 <0.7.0`). Checked at install and at every start.                                                                                                                           |
+| `api`                                              | yes      | Versions of the plugin API the plugin works with, as an npm range (`^0.6.0`, `>=0.6.1 <0.8.0`). Checked at install and at every start.                                                                                                             |
 | `description`                                      |          | One or two sentences, shown on the plugins page and in the install dialog.                                                                                                                                                                         |
 | `entry`                                            |          | Server code.                                                                                                                                                                                                                                       |
 | `entry.server`                                     |          | The server module, relative (`dist/server.js`); `.js`, `.mjs` or `.wasm`. Without it the plugin is declarative only.                                                                                                                               |
@@ -164,7 +165,7 @@ default; arrays default to empty.
 | `contributes.categories[].id`                      | yes      | Category id (same rule as a plugin id, not prefixed).                                                                                                                                                                                              |
 | `contributes.categories[].title`                   | yes      | Submenu title. A well-known category keeps fdash's title.                                                                                                                                                                                          |
 | `contributes.categories[].icon`                    |          | SVG icon of the submenu.                                                                                                                                                                                                                           |
-| `contributes.columns`                              |          | Columns of the details list, computed by `columns` handlers (SDK 0.5) for the rows shown.                                                                                                                                                          |
+| `contributes.columns`                              |          | Columns of the details list, computed by `columns` handlers (plugin API 0.5) for the rows shown.                                                                                                                                                   |
 | `contributes.columns[].id`                         | yes      | `<plugin id>.<name>`.                                                                                                                                                                                                                              |
 | `contributes.columns[].title`                      | yes      | Column header.                                                                                                                                                                                                                                     |
 | `contributes.columns[].type`                       | yes      | `text`, `number`, `date` or `badge`.                                                                                                                                                                                                               |
@@ -228,7 +229,7 @@ default; arrays default to empty.
 | `contributes.settings`                             |          | The plugin's settings as a [form schema](#form-schemas); `secret` strings are never sent back to the browser.                                                                                                                                      |
 
 After the schema, fdash checks what relates fields to each other: contribution ids carry the
-plugin id, ids are unique, the `sdk` range includes a version fdash implements, the required
+plugin id, ids are unique, the `api` range includes a version fdash implements, the required
 capabilities are offered, every file the manifest names exists, an SVG icon is at most 8 KiB and safe after sanitising, and
 when clauses parse. A plugin failing a check is listed as failed with the reason.
 
@@ -275,7 +276,7 @@ entries, else the entry under the cursor. Example: `"allFiles && targetExtension
 Features of fdash a plugin relies on are named capabilities (ADR-0020). The manifest lists them
 in `capabilities.requires` and `uses`, `definePlugin` repeats them (fdash compares the two in the
 handshake), and a plugin requiring one fdash does not offer is not started; nor is one built
-against an SDK line fdash does not implement (same major; for `0.x`, same minor). The check is the
+for a version of the plugin API that fdash does not have (see [Versioning](#versioning-and-compatibility)). The check is the
 same for the plugin host, a task and an operation. New features arrive as new names; names are
 never reused.
 
@@ -298,8 +299,8 @@ never reused.
 | `frame.v1`             | withdrawn: frame protocol 1, use `frame.v2` |
 | `frame.viewer.showing` | `page.showing(path)` in a viewer            |
 | `frame.renditions`     | `page.rendition(path, edge)` in a viewer    |
-| `forms`                | `actions.openForm` (SDK 0.5)                |
-| `columns`              | column values (SDK 0.5)                     |
+| `forms`                | `actions.openForm` (plugin API 0.5)         |
+| `columns`              | column values (plugin API 0.5)              |
 | `renditions`           | rendition handlers (thumbnails, previews)   |
 | `frame.settings`       | `page.settings()` in a page                 |
 | `frame.state`          | `page.saveState(state)` in a page           |
@@ -416,7 +417,7 @@ input (the template's `pathJson`).
 
 ## Columns
 
-A column (`contributes.columns`, capability `columns`, SDK 0.5) adds a cell to every row of the
+A column (`contributes.columns`, capability `columns`, plugin API 0.5) adds a cell to every row of the
 details list. fdash asks the handler only for the rows on screen, in batches of at most 200
 entries (`{ path, kind, size?, mtimeMs? }`), within the call budget, and caches the answers by
 plugin version, path, size and modification time; the listing never waits for them. Answer one
@@ -576,7 +577,7 @@ sending (a `FrameCallError` with `VALIDATION_ERROR` otherwise), and fdash checks
 
 The user may move a viewer to a window of its own. fdash's dialogs, jobs and folders are not there, so
 `invokeCommand` and `openPath` reject with a `FrameCallError` with the code `UNSUPPORTED`; its message tells the user
-to attach the tab back, so show it. `page.detached` (SDK 0.6) is `true` in such a window: a page can hide the buttons
+to attach the tab back, so show it. `page.detached` (plugin API 0.6) is `true` in such a window: a page can hide the buttons
 that need these calls. All other calls work as always. The page is loaded again when it moves, and gets what it saved
 with `page.saveState`.
 
@@ -676,7 +677,7 @@ fitted to the frame, at a pixel ratio of at most 2 (`MAX_RENDITION_PIXEL_RATIO`)
 (`SMALL_STAGE_CSS_EDGE`). When it knows the source's pixel size, the rendition in `init` is sized
 by it, and it answers the page's first `rendition` call for the file whatever size that asks.
 
-A viewer that is loaded again can be where it was (SDK 0.6): list `frame.state` in `capabilities.uses`
+A viewer that is loaded again can be where it was (plugin API 0.6): list `frame.state` in `capabilities.uses`
 and call `page.saveState(state)` at every change of the user's place (its page, its zoom), with any JSON
 of at most 16 KiB (`VIEW_STATE_MAX_BYTES`), nested at most 32 levels deep. Any other value throws a
 `FrameCallError` (`VALIDATION_ERROR`). The SDK sends at most one state every 300 ms, the last one always,
@@ -707,7 +708,7 @@ it), `rendition.url` (capability `frame.renditions`, needs `permissions.fs`) and
 (`--fd-fg`, `--fd-list-bg`, `--fd-font-sans`, ...) at start and on every change; give each a
 fallback so the page also works alone. The keys fdash owns (Escape closes a viewer, F3
 goes back to the list, tab switching) are forwarded by the SDK, which also follows when the user
-changes them. A viewer is a tab and may stay open for hours, so listen to `page.onContext` (SDK 0.6) if
+changes them. A viewer is a tab and may stay open for hours, so listen to `page.onContext` (plugin API 0.6) if
 the page depends on the language or on the plugin's settings. The listener gets the whole context as it
 is now, whichever part changed, so it may repeat what the page knows; `settings` is absent for a plugin
 without `frame.settings` in `capabilities.uses`, and when fdash could not read them. Settings saved in
@@ -721,7 +722,7 @@ with…" lists the others.
 
 ## Pages in tabs
 
-A plugin can open a page of its own in a tab (SDK 0.6): a tool with a list, a preview, a board. Declare the
+A plugin can open a page of its own in a tab (plugin API 0.6): a tool with a list, a preview, a board. Declare the
 page and a command that names it, and list `frame.v2` and `frame.tab` in `capabilities.requires`:
 
 ```json
@@ -733,8 +734,8 @@ page and a command that names it, and list `frame.v2` and `frame.tab` in `capabi
 
 fdash opens the page itself and does not ask the server code, also when a page runs the command with
 `invokeCommand`. The page opens in the panel that is not active, so the list stays in view, and on a phone
-as the next tab. Every run of the command opens another tab. The page needs the SDK 0.6.0 or newer: one built
-with an older SDK stays blank in a tab. It is built, connected and themed like a viewer's, with these differences:
+as the next tab. Every run of the command opens another tab. The page needs the plugin API 0.6.0 or newer: one built
+for an older one stays blank in a tab. It is built, connected and themed like a viewer's, with these differences:
 
 ```ts
 const page = await connect(window);
@@ -787,7 +788,7 @@ again, as a viewer is, so nothing that matters may live only in its memory.
 
 ### Tasks of a page
 
-A page starts the plugin's [tasks](#tasks) itself and hears how they go (SDK 0.6). List `frame.tasks` in
+A page starts the plugin's [tasks](#tasks) itself and hears how they go (plugin API 0.6). List `frame.tasks` in
 `capabilities.uses`, or in `requires` when the page is of no use without them:
 
 ```ts
@@ -822,7 +823,7 @@ await page.cancelTask(jobId);
 
 ### Data of a page
 
-`page.kv` (SDK 0.6, capability `frame.kv`) is the scope `user` of `t.kv`: how a page gets what a task found, and keeps
+`page.kv` (plugin API 0.6, capability `frame.kv`) is the scope `user` of `t.kv`: how a page gets what a task found, and keeps
 what is too large for its state. It works in viewers as well.
 
 ```ts
@@ -937,7 +938,7 @@ import manifest from "../manifest.json" with { type: "json" };
 import plugin from "./server.ts";
 
 const h = createPluginHarness(plugin, {
-  manifest, // validated as fdash does; ids and permissions enforced
+  manifest, // validated as fdash does, its `api` range against the SDK; ids and permissions enforced
   files: { "notes/a.txt": "one two", "notes/empty/": "" },
   settings: { apiKey: "test" },
   http: (request) => ({ status: 200, body: '{"title":"Alien"}' }),
@@ -978,11 +979,12 @@ Plugins are built with Vite (ADR-0035), like fdash's built-in plugins:
   into `dist/ui/`, with `modulePreload: false` (the page may load scripts from its own files only)
   and the SDK's page files copied next to the page.
 
-`npm run build` runs both. `npm run package` (`scripts/package-plugin.mjs`, no dependencies)
-checks that every file the manifest names exists and writes `<id>-<version>.fdash-plugin` with
+`npm run build` runs both. `npm run package` (`scripts/package-plugin.mjs`)
+checks the manifest as the harness does and that every file it names exists, and writes `<id>-<version>.fdplug` with
 `manifest.json`, `dist/`, `icons/`, `assets/`, `README.md` and `LICENSE`; sources and tests stay
 out. Install it on the plugins page as described [above](#from-zero-to-an-installed-plugin).
-Install refuses a package whose manifest is invalid, whose `sdk` range fdash does not implement,
+Install refuses a package whose manifest is invalid, whose `api` range fdash does not implement,
+whose component was built for another version of the plugin API,
 which needs a capability fdash does not offer, whose id is a built-in plugin's, or whose version
 is installed already.
 
@@ -992,23 +994,43 @@ is installed already.
   version. The manifest is the only place for it (fdash reads it at install and start, and the
   package's name carries it); the template's `package.json` has none, and fdash's built-in plugins
   are checked to have none (`plugin-pages.test.ts`).
-- **The SDK** follows semver and stays `0.x` and experimental (`PLUGIN_API_STABILITY`) until
-  fdash 1.0: a minor version may change calls. Its version is the version of the plugin runtime
-  interface (`PLUGIN_API_VERSION`, 0.6.0).
-- **`sdk` in the manifest** is the range of SDK versions your plugin works with. fdash implements
-  several SDK lines at once (`PLUGIN_SDK_VERSIONS`: 0.6.0, 0.5.0, 0.4.0, 0.3.0, 0.2.0, 0.1.0) and refuses a
-  plugin whose range contains none of them, at install and at start. Build against the newest
-  SDK whose features you need and keep the range as wide as your tests allow (`^0.6.0`).
-- **A WebAssembly component** works only with the interface version it was built for: its imports and exports
-  carry that version, and fdash links its own. A component built for 0.5 with a range such as `>=0.5.0`
-  passes the check of the range and fails at start. Build it again for each new minor version, and let the
-  range name only that one.
-- **Capabilities** cover the rest: a feature of a newer fdash is a capability you list in `uses`
-  and check before using; a plugin that `requires` it is not started on an older fdash, with a
+- **The plugin API** is what fdash guarantees to plugins: the server interface (`fdash:plugin`), the messages of
+  pages, the manifest's meaning. It has one version (`PLUGIN_API_VERSION`, 0.6.0) and is experimental
+  (`PLUGIN_API_STABILITY`) until 1.0. The version of fdash says nothing about plugins: a change they can notice
+  always raises the version of the API.
+- **`api` in the manifest** is the range of API versions your plugin works with. fdash refuses a plugin whose range
+  contains none of the versions it implements (`PLUGIN_API_VERSIONS`: 0.6.0), at install and at start. The range
+  starts at the API version your SDK names: `^0.6.0`, or `^0.6.2` with an SDK made for 0.6.2. The harness and the
+  package script refuse another start and a pre-release, which the API never has. A plugin with pages only is protected by its range alone, as it has no server
+  code that could report a version.
+- **An SDK** only helps to develop against one version of the API, which it names (`PLUGIN_API_VERSION` in
+  `@fdash-app/plugin-sdk/server` and in the crate `fdash-plugin-sdk`). Its own version counts its own changes and
+  may differ. The plugin reports the API version of its SDK when it starts, and fdash runs it when it has that
+  version or a newer one of the same line (same major; for `0.x`, same minor).
+- **A WebAssembly component** carries the API version it was built for in the names of its imports and exports. fdash
+  reads them at install and refuses a component of another line or of a newer version, whatever the range says.
+  Build it again for each new line. (An older line that fdash may still implement one day is for JavaScript only.)
+
+- **Capabilities** are for what an fdash may lack or switch off although its API has it: list one in `uses`
+  and check before using; a plugin that `requires` it is not started where it is missing, with a
   clear reason, instead of failing on a call.
 - **The manifest format** is `manifestVersion` 1; unknown fields need the `x-` prefix.
-- `@fdash-app/plugin-sdk` brings `@fdash-app/contracts` at the same version as its dependency; import
-  only the SDK.
+- `@fdash-app/plugin-sdk` brings the `@fdash-app/contracts` it was made with as its dependency; import only the SDK.
+
+### When the version of the API rises
+
+| Change                                                                               | Before 1.0 | From 1.0 |
+| ------------------------------------------------------------------------------------ | ---------- | -------- |
+| Breaking: something is removed, renamed, needs more, or a WIT type changes its shape | minor      | major    |
+| Addition: a new function, interface, message, capability or optional manifest field  | patch      | minor    |
+| Fix that a plugin can notice                                                         | patch      | patch    |
+| Anything a plugin cannot notice, a new version of fdash or of an SDK                 | none       | none     |
+
+An addition raises only the patch before 1.0, because a new minor version is another line: every plugin with
+`^0.6.0` would be refused and every component would have to be built again for something it does not use. A plugin
+that needs the addition says so in its range (`^0.6.1`), and an fdash without it refuses the plugin at install.
+In WIT a new field of a record or a new case of a variant or an enum is a change of shape, so it is breaking: a
+component is bound to the exact layout.
 
 ## Not available yet
 

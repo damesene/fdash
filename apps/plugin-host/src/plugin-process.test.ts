@@ -28,7 +28,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const caller = { userId: "owner", displayName: "Owner" };
 const hello = (pluginId = "echo") => ({
   hostVersion: "test",
-  sdkVersions: ["0.1.0"],
+  apiVersions: ["0.1.0"],
   capabilities: ["commands", "kv.user"],
   context: "host",
   pluginId,
@@ -43,7 +43,7 @@ const invoke = (id: number, commandId: string) =>
 /** A plugin module whose commands use the host imports. */
 const echoPlugin = {
   create: (host: { kv: { get: (...args: unknown[]) => Promise<unknown> } }) => ({
-    lifecycle: { hello: () => ({ sdkVersion: "0.1.0", requires: ["commands"], uses: ["kv.user"] }) },
+    lifecycle: { hello: () => ({ apiVersion: "0.1.0", requires: ["commands"], uses: ["kv.user"] }) },
     commands: {
       invoke: async (call: { id: number }, req: { commandId: string }) => {
         if (req.commandId === "throw") throw Object.assign(new Error("Nope"), { code: "notFound" });
@@ -83,7 +83,7 @@ describe("PluginProcess", () => {
     expect(peer.sent.at(-1)).toEqual({
       jsonrpc: "2.0",
       id: 1,
-      result: { sdkVersion: "0.1.0", requires: ["commands"], uses: ["kv.user"] },
+      result: { apiVersion: "0.1.0", requires: ["commands"], uses: ["kv.user"] },
     });
     peer.deliver(invoke(2, "ping"));
     await flush();

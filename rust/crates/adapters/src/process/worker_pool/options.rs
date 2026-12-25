@@ -86,7 +86,7 @@ pub struct WorkerPluginOptions {
 #[derive(Debug, Clone)]
 pub struct SandboxHello {
     pub host_version: String,
-    pub sdk_versions: Vec<String>,
+    pub api_versions: Vec<String>,
     pub capabilities: Vec<String>,
 }
 

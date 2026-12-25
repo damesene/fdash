@@ -3,7 +3,6 @@ import {
   PLUGIN_CAPABILITIES,
   type PluginManifest,
   type PluginModule,
-  parsePluginManifest,
   type pluginRuntime,
 } from "@fdash-app/contracts";
 import { utf8Text } from "../utf8.ts";
@@ -19,6 +18,7 @@ import {
 } from "./fake-host.ts";
 import { FakeStreams } from "./fake-streams.ts";
 import { type HarnessMount, mountOf } from "./harness-mount.ts";
+import { checkedManifest } from "./manifest-check.ts";
 
 type JsonValue = pluginRuntime.JsonValue;
 type VfsPath = pluginRuntime.VfsPath;
@@ -26,7 +26,7 @@ type VfsPath = pluginRuntime.VfsPath;
 export interface PluginHarnessOptions {
   /**
    * The plugin's `manifest.json` content. When given it is validated as fdash validates it (the
-   * harness throws on an invalid one), and the harness behaves like fdash for it: its id, only
+   * harness throws on an invalid one, and on an `api` range that does not begin at the API version of this SDK), and the harness behaves like fdash for it: its id, only
    * declared commands are invoked, `permissions.fs` and `permissions.network` are enforced.
    */
   readonly manifest?: unknown;
@@ -207,7 +207,7 @@ export function createPluginHarness(plugin: PluginModule, options: PluginHarness
       const reply = await invoke("lifecycle.hello", [context], () =>
         guest.lifecycle.hello({
           hostVersion: "harness",
-          sdkVersions: [PLUGIN_API_VERSION],
+          apiVersions: [PLUGIN_API_VERSION],
           capabilities: offered,
           context,
           pluginId,
@@ -295,10 +295,7 @@ export function createPluginHarness(plugin: PluginModule, options: PluginHarness
 }
 
 function parsed(raw: unknown): PluginManifest {
-  const result = parsePluginManifest(raw);
-  if (result.success) return result.data;
-  const problems = result.error.issues.map(
-    (issue) => `${issue.path.join(".") || "(manifest)"}: ${issue.message}`,
-  );
-  throw new Error(`The manifest is not valid:\n${problems.join("\n")}`);
+  const checked = checkedManifest(raw);
+  if ("problem" in checked) throw new Error(checked.problem);
+  return checked.manifest;
 }

@@ -17,6 +17,13 @@ executable: `--fdash-plugin=<id>` for a plugin host or a sandbox, as the entry e
 (`adapters/src/plugins/wasm_program.rs`). Hosts, sandboxes, handshake, time limits, crash counting and
 kills are those of JavaScript plugins, which still start Node.
 
+- **Versions** (ADR-0020). A component names the version of the plugin API it was built for in every import and
+  export. The host links its functions under the names of the component (`imports.rs`), when they are of its own line and
+  not newer (`ComponentApi`, `application/src/plugins/api_version.rs`): the host 0.6.1 runs what was built for 0.6.0.
+  The install applies the same rule to the file (`adapters/src/plugins/package/component_check.rs`), so one built for
+  another version is refused there. It reads the file in pieces and within limits (1,000 imports and exports, 100
+  components inside each other, 16 MB for a section outside the modules). What else may keep a component from starting
+  shows at its start.
 - **Calls** run side by side on one thread, in one `Store::run_concurrent` (`session.rs`); another thread
   watches the link, so a plugin in an endless loop still ends with it. Values are converted by the
   component's own types and the generated method tables (`calls.rs`, `values.rs`); only `bytes` is bound

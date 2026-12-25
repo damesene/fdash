@@ -39,7 +39,7 @@ pub(crate) fn media() -> Arc<InMemoryVfs> {
 
 fn task(capabilities: &str) -> String {
     start_job(&format!(
-        r#"{{"id":"j1","kind":"pluginTask","attempt":1,"task":{{"pluginId":"checksum","taskName":"hash","input":{{"n":1}}}},"plugin":{{"id":"checksum","version":"1.0.0","directory":"/plugins/checksum","serverEntry":"dist/server.js"}},"caller":{{"userId":"owner","displayName":"Owner"}},"network":["movies.example","*.cdn.example:8443"],"roots":{ROOTS},"writableRoots":["media"],"sandbox":{{"entry":"/app/plugin-host.js","runtimeArgs":[],"readPaths":["/app"]}},"hello":{{"hostVersion":"test","sdkVersions":["0.1.0"],"capabilities":{capabilities}}}}}"#
+        r#"{{"id":"j1","kind":"pluginTask","attempt":1,"task":{{"pluginId":"checksum","taskName":"hash","input":{{"n":1}}}},"plugin":{{"id":"checksum","version":"1.0.0","directory":"/plugins/checksum","serverEntry":"dist/server.js"}},"caller":{{"userId":"owner","displayName":"Owner"}},"network":["movies.example","*.cdn.example:8443"],"roots":{ROOTS},"writableRoots":["media"],"sandbox":{{"entry":"/app/plugin-host.js","runtimeArgs":[],"readPaths":["/app"]}},"hello":{{"hostVersion":"test","apiVersions":["0.1.0"],"capabilities":{capabilities}}}}}"#
     ))
 }
 
@@ -280,12 +280,12 @@ fn a_plugin_that_its_host_would_refuse_runs_no_task() {
         text(&result, &["error", "message"]).unwrap().to_owned()
     };
     assert_eq!(
-        refused(r#"{"sdkVersion":"0.1.0","requires":["job.ask"],"uses":[]}"#),
+        refused(r#"{"apiVersion":"0.1.0","requires":["job.ask"],"uses":[]}"#),
         "The plugin cannot run here: Requires capabilities this fdash does not offer: job.ask"
     );
     assert_eq!(
-        refused(r#"{"sdkVersion":"0.2.0","requires":["tasks"],"uses":[]}"#),
-        "The plugin cannot run here: Built against SDK 0.2.0; this fdash implements 0.1.0"
+        refused(r#"{"apiVersion":"0.2.0","requires":["tasks"],"uses":[]}"#),
+        "The plugin cannot run here: Built for plugin API 0.2.0; this fdash implements 0.1.0"
     );
 }
 

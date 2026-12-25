@@ -8,7 +8,7 @@ const nameOf = (segment: PagePath["segments"][number]): pluginRuntime.PathSegmen
 
 /**
  * A path a page has (`page.files`, `page.file`) in the form the plugin's server code uses (`t.files`, the
- * operations of a plan), for the input of a task (SDK 0.6). The other way round there is nothing to do: a page
+ * operations of a plan), for the input of a task (plugin API 0.6). The other way round there is nothing to do: a page
  * does not read files by the paths of a task.
  */
 export function taskPath({ rootId, mount, segments }: PagePath): pluginRuntime.VfsPath {

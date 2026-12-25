@@ -10,5 +10,6 @@ any licence.
 | `@fdash-app/plugin-sdk/testing` | Tests: `createPluginHarness`, your server code against an in-memory fdash           |
 
 Start from the plugin template (`templates/plugin` in the fdash repository) and read the plugin
-guide (`docs/plugins.md`). The SDK is `0.x` and experimental until fdash 1.0: a minor version may
-change calls; a plugin declares the versions it works with in its manifest's `sdk` range.
+guide (`docs/plugins.md`). A plugin depends on the version of the plugin API, which it
+declares in its manifest's `api` range. The SDK helps to develop against one version of it
+(`PLUGIN_API_VERSION`) and has a version of its own. Both are `0.x` and experimental until fdash 1.0.

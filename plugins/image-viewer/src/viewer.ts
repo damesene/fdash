@@ -105,7 +105,7 @@ export class ImageViewer {
     this.#index = index;
     this.#left = undefined;
     const shown = this.#current;
-    // fdash names the viewer after the image and puts the panel's cursor on it (SDK 0.4, OQ-12);
+    // fdash names the viewer after the image and puts the panel's cursor on it (plugin API 0.4, OQ-12);
     // an older fdash does not offer it, and a refusal only leaves the title as it was.
     if (shown !== undefined) void this.#page.showing(shown.path).catch(() => false);
     await this.show();

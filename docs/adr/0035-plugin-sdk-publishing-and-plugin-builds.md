@@ -72,6 +72,11 @@ OQ-2 (ADR-0009) left to M5. Three facts shape the answer:
   scope `@fdash-app` belongs to the owner (npm organisation created 2026-12-22; `@fdash` is taken).
 - Contracts changes that are not plugin related still change the published contracts package;
   the SDK's version (not the contracts' content) is what plugins declare in `sdk`.
+- **Changed 2026-12-25 (owner):** a package is `<id>-<version>.fdplug` instead of `.fdash-plugin`, the same zip. fdash goes by
+  the content, not the name.
+- **Changed 2026-12-25:** the packages no longer share the version of the plugin API, and plugins declare `api`, a range of
+  API versions (ADR-0020, amendment). The package script checks the manifest with `manifestProblem` of the SDK, so it
+  uses the SDK beside Node's own modules.
 - Brief section 4 names the SDK's entry points `server` and `web`; with this ADR it gains
   `testing` (STATUS "To confirm afterwards").
 - The Docker build copies `templates/plugin/package.json` so the frozen workspace install finds

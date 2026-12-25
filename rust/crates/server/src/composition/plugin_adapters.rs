@@ -22,7 +22,7 @@ use fdash_application::ports::{
     UrlSigner,
 };
 use fdash_contracts::{
-    FdashConfig, PLUGIN_CAPABILITIES, PLUGIN_SDK_VERSIONS, WITHDRAWN_PLUGIN_CAPABILITIES,
+    FdashConfig, PLUGIN_API_VERSIONS, PLUGIN_CAPABILITIES, WITHDRAWN_PLUGIN_CAPABILITIES,
 };
 use fdash_wasm_host::compatibility;
 
@@ -89,7 +89,7 @@ fn offer() -> PluginHostOffer {
         .filter(|name| !is_withdrawn(name));
     let texts = |names: Vec<&&str>| names.into_iter().map(|name| (*name).to_owned()).collect();
     PluginHostOffer {
-        sdk_versions: texts(PLUGIN_SDK_VERSIONS.iter().collect()),
+        api_versions: texts(PLUGIN_API_VERSIONS.iter().collect()),
         capabilities: texts(offered.collect()),
     }
 }
@@ -114,7 +114,7 @@ pub(super) fn plugin_adapters(sources: PluginSources<'_>) -> (PluginAdapters, Wo
     let offer = offer();
     let hello = SandboxHello {
         host_version: version,
-        sdk_versions: offer.sdk_versions.clone(),
+        api_versions: offer.api_versions.clone(),
         capabilities: offer.capabilities.clone(),
     };
     // Plugin key-value data and settings; only the server writes them (principle 5).

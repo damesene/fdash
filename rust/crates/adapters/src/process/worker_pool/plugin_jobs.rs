@@ -32,7 +32,7 @@ macro_rules! hello {
     ($type:ident, $options:expr) => {
         dto::$type {
             host_version: $options.hello.host_version.as_str().into(),
-            sdk_versions: texts(&$options.hello.sdk_versions),
+            api_versions: texts(&$options.hello.api_versions),
             capabilities: texts(&$options.hello.capabilities),
         }
     };

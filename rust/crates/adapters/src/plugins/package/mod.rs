@@ -1,5 +1,6 @@
 //! Installing, upgrading and removing plugin packages.
 
+mod component_check;
 mod error;
 mod manager;
 mod pending_area;

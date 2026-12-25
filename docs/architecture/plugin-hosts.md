@@ -8,7 +8,7 @@ Part of the [architecture overview](../architecture.md).
   as `failed` with a reason, never dropped.
 - **Catalog and state.** `PluginManager` (application, implements `PluginRegistry`) builds the
   catalog (`catalog.rs`): it checks each manifest against what this fdash offers
-  (`check_manifest.rs`: id prefixes, duplicates, SDK range against `PLUGIN_SDK_VERSIONS`, required host
+  (`check_manifest.rs`: id prefixes, duplicates, `api` range against `PLUGIN_API_VERSIONS`, required host
   capabilities) and merges the stored state from `PluginStateRepository`
   (`<config>/plugins/state.json`, versioned, with a revision). A new plugin is enabled; a built-in
   plugin wins over an installed one with the same id. Statuses are `enabled`, `disabled` (by the
@@ -52,11 +52,11 @@ Part of the [architecture overview](../architecture.md).
   A worker that is killed or runs out of memory ends no sandbox. The core ends what is left of the
   group (on Windows the job object) of every process it started once that has ended, on Linux before it
   collects the process, as long as the group's number cannot be another one's.
-- **Handshake.** The core calls `lifecycle.hello` (host version, SDK versions, capabilities, the
+- **Handshake.** The core calls `lifecycle.hello` (host version, versions of the plugin API, capabilities, the
   context `host` or `task`, the plugin id); the plugin process loads the server entry and answers
-  the plugin's SDK version and its required and used capabilities. The coordinator refuses an
+  the API version the plugin was built for and its required and used capabilities. The coordinator refuses an
   incompatible answer before calling `lifecycle.activate`. The exchange and the rule (`incompatibility`, `plugins/compatibility.rs`: a missing required capability or
-  another SDK line) are one implementation each, used by the host, a task's sandbox and an
+  an API version of another line or newer than the host's) are one implementation each, used by the host, a task's sandbox and an
   operation sandbox alike (M5-5), so a plugin its host refuses runs no task or operation either. Both sides use a `RuntimePeer`
   (`fdash-adapters`; the plugin host has its own) over the generated runtime interface (M5 layer 3), so every message is validated
   on both ends. A plugin process ends itself with SIGKILL (also when plugin code calls

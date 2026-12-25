@@ -1,7 +1,7 @@
 import {
+  PLUGIN_API_VERSIONS,
   PLUGIN_CAPABILITIES,
   PLUGIN_RPC_COMPILED,
-  PLUGIN_SDK_VERSIONS,
   type PluginModule,
   pluginRuntime,
 } from "@fdash-app/contracts";
@@ -99,7 +99,7 @@ function start(
     return call("lifecycle.hello", pluginRuntime.GUEST_METHODS["lifecycle.hello"], [
       {
         ...about,
-        sdkVersions: [...PLUGIN_SDK_VERSIONS],
+        apiVersions: [...PLUGIN_API_VERSIONS],
         capabilities: [...PLUGIN_CAPABILITIES],
         pluginId: id,
       },

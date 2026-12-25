@@ -28,7 +28,7 @@ pub fn test_manifest(id: &str) -> PluginManifestInfo {
         id: PluginId::parse(id).expect("a plugin id"),
         name: id.into(),
         version: "1.0.0".to_owned(),
-        sdk: "^0.1.0".to_owned(),
+        api: "^0.1.0".to_owned(),
         description: None,
         entry: PluginEntry {
             server: Some("server.js".to_owned()),

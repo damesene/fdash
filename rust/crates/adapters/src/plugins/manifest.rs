@@ -122,7 +122,7 @@ fn to_info(manifest: PluginManifest) -> Result<PluginManifestInfo, DomainError> 
         id: PluginId::parse(&manifest.id)?,
         name: manifest.name,
         version: manifest.version,
-        sdk: text(&manifest.sdk),
+        api: text(&manifest.api),
         description: manifest.description,
         entry: PluginEntry {
             server: manifest.entry.server.as_ref().map(text),

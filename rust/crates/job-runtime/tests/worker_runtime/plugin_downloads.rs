@@ -17,7 +17,7 @@ const TEXT_FILE: &str = r#"{"rootId":"media","segments":["a.txt"]}"#;
 /// A download of `input` by the operation `pack` of the plugin `zip`.
 fn download(input: &str) -> String {
     start_job(&format!(
-        r#"{{"id":"j1","kind":"download","attempt":1,"operation":{{"pluginId":"zip","operationId":"pack","inputs":[{input}]}},"fileName":"all.zip","plugins":[{{"id":"zip","version":"1.0.0","directory":"/plugins/zip","serverEntry":"dist/server.js","providers":["zip.zip"],"operationOutputs":{{"pack":"download"}}}}],"caller":{{"userId":"owner","displayName":"Owner"}},"roots":{ROOTS},"sandbox":{{"entry":"/app/plugin-host.js","runtimeArgs":[],"readPaths":["/app"]}},"hello":{{"hostVersion":"test","sdkVersions":["0.1.0"],"capabilities":["vfs.provider"]}}}}"#
+        r#"{{"id":"j1","kind":"download","attempt":1,"operation":{{"pluginId":"zip","operationId":"pack","inputs":[{input}]}},"fileName":"all.zip","plugins":[{{"id":"zip","version":"1.0.0","directory":"/plugins/zip","serverEntry":"dist/server.js","providers":["zip.zip"],"operationOutputs":{{"pack":"download"}}}}],"caller":{{"userId":"owner","displayName":"Owner"}},"roots":{ROOTS},"sandbox":{{"entry":"/app/plugin-host.js","runtimeArgs":[],"readPaths":["/app"]}},"hello":{{"hostVersion":"test","apiVersions":["0.1.0"],"capabilities":["vfs.provider"]}}}}"#
     ))
 }
 
@@ -335,11 +335,11 @@ fn a_plugin_cannot_act_for_the_call_of_another_plugin() {
 fn a_plugin_that_its_host_would_refuse_packs_nothing() {
     for (hello, message) in [
         (
-            r#"{"sdkVersion":"0.2.0","requires":[],"uses":[]}"#,
-            "The plugin cannot run here: Built against SDK 0.2.0; this fdash implements 0.1.0",
+            r#"{"apiVersion":"0.2.0","requires":[],"uses":[]}"#,
+            "The plugin cannot run here: Built for plugin API 0.2.0; this fdash implements 0.1.0",
         ),
         (
-            r#"{"sdkVersion":"0.1.0","requires":["vfs.provider","columns"],"uses":[]}"#,
+            r#"{"apiVersion":"0.1.0","requires":["vfs.provider","columns"],"uses":[]}"#,
             "The plugin cannot run here: Requires capabilities this fdash does not offer: columns",
         ),
     ] {

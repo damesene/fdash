@@ -82,7 +82,7 @@ fn hosts(max_megabytes: u64) -> Hosts {
         host_read_paths: Vec::new(),
         hello: SandboxHello {
             host_version: "1.2.3".to_owned(),
-            sdk_versions: vec!["0.1.0".to_owned()],
+            api_versions: vec!["0.6.0".to_owned()],
             capabilities: vec!["commands".to_owned(), "tasks".to_owned()],
         },
         logger,
@@ -193,13 +193,13 @@ async fn a_plugin_in_an_endless_loop_ends_with_its_link() {
     say(
         r#""id":1,"#,
         "lifecycle.hello",
-        r#"{"hello":{"hostVersion":"1","sdkVersions":["0.1.0"],"capabilities":[],"context":"host","pluginId":"test"}}"#,
+        r#"{"hello":{"hostVersion":"1","apiVersions":["0.6.0"],"capabilities":[],"context":"host","pluginId":"test"}}"#,
     );
     let hello = started.events.recv().await;
     let Some(LinkEvent::Message(hello, ..)) = hello else {
         panic!("{hello:?}");
     };
-    assert!(hello.to_text().contains("sdkVersion"), "{hello:?}");
+    assert!(hello.to_text().contains("apiVersion"), "{hello:?}");
     say(
         r#""id":2,"#,
         "commands.invoke",

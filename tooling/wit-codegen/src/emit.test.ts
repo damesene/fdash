@@ -114,7 +114,7 @@ describe("generated methods", () => {
   );
 
   it("name methods <interface>.<function> with named params and a result schema", () => {
-    expect(methods).toContain(n('export const PLUGIN_RUNTIME_VERSION = "1.2.3";'));
+    expect(methods).toContain(n('export const PLUGIN_API_VERSION = "1.2.3";'));
     expect(methods).toContain(
       n(
         "export const HostStoreGetParamsSchema = z.object({ key: z.string(), limit: z.int().min(0).max(4294967295).optional() });",

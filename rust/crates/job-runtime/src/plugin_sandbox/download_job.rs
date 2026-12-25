@@ -51,7 +51,7 @@ fn run(
     let hello = &job.hello;
     let hello = sandbox_hello(
         &hello.host_version,
-        &hello.sdk_versions,
+        &hello.api_versions,
         &hello.capabilities,
     );
     let sandbox_job = SandboxJob {

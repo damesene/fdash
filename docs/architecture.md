@@ -218,7 +218,7 @@ touch input over CDP.
 - [Plugin lifecycle and restart](architecture/plugin-lifecycle.md): Staged install, upgrade and removal (`PluginPackageManager`), immediate enable and disable, and the controlled restart that applies staged changes (ADR-0012).
 - [Plugin manager and plugin hosts (M5, layer 1)](architecture/plugin-hosts.md): Discovery of manifests, activation, one plugin host process per active plugin, its sandbox, crash limits and the handshake (ADR-0003, ADR-0013, ADR-0020).
 - [Plugin commands and tasks (M5, layer 3)](architecture/plugin-commands.md): Plugin commands, their answers (message, task, plan, form, page), `pluginTask` jobs in plugin sandboxes, forms, settings and columns.
-- [Building, packaging and testing plugins (M5, layer 7)](architecture/plugin-build.md): How every plugin is built with Vite, packed into a `.fdash-plugin` and tested with the SDK's harness (ADR-0035).
+- [Building, packaging and testing plugins (M5, layer 7)](architecture/plugin-build.md): How every plugin is built with Vite, packed into a `.fdplug` and tested with the SDK's harness (ADR-0035).
 - [Mounted roots and plugin operations](architecture/mounted-roots.md): Archives opened as folders (mounted roots in structured paths, ADR-0004), VFS providers in plugins and plugin operations that produce plans.
 - [Downloads of folders and selections (ADR-0033)](architecture/folder-downloads.md): Folders and selections downloaded as one file a plugin operation packs while the browser receives it (ADR-0033).
 - [Renditions and the content probe (ADR-0034, phase 1)](architecture/renditions.md): `POST /fs/hints`: the content probe and renditions (thumbnails, ThumbHash), the rendition cache and signed rendition URLs (ADR-0034).

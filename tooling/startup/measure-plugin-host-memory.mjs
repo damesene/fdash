@@ -35,7 +35,7 @@ if (!(await buildDebug(repo))) process.exit(1);
 const MINIMAL = `export default {
   create() {
     return {
-      lifecycle: { hello: () => ({ sdkVersion: "0.4.0", requires: ["commands"], uses: [] }), activate() {}, deactivate() {} },
+      lifecycle: { hello: () => ({ apiVersion: "0.6.0", requires: ["commands"], uses: [] }), activate() {}, deactivate() {} },
       commands: { invoke: () => ({ tag: "showMessage", val: { level: "info", text: String(process.pid) } }) },
     };
   },
@@ -72,7 +72,7 @@ for (let index = 0; index < hosts; index += 1) {
   const id = `minimal-${index}`;
   const command = `${id}.ping`;
   const manifest = {
-    ...{ id, name: id, version: "1.0.0", sdk: "^0.4.0", entry: { server: "server.js" } },
+    ...{ id, name: id, version: "1.0.0", api: "^0.6.0", entry: { server: "server.js" } },
     permissions: { fs: "none", network: [] },
     contributes: { commands: [{ id: command, title: "Ping", placements: ["palette"] }] },
   };

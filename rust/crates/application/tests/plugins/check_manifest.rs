@@ -172,14 +172,31 @@ fn gives_the_download_role_only_to_an_operation_writing_one_file() {
 }
 
 #[test]
-fn checks_the_sdk_range_against_the_implemented_versions() {
-    let with = |sdk: &str| problems(|manifest| sdk.clone_into(&mut manifest.sdk));
-    let expected = ["requires SDK ^0.2.0; this fdash implements 0.1.0"];
+fn checks_the_api_range_against_the_implemented_versions() {
+    let with = |range: &str| problems(|manifest| range.clone_into(&mut manifest.api));
+    let expected = ["requires plugin API ^0.2.0; this fdash implements 0.1.0"];
     assert_eq!(with("^0.2.0"), expected);
     assert_eq!(with("^0.1.0 || ^0.2.0"), Vec::<String>::new());
-    assert_eq!(with("latest"), ["SDK range 'latest' is not supported"]);
+    assert_eq!(
+        with("latest"),
+        ["plugin API range 'latest' is not supported"]
+    );
+    let older = |server: &str, runtime| {
+        let mut manifest = test_manifest("a");
+        manifest.entry.server = Some(server.to_owned());
+        manifest.entry.runtime = runtime;
+        let offer = PluginHostOffer {
+            api_versions: names(&["0.2.3", "0.1.0"]),
+            capabilities: Vec::new(),
+        };
+        check_manifest(&manifest, &offer)
+    };
+    assert_eq!(older("p.js", PluginRuntime::Js), Vec::<String>::new());
+    // A component is linked with the newest version only.
+    let expected = ["requires plugin API ^0.1.0; this fdash implements 0.2.3"];
+    assert_eq!(older("p.wasm", PluginRuntime::Wasm), expected);
     let none = check_manifest(&test_manifest("a"), &PluginHostOffer::default());
-    let expected = ["requires SDK ^0.1.0; this fdash implements no SDK version"];
+    let expected = ["requires plugin API ^0.1.0; this fdash implements no version"];
     assert_eq!(none, expected);
 }
 
@@ -267,25 +284,26 @@ fn gives_the_rendition_role_only_to_server_code_naming_the_capability() {
 }
 
 #[test]
-fn accepts_the_same_sdk_line_at_the_handshake_and_refuses_another() {
+fn accepts_what_was_built_for_the_same_api_line_and_refuses_another_and_a_newer_version() {
     let refusal = |built: &str, implemented: &str| {
         let answer = PluginHelloAnswer {
-            sdk_version: built.to_owned(),
+            api_version: built.to_owned(),
             requires: Vec::new(),
             uses: Vec::new(),
         };
         let offer = PluginHostOffer {
-            sdk_versions: names(&[implemented]),
+            api_versions: names(&[implemented]),
             capabilities: Vec::new(),
         };
         incompatibility(&answer, &offer)
     };
-    assert_eq!(refusal("0.1.7", "0.1.0"), None);
-    let expected = "Built against SDK 0.2.0; this fdash implements 0.1.0";
+    assert_eq!(refusal("0.1.0", "0.1.7"), None);
+    assert!(refusal("0.1.7", "0.1.0").is_some());
+    let expected = "Built for plugin API 0.2.0; this fdash implements 0.1.0";
     assert_eq!(refusal("0.2.0", "0.1.0").as_deref(), Some(expected));
-    assert_eq!(refusal("1.3.0", "1.0.0"), None);
+    assert_eq!(refusal("1.0.0", "1.3.0"), None);
     let garbage = refusal("garbage", "0.1.0").unwrap();
-    assert!(garbage.contains("Built against SDK garbage"));
+    assert!(garbage.contains("Built for plugin API garbage"));
     // Neither line can be told, which is no match.
     assert!(refusal("garbage", "garbage").is_some());
 }

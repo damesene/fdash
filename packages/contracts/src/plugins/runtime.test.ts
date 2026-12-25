@@ -108,8 +108,8 @@ describe("plugin runtime methods", () => {
   });
 
   it("carry the interface version for the handshake", () => {
-    expect(rt.PLUGIN_RUNTIME_PACKAGE).toBe("fdash:plugin");
-    expect(rt.PLUGIN_RUNTIME_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(rt.PLUGIN_API_PACKAGE).toBe("fdash:plugin");
+    expect(rt.PLUGIN_API_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });
 

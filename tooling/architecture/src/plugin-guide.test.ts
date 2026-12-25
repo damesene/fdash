@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PLUGIN_CAPABILITIES, PLUGIN_SDK_VERSIONS, PluginManifestSchema } from "@fdash-app/contracts";
+import { PLUGIN_API_VERSIONS, PLUGIN_CAPABILITIES, PluginManifestSchema } from "@fdash-app/contracts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -9,7 +9,7 @@ import { z } from "zod";
  * The plugin authoring guide (`docs/plugins.md`, brief 15.5) cannot drift from the code: its
  * manifest reference lists exactly the fields of the manifest's JSON Schema, each marked required
  * exactly when the schema requires it, its capability table lists every capability, and it names
- * the SDK versions fdash implements.
+ * the versions of the plugin API fdash implements.
  */
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 const guide = readFileSync(join(repo, "docs", "plugins.md"), "utf8");
@@ -69,12 +69,12 @@ describe("plugin authoring guide (docs/plugins.md)", () => {
     expect(guideFields(guide)).toEqual(fields);
   });
 
-  it("lists every capability and the SDK versions fdash implements", () => {
+  it("lists every capability and the versions of the plugin API fdash implements", () => {
     const table = [
       ...section(guide, "Capabilities").matchAll(/^\| `([a-z0-9.]+)`(?:, `([a-z0-9.]+)`)? +\|/gm),
     ].flatMap(([, first, second]) => (second === undefined ? [first] : [first, second]));
     expect([...table].sort()).toEqual([...PLUGIN_CAPABILITIES].sort());
-    expect(guide).toContain(`\`PLUGIN_SDK_VERSIONS\`: ${PLUGIN_SDK_VERSIONS.join(", ")}`);
+    expect(guide).toContain(`\`PLUGIN_API_VERSIONS\`: ${PLUGIN_API_VERSIONS.join(", ")}`);
   });
 
   it("detects a missing, an extra and a wrongly flagged field", () => {

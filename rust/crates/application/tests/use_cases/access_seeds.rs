@@ -43,7 +43,7 @@ pub(crate) const COMMAND: &str = "checksum.sha256";
 pub(crate) const COLUMN: &str = "checksum.size";
 pub(crate) const RENDITION: &str = "text";
 pub(crate) const FORM: &str = "plan-000001";
-pub(crate) const NEW_PACKAGE: &str = "new.fdash-plugin";
+pub(crate) const NEW_PACKAGE: &str = "new.fdplug";
 pub(crate) const STAGED_TOKEN: &str = "staged-token-0001";
 
 fn new_job(id: &str) -> NewJob {

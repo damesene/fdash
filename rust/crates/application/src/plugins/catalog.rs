@@ -312,7 +312,7 @@ mod tests {
         states: &[PluginStateRecord],
     ) -> Vec<CatalogEntry> {
         let offer = PluginHostOffer {
-            sdk_versions: vec!["0.1.0".to_owned()],
+            api_versions: vec!["0.1.0".to_owned()],
             capabilities: Vec::new(),
         };
         build_catalog(packages.into(), states, &offer)
@@ -428,7 +428,7 @@ mod tests {
     #[test]
     fn fails_a_plugin_that_does_not_fit_whatever_the_owner_chose() {
         let mut manifest = test_manifest("a");
-        manifest.sdk = "^2.0.0".to_owned();
+        manifest.api = "^2.0.0".to_owned();
         let catalog = catalog([builtin(manifest)], &[off("a", DisabledBy::Owner, None, 0)]);
         let plugin = &catalog[0].view.plugin;
         assert_eq!(plugin.status, PluginStatus::Failed);
@@ -437,7 +437,7 @@ mod tests {
                 .reason
                 .as_ref()
                 .unwrap()
-                .contains("requires SDK ^2.0.0")
+                .contains("requires plugin API ^2.0.0")
         );
     }
 

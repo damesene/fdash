@@ -28,7 +28,7 @@ fn exited(plugin_id: &str, reason: PluginHostExitReason) -> PluginHostEvent {
 async fn a_host_starts_under_the_permission_model_and_its_answer_is_passed_on() {
     let hosts = Hosts::new();
     let expected = PluginHelloAnswer {
-        sdk_version: "0.1.0".to_owned(),
+        api_version: "0.1.0".to_owned(),
         requires: Vec::new(),
         uses: Vec::new(),
     };
@@ -145,7 +145,7 @@ async fn the_hello_names_the_context_and_the_plugin() {
     };
     for (field, expected) in [
         ("hostVersion", r#""1.2.3""#),
-        ("sdkVersions", r#"["0.1.0"]"#),
+        ("apiVersions", r#"["0.1.0"]"#),
         ("capabilities", r#"["commands"]"#),
         ("context", r#""host""#),
         ("pluginId", r#""echo""#),

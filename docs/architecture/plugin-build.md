@@ -5,7 +5,7 @@ Part of the [architecture overview](../architecture.md).
 ADR-0035. Every plugin, built-in or external, is built with Vite: a library build of
 `src/server.ts` into one ES module `dist/server.js` with the SDK inlined, and an app build of
 `ui/` into `dist/ui/` (relative URLs, no module preload) for pages. An external plugin is packed
-into `<id>-<version>.fdash-plugin` (a zip with one folder `<id>/`: `manifest.json`, `dist/`,
+into `<id>-<version>.fdplug` (a zip with one folder `<id>/`: `manifest.json`, `dist/`,
 `icons/`, `assets/`, `README.md`, `LICENSE`) by the template's `scripts/package-plugin.mjs` and
 installed through the staging of the plugins page; built-in plugins ship as folders in the image.
 
@@ -20,8 +20,8 @@ installed through the staging of the plugins page; built-in plugins ship as fold
   folder `licenses/`; `check-stage` refuses a tree without
   them for a plugin whose manifest says `runtime: "wasm"`, without the server code a manifest names, or with other
   server code beside it. Staging copies what belongs to a package, never sources.
-- **Published packages.** `@fdash-app/plugin-sdk` and `@fdash-app/contracts` are publishable at one
-  version (the SDK's, 0.6.0): `files` holds `dist` and `src` without tests, `publishConfig`
+- **Published packages.** `@fdash-app/plugin-sdk` and `@fdash-app/contracts` are publishable, each with a
+  version of its own beside that of the plugin API (`PLUGIN_API_VERSION`, ADR-0020): `files` holds `dist` and `src` without tests, `publishConfig`
   drops the `@fdash-app/source` condition from `exports`, `prepack` runs `tsc -b`. Nothing in the
   build publishes.
 - **Test harness.** `@fdash-app/plugin-sdk/testing` `createPluginHarness(plugin, options)` calls a
@@ -37,5 +37,5 @@ installed through the staging of the plugins page; built-in plugins ship as fold
   type-checks, tests, builds and packs it, then installs the package in a running core and runs its command.
 - **Guide.** `docs/plugins.md` (brief 15.5); `tooling/architecture/src/plugin-guide.test.ts` keeps
   its manifest reference equal to the manifest's JSON Schema (every field, the required flag), its
-  capability table equal to `PLUGIN_CAPABILITIES` and its SDK line list equal to
-  `PLUGIN_SDK_VERSIONS`.
+  capability table equal to `PLUGIN_CAPABILITIES` and its list of API versions equal to
+  `PLUGIN_API_VERSIONS`.

@@ -134,7 +134,7 @@ export const FRAME_RPC = {
     result: z.null(),
   },
   /**
-   * A viewer reports the file it shows now (OQ-12, SDK 0.4, capability `frame.viewer.showing`):
+   * A viewer reports the file it shows now (OQ-12, plugin API 0.4, capability `frame.viewer.showing`):
    * a file of the folder the viewer was opened in. fdash names the viewer after it and puts the
    * panel's cursor on it; any other path is refused (`PERMISSION_DENIED`).
    */
@@ -269,8 +269,8 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
     rendition: FrameRenditionSchema.optional(),
     /**
      * Capabilities of the frame calls this host answers beyond protocol 1's first set
-     * (`FRAME_CALL_CAPABILITIES`); absent from hosts before SDK 0.4. Plain strings, so a page
-     * built against an older SDK accepts names it does not know.
+     * (`FRAME_CALL_CAPABILITIES`); absent from hosts before plugin API 0.4. Plain strings, so a page
+     * built for an older plugin API accepts names it does not know.
      */
     capabilities: z.array(z.string().min(1)).optional(),
   }),
@@ -279,7 +279,7 @@ export const HostToFrameSchema = z.discriminatedUnion("type", [
    * Something `init` or `settings.get` said has changed while the page lives on (a tab may stay open for
    * hours). The message is the whole context as it is now, not what changed: the language, the keys
    * fdash owns and, for a page that uses `frame.settings`, its plugin's settings (absent only when
-   * fdash could not read them). A page built with an SDK that does not know the message drops it; no
+   * fdash could not read them). A page built for a plugin API that does not know the message drops it; no
    * capability announces it, as the page asks for nothing and cannot do otherwise without it.
    */
   z.object({

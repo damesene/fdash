@@ -50,7 +50,7 @@ export async function addPlugin(
   await copyFile(join(REPOSITORY, code), join(folder, entry.server));
   const command = (name: string) => ({ id: `${id}.${name}`, title: name, placements: ["palette"] });
   const manifest = {
-    ...{ id, name: id, version: "1.0.0", sdk: "^0.1.0", entry },
+    ...{ id, name: id, version: "1.0.0", api: "^0.6.0", entry },
     capabilities: { requires: [], uses },
     permissions: { fs, network: [] },
     contributes: { commands: commands.map(command) },

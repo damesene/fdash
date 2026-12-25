@@ -37,8 +37,8 @@ pub struct PluginHostSpec {
 /// The plugin's answer to the host's `hello` (ADR-0020), as the adapter validated it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginHelloAnswer {
-    /// SDK version the plugin was built against.
-    pub sdk_version: String,
+    /// The version of the plugin API the plugin was built for.
+    pub api_version: String,
     pub requires: Vec<String>,
     pub uses: Vec<String>,
 }

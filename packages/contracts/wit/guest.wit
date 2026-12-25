@@ -22,7 +22,7 @@ interface lifecycle {
     /// fdash build, for messages and diagnostics only.
     host-version: string,
     /// Versions of this interface (`fdash:plugin`) the host implements, newest first.
-    sdk-versions: list<string>,
+    api-versions: list<string>,
     /// Capabilities the host offers in this context; unknown names are ignored.
     capabilities: list<string>,
     context: run-context,
@@ -31,7 +31,7 @@ interface lifecycle {
 
   record hello-reply {
     /// Version of this interface the plugin was built against.
-    sdk-version: string,
+    api-version: string,
     /// Without these the plugin cannot work; the host stops it with a clear message.
     requires: list<string>,
     /// Used when present; the plugin degrades without them.

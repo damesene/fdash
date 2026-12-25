@@ -1,4 +1,4 @@
-//! Semantic versions and the subset of npm version ranges plugin manifests use for `sdk` (brief 8.9):
+//! Semantic versions and the subset of npm version ranges plugin manifests use for `api` (brief 8.9):
 //! comparators `^1.2.3`, `~1.2.3`, `1.2.3` (or `=1.2.3`), `>=`, `>`, `<=`, `<`, joined by spaces (all
 //! must hold) and `||` (any set), and `*`. Pre-release versions compare below their release; unlike
 //! npm, a range does not exclude pre-releases of other versions (the core implements release

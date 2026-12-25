@@ -10,13 +10,17 @@ use std::io::{self, Write as _};
 use std::path::Path;
 use std::time::Duration;
 
-use fdash_application::plugins::{PluginHostOffer, PluginManifestInfo, check_manifest};
+use fdash_application::plugins::{
+    ComponentApi, PluginHostOffer, PluginManifestInfo, PluginRuntime, check_manifest,
+};
 use fdash_application::ports::PluginPackageUpload;
+use fdash_contracts::plugin_runtime::PLUGIN_API_PACKAGE;
 use fdash_domain::{DomainError, DomainErrorCode, PluginSource};
 use fdash_json::Json;
 use futures_util::StreamExt as _;
 use tokio::runtime::Handle;
 
+use super::component_check::component_problem;
 use super::error::{PackageError, storing_failed};
 use super::zip_extract::{ZipLimits, extract_zip};
 use crate::plugins::discovery::read_plugin_package;
@@ -87,7 +91,7 @@ pub(super) struct UnpackedPackage {
 
 /// Unpacks a received package into `folder` and reads it: the manifest at the top or in one folder at
 /// the top (`<id>/manifest.json`, brief 8.2), the same checks as discovery, and the rules this fdash
-/// has for manifests (SDK range, capabilities).
+/// has for manifests (range of API versions, capabilities) and for components.
 pub(super) fn unpack_package(
     archive: &Path,
     folder: &Path,
@@ -110,7 +114,10 @@ pub(super) fn unpack_package(
     let (id, version) = (manifest.id.as_str(), &*manifest.version);
     let read = read_plugin_package(PluginSource::Installed, &root, id, Some(version));
     let manifest = read.package.map_err(|package| package.problem)?;
-    let problems = check_manifest(&manifest, offer);
+    let mut problems = check_manifest(&manifest, offer);
+    if problems.is_empty() {
+        problems.extend(unfit_component(&root, &manifest, offer)?);
+    }
     if let Some(first) = problems.first() {
         let listed = problems
             .iter()
@@ -125,6 +132,27 @@ pub(super) fn unpack_package(
         sub_folder,
         manifest,
     })
+}
+
+/// Why the plugin's component cannot run here; `None` as well for a plugin without one.
+fn unfit_component(
+    root: &Path,
+    manifest: &PluginManifestInfo,
+    offer: &PluginHostOffer,
+) -> io::Result<Option<String>> {
+    let versions = offer.api_versions_for(PluginRuntime::Wasm);
+    let (Some(server), PluginRuntime::Wasm, Some(version)) = (
+        &manifest.entry.server,
+        manifest.entry.runtime,
+        versions.first(),
+    ) else {
+        return Ok(None);
+    };
+    let api = ComponentApi {
+        package: PLUGIN_API_PACKAGE,
+        version,
+    };
+    component_problem(File::open(root.join(server))?, api)
 }
 
 /// Where `manifest.json` lies: at the top (`None`) or in the only sub-folder.

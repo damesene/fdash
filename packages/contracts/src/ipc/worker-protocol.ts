@@ -23,7 +23,7 @@ import { CompiledPluginSchema } from "../plugins/runtime-envelope.ts";
  * Messages between the server (supervisor side) and a job worker process over their link.
  * Both sides validate every message; an invalid message is a protocol error and the worker is killed.
  */
-export const WORKER_PROTOCOL_VERSION = 16;
+export const WORKER_PROTOCOL_VERSION = 17;
 
 /**
  * The `protocolVersion` a peer announces in its first message (`ready` from the worker, `start`
@@ -192,7 +192,7 @@ export const PluginTaskOutputSchema = z.object({
 /** What a sandbox announces in `lifecycle.hello` (ADR-0020). */
 const WorkerHelloSchema = z.object({
   hostVersion: z.string().min(1),
-  sdkVersions: z.array(z.string().min(1)).min(1),
+  apiVersions: z.array(z.string().min(1)).min(1),
   capabilities: z.array(z.string().min(1)),
 });
 

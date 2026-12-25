@@ -1,13 +1,15 @@
-// Packs the built plugin into `<id>-<version>.fdash-plugin`, the zip archive fdash installs
+// Packs the built plugin into `<id>-<version>.fdplug`, the zip archive fdash installs
 // ("Plugins…", "Install plugin…"): one folder `<id>/` with `manifest.json`, the build output in
 // `dist/` and the optional `icons/`, `assets/`, `README.md` and `LICENSE`. Sources, tests and
-// build configuration stay out. Checks first that every file the manifest names is in the package.
+// build configuration stay out. Checks first the manifest as fdash does, that its `api` range begins at
+// the plugin API version of the SDK, and that every file the manifest names is in the package.
 //
 // Usage: node scripts/package-plugin.mjs [output folder]   (run `npm run build` before)
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { crc32, deflateRaw } from "node:zlib";
+import { manifestProblem } from "@fdash-app/plugin-sdk/testing";
 
 const deflate = promisify(deflateRaw);
 const root = resolve(import.meta.dirname, "..");
@@ -17,6 +19,11 @@ const SKIPPED = /(\.tsbuildinfo|\.map)$/;
 const DOS_DATE = ((2025 - 1980) << 9) | (1 << 5) | 1;
 
 const manifest = JSON.parse(await readFile(join(root, "manifest.json"), "utf8"));
+const problem = manifestProblem(manifest);
+if (problem !== undefined) {
+  process.stderr.write(`${problem}\n`);
+  process.exit(1);
+}
 const files = (await Promise.all(INCLUDED.map((name) => listFiles(join(root, name))))).flat();
 const inPackage = new Set(files.map((file) => relative(root, file).split("\\").join("/")));
 const named = [
@@ -43,7 +50,7 @@ for (const file of files.sort()) {
   const name = `${manifest.id}/${relative(root, file).split("\\").join("/")}`;
   entries.push({ name, data: await readFile(file) });
 }
-const target = resolve(process.argv[2] ?? root, `${manifest.id}-${manifest.version}.fdash-plugin`);
+const target = resolve(process.argv[2] ?? root, `${manifest.id}-${manifest.version}.fdplug`);
 await writeFile(target, await zip(entries));
 process.stdout.write(`${relative(process.cwd(), target)}: ${entries.length} files\n`);
 

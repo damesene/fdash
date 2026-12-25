@@ -7,7 +7,7 @@ const manifest = {
   id: "demo",
   name: "Demo",
   version: "1.0.0",
-  sdk: "^0.6.0",
+  api: "^0.6.0",
   capabilities: { requires: ["commands", "tasks"], uses: ["kv.user"] },
   permissions: { fs: "read", network: ["api.example.org"] },
   contributes: {
@@ -128,7 +128,7 @@ describe("plugin test harness", () => {
   it("runs the handshake and refuses a plugin whose required capability is not offered", async () => {
     const harness = createPluginHarness(plugin, { manifest });
     expect(await harness.hello("task")).toEqual({
-      sdkVersion: "0.6.0",
+      apiVersion: "0.6.0",
       requires: ["commands", "tasks"],
       uses: ["kv.user"],
     });
@@ -140,6 +140,13 @@ describe("plugin test harness", () => {
     expect(() => createPluginHarness(plugin, { manifest: { ...manifest, version: "one" } })).toThrow(
       "version",
     );
+  });
+
+  it("refuses an API range that does not begin at the version of the SDK", () => {
+    for (const api of ["^0.5.0", "^0.6.1"])
+      expect(() => createPluginHarness(plugin, { manifest: { ...manifest, api } })).toThrow(
+        "The manifest does not fit this SDK",
+      );
   });
 
   it("invokes only commands the manifest declares, with fdash's defaults", async () => {
@@ -158,7 +165,7 @@ describe("plugin test harness", () => {
     });
   });
 
-  it("opens a form whose answer comes back to the command it names (SDK 0.5)", async () => {
+  it("opens a form whose answer comes back to the command it names (plugin API 0.5)", async () => {
     const harness = createPluginHarness(plugin, { manifest });
     expect(await harness.command("demo.ask")).toMatchObject({
       tag: "openForm",
@@ -169,7 +176,7 @@ describe("plugin test harness", () => {
     );
   });
 
-  it("computes a column's values for the entries, in order (SDK 0.5)", async () => {
+  it("computes a column's values for the entries, in order (plugin API 0.5)", async () => {
     const harness = createPluginHarness(plugin, { manifest });
     const entry = (kind: "file" | "directory", size?: number) => ({
       path: harness.path("a"),

@@ -32,7 +32,7 @@ export default {
     return {
       lifecycle: {
         hello: () => ({
-          sdkVersion: "0.3.0",
+          apiVersion: "0.6.0",
           requires: ["operation.streams", "files.read"],
           uses: ["operation.download"],
         }),

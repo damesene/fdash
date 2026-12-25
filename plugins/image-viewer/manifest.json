@@ -2,7 +2,7 @@
   "id": "image-viewer",
   "name": "Image viewer",
   "version": "1.5.0",
-  "sdk": "^0.6.0",
+  "api": "^0.6.0",
   "description": "Views images the browser can show (F3): fitted to the window or zoomed, with the folder's next and previous image a key or a swipe away. Shows a screen-sized rendition first and loads the original only when zoom needs it.",
   "capabilities": {
     "requires": ["frame.v2"],

@@ -1,6 +1,7 @@
 //! The plugin services: manifests, status, hosts, stored data, tasks and forms.
 
 mod admin;
+mod api_version;
 mod applied_changes;
 mod catalog;
 mod check_manifest;
@@ -22,6 +23,7 @@ mod tasks;
 mod types;
 
 pub use admin::{PluginAdmin, PluginHosts, PluginLease};
+pub use api_version::{ComponentApi, ComponentInterfaces};
 pub use check_manifest::check_manifest;
 pub use compatibility::incompatibility;
 pub use crash_policy::{CrashPolicy, CrashVerdict, record_failure};

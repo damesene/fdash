@@ -32,7 +32,7 @@ text_enum! {
         /// Switched off by the core after repeated crashes (brief 8.10); the owner can enable it
         /// again.
         AutoDisabled = "autoDisabled",
-        /// It cannot run on this fdash (invalid package, incompatible SDK, missing capability); only a
+        /// It cannot run on this fdash (invalid package, incompatible plugin API, missing capability); only a
         /// new version of the plugin or of fdash fixes it, so it cannot be enabled.
         Failed = "failed",
     }
